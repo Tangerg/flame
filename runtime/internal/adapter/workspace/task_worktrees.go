@@ -10,15 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
-	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/capture"
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
-	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 
 const (
@@ -26,16 +21,12 @@ const (
 	taskRecordSuffix     = ".json"
 	taskPendingSuffix    = ".next"
 	taskIDBytes          = 16
-	taskSetupTimeout     = 90 * time.Second
-	taskSetupOutputLimit = 4096
 )
 
 type TaskWorktrees struct {
 	root string
 	*taskWriter
-	toolDirs   []string
-	creatingMu sync.RWMutex
-	creating   map[string]struct{}
+	toolDirs []string
 }
 
 func NewTaskWorktrees(ctx context.Context, dataDirectory string, toolDirs []string) (*TaskWorktrees, error) {
@@ -47,7 +38,7 @@ func NewTaskWorktrees(ctx context.Context, dataDirectory string, toolDirs []stri
 	if err != nil {
 		return nil, err
 	}
-	return &TaskWorktrees{root: canonical, taskWriter: writer, toolDirs: toolDirs, creating: make(map[string]struct{})}, nil
+	return &TaskWorktrees{root: canonical, taskWriter: writer, toolDirs: toolDirs}, nil
 }
 
 type taskRecord struct {
@@ -99,86 +90,6 @@ func newTaskID() (string, error) {
 	return hex.EncodeToString(key[:]), nil
 }
 
-func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup string) (func(context.Context) (work.TaskWorktree, error), error) {
-	source, common, err := b.resolveTaskSource(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-	commit, err := taskGitValue(ctx, source, "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
-	if err != nil {
-		return nil, errors.Join(work.ErrTaskWorktreeInput, err)
-	}
-	id, err := newTaskID()
-	if err != nil {
-		return nil, err
-	}
-	record := taskRecord{ID: id, Source: source, CommonDir: common, Base: commit}
-	if setup != "" {
-		record.Setup = &work.TaskWorktreeSetup{Command: setup}
-	}
-	return func(registration context.Context) (work.TaskWorktree, error) {
-		// Setup remains cancellable after the caller has authorized registration.
-		return b.registerTask(registration, ctx, record)
-	}, nil
-}
-
-func (b *TaskWorktrees) registerTask(ctx, setupCtx context.Context, record taskRecord) (work.TaskWorktree, error) {
-	if err := os.MkdirAll(b.root, filesystem.PrivateDirectoryMode); err != nil {
-		return work.TaskWorktree{}, err
-	}
-	root, err := os.OpenRoot(b.root)
-	if err != nil {
-		return work.TaskWorktree{}, err
-	}
-	defer root.Close()
-	// The manifest must survive interruption. A live creation still owns the
-	// checkout until its setup and registration can be published together.
-	b.creatingMu.Lock()
-	b.creating[record.ID] = struct{}{}
-	b.creatingMu.Unlock()
-	defer func() {
-		b.creatingMu.Lock()
-		delete(b.creating, record.ID)
-		b.creatingMu.Unlock()
-	}()
-	checkout := b.checkoutPath(record.ID)
-	// The source checkout can be released after its base has been captured.
-	if _, err := taskGitValue(ctx, record.CommonDir, "worktree", "add", "--detach", "--quiet", "--", checkout, record.Base); err != nil {
-		return work.TaskWorktree{}, errors.Join(work.ErrVCSUnavailable, err)
-	}
-	if err := writeTaskRecord(root, record); err != nil {
-		return work.TaskWorktree{}, err
-	}
-	if err := stampTaskCustody(ctx, checkout, record.ID); err != nil {
-		return work.TaskWorktree{}, err
-	}
-	if record.Setup != nil {
-		b.runSetup(setupCtx, checkout, record.Setup)
-		if err := writeTaskRecord(root, record); err != nil {
-			return work.TaskWorktree{}, err
-		}
-	}
-	return (&taskCheckout{path: checkout, record: record, writer: b.taskWriter}).Inspect(ctx)
-}
-
-func (b *TaskWorktrees) runSetup(ctx context.Context, checkout string, setup *work.TaskWorktreeSetup) {
-	limited, cancel := context.WithTimeout(ctx, taskSetupTimeout)
-	defer cancel()
-	output, err := sandbox.RunInPlace(limited, sandbox.Config{RestrictReads: true, ReadOnlyPaths: b.toolDirs}, checkout, toolshell.Input{Cmd: setup.Command})
-	log := capture.NewWriter(taskSetupOutputLimit)
-	_, _ = log.Write(output.Stdout)
-	_, _ = log.Write(output.Stderr)
-	if err != nil {
-		_, _ = log.Write([]byte(err.Error()))
-	} else if !output.CancellationObserved {
-		setup.ExitCode = new(output.ExitCode)
-	}
-	setup.Output = log.Diagnostic()
-	if log.Truncated() {
-		setup.Output += "\n... [setup output truncated] ..."
-	}
-}
-
 func (b *TaskWorktrees) List(ctx context.Context) ([]work.TaskWorktree, error) {
 	entries, err := os.ReadDir(b.root)
 	if errors.Is(err, os.ErrNotExist) {
@@ -224,11 +135,6 @@ func (b *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
 	path, err := b.CheckoutPath(id)
 	if err != nil {
 		return nil, err
-	}
-	b.creatingMu.RLock()
-	defer b.creatingMu.RUnlock()
-	if _, creating := b.creating[id]; creating {
-		return nil, work.ErrTaskWorktreeNotFound
 	}
 	root, err := os.OpenRoot(b.root)
 	if errors.Is(err, os.ErrNotExist) {

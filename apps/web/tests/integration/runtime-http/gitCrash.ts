@@ -32,7 +32,7 @@ function shellWord(value: string) {
 
 export async function crashAfterGit(
   fixture: ReturnType<typeof useRuntimeFixture>,
-  command: "apply" | "remove" | "read-tree",
+  command: "add" | "apply" | "remove" | "read-tree",
   invoke: () => Promise<unknown>,
   observeWrite: () => Promise<void>,
   afterExit?: () => Promise<void>,
@@ -49,6 +49,7 @@ previous=
 selected=
 for argument do
   case "$argument" in
+    add) if [ "$previous" = worktree ]; then selected=add; fi ;;
     apply) selected=apply ;;
     remove) if [ "$previous" = worktree ]; then selected=remove; fi ;;
     --reset) if [ "$previous" = read-tree ]; then selected=read-tree; fi ;;

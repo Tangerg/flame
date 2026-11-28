@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -143,7 +142,7 @@ func (f *WorktreeForks) publish(ctx context.Context, intent WorktreeForkIntent, 
 	}
 	if published != nil {
 		f.sessions.publishFork(published.History, published.HasPlan)
-		f.sessions.invalidations.Notify(invalidation.Notice{Resource: invalidation.TaskWorktrees})
+		f.worktrees.PublishCatalogChange()
 	}
 	if err := f.writer.RetireReceipt(intent.WriteID); err != nil {
 		slog.ErrorContext(ctx, "retire published fork checkout receipt", "error", err)

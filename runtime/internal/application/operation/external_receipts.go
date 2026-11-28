@@ -15,10 +15,15 @@ type ExternalReply[T any] func(context.Context, T, ExternalExecution) (bool, err
 type ExternalCompletion func(context.Context, ExternalExecution, []byte) ([]byte, error)
 
 type ExternalReceipts interface {
-	// Absence permits the original invocation to finish preflight. An admitted
-	// writer with no receipt returns ErrInProgress.
+	// Absence means no writer started the operation. An admitted writer with
+	// no receipt returns ErrInProgress.
 	ReadReceipt(uuid.UUID) ([]byte, error)
 	RetireReceipt(uuid.UUID) error
+}
+
+type ExternalWriter interface {
+	ExternalReceipts
+	Write(context.Context, uuid.UUID, []byte) error
 }
 
 func (r *Replay) InvokeOwnedExternal(
@@ -60,23 +65,20 @@ func (r *Replay) InvokeOwnedExternal(
 	err = prepare(func(ctx context.Context, start ExternalExecution, success []byte) ([]byte, error) {
 		invoked = true
 		if id == uuid.Nil {
-			reservedID, reserved, err := r.reserveExternal(ctx, key, fingerprint)
+			reservedID, err := uuid.NewRandom()
+			if err != nil {
+				return nil, err
+			}
+			reserved, err := r.reserveExternal(ctx, key, fingerprint, reservedID[:])
 			if err != nil {
 				return nil, err
 			}
 			id, record = reservedID, reserved
 		}
 		work := context.WithoutCancel(ctx)
-		startErr := start(work, id, success)
-		var readErr error
-		payload, readErr = r.receiveExternal(work, receipts, id, record)
-		if len(payload) != 0 {
-			return payload, nil
-		}
-		if readErr == nil && startErr == nil {
-			return nil, ErrClaimLost
-		}
-		return nil, errors.Join(readErr, startErr)
+		var err error
+		payload, err = r.executeExternal(work, receipts, id, record, func() error { return start(work, id, success) })
+		return payload, err
 	})
 	if invoked || ctx.Err() != nil {
 		return payload, err
@@ -97,13 +99,9 @@ func (r *Replay) InvokeOwnedExternal(
 	return r.finishRecord(ctx, record)
 }
 
-func (r *Replay) reserveExternal(ctx context.Context, key, fingerprint string) (uuid.UUID, ReplayRecord, error) {
-	id, err := uuid.NewRandom()
-	if err != nil {
-		return uuid.Nil, ReplayRecord{}, err
-	}
+func (r *Replay) reserveExternal(ctx context.Context, key, fingerprint string, settlement []byte) (ReplayRecord, error) {
 	var record ReplayRecord
-	err = r.store.Transact(ctx, func(tx context.Context) error {
+	err := r.store.Transact(ctx, func(tx context.Context) error {
 		reserved, claimed, err := r.store.Claim(tx, ReplayClaim{Key: key, Fingerprint: fingerprint})
 		if err != nil {
 			return err
@@ -111,11 +109,23 @@ func (r *Replay) reserveExternal(ctx context.Context, key, fingerprint string) (
 		if !claimed {
 			return ErrInProgress
 		}
-		reserved.Settlement = id[:]
+		reserved.Settlement = settlement
 		record = reserved
 		return r.store.StageSettlement(tx, record)
 	})
-	return id, record, err
+	return record, err
+}
+
+func (r *Replay) executeExternal(ctx context.Context, receipts ExternalReceipts, id uuid.UUID, record ReplayRecord, start func() error) ([]byte, error) {
+	startErr := start()
+	payload, readErr := r.receiveExternal(context.WithoutCancel(ctx), receipts, id, record)
+	if len(payload) != 0 {
+		return payload, nil
+	}
+	if readErr == nil && startErr == nil {
+		return nil, ErrClaimLost
+	}
+	return nil, errors.Join(readErr, startErr)
 }
 
 func (r *Replay) receiveExternal(ctx context.Context, receipts ExternalReceipts, id uuid.UUID, record ReplayRecord) ([]byte, error) {

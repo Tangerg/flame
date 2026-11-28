@@ -89,13 +89,15 @@ checkout has a sibling catalog file identified by the same task ID. Create a tas
 from a local Git branch or a commit, then open an ordinary Session with the
 resulting workspace.
 An optional setup command runs in place with the restricted macOS sandbox and
-retains its exit status and bounded output. A registered checkout keeps its
-creation receipt when the request ends during setup. Runtime records the task
-after Git confirms registration. The catalog keeps serving registered tasks
-while a new checkout runs its setup, and the same source repository can prepare
-another task at the same time. The main checkout is independent of task setup
-and edits. Once the base commit is captured,
-registration uses the shared Git repository. The selected checkout remains the
+retains its exit status and bounded output. Admission binds the original key to
+the resolved commit, destination and setup command. The writer publishes a
+catalog entry once the registration and setup have settled. Other tasks stay
+available during setup, and the same repository can prepare another task.
+The main checkout is independent of task setup and edits.
+Explicit request cancellation stops setup while keeping the registration and
+recording the interruption. After a forced exit of the serving Runtime, the
+writer completes the admitted creation and retains the result under its original key.
+Registration uses the shared Git repository. The selected checkout remains the
 handoff destination. Handoff previews bind tracked and untracked
 changes to the original checkout's branch and HEAD. Accepting a current preview
 stages its changes in that clean destination. The preview and receipt carry the
@@ -121,8 +123,8 @@ admits the Git write, it settles the receipt under that key even when the
 caller disconnects. Reusing the original request and key returns the receipt.
 The current Git capability gates first execution. The same store can replay a
 recorded response after Runtime restarts without Git.
-The worktree writer companion owns an admitted handoff or release through the
-native Git command and durable publication of its original response. It retains
+The worktree writer companion owns admitted creation, handoff and release
+through the native Git command and publication of the original receipt. It retains
 its workspace lease across serving-process exit. A replacement Runtime joins
 those writes before admitting workspace activity and consumes each completed
 receipt through its original key. Loss of the writer itself can leave an

@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"reflect"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -88,36 +87,6 @@ func (c keyedCall) result(ctx context.Context, payload []byte, err error) protoc
 func (c keyedCall) reportUnconfirmed(ctx context.Context, err error) {
 	slog.ErrorContext(ctx, "delivery: idempotency receipt is unconfirmed after a completed operation", telemetry.RPCMethod(c.method.Meta.Name.String()), telemetry.Error(err))
 	trace.SpanFromContext(ctx).RecordError(fmt.Errorf("idempotency: store %s replay: %w", c.method.Meta.Name, err))
-}
-
-func (r *Registry) externalCommand[Capability, Params, Value, Result any](
-	meta MethodMeta,
-	invoke func(Capability, context.Context, Params, operation.Reply[Value]) error,
-	present func(Value) Result,
-	projectRefusal func(error) error,
-) {
-	meta.Result = reflect.TypeFor[Result]()
-	if meta.Result == acknowledgementType {
-		meta.Result = nil
-	}
-	r.requiredReplayCommand(meta, func(owner Capability, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
-		refuse := func(cause error) ([]byte, error) {
-			return encodeAcknowledgement(projectRefusal(cause))
-		}
-		execute := func(reply operation.Reply[[]byte]) error {
-			return invoke(owner, ctx, in, func(ctx context.Context, write func(context.Context) (Value, error)) error {
-				return reply(ctx, func(work context.Context) ([]byte, error) {
-					result, err := write(work)
-					if err != nil {
-						return refuse(err)
-					}
-					return encodeAtomicResult(call.method, present(result))
-				})
-			})
-		}
-		payload, err := call.replay.InvokeExternal(ctx, call.key, call.fingerprint, call.admit, execute, refuse)
-		return call.result(ctx, payload, err)
-	})
 }
 
 func (c keyedCall) invokeAtomic(ctx context.Context, commit func(atomicOutcome) error) protocol.OperationResult {

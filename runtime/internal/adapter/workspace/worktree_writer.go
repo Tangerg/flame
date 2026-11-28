@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json/jsontext"
@@ -55,6 +56,7 @@ func openTaskWriter(ctx context.Context, dataDirectory string) (*taskWriter, err
 type taskWriteKind string
 
 const (
+	writeCreate  taskWriteKind = "create"
 	writeHandoff taskWriteKind = "handoff"
 	writeRelease taskWriteKind = "release"
 	writeFork    taskWriteKind = "fork"
@@ -63,10 +65,19 @@ const (
 
 type taskWriteRequest struct {
 	ID      uuid.UUID      `json:"id"`
-	Kind    taskWriteKind  `json:"kind"`
-	Plan    jsontext.Value `json:"plan"`
-	Success []byte         `json:"success"`
+	Command jsontext.Value `json:"command"`
 }
+
+type taskWritePlan struct {
+	Kind    taskWriteKind  `json:"kind"`
+	Action  jsontext.Value `json:"action"`
+	Success []byte         `json:"success,omitzero"`
+}
+
+const (
+	taskWriteTerminator = '\n'
+	cancelTaskSetup     = 'c'
+)
 
 type handoffWrite struct {
 	Destination string `json:"destination"`
@@ -107,25 +118,44 @@ func (w *taskWriter) prepare(kind taskWriteKind, action any) (operation.External
 		return nil, err
 	}
 	return func(ctx context.Context, id uuid.UUID, success []byte) error {
-		return w.start(ctx, taskWriteRequest{ID: id, Kind: kind, Plan: plan, Success: success})
+		command, err := json.Marshal(taskWritePlan{Kind: kind, Action: plan, Success: success})
+		if err != nil {
+			return err
+		}
+		return w.Write(ctx, id, command)
 	}, nil
 }
 
-func (w *taskWriter) start(ctx context.Context, request taskWriteRequest) (err error) {
-	message, err := json.Marshal(request)
+func (w *taskWriter) Write(ctx context.Context, id uuid.UUID, plan []byte) (err error) {
+	message, err := json.Marshal(taskWriteRequest{ID: id, Command: plan})
 	if err != nil {
 		return err
 	}
-	command := exec.CommandContext(ctx, w.executable, w.directory)
+	command := exec.Command(w.executable, w.directory)
 	lease, err := retainTaskWriterDirectory(command, w.directory)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, lease.Close()) }()
-	command.Stdin = bytes.NewReader(message)
-	output, err := command.CombinedOutput()
+	input, err := command.StdinPipe()
 	if err != nil {
-		return fmt.Errorf("workspace: task writer: %w: %s", err, strings.TrimSpace(string(output)))
+		return err
+	}
+	defer input.Close()
+	var output bytes.Buffer
+	command.Stdout, command.Stderr = &output, &output
+	if err := command.Start(); err != nil {
+		return err
+	}
+	if _, err := input.Write(append(message, taskWriteTerminator)); err != nil {
+		input.Close()
+		return errors.Join(err, command.Wait())
+	}
+	// Losing the observer closes the pipe. Only an explicit message cancels setup.
+	stop := context.AfterFunc(ctx, func() { _, _ = input.Write([]byte{cancelTaskSetup}) })
+	defer stop()
+	if err := command.Wait(); err != nil {
+		return fmt.Errorf("workspace: task writer: %w: %s", err, strings.TrimSpace(output.String()))
 	}
 	return nil
 }
@@ -157,7 +187,7 @@ func (w *taskWriter) RetireReceipt(id uuid.UUID) error {
 	return root.RemoveAll(id.String())
 }
 
-func RunTaskWriter(ctx context.Context, directory string, input io.Reader, refuse func(error) ([]byte, error)) error {
+func RunTaskWriter(ctx context.Context, directory string, input io.Reader, encodeCreation func(work.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
 	lease := inheritedTaskWriterDirectory()
 	if lease == nil {
 		return errors.New("workspace: the task writer requires its original directory lease")
@@ -180,10 +210,22 @@ func RunTaskWriter(ctx context.Context, directory string, input io.Reader, refus
 		return errors.New("workspace: the original task writer directory changed")
 	}
 	var request taskWriteRequest
-	if err := json.UnmarshalRead(input, &request, json.RejectUnknownMembers(true)); err != nil {
+	control := bufio.NewReader(input)
+	message, err := control.ReadBytes(taskWriteTerminator)
+	if err != nil {
 		return err
 	}
-	run, err := request.execution(filepath.Join(directory, request.ID.String()))
+	if err := json.Unmarshal(message, &request, json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	if request.ID == uuid.Nil {
+		return errors.New("workspace: the task write requires its receipt identity")
+	}
+	var plan taskWritePlan
+	if err := json.Unmarshal(request.Command, &plan, json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	run, err := plan.execution(filepath.Join(directory, request.ID.String()), control, encodeCreation)
 	if err != nil {
 		return err
 	}
@@ -198,12 +240,12 @@ func RunTaskWriter(ctx context.Context, directory string, input io.Reader, refus
 		return err
 	}
 	defer accepted.Close()
-	payload := request.Success
-	if cause := run(ctx); cause != nil {
-		if errors.Is(cause, operation.ErrOutcomePending) {
-			return cause
+	payload, err := run(ctx)
+	if err != nil {
+		if errors.Is(err, operation.ErrOutcomePending) {
+			return err
 		}
-		payload, err = refuse(cause)
+		payload, err = refuse(err)
 		if err != nil {
 			return err
 		}
@@ -211,39 +253,68 @@ func RunTaskWriter(ctx context.Context, directory string, input io.Reader, refus
 	return publishTaskFile(accepted, taskWriteReceipt, payload)
 }
 
-func (request taskWriteRequest) execution(scratch string) (func(context.Context) error, error) {
-	if request.ID == uuid.Nil || len(request.Success) == 0 {
-		return nil, errors.New("workspace: a task write requires its receipt identity and response")
+type taskWriteExecution func(context.Context) ([]byte, error)
+
+func (p taskWritePlan) execution(scratch string, control *bufio.Reader, encodeCreation func(work.TaskWorktree) ([]byte, error)) (taskWriteExecution, error) {
+	if p.Kind == writeCreate {
+		var write createWrite
+		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
+			return nil, err
+		}
+		if err := write.validate(); err != nil {
+			return nil, err
+		}
+		if len(p.Success) != 0 {
+			return nil, errors.New("workspace: the creation writer supplies its own response")
+		}
+		return func(ctx context.Context) ([]byte, error) {
+			created, err := write.run(ctx, control)
+			if err != nil {
+				return nil, err
+			}
+			payload, err := encodeCreation(created)
+			if err != nil {
+				return nil, errors.Join(operation.ErrOutcomePending, err)
+			}
+			return payload, nil
+		}, nil
 	}
-	switch request.Kind {
+	if len(p.Success) == 0 {
+		return nil, errors.New("workspace: the task write requires its response")
+	}
+	switch p.Kind {
 	case writeHandoff:
 		var write handoffWrite
-		if err := json.Unmarshal(request.Plan, &write, json.RejectUnknownMembers(true)); err != nil {
+		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
 		}
 		if !filepath.IsAbs(write.Destination) {
 			return nil, errors.New("workspace: handoff destination must be absolute")
 		}
-		return write.run, nil
+		return p.replyAfter(write.run), nil
 	case writeRelease:
 		var write releaseWrite
-		if err := json.Unmarshal(request.Plan, &write, json.RejectUnknownMembers(true)); err != nil {
+		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
 		}
 		if !filepath.IsAbs(write.Manifest) || write.Registration != nil &&
 			(!filepath.IsAbs(write.Registration.Repository) || !filepath.IsAbs(write.Registration.Checkout)) {
 			return nil, errors.New("workspace: release requires absolute paths")
 		}
-		return write.run, nil
+		return p.replyAfter(write.run), nil
 	case writeFork:
 		var fork work.WorktreeFork
-		if err := json.Unmarshal(request.Plan, &fork, json.RejectUnknownMembers(true)); err != nil {
+		if err := json.Unmarshal(p.Action, &fork, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
 		}
-		return func(ctx context.Context) error {
+		return p.replyAfter(func(ctx context.Context) error {
 			return writeForkCheckout(ctx, fork, filepath.Join(scratch, forkIndex))
-		}, nil
+		}), nil
 	default:
 		return nil, errors.New("workspace: unknown task write")
 	}
+}
+
+func (p taskWritePlan) replyAfter(run func(context.Context) error) taskWriteExecution {
+	return func(ctx context.Context) ([]byte, error) { return p.Success, run(ctx) }
 }

@@ -46,8 +46,8 @@ type WorktreeHandoff struct {
 }
 
 type taskWorktreeBackend interface {
-	operation.ExternalReceipts
-	PrepareCreate(context.Context, string, string, string) (func(context.Context) (TaskWorktree, error), error)
+	operation.ExternalWriter
+	PrepareCreate(context.Context, string, string, string) ([]byte, error)
 	List(context.Context) ([]TaskWorktree, error)
 	CheckoutPath(string) (string, error)
 	OpenCheckout(string) (TaskCheckout, error)
@@ -82,19 +82,15 @@ func NewTaskWorktrees(scope *Scope, backend taskWorktreeBackend, gate worktreeMu
 	return &TaskWorktrees{scope: scope, backend: backend, gate: gate, sessions: sessions, forkPending: forkPending, invalidations: invalidations}
 }
 
-func (w *TaskWorktrees) Create(ctx context.Context, source, base, setup string, complete operation.Reply[TaskWorktree]) error {
+func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source, base, setup string) ([]byte, error) {
 	if strings.TrimSpace(base) != base || base == "" || len(base) > maxTaskBaseBytes || len(setup) > maxTaskSetupBytes {
-		return ErrTaskWorktreeInput
+		return nil, ErrTaskWorktreeInput
 	}
 	path, err := w.scope.ResolveRoot(source)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	create, err := w.backend.PrepareCreate(ctx, path, base, setup)
-	if err != nil {
-		return err
-	}
-	return commitTaskCatalogChange(ctx, complete, create, w.invalidations)
+	return w.backend.PrepareCreate(ctx, path, base, setup)
 }
 
 func (w *TaskWorktrees) List(ctx context.Context) ([]TaskWorktree, error) {
@@ -109,7 +105,7 @@ func (w *TaskWorktrees) Preview(ctx context.Context, id string) (WorktreeHandoff
 	return task.PreviewHandoff(ctx)
 }
 
-func (w *TaskWorktrees) Receipts() operation.ExternalReceipts { return w.backend }
+func (w *TaskWorktrees) Writer() operation.ExternalWriter { return w.backend }
 
 func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, digest string, complete operation.ExternalReply[WorktreeHandoff]) error {
 	path, err := w.backend.CheckoutPath(id)
@@ -181,20 +177,13 @@ func (w *TaskWorktrees) Release(ctx context.Context, id string, complete operati
 	}
 	applied, err := complete(ctx, struct{}{}, remove)
 	if applied {
-		w.invalidations.Notify(invalidation.Notice{Resource: invalidation.TaskWorktrees})
+		w.PublishCatalogChange()
 	}
 	return err
 }
 
-func commitTaskCatalogChange[T any](ctx context.Context, complete operation.Reply[T], write func(context.Context) (T, error), publish invalidation.Publish) error {
-	return complete(ctx, func(work context.Context) (T, error) {
-		value, err := write(work)
-		// A receipt can persist a refusal, so observers follow the catalog write.
-		if err == nil {
-			publish.Notify(invalidation.Notice{Resource: invalidation.TaskWorktrees})
-		}
-		return value, err
-	})
+func (w *TaskWorktrees) PublishCatalogChange() {
+	w.invalidations.Notify(invalidation.Notice{Resource: invalidation.TaskWorktrees})
 }
 
 func (w *TaskWorktrees) claim(path string) (func(), error) {

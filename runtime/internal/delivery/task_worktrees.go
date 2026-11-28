@@ -25,12 +25,11 @@ func registerTaskWorktrees(registry *Registry) {
 	unavailable, conflict := protocol.ErrWorkspaceUnavailable.Error(), protocol.ErrRevisionConflict.Error()
 	readErrors := []string{unavailable, conflict}
 	writeErrors := []string{unavailable, protocol.ErrSessionBusy.Error(), conflict}
-	registry.externalCommand(MethodMeta{
+	registry.requiredReplayCommand(MethodMeta{
 		Name: TaskWorktreesCreate, GoName: "CreateTaskWorktree", CapabilityRules: git,
+		Result: reflect.TypeFor[*protocol.TaskWorktree](),
 		Errors: []string{unavailable, protocol.ErrVcsUnavailable.Error()},
-	}, (*Handler).createTaskWorktree, func(task workspace.TaskWorktree) *protocol.TaskWorktree {
-		return new(presentTaskWorktree(task))
-	}, taskWorktreeError)
+	}, (*Handler).replayCreateTaskWorktree)
 	registry.query(MethodMeta{Name: TaskWorktreesList, GoName: "ListTaskWorktrees", CapabilityRules: git},
 		func(service interface {
 			ListTaskWorktrees(context.Context) (*protocol.Page[protocol.TaskWorktree], error)
@@ -62,7 +61,7 @@ func registerWorktreeWrite[Params, Value, Result any](
 		meta.Result = nil
 	}
 	registry.requiredReplayCommand(meta, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
-		payload, err := call.replay.InvokeOwnedExternal(ctx, call.key, call.fingerprint, call.admit, owner.taskWorktrees.Receipts(),
+		payload, err := call.replay.InvokeOwnedExternal(ctx, call.key, call.fingerprint, call.admit, owner.taskWorktrees.Writer(),
 			func(complete operation.ExternalCompletion) error {
 				return prepare(owner, ctx, in, func(ctx context.Context, value Value, write operation.ExternalExecution) (bool, error) {
 					success, err := encodeAtomicResult(call.method, present(value))
@@ -81,8 +80,21 @@ func EncodeTaskWriteRefusal(cause error) ([]byte, error) {
 	return encodeAcknowledgement(taskWorktreeError(cause))
 }
 
-func (s *Handler) createTaskWorktree(ctx context.Context, in protocol.CreateTaskWorktreeRequest, complete operation.Reply[workspace.TaskWorktree]) error {
-	return s.taskWorktrees.Create(ctx, in.Source.Path, in.Base, in.Setup, complete)
+func EncodeTaskCreationReceipt(task workspace.TaskWorktree) ([]byte, error) {
+	method, _ := contract.lookup(TaskWorktreesCreate)
+	return encodeAtomicResult(method, new(presentTaskWorktree(task)))
+}
+
+func (s *Handler) replayCreateTaskWorktree(ctx context.Context, in protocol.CreateTaskWorktreeRequest, call keyedCall) protocol.OperationResult {
+	payload, written, err := call.replay.InvokePlannedExternal(ctx, call.key, call.fingerprint, call.admit, s.taskWorktrees.Writer(),
+		func(ctx context.Context) ([]byte, error) {
+			return s.taskWorktrees.PrepareCreate(ctx, in.Source.Path, in.Base, in.Setup)
+		}, EncodeTaskWriteRefusal)
+	result := call.result(ctx, payload, err)
+	if written && result.Failure == nil {
+		s.taskWorktrees.PublishCatalogChange()
+	}
+	return result
 }
 
 func (s *Handler) ListTaskWorktrees(ctx context.Context) (*protocol.Page[protocol.TaskWorktree], error) {
