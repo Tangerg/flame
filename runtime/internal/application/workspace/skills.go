@@ -29,27 +29,26 @@ type SkillCatalog interface {
 
 type SkillCurator interface {
 	List(ctx context.Context) ([]skills.Entry, error)
-	Move(ctx context.Context, name string, destination skills.Lifecycle, receipt operation.ReplayClaim) ([]string, error)
-	ResumeMove(ctx context.Context, receipt operation.ReplayClaim) ([]string, error)
-	RecoverPendingMove(ctx context.Context) ([]string, error)
+	Move(ctx context.Context, name string, destination skills.Lifecycle, receipt operation.ReplayClaim) error
+	ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error
+	RecoverPendingMove(ctx context.Context) error
 }
 
 type SkillProposals interface {
 	SubmitProposal(ctx context.Context, repositoryRoot string, proposal skills.Proposal) (skills.ProposalRef, error)
 	ListProposals(ctx context.Context, repositoryRoot string) ([]skills.ProposalReview, error)
-	ApproveProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) ([]string, error)
+	ApproveProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) error
 	RejectProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) error
 }
 
 type Skills struct {
-	scope        *Scope
-	catalog      SkillCatalog
-	curator      SkillCurator
-	proposals    SkillProposals
-	observations *AuthoredWatch
+	scope     *Scope
+	catalog   SkillCatalog
+	curator   SkillCurator
+	proposals SkillProposals
 }
 
-func NewSkills(scope *Scope, catalog SkillCatalog, curator SkillCurator, proposals SkillProposals, observations *AuthoredWatch) (*Skills, error) {
+func NewSkills(scope *Scope, catalog SkillCatalog, curator SkillCurator, proposals SkillProposals) (*Skills, error) {
 	for _, required := range []struct {
 		name  string
 		value any
@@ -58,7 +57,6 @@ func NewSkills(scope *Scope, catalog SkillCatalog, curator SkillCurator, proposa
 		{name: "catalog", value: catalog},
 		{name: "curator", value: curator},
 		{name: "proposal store", value: proposals},
-		{name: "authored observation", value: observations},
 	} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("workspace: skills %s is required", required.name)
@@ -66,7 +64,6 @@ func NewSkills(scope *Scope, catalog SkillCatalog, curator SkillCurator, proposa
 	}
 	return &Skills{
 		scope: scope, catalog: catalog, curator: curator, proposals: proposals,
-		observations: observations,
 	}, nil
 }
 
@@ -141,21 +138,15 @@ func (s *Skills) Managed(ctx context.Context) ([]skills.Entry, error) {
 }
 
 func (s *Skills) Move(ctx context.Context, name string, destination skills.Lifecycle, receipt operation.ReplayClaim) error {
-	identities, err := s.curator.Move(ctx, name, destination, receipt)
-	s.observations.PublishSkillChanges(identities)
-	return err
+	return s.curator.Move(ctx, name, destination, receipt)
 }
 
 func (s *Skills) ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error {
-	identities, err := s.curator.ResumeMove(ctx, receipt)
-	s.observations.PublishSkillChanges(identities)
-	return err
+	return s.curator.ResumeMove(ctx, receipt)
 }
 
 func (s *Skills) RecoverPendingMove(ctx context.Context) error {
-	identities, err := s.curator.RecoverPendingMove(ctx)
-	s.observations.PublishSkillChanges(identities)
-	return err
+	return s.curator.RecoverPendingMove(ctx)
 }
 
 func (s *Skills) SubmitProposal(ctx context.Context, cwd string, proposal skills.Proposal) (skills.ProposalRef, error) {
@@ -232,9 +223,7 @@ func (s *Skills) ResolveReviewTarget(cwd string, ref skills.ProposalRef) (SkillR
 }
 
 func (s *Skills) ApproveProposal(ctx context.Context, review SkillReviewTarget) error {
-	identities, err := s.proposals.ApproveProposal(ctx, review.Root, review.Proposal)
-	s.observations.PublishSkillChanges(identities)
-	return err
+	return s.proposals.ApproveProposal(ctx, review.Root, review.Proposal)
 }
 
 func (s *Skills) RejectProposal(ctx context.Context, review SkillReviewTarget) error {

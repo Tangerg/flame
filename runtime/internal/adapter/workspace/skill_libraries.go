@@ -41,10 +41,10 @@ func (l *SkillLibraries) Preimage(ctx context.Context, root string, proposal ski
 	return store.Preimage(ctx, proposal)
 }
 
-func (l *SkillLibraries) Publish(ctx context.Context, root string, proposal skills.Proposal, previous, permit string, admit func(context.Context, func(context.Context) error) error) ([]string, error) {
+func (l *SkillLibraries) Publish(ctx context.Context, root string, proposal skills.Proposal, previous, permit string, admit func(context.Context, func(context.Context) error) error) error {
 	store, err := l.store(proposal.Scope, root)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	return store.Publish(ctx, proposal, previous, permit, l.journal, admit)
 }

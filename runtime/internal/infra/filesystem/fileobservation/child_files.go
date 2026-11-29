@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,12 +21,7 @@ type ChildFileTarget struct {
 	MaxBytes   int64
 }
 
-type ChildFilesObservation interface {
-	io.Closer
-	AdvancePublishedPaths([]string) error
-}
-
-func WatchChildFiles(targets []ChildFileTarget, notify func(), report func(error)) (ChildFilesObservation, error) {
+func WatchChildFiles(targets []ChildFileTarget, notify func(), report func(error)) (io.Closer, error) {
 	if notify == nil {
 		return nil, errors.New("observe child files: change notifier is required")
 	}
@@ -34,7 +30,7 @@ func WatchChildFiles(targets []ChildFileTarget, notify func(), report func(error
 		return nil, err
 	}
 	if len(canonical) == 0 {
-		return nopChildFiles{}, nil
+		return nopWatch{}, nil
 	}
 	watcher, err := startObservation("observe child files", canonical, func(candidate childFileTarget) string {
 		return candidate.physicalBoundary
@@ -103,7 +99,7 @@ func resolveChildFileBoundary(index int, boundary string) (string, error) {
 }
 
 type childFileSnapshot struct {
-	files    map[string]observedPath
+	files    map[string]fingerprint
 	overflow bool
 }
 
@@ -116,23 +112,6 @@ type childFileWatch struct {
 }
 
 func (t *childFileWatch) observe(pass reconcilePass) error {
-	return t.reconcile(pass, nil)
-}
-
-func (t *childFileWatch) AdvancePublishedPaths(paths []string) error {
-	accepted := make(map[string]bool, len(paths))
-	for _, published := range paths {
-		if filepath.IsAbs(published) {
-			accepted[filepath.Clean(published)] = true
-		}
-	}
-	if len(accepted) == 0 {
-		return nil
-	}
-	return t.reconcile(observedPass, accepted)
-}
-
-func (t *childFileWatch) reconcile(pass reconcilePass, accepted map[string]bool) error {
 	t.stateMu.Lock()
 	if t.closedLocked() {
 		t.stateMu.Unlock()
@@ -150,15 +129,8 @@ func (t *childFileWatch) reconcile(pass reconcilePass, accepted map[string]bool)
 		for _, directory := range watched {
 			directories[directory] = struct{}{}
 		}
-		switch {
-		case pass == baselinePass:
-			next[index] = state
-		case len(accepted) > 0:
-			next[index] = acceptChildFileChanges(t.baselines[index], state, accepted)
-		default:
-			next[index] = state
-			changed = changed || !childFileSnapshotsEqual(state, t.baselines[index])
-		}
+		next[index] = state
+		changed = changed || pass == observedPass && !state.equal(t.baselines[index])
 	}
 	if err := t.replacePaths(directories); err != nil {
 		t.stateMu.Unlock()
@@ -238,7 +210,7 @@ func scanChildFileDirectory(
 	if err != nil {
 		return childFileSnapshot{}, nil, fmt.Errorf("observe child files: scan %q: %w", physical, err)
 	}
-	snapshot := childFileSnapshot{files: make(map[string]observedPath), overflow: overflow}
+	snapshot := childFileSnapshot{files: make(map[string]fingerprint), overflow: overflow}
 	watchedPaths := []string{physical}
 	if overflow {
 		return snapshot, watchedPaths, nil
@@ -256,7 +228,7 @@ func scanChildFileDirectory(
 		if !present {
 			continue
 		}
-		snapshot.files[logical] = observed
+		snapshot.files[logical] = observed.fingerprint
 		watchedPaths = append(watchedPaths, observed.dependencies...)
 		if observed.physical == "" {
 			continue
@@ -415,44 +387,6 @@ func (t *childFileWatch) Close() error {
 	return errors.Join(t.observerLifecycle.Close(), t.roots.Close())
 }
 
-func acceptChildFileChanges(
-	baseline, current childFileSnapshot,
-	accepted map[string]bool,
-) childFileSnapshot {
-	// Capacity overflow is one opaque invalid source state. Retaining its prior
-	// baseline may produce one conservative duplicate notification when an
-	// accepted write enters or leaves overflow, but cannot hide an unrelated
-	// external change whose individual identity was never observed.
-	if baseline.overflow || current.overflow {
-		return baseline
-	}
-	next := childFileSnapshot{files: make(map[string]observedPath, len(baseline.files))}
-	for logical, entry := range baseline.files {
-		if !accepted[logical] && !accepted[entry.physical] {
-			next.files[logical] = entry
-		}
-	}
-	for logical, entry := range current.files {
-		if accepted[logical] || accepted[entry.physical] {
-			next.files[logical] = entry
-		}
-	}
-	return next
-}
-
-type nopChildFiles struct{ nopWatch }
-
-func (nopChildFiles) AdvancePublishedPaths([]string) error { return nil }
-
-func childFileSnapshotsEqual(left, right childFileSnapshot) bool {
-	if left.overflow != right.overflow || len(left.files) != len(right.files) {
-		return false
-	}
-	for logical, leftEntry := range left.files {
-		rightEntry, ok := right.files[logical]
-		if !ok || leftEntry.fingerprint != rightEntry.fingerprint {
-			return false
-		}
-	}
-	return true
+func (s childFileSnapshot) equal(other childFileSnapshot) bool {
+	return s.overflow == other.overflow && maps.Equal(s.files, other.files)
 }

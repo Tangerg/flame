@@ -26,7 +26,7 @@ import (
 type skillPublisher interface {
 	Library(context.Context, string, skills.Scope) (string, error)
 	Preimage(context.Context, string, skills.Proposal) (string, error)
-	Publish(context.Context, string, skills.Proposal, string, string, func(context.Context, func(context.Context) error) error) ([]string, error)
+	Publish(context.Context, string, skills.Proposal, string, string, func(context.Context, func(context.Context) error) error) error
 }
 type SkillGovernance struct {
 	calls    *CommandCalls
@@ -310,35 +310,35 @@ func (s *SkillGovernance) RejectProposal(ctx context.Context, root string, ref s
 	return err
 }
 
-func (s *SkillGovernance) ApproveProposal(ctx context.Context, root string, ref skills.ProposalRef) ([]string, error) {
+func (s *SkillGovernance) ApproveProposal(ctx context.Context, root string, ref skills.ProposalRef) error {
 	doc, err := s.admitted(ctx, root, ref)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	approve, approvalErr := skilllearning.ApproveMethod()
 	confirm, confirmationErr := skilllearning.ConfirmMethod()
 	if err := errors.Join(approvalErr, confirmationErr); err != nil {
-		return nil, err
+		return err
 	}
 	reference := skilllearning.ReviewRef{Command: ref.Revision}
 	if found, err := s.recoverReviewConfirmation(ctx, doc, confirm, approve.Name(), reference); found || err != nil {
-		return nil, err
+		return err
 	}
 	permit, err := reviewMutation(ctx, s, doc, approve, reference)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	record, err := s.readReviewApproval(ctx, doc, approve.Name(), reference, permit)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	changed, publishErr := s.publishApproved(ctx, root, doc, record, permit.Decision)
+	publishErr := s.publishApproved(ctx, root, doc, record, permit.Decision)
 	if publishErr != nil && !errors.Is(publishErr, skills.ErrPublicationRefused) {
-		return changed, errors.Join(skills.ErrPublicationUnconfirmed, publishErr)
+		return errors.Join(skills.ErrPublicationUnconfirmed, publishErr)
 	}
 	input := skilllearning.Publication{Proposal: reference, Permit: permit, Published: publishErr == nil}
 	err = s.confirmReview(ctx, doc, confirm, input)
-	return changed, errors.Join(publishErr, err)
+	return errors.Join(publishErr, err)
 }
 
 func (s *SkillGovernance) recoverReviewConfirmation(ctx context.Context, doc reviewDocument, method *pluginmcp.Method[skilllearning.Publication, struct{}], approvalMethod string, reference skilllearning.ReviewRef) (bool, error) {
@@ -398,7 +398,7 @@ func (s *SkillGovernance) readReviewApproval(ctx context.Context, doc reviewDocu
 	return record, nil
 }
 
-func (s *SkillGovernance) publishApproved(ctx context.Context, root string, doc reviewDocument, approval plugin.CommandBinding, decision string) ([]string, error) {
+func (s *SkillGovernance) publishApproved(ctx context.Context, root string, doc reviewDocument, approval plugin.CommandBinding, decision string) error {
 	return s.files.Publish(ctx, root, doc.proposal(), doc.draft.Previous, decision, func(ctx context.Context, publish func(context.Context) error) error {
 		return s.calls.framework.Admission().Admit(ctx, func(ctx context.Context) error {
 			if err := s.calls.admitDispatch(ctx, doc.record); err != nil {

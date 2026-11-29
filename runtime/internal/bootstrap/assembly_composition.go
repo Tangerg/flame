@@ -74,49 +74,40 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 }
 
 type workspaceComposition struct {
-	scope            *workspace.Scope
-	authoredWatch    *workspace.AuthoredWatch
-	skillLibraries   *workspaceadapter.SkillLibraries
-	skillMaintenance *workspace.SkillMaintenance
-	skillStore       *skillauthoring.Store
-	checkpoints      *workspaceadapter.Checkpoints
+	scope          *workspace.Scope
+	authoredWatch  *workspace.AuthoredWatch
+	skillLibraries *workspaceadapter.SkillLibraries
+	skillStore     *skillauthoring.Store
+	checkpoints    *workspaceadapter.Checkpoints
 }
 
-func buildWorkspaceComposition(
-	cfg assemblyConfig,
-	publish invalidation.Publish,
-) (workspaceComposition, error) {
+func buildWorkspaceComposition(cfg assemblyConfig) (workspaceComposition, error) {
 	scope, err := workspace.NewScope(cfg.defaultWorkspacePath, cfg.userHome, workspaceadapter.Resolver{})
 	if err != nil {
 		return workspaceComposition{}, fmt.Errorf("runtime: build workspace scope: %w", err)
-	}
-	authoredWatcher, err := workspaceadapter.NewAuthoredWatcher(cfg.userHome, cfg.skillsUserDir)
-	if err != nil {
-		return workspaceComposition{}, fmt.Errorf("runtime: build authored resource watcher: %w", err)
-	}
-	authoredWatch, err := workspace.NewAuthoredWatch(scope, workspaceadapter.Resolver{}, authoredWatcher, publish)
-	if err != nil {
-		return workspaceComposition{}, fmt.Errorf("runtime: build authored resource observation: %w", err)
 	}
 	skillStore, err := skillauthoring.NewUserStore(cfg.skillsUserDir, cfg.stores.SkillMoves(delivery.EncodeSkillMoveReceipt))
 	if err != nil {
 		return workspaceComposition{}, fmt.Errorf("runtime: build user skill store: %w", err)
 	}
-	skillMaintenance, err := workspace.NewSkillMaintenance(skillStore, authoredWatch)
+	authoredWatcher, err := workspaceadapter.NewAuthoredWatcher(cfg.userHome, skillStore)
 	if err != nil {
-		return workspaceComposition{}, fmt.Errorf("runtime: build skill maintenance: %w", err)
+		return workspaceComposition{}, fmt.Errorf("runtime: build authored resource watcher: %w", err)
+	}
+	authoredWatch, err := workspace.NewAuthoredWatch(scope, workspaceadapter.Resolver{}, authoredWatcher)
+	if err != nil {
+		return workspaceComposition{}, fmt.Errorf("runtime: build authored resource observation: %w", err)
 	}
 	skillLibraries, err := workspaceadapter.NewSkillLibraries(skillStore, filepath.Join(cfg.stores.DataDirectory, "skill-publications"))
 	if err != nil {
 		return workspaceComposition{}, fmt.Errorf("runtime: build skill libraries: %w", err)
 	}
 	return workspaceComposition{
-		scope:            scope,
-		authoredWatch:    authoredWatch,
-		skillLibraries:   skillLibraries,
-		skillMaintenance: skillMaintenance,
-		skillStore:       skillStore,
-		checkpoints:      workspaceadapter.NewCheckpoints(cfg.checkpointDir),
+		scope:          scope,
+		authoredWatch:  authoredWatch,
+		skillLibraries: skillLibraries,
+		skillStore:     skillStore,
+		checkpoints:    workspaceadapter.NewCheckpoints(cfg.checkpointDir),
 	}, nil
 }
 
@@ -178,9 +169,7 @@ func buildExecutionComposition(
 		publish:        policy.invalidations.publish,
 		goalReader:     policy.goalReader,
 		goalStore:      policy.goals,
-		skillStore:     workspaceServices.skillStore,
 		workspace:      workspaceServices,
-		skillArchives:  workspaceServices.skillMaintenance,
 	})
 	lifetime.toolResources = append(lifetime.toolResources, toolRuntime.closers...)
 	if err != nil {

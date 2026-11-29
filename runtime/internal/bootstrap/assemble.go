@@ -44,7 +44,7 @@ func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime
 	if err != nil {
 		return nil, err
 	}
-	workspaceServices, err := buildWorkspaceComposition(cfg, policy.invalidations.publish)
+	workspaceServices, err := buildWorkspaceComposition(cfg)
 	if err != nil {
 		return nil, err
 	}

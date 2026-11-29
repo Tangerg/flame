@@ -22,7 +22,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
 
 	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/scope/core/chat"
@@ -60,9 +59,7 @@ type toolEnvironmentDependencies struct {
 	approvalPolicy *approvals.RuntimePolicy
 	goalReader     *goals.Reader
 	goalStore      goals.Store
-	skillStore     *skillauthoring.Store
 	workspace      workspaceComposition
-	skillArchives  *workspace.SkillMaintenance
 }
 
 type toolEnvironmentBuilder func(context.Context, toolEnvironmentDependencies) (toolEnvironment, error)
@@ -108,8 +105,9 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 }
 
 func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, commandCalls *pluginservices.CommandCalls) (promptsource.SkillSources, error) {
-	cfg := deps.config
-	skillSource, err := promptsource.NewSkillSource(cfg.skillsUserDir, cfg.skillsUserDir)
+	personalLibrary := deps.workspace.skillStore
+	personalRoot := personalLibrary.Library()
+	skillSource, err := promptsource.NewSkillSource(personalRoot, personalRoot)
 	if err != nil {
 		return promptsource.SkillSources{}, fmt.Errorf("runtime: user skill source: %w", err)
 	}
@@ -118,17 +116,17 @@ func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependenci
 		return promptsource.SkillSources{}, err
 	}
 	skillSources := promptsource.SkillSources{Packages: deps.packageSkills, Discover: reviews.Discover}
-	skillCatalog, err := promptsource.NewSkills(cfg.skillsUserDir, skillSources)
+	skillCatalog, err := promptsource.NewSkills(personalRoot, skillSources)
 	if err != nil {
 		return promptsource.SkillSources{}, err
 	}
-	environment.skills, err = workspace.NewSkills(deps.workspace.scope, skillCatalog, deps.skillStore, reviews, deps.workspace.authoredWatch)
+	environment.skills, err = workspace.NewSkills(deps.workspace.scope, skillCatalog, personalLibrary, reviews)
 	if err != nil {
 		return promptsource.SkillSources{}, err
 	}
 	environment.skillLearning, err = pluginservices.NewSkillLearning(pluginservices.SkillLearningConfig{
 		Commands: commandCalls, Callbacks: deps.callbacks, Utility: environment.models.utilityModel,
-		Conversation: deps.conversation, Source: skillSource, Proposals: reviews, Archives: deps.skillArchives,
+		Conversation: deps.conversation, Source: skillSource, Proposals: reviews, Archives: personalLibrary,
 	})
 	if err != nil {
 		return promptsource.SkillSources{}, err
@@ -202,7 +200,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		SandboxShell:         cfg.sandboxShell,
 		SandboxReadOnlyPaths: cfg.sandboxReadOnlyPaths,
 	}
-	buildConfig.SkillUsage = deps.skillStore
+	buildConfig.SkillUsage = deps.workspace.skillStore
 	buildConfig.PlanMode = deps.approvalPolicy
 	buildConfig.ToolResults = cfg.stores.ToolResults
 	buildConfig.GoalReader = deps.goalReader

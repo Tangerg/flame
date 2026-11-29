@@ -2,7 +2,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId } from "@flame/runtime-client";
-import { collectRunEvents, nextRuntimeEvent, originalOpeningEvents } from "./observation";
+import {
+  collectRunEvents,
+  nextRuntimeEvent,
+  originalOpeningEvents,
+  watchRuntimeTopic,
+} from "./observation";
 import { managedSkillName, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
@@ -87,6 +92,28 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
 
     streamController.abort();
     await runtimeEvents.return?.();
+  }, 30_000);
+
+  it("refreshes the personal library when an editor changes an archived skill", async () => {
+    await fixture.client.skills.archive(managedSkillName);
+    const path = join(fixture.runtimeStore, "skills", "_archive", managedSkillName, "SKILL.md");
+    const original = await readFile(path, "utf8");
+    try {
+      const { events } = await watchRuntimeTopic(fixture.client, "skills.changed");
+      const description = "Update the archived workflow from an external editor.";
+      await writeFile(
+        path,
+        `---\nname: ${managedSkillName}\ndescription: ${description}\n---\n\nUse the revised workflow.\n`,
+      );
+      const { data } = await fixture.client.skills.listLibrary();
+      expect(data).toContainEqual(
+        expect.objectContaining({ name: managedSkillName, description, lifecycle: "archived" }),
+      );
+      await nextRuntimeEvent(events, "skills.changed");
+    } finally {
+      await writeFile(path, original);
+      await fixture.client.skills.restore(managedSkillName);
+    }
   }, 30_000);
 
   it("keeps project skill precedence when the personal library changes", async () => {

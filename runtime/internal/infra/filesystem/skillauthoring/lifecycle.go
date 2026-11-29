@@ -29,75 +29,75 @@ type MoveJournal interface {
 
 var errUserLifecycleRequired = errors.New("skillauthoring: lifecycle commands require the personal library")
 
-func (s *Store) Move(ctx context.Context, name string, to skills.Lifecycle, receipt operation.ReplayClaim) ([]string, error) {
+func (s *Store) Move(ctx context.Context, name string, to skills.Lifecycle, receipt operation.ReplayClaim) error {
 	if s.moves == nil {
-		return nil, errUserLifecycleRequired
+		return errUserLifecycleRequired
 	}
 	if err := skills.ValidateName(name); err != nil {
-		return nil, err
+		return err
 	}
 	if err := to.Validate(); err != nil {
-		return nil, err
+		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	root, release, err := s.openWritableRoot(ctx, "move skill")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer release()
 	source, destination := s.movePaths(name, to)
 	directory, revision, err := readMoveSource(ctx, root, name, source)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := requireVacantDirectory(root, destination); err != nil {
-		return nil, err
+		return err
 	}
 	usage, err := readUsage(ctx, root)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	move := LifecycleMove{Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision, Receipt: receipt}
 	if err := s.moves.Prepare(ctx, move); err != nil {
-		return nil, err
+		return err
 	}
-	moved, refusal, err := s.completeMove(ctx, root, move, usage)
-	return moved, errors.Join(refusal, err)
+	refusal, err := s.completeMove(ctx, root, move, usage)
+	return errors.Join(refusal, err)
 }
 
-func (s *Store) RecoverPendingMove(ctx context.Context) ([]string, error) {
+func (s *Store) RecoverPendingMove(ctx context.Context) error {
 	if s.moves == nil {
-		return nil, errUserLifecycleRequired
+		return errUserLifecycleRequired
 	}
 	move, pending, err := s.moves.Pending(ctx)
 	if err != nil || !pending {
-		return nil, err
+		return err
 	}
 	return s.ResumeMove(ctx, move.Receipt)
 }
 
-func (s *Store) ResumeMove(ctx context.Context, receipt operation.ReplayClaim) ([]string, error) {
+func (s *Store) ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error {
 	if s.moves == nil {
-		return nil, errUserLifecycleRequired
+		return errUserLifecycleRequired
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	root, release, err := s.openLeasedRoot(ctx, "recover skill move")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer release()
 	move, pending, err := s.moves.Pending(ctx)
 	if err != nil || !pending || move.Receipt != receipt {
-		return nil, err
+		return err
 	}
 	usage, err := readUsage(ctx, root)
 	if err != nil {
-		return nil, errors.Join(operation.ErrOutcomePending, err)
+		return errors.Join(operation.ErrOutcomePending, err)
 	}
-	changed, _, err := s.completeMove(ctx, root, move, usage)
-	return changed, err
+	_, err = s.completeMove(ctx, root, move, usage)
+	return err
 }
 
 func (s *Store) requireSettledMove(ctx context.Context) error {
@@ -143,48 +143,45 @@ func readMoveSource(ctx context.Context, root *os.Root, name, source string) (st
 	return directory, digestDocument(content, true), nil
 }
 
-func (s *Store) completeMove(ctx context.Context, root *os.Root, move LifecycleMove, usage map[string]usageRecord) (changed []string, refusal, pendingErr error) {
+func (s *Store) completeMove(ctx context.Context, root *os.Root, move LifecycleMove, usage map[string]usageRecord) (refusal, pendingErr error) {
 	source, destination := s.movePaths(move.Name, move.Destination)
-	moved, cause := move.apply(ctx, root, source, destination, usage)
-	if moved {
-		changed = s.skillIdentities(source, destination)
-	}
+	cause := move.apply(ctx, root, source, destination, usage)
 	if cause != nil && !errors.Is(cause, skills.ErrNotFound) && !errors.Is(cause, skills.ErrConflict) {
-		return changed, nil, errors.Join(operation.ErrOutcomePending, cause)
+		return nil, errors.Join(operation.ErrOutcomePending, cause)
 	}
 	if err := s.moves.Complete(ctx, move, cause); err != nil {
-		return changed, nil, errors.Join(operation.ErrOutcomePending, err)
+		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
-	return changed, cause, nil
+	return cause, nil
 }
 
-func (m LifecycleMove) apply(ctx context.Context, root *os.Root, source, destination string, usage map[string]usageRecord) (bool, error) {
+func (m LifecycleMove) apply(ctx context.Context, root *os.Root, source, destination string, usage map[string]usageRecord) error {
 	current, err := moveDirectoryID(root, destination)
 	if err == nil && current == m.DirectoryID {
-		return true, m.finishArchive(ctx, root, usage)
+		return m.finishArchive(ctx, root, usage)
 	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, skills.ErrConflict) {
-		return false, err
+		return err
 	}
 	if sourceErr := m.verifySource(root, source); sourceErr != nil {
-		return false, sourceErr
+		return sourceErr
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
-		return false, fmt.Errorf("%w: %q", skills.ErrConflict, destination)
+		return fmt.Errorf("%w: %q", skills.ErrConflict, destination)
 	}
 	if err := root.MkdirAll(filepath.Dir(destination), filesystem.SharedDirectoryMode); err != nil {
-		return false, err
+		return err
 	}
 	// Give a restored Skill a fresh grace floor before making it discoverable.
 	if m.Destination == skills.Active {
 		if err := clearSkillUsage(ctx, root, usage, m.Name); err != nil {
-			return false, err
+			return err
 		}
 	}
 	if err := root.Rename(source, destination); err != nil {
-		return false, err
+		return err
 	}
-	return true, m.finishArchive(ctx, root, usage)
+	return m.finishArchive(ctx, root, usage)
 }
 
 func (m LifecycleMove) verifySource(root *os.Root, source string) error {
@@ -220,18 +217,18 @@ func clearSkillUsage(ctx context.Context, root *os.Root, usage map[string]usageR
 	return writeUsage(ctx, root, usage)
 }
 
-func (s *Store) archiveActive(root *os.Root, name string) ([]string, error) {
+func (s *Store) archiveActive(root *os.Root, name string) error {
 	active, archived := s.movePaths(name, skills.Archived)
 	if err := requireVacantDirectory(root, archived); err != nil {
-		return nil, err
+		return err
 	}
 	if err := root.MkdirAll(archivedSubdir, filesystem.SharedDirectoryMode); err != nil {
-		return nil, fmt.Errorf("skillauthoring: create archive area: %w", err)
+		return fmt.Errorf("skillauthoring: create archive area: %w", err)
 	}
 	if err := root.Rename(active, archived); err != nil {
-		return nil, fmt.Errorf("skillauthoring: archive %q: %w", name, err)
+		return fmt.Errorf("skillauthoring: archive %q: %w", name, err)
 	}
-	return s.skillIdentities(active, archived), nil
+	return nil
 }
 
 func requireVacantDirectory(root *os.Root, directory string) error {

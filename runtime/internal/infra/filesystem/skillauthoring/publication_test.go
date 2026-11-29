@@ -60,7 +60,7 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = store.Publish(ctx, proposal, previous, permit, journal, func(ctx context.Context, write func(context.Context) error) error {
+			err = store.Publish(ctx, proposal, previous, permit, journal, func(ctx context.Context, write func(context.Context) error) error {
 				return write(ctx)
 			})
 			if !errors.Is(err, test.want) {
@@ -109,7 +109,7 @@ func leavePreparedPublication(t *testing.T, store *Store, proposal skills.Propos
 		t.Fatal(err)
 	}
 	if place {
-		if _, err := p.place(t.Context(), proof); err != nil {
+		if err := p.place(t.Context(), proof); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 
@@ -45,6 +44,8 @@ func NewRepositoryStore(repository, library string) (*Store, error) {
 }
 
 func (s *Store) Library() string { return s.root }
+
+func (s *Store) ArchiveLibrary() string { return filepath.Join(s.root, archivedSubdir) }
 
 func (s *Store) openRoot() (*os.Root, error) {
 	if s.repository != "" {
@@ -110,24 +111,6 @@ func (s *Store) activeDir(name string) string { return name }
 
 func (s *Store) archiveDir(name string) string {
 	return filepath.Join(archivedSubdir, name)
-}
-
-func (s *Store) skillIdentities(directories ...string) []string {
-	identities := make([]string, 0, len(directories))
-	for _, directory := range directories {
-		identities = append(identities, filepath.Join(s.root, directory, skillspec.SkillFile))
-	}
-	return distinctPaths(identities)
-}
-
-func distinctPaths(paths []string) []string {
-	out := make([]string, 0, len(paths))
-	for _, path := range paths {
-		if path != "" && !slices.Contains(out, path) {
-			out = append(out, path)
-		}
-	}
-	return out
 }
 
 func validateSkill(ctx context.Context, name string, content []byte) error {

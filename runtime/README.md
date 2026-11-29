@@ -955,9 +955,9 @@ unchanged configuration do not. Quiescence controls existing executions,
 while every committed execution change, including disable, invalidates
 unpublished assemblies of that installation. A withdrawal failure after the durable
 write preserves this invalidation; a rejected write cannot originate one.
-Plugin and Skill read invalidations likewise follow the durable write, outside admission
-and before realization. Withdrawal failure cannot suppress a committed change's notices;
-a refused write publishes none.
+Plugin read invalidations likewise follow the durable write, outside admission
+and before realization. Withdrawal failure cannot suppress a committed change's notices.
+Skill proposal invalidations follow the durable review queue change.
 
 `plugins.setEnablement` commits the desired enablement and its acknowledgement in
 the same installation transaction. Retrying the original command returns its
@@ -1862,9 +1862,10 @@ and recreation. Sampling does not enter child directories or read their files;
 symlink metadata belongs to the link entry rather than its target.
 Automatic retirement and explicit removal may overlap; an already absent
 registration completes removal. Other registration failures remain explicit
-observation failures. A committed Skill publication updates only the Skill
-observer's baseline for the published paths before it emits the catalog
-invalidation. Hook and workspace file observations follow filesystem events.
+observation failures. Skill file observations cover the active and archived
+personal library and each subscribed workspace's authored Skills. Both external
+edits and Runtime publications reach the catalog through the same filesystem
+observation.
 
 ## Workspace search outcomes
 

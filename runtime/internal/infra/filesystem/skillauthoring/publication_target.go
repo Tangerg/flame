@@ -103,35 +103,35 @@ func (p publication) prepare(ctx context.Context) (publicationProof, error) {
 	return publicationProof{FileID: id, Revision: digestDocument(content, true)}, nil
 }
 
-func (p publication) place(ctx context.Context, proof publicationProof) ([]string, error) {
+func (p publication) place(ctx context.Context, proof publicationProof) error {
 	// The original staged file identifies this publication even if a later edit
 	// has changed its bytes. A same-content replacement cannot prove the move.
 	for _, document := range []string{p.activeDocument(), filepath.Join(p.store.archiveDir(p.proposal.Name), skillspec.SkillFile)} {
 		id, err := documentFileID(p.root, document)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if id == proof.FileID {
-			return nil, nil
+			return nil
 		}
 	}
 	if err := p.verifyStage(proof); err != nil {
-		return nil, err
+		return err
 	}
 	if _, err := p.preimage(); err != nil {
-		return nil, err
+		return err
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	source, destination := p.stagedDirectory(), p.proposal.Name
 	if p.proposal.Revises {
 		source, destination = filepath.Join(source, skillspec.SkillFile), p.activeDocument()
 	}
 	if err := p.root.Rename(source, destination); err != nil {
-		return nil, fmt.Errorf("skill publication: place %q: %w", p.proposal.Name, err)
+		return fmt.Errorf("skill publication: place %q: %w", p.proposal.Name, err)
 	}
-	return p.store.skillIdentities(p.proposal.Name), nil
+	return nil
 }
 
 func (p publication) verifyStage(proof publicationProof) error {

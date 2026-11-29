@@ -13,27 +13,25 @@ import (
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/fileobservation"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
 type AuthoredWatcher struct {
-	hooksHome  string
-	skillsHome string
+	hooksHome      string
+	personalSkills *skillauthoring.Store
 }
 
 var _ workspaceapp.AuthoredResourceWatcher = AuthoredWatcher{}
 
-func NewAuthoredWatcher(hooksHome, skillsHome string) (AuthoredWatcher, error) {
+func NewAuthoredWatcher(hooksHome string, personalSkills *skillauthoring.Store) (AuthoredWatcher, error) {
 	if hooksHome == "" || !filepath.IsAbs(hooksHome) {
 		return AuthoredWatcher{}, errors.New("workspace authored watcher: hooks home must be absolute")
 	}
-	if skillsHome != "" && !filepath.IsAbs(skillsHome) {
-		return AuthoredWatcher{}, errors.New("workspace authored watcher: skills home must be absolute when set")
+	if personalSkills == nil {
+		return AuthoredWatcher{}, errors.New("workspace authored watcher: personal skill library is required")
 	}
-	return AuthoredWatcher{
-		hooksHome:  filepath.Clean(hooksHome),
-		skillsHome: cleanOptionalPath(skillsHome),
-	}, nil
+	return AuthoredWatcher{hooksHome: filepath.Clean(hooksHome), personalSkills: personalSkills}, nil
 }
 
 func (a AuthoredWatcher) Watch(
@@ -41,7 +39,7 @@ func (a AuthoredWatcher) Watch(
 	resources []workspaceapp.AuthoredResource,
 	notify func(workspaceapp.AuthoredResource),
 	report func(error),
-) (workspaceapp.AuthoredObservation, error) {
+) (io.Closer, error) {
 	targets := make([]fileobservation.Target, 0, 1+len(scopes)*2)
 	if slices.Contains(resources, workspaceapp.AuthoredHooks) {
 		targets = append(targets, fileobservation.Target{
@@ -74,47 +72,36 @@ func (a AuthoredWatcher) Watch(
 
 type authoredObservation struct {
 	hooks  io.Closer
-	skills fileobservation.ChildFilesObservation
+	skills io.Closer
 }
 
 func (a authoredObservation) Close() error {
 	return errors.Join(a.hooks.Close(), a.skills.Close())
 }
 
-func (a authoredObservation) ReconcileSkillPublication(paths []string) error {
-	return a.skills.AdvancePublishedPaths(paths)
-}
-
 func (a AuthoredWatcher) skillTargets(
 	scopes []workspaceapp.AuthoredScope,
 	resources []workspaceapp.AuthoredResource,
 ) []fileobservation.ChildFileTarget {
-	targets := make([]fileobservation.ChildFileTarget, 0, 2*(len(scopes)+1))
 	if !slices.Contains(resources, workspaceapp.AuthoredSkills) {
-		return targets
+		return nil
 	}
-	if a.skillsHome != "" {
-		targets = append(targets, fileobservation.ChildFileTarget{
-			Path: a.skillsHome, Boundary: a.skillsHome, FileName: skillspec.SkillFile,
-			MaxEntries: domainskills.MaxSkillDirectoryEntries,
-			MaxBytes:   domainskills.MaxAuthoredSkillDocumentBytes,
-		})
-	}
+	personalRoot := a.personalSkills.Library()
+	targets := make([]fileobservation.ChildFileTarget, 0, 2+len(scopes))
+	targets = append(targets, skillFileTarget(personalRoot, personalRoot),
+		skillFileTarget(a.personalSkills.ArchiveLibrary(), personalRoot))
 	for _, scope := range scopes {
-		targets = append(targets, fileobservation.ChildFileTarget{
-			Path: promptsource.RepositorySkillDir(scope.Workspace), Boundary: scope.Workspace,
-			FileName: skillspec.SkillFile, MaxEntries: domainskills.MaxSkillDirectoryEntries,
-			MaxBytes: domainskills.MaxAuthoredSkillDocumentBytes,
-		})
+		targets = append(targets, skillFileTarget(promptsource.RepositorySkillDir(scope.Workspace), scope.Workspace))
 	}
 	return targets
 }
 
-func cleanOptionalPath(path string) string {
-	if path == "" {
-		return ""
+func skillFileTarget(path, boundary string) fileobservation.ChildFileTarget {
+	return fileobservation.ChildFileTarget{
+		Path: path, Boundary: boundary, FileName: skillspec.SkillFile,
+		MaxEntries: domainskills.MaxSkillDirectoryEntries,
+		MaxBytes:   domainskills.MaxAuthoredSkillDocumentBytes,
 	}
-	return filepath.Clean(path)
 }
 
 func directoriesRootToLeaf(root, leaf string) ([]string, error) {

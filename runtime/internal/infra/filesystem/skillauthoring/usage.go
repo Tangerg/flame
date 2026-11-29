@@ -67,32 +67,31 @@ func (s *Store) RecordUse(ctx context.Context, name string, now time.Time) error
 	return writeUsage(ctx, root, usage)
 }
 
-func (s *Store) SweepIdle(ctx context.Context, now time.Time, inactiveSince time.Time) ([]string, []string, error) {
-	if err := contextError(ctx, "sweep skills"); err != nil {
-		return nil, nil, err
+func (s *Store) ArchiveIdle(ctx context.Context, now time.Time, inactiveSince time.Time) ([]string, error) {
+	if err := contextError(ctx, "archive idle skills"); err != nil {
+		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	root, cleanup, err := s.openWritableRoot(ctx, "sweep skills")
+	root, cleanup, err := s.openWritableRoot(ctx, "archive idle skills")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	defer cleanup()
 
 	names, err := activeSkillNames(ctx, root)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	usage, err := readUsage(ctx, root)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var archived []string
-	var identities []string
 	for _, name := range names {
 		content, found, err := readSkill(root, name)
 		if err != nil {
-			return archived, identities, err
+			return archived, err
 		}
 		if !found {
 			continue
@@ -102,7 +101,7 @@ func (s *Store) SweepIdle(ctx context.Context, now time.Time, inactiveSince time
 			continue
 		}
 		if err != nil {
-			return archived, identities, fmt.Errorf("skillauthoring: load idle skill %q: %w", name, err)
+			return archived, fmt.Errorf("skillauthoring: load idle skill %q: %w", name, err)
 		}
 		if skills.ProposalOrigin(skill.Metadata[metadataOrigin]).Validate() != nil {
 			continue
@@ -112,10 +111,8 @@ func (s *Store) SweepIdle(ctx context.Context, now time.Time, inactiveSince time
 			record.FirstSeen = now.UTC()
 		}
 		if !record.lastActivity().After(inactiveSince) {
-			changed, err := s.archiveActive(root, name)
-			identities = append(identities, changed...)
-			if err != nil {
-				return archived, distinctPaths(identities), err
+			if err := s.archiveActive(root, name); err != nil {
+				return archived, err
 			}
 			delete(usage, name)
 			archived = append(archived, name)
@@ -124,9 +121,9 @@ func (s *Store) SweepIdle(ctx context.Context, now time.Time, inactiveSince time
 		usage[name] = record
 	}
 	if err := writeUsage(ctx, root, usage); err != nil {
-		return archived, distinctPaths(identities), err
+		return archived, err
 	}
-	return archived, distinctPaths(identities), nil
+	return archived, nil
 }
 
 func activeSkillNames(ctx context.Context, root *os.Root) ([]string, error) {

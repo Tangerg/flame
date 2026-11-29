@@ -15,35 +15,31 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-func (s *Store) Publish(ctx context.Context, proposal skills.Proposal, previous, permit, journal string, admit func(context.Context, func(context.Context) error) error) ([]string, error) {
+func (s *Store) Publish(ctx context.Context, proposal skills.Proposal, previous, permit, journal string, admit func(context.Context, func(context.Context) error) error) error {
 	if admit == nil {
-		return nil, errors.New("skill publication: original authority is required")
+		return errors.New("skill publication: original authority is required")
 	}
 	if err := s.validatePublication(proposal); err != nil {
-		return nil, err
+		return err
 	}
 	if err := (skills.ProposalRef{Scope: proposal.Scope, Name: proposal.Name, Revision: permit}).Validate(); err != nil {
-		return nil, err
+		return err
 	}
 	if !filepath.IsAbs(journal) {
-		return nil, errors.New("skill publication: private journal is required")
+		return errors.New("skill publication: private journal is required")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	root, release, err := s.openWritableRoot(ctx, "publish approved bytes")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer release()
 	p := publication{store: s, root: root, proposal: proposal, previous: previous, permit: permit}
 	// Skill moves also take the library lease before entering Frame admission.
-	var changed []string
-	err = admit(ctx, func(ctx context.Context) error {
-		var err error
-		changed, err = p.commit(ctx, journal)
-		return err
+	return admit(ctx, func(ctx context.Context) error {
+		return p.commit(ctx, journal)
 	})
-	return changed, err
 }
 
 type publication struct {
@@ -65,51 +61,50 @@ func (p publication) binding() (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(data)), nil
 }
 
-func (p publication) commit(ctx context.Context, journal string) (changed []string, err error) {
+func (p publication) commit(ctx context.Context, journal string) (err error) {
 	if err := os.MkdirAll(journal, filesystem.PrivateDirectoryMode); err != nil {
-		return nil, err
+		return err
 	}
 	root, err := os.OpenRoot(journal)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	receipt := publicationReceipt{root: root, permit: p.permit}
 	binding, err := p.binding()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	record, found, err := receipt.load()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if found && record.Binding != binding {
-		return nil, skills.ErrProposalChanged
+		return skills.ErrProposalChanged
 	}
 	if !found {
 		proof, err := p.prepare(ctx)
 		if err != nil {
-			return nil, p.settle(ctx, receipt, binding, err)
+			return p.settle(ctx, receipt, binding, err)
 		}
 		record = publicationRecord{Binding: binding, State: publicationPrepared, Proof: &proof}
 		if err := receipt.save(record); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	return p.apply(ctx, receipt, record)
 }
 
-func (p publication) apply(ctx context.Context, receipt publicationReceipt, record publicationRecord) ([]string, error) {
+func (p publication) apply(ctx context.Context, receipt publicationReceipt, record publicationRecord) error {
 	switch record.State {
 	case publicationPublished:
 		p.cleanStage(ctx)
-		return nil, nil
+		return nil
 	case publicationRefused:
 		p.cleanStage(ctx)
-		return nil, skills.ErrPublicationRefused
+		return skills.ErrPublicationRefused
 	}
-	changed, err := p.place(ctx, *record.Proof)
-	return changed, p.settle(ctx, receipt, record.Binding, err)
+	return p.settle(ctx, receipt, record.Binding, p.place(ctx, *record.Proof))
 }
 
 func (p publication) settle(ctx context.Context, receipt publicationReceipt, binding string, cause error) error {
