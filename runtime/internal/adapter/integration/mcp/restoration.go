@@ -39,8 +39,8 @@ func (e *restorationEvidence) snapshot() framehost.BindingSnapshot {
 	return e.binding.Clone()
 }
 
-func (s *Installed) restoreRetained(ctx context.Context, original plugin.Activation, grant framehost.ScopeGrant) error {
-	evidence := &restorationEvidence{recordID: original.Identity().String()}
+func (s *Installed) restoreRetained(ctx context.Context, original framevalue.Digest, grant framehost.ScopeGrant) error {
+	evidence := &restorationEvidence{recordID: original.String()}
 	attempt := context.WithValue(ctx, restorationEvidenceKey{}, evidence)
 	use, err := s.host.AcquireRecord(attempt, evidence.recordID, framehost.UseConfig{Owner: s.owner, Scope: grant})
 	if errors.Is(err, errBindingNotRetained) {
@@ -65,17 +65,16 @@ func (e *restorationFailure) Error() string {
 
 func (e *restorationFailure) Unwrap() error { return e.cause }
 
-func (s *Installed) failedRestoration(ctx context.Context, original plugin.Activation, attempted framehost.BindingSnapshot, cause error) error {
+func (s *Installed) failedRestoration(ctx context.Context, original framevalue.Digest, attempted framehost.BindingSnapshot, cause error) error {
 	identity, err := attempted.Identity()
 	lifetime := s.owner.Context()
-	waitErr, lifetimeErr := ctx.Err(), lifetime.Err()
+	waitErr, lifetimeErr := frame.ContextError(ctx), frame.ContextError(lifetime)
 	return &restorationFailure{
-		binding: original.Identity(),
+		binding: original,
 		// SDK cleanup can report cancellation without ending the admitted wait
 		// or its Host. Only those original lifetimes may cancel this conclusion.
-		completed: waitErr == nil && lifetimeErr == nil && err == nil && identity == original.Identity(),
-		cause: plugins.FrameworkError(errors.Join(cause, waitErr, context.Cause(ctx),
-			lifetimeErr, context.Cause(lifetime))),
+		completed: waitErr == nil && lifetimeErr == nil && err == nil && identity == original,
+		cause:     plugins.FrameworkError(errors.Join(cause, waitErr, lifetimeErr)),
 	}
 }
 

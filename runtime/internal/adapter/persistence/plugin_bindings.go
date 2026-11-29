@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/frame/sqlite"
@@ -158,26 +157,6 @@ func (b *Bundle) RecoverPluginBindings(ctx context.Context) error {
 		}
 	}
 	return b.PluginUses.CompactSettled(ctx)
-}
-
-func (b *Bundle) PendingPluginBindings(ctx context.Context) ([]plugin.Activation, error) {
-	return scopedValue(ctx, b.db.read, func(ctx context.Context) ([]plugin.Activation, error) {
-		commands, err := pendingCommandBindings(ctx, b.db)
-		if err != nil {
-			return nil, err
-		}
-		checkpoints, err := pendingCheckpointBindings(ctx, b.db)
-		if err != nil {
-			return nil, err
-		}
-		var result []plugin.Activation
-		for _, binding := range append(commands, checkpoints...) {
-			if !slices.ContainsFunc(result, binding.Equal) {
-				result = append(result, binding)
-			}
-		}
-		return result, nil
-	})
 }
 
 func (b *Bundle) RetainsPluginContent(ctx context.Context, digest framevalue.Digest) (bool, error) {

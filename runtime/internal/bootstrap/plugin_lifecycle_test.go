@@ -197,6 +197,24 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 			t.Errorf("unreadable checkpoint lost its retained release protection: %v", result.Failure)
 		}
 	})
+	t.Run("an independent catalog connects with an unreadable checkpoint", func(t *testing.T) {
+		const serverName = "independent"
+		independent := &poMCPRuntime{t: t, host: host, api: api, endpoint: endpoint}
+		source := poMCPPackage(t, map[string]string{
+			"plugin.json": `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"independent-catalog","version":"1.0.0"}`,
+			"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"` + serverName + `":` + testMCPServerJSON(t, server.URL) + `}}`,
+		})
+		authorPluginPackage(t, source)
+		added := independent.installAndInspect(source, "install-independent-catalog")
+		makeCheckpointBindingUnreadable(t, cfg.stores.DataDirectory)
+		independent.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: added.ID, Enabled: true}, "enable-independent-catalog")
+		waitCallContributor(t, independent, added.ID)
+		id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: added.ID}, Name: serverName}
+		if tools := independent.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &id}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) == 0 {
+			t.Fatal("independent catalog did not publish its tool")
+		}
+		independent.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: added.ID}, "remove-independent-catalog")
+	})
 	blocked := invoke(delivery.PluginsSelect, *staged, "select-while-waiting")
 	if blocked.Failure == nil || !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("waiting dependency switch: %v", blocked.Failure)
@@ -240,18 +258,18 @@ func makeCheckpointBindingUnreadable(t *testing.T, directory string) {
 			t.Error(err)
 		}
 	})
-	var root, original string
-	var position int
-	if err := db.QueryRowContext(t.Context(), `SELECT root_member_id, position, binding_json
-		FROM executor_checkpoint_bindings ORDER BY root_member_id, position LIMIT 1`).Scan(&root, &position, &original); err != nil {
+	var digest, original string
+	if err := db.QueryRowContext(t.Context(), `SELECT record.digest,record.canonical
+		FROM executor_checkpoint_bindings binding JOIN plugin_binding_records record ON record.digest=binding.binding_digest
+		ORDER BY binding.root_member_id,binding.position LIMIT 1`).Scan(&digest, &original); err != nil {
 		t.Fatal(err)
 	}
-	const updateBinding = `UPDATE executor_checkpoint_bindings SET binding_json=? WHERE root_member_id=? AND position=?`
-	if _, err := db.ExecContext(t.Context(), updateBinding, `{"unreadable":true}`, root, position); err != nil {
+	const updateBinding = `UPDATE plugin_binding_records SET canonical=? WHERE digest=?`
+	if _, err := db.ExecContext(t.Context(), updateBinding, `{"unreadable":true}`, digest); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := db.ExecContext(context.Background(), updateBinding, original, root, position); err != nil {
+		if _, err := db.ExecContext(context.Background(), updateBinding, original, digest); err != nil {
 			t.Error(err)
 		}
 	})

@@ -154,7 +154,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	permission, err := mcpadapter.NewCatalogPermission(cfg.stores.Admission, cfg.stores.PendingPluginBindings)
+	permission, err := mcpadapter.NewCatalogPermission(cfg.stores.Admission, cfg.stores)
 	if err != nil {
 		return nil, err
 	}

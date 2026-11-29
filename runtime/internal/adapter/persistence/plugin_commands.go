@@ -5,11 +5,9 @@ import (
 	"database/sql"
 	json "encoding/json/v2"
 	"errors"
-	"slices"
 	"strings"
 
 	flameidentity "github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
@@ -36,7 +34,6 @@ type storedPluginCommandBinding struct {
 	Contribution   string               `json:"contribution"`
 	Export         string               `json:"export"`
 	Invocation     framecall.Invocation `json:"invocation"`
-	Activation     string               `json:"activation"`
 }
 
 func (b storedPluginCommandBinding) provider() (plugin.Dependency, error) {
@@ -51,8 +48,9 @@ func (b storedPluginCommandBinding) provider() (plugin.Dependency, error) {
 	return plugin.Dependency{InstallationID: installation, Digest: digest}, nil
 }
 
-func (b storedPluginCommandBinding) restore(id string, phase plugin.CommandPhase) (*plugin.Command, error) {
+func (b storedPluginCommandBinding) restore(id string, phase plugin.CommandPhase, activation plugin.Activation) (*plugin.Command, error) {
 	record := plugin.CommandBinding{ID: id, Phase: phase, Method: b.Method, Export: b.Export, Invocation: b.Invocation}
+	record.Activation = activation
 	var err error
 	if record.Input, err = framevalue.ParseJSON([]byte(b.Input)); err != nil {
 		return nil, err
@@ -69,17 +67,16 @@ func (b storedPluginCommandBinding) restore(id string, phase plugin.CommandPhase
 	if record.Contribution, err = plugin.ParseContributionID(b.Contribution); err != nil {
 		return nil, err
 	}
-	if record.Activation, err = plugins.ReadActivation([]byte(b.Activation)); err != nil {
-		return nil, err
-	}
 	return plugin.RestoreCommand(record)
 }
 
 func (s *pluginCommandStore) Get(ctx context.Context, id string) (*plugin.Command, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (*plugin.Command, bool, error) {
 		var phase plugin.CommandPhase
-		var binding sql.NullString
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT phase,binding_json FROM plugin_commands WHERE id=?`, id).Scan(&phase, &binding)
+		var binding, digest, canonical sql.NullString
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT command.phase,command.binding_json,command.binding_digest,record.canonical
+			FROM plugin_commands command LEFT JOIN plugin_binding_records record ON record.digest=command.binding_digest
+			WHERE command.id=?`, id).Scan(&phase, &binding, &digest, &canonical)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, false, nil
 		}
@@ -97,7 +94,11 @@ func (s *pluginCommandStore) Get(ctx context.Context, id string) (*plugin.Comman
 		if err := json.Unmarshal([]byte(binding.String), &record, json.RejectUnknownMembers(true)); err != nil {
 			return nil, false, err
 		}
-		command, err := record.restore(id, phase)
+		activation, err := readPluginActivation(digest.String, canonical.String)
+		if err != nil {
+			return nil, false, err
+		}
+		command, err := record.restore(id, phase, activation)
 		return command, err == nil, err
 	})
 }
@@ -108,10 +109,8 @@ func (s *pluginCommandStore) Save(ctx context.Context, command *plugin.Command) 
 	}
 	record := command.Snapshot()
 	var binding sql.NullString
+	var bindingDigest string
 	if command.HasBinding() {
-		if _, err := plugins.DecodeActivation(record.Activation); err != nil {
-			return err
-		}
 		encoded, err := json.Marshal(storedPluginCommandBinding{
 			Method:         record.Method,
 			Input:          record.Input.String(),
@@ -122,17 +121,18 @@ func (s *pluginCommandStore) Save(ctx context.Context, command *plugin.Command) 
 			Contribution:   record.Contribution.String(),
 			Export:         record.Export,
 			Invocation:     record.Invocation,
-			Activation:     record.Activation.Binding.String(),
 		})
 		if err != nil {
 			return err
 		}
 		binding = sql.NullString{String: string(encoded), Valid: true}
+		bindingDigest = record.Activation.Identity().String()
 	}
 	encoded, err := json.Marshal(struct {
-		Phase   plugin.CommandPhase `json:"phase"`
-		Binding string              `json:"binding"`
-	}{record.Phase, binding.String})
+		Phase         plugin.CommandPhase `json:"phase"`
+		Binding       string              `json:"binding"`
+		BindingDigest string              `json:"bindingDigest,omitzero"`
+	}{record.Phase, binding.String, bindingDigest})
 	if err != nil {
 		return err
 	}
@@ -167,16 +167,17 @@ func (s *pluginCommandStore) save(ctx context.Context, command *plugin.Command, 
 			return plugin.ErrInvalid
 		}
 		db := s.db.connection(ctx)
-		if _, err := db.ExecContext(ctx, `INSERT INTO plugin_commands(id,binding_json,phase) VALUES(?,?,?)`, r.ID, binding, r.Phase); err != nil {
-			return err
-		}
-		for _, dependency := range r.Activation.Dependencies {
-			if _, err := db.ExecContext(ctx, `INSERT INTO plugin_command_release_references(command_id,installation_id,digest) VALUES(?,?,?)`,
-				r.ID, dependency.InstallationID.String(), dependency.Digest.String()); err != nil {
+		var bindingDigest sql.NullString
+		if binding.Valid {
+			digest, err := recordPluginBinding(ctx, db, r.Activation)
+			if err != nil {
 				return err
 			}
+			bindingDigest = sql.NullString{String: digest.String(), Valid: true}
 		}
-		return nil
+		_, err = db.ExecContext(ctx, `INSERT INTO plugin_commands(id,binding_json,binding_digest,phase) VALUES(?,?,?,?)`,
+			r.ID, binding, bindingDigest, r.Phase)
+		return err
 	})
 }
 
@@ -187,36 +188,4 @@ func pendingCommandCondition() string {
 		names[index] = string(phase)
 	}
 	return "command.phase IN ('" + strings.Join(names, "','") + "')"
-}
-
-func pendingCommandBindings(ctx context.Context, db *database) ([]plugin.Activation, error) {
-	rows, err := db.connection(ctx).QueryContext(ctx, `SELECT binding_json FROM plugin_commands command WHERE `+pendingCommandCondition()+` ORDER BY id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var bindings []plugin.Activation
-	for rows.Next() {
-		var source string
-		if err := rows.Scan(&source); err != nil {
-			return nil, err
-		}
-		var binding storedPluginCommandBinding
-		if err := json.Unmarshal([]byte(source), &binding, json.RejectUnknownMembers(true)); err != nil {
-			return nil, err
-		}
-		provider, err := binding.provider()
-		if err != nil {
-			return nil, err
-		}
-		activation, err := plugins.ReadActivation([]byte(binding.Activation))
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(activation.Dependencies, provider) {
-			return nil, plugin.ErrInvalid
-		}
-		bindings = append(bindings, activation)
-	}
-	return bindings, rows.Err()
 }

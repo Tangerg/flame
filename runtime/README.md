@@ -282,8 +282,9 @@ that parks or finishes the Run. A later boundary of the same Run replaces its
 pending decision. After restart, the original author can pause the Goal for
 a question that still awaits input or settle the Run's terminal outcome.
 
-MCP catalog restoration rechecks each original binding through its current
-business owner under Frame admission. If that owner has already settled, its
+MCP catalog restoration finds retained bindings that share an exact Frame Unit
+with the requested catalog plan. Under Frame admission it rechecks the original
+binding's digest and its current business references. If the owners have settled, the
 earlier catalog snapshot requires no restoration and cannot authorize original
 execution. Current catalog acquisition proceeds through its ordinary plan;
 storage failures and unavailable original sources remain explicit failures.
@@ -945,14 +946,13 @@ together. When the proposed configuration already holds, the receipt confirms it
 inside an installation transaction. Configuration requires a digest and a client
 built against the current protocol. Runtime derives quiescence
 from the canonical union of owner-provided dependency projections: the installation ID and
-release digest set of every owned executable manifest, covering package Skills and
-installation MCP tools, and the same set stored relationally with each pending
-execution checkpoint in the checkpoint's own transaction, plus unresolved commands'
-durable original installation/release bindings. Checkpoint and command writes
-derive typed release references in their own transactions. Installation admission
-uses the references for the addressed installation, and recovery decodes the
-original binding when it restores execution. This schema requires a fresh
-Runtime data directory.
+release digest set of every owned executable manifest, the direct resource references
+of each pending execution checkpoint, and the original Frame Units retained by
+checkpoints and unresolved commands. Each captured binding is stored once by digest
+with its exact Unit references. Checkpoints and commands retain it in their own
+transactions. Installation admission queries releases for the addressed installation.
+Recovery decodes the original binding when it restores execution. This schema
+requires a fresh Runtime data directory.
 Installation changes, including the capacity check of a new install, and the
 publication of an assembled execution and command binding/dispatch share one short serialization point. Run
 assembly, model resolution and package reads happen outside it, so a pending change

@@ -385,14 +385,20 @@ func currentSchema() []string {
             installation_id TEXT NOT NULL,
             contribution_id TEXT NOT NULL
         )`,
+		pluginBindingRecordsSchema(),
+		pluginBindingUnitsSchema(),
+		`CREATE INDEX IF NOT EXISTS idx_plugin_binding_units_source
+			ON plugin_binding_units(installation_id,release_digest,unit_id)`,
 		`CREATE TABLE IF NOT EXISTS plugin_commands (
             id TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 256),
             binding_json TEXT CHECK (json_valid(binding_json) AND json_type(binding_json)='object'),
+			binding_digest TEXT REFERENCES plugin_binding_records(digest),
             phase TEXT NOT NULL CHECK (phase IN ('prepared','dispatched','observed','retired')),
+			CHECK ((binding_json IS NULL) = (binding_digest IS NULL)),
             CHECK (binding_json IS NOT NULL OR phase='retired')
         )`,
-		pluginCommandReleaseReferencesSchema(),
-		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_command BEFORE UPDATE OF id,binding_json ON plugin_commands
+		`CREATE INDEX IF NOT EXISTS idx_plugin_command_binding ON plugin_commands(binding_digest)`,
+		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_command BEFORE UPDATE OF id,binding_json,binding_digest ON plugin_commands
             BEGIN SELECT RAISE(ABORT,'command binding is immutable'); END`,
 		`CREATE TRIGGER IF NOT EXISTS plugin_command_phase BEFORE UPDATE OF phase ON plugin_commands
             WHEN NOT (NEW.phase=OLD.phase OR (OLD.phase='prepared' AND NEW.phase IN ('dispatched','retired')) OR (OLD.phase='dispatched' AND NEW.phase='observed'))
@@ -612,14 +618,21 @@ func currentSchema() []string {
 		`CREATE TABLE IF NOT EXISTS executor_checkpoint_bindings (
 			root_member_id TEXT NOT NULL REFERENCES executor_checkpoints(root_member_id) ON DELETE CASCADE,
 			position INTEGER NOT NULL CHECK(position >= 0),
-			binding_json TEXT NOT NULL CHECK(json_valid(binding_json)),
+			binding_digest TEXT NOT NULL REFERENCES plugin_binding_records(digest),
 			PRIMARY KEY(root_member_id, position)
 		)`,
-		checkpointReleaseReferencesSchema(),
-		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_release_installation
-			ON executor_checkpoint_release_references(installation_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_plugin_command_release_installation
-			ON plugin_command_release_references(installation_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_binding ON executor_checkpoint_bindings(binding_digest)`,
+		`CREATE TRIGGER IF NOT EXISTS discard_unreferenced_checkpoint_binding
+			AFTER DELETE ON executor_checkpoint_bindings
+			BEGIN
+				DELETE FROM plugin_binding_records WHERE digest=OLD.binding_digest
+					AND NOT EXISTS(SELECT 1 FROM executor_checkpoint_bindings WHERE binding_digest=OLD.binding_digest)
+					AND NOT EXISTS(SELECT 1 FROM plugin_commands WHERE binding_digest=OLD.binding_digest);
+			END`,
+		checkpointResourceReferencesSchema(),
+		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_resource_installation
+			ON executor_checkpoint_resource_references(installation_id)`,
+		pendingBindingDigestsSchema(),
 		pendingReleaseReferencesSchema(),
 		// Deliberately not foreign-keyed: feedback may reference runtime records that were
 		// already cleaned up.
@@ -686,34 +699,51 @@ func mcpOAuthSessionsSchema() string {
 		)`, digestCheck("target_fingerprint"))
 }
 
-func checkpointReleaseReferencesSchema() string {
-	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS executor_checkpoint_release_references (
+func checkpointResourceReferencesSchema() string {
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS executor_checkpoint_resource_references (
 			root_member_id TEXT NOT NULL REFERENCES executor_checkpoints(root_member_id) ON DELETE CASCADE,
 			installation_id TEXT NOT NULL CHECK (%s),
 			digest TEXT NOT NULL CHECK (%s),
-			direct_resource INTEGER NOT NULL CHECK (direct_resource IN (0, 1)),
 			PRIMARY KEY(root_member_id, installation_id, digest)
 		)`, installationIDCheck("installation_id"), digestCheck("digest"))
 }
 
-func pluginCommandReleaseReferencesSchema() string {
-	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_command_release_references (
-			command_id TEXT NOT NULL REFERENCES plugin_commands(id) ON DELETE CASCADE,
+func pluginBindingRecordsSchema() string {
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_binding_records (
+			digest TEXT PRIMARY KEY NOT NULL CHECK (%s),
+			canonical TEXT NOT NULL CHECK (json_valid(canonical))
+		)`, digestCheck("digest"))
+}
+
+func pluginBindingUnitsSchema() string {
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_binding_units (
+			binding_digest TEXT NOT NULL REFERENCES plugin_binding_records(digest) ON DELETE CASCADE,
 			installation_id TEXT NOT NULL CHECK (%s),
-			digest TEXT NOT NULL CHECK (%s),
-			PRIMARY KEY(command_id, installation_id, digest)
-		)`, installationIDCheck("installation_id"), digestCheck("digest"))
+			release_digest TEXT NOT NULL CHECK (%s),
+			unit_id TEXT NOT NULL,
+			PRIMARY KEY(binding_digest, installation_id, release_digest, unit_id)
+		)`, installationIDCheck("installation_id"), digestCheck("release_digest"))
+}
+
+func pendingBindingDigestsSchema() string {
+	return `CREATE VIEW IF NOT EXISTS pending_plugin_binding_digests AS
+		SELECT binding.binding_digest
+		  FROM executor_checkpoint_bindings binding
+		  JOIN executor_checkpoints checkpoint USING (root_member_id)
+		 WHERE ` + pendingCheckpointCondition + `
+		UNION
+		SELECT command.binding_digest FROM plugin_commands command
+		 WHERE ` + pendingCommandCondition()
 }
 
 func pendingReleaseReferencesSchema() string {
 	return `CREATE VIEW IF NOT EXISTS pending_plugin_release_references AS
 		SELECT reference.installation_id, reference.digest
-		  FROM executor_checkpoint_release_references reference
+		  FROM executor_checkpoint_resource_references reference
 		  JOIN executor_checkpoints checkpoint USING (root_member_id)
 		 WHERE ` + pendingCheckpointCondition + `
 		UNION
-		SELECT reference.installation_id, reference.digest
-		  FROM plugin_command_release_references reference
-		  JOIN plugin_commands command ON command.id=reference.command_id
-		 WHERE ` + pendingCommandCondition()
+		SELECT units.installation_id, units.release_digest
+		  FROM plugin_binding_units units
+		  JOIN pending_plugin_binding_digests pending USING (binding_digest)`
 }

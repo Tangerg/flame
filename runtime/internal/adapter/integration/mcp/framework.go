@@ -13,19 +13,25 @@ import (
 
 	"github.com/Tangerg/frame"
 	framehost "github.com/Tangerg/frame/host"
+	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 var errBindingNotRetained = fmt.Errorf("mcp: original binding is no longer retained: %w", framehost.ErrUnavailable)
 
+type retainedBindings interface {
+	RetainedBinding(context.Context, framevalue.Digest) (framehost.BindingSnapshot, bool, error)
+	RetainedBindingsForUnits(context.Context, []framehost.UnitRef) ([]framehost.BindingSnapshot, error)
+}
+
 type CatalogPermission struct {
 	admission framehost.Admission
-	bindings  func(context.Context) ([]plugin.Activation, error)
+	bindings  retainedBindings
 	mu        sync.Mutex
 	scope     framehost.ScopeGrant
 }
 
-func NewCatalogPermission(admission framehost.Admission, bindings func(context.Context) ([]plugin.Activation, error)) (*CatalogPermission, error) {
+func NewCatalogPermission(admission framehost.Admission, bindings retainedBindings) (*CatalogPermission, error) {
 	if !admission.Valid() || bindings == nil {
 		return nil, errors.New("mcp: catalog permission requires admission and original binding owners")
 	}
@@ -58,22 +64,21 @@ func (p *CatalogPermission) Read(ctx context.Context, recordID string, grant fra
 	if err := p.admission.ValidateScope(grant); err != nil {
 		return framehost.BindingSnapshot{}, err
 	}
-	bindings, err := p.bindings(ctx)
+	digest, err := framevalue.ParseDigest(recordID)
 	if err != nil {
 		return framehost.BindingSnapshot{}, err
 	}
-	for _, binding := range bindings {
-		if binding.Identity().String() == recordID {
-			accepted, err := plugins.DecodeActivation(binding)
-			if err == nil {
-				if evidence, ok := ctx.Value(restorationEvidenceKey{}).(*restorationEvidence); ok {
-					evidence.observe(recordID, accepted)
-				}
-			}
-			return accepted, err
-		}
+	binding, found, err := p.bindings.RetainedBinding(ctx, digest)
+	if err != nil {
+		return framehost.BindingSnapshot{}, err
 	}
-	return framehost.BindingSnapshot{}, errBindingNotRetained
+	if !found {
+		return framehost.BindingSnapshot{}, errBindingNotRetained
+	}
+	if evidence, ok := ctx.Value(restorationEvidenceKey{}).(*restorationEvidence); ok {
+		evidence.observe(recordID, binding)
+	}
+	return binding, nil
 }
 
 type Installed struct {
@@ -126,7 +131,7 @@ type installedObservation struct {
 func (s *Installed) acquire(ctx context.Context, id mcpserver.ID) (_ *installedSession, err error) {
 	select {
 	case <-ctx.Done():
-		return nil, errors.Join(ctx.Err(), context.Cause(ctx))
+		return nil, frame.ContextError(ctx)
 	case <-s.ready:
 	}
 	plan, err := s.registry.BackendPlan(ctx, id)
@@ -137,36 +142,30 @@ func (s *Installed) acquire(ctx context.Context, id mcpserver.ID) (_ *installedS
 	if err != nil {
 		return nil, plugins.FrameworkError(err)
 	}
-	retained, err := s.permission.bindings(ctx)
+	units := make([]framehost.UnitRef, len(binding.Units))
+	for index, unit := range binding.Units {
+		units[index] = unit.Source
+	}
+	retained, err := s.permission.bindings.RetainedBindingsForUnits(ctx, units)
 	if err != nil {
 		return nil, err
 	}
-	units := make(map[framehost.UnitRef]struct{}, len(binding.Units))
-	for _, unit := range binding.Units {
-		units[unit.Source] = struct{}{}
-	}
 	// Restore original waiting work before a fresh catalog may occupy its units.
 	// Those graphs remain owned by command receipts and execution checkpoints.
-	for _, activation := range retained {
-		original, err := plugins.DecodeActivation(activation)
+	for _, original := range retained {
+		if err := s.waitRetired(ctx, original); err != nil {
+			return nil, plugins.FrameworkError(err)
+		}
+		identity, err := original.Identity()
 		if err != nil {
 			return nil, err
 		}
-		for _, unit := range original.Units {
-			if _, shared := units[unit.Source]; !shared {
-				continue
-			}
-			if err := s.waitRetired(ctx, original); err != nil {
-				return nil, plugins.FrameworkError(err)
-			}
-			grant, err := s.permission.grant(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := s.restoreRetained(ctx, activation, grant); err != nil {
-				return nil, err
-			}
-			break
+		grant, err := s.permission.grant(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.restoreRetained(ctx, identity, grant); err != nil {
+			return nil, err
 		}
 	}
 	if err := s.waitRetired(ctx, binding); err != nil {

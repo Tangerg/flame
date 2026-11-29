@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	framehost "github.com/Tangerg/frame/host"
 )
 
@@ -21,7 +22,7 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		return commit(ctx, host, id, checkpoint, func(tx context.Context) error {
-			if interrupted.CompareAndSwap(false, true) {
+			if len(checkpoint.Bindings) > 0 && interrupted.CompareAndSwap(false, true) {
 				cancel()
 			}
 			return apply(tx)
@@ -47,11 +48,25 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 		}
 	}
 	if !interrupted.Load() {
-		t.Fatal("the installed Run did not reach a reserved checkpoint write")
+		t.Fatal("the installed Run did not reach a reserved binding checkpoint")
 	}
 	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
 	if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
 		t.Fatalf("cancellation interrupted an already reserved checkpoint: %+v", finished.Outcome)
 	}
 	r.close()
+	db, err := persistencefixture.OpenRawSQL(cfg.stores.DataDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var orphaned int
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM plugin_binding_records record
+		WHERE NOT EXISTS (SELECT 1 FROM executor_checkpoint_bindings WHERE binding_digest=record.digest)
+		  AND NOT EXISTS (SELECT 1 FROM plugin_commands WHERE binding_digest=record.digest)`).Scan(&orphaned); err != nil {
+		t.Fatal(err)
+	}
+	if orphaned != 0 {
+		t.Fatalf("completed Run left %d bindings without an owner", orphaned)
+	}
 }
