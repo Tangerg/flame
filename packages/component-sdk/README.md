@@ -361,9 +361,11 @@ followed by original uninstall keeps that old binding unknown and leaves the
 new provider unchanged. Resource connection/reload proof remains a distinct
 qualification; it is not the evidence for command recovery.
 
-Use `buildComponent` from `@flame/component-sdk/build` with a source entry, output
-directory and `compiler: rolldown` imported from the author toolchain's declared
-`rolldown` dependency. The compiler has one owner: the author's locked build graph.
+Use `buildComponent` from `@flame/component-sdk/build` with the source `input`,
+the declared `output` path to a `.js` module and `compiler: rolldown` from the
+author toolchain's locked dependency graph. Pass `expectedExports` to check the
+declared exports before publishing the module and its graph. `check: true` compares
+both generated files with the current build.
 The authored `runtime-profile.json` owns the shared module profile, browser targets,
 component export name, and module graph filename/version. Its generated TS, JSON and Go projections
 are rebuilt together by `make generate`.

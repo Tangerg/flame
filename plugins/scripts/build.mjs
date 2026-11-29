@@ -72,6 +72,15 @@ export function resourcePath(value) {
     throw new Error("plugin build requires a package-relative resource path");
   return value;
 }
+
+export async function resolvePackageResource(resources, value) {
+  const root = await realpath(resources);
+  const target = join(root, resourcePath(value));
+  if (!containsPath(root, await physical(target)))
+    throw new Error(`plugin resource resolves outside its package: ${value}`);
+  return target;
+}
+
 export async function readPackageManifest(resources) {
   const manifest = JSON.parse(
     await readFile(join(resources, pluginManifestName), "utf8"),
@@ -81,7 +90,7 @@ export async function readPackageManifest(resources) {
   const declarationPath =
     reference === undefined
       ? undefined
-      : join(resources, resourcePath(reference));
+      : await resolvePackageResource(resources, reference);
   return { manifest, declarationPath };
 }
 
@@ -116,6 +125,7 @@ export async function readBuildPlan(source) {
     ids.add(backend.id);
   }
   return {
+    resources,
     manifest,
     declaration,
     mcp,

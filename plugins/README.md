@@ -316,9 +316,11 @@ npm run build --workspace @flame/plugins
 npm run check --workspace @flame/plugins
 ```
 
-`build-components.mjs` uses the public SDK to build each `component/component.tsx` as
-prebuilt ESM into its declared namespace resource. `--check` verifies exact
-reproducibility. The graphical loader supplies the actual shared host modules.
+`build-components.mjs` builds each `component/component.tsx` into the entry
+selected by its package declaration. The same builder runs in exported author
+projects. Compilation and export validation finish before publishing the ESM
+module and its graph. `--check` verifies both files byte for byte.
+The graphical loader supplies the actual shared host modules.
 
 The retired HTML view and renderer sources, resources, channels and build paths are removed. Reinstall changed packages and
 explicitly select their new digests.

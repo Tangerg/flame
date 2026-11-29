@@ -1,15 +1,53 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import profile from "./runtime-profile.generated.json" with { type: "json" };
 export const HOST_MODULES = Object.freeze(profile.modules);
 export const HOST_MODULE_PROFILE = profile.profile;
 export const BROWSER_TARGETS = Object.freeze([...profile.browserTargets]);
 
-// Private dependencies are bundled; these modules are supplied by the actual
-// workbench renderer. The format is identical for released and development code.
-export async function buildComponent({ input, directory, compiler }) {
+export async function buildComponent({
+  input,
+  output,
+  compiler,
+  expectedExports,
+  check = false,
+}) {
   if (typeof compiler !== "function")
     throw new TypeError("component compiler is required");
+  if (typeof output !== "string" || extname(output) !== ".js")
+    throw new TypeError("component output must name a .js file");
+  if (expectedExports !== undefined && !Array.isArray(expectedExports))
+    throw new TypeError("expected component exports must be an array");
+  const { code, graph } = await compileComponent(
+    input,
+    basename(output),
+    compiler,
+  );
+  const exports = graph.modules[0].exports;
+  if (
+    expectedExports !== undefined &&
+    !isDeepStrictEqual(exports, [...new Set(expectedExports)].sort())
+  )
+    throw new Error(
+      `component exports must match declared contributions (generated ${exports.join(", ")}, declared ${expectedExports.join(", ")})`,
+    );
+  const artifacts = new ComponentArtifacts(output, code, graph);
+  if (check) await artifacts.verify();
+  else await artifacts.publish();
+  return { exports, graph };
+}
+
+async function compileComponent(input, filename, compiler) {
   const bundle = await compiler({
     input,
     platform: "browser",
@@ -145,55 +183,106 @@ export async function buildComponent({ input, directory, compiler }) {
     },
   });
   try {
-    const emitted = await bundle.write({
-      dir: directory,
+    const { output } = await bundle.generate({
       format: "esm",
       codeSplitting: false,
-      entryFileNames: "component.js",
-      assetFileNames: "[name]-[hash][extname]",
+      entryFileNames: filename,
       minify: true,
     });
-    const entry = emitted.output.find(
-      (output) => output.type === "chunk" && output.isEntry,
-    );
-    if (!entry) throw new Error("component build did not emit an entry module");
-    const paths = new Set(emitted.output.map((output) => output.fileName));
-    const sharedSpecifiers = new Set();
-    const modules = emitted.output
-      .filter((output) => output.type === "chunk")
-      .map((output) => {
-        for (const dependency of [
-          ...output.imports,
-          ...output.dynamicImports,
-        ]) {
-          if (paths.has(dependency)) continue;
-          if (!HOST_MODULES.includes(dependency))
-            throw new Error(
-              `component output contains an unpackaged module: ${dependency}`,
-            );
-          sharedSpecifiers.add(dependency);
-        }
-        return {
-          path: output.fileName,
-          imports: output.imports.toSorted(),
-          dynamicImports: output.dynamicImports.toSorted(),
-          exports: output.exports.toSorted(),
-        };
-      })
-      .sort((left, right) => left.path.localeCompare(right.path, "en"));
+    const [entry] = output;
+    if (
+      output.length !== 1 ||
+      entry.type !== "chunk" ||
+      !entry.isEntry ||
+      entry.fileName !== filename
+    )
+      throw new Error(
+        "component compiler must emit the declared entry module only",
+      );
+    const module = {
+      path: filename,
+      imports: entry.imports.toSorted(),
+      dynamicImports: entry.dynamicImports.toSorted(),
+      exports: entry.exports.toSorted(),
+    };
+    const sharedSpecifiers = [
+      ...new Set([...module.imports, ...module.dynamicImports]),
+    ].sort();
+    for (const dependency of sharedSpecifiers) {
+      if (!HOST_MODULES.includes(dependency))
+        throw new Error(
+          `component output contains an unpackaged module: ${dependency}`,
+        );
+    }
     const graph = {
       schemaVersion: profile.moduleGraph.schemaVersion,
       runtimeProfile: HOST_MODULE_PROFILE,
-      entry: entry.fileName,
-      modules,
-      sharedSpecifiers: [...sharedSpecifiers].sort(),
+      entry: filename,
+      modules: [module],
+      sharedSpecifiers,
     };
-    await writeFile(
-      join(directory, profile.moduleGraph.filename),
-      JSON.stringify(graph, null, 2) + "\n",
-    );
-    return { exports: entry.exports, graph };
+    return { code: entry.code, graph };
   } finally {
     await bundle.close();
+  }
+}
+
+class ComponentArtifacts {
+  #directory;
+  #entry;
+  #graph;
+
+  constructor(output, code, graph) {
+    this.#directory = dirname(output);
+    this.#entry = { path: output, bytes: Buffer.from(code) };
+    this.#graph = {
+      path: join(this.#directory, profile.moduleGraph.filename),
+      bytes: Buffer.from(JSON.stringify(graph, null, 2) + "\n"),
+    };
+  }
+
+  async verify() {
+    for (const { path, bytes } of [this.#entry, this.#graph]) {
+      if (!(await readFile(path)).equals(bytes))
+        throw new Error(`component output differs, rebuild ${path}`);
+    }
+  }
+
+  async publish() {
+    await mkdir(this.#directory, { recursive: true });
+    const stage = await mkdtemp(join(this.#directory, ".flame-component-"));
+    const entry = join(stage, "entry");
+    const graph = join(stage, "graph");
+    const previous = join(stage, "previous");
+    let preserveStage = false;
+    try {
+      await writeFile(entry, this.#entry.bytes);
+      await writeFile(graph, this.#graph.bytes);
+      let hadEntry = true;
+      try {
+        await copyFile(this.#entry.path, previous);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        hadEntry = false;
+      }
+      await rename(entry, this.#entry.path);
+      try {
+        await rename(graph, this.#graph.path);
+      } catch (error) {
+        try {
+          if (hadEntry) await rename(previous, this.#entry.path);
+          else await unlink(this.#entry.path);
+        } catch (restoreError) {
+          preserveStage = true;
+          throw new AggregateError(
+            [error, restoreError],
+            `could not restore the component entry after publication failed, inspect ${stage}`,
+          );
+        }
+        throw error;
+      }
+    } finally {
+      if (!preserveStage) await rm(stage, { recursive: true, force: true });
+    }
   }
 }

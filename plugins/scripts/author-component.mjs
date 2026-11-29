@@ -1,23 +1,32 @@
-import assert from "node:assert/strict";
-import { readBuildPlan } from "./build.mjs";
-import { rolldown } from "rolldown";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { buildComponent } from "@flame/component-sdk/build";
+import { readBuildPlan, resolvePackageResource } from "./build.mjs";
 
-const project = fileURLToPath(new URL("./", import.meta.url));
-const { declaration } = await readBuildPlan(project);
-const built = await buildComponent({
-  compiler: rolldown,
-  input: fileURLToPath(new URL("./component/component.tsx", import.meta.url)),
-  directory: fileURLToPath(
-    new URL("./package/io.github.tangerg.flame/components", import.meta.url),
-  ),
-});
+export async function buildDeclaredComponent({
+  project,
+  input = join(project, "component/component.tsx"),
+  compiler,
+  check = false,
+}) {
+  const { declaration, resources } = await readBuildPlan(project);
+  const components = declaration.components ?? [];
+  const entries = new Set(components.map(({ entry }) => entry));
+  if (entries.size !== 1)
+    throw new Error("component contributions must share one declared entry");
+  const [entry] = entries;
+  await buildComponent({
+    compiler,
+    input,
+    output: await resolvePackageResource(resources, entry),
+    expectedExports: components.map((component) => component.export),
+    check,
+  });
+}
 
-assert.deepEqual(
-  [...built.exports].sort(),
-  [
-    ...new Set((declaration.components ?? []).map((entry) => entry.export)),
-  ].sort(),
-  "component exports must match declared contributions",
-);
+if (import.meta.main) {
+  const { rolldown } = await import("rolldown");
+  await buildDeclaredComponent({
+    project: import.meta.dirname,
+    compiler: rolldown,
+  });
+}

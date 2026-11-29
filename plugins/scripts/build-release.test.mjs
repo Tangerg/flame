@@ -234,7 +234,11 @@ for (const name of ["plain-author", "author project", "作者项目", "author %#
       );
       await writeFile(
         join(author, "package/declaration.json"),
-        JSON.stringify({ components: [{ export: "title" }] }),
+        JSON.stringify({
+          components: [
+            { entry: "io.github.tangerg.flame/published.js", export: "title" },
+          ],
+        }),
       );
       await cp(
         new URL("./build.mjs", import.meta.url),
@@ -254,7 +258,7 @@ for (const name of ["plain-author", "author project", "作者项目", "author %#
         stdio: "pipe",
       });
       const output = await readFile(
-        join(author, "package/io.github.tangerg.flame/components/component.js"),
+        join(author, "package/io.github.tangerg.flame/published.js"),
         "utf8",
       );
       assert.match(output, /author component/);

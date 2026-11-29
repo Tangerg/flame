@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,6 +15,92 @@ import { rolldown } from "rolldown";
 import { parseSync } from "rolldown/utils";
 import { buildComponent } from "./build.mjs";
 import profile from "./runtime-profile.generated.json" with { type: "json" };
+
+test("verifies a declared entry before replacing its published files", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "flame-component-publish-"));
+  try {
+    const input = join(directory, "source.js");
+    const resources = join(directory, "resources");
+    const output = join(resources, "published.js");
+    const graph = join(resources, profile.moduleGraph.filename);
+    await mkdir(resources);
+    const declaration = join(resources, "declaration.json");
+    await writeFile(declaration, '{"components":[{"entry":"published.js"}]}');
+    const build = {
+      input,
+      output,
+      compiler: rolldown,
+      expectedExports: ["component"],
+    };
+    await writeFile(input, "export const component = 1;");
+    await buildComponent(build);
+    const previous = await Promise.all([
+      readFile(output),
+      readFile(graph),
+      readFile(declaration),
+    ]);
+    const descriptor = JSON.parse(previous[1]);
+    assert.equal(descriptor.entry, "published.js");
+    await buildComponent({ ...build, check: true });
+
+    await writeFile(input, "export const unrelated = 2;");
+    await assert.rejects(
+      buildComponent(build),
+      /exports must match declared contributions/,
+    );
+    await writeFile(input, "export const component = 2;");
+    await assert.rejects(
+      buildComponent({ ...build, check: true }),
+      /component output differs/,
+    );
+    assert.deepEqual(
+      await Promise.all([
+        readFile(output),
+        readFile(graph),
+        readFile(declaration),
+      ]),
+      previous,
+    );
+
+    await buildComponent(build);
+    await buildComponent({ ...build, check: true });
+    assert.notDeepEqual(await readFile(output), previous[0]);
+    assert.deepEqual(await readFile(declaration), previous[2]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("restores the entry when the graph cannot be published", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "flame-component-rollback-"));
+  try {
+    const input = join(directory, "source.js");
+    const resources = join(directory, "resources");
+    const output = join(resources, "component.js");
+    const graph = join(resources, profile.moduleGraph.filename);
+    const build = { input, output, compiler: rolldown };
+    await writeFile(input, "export const component = 1;");
+    await buildComponent(build);
+    const previous = await readFile(output);
+    await rm(graph);
+    await mkdir(graph);
+    await writeFile(join(graph, "owner.txt"), "fixture");
+
+    await writeFile(input, "export const component = 2;");
+    await assert.rejects(
+      buildComponent(build),
+      (error) => error.dest === graph,
+    );
+    assert.deepEqual(await readFile(output), previous);
+    assert.equal(await readFile(join(graph, "owner.txt"), "utf8"), "fixture");
+    assert.deepEqual(
+      (await readdir(resources)).sort(),
+      ["component.js", profile.moduleGraph.filename].sort(),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("captures private raw text without evaluating its imports or fetching another module", async () => {
   const directory = await mkdtemp(join(tmpdir(), "flame-component-text-"));
@@ -21,7 +114,11 @@ test("captures private raw text without evaluating its imports or fetching anoth
       'export { default as source } from "./private.js?raw";',
     );
     const output = join(directory, "output");
-    await buildComponent({ input, directory: output, compiler: rolldown });
+    await buildComponent({
+      input,
+      output: join(output, "component.js"),
+      compiler: rolldown,
+    });
     const bytes = await readFile(join(output, "component.js"));
     const component = await import(
       `data:text/javascript;base64,${bytes.toString("base64")}`
@@ -44,7 +141,7 @@ test("refuses invalid UTF-8 text instead of changing its captured contents", asy
     await assert.rejects(
       buildComponent({
         input,
-        directory: join(directory, "output"),
+        output: join(directory, "output/component.js"),
         compiler: rolldown,
       }),
       /encoded data was not valid|encoding utf-8/i,
@@ -78,7 +175,7 @@ test("builds private resources for the shared Host target and preserves disposal
     const targets = [];
     await buildComponent({
       input,
-      directory: output,
+      output: join(output, "component.js"),
       compiler(options) {
         targets.push(options.transform.target);
         return rolldown(options);
@@ -107,7 +204,7 @@ test("published components preserve the Host's Runtime error and exact JSON inst
     await mkdir(jsonDirectory, { recursive: true });
     await buildComponent({
       input: fileURLToPath(import.meta.resolve("@frame/sdk/json")),
-      directory: jsonDirectory,
+      output: join(jsonDirectory, "component.js"),
       compiler: rolldown,
     });
     await writeFile(
@@ -126,7 +223,7 @@ test("published components preserve the Host's Runtime error and exact JSON inst
     await mkdir(hostDirectory, { recursive: true });
     await buildComponent({
       input: hostSource,
-      directory: hostDirectory,
+      output: join(hostDirectory, "component.js"),
       compiler: rolldown,
     });
     await writeFile(
@@ -155,7 +252,11 @@ test("published components preserve the Host's Runtime error and exact JSON inst
       `,
     );
     const output = join(directory, "output");
-    await buildComponent({ input, directory: output, compiler: rolldown });
+    await buildComponent({
+      input,
+      output: join(output, "component.js"),
+      compiler: rolldown,
+    });
     const host = await import(
       pathToFileURL(join(hostDirectory, "component.js"))
     );
@@ -193,7 +294,7 @@ test("bundles private static and dynamic modules into one captured executable mo
     const output = join(directory, "output");
     const emitted = await buildComponent({
       input,
-      directory: output,
+      output: join(output, "component.js"),
       compiler: rolldown,
     });
     assert.deepEqual([...emitted.exports].sort(), ["lazy", "value"]);
@@ -238,7 +339,7 @@ test("embeds a PNG as exact bytes without a separate unleased asset request", as
     const output = join(directory, "output");
     const result = await buildComponent({
       input,
-      directory: output,
+      output: join(output, "component.js"),
       compiler: rolldown,
     });
     const component = await import(pathToFileURL(join(output, "component.js")));
@@ -262,7 +363,7 @@ test("refuses a computed dynamic import before publishing an incomplete module g
     await assert.rejects(
       buildComponent({
         input,
-        directory: join(directory, "output"),
+        output: join(directory, "output/component.js"),
         compiler: rolldown,
       }),
       /component dynamic imports must name a build-time module/,
@@ -284,7 +385,7 @@ for (const dependency of ["node:fs", "fs", "missing-author-dependency"]) {
       await assert.rejects(
         buildComponent({
           input,
-          directory: join(directory, "output"),
+          output: join(directory, "output/component.js"),
           compiler: rolldown,
         }),
         /could not resolve/i,
@@ -304,7 +405,11 @@ test("escapes meaningful literal whitespace in distributed modules without trimm
     const input = join(directory, "entry.js");
     await writeFile(input, `export const source = ${JSON.stringify(source)};`);
     const output = join(directory, "output");
-    await buildComponent({ input, directory: output, compiler: rolldown });
+    await buildComponent({
+      input,
+      output: join(output, "component.js"),
+      compiler: rolldown,
+    });
     const bytes = await readFile(join(output, "component.js"), "utf8");
     assert.doesNotMatch(bytes, /[ \t]+\r?\n/);
     const component = await import(
