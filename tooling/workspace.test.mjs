@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { strict as assert } from "node:assert";
@@ -7,19 +15,23 @@ import { test } from "node:test";
 import { moduleArtifacts } from "./go-modules.mjs";
 import { root } from "./repository.mjs";
 
+async function copyWorkspaceTool(repository) {
+  await cp(join(root, "tooling"), join(repository, "tooling"), {
+    recursive: true,
+  });
+  await mkdir(join(repository, "packages/local-runtime"), {
+    recursive: true,
+  });
+  await cp(
+    join(root, "packages/local-runtime/node-release.json"),
+    join(repository, "packages/local-runtime/node-release.json"),
+  );
+}
+
 test("the setup coordinator loads without installed npm dependencies", async () => {
   const repository = await mkdtemp(join(tmpdir(), "flame-clean-setup-"));
   try {
-    await cp(join(root, "tooling"), join(repository, "tooling"), {
-      recursive: true,
-    });
-    await mkdir(join(repository, "packages/local-runtime"), {
-      recursive: true,
-    });
-    await cp(
-      join(root, "packages/local-runtime/node-release.json"),
-      join(repository, "packages/local-runtime/node-release.json"),
-    );
+    await copyWorkspaceTool(repository);
     execFileSync(
       process.execPath,
       [
@@ -29,6 +41,64 @@ test("the setup coordinator loads without installed npm dependencies", async () 
       ],
       { cwd: repository, stdio: "pipe", env: process.env },
     );
+  } finally {
+    await rm(repository, { recursive: true, force: true });
+  }
+});
+
+test("desktop staging retains the embedded Web distribution when preparation fails", async () => {
+  const repository = await mkdtemp(join(tmpdir(), "flame-desktop-stage-"));
+  try {
+    await copyWorkspaceTool(repository);
+    const output = join(repository, "apps/desktop/assets/web");
+    const bundle = join(repository, "apps/web/dist");
+    await mkdir(output, { recursive: true });
+    await mkdir(join(repository, "apps/web"), { recursive: true });
+    await mkdir(join(repository, "plugins"));
+    await writeFile(
+      join(repository, "package.json"),
+      JSON.stringify({
+        name: "desktop-stage-fixture",
+        private: true,
+        workspaces: ["apps/web", "plugins"],
+      }),
+    );
+    for (const [directory, name] of [
+      ["apps/web", "@flame/web"],
+      ["plugins", "@flame/plugins"],
+    ])
+      await writeFile(
+        join(repository, directory, "package.json"),
+        JSON.stringify({
+          name,
+          scripts: { build: "node --version" },
+        }),
+      );
+    const stage = () =>
+      execFileSync(process.execPath, ["tooling/workspace.mjs", "stage-web"], {
+        cwd: repository,
+        stdio: "pipe",
+      });
+    const index = join(output, "index.html");
+    await writeFile(index, "previous Web distribution");
+    await writeFile(join(output, "retired.js"), "previous asset");
+    assert.throws(stage, { status: 1 });
+    assert.equal(await readFile(index, "utf8"), "previous Web distribution");
+    assert.deepEqual((await readdir(output)).sort(), [
+      "index.html",
+      "retired.js",
+    ]);
+
+    await mkdir(bundle);
+    await writeFile(join(bundle, "index.html"), "current Web distribution");
+    await writeFile(join(bundle, "current.js"), "current asset");
+    stage();
+    assert.equal(await readFile(index, "utf8"), "current Web distribution");
+    assert.deepEqual((await readdir(output)).sort(), [
+      "current.js",
+      "index.html",
+    ]);
+    assert.deepEqual(await readdir(join(output, "..")), ["web"]);
   } finally {
     await rm(repository, { recursive: true, force: true });
   }

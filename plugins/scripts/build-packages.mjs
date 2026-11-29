@@ -1,16 +1,8 @@
-import {
-  mkdtemp,
-  mkdir,
-  readdir,
-  readFile,
-  lstat,
-  access,
-  rename,
-  rm,
-} from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { access, lstat, mkdir, readdir, readFile } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { publishDirectory } from "../../tooling/publish-directory.mjs";
 import {
   buildPlugin,
   pluginManifestName,
@@ -122,40 +114,17 @@ if (plan.length === 0) {
   throw new Error("no plugins found to build");
 }
 await existingCatalog(values.output, values.replace);
-await mkdir(dirname(values.output), { recursive: true });
-const stage = await mkdtemp(join(dirname(values.output), ".flame-plugins-"));
-let preserveStage = false;
-try {
-  const target = join(stage, "plugins");
-  await mkdir(target);
-  for (const name of plan) {
-    await buildPlugin({
-      ...values,
-      source: join(source, name),
-      output: join(target, name),
-      packageTool: values["package-tool"],
-    });
-  }
-  const previous = (await existingCatalog(values.output, values.replace))
-    ? join(stage, "previous")
-    : undefined;
-  if (previous) await rename(values.output, previous);
-  try {
-    await rename(target, values.output);
-  } catch (failure) {
-    if (previous) {
-      try {
-        await rename(previous, values.output);
-      } catch (restoration) {
-        preserveStage = true;
-        throw new AggregateError(
-          [failure, restoration],
-          `previous plugin catalog retained at ${previous}`,
-        );
-      }
+await publishDirectory(values.output, {
+  prepare: async (candidate) => {
+    await mkdir(candidate);
+    for (const name of plan) {
+      await buildPlugin({
+        ...values,
+        source: join(source, name),
+        output: join(candidate, name),
+        packageTool: values["package-tool"],
+      });
     }
-    throw failure;
-  }
-} finally {
-  if (!preserveStage) await rm(stage, { recursive: true, force: true });
-}
+  },
+  admitReplacement: (output) => existingCatalog(output, values.replace),
+});

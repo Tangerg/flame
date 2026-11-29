@@ -324,6 +324,7 @@ export async function checkGenerated() {
   }
 }
 async function stageWeb() {
+  const { publishDirectory } = await import("./publish-directory.mjs");
   await buildShared();
   const packages = await workspaces();
   for (const name of ["@flame/plugins", "@flame/web"]) {
@@ -331,8 +332,10 @@ async function stageWeb() {
     run("npm", ["run", "build"], p.directory);
   }
   const destination = join(root, "apps/desktop/assets/web");
-  await rm(destination, { recursive: true, force: true });
-  await cp(join(root, "apps/web/dist"), destination, { recursive: true });
+  await publishDirectory(destination, {
+    prepare: (candidate) =>
+      cp(join(root, "apps/web/dist"), candidate, { recursive: true }),
+  });
 }
 async function goMembers(native) {
   const macOS = native

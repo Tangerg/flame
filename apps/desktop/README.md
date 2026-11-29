@@ -18,9 +18,9 @@ make check-native
 make package-desktop
 ```
 
-Root staging builds shared icons/UI, installed components and `apps/web/dist`,
-then replaces ignored `assets/web`. The embedded distribution includes its
-build-owned Web policy; the shared `local-runtime/webassets` handler applies the
+Root staging builds shared icons/UI, installed components and `apps/web/dist`.
+It copies the complete bundle before replacing ignored `assets/web`. The embedded
+distribution includes its build-owned Web policy; the shared `local-runtime/webassets` handler applies the
 same script nonce, embedding and verified-cache rules as Runtime HTTP. A missing
 or invalid policy refuses startup instead of falling back to unprotected HTML. The host embeds only that package-local
 staging directory. Edit Web sources in `apps/web`; do not edit staged assets.
