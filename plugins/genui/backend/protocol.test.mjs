@@ -3,11 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildBackend } from "@flame/backend-sdk/build";
+import { PROTOCOL } from "@flame/backend-sdk/mcp";
+import mcpProtocol from "@flame/backend-sdk/mcp/protocol" with { type: "json" };
 import protocol from "@flame/backend-sdk/protocol" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { rolldown } from "rolldown";
 import { expect, it } from "vitest";
+import { z } from "zod";
 import { A2UI_VERSION, CATALOG_ID } from "../contracts/catalog";
 import { limits, Presentation } from "../contracts/document";
 import { interfaceRequest } from "../contracts/fixture";
@@ -36,6 +39,26 @@ it(
           stderr: "inherit",
         }),
       );
+      const catalogRequest = {
+        name: "ui_catalog",
+        arguments: { kind: "catalog" },
+      };
+      await expect(client.callTool(catalogRequest)).rejects.toThrow(
+        /activation is required/,
+      );
+      const { setupMethod, activateMethod } = mcpProtocol.constants;
+      const acknowledgement = z.object({ value: z.literal(true) });
+      await client.request(
+        {
+          method: setupMethod,
+          params: { protocol: PROTOCOL, contributions: [] },
+        },
+        acknowledgement,
+      );
+      await client.request(
+        { method: activateMethod, params: { protocol: PROTOCOL } },
+        acknowledgement,
+      );
       const { tools } = await client.listTools();
       const tool = tools.find((entry) => entry.name === presentationTool);
       expect(tool?.inputSchema.properties?.operations.items).toMatchObject({
@@ -57,10 +80,7 @@ it(
           additionalProperties: false,
         },
       );
-      const discovery = await client.callTool({
-        name: "ui_catalog",
-        arguments: { kind: "catalog" },
-      });
+      const discovery = await client.callTool(catalogRequest);
       expect(discovery.structuredContent).toMatchObject({
         catalog: {
           catalogId: CATALOG_ID,

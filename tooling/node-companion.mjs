@@ -16,12 +16,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const release = JSON.parse(
-  await readFile(
-    new URL("../packages/local-runtime/node-release.json", import.meta.url),
-    "utf8",
-  ),
-);
+export const nodeReleasePath = "packages/local-runtime/node-release.json";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function exists(path) {
   try {
@@ -55,7 +50,7 @@ async function cacheArchive(archive, bytes) {
   }
 }
 
-async function verifiedArchive(cache, target, offline) {
+async function verifiedArchive(cache, version, target, offline) {
   await mkdir(cache, { recursive: true });
   const archive = join(cache, target.archive);
   if (await exists(archive)) {
@@ -68,7 +63,7 @@ async function verifiedArchive(cache, target, offline) {
       );
   }
   const response = await fetch(
-    `https://nodejs.org/dist/v${release.version}/${target.archive}`,
+    `https://nodejs.org/dist/v${version}/${target.archive}`,
     { redirect: "error", signal: AbortSignal.timeout(60_000) },
   );
   if (!response.ok)
@@ -86,9 +81,12 @@ export async function stageNode({
   output,
   offline = false,
   cache = join(root, "out/node-artifacts"),
+  release,
 }) {
+  const { version, targets } =
+    release ?? JSON.parse(await readFile(join(root, nodeReleasePath), "utf8"));
   const key = `${os}-${arch}`,
-    target = release.targets[key];
+    target = targets[key];
   if (!target)
     throw new Error(`managed Node has no selected artifact for ${key}`);
   if (!output || resolve(output) !== output)
@@ -103,7 +101,7 @@ export async function stageNode({
   }
   const destination = join(runtimes, "node", key);
   if (await exists(destination)) return verifyNode(destination, target);
-  const archive = await verifiedArchive(cache, target, offline);
+  const archive = await verifiedArchive(cache, version, target, offline);
   const stage = await mkdtemp(join(dirname(destination), ".node-stage-"));
   try {
     execFileSync("tar", [

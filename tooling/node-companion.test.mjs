@@ -36,13 +36,9 @@ test("parallel Node staging publishes only a verified executable", async (t) => 
     executableSha256: sha256(payload),
   };
   await mkdir(join(root, "packages/local-runtime"), { recursive: true });
-  await writeFile(
-    join(root, "packages/local-runtime/node-release.json"),
-    JSON.stringify({
-      version: "test",
-      targets: { "linux-amd64": target },
-    }),
-  );
+  const releasePath = join(root, "packages/local-runtime/node-release.json");
+  const release = { version: "test", targets: { "linux-amd64": target } };
+  await writeFile(releasePath, JSON.stringify(release));
   await mkdir(join(root, "tooling"));
   const module = join(root, "tooling/node-companion.mjs");
   await cp(new URL("./node-companion.mjs", import.meta.url), module);
@@ -65,4 +61,16 @@ test("parallel Node staging publishes only a verified executable", async (t) => 
   await rm(a);
   await symlink(source, a);
   await assert.rejects(stageNode(options), /redirected/);
+
+  await writeFile(releasePath, JSON.stringify({ ...release, targets: {} }));
+  const independent = {
+    ...options,
+    output: join(root, "author"),
+    offline: true,
+  };
+  await assert.rejects(stageNode(independent), /no selected artifact/);
+  assert.deepEqual(
+    await readFile(await stageNode({ ...independent, release })),
+    payload,
+  );
 });

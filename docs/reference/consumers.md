@@ -59,6 +59,10 @@ node plugins/scripts/build-author-kit.mjs \
   --plugin usagereports --output /absolute/new/typescript-author --revision HEAD
 ```
 
+The destination must be new. The current checkout must match the selected
+commit for the export inputs. The exporter reads plugin declarations, source,
+shipped build scripts, and the Node selection directly from that commit.
+
 Use an author's own module namespace; the Flame first-party prefix overlaps the
 maintained module namespace and is rejected. Only that author's backend imports/generation identity
 are rewritten. Public consumer contracts retain their publisher's namespace and

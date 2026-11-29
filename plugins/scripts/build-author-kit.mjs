@@ -1,6 +1,5 @@
 import {
   access,
-  cp,
   mkdir,
   readFile,
   readdir,
@@ -25,7 +24,8 @@ import {
 import { validateDestination, readBuildPlan } from "./build.mjs";
 import { authorDependencies } from "./author-dependencies.mjs";
 import { authorReadme } from "./author-readme.mjs";
-import { stageNode } from "../../tooling/node-companion.mjs";
+import { freezeAuthorSource } from "./author-source.mjs";
+import { nodeReleasePath, stageNode } from "../../tooling/node-companion.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -40,95 +40,10 @@ const { output, plugin, offline } = values,
   modulePath = values["module-path"];
 if (!plugin || !/^[a-z][a-z0-9-]*$/.test(plugin))
   throw new Error("a source plugin name is required");
+if (!output || !isAbsolute(output))
+  throw new Error("--output must be an absolute new directory");
 const source = join(root, "plugins", plugin);
-const plan = await readBuildPlan(source);
-const managed = plan.managed.length > 0;
-if (
-  !output ||
-  !isAbsolute(output) ||
-  !plugin ||
-  !/^[a-z][a-z0-9-]*$/.test(plugin) ||
-  (plan.native &&
-    (!modulePath ||
-      modulePath === "github.com/Tangerg/flame" ||
-      modulePath.startsWith("github.com/Tangerg/flame/") ||
-      !/^[-a-zA-Z0-9.]+\.[-a-zA-Z0-9.]+\/[a-zA-Z0-9._~/-]+$/.test(modulePath) ||
-      modulePath
-        .split("/")
-        .some((part) => part === "." || part === ".." || part === ""))) ||
-  (!plan.native && modulePath !== undefined)
-)
-  throw new Error(
-    "--plugin and an absolute new --output are required; native backends also require --module-path in the author's namespace",
-  );
 await validateDestination(source, output);
-await access(join(source, "package/plugin.json"));
-const revision = run(
-  "git",
-  ["rev-parse", `${values.revision}^{commit}`],
-  root,
-  process.env,
-  true,
-)
-  .toString()
-  .trim();
-const inputs = [
-  `plugins/${plugin}`,
-  "plugins/scripts",
-  "plugins/tsconfig.json",
-  "plugins/backend.tsconfig.json",
-  "plugins/package.json",
-  "assets/brand",
-  "tooling",
-  "packages/icons",
-  "packages/ui",
-  "packages/runtime-client",
-  "packages/component-sdk",
-  "packages/backend-sdk",
-  "packages/local-runtime/node-release.json",
-  "package.json",
-  "package-lock.json",
-  "go.work",
-  "module-candidates.json",
-  "packages/go-sdk",
-  "runtime",
-  "plugins/go.mod",
-  "plugins/go.sum",
-  "examples/plugins/reviews/backend/go.mod",
-];
-try {
-  run(
-    "git",
-    ["diff", "--exit-code", "--quiet", revision, "--", ...inputs],
-    root,
-    process.env,
-    true,
-  );
-} catch {
-  throw new Error(
-    "author export requires source frozen in the selected commit",
-  );
-}
-if (
-  run(
-    "git",
-    ["ls-files", "--others", "--exclude-standard", "--", ...inputs],
-    root,
-    process.env,
-    true,
-  )
-    .toString()
-    .trim()
-)
-  throw new Error(
-    "author export requires all maintained source to be frozen before packing",
-  );
-
-const artifacts = await moduleArtifacts({
-  revision,
-  output: join(root, "out/module-proxy"),
-  offline,
-});
 const exists = async (path) => {
   try {
     await access(path);
@@ -140,47 +55,37 @@ const exists = async (path) => {
 };
 await mkdir(output);
 try {
-  // Materialize the plugin source from the frozen commit, not the live working
-  // tree, so an ignored or untracked file cannot enter the author project.
-  const tarball = join(output, ".source.tar");
-  const authorPaths = run(
-    "git",
-    ["ls-tree", "--name-only", revision, `plugins/${plugin}/`],
-    root,
-    process.env,
-    true,
+  const frozen = freezeAuthorSource(plugin, values.revision);
+  const { revision } = frozen;
+  await frozen.materializePlugin(output);
+  const plan = await readBuildPlan(output);
+  const managed = plan.managed.length > 0;
+  if (
+    plan.native &&
+    (!modulePath ||
+      modulePath === "github.com/Tangerg/flame" ||
+      modulePath.startsWith("github.com/Tangerg/flame/") ||
+      !/^[-a-zA-Z0-9.]+\.[-a-zA-Z0-9.]+\/[a-zA-Z0-9._~/-]+$/.test(modulePath) ||
+      modulePath
+        .split("/")
+        .some((part) => part === "." || part === ".." || part === ""))
   )
-    .toString()
-    .trim()
-    .split("\n")
-    .filter((path) =>
-      ["backend", "internal", "component", "contracts", "package"].some(
-        (entry) => path === `plugins/${plugin}/${entry}`,
-      ),
+    throw new Error(
+      "native backends require --module-path in the author's namespace",
     );
-  run(
-    "git",
-    [
-      "archive",
-      "--format=tar",
-      `--output=${tarball}`,
-      revision,
-      "--",
-      ...authorPaths,
-    ],
-    root,
-    process.env,
-    true,
-  );
-  run(
-    "tar",
-    ["-xf", tarball, "-C", output, "--strip-components=2"],
-    root,
-    process.env,
-    true,
-  );
-  await rm(tarball);
-  await cp(new URL("./build.mjs", import.meta.url), join(output, "build.mjs"));
+  if (!plan.native && modulePath !== undefined)
+    throw new Error("--module-path is available for native backend exports");
+  const artifacts = await moduleArtifacts({
+    revision,
+    output: join(root, "out/module-proxy"),
+    offline,
+  });
+  const writeScript = (source, destination = source) =>
+    writeFile(
+      join(output, destination),
+      frozen.read(`plugins/scripts/${source}`),
+    );
+  await writeScript("build.mjs");
   const backend = await exists(join(output, "backend"));
   const tools = new Set([
     "github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk",
@@ -231,14 +136,8 @@ try {
     offline,
   });
   if (managed) {
-    await cp(
-      new URL("./author-generate.mjs", import.meta.url),
-      join(output, "generate.mjs"),
-    );
-    await cp(
-      new URL("./contracts.mjs", import.meta.url),
-      join(output, "contracts.mjs"),
-    );
+    await writeScript("author-generate.mjs", "generate.mjs");
+    await writeScript("contracts.mjs");
   }
   const component = await exists(join(output, "component/component.tsx"));
   let scripts;
@@ -257,21 +156,12 @@ try {
     ];
     const npmArtifacts = join(output, "artifacts/npm");
     await mkdir(npmArtifacts, { recursive: true });
-    // Materialize every packing input from the frozen commit into one tree, then
-    // build and pack inside it. A git-ignored or stale working-tree file is
-    // invisible to the diff/untracked gates above, so packing from the live tree
-    // could leak it into a published SDK; packing from this tree cannot.
-    // node_modules is the shared toolchain, symlinked rather than archived.
+    // Ignored build residue is invisible to the Git comparison. Packing in the
+    // frozen tree keeps it outside the SDK artifacts.
     const frozenTree = join(output, ".frozen");
-    const frozenTar = join(output, ".frozen.tar");
-    run(
-      "git",
+    await mkdir(frozenTree);
+    await frozen.materialize(
       [
-        "archive",
-        "--format=tar",
-        `--output=${frozenTar}`,
-        revision,
-        "--",
         ...packageDirectories,
         "package.json",
         "package-lock.json",
@@ -279,13 +169,8 @@ try {
         "plugins/tsconfig.json",
         "plugins/backend.tsconfig.json",
       ],
-      root,
-      process.env,
-      true,
+      frozenTree,
     );
-    await mkdir(frozenTree);
-    run("tar", ["-xf", frozenTar, "-C", frozenTree], root, process.env, true);
-    await rm(frozenTar);
     const candidates = await Promise.all(
       packageDirectories.map(async (directory) => ({
         directory: join(frozenTree, directory),
@@ -418,10 +303,7 @@ try {
     // author project's own install so it never ships inside the release.
     await rm(frozenTree, { recursive: true, force: true });
     if (component)
-      await cp(
-        new URL("./author-component.mjs", import.meta.url),
-        join(output, "build-component.mjs"),
-      );
+      await writeScript("author-component.mjs", "build-component.mjs");
     run(
       "npm",
       ["install", "--ignore-scripts", ...(offline ? ["--offline"] : [])],
@@ -444,6 +326,7 @@ try {
         arch: process.arch === "x64" ? "amd64" : process.arch,
         output: join(output, "tools"),
         offline,
+        release: JSON.parse(frozen.read(nodeReleasePath)),
       });
       await writeFile(
         join(output, "test-sources.mjs"),
