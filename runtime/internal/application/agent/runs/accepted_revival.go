@@ -19,15 +19,24 @@ func (c *Coordinator) ReviveAcceptedContinuations(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("runs: list accepted continuations: %w", err)
 	}
+	var pending bool
 	for _, value := range accepted {
-		if err := c.reviveAcceptedContinuation(ctx, value); err != nil {
+		err := c.reviveAcceptedContinuation(ctx, value)
+		if errors.Is(err, ErrOriginalSourcePending) {
+			pending = true
+			continue
+		}
+		if err != nil {
 			return fmt.Errorf("runs: revive accepted continuation %q: %w", value.RootRunID(), err)
 		}
+	}
+	if pending {
+		return ErrOriginalSourcePending
 	}
 	return nil
 }
 
-func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, accepted AcceptedContinuation) error {
+func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, accepted AcceptedContinuation) (err error) {
 	if err := accepted.Validate(); err != nil {
 		return err
 	}
@@ -58,18 +67,20 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, accepted A
 	if err != nil {
 		return err
 	}
-	ref := ExecutorRef{SessionID: resumption.waiting.SessionID, ExecutorID: resumption.waiting.ExecutorID}
+	ref, err := c.continuation.StageAcceptedContinuation(ctx, resumption.waiting)
+	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
+		return c.retireUnrestorableAccepted(ctx, accepted, err)
+	}
+	if err != nil {
+		return err
+	}
+	staged := ownStagedExecution(c.segments.releases, ref)
+	defer func() { err = staged.abandon(ctx, err, "staged continuation") }()
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: accepted.SessionID,
 		WorkspaceCWD: sess.Workspace().Path(), Isolated: sess.Isolated(), ExecutorID: ref.ExecutorID,
-		admission: &admission,
-		Opening: treeResumption{
-			Continuation: resumption.continuation,
-			StageExecution: func(stageCtx context.Context) error {
-				_, err := c.continuation.StageAcceptedContinuation(stageCtx, resumption.waiting)
-				return err
-			},
-		},
+		admission: &admission, staged: staged,
+		Opening: treeResumption{Continuation: resumption.continuation},
 		BeginExecution: func(beginCtx context.Context) error {
 			return c.continuation.BeginContinuation(beginCtx, ref, resumption.answers, resumption.input)
 		},

@@ -1334,9 +1334,11 @@ exit, and retains a failed phase's cause alongside concurrent cancellation.
 Cancellation stops unstarted phases; an already completed recovery retains its
 committed result.
 Before abandoned Running Runs are classified, startup acquires the ordinary
-Run admission for each accepted Resume handoff and attempts its bounded revival.
+Run admission for each accepted Resume handoff and stages its original deployment
+before restoring the Segment. Runtime can serve while a captured source connects,
+and the startup worker revisits its retained handoff after the source settles.
 An inconclusive storage or dependency failure stops startup with the binding
-retained; an incompatible head follows the existing Run-lost policy.
+retained. An incompatible deployment or head follows the existing Run-lost policy.
 Unix directory leases consume their opened descriptor. Acquisition failure or
 contention closes it immediately; an acquired lease owns both unlock and close,
 retains their combined diagnostic, and never retries a retired descriptor.

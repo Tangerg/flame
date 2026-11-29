@@ -72,8 +72,24 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	installAcceptedCrash(stores, phase, &waitingHead)
 	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 	cfg.approvalMode = approval.ModeSafe
+	if runnerDir := os.Getenv(acceptedCrashMCPRunnerEnv); runnerDir != "" {
+		cfg.processRunner = externalMCPRunner(t, runnerDir)
+	}
 	host, api := buildProtocolRuntime(t, cfg, home)
 	defer host.Close()
+	if upstream := os.Getenv(acceptedCrashMCPEnv); upstream != "" {
+		runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+		installExternalConnector(runtime)
+		server := runtime.createUserServer(protocol.MCPServerCandidate{
+			Name:             "accepted-continuation-source",
+			Enabled:          true,
+			Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: upstream},
+			HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		}, "register-accepted-crash-source")
+		runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool {
+			return len(tools) == 1 && tools[0].Name == acceptedCrashMCPTool
+		})
+	}
 	ctx := acceptedCrashContext(t)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: "accepted crash"})
 	if err != nil {
@@ -308,14 +324,15 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	}
 }
 
-func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint) (string, *persistence.Bundle) {
+func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint, environment ...string) (string, *persistence.Bundle) {
 	t.Helper()
-	home := t.TempDir()
+	home := testsupport.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestAcceptedContinuationCrashHelper$")
 	command.Env = append(os.Environ(), "FLAME_TEST_ACCEPTED_CRASH="+string(phase))
+	command.Env = append(command.Env, environment...)
 	output, err := command.CombinedOutput()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
