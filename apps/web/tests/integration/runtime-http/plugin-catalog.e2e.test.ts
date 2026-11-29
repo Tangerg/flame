@@ -115,15 +115,15 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       web.notifications,
     );
     const appearance = createAppearanceStore(() => localStorage);
-    const packages = createInstalledPackageState(endpoint);
+    const namespace = fixture.negotiated?.limits.idempotency.namespace;
+    if (!namespace) throw new Error("the Runtime store was not negotiated");
+    const packages = createInstalledPackageState(() => namespace);
     const realizedChange = Promise.withResolvers<void>();
     let observations = 0;
     const stopObserving = packages.workflows.subscribe(() => {
       if (++observations === 2) realizedChange.resolve();
     });
     const modules = new ComponentModules(() => fixture.createRuntimeClient());
-    const namespace = fixture.negotiated?.limits.idempotency.namespace;
-    if (!namespace) throw new Error("the Runtime store was not negotiated");
     const generation = RuntimeConnectionGeneration.forProcess(
       "package-catalog",
       namespace,

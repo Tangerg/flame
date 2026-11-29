@@ -37,7 +37,10 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   const theme = createTheme(document, window);
   const navigation = createMemoryNavigator();
   const projection = createRuntimeConnectionProjection();
-  projection.store.setState({ connectionGeneration: VISUAL_RUNTIME_GENERATION });
+  projection.store.setState({
+    connectionGeneration: VISUAL_RUNTIME_GENERATION,
+    storeNamespace: VISUAL_RUNTIME_GENERATION.storeNamespace,
+  });
   const replacements = new Set<() => void>();
   const scope: RuntimeServerScope = {
     followStore(onStore) {
@@ -125,7 +128,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   const installedPlugins = createInstalledPlugins(
     {
       client: runtimeClient,
-      endpoint: runtime.endpoint.currentRuntimeEndpoint,
+      useStoreNamespace: projection.useStoreNamespace,
       openBrowserRealmClient() {
         throw new Error("This visual Runtime does not support browser Realms");
       },

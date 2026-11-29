@@ -43,7 +43,7 @@ export interface PackageRealizationFailure {
   readonly retry?: () => void;
 }
 
-export function createInstalledPackageState(endpoint: () => string) {
+export function createInstalledPackageState(useStoreNamespace: () => string | null) {
   const useState = create<{
     operations: PackageOperations | null;
     failure: PackageRealizationFailure | null;
@@ -51,7 +51,7 @@ export function createInstalledPackageState(endpoint: () => string) {
   const workflows = new WorkflowProviders();
   return {
     workflows,
-    presentationPreferences: createPresentationPreferences(endpoint),
+    presentationPreferences: createPresentationPreferences(useStoreNamespace),
     useOperations: () => useState((state) => state.operations),
     useFailure: () => useState((state) => state.failure),
     captureOperations: () => useState.getState().operations,

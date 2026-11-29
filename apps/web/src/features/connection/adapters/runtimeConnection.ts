@@ -204,10 +204,7 @@ export function createRuntimeConnection(
         },
       };
     },
-    endpoint: () => {
-      assertOpen();
-      return target().endpoint;
-    },
+    useStoreNamespace: projection.useStoreNamespace,
     bootstrap,
     localWorkspaceAvailable: () => {
       const local = hostBootstrap?.localFilesystemEndpoint;

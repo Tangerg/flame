@@ -15,7 +15,7 @@ import { type ReactNode } from "react";
 
 interface InstalledPluginConnection {
   client(): FlameClient;
-  endpoint(): string;
+  useStoreNamespace(): string | null;
   openBrowserRealmClient: OpenBrowserRealmClient;
 }
 
@@ -26,7 +26,7 @@ export function createInstalledPlugins(
   saveFile: ComponentContext["saveFile"],
   wrap: (children: ReactNode) => ReactNode = (children) => children,
 ) {
-  const access = createInstalledPackageState(connection.endpoint);
+  const access = createInstalledPackageState(connection.useStoreNamespace);
   const modules = new ComponentModules(connection.openBrowserRealmClient, wrap);
   let current: ContributionScope | undefined;
   let retiring = Promise.resolve();

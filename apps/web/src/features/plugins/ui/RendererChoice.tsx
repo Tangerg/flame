@@ -1,9 +1,9 @@
 import { Select } from "@flame/ui";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback } from "react";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useLocale, useT, labelText, type Label } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
-import { tupleKey } from "@/lib/tupleKey";
+import type { PresentationKind } from "@/features/plugins/adapters/presentationPreferences";
 
 interface Renderer {
   id: string;
@@ -11,11 +11,7 @@ interface Renderer {
   localizedTitles?: Readonly<Record<string, string>>;
 }
 
-type RendererKind = "file" | "tool";
-
-function preferenceKey(endpoint: string, kind: RendererKind, target: string): string {
-  return tupleKey(endpoint, kind, target);
-}
+type RendererKind = Exclude<PresentationKind, "effect">;
 
 export function resolveRenderer<T extends Renderer>(
   candidates: readonly T[],
@@ -31,10 +27,8 @@ export function useRendererChoice<T extends Renderer>(
   candidates: readonly T[],
 ) {
   const { presentationPreferences } = useInstalledPlugins();
-  const key = preferenceKey(presentationPreferences.endpoint(), kind, target);
-  const preferred = useSyncExternalStore(presentationPreferences.subscribe, () =>
-    presentationPreferences.read(key),
-  );
+  const { read, choose } = presentationPreferences.useChoices(kind);
+  const preferred = read(target);
   return {
     renderer: resolveRenderer(candidates, preferred),
     control:
@@ -43,7 +37,7 @@ export function useRendererChoice<T extends Renderer>(
         <RendererPicker
           candidates={candidates}
           preferred={preferred}
-          choose={(id) => presentationPreferences.choose(key, id)}
+          choose={(id) => choose(target, id)}
         />
       ) : undefined,
   };
@@ -51,15 +45,11 @@ export function useRendererChoice<T extends Renderer>(
 
 export function useRendererResolver(kind: RendererKind) {
   const { presentationPreferences } = useInstalledPlugins();
-  const endpoint = presentationPreferences.endpoint();
-  const selections = useSyncExternalStore(
-    presentationPreferences.subscribe,
-    presentationPreferences.selections,
-  );
+  const { read } = presentationPreferences.useChoices(kind);
   return useCallback(
     <T extends Renderer>(target: string, candidates: readonly T[]) =>
-      resolveRenderer(candidates, selections[preferenceKey(endpoint, kind, target)] ?? null),
-    [endpoint, kind, selections],
+      resolveRenderer(candidates, read(target)),
+    [read],
   );
 }
 

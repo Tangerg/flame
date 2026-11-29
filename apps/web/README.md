@@ -277,6 +277,11 @@ Source, excluding its path, host controls and line gutter. Source highlights the
 for the current page. Preview retains native formatted copy. Source and renderer
 fallbacks copy the literal captured page as plain text. Nested code readers and
 editable fields keep their own selection behavior.
+
+Renderer and shared effect choices refer to installations in the verified
+Runtime store. A replacement store at the same address uses its own choices.
+Reopening the original store restores its choices. Each choice has its own
+browser storage entry, and open tabs follow changes to those entries.
 In Source, Left and Right pan the rendered code column. The named file
 viewport owns vertical reading and keeps arrow keys from returning focus
 to a retained Composer selection in both Preview and Source. Tables and code

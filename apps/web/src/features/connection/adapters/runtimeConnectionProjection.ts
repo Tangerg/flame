@@ -261,6 +261,7 @@ export function createRuntimeConnectionProjection() {
   };
   return {
     store: useRuntimeConnectionStore,
+    useStoreNamespace: () => useRuntimeConnectionStore((state) => state.storeNamespace),
     capabilities,
     status,
     stream,

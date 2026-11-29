@@ -1,10 +1,9 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
 import type { ComponentType } from "react";
 import { Select } from "@flame/ui";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useInstalledPlugins } from "@/features/plugins/context";
-import { tupleKey } from "@/lib/tupleKey";
 import { useT } from "@/lib/i18n/index";
 
 interface SharedEffect {
@@ -33,14 +32,12 @@ function useSharedEffects() {
 
 function useSelectedEffect(group: string, candidates: readonly SharedEffect[]) {
   const { presentationPreferences } = useInstalledPlugins();
-  const key = tupleKey(presentationPreferences.endpoint(), "effect", group);
-  const preferred = useSyncExternalStore(presentationPreferences.subscribe, () =>
-    presentationPreferences.read(key),
-  );
+  const { read, choose } = presentationPreferences.useChoices("effect");
+  const preferred = read(group);
   return {
     selected: preferred === null ? candidates[0] : candidates.find((e) => e.id === preferred),
     preferred,
-    choose: (value: string | null) => presentationPreferences.choose(key, value),
+    choose: (value: string | null) => choose(group, value),
   };
 }
 
