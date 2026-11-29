@@ -170,22 +170,6 @@ func (s *pluginCommandStore) save(ctx context.Context, command *plugin.Command, 
 	})
 }
 
-func (s *pluginCommandStore) PendingCommandDependencies(ctx context.Context) ([]plugin.Dependency, error) {
-	return pendingCommandDependencies(ctx, s.db)
-}
-
-func pendingCommandDependencies(ctx context.Context, db *database) ([]plugin.Dependency, error) {
-	bindings, err := pendingCommandBindings(ctx, db)
-	if err != nil {
-		return nil, err
-	}
-	var held []plugin.Dependency
-	for _, binding := range bindings {
-		held = append(held, binding.Dependencies...)
-	}
-	return plugin.CompactDependencies(held), nil
-}
-
 func pendingCommandBindings(ctx context.Context, db *database) ([]plugin.Activation, error) {
 	return scopedValue(ctx, db.read, func(ctx context.Context) ([]plugin.Activation, error) {
 		phases := plugin.PendingCommandPhases()

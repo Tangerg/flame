@@ -34,17 +34,20 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	stage := func(contents string) *protocol.PluginReleaseRef {
+	stage := func(installation, contents string) *protocol.PluginReleaseRef {
 		t.Helper()
 		source, _ := buildContentRelease(t, packageName, contents)
-		result, err := binding.StagePlugin(ctx, protocol.StagePluginRequest{InstallationID: first.InstallationID, Source: source}, options)
+		result, err := binding.StagePlugin(ctx, protocol.StagePluginRequest{InstallationID: installation, Source: source}, options)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return result
 	}
-	previous := stage("previous stage")
-	replacement := stage("replacement stage")
+	previous := stage(first.InstallationID, "shared stage")
+	stage(second.InstallationID, "shared stage")
+	replacement := stage(first.InstallationID, "replacement stage")
+	requireReleaseContent(t, content, previous.Digest, true)
+	siblingStage := stage(second.InstallationID, "sibling stage")
 	requireReleaseContent(t, content, previous.Digest, false)
 	if _, err := binding.SelectPlugin(ctx, *replacement, options); err != nil {
 		t.Fatal(err)
@@ -54,7 +57,8 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 		t.Fatal(err)
 	}
 	requireReleaseContent(t, content, first.Digest, false)
-	staged := stage("removed stage")
+	requireReleaseContent(t, content, siblingStage.Digest, false)
+	staged := stage(first.InstallationID, "removed stage")
 	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: first.InstallationID}, options); err != nil {
 		t.Fatal(err)
 	}

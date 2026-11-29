@@ -24,7 +24,6 @@ import (
 	"github.com/Tangerg/frame/distribution"
 	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/frame/process"
-	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -78,51 +77,13 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*plugin
 			}
 			return nil
 		},
-		Retained: func(ctx context.Context, digest framevalue.Digest) (bool, error) {
-			return retainedPluginContent(ctx, cfg.stores, digest)
-		},
+		Retained: cfg.stores.RetainsPluginContent,
 	})
 	if err != nil {
 		return nil, err
 	}
 	lifetime.toolResources = append(lifetime.toolResources, terminalStep(content.Close))
 	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases, cfg.deployment)
-}
-
-func retainedPluginContent(ctx context.Context, stores *persistence.Bundle, digest framevalue.Digest) (bool, error) {
-	installations, err := stores.Installations.List(ctx)
-	if err != nil {
-		return false, err
-	}
-	for _, snapshot := range installations {
-		record := snapshot.Installation.Snapshot()
-		if record.Selected == digest || record.Staged != nil && *record.Staged == digest {
-			return true, nil
-		}
-	}
-	checkpoints, err := stores.ExecutorCheckpoints.PendingCheckpointDependencies(ctx)
-	if err != nil {
-		return false, err
-	}
-	commands, err := stores.PluginCommands.PendingCommandDependencies(ctx)
-	if err != nil {
-		return false, err
-	}
-	for _, dependency := range append(checkpoints, commands...) {
-		if dependency.Digest == digest {
-			return true, nil
-		}
-	}
-	executions, err := stores.Frame.ExecutionDependencies(ctx)
-	if err != nil {
-		return false, err
-	}
-	for _, dependency := range executions {
-		if dependency.Release == digest {
-			return true, nil
-		}
-	}
-	return false, nil
 }
 
 func buildBrowser(host framehost.Host, stores *persistence.Bundle, packages *pluginpackage.Releases, registry *plugins.Registry) (*framebrowser.Bridge, *browseradapter.Service, error) {

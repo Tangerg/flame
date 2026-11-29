@@ -107,7 +107,7 @@ func (s *ExecutorCheckpointStore) LoadCheckpoint(ctx context.Context, rootMember
 			return runs.ExecutorCheckpoint{}, fmt.Errorf("sqlite: load executor checkpoint %q: %w", rootMemberID, err)
 		}
 		checkpoint := runs.ExecutorCheckpoint{RootMemberID: rootMemberID, SessionID: sessionID, Payload: append([]byte(nil), payload...), BuildID: buildID}
-		checkpoint.Bindings, checkpoint.Resources, err = s.checkpointReferences(ctx, rootMemberID)
+		checkpoint.Bindings, checkpoint.Resources, err = checkpointReferences(ctx, s.db, rootMemberID)
 		if err != nil {
 			return runs.ExecutorCheckpoint{}, err
 		}

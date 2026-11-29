@@ -17,7 +17,7 @@ const flameOwner = "flame"
 
 func openFrameworkDatabase(ctx context.Context, path string) (sqlite.Store, framehost.Admission, *InstallationStore, error) {
 	admission := framehost.NewAdmission()
-	owner := &frameworkOwner{admission: admission}
+	owner := &frameworkOwner{}
 	store, err := sqlite.Open(ctx, sqlite.Config{
 		Path: path, Admission: admission,
 		Owners: []sqlite.OwnerSchema{{
@@ -48,22 +48,17 @@ func openFrameworkDatabase(ctx context.Context, path string) (sqlite.Store, fram
 
 type frameworkOwner struct {
 	db            *database
-	admission     framehost.Admission
 	installations *InstallationStore
 }
 
 func (o *frameworkOwner) references(ctx context.Context, executor sqlite.Reader, installation framehost.InstallationID) ([]framevalue.Digest, error) {
 	var releases []framevalue.Digest
 	err := o.db.withReader(ctx, executor, func(ctx context.Context) error {
-		checkpoints, err := newExecutorCheckpointStore(o.db, o.admission).PendingCheckpointDependencies(ctx)
+		dependencies, err := pendingPluginDependencies(ctx, o.db)
 		if err != nil {
 			return err
 		}
-		commands, err := pendingCommandDependencies(ctx, o.db)
-		if err != nil {
-			return err
-		}
-		for _, dependency := range append(checkpoints, commands...) {
+		for _, dependency := range dependencies {
 			if dependency.InstallationID.Host() == installation {
 				releases = append(releases, dependency.Digest)
 			}

@@ -878,7 +878,9 @@ lease and verify the selected artifact through Frame's held directory authority.
 and uninstall; it is never collected automatically. Content remains retained
 while an installation selects or stages it, a content lease is live, or business
 or execution evidence requires it. Reclamation reads those current owners under
-the shared Admission before retiring unretained bytes. After replacing a stage,
+the shared Admission before retiring unretained bytes. It queries installation
+references by digest and shares the pending usage read with Frame's installation
+admission and MCP recovery. After replacing a stage,
 selecting a release or uninstalling, Runtime offers the exact digests whose
 installation references the transaction released. Startup sweeps bytes left by
 abandoned preparations or references that retired during the previous lifetime.

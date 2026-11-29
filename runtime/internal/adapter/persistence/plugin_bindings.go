@@ -58,6 +58,14 @@ func (b *Bundle) commitPluginReferences(ctx context.Context, host framehost.Host
 	})
 }
 
+func validateReferenceWrite(ctx context.Context, checkpoint runs.ExecutorCheckpoint) error {
+	write, exists := ctx.Value(referenceWriteKey{}).(referenceWrite)
+	if !exists || !write.checkpoint.Equal(checkpoint) {
+		return errors.New("persistence: checkpoint differs from its original admitted write-set")
+	}
+	return nil
+}
+
 func validateAddedReferences(ctx context.Context, host framehost.Host, previous, checkpoint runs.ExecutorCheckpoint) error {
 	for _, activation := range checkpoint.Bindings {
 		binding, err := plugins.DecodeActivation(activation)
@@ -153,46 +161,60 @@ func (b *Bundle) RecoverPluginBindings(ctx context.Context) error {
 }
 
 func (b *Bundle) PendingPluginBindings(ctx context.Context) ([]plugin.Activation, error) {
+	bindings, _, err := pendingPluginReferences(ctx, b.db)
+	if err != nil {
+		return nil, err
+	}
 	var result []plugin.Activation
-	err := b.db.read(ctx, func(ctx context.Context) error {
-		commands, err := pendingCommandBindings(ctx, b.db)
-		if err != nil {
-			return err
+	for _, binding := range bindings {
+		if !slices.ContainsFunc(result, binding.Equal) {
+			result = append(result, binding)
 		}
-		checkpoints, _, err := b.ExecutorCheckpoints.pendingReferences(ctx)
-		if err != nil {
-			return err
+	}
+	return result, nil
+}
+
+func (b *Bundle) RetainsPluginContent(ctx context.Context, digest framevalue.Digest) (bool, error) {
+	retained, err := scopedValue(ctx, b.db.read, func(ctx context.Context) (bool, error) {
+		installed, err := b.Installations.retainsRelease(ctx, digest)
+		if err != nil || installed {
+			return installed, err
 		}
-		for _, binding := range append(commands, checkpoints...) {
-			if !slices.ContainsFunc(result, binding.Equal) {
-				result = append(result, binding.Clone())
-			}
-		}
-		return nil
+		dependencies, err := pendingPluginDependencies(ctx, b.db)
+		return slices.ContainsFunc(dependencies, func(dependency plugin.Dependency) bool {
+			return dependency.Digest == digest
+		}), err
 	})
-	return result, err
-}
-
-func validateReferenceWrite(ctx context.Context, checkpoint runs.ExecutorCheckpoint) error {
-	write, exists := ctx.Value(referenceWriteKey{}).(referenceWrite)
-	if !exists || !write.checkpoint.Equal(checkpoint) {
-		return errors.New("persistence: checkpoint differs from its original admitted write-set")
+	if err != nil || retained {
+		return retained, err
 	}
-	return nil
+	executions, err := b.Frame.ExecutionDependencies(ctx)
+	return slices.ContainsFunc(executions, func(dependency framehost.ReleaseRef) bool {
+		return dependency.Release == digest
+	}), err
 }
 
-func checkpointDependencies(bindings []plugin.Activation, resources []plugin.Dependency) ([]plugin.Dependency, error) {
-	result := slices.Clone(resources)
+func pendingPluginReferences(ctx context.Context, db *database) ([]plugin.Activation, []plugin.Dependency, error) {
+	return scopedPair(ctx, db.read, func(ctx context.Context) ([]plugin.Activation, []plugin.Dependency, error) {
+		commands, err := pendingCommandBindings(ctx, db)
+		if err != nil {
+			return nil, nil, err
+		}
+		checkpoints, resources, err := pendingCheckpointReferences(ctx, db)
+		if err != nil {
+			return nil, nil, err
+		}
+		return append(commands, checkpoints...), resources, nil
+	})
+}
+
+func pendingPluginDependencies(ctx context.Context, db *database) ([]plugin.Dependency, error) {
+	bindings, dependencies, err := pendingPluginReferences(ctx, db)
+	if err != nil {
+		return nil, err
+	}
 	for _, activation := range bindings {
-		binding, err := plugins.DecodeActivation(activation)
-		if err != nil {
-			return nil, err
-		}
-		original, err := plugins.ProjectActivation(binding)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, original.Dependencies...)
+		dependencies = append(dependencies, activation.Dependencies...)
 	}
-	return plugin.CompactDependencies(result), nil
+	return plugin.CompactDependencies(dependencies), nil
 }
