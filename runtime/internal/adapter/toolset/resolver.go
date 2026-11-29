@@ -165,14 +165,9 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 	return resolver, nil
 }
 
-func (r *Resolver) appendStatic(
-	ctx context.Context,
-	into *manifestBuilder,
-	at placement,
-	group domaintool.Group, planAvailable bool,
-) {
+func (r *Resolver) appendStatic(ctx context.Context, into *manifestBuilder, at placement, group domaintool.Group) {
 	for _, spec := range r.staticSpecs {
-		if spec.placement != at || !spec.audience.includes(group) || !spec.availability.admits(ctx, planAvailable) {
+		if spec.placement != at || !spec.audience.includes(group) || !spec.availability.admits(ctx, into.workflows.Plan) {
 			continue
 		}
 		if spec.deferred {
@@ -365,13 +360,49 @@ func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retaine
 	return manifest, nil
 }
 
+func (r *Resolver) workflowOffers(ctx context.Context, profile domaintool.Profile, createGoal toolcontract.Tool, retained *Retained) (workflowOffers, error) {
+	if retained != nil {
+		return retained.Workflows, nil
+	}
+	var offers workflowOffers
+	if profile == domaintool.ProfileDefault || profile == domaintool.ProfileMethodChange {
+		available, err := r.planAvailable(ctx)
+		if err != nil {
+			return workflowOffers{}, err
+		}
+		offers.Plan = available
+	}
+	if createGoal != nil {
+		available, err := r.goalAvailable(ctx)
+		if err != nil {
+			return workflowOffers{}, err
+		}
+		offers.CreateGoal = available
+	}
+	return offers, nil
+}
+
 func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained *Retained, profile domaintool.Profile) (_ manifestBuilder, err error) {
 	if !group.Valid() {
 		return manifestBuilder{}, fmt.Errorf("toolset: unsupported Tool group %q", group)
 	}
+	if !profile.Valid() {
+		return manifestBuilder{}, errors.New("toolset: invalid Tool profile")
+	}
 	cwd, attached := executionctx.CWD(ctx)
 	if !attached {
 		return manifestBuilder{}, errors.New("toolset: resolve Tools without an attached Run workspace")
+	}
+	var createGoal toolcontract.Tool
+	var offers workflowOffers
+	if group == domaintool.GroupRoot {
+		if profile == domaintool.ProfileDefault {
+			createGoal = r.createGoalTool()
+		}
+		offers, err = r.workflowOffers(ctx, profile, createGoal, retained)
+		if err != nil {
+			return manifestBuilder{}, err
+		}
 	}
 	localTools, err := r.toolsForCWD(cwd)
 	if err != nil {
@@ -383,22 +414,14 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 			err = errors.Join(err, release())
 		}
 	}()
-	tools := manifestBuilder{close: localTools.close}
+	tools := manifestBuilder{close: localTools.close, workflows: offers}
 	tools.direct(localTools.readSearch...)
 	if profile != domaintool.ProfileDefault {
-		if !profile.Valid() {
-			return manifestBuilder{}, errors.New("toolset: invalid Tool profile")
-		}
-		canPlan := false
 		if profile == domaintool.ProfileMethodChange {
 			tools.direct(localTools.edit, localTools.applyPatch)
-			canPlan, err = r.planAvailable(ctx)
-			if err != nil {
-				return manifestBuilder{}, err
-			}
 		}
 		for _, spec := range r.staticSpecs {
-			if slices.Contains(spec.restricted, profile) && spec.audience.includes(group) && spec.availability.admits(ctx, canPlan) {
+			if slices.Contains(spec.restricted, profile) && spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows.Plan) {
 				tools.direct(spec.tool)
 			}
 		}
@@ -420,38 +443,18 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	if err := r.resolveSkillTools(ctx, cwd, retained, &tools); err != nil {
 		return manifestBuilder{}, err
 	}
-	planAvailable := true
+	r.appendStatic(ctx, &tools, afterSkill, group)
+	r.appendStatic(ctx, &tools, interactionTail, group)
 	if group == domaintool.GroupRoot {
-		planAvailable, err = r.planAvailable(ctx)
-		if err != nil {
-			return manifestBuilder{}, err
+		if tools.workflows.CreateGoal {
+			tools.direct(createGoal)
 		}
-	}
-	r.appendStatic(ctx, &tools, afterSkill, group, planAvailable)
-	r.appendStatic(ctx, &tools, interactionTail, group, planAvailable)
-	if group == domaintool.GroupRoot {
-		if err := r.appendRootTools(ctx, &tools, planAvailable); err != nil {
-			return manifestBuilder{}, err
-		}
+		r.appendStatic(ctx, &tools, rootTail, group)
 	}
 	if err := tools.bindDiscovery(retained); err != nil {
 		return manifestBuilder{}, err
 	}
 	return tools, nil
-}
-
-func (r *Resolver) appendRootTools(ctx context.Context, tools *manifestBuilder, planAvailable bool) error {
-	if createGoal := r.createGoalTool(); createGoal != nil {
-		available, err := r.goalAvailable(ctx)
-		if err != nil {
-			return err
-		}
-		if available {
-			tools.direct(createGoal)
-		}
-	}
-	r.appendStatic(ctx, tools, rootTail, domaintool.GroupRoot, planAvailable)
-	return nil
 }
 
 func (m *manifestBuilder) bindDiscovery(retained *Retained) error {

@@ -2524,18 +2524,17 @@ shutdown does not claim process exit. Waiting Run restoration obtains original
 executable schemas and bindings independently of the current catalog and never
 publishes restored providers as a new selection.
 
-Catalog publications include pending source identities atomically with executable tools.
-Checkpoints capture MCP Tool references separately for root and delegated groups.
-A connection may publish between those two resolutions, so a union cannot reconstruct
-either group's original authority. Recovery filters each group to its captured references
-before discovery/collision resolution and then validates its exact Deployment. A newly
-available backend belongs to future executions; it cannot add Tools to a waiting tree.
-The shared current catalog is never changed by this restoration filter.
-Recovery defers validation only when a source captured by that group is still connecting,
-without granting resumption or blocking startup on unrelated sources. The former flat
-`mcp_references` checkpoint field is replaced by required `mcp_manifests`; old shapes
-are refused unchanged. Preserve old data and finish waiting work with its original binary.
-There is no compatibility reader, migration or provider replay.
+Catalog publications include pending source identities atomically with executable Tools.
+Each checkpoint's `toolGroups` captures MCP references, Skill discovery and installed
+workflow Tool offers separately for the root and delegated groups. A connection may
+publish between those resolutions, so a union cannot reconstruct either group's
+original authority. Recovery restores the captured offers and filters each group to
+its captured MCP references before discovery, name resolution and validation against
+the exact Deployment. A changed provider selection affects future Run captures.
+The restoration filter leaves the shared current catalog untouched. Recovery defers
+validation only when a source captured by that group is still connecting, without
+granting resumption or blocking startup on unrelated sources. Finish waiting work
+from earlier checkpoint formats with its original binary.
 Plugin realization describes current release and backend availability separately.
 Server listing and startup enumerate desired definitions without realizing plugin resources;
 these reads cannot overwrite the state of an admitted connection.

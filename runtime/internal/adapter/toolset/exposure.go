@@ -19,26 +19,26 @@ import (
 )
 
 type Manifest struct {
-	SkillDiscovery string
 	Installations  []plugin.Dependency
 	Bindings       []plugin.Activation
 	Resources      []plugin.Dependency
 	Visible        []toolcontract.Tool
 	Deferred       []toolcontract.Tool
 	PendingMCP     []mcpserver.ID
+	skillDiscovery string
+	workflows      workflowOffers
 	discovery      *Discovery
 	close          func() error
 }
 
 func (m Manifest) Clone() Manifest {
-	return Manifest{SkillDiscovery: m.SkillDiscovery,
-		Installations: slices.Clone(m.Installations), Visible: slices.Clone(m.Visible),
-		Bindings: cloneManifestBindings(m.Bindings), Resources: slices.Clone(m.Resources),
-		Deferred:   slices.Clone(m.Deferred),
-		PendingMCP: slices.Clone(m.PendingMCP),
-		discovery:  m.discovery,
-		close:      m.close,
-	}
+	m.Installations = slices.Clone(m.Installations)
+	m.Bindings = cloneManifestBindings(m.Bindings)
+	m.Resources = slices.Clone(m.Resources)
+	m.Visible = slices.Clone(m.Visible)
+	m.Deferred = slices.Clone(m.Deferred)
+	m.PendingMCP = slices.Clone(m.PendingMCP)
+	return m
 }
 
 func (m Manifest) DeferredCatalog() string {
@@ -57,6 +57,7 @@ func (m Manifest) Close() error {
 
 type manifestBuilder struct {
 	skillDiscovery promptsource.SkillCapture
+	workflows      workflowOffers
 	pendingMCP     []mcpserver.ID
 	installations  []plugin.Dependency
 	visible        []toolcontract.Tool
@@ -119,7 +120,18 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 		return Manifest{}, err
 	}
 
-	return Manifest{SkillDiscovery: m.skillDiscovery.Command, Installations: plugin.CompactDependencies(installations), Bindings: bindings, Resources: plugin.CompactDependencies(m.installations), Visible: visible, Deferred: deferred, PendingMCP: slices.Clone(m.pendingMCP), discovery: m.discovery, close: m.close}, nil
+	return Manifest{
+		Installations:  plugin.CompactDependencies(installations),
+		Bindings:       bindings,
+		Resources:      plugin.CompactDependencies(m.installations),
+		Visible:        visible,
+		Deferred:       deferred,
+		PendingMCP:     slices.Clone(m.pendingMCP),
+		skillDiscovery: m.skillDiscovery.Command,
+		workflows:      m.workflows,
+		discovery:      m.discovery,
+		close:          m.close,
+	}, nil
 }
 
 func cloneManifestBindings(values []plugin.Activation) []plugin.Activation {

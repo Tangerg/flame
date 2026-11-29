@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -30,22 +31,20 @@ type installationDependencyWire struct {
 }
 
 type interactionCheckpointPayloadWire struct {
-	VerificationOnly    bool                           `json:"verificationOnly,omitzero"`
-	ToolProfile         domaintool.Profile             `json:"toolProfile,omitzero"`
-	SkillDiscoveries    map[domaintool.Group]string    `json:"skillDiscoveries,omitzero"`
-	ModelProvider       jsontext.Value                 `json:"modelProvider"`
-	ToolProposals       *[]contributionBindingWire     `json:"toolProposals"`
-	ModelInputs         *[]contributionBindingWire     `json:"modelInputs"`
-	ModelContexts       *[]contributionBindingWire     `json:"modelContexts"`
-	ModelObservers      *[]contributionBindingWire     `json:"modelObservers"`
-	MCPManifests        *map[domaintool.Group][]string `json:"mcpManifests"`
-	Options             *corechat.Options              `json:"options"`
-	ToolCalls           []toolCallCaptureWire          `json:"toolCalls,omitempty"`
-	Handoff             *interactionHandoffWire        `json:"handoff"`
-	Instructions        *[]corechat.Message            `json:"instructions"`
-	Contexts            []interactionModelContextWire  `json:"contexts,omitempty"`
-	PendingSteers       []interactionPendingSteerWire  `json:"pendingSteers,omitempty"`
-	PendingResumeInputs []interactionResumeInputWire   `json:"pendingResumeInputs,omitempty"`
+	ToolProfile         domaintool.Profile                   `json:"toolProfile,omitzero"`
+	ModelProvider       jsontext.Value                       `json:"modelProvider"`
+	ToolProposals       *[]contributionBindingWire           `json:"toolProposals"`
+	ModelInputs         *[]contributionBindingWire           `json:"modelInputs"`
+	ModelContexts       *[]contributionBindingWire           `json:"modelContexts"`
+	ModelObservers      *[]contributionBindingWire           `json:"modelObservers"`
+	ToolGroups          map[domaintool.Group]toolset.Capture `json:"toolGroups"`
+	Options             *corechat.Options                    `json:"options"`
+	ToolCalls           []toolCallCaptureWire                `json:"toolCalls,omitempty"`
+	Handoff             *interactionHandoffWire              `json:"handoff"`
+	Instructions        *[]corechat.Message                  `json:"instructions"`
+	Contexts            []interactionModelContextWire        `json:"contexts,omitempty"`
+	PendingSteers       []interactionPendingSteerWire        `json:"pendingSteers,omitempty"`
+	PendingResumeInputs []interactionResumeInputWire         `json:"pendingResumeInputs,omitempty"`
 }
 
 type interactionModelContextWire struct {
@@ -90,8 +89,7 @@ type interactionCheckpointState struct {
 	modelInputs         []plugins.ContributionBinding
 	modelContexts       []plugins.ContributionBinding
 	modelObservers      []plugins.ContributionBinding
-	skillDiscoveries    map[domaintool.Group]string
-	mcpManifests        map[domaintool.Group][]domaintool.Ref
+	toolGroups          map[domaintool.Group]toolset.Capture
 	options             corechat.Options
 	toolMetadata        map[string]toolCallMetadata
 	tree                scoperun.Log
@@ -248,14 +246,10 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
-	if wire.MCPManifests == nil {
-		return interactionCheckpointState{}, errors.New("execution: checkpoint MCP manifests are required")
-	}
 	if wire.Options == nil || wire.Instructions == nil {
 		return interactionCheckpointState{}, errors.New("execution: frozen options and instructions are required")
 	}
-	manifests, err := decodeCapturedToolGroups(*wire.MCPManifests, wire.SkillDiscoveries)
-	if err != nil {
+	if err := validateCapturedToolGroups(wire.ToolGroups); err != nil {
 		return interactionCheckpointState{}, err
 	}
 	if err := wire.Options.Validate(); err != nil {
@@ -285,11 +279,8 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
-	state.mcpManifests, state.skillDiscoveries, state.handoff = manifests, wire.SkillDiscoveries, handoff
+	state.toolGroups, state.handoff = wire.ToolGroups, handoff
 	state.toolProfile = wire.ToolProfile
-	if wire.VerificationOnly && state.toolProfile == domaintool.ProfileDefault {
-		state.toolProfile = domaintool.ProfileVerification
-	}
 	if !state.toolProfile.Valid() {
 		return interactionCheckpointState{}, errors.New("execution: invalid captured Tool profile")
 	}

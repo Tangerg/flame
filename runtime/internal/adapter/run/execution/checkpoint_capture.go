@@ -53,7 +53,7 @@ func (i *interactionSession) captureCheckpointPayload(
 	if err != nil {
 		return nil, err
 	}
-	manifests, err := i.checkpointMCPManifests()
+	toolGroups, err := i.captureToolGroups()
 	if err != nil {
 		return nil, err
 	}
@@ -69,17 +69,16 @@ func (i *interactionSession) captureCheckpointPayload(
 		instructions = []corechat.Message{}
 	}
 	wire := interactionCheckpointPayloadWire{
-		ToolProfile:      i.start.ToolProfile,
-		ToolProposals:    new(contributionBindingsWire(i.toolProposals)),
-		ModelObservers:   new(contributionBindingsWire(i.modelObservers)),
-		ModelContexts:    new(contributionBindingsWire(i.modelContexts)),
-		ModelInputs:      new(contributionBindingsWire(i.modelInputs)),
-		MCPManifests:     &manifests,
-		SkillDiscoveries: i.skillDiscoveryCommands(),
-		ToolCalls:        metadata,
-		Options:          new(executionOptions(i.start.ModelSelection, i.start.Options)),
-		Handoff:          handoff,
-		Instructions:     &instructions,
+		ToolProfile:    i.start.ToolProfile,
+		ToolProposals:  new(contributionBindingsWire(i.toolProposals)),
+		ModelObservers: new(contributionBindingsWire(i.modelObservers)),
+		ModelContexts:  new(contributionBindingsWire(i.modelContexts)),
+		ModelInputs:    new(contributionBindingsWire(i.modelInputs)),
+		ToolGroups:     toolGroups,
+		ToolCalls:      metadata,
+		Options:        new(executionOptions(i.start.ModelSelection, i.start.Options)),
+		Handoff:        handoff,
+		Instructions:   &instructions,
 	}
 	wire.ModelProvider, err = encodeModelProvider(provider)
 	if err != nil {

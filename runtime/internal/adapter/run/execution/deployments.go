@@ -318,11 +318,11 @@ func (i *InteractionExecutor) resolveInteractionManifest(
 ) (toolset.Manifest, error) {
 	var retained *toolset.Retained
 	if checkpoint != nil {
-		captured, found := checkpoint.mcpManifests[group]
+		captured, found := checkpoint.toolGroups[group]
 		if !found {
 			return toolset.Manifest{}, errors.New("execution: captured Tool group is missing")
 		}
-		retained = &toolset.Retained{SkillDiscovery: checkpoint.skillDiscoveries[group], MCP: captured, Bindings: checkpoint.bindings, Resources: checkpoint.resources}
+		retained = &toolset.Retained{Capture: captured, Bindings: checkpoint.bindings, Resources: checkpoint.resources}
 	}
 	manifest, err := i.config.ToolResolver.Manifest(ctx, group, retained, profile)
 	if err != nil {
