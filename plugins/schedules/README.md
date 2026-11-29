@@ -50,8 +50,9 @@ additional persisted output representation is introduced.
 Before dispatch, the backend persists the exact instructions, title, workspace,
 model selection, stable Session/Run identities and original calling-owner
 invocation (origin, parent and concrete target). Editing or deleting the
-original definition does not rewrite that captured work. Manual dispatch enters
-this durable queue before Runtime is called, so a lost reply or canceled caller
+original definition does not rewrite that captured work. Fresh and resumed cron
+dispatch read the same captured occurrence, including its Project. Manual dispatch
+enters this durable queue before Runtime is called, so a lost reply or canceled caller
 can be reconciled by the next dispatch. Pending scans return this original
 evidence; a scanner cannot replace a human or model trigger with a new automatic
 origin. The backend restores each captured invocation in its activation callback;

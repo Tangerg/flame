@@ -26,6 +26,9 @@ func NewScheduleStore(db framesqlite.Database) *ScheduleStore {
 
 const scheduleColumns = `id, title, instructions, cwd, project_id, provider, model, reasoning_effort, cron, time_zone, last_run_at, next_run_at, created_at, revision`
 
+const occurrenceColumns = `id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
+	fired_at, next_run_at, session_id, run_id, invocation_json`
+
 func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
 		if err := scheduled.Validate(); err != nil {
@@ -192,9 +195,7 @@ func (s *ScheduleStore) Pending(ctx context.Context, afterDueAt time.Time, after
 		if limit <= 0 {
 			return errors.New("sqlite: schedule pending limit must be positive")
 		}
-		query := `SELECT id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
-			fired_at, next_run_at, session_id, run_id, invocation_json
-		 FROM schedule_firings WHERE state = ?`
+		query := `SELECT ` + occurrenceColumns + ` FROM schedule_firings WHERE state = ?`
 		args := []any{scheduleFiringPending.databaseValue()}
 		if !afterDueAt.IsZero() || afterID != "" {
 			query += ` AND (due_at > ? OR (due_at = ? AND id > ?))`
