@@ -35,6 +35,7 @@ const (
 	durableCut           faultMode = "durable"
 	replaceResponse      faultMode = "replace-response"
 	mismatchChatOriginal faultMode = "mismatch-chat-original"
+	loseProviderRelease  faultMode = "lose-provider-release"
 )
 
 // stage is the durable cut the test selects in the "<evidence>.phase" file
@@ -117,6 +118,7 @@ type probe struct {
 	tool             string
 	mode             faultMode
 	modelCloseMethod string
+	providerRelease  releaseEvidenceFault
 	// retained holds each matched request line until its response arrives.
 	retained sync.Map
 }
@@ -127,7 +129,7 @@ func newProbe(args []string) (*probe, error) {
 	}
 	mode := faultMode(args[4])
 	switch mode {
-	case withholdRequest, withholdResponse, durableCut, replaceResponse, mismatchChatOriginal:
+	case withholdRequest, withholdResponse, durableCut, replaceResponse, mismatchChatOriginal, loseProviderRelease:
 	default:
 		return nil, errUsage
 	}
@@ -146,9 +148,10 @@ type request struct {
 	ID     jsontext.Value `json:"id"`
 	Method string         `json:"method"`
 	Params struct {
-		Name   string         `json:"name"`
-		Method string         `json:"method"`
-		Input  jsontext.Value `json:"input"`
+		Name      string              `json:"name"`
+		Method    string              `json:"method"`
+		Input     jsontext.Value      `json:"input"`
+		CommandID pluginmcp.CommandID `json:"commandId"`
 	} `json:"params"`
 }
 
@@ -197,7 +200,8 @@ func (p *probe) forward(backend io.Writer, line []byte) error {
 			p.retained.Store(string(message.ID), jsontext.Value(line))
 		}
 	default:
-		if p.matches(message) || (p.mode == mismatchChatOriginal && message.semantic() == p.modelCloseMethod) {
+		if p.matches(message) || p.mode == mismatchChatOriginal && message.semantic() == p.modelCloseMethod ||
+			p.mode == loseProviderRelease && message.semantic() == pluginmcp.ReceiptMethod {
 			p.retained.Store(string(message.ID), jsontext.Value(line))
 		}
 	}
@@ -243,6 +247,8 @@ func (p *probe) relay(ctx context.Context, line []byte) ([]byte, error) {
 		return replaceReply(line, replacement)
 	case mismatchChatOriginal:
 		return p.observeModelHandle(original, line)
+	case loseProviderRelease:
+		return p.interruptProviderRelease(original, line)
 	default:
 		withheld, err := p.withhold(original, line)
 		if err != nil {

@@ -2532,6 +2532,9 @@ Selected provider calls join only their source's admitted connection attempt
 before borrowing its original activation. A caller's deadline ends that wait
 without canceling shared startup. Missing, disabled or failed sources remain
 unavailable, and a release change cannot redirect the call to another activation.
+Retiring a model handle fences new calls and drains the admitted calls. Runtime
+retains the captured activation and original close invocation until the provider
+confirms retirement. Retrying settlement addresses that same close command.
 Managed MCP catalogs retain only the original instance, session and binding
 observation. Discovery holds a short Frame Use and releases it before publication.
 Every Tool, callback and installed command borrows its exact approved Use;

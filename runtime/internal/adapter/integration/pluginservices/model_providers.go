@@ -134,7 +134,7 @@ func (p *ModelProviders) acquire(ctx context.Context, binding plugins.Contributi
 			return plugins.FrameworkError(err)
 		}
 		lifetime, cancel := context.WithCancelCause(p.config.Lifetime)
-		use = &providerUse{owner: p, binding: binding, lifetime: lifetime, cancel: cancel, done: make(chan struct{})}
+		use = &providerUse{owner: p, binding: binding, lifetime: lifetime, cancel: cancel}
 		p.mu.Lock()
 		if p.closed || p.config.Lifetime.Err() != nil {
 			p.mu.Unlock()
@@ -410,59 +410,6 @@ func (p *ModelProviders) Close(ctx context.Context) error {
 	return result
 }
 
-type providerUse struct {
-	owner          *ModelProviders
-	binding        plugins.ContributionBinding
-	handle         modelprovider.Handle
-	requestMethods []string
-	lifetime       context.Context
-	cancel         context.CancelCauseFunc
-	mu             sync.Mutex
-	closed         bool
-	active         sync.WaitGroup
-	done           chan struct{}
-	err            error
-}
-
-func (u *providerUse) enter(ctx context.Context) (context.Context, func(), error) {
-	u.mu.Lock()
-	if u.closed || u.lifetime.Err() != nil {
-		u.mu.Unlock()
-		return nil, nil, pluginmcp.ErrStaleCall
-	}
-	u.active.Add(1)
-	u.mu.Unlock()
-	calling, cancel := context.WithCancelCause(ctx)
-	stop := context.AfterFunc(u.lifetime, func() { cancel(context.Cause(u.lifetime)) })
-	return calling, func() { stop(); cancel(nil); u.active.Done() }, nil
-}
-
-func (u *providerUse) Close(ctx context.Context) error {
-	u.mu.Lock()
-	if u.closed {
-		u.mu.Unlock()
-		<-u.done
-		return u.err
-	}
-	u.closed = true
-	u.mu.Unlock()
-	u.cancel(pluginmcp.ErrStaleCall)
-	u.active.Wait()
-	if u.handle.ID != "" {
-		method, err := modelprovider.CloseMethod()
-		if err == nil {
-			// The captured handle still needs release after its request has ended.
-			_, err = invokeProvider(context.WithoutCancel(ctx), u, method, uuid.NewString(), u.handle)
-		}
-		u.err = err
-	}
-	u.owner.mu.Lock()
-	delete(u.owner.uses, u)
-	u.owner.mu.Unlock()
-	close(u.done)
-	return u.err
-}
-
 func providerMethod[P, R any](ctx context.Context, use *providerUse, method *pluginmcp.Method[P, R], id string, input P) (R, error) {
 	var zero R
 	ctx, leave, err := use.enter(ctx)
@@ -473,12 +420,17 @@ func providerMethod[P, R any](ctx context.Context, use *providerUse, method *plu
 	return invokeProvider(ctx, use, method, id, input)
 }
 
-func invokeProvider[P, R any](ctx context.Context, use *providerUse, method *pluginmcp.Method[P, R], id string, input P) (_ R, returned error) {
-	var zero R
+func invokeProvider[P, R any](ctx context.Context, use *providerUse, method *pluginmcp.Method[P, R], id string, input P) (R, error) {
 	ctx, err := providerContext(ctx, use.binding, id)
 	if err != nil {
+		var zero R
 		return zero, err
 	}
+	return callBoundProvider(ctx, use, method, id, input)
+}
+
+func callBoundProvider[P, R any](ctx context.Context, use *providerUse, method *pluginmcp.Method[P, R], id string, input P) (_ R, returned error) {
+	var zero R
 	borrowed, err := borrowContribution(ctx, use.owner.config.Connections, use.binding)
 	if err != nil {
 		return zero, err
