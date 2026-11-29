@@ -17,19 +17,26 @@ import (
 	framevalue "github.com/Tangerg/frame/value"
 )
 
-func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *testing.T) {
-	source := filepath.Join(t.TempDir(), "lost reply candidate")
+func usageReportsPackageWithBackendFixture(t *testing.T, fixture string) string {
+	t.Helper()
+	source := filepath.Join(t.TempDir(), "usage-reports")
 	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, "usagereports"))); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(filepath.Join(source, "backend")); err != nil {
 		t.Fatal(err)
 	}
-	build := exec.CommandContext(t.Context(), "node", "../../../packages/backend-sdk/testing/build.mjs", filepath.Join(source, "backend"), "../../../runtime/internal/testsupport/testdata/usage-reply-loss.ts")
+	entry := filepath.Join("../testsupport/testdata", fixture)
+	build := exec.CommandContext(t.Context(), "node", "../../../packages/backend-sdk/testing/build.mjs", filepath.Join(source, "backend"), entry)
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build response-loss backend: %s: %v", output, err)
+		t.Fatalf("build usage reports fixture: %s: %v", output, err)
 	}
 	authorPluginPackage(t, source)
+	return source
+}
+
+func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *testing.T) {
+	source := usageReportsPackageWithBackendFixture(t, "usage-reply-loss.ts")
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
@@ -89,6 +96,88 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 	listed = r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
 	if err := json.Unmarshal([]byte(listed.Output), &headers); err != nil || len(headers.Reports) != 0 {
 		t.Fatalf("removed report returned after receipt recovery: %s: %v", listed.Output, err)
+	}
+}
+
+func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
+	source := usageReportsPackageWithBackendFixture(t, "usage-capture-interruption.ts")
+	for _, scenario := range []struct {
+		name    string
+		input   string
+		code    string
+		restart bool
+	}{
+		{name: "process exit", input: `{"period":"daily"}`, code: "interrupted", restart: true},
+		{name: "callback disconnect", input: `{"period":"weekly"}`, code: "accounting_unavailable"},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			cfg := poMCPConfig(t)
+			r := poMCPOpen(t, cfg)
+			installed := poMCPActivate(r, source)
+			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+			contract, err := plugincontract.ParseCapability([]byte(testsupport.UsageReportsCapabilityJSON))
+			if err != nil {
+				t.Fatal(err)
+			}
+			request := protocol.CallPluginRequest{
+				Route: protocol.PluginCallRoute{
+					InstallationID: installed.ID,
+					Digest:         installed.Selected.Digest,
+					Contribution:   "usage-reports",
+					Contract:       contract.Identity().String(),
+					Method:         testsupport.UsageReportsCaptureV1Method,
+					Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
+				},
+				Input: scenario.input,
+			}
+			const original = "original-interrupted-capture"
+			invoke := func() protocol.OperationResult {
+				return r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{
+					IdempotencyKey: original,
+					RequestMeta:    protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
+				})
+			}
+			first := invoke()
+			if scenario.restart {
+				if first.Failure == nil {
+					t.Fatalf("capture survived the loss of its backend: %+v", first.Value)
+				}
+				r = reopenPluginRuntime(t, r, &cfg)
+				waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+			} else {
+				if first.Failure != nil {
+					t.Fatalf("read failure left the command unconfirmed: %v", first.Failure)
+				}
+				receipt := first.Value.(*protocol.CallPluginResponse)
+				if receipt.Failure == nil || receipt.Failure.Code != scenario.code {
+					t.Fatalf("capture outcome = %+v", receipt)
+				}
+			}
+			recovered := invoke()
+			if recovered.Failure != nil {
+				t.Fatalf("original outcome did not settle: %v", recovered.Failure)
+			}
+			receipt := recovered.Value.(*protocol.CallPluginResponse)
+			if receipt.Failure == nil || receipt.Failure.Code != scenario.code {
+				t.Fatalf("recovered outcome = %+v", receipt)
+			}
+			list := request
+			list.Route.Method, list.Input = testsupport.UsageReportsListV2Method, `{}`
+			listed := r.must(delivery.PluginsCall, list, "").(*protocol.CallPluginResponse)
+			if listed.Failure != nil || listed.Output != `{"reports":[]}` {
+				t.Fatalf("recovery published an accounting report: %+v", listed)
+			}
+			retried := r.must(delivery.PluginsCall, request, "new-capture").(*protocol.CallPluginResponse)
+			var header testsupport.UsageReportsCaptureV1OutputRpcHeader
+			if retried.Failure != nil || json.Unmarshal([]byte(retried.Output), &header) != nil || header.Id == "" {
+				t.Fatalf("new capture was not published: %+v", retried)
+			}
+			listed = r.must(delivery.PluginsCall, list, "").(*protocol.CallPluginResponse)
+			var headers testsupport.UsageReportsListV2Output
+			if err := json.Unmarshal([]byte(listed.Output), &headers); listed.Failure != nil || err != nil || len(headers.Reports) != 1 || headers.Reports[0].Id != header.Id {
+				t.Fatalf("archive after retry = %+v: %v", listed, err)
+			}
+		})
 	}
 }
 

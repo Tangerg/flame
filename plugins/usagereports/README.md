@@ -13,12 +13,14 @@ rolling periods over retained evidence, not calendar-day settlement. Observation
 time describes the core query; it is not a transaction cutoff for later writes.
 
 The backend stores reports and original command receipts in `PLUGIN_DATA/reports.db`.
-A capture command admits its original identity before the callback; publication
-and settlement are one private transaction. A missing settlement never authorizes
-another accounting observation under the same identity. Explicit recovery uses
-the original command, and confirmed retirement does not delete an already saved
-report. Capture receipts hold only report headers, so removing a report removes
-its saved accounting payload. Core evidence and totals are unaffected.
+A capture command admits its original identity before the callback. Publication
+and settlement share one private transaction. A failed accounting read settles
+the original command before publication. Once a process opens the archive
+exclusively, a capture still awaiting settlement has committed no report.
+The archive records an `interrupted` receipt under the original command before
+admitting new work. Another observation requires a new command. Capture receipts
+retain report headers. Reports remain saved until explicitly removed, and
+removal deletes their saved accounting payload.
 
 Each accepted command has its own immutable report ID. Replaying a capture after
 removal cannot recreate that report, and an old removal cannot target a later

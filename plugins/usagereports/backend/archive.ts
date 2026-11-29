@@ -33,6 +33,17 @@ type Snapshot = {
 };
 type Row = Record<string, SQLOutputValue>;
 
+const refusalCode = {
+  accountingUnavailable: "accounting_unavailable",
+  invalidReport: "invalid_report",
+  archiveCapacity: "archive_capacity",
+  missingReport: "report_not_found",
+  interrupted: "interrupted",
+} as const;
+const receiptRefusals: ReadonlySet<string> = new Set(
+  Object.values(refusalCode),
+);
+
 const schemas = {
   commands:
     "CREATE TABLE commands (id TEXT PRIMARY KEY NOT NULL, method TEXT NOT NULL, input TEXT NOT NULL CHECK(json_valid(input)), digest TEXT NOT NULL, reply TEXT CHECK(reply IS NULL OR json_valid(reply)))",
@@ -131,6 +142,31 @@ export class Archive {
       ]),
     );
     this.#db = openPrivateDatabase(path, "usage reports", { objects: schemas });
+    try {
+      // Publication and settlement share one commit. The exclusive lock rules
+      // out a later commit by the original process.
+      const reply = canonicalJSON({
+        failure: {
+          code: refusalCode.interrupted,
+          message: "accounting capture interrupted before publication",
+        },
+      });
+      this.#db.transaction(() =>
+        this.#db
+          .prepare("UPDATE commands SET reply=? WHERE method=? AND reply IS NULL")
+          .run(reply, this.#capture.descriptor.name),
+      );
+    } catch (cause) {
+      try {
+        this.#db.close();
+      } catch (close) {
+        throw new AggregateError(
+          [cause, close],
+          "usage reports: archive startup cleanup failed",
+        );
+      }
+      throw cause;
+    }
   }
 
   #command(id: string): Row | undefined {
@@ -187,9 +223,7 @@ export class Archive {
     } catch (error) {
       if (
         !(error instanceof Refusal) ||
-        !["invalid_report", "archive_capacity", "report_not_found"].includes(
-          error.code,
-        )
+        !receiptRefusals.has(error.code)
       )
         throw error;
     }
@@ -261,9 +295,24 @@ export class Archive {
     );
     if (!admission.fresh) return decodeReply(admission.reply) as Header;
     const input = parseJSON(context.requestInput) as { period: Period };
-    const value = parseJSON(await read(input.period === "daily" ? 1 : 7));
-    context.signal.throwIfAborted();
-    summary(value);
+    let value: RecordValue;
+    try {
+      const observation = parseJSON(await read(input.period === "daily" ? 1 : 7));
+      context.signal.throwIfAborted();
+      summary(observation);
+      value = observation;
+    } catch {
+      const failure = new Refusal(
+        refusalCode.accountingUnavailable,
+        "could not capture Runtime accounting before saving the report",
+      );
+      this.#db.transaction(() =>
+        this.#settle(this.#capture, context, {
+          failure: { code: failure.code, message: failure.message },
+        }),
+      );
+      throw failure;
+    }
     const snapshot: Snapshot = {
       id: reportId(context.commandId!, input.period, value),
       command: context.commandId!,
@@ -271,7 +320,6 @@ export class Archive {
       value,
     };
     const reply = this.#db.transaction(() => {
-      context.signal.throwIfAborted();
       const count = this.#db
         .prepare("SELECT COUNT(*) AS count FROM reports")
         .get()!.count as bigint;
@@ -280,12 +328,12 @@ export class Archive {
       let refusal: Refusal | undefined;
       if (Buffer.byteLength(canonicalJSON(value)) > LIMITS.maxReportBytes)
         refusal = new Refusal(
-          "invalid_report",
+          refusalCode.invalidReport,
           "captured accounting exceeds the report capacity",
         );
       else if (count === BigInt(LIMITS.maxReports))
         refusal = new Refusal(
-          "archive_capacity",
+          refusalCode.archiveCapacity,
           "remove a saved report before capturing another",
         );
       if (refusal)
@@ -342,7 +390,7 @@ export class Archive {
       .prepare("SELECT snapshot FROM reports WHERE id=?")
       .get(id);
     if (!row)
-      throw new Refusal("report_not_found", "saved report was not found");
+      throw new Refusal(refusalCode.missingReport, "saved report was not found");
     if (typeof row.snapshot !== "string")
       throw new Error("usage reports: invalid stored report");
     const report = this.#report(id, row.snapshot);
@@ -373,7 +421,7 @@ export class Archive {
         if (!row)
           return this.#settle(this.#remove, context, {
             failure: {
-              code: "report_not_found",
+              code: refusalCode.missingReport,
               message: "saved report was not found",
             },
           });
