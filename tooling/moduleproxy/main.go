@@ -97,7 +97,7 @@ func (p publication) publishArtifacts(directory string) error {
 	if err != nil {
 		return err
 	}
-	info, err := versionInfo(filepath.Join(directory, escapedVersion+".info"), p.version, timestamp, p.treeTime == "")
+	info, err := versionInfo(p.version, timestamp)
 	if err != nil {
 		return err
 	}
@@ -132,9 +132,6 @@ func publicationTime(subdir, treeTime, source string, read func(...string) ([]by
 	if treeTime != "" {
 		if subdir != "" {
 			return "", errors.New("module proxy: a tree pin already names the module directory")
-		}
-		if _, err := time.Parse(time.RFC3339, treeTime); err != nil {
-			return "", err
 		}
 		return treeTime, nil
 	}
@@ -171,29 +168,9 @@ type proxyVersionInfo struct {
 	Time    string `json:"Time"`
 }
 
-func versionInfo(name, version, timestamp string, usePublishedTime bool) ([]byte, error) {
-	existing, err := os.ReadFile(name)
-	if err == nil {
-		var info proxyVersionInfo
-		if err := json.Unmarshal(existing, &info); err != nil {
-			return nil, err
-		}
-		if info.Version != version {
-			return nil, fmt.Errorf("module proxy: metadata version differs: %s", name)
-		}
-		if _, err := time.Parse(time.RFC3339, info.Time); err != nil {
-			return nil, fmt.Errorf("module proxy: invalid published timestamp: %w", err)
-		}
-		if !usePublishedTime && info.Time != timestamp {
-			return nil, fmt.Errorf("module proxy: immutable publication time differs: %s", name)
-		}
-		return existing, nil
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
+func versionInfo(version, timestamp string) ([]byte, error) {
 	if _, err := time.Parse(time.RFC3339, timestamp); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("module proxy: invalid source timestamp: %w", err)
 	}
 	info, err := json.Marshal(proxyVersionInfo{Version: version, Time: timestamp})
 	return append(info, '\n'), err

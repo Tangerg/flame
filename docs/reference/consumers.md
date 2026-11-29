@@ -44,6 +44,9 @@ For a patch-distributed candidate, record the module directory’s Git tree ID a
 UTC publication time in `module-candidates.json`. A recipient who commits the
 patch obtains the same module tree without reproducing the publisher’s commit
 metadata. The Go archive is still built by x/mod from those exact Git objects.
+Each commit pin supplies its Git commit time. Each directory tree pin supplies
+its recorded publication time. The file proxy verifies that existing artifacts
+match the metadata and bytes derived from the frozen pin.
 
 ```sh
 node plugins/scripts/build-author-kit.mjs \

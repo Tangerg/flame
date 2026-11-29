@@ -135,6 +135,18 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
         git("show", `${artifact.revision}:${manifest}`),
         /module example.com\/b/,
       );
+      const info = JSON.parse(
+        await readFile(
+          join(repository, `proxy/example.com/b/@v/${version}.info`),
+          "utf8",
+        ),
+      );
+      assert.deepEqual(info, {
+        Version: version,
+        Time: artifact.directory
+          ? git("show", "-s", "--format=%cI", artifact.revision)
+          : time,
+      });
     }
     assert.match(
       await readFile(
