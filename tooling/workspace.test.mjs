@@ -63,9 +63,6 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
         cwd: join(root, "tooling"),
       }),
     );
-    const mod = tooling.Require.find(
-      (dependency) => dependency.Path === "golang.org/x/mod",
-    );
     await write(
       "go.work",
       `go ${tooling.Go}\nuse (\n ./a\n ./b\n ./tooling\n)\n`,
@@ -77,10 +74,7 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
     await write("a/a.go", "package a\n");
     await write("b/go.mod", `module example.com/b\ngo ${tooling.Go}\n`);
     await write("b/b.go", 'package b\nconst Value = "first"\n');
-    await write(
-      "tooling/go.mod",
-      `module example.com/tooling\ngo ${tooling.Go}\nrequire golang.org/x/mod ${mod.Version}\n`,
-    );
+    await write("tooling/go.mod", await readFile(join(root, "tooling/go.mod")));
     await cp(join(root, "tooling/go.sum"), join(repository, "tooling/go.sum"));
     await cp(
       join(root, "tooling/moduleproxy"),

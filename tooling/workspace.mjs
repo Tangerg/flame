@@ -455,16 +455,21 @@ export async function moduleArtifacts({
       members.set(manifest.Module.Path, { directory, manifest });
     }
     const tooling = await manifestAt(frozen, "tooling/go.mod");
-    const modVersion = tooling.Require?.find(
-      (dependency) => dependency.Path === "golang.org/x/mod",
-    )?.Version;
-    if (!modVersion)
-      throw new Error(
-        "module proxy requires tooling's selected x/mod dependency",
-      );
+    const bootstrapRequires = ["golang.org/x/mod", "golang.org/x/sys"].map(
+      (path) => {
+        const version = tooling.Require?.find(
+          (dependency) => dependency.Path === path,
+        )?.Version;
+        if (!version)
+          throw new Error(
+            `module proxy requires tooling's selected ${path} dependency`,
+          );
+        return `\t${path} ${version}`;
+      },
+    );
     await writeFile(
       join(bootstrap, "go.mod"),
-      `module flame.invalid/module-proxy\n\ngo ${tooling.Go}\n\nrequire golang.org/x/mod ${modVersion}\n`,
+      `module flame.invalid/module-proxy\n\ngo ${tooling.Go}\n\nrequire (\n${bootstrapRequires.join("\n")}\n)\n`,
     );
     await writeFile(
       join(bootstrap, "go.sum"),

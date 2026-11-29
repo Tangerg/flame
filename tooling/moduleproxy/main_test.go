@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -233,5 +235,38 @@ func TestVersionListKeepsTheSnapshotAnExistingReaderOpened(t *testing.T) {
 	current, err := os.ReadFile(path)
 	if err != nil || string(current) != first+"\n"+second+"\n" {
 		t.Fatalf("new reader did not see the current list: %q, %v", current, err)
+	}
+}
+
+func TestConcurrentVersionListWritersKeepEveryCompletedVersion(t *testing.T) {
+	repository, git := newModuleRepository(t)
+	const modulePath = "example.com/proxy-publications"
+	if err := os.WriteFile(filepath.Join(repository, "go.mod"), []byte("module "+modulePath+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "go.mod")
+	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "frozen source")
+	frozen := git("rev-parse", "HEAD")
+	directory := t.TempDir()
+	var writers sync.WaitGroup
+	var want []string
+	for minor := range 8 {
+		version := fmt.Sprintf("v1.%d.0", minor)
+		want = append(want, version)
+		writers.Go(func() {
+			candidate := publication{repository: repository, revision: frozen, modulePath: modulePath, version: version}
+			if err := candidate.publishArtifacts(directory); err != nil {
+				t.Errorf("publish %s: %v", version, err)
+				return
+			}
+			if err := writeVersionList(directory); err != nil {
+				t.Errorf("index %s: %v", version, err)
+			}
+		})
+	}
+	writers.Wait()
+	actual, err := os.ReadFile(filepath.Join(directory, "list"))
+	if err != nil || !slices.Equal(strings.Fields(string(actual)), want) {
+		t.Fatalf("published versions = %q, expected %v: %v", actual, want, err)
 	}
 }

@@ -50,6 +50,7 @@ match the metadata and bytes derived from the frozen pin.
 The discovery list exposes tagged versions in their original spelling. A pinned
 pseudo-version resolves through its exact artifact path.
 Each open discovery file retains the complete list published when it was opened.
+Publishers serialize each module's discovery scan and list replacement.
 
 ```sh
 node plugins/scripts/build-author-kit.mjs \

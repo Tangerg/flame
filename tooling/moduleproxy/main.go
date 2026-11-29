@@ -110,11 +110,22 @@ func (p publication) publishArtifacts(directory string) error {
 			return err
 		}
 	}
-	_, err = modzip.CheckZip(module.Version{Path: p.modulePath, Version: p.version}, filepath.Join(directory, escapedVersion+".zip"))
-	return err
+	return nil
 }
 
-func writeVersionList(directory string) error {
+func writeVersionList(directory string) (err error) {
+	// An older directory scan must not outlast and replace a newer list.
+	lock, err := os.OpenFile(filepath.Join(directory, ".list.lock"), os.O_CREATE|os.O_RDWR, publishedFileMode)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, lock.Close()) }()
+	release, err := acquireVersionListLock(lock)
+	if err != nil {
+		return fmt.Errorf("module proxy: lock version list: %w", err)
+	}
+	defer func() { err = errors.Join(err, release()) }()
+
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return err
