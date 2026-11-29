@@ -448,8 +448,8 @@ export function createComposerStore() {
     };
   });
 
-  function activateStore(runtimeStore: string | null): void {
-    if (disposed || current.runtimeStore === runtimeStore) return;
+  function activateStore(runtimeStore: string | null): boolean {
+    if (disposed || current.runtimeStore === runtimeStore) return false;
     cancelReads(current);
     storageGeneration = {};
     if (runtimeStore === null) {
@@ -461,6 +461,7 @@ export function createComposerStore() {
     present(current);
     if (current.hydration === "unread" && current.state.persistenceState.status === "saved")
       void hydrate(current);
+    return true;
   }
   function retryPersistence() {
     if (disposed || current.state.persistenceState.status !== "failed") return;

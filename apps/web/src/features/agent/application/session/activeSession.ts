@@ -5,8 +5,7 @@ import {
   useAgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
 
-import { type AgentOpenSessions } from "@/features/agent/application/session/sessionAccess";
-export type { AgentOpenSessions } from "@/features/agent/application/session/sessionSelectionModel";
+import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionAccess";
 
 export type ActiveSessionWorkspaceSelection =
   { status: "ready"; cwd?: string } | { status: "resolving"; sessionId: string };
@@ -37,7 +36,7 @@ export function getActiveSessionId(agentAccess: AgentDependencies): string {
 
 export function getAgentSessionLifecycleSnapshot(
   agentAccess: AgentDependencies,
-): AgentOpenSessions {
+): AgentSessionLifecycle {
   return agentAccess.state.getLifecycleSnapshot();
 }
 
@@ -50,7 +49,7 @@ export function subscribeActiveSessionId(
 
 export function subscribeAgentSessionLifecycle(
   agentAccess: AgentDependencies,
-  onChange: (snapshot: AgentOpenSessions) => void,
+  onChange: (snapshot: AgentSessionLifecycle) => void,
 ): () => void {
   return agentAccess.state.subscribeLifecycle(onChange);
 }

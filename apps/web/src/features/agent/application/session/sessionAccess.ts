@@ -1,5 +1,5 @@
 import { type RootRunSettlement } from "@/features/agent/application/run/rootAttention";
-import { type AgentOpenSessions } from "@/features/agent/application/session/sessionSelectionModel";
+import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
 import { type AgentInput } from "@/features/agent/domain/input";
 import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
@@ -23,15 +23,15 @@ import {
 // A refresh after an authoritative rewrite invalidates run events queued
 // against the replaced projection generation; an ordinary refresh retains them.
 export type QueuedRunEvents = "retain" | "invalidate";
-export type { AgentOpenSessions };
+export type { AgentSessionLifecycle };
 export type SessionSelectionOutcome = "opened" | "missing" | "superseded";
 
 export interface AgentSessionStatePort {
   useActiveSessionId(): string;
   getActiveSessionId(): string;
-  getLifecycleSnapshot(): AgentOpenSessions;
+  getLifecycleSnapshot(): AgentSessionLifecycle;
   subscribeActiveSessionId(onChange: (sessionId: string) => void): () => void;
-  subscribeLifecycle(onChange: (snapshot: AgentOpenSessions) => void): () => void;
+  subscribeLifecycle(onChange: (snapshot: AgentSessionLifecycle) => void): () => void;
   selectSession(id: string): void;
   selectExistingSession(
     id: string,

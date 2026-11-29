@@ -6,6 +6,8 @@ import {
 } from "@/features/workspace/application/navigation";
 import { type ContextDockStore } from "@/features/workspace/adapters/contextDockStore";
 import { type AppLocation, type Navigator } from "@/lib/navigation";
+import { type AgentSessions } from "@/features/agent/public/services";
+import { type AgentSessionLifecycle } from "@/features/agent/public/session";
 import {
   type WorkspaceNavigationPort,
   type WorkspaceChatPresentation,
@@ -28,12 +30,43 @@ export function createWorkspaceNavigation(
   navigation: Navigator,
   dockStore: ContextDockStore,
   useShellLayoutStore: ShellLayoutStore,
-  endpoint: () => string,
-): WorkspaceNavigationPort & { dispose(): void } {
+) {
   const useContextDockStore = dockStore.store;
-  const activateContextDockStorage = dockStore.activate;
   let settingsFocus: { capture: () => (() => void) | undefined } | undefined;
   let settingsVisit: SettingsVisit | undefined;
+
+  function bindSessions(
+    sessions: Pick<AgentSessions, "getLifecycleSnapshot" | "subscribeLifecycle">,
+  ) {
+    let initialLocation = true;
+    const present = ({
+      storeNamespace,
+      activeSessionId,
+      openSessionIds,
+    }: AgentSessionLifecycle) => {
+      dockStore.activate(storeNamespace);
+      if (storeNamespace === null) return;
+      useContextDockStore.getState().forgetSessionScopes(openSessionIds);
+      if (activeSessionId && !openSessionIds.includes(activeSessionId)) return;
+
+      const state = useContextDockStore.getState();
+      const sessionId = activeSessionId || null;
+      const located = navigation.get().dock;
+      // An incoming document link owns its dock selection. Later Session switches recall their own view.
+      if (initialLocation) {
+        initialLocation = false;
+        state.activateSessionScope(sessionId);
+        if (located !== null) state.adoptDockLocation(located);
+        return;
+      }
+      if (state.activeSessionScopeId === sessionId) return;
+      const remembered = state.activateSessionScope(sessionId);
+      if (located !== remembered) navigation.go({ dock: remembered }, { replace: true });
+    };
+    const unsubscribe = sessions.subscribeLifecycle(present);
+    present(sessions.getLifecycleSnapshot());
+    return unsubscribe;
+  }
 
   function retireSettingsVisit(): void {
     const visit = settingsVisit;
@@ -123,6 +156,7 @@ export function createWorkspaceNavigation(
     (location.view ?? location.dock) === id ? location.target : null;
 
   return {
+    bindSessions,
     dispose: () => {
       retireSettingsVisit();
       settingsFocus = undefined;
@@ -276,29 +310,8 @@ export function createWorkspaceNavigation(
       return viewer;
     },
     closeFile: () => useContextDockStore.getState().setFileViewer(null),
-    adoptSessionScope: (sessionId) => {
-      activateContextDockStorage(endpoint());
-      const state = useContextDockStore.getState();
-      state.activateSessionScope(sessionId);
-      const located = navigation.get().dock;
-      if (located !== null) state.adoptDockLocation(located);
-    },
-    activateSessionScope: (sessionId) => {
-      activateContextDockStorage(endpoint());
-      const state = useContextDockStore.getState();
-      if (state.activeSessionScopeId === sessionId) {
-        const located = navigation.get().dock;
-        if (located !== null) state.adoptDockLocation(located);
-        return;
-      }
-      const remembered = state.activateSessionScope(sessionId);
-      if (navigation.get().dock !== remembered) {
-        navigation.go({ dock: remembered }, { replace: true });
-      }
-    },
-    forgetSessionScopes: (openSessionIds) => {
-      activateContextDockStorage(endpoint());
-      useContextDockStore.getState().forgetSessionScopes(openSessionIds);
-    },
+  } satisfies WorkspaceNavigationPort & {
+    bindSessions: typeof bindSessions;
+    dispose(): void;
   };
 }

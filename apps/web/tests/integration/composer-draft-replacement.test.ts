@@ -9,13 +9,10 @@ it("retains a draft with a reference until replacing it from a sent message is c
   };
   const { access, dispose } = createComposer(
     {
-      getActiveSessionId: unexpectedRuntimeCall,
       getLifecycleSnapshot: unexpectedRuntimeCall,
-      subscribeActiveSessionId: unexpectedRuntimeCall,
       subscribeLifecycle: unexpectedRuntimeCall,
       subscribeDeleted: unexpectedRuntimeCall,
     },
-    { followStore: unexpectedRuntimeCall, subscribeReplacement: unexpectedRuntimeCall },
     {
       connectionGeneration: unexpectedRuntimeCall,
       subscribeConnection: unexpectedRuntimeCall,

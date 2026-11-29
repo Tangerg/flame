@@ -115,9 +115,7 @@ export function composeAgent(
       if (started) return;
       started = true;
       stops.push(
-        scope.followStore((namespace, previous) => {
-          if (sessions.activate(namespace)) state.restoreSessionSelection(previous);
-        }),
+        scope.followStore(state.restoreRuntimeStore),
         scope.subscribeReplacement(() => {
           state.retirePendingSessionOpen();
           gateway.replaceServerScope();

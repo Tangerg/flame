@@ -1,10 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { type AgentSessions } from "@/features/agent/public/services";
-import {
-  followRuntimeGeneration,
-  type RuntimeStream,
-  type RuntimeServerScope,
-} from "@/features/connection/public/services";
+import { followRuntimeGeneration, type RuntimeStream } from "@/features/connection/public/services";
 import {
   type ComposerEditor,
   type ComposerStatePort,
@@ -12,8 +8,7 @@ import {
 } from "@/features/composer/application/state";
 import { createComposerStore, type DraftCapture } from "@/features/composer/adapters/composerStore";
 export function createComposer(
-  sessions: AgentSessions,
-  scope: RuntimeServerScope,
+  sessions: Pick<AgentSessions, "getLifecycleSnapshot" | "subscribeLifecycle" | "subscribeDeleted">,
   stream: RuntimeStream,
 ) {
   const owner = createComposerStore();
@@ -282,7 +277,11 @@ export function createComposer(
   function start(): () => void {
     if (disposed) throw new Error("Composer is disposed");
     stopSessionSync?.();
-    const sync = ({ activeSessionId }: ReturnType<AgentSessions["getLifecycleSnapshot"]>) => {
+    const sync = ({
+      storeNamespace,
+      activeSessionId,
+    }: ReturnType<AgentSessions["getLifecycleSnapshot"]>) => {
+      if (owner.activateStore(storeNamespace)) advanceInputScope();
       useComposerStore.getState().loadSession(activeSessionId);
     };
     const stopGeneration = followRuntimeGeneration(stream, advanceInputScope);
@@ -290,16 +289,11 @@ export function createComposer(
     const stopDeletion = sessions.subscribeDeleted((sessionId) =>
       useComposerStore.getState().discardSession(sessionId),
     );
-    const stopScope = scope.followStore((namespace) => {
-      owner.activateStore(namespace);
-      advanceInputScope();
-      sync(sessions.getLifecycleSnapshot());
-    });
+    sync(sessions.getLifecycleSnapshot());
     const stop = () => {
       stopGeneration();
       stopLifecycle();
       stopDeletion();
-      stopScope();
     };
     stopSessionSync = stop;
 

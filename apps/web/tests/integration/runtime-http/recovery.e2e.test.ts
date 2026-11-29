@@ -61,13 +61,10 @@ function openWebComposer(
   const access = agent.access;
   const composer = createComposer(
     {
-      getActiveSessionId: access.getActiveSessionId,
       getLifecycleSnapshot: access.getAgentSessionLifecycleSnapshot,
-      subscribeActiveSessionId: access.subscribeActiveSessionId,
       subscribeLifecycle: access.subscribeAgentSessionLifecycle,
       subscribeDeleted: access.subscribeDeletedAgentSession,
     },
-    connection.scope,
     connection.stream,
   );
   composer.store.getState().loadSession(sessionId);

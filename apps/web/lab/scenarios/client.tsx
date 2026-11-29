@@ -94,13 +94,10 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   const goals = createGoals();
   const composer = createComposer(
     {
-      getActiveSessionId: agent.access.getActiveSessionId,
       getLifecycleSnapshot: agent.access.getAgentSessionLifecycleSnapshot,
-      subscribeActiveSessionId: agent.access.subscribeActiveSessionId,
       subscribeLifecycle: agent.access.subscribeAgentSessionLifecycle,
       subscribeDeleted: agent.access.subscribeDeletedAgentSession,
     },
-    scope,
     stream,
   );
   const workspace = createWorkspace(
@@ -112,7 +109,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     runtime,
     messages,
   );
-  workspace.dock.activate(runtime.endpoint.currentRuntimeEndpoint());
+  workspace.dock.activate(VISUAL_RUNTIME_GENERATION.storeNamespace);
   const directory = createWorkingDirectoryPicker(
     async () => "/Users/visual/selected-project",
     () => true,

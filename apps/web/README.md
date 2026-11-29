@@ -310,10 +310,10 @@ ordinary Session navigation preserve authorized reads. Image bytes and read
 intents remain in memory; only draft text and pasted text are persisted.
 
 Composer owns asynchronous IndexedDB draft persistence, keyed by Runtime store
-namespace and Session. Connection discovery confirms the store identity before
-Composer loads its drafts and Agent restores its Session selection. A transient
-disconnect keeps the verified store and its authoring state. Selecting a new
-connection waits for discovery to confirm its store. The previous endpoint-keyed
+namespace and Session. Agent publishes the verified store, selected Session and
+open Session set together after restoring the route. Composer loads drafts and
+the workspace restores dock tabs and open files from that scope. A transient
+disconnect keeps the verified store and its authoring state. Endpoint-keyed
 records remain in their original browser storage.
 
 Each commit writes only changed Session records. Pasted text has separate

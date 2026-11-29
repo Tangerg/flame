@@ -5,10 +5,11 @@ import { rehydrateOrDefault, ScopedPersistence } from "@/lib/persistedStore";
 import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/application/navigation";
 import {
   type DockTabPosition,
+  type WorkspaceFileViewer,
   type WorkspaceInspection,
   type WorkspaceViewMemory,
 } from "@/features/workspace/application/navigationState";
-const CONTEXT_DOCK_STORAGE_KEY = "flame.context-dock";
+const CONTEXT_DOCK_STORAGE_KEY = "flame.context-dock.by-runtime-store";
 
 const NON_NEGATIVE_DECIMAL = /^(0|[1-9]\d*)$/;
 
@@ -17,12 +18,10 @@ const persistedDockScopeSchema = z.object({
   lastViewId: z.string().nullable(),
   fileFocus: z.object({ path: z.string(), revision: z.string().regex(NON_NEGATIVE_DECIMAL) }),
   fileViewer: z.object({ path: z.string(), line: z.number().int().nonnegative() }).nullable(),
-  memory: z
-    .object({
-      expandedDirs: z.array(z.string()),
-      lastFilePath: z.string().nullable(),
-    })
-    .optional(),
+  memory: z.object({
+    expandedDirs: z.array(z.string()),
+    lastFilePath: z.string().nullable(),
+  }),
 });
 
 const contextDockPersistSchema = z.object({
@@ -30,11 +29,6 @@ const contextDockPersistSchema = z.object({
 });
 
 type PersistedDockScope = z.infer<typeof persistedDockScopeSchema>;
-
-interface WorkspaceFileViewer {
-  path: string;
-  line: number;
-}
 
 const EMPTY_MEMORY: WorkspaceViewMemory = {
   expandedDirs: [],
@@ -92,8 +86,8 @@ interface ContextDockActions {
   setFileViewer: (viewer: WorkspaceFileViewer | null) => void;
   remember: (change: Partial<WorkspaceViewMemory>) => void;
   setToolExpanded: (id: string, expanded: boolean) => void;
-  activateSessionScope: (sessionId: string) => string | null;
-  forgetSessionScopes: (openSessionIds: string[]) => void;
+  activateSessionScope: (sessionId: string | null) => string | null;
+  forgetSessionScopes: (openSessionIds: readonly string[]) => void;
 }
 
 function emptySessionScope(): ContextDockSessionScope {
@@ -160,7 +154,7 @@ export function createContextDockStore() {
       lastViewId: scope.lastViewId,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
       fileViewer: scope.fileViewer,
-      memory: scope.memory ?? EMPTY_MEMORY,
+      memory: scope.memory,
     };
   }
 
@@ -285,10 +279,11 @@ export function createContextDockStore() {
     ),
   );
 
-  function activateContextDockStorage(endpoint: string): boolean {
-    return persistence.activate(endpoint, useContextDockStore);
+  function activate(runtimeStore: string | null): void {
+    if (persistence.activate(runtimeStore, useContextDockStore))
+      useContextDockStore.getState().activateSessionScope(null);
   }
 
-  return { store: useContextDockStore, activate: activateContextDockStorage };
+  return { store: useContextDockStore, activate };
 }
 export type ContextDockStore = ReturnType<typeof createContextDockStore>;

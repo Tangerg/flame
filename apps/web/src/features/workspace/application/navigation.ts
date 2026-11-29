@@ -209,27 +209,6 @@ export function closeWorkspaceFile(workspaceAccess: WorkspaceAccess): void {
   workspaceAccess.navigation.closeFile();
 }
 
-export function adoptWorkspaceSessionScope(
-  workspaceAccess: WorkspaceAccess,
-  sessionId: string,
-): void {
-  workspaceAccess.navigation.adoptSessionScope(sessionId);
-}
-
-export function activateWorkspaceSessionScope(
-  workspaceAccess: WorkspaceAccess,
-  sessionId: string,
-): void {
-  workspaceAccess.navigation.activateSessionScope(sessionId);
-}
-
-export function forgetWorkspaceSessionScopes(
-  workspaceAccess: WorkspaceAccess,
-  openSessionIds: string[],
-): void {
-  workspaceAccess.navigation.forgetSessionScopes(openSessionIds);
-}
-
 export function useWorkspaceSubagentRunId(): string | null {
   const workspaceAccess = useWorkspace();
 

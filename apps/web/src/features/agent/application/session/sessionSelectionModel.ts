@@ -1,6 +1,10 @@
 export interface AgentOpenSessions {
-  activeSessionId: string;
-  openSessionIds: string[];
+  readonly activeSessionId: string;
+  readonly openSessionIds: readonly string[];
+}
+
+export interface AgentSessionLifecycle extends AgentOpenSessions {
+  readonly storeNamespace: string | null;
 }
 
 export function openSession(openSessionIds: string[], sessionId: string): string[] {

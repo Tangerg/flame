@@ -20,6 +20,10 @@ export class ScopedPersistence<State> {
 
   constructor(private readonly name: string) {}
 
+  get scope(): string | null {
+    return this.#scope;
+  }
+
   readonly storage: StateStorage = {
     getItem: (name) => (this.#scope === null ? null : localStorage.getItem(name)),
     setItem: (name, value) => {

@@ -1,8 +1,0 @@
-import { service } from "dougong";
-interface WorkspaceScope {
-  adoptSessionScope: (sessionId: string) => void;
-  activateSessionScope: (sessionId: string) => void;
-  forgetSessionScopes: (openSessionIds: string[]) => void;
-}
-
-export const WORKSPACE_SCOPE = service<WorkspaceScope>("flame.workspace.scope");

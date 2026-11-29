@@ -83,13 +83,10 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
   const goals = createGoals();
   const composer = createComposer(
     {
-      getActiveSessionId: agent.access.getActiveSessionId,
       getLifecycleSnapshot: agent.access.getAgentSessionLifecycleSnapshot,
-      subscribeActiveSessionId: agent.access.subscribeActiveSessionId,
       subscribeLifecycle: agent.access.subscribeAgentSessionLifecycle,
       subscribeDeleted: agent.access.subscribeDeletedAgentSession,
     },
-    connection.scope,
     connection.stream,
   );
   const workspace = createWorkspace(

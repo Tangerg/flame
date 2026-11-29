@@ -76,6 +76,7 @@ export function createAgentSessionStore() {
 
   return {
     store: useAgentSessionStore,
+    namespace: () => persistence.scope,
     activate(runtimeStore: string | null): boolean {
       return persistence.activate(runtimeStore, useAgentSessionStore);
     },

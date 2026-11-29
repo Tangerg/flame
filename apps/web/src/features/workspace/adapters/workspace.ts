@@ -2,6 +2,7 @@ import { type FlameClient } from "@flame/runtime-client";
 import { type Navigator } from "@/lib/navigation";
 import { type ClientHost } from "@/platform/host";
 import { type AgentAccess } from "@/features/agent/public/agent";
+import { type AgentSessions } from "@/features/agent/public/services";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type RuntimeServerScope } from "@/features/connection/public/services";
 import { type WorkspaceAccess } from "@/features/workspace/application/workspaceAccess";
@@ -26,12 +27,7 @@ export function createWorkspace(
 ) {
   const dock = createContextDockStore();
   const layout = createShellLayoutStore();
-  const navigationState = createWorkspaceNavigation(
-    navigation,
-    dock,
-    layout,
-    runtime.endpoint.currentRuntimeEndpoint,
-  );
+  const navigationState = createWorkspaceNavigation(navigation, dock, layout);
   const conversationImport = createConversationImport(agent, runtime, notifications, {
     pickText: pickTextFile,
   });
@@ -51,14 +47,15 @@ export function createWorkspace(
     access,
     dock,
     layout,
-    start(scope: RuntimeServerScope) {
+    start(scope: RuntimeServerScope, sessions: AgentSessions) {
       if (disposed) throw new Error("Workspace is disposed");
       if (unbindRuntime) return;
-      dock.activate(runtime.endpoint.currentRuntimeEndpoint());
+      const unbindSessions = navigationState.bindSessions(sessions);
       const unbindImport = bindConversationImportRuntime(conversationImport, client, scope);
       taskWorktreeCommands.replaceTarget();
       const unsubscribe = scope.subscribeReplacement(taskWorktreeCommands.replaceTarget);
       unbindRuntime = () => {
+        unbindSessions();
         unsubscribe();
         taskWorktreeCommands.retireTarget();
         unbindImport();

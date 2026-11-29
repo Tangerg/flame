@@ -33,7 +33,6 @@ import { defaultTitle } from "@/app/defaultTitle";
 import { createWorkspaceBootstrapPlugin } from "@/features/workspace/bootstrap";
 import { createWorkspaceService } from "@/features/workspace/adapters/workspaceService";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
-import { workspaceSessionNavigation } from "@/features/workspace/sessionNavigation";
 import { workspaceKeymap } from "@/features/workspace/keymap";
 import sessionSearch from "@/features/navigation/session-search/index";
 import commandMenu from "@/features/command/menu/index";
@@ -110,7 +109,6 @@ export function createBuiltinPlugins(
     createWorkspaceBootstrapPlugin(workspace, runtimeClient),
     createWorkspaceService(navigation, workspace),
     createWorkspaceEventsPlugin(agentAccess, runtimeAccess, runtimeClient),
-    workspaceSessionNavigation,
     workspaceKeymap(workspaceAccess),
     defaultTitle,
     defaultAccents,

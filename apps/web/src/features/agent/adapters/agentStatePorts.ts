@@ -5,7 +5,7 @@ import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionSt
 import { type Navigator } from "@/lib/navigation";
 import { closeOpenSession } from "@/features/agent/application/session/sessionSelectionModel";
 import { type AgentSessionStatePort } from "@/features/agent/application/session/sessionAccess";
-import { type AgentOpenSessions } from "@/features/agent/application/session/sessionAccess";
+import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionAccess";
 import { type AgentSessionViewPort } from "@/features/agent/application/session/sessionAccess";
 import { createAgentViewSelectors } from "@/features/agent/adapters/agentViewSelectors";
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
@@ -35,12 +35,30 @@ export function createAgentState(
     return navigation.get().session;
   }
 
-  function getLifecycleSnapshot(): AgentOpenSessions {
+  function getLifecycleSnapshot(): AgentSessionLifecycle {
     return {
+      storeNamespace: sessionStore.namespace(),
       activeSessionId: activeSessionId(),
       openSessionIds: useAgentSessionStore.getState().openSessionIds,
     };
   }
+
+  const lifecycleListeners = new Set<(snapshot: AgentSessionLifecycle) => void>();
+  let lastLifecycle = getLifecycleSnapshot();
+  let restoringStore = false;
+  function publishLifecycle() {
+    if (restoringStore) return;
+    const next = getLifecycleSnapshot();
+    if (
+      next.storeNamespace === lastLifecycle.storeNamespace &&
+      next.activeSessionId === lastLifecycle.activeSessionId &&
+      next.openSessionIds === lastLifecycle.openSessionIds
+    )
+      return;
+    lastLifecycle = next;
+    for (const listener of lifecycleListeners) listener(next);
+  }
+  const stopLifecycle = useAgentSessionStore.subscribe(publishLifecycle);
 
   const pendingSessionOpen = createPublicationSlot<AbortController>();
   function retirePendingSessionOpen() {
@@ -58,17 +76,25 @@ export function createAgentState(
     navigation.go({ session: id, view: null }, options);
   }
 
-  function restoreSessionSelection(previousStore: string | null): void {
-    const store = useAgentSessionStore.getState();
-    const current = activeSessionId();
-    const selected = previousStore === null && current ? current : store.lastSessionId;
-    if (selected === current) store.rememberSelection(selected);
-    if (previousStore !== null)
-      navigation.go(
-        { session: selected, view: null, dock: null, subagent: null },
-        { replace: true },
-      );
-    else if (selected !== current) goToSession(selected, { replace: true });
+  function restoreRuntimeStore(namespace: string | null, previousStore: string | null): void {
+    // The open set and the route must describe the same store when consumers prune their records.
+    restoringStore = true;
+    try {
+      if (!sessionStore.activate(namespace)) return;
+      const store = useAgentSessionStore.getState();
+      const current = activeSessionId();
+      const selected = previousStore === null && current ? current : store.lastSessionId;
+      if (selected === current) store.rememberSelection(selected);
+      if (previousStore !== null)
+        navigation.go(
+          { session: selected, view: null, dock: null, subagent: null },
+          { replace: true },
+        );
+      else if (selected !== current) goToSession(selected, { replace: true });
+    } finally {
+      restoringStore = false;
+      publishLifecycle();
+    }
   }
 
   const selectExistingSession: AgentSessionStatePort["selectExistingSession"] = async (
@@ -113,24 +139,8 @@ export function createAgentState(
         if (location.session !== previous.session) onChange(location.session);
       }),
     subscribeLifecycle: (onChange) => {
-      let last = getLifecycleSnapshot();
-      const emit = () => {
-        const next = getLifecycleSnapshot();
-        if (
-          next.activeSessionId === last.activeSessionId &&
-          next.openSessionIds === last.openSessionIds
-        ) {
-          return;
-        }
-        last = next;
-        onChange(next);
-      };
-      const unsubscribeLocation = navigation.subscribe(emit);
-      const unsubscribeStore = useAgentSessionStore.subscribe(emit);
-      return () => {
-        unsubscribeLocation();
-        unsubscribeStore();
-      };
+      lifecycleListeners.add(onChange);
+      return () => lifecycleListeners.delete(onChange);
     },
     selectSession: goToSession,
     selectExistingSession,
@@ -189,10 +199,12 @@ export function createAgentState(
   return {
     state,
     view,
-    restoreSessionSelection,
+    restoreRuntimeStore,
     retirePendingSessionOpen,
     dispose() {
       stopNavigation();
+      stopLifecycle();
+      lifecycleListeners.clear();
       retirePendingSessionOpen();
       deletedSessionListeners.clear();
       refreshOwner.dispose();
