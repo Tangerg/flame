@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -12,41 +13,12 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/frame/distribution"
 )
 
-func TestPluginMutationsReclaimOnlyReleasedContent(t *testing.T) {
-	t.Setenv("FLAME_PROVIDER", "anthropic")
-	t.Setenv("FLAME_MODEL", "claude-opus-5")
-	for _, name := range []string{"FLAME_APIKEY", "FLAME_BASEURL", "ANTHROPIC_API_KEY", "FLAME_MCP_SERVERS"} {
-		t.Setenv(name, "")
-	}
-	cfg := Config{
-		DataDirectory:        testsupport.TempDirectory(t),
-		UserHomePath:         testsupport.TempDirectory(t),
-		DefaultWorkspacePath: testsupport.TempDirectory(t),
-		ConfigDirectories:    []string{testsupport.TempDirectory(t)},
-	}
+func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testing.T) {
 	ctx := t.Context()
-	binding, err := Open(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := binding.Shutdown(context.Background()); err != nil {
-			t.Error(err)
-		}
-	})
-	content := filepath.Join(cfg.DataDirectory, "plugins", "frame")
-	requireContent := func(digest string, present bool) {
-		t.Helper()
-		info, err := os.Stat(filepath.Join(content, digest))
-		if present && (err != nil || !info.IsDir()) {
-			t.Fatalf("release %s is missing usable content: %v", digest, err)
-		}
-		if !present && !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("release %s still has content: %v", digest, err)
-		}
-	}
+	binding, content := openPluginReclamationRuntime(t)
 	options := protocol.CommandOptions{}
 	const packageName = "test.release-ownership"
 	initialSource, _ := buildContentRelease(t, packageName, "selected")
@@ -54,15 +26,9 @@ func TestPluginMutationsReclaimOnlyReleasedContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	orphanSource, orphan := buildContentRelease(t, "test.unrelated-release", "refused")
-	if _, err := binding.StagePlugin(ctx, protocol.StagePluginRequest{InstallationID: first.InstallationID, Source: orphanSource}, options); err == nil {
-		t.Fatal("staging a different package was accepted")
-	}
-	requireContent(orphan, true)
 	if _, err := binding.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: first.InstallationID, Enabled: true}, options); err != nil {
 		t.Fatal(err)
 	}
-	requireContent(orphan, true)
 
 	second, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: initialSource}, options)
 	if err != nil {
@@ -79,32 +45,102 @@ func TestPluginMutationsReclaimOnlyReleasedContent(t *testing.T) {
 	}
 	previous := stage("previous stage")
 	replacement := stage("replacement stage")
-	requireContent(previous.Digest, false)
+	requireReleaseContent(t, content, previous.Digest, false)
 	if _, err := binding.SelectPlugin(ctx, *replacement, options); err != nil {
 		t.Fatal(err)
 	}
-	requireContent(first.Digest, true)
+	requireReleaseContent(t, content, first.Digest, true)
 	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: second.InstallationID}, options); err != nil {
 		t.Fatal(err)
 	}
-	requireContent(first.Digest, false)
+	requireReleaseContent(t, content, first.Digest, false)
 	staged := stage("removed stage")
 	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: first.InstallationID}, options); err != nil {
 		t.Fatal(err)
 	}
-	requireContent(replacement.Digest, false)
-	requireContent(staged.Digest, false)
-	requireContent(orphan, true)
+	requireReleaseContent(t, content, replacement.Digest, false)
+	requireReleaseContent(t, content, staged.Digest, false)
+}
 
-	if err := binding.Shutdown(ctx); err != nil {
-		t.Fatal(err)
+func TestRejectedPluginCandidatesReleaseTheirContent(t *testing.T) {
+	binding, content := openPluginReclamationRuntime(t)
+	options := protocol.CommandOptions{}
+	t.Run("invalid Flame declaration", func(t *testing.T) {
+		// Frame can verify this archive before Flame looks for its own declaration.
+		var archive bytes.Buffer
+		release, err := distribution.Build(t.Context(), t.TempDir(), distribution.Manifest{
+			Package: "test.neutral-only", Version: "1.0.0",
+		}, &archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source := filepath.Join(t.TempDir(), "neutral.zip")
+		if err := os.WriteFile(source, archive.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := binding.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: source}, options); !errors.Is(err, protocol.ErrInvalidParams) {
+			t.Fatalf("install neutral-only archive = %v", err)
+		}
+		requireReleaseContent(t, content, release.Digest.String(), false)
+	})
+	t.Run("refused stage", func(t *testing.T) {
+		ctx := t.Context()
+		source, _ := buildContentRelease(t, "test.selected-release", "selected")
+		installed, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: source}, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		refused, digest := buildContentRelease(t, "test.other-package", "refused")
+		stage := protocol.StagePluginRequest{InstallationID: installed.InstallationID, Source: refused}
+		if _, err := binding.StagePlugin(ctx, stage, options); !errors.Is(err, protocol.ErrInvalidParams) {
+			t.Fatalf("stage an unrelated package = %v", err)
+		}
+		requireReleaseContent(t, content, digest, false)
+
+		if _, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: refused}, options); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := binding.StagePlugin(ctx, stage, options); !errors.Is(err, protocol.ErrInvalidParams) {
+			t.Fatalf("stage an installed sibling package = %v", err)
+		}
+		requireReleaseContent(t, content, digest, true)
+	})
+}
+
+func openPluginReclamationRuntime(t *testing.T) (*Runtime, string) {
+	t.Helper()
+	t.Setenv("FLAME_PROVIDER", "anthropic")
+	t.Setenv("FLAME_MODEL", "claude-opus-5")
+	for _, name := range []string{"FLAME_APIKEY", "FLAME_BASEURL", "ANTHROPIC_API_KEY", "FLAME_MCP_SERVERS"} {
+		t.Setenv(name, "")
 	}
-	reopened, err := Open(ctx, cfg)
+	cfg := Config{
+		DataDirectory:        testsupport.TempDirectory(t),
+		UserHomePath:         testsupport.TempDirectory(t),
+		DefaultWorkspacePath: testsupport.TempDirectory(t),
+		ConfigDirectories:    []string{testsupport.TempDirectory(t)},
+	}
+	binding, err := Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding = reopened
-	requireContent(orphan, false)
+	t.Cleanup(func() {
+		if err := binding.Shutdown(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
+	return binding, filepath.Join(cfg.DataDirectory, "plugins", "frame")
+}
+
+func requireReleaseContent(t *testing.T, directory, digest string, present bool) {
+	t.Helper()
+	info, err := os.Stat(filepath.Join(directory, digest))
+	if present && (err != nil || !info.IsDir()) {
+		t.Fatalf("release %s is missing content: %v", digest, err)
+	}
+	if !present && !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("release %s still has content: %v", digest, err)
+	}
 }
 
 func buildContentRelease(t *testing.T, name, contents string) (source, digest string) {

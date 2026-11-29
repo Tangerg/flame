@@ -55,6 +55,18 @@ Have the driver retain ownership of the original close and continue acquiring
 its exact exit proof after an observer's deadline. Publish that proof through
 the original resource handle so dependent retirements can finish.
 
+## Frame validation before content publication (Frame v0.5.0)
+
+A neutral-only archive passed Frame verification and its bytes became visible
+at the release digest before Flame refused the missing product declaration
+(reproduced 2026-11-30 through the Runtime Go binding). The trust callback sees
+detached manifest metadata. Flame evaluates the exact product files through the
+returned lease and offers refused content for retirement after closing it.
+
+Expose a read-only handle to the verified staging tree, with publication and
+disposal on that same handle. Flame can validate its declaration and prepare
+the installation from the captured bytes before asking Frame to publish.
+
 ## Frame method projections and descriptor identity (Frame v0.5.0)
 
 `contractgen.Generate` emits portable identity constants together with the

@@ -92,7 +92,18 @@ func (c *Candidate) Publish(ctx context.Context) (plugin.Release, error) {
 	return c.releases.catalog.Get(ctx, c.release.Digest())
 }
 
-func (c *Candidate) Discard() error { return c.lease.Close() }
+func (c *Candidate) Close() error { return c.lease.Close() }
+
+func (c *Candidate) Discard(ctx context.Context) error {
+	return c.releases.discardCandidate(ctx, c.lease, c.release.Digest())
+}
+
+func (r *Releases) discardCandidate(ctx context.Context, lease distribution.Lease, digest framevalue.Digest) error {
+	if err := lease.Close(); err != nil {
+		return err
+	}
+	return r.Reclaim(context.WithoutCancel(ctx), digest)
+}
 
 func (r *Releases) importSource(ctx context.Context, source string, info os.FileInfo) (distribution.Lease, error) {
 	var lease distribution.Lease
@@ -115,8 +126,8 @@ func (r *Releases) importSource(ctx context.Context, source string, info os.File
 	return lease, nil
 }
 
-func (r *Releases) Materialize(ctx context.Context, source string) (_ plugins.Candidate, err error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+func (r *Releases) Materialize(ctx context.Context, source string) (candidate plugins.Candidate, err error) {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	if !filepath.IsAbs(source) {
@@ -130,16 +141,14 @@ func (r *Releases) Materialize(ctx context.Context, source string) (_ plugins.Ca
 	if err != nil {
 		return nil, err
 	}
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, lease.Close())
-		}
-	}()
 	neutral := lease.Snapshot()
 	digest := neutral.Digest
-	if err := digest.Validate(); err != nil {
-		return nil, err
-	}
+	defer func() {
+		if err != nil {
+			candidate = nil
+			err = errors.Join(err, r.discardCandidate(ctx, lease, digest))
+		}
+	}()
 	directory, err := lease.Directory()
 	if err != nil {
 		return nil, err

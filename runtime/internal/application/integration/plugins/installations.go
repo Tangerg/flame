@@ -37,7 +37,8 @@ type packages interface {
 type Candidate interface {
 	Release() plugin.Release
 	Publish(context.Context) (plugin.Release, error)
-	Discard() error
+	Close() error
+	Discard(context.Context) error
 }
 
 type connections interface {
@@ -162,7 +163,7 @@ func (c *Coordinator) Install(ctx context.Context, source string, reply operatio
 	if err != nil {
 		return fmt.Errorf("plugins: materialize package: %w", err)
 	}
-	defer closeCandidate(ctx, candidate, id, &err)
+	defer finishCandidate(ctx, candidate, id, &err)
 	installation, err := plugin.New(id, source, candidate.Release())
 	if err != nil {
 		return fmt.Errorf("plugins: admit installation: %w", err)

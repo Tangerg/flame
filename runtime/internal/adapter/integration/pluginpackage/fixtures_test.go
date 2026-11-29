@@ -147,7 +147,10 @@ func publishPackage(ctx context.Context, releases *Releases, source string) (plu
 		return plugin.Release{}, err
 	}
 	release, err := candidate.Publish(ctx)
-	return release, errors.Join(err, candidate.Discard())
+	if err != nil {
+		return plugin.Release{}, errors.Join(err, candidate.Discard(ctx))
+	}
+	return release, candidate.Close()
 }
 
 func testReleaseStore(t *testing.T) (*Releases, *installationFixture, *persistence.MCPServerStore) {

@@ -50,8 +50,13 @@ func Initialize(ctx context.Context, host framehost.Host, store initializationSt
 func installDistribution(ctx context.Context, host framehost.Host, store Store, packages packages, paths []string) (err error) {
 	distribution := make([]distributionCandidate, 0, len(paths))
 	defer func() {
+		failed := err != nil
 		for _, source := range distribution {
-			err = errors.Join(err, source.candidate.Discard())
+			if failed {
+				err = errors.Join(err, source.candidate.Discard(ctx))
+			} else {
+				err = errors.Join(err, source.candidate.Close())
+			}
 		}
 	}()
 	names := make(map[string]string, len(paths))

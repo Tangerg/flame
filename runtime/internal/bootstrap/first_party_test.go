@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/pluginhost"
+	framevalue "github.com/Tangerg/frame/value"
 )
 
 func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *testing.T) {
@@ -54,6 +55,15 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	original, err := stores.Installations.List(t.Context())
 	if err != nil || len(original) != 0 {
 		t.Fatalf("preflight published installations: %d, %v", len(original), err)
+	}
+	content, err := os.ReadDir(filepath.Join(stores.DataDirectory, "plugins", "frame"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range content {
+		if _, err := framevalue.ParseDigest(entry.Name()); err == nil {
+			t.Fatalf("preflight left unreferenced content %s", entry.Name())
+		}
 	}
 	if err := os.Remove(invalid); err != nil {
 		t.Fatal(err)

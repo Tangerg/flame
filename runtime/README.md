@@ -820,6 +820,9 @@ presence is not proof that its bytes remain available. Current resource reads
 and activation acquire the content through the original Store. A candidate keeps
 its content lease from materialization through installation admission or refusal,
 so concurrent reclamation cannot remove a release awaiting that decision.
+Refusal closes the candidate's lease and offers its exact digest to the content
+store for retirement. Existing installation references and other live leases
+continue to protect the shared bytes.
 
 Flame declarations own inputs, contributions, presentation themes, points,
 point values and components. Product diagnostics retain their typed code and

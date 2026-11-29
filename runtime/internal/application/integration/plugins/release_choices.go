@@ -21,7 +21,7 @@ func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, sou
 	if err != nil {
 		return fmt.Errorf("plugins: materialize package: %w", err)
 	}
-	defer closeCandidate(ctx, candidate, id, &err)
+	defer finishCandidate(ctx, candidate, id, &err)
 	published, err := candidate.Publish(ctx)
 	if err != nil {
 		return err
@@ -92,12 +92,12 @@ func (c *Coordinator) commitWithReleaseReceipt(ctx context.Context, before plugi
 	return nil
 }
 
-func closeCandidate(ctx context.Context, candidate Candidate, id identity.InstallationID, outcome *error) {
-	if err := candidate.Discard(); err != nil {
-		if *outcome != nil {
-			*outcome = errors.Join(*outcome, err)
-			return
-		}
+func finishCandidate(ctx context.Context, candidate Candidate, id identity.InstallationID, outcome *error) {
+	if *outcome != nil {
+		*outcome = errors.Join(*outcome, candidate.Discard(ctx))
+		return
+	}
+	if err := candidate.Close(); err != nil {
 		slog.WarnContext(ctx, "committed plugin command could not release its candidate", telemetry.InstallationID(id), telemetry.Error(err))
 	}
 }
