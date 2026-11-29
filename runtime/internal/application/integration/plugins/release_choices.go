@@ -26,6 +26,7 @@ func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, sou
 	if err != nil {
 		return err
 	}
+	var previous *plugin.Release
 	err = c.transact(ctx, func(tx context.Context) error {
 		snapshot, err := c.installationSnapshot(tx, id)
 		if err != nil {
@@ -36,6 +37,7 @@ func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, sou
 			return err
 		}
 		return reply(tx, func(tx context.Context) (plugin.StagedRelease, error) {
+			previous = snapshot.Staged
 			return staged, c.store.Stage(tx, staged)
 		})
 	})
@@ -43,10 +45,13 @@ func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, sou
 		return err
 	}
 	c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})
+	if previous == nil || previous.Digest() == published.Digest() {
+		return nil
+	}
 	ownerCtx, finish := c.realizationContext(ctx)
 	defer finish()
-	if err := c.Reclaim(ownerCtx); err != nil {
-		slog.WarnContext(ownerCtx, "committed plugin staging could not reclaim releases", telemetry.InstallationID(id), telemetry.Error(err))
+	if err := c.packages.Reclaim(ownerCtx, previous.Digest()); err != nil {
+		slog.WarnContext(ownerCtx, "committed plugin staging could not reclaim the previous release", telemetry.InstallationID(id), telemetry.Error(err))
 	}
 	return nil
 }
@@ -69,11 +74,13 @@ func (c *Coordinator) Select(ctx context.Context, id identity.InstallationID, di
 
 func (c *Coordinator) commitWithReleaseReceipt(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, selected plugin.Release, reply operation.Reply[framevalue.Digest]) error {
 	id, digest := installation.ID(), selected.Digest()
-	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange) error {
+	var released []framevalue.Digest
+	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Release != digest {
 			return plugin.ErrStale
 		}
 		return reply(tx, func(context.Context) (framevalue.Digest, error) {
+			released = removed
 			return change.After.Release, nil
 		})
 	})
@@ -81,7 +88,7 @@ func (c *Coordinator) commitWithReleaseReceipt(ctx context.Context, before plugi
 	if framehost.InstallationConclusion(err) != framehost.Committed {
 		return err
 	}
-	c.reconcileCommittedInstallation(ctx, id, reconcile, err)
+	c.reconcileCommittedInstallation(ctx, id, reconcile, err, released...)
 	return nil
 }
 

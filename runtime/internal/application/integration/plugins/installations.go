@@ -27,7 +27,7 @@ type catalog interface {
 type packages interface {
 	Project(plugin.Release) (FrameworkRelease, error)
 	Materialize(context.Context, string) (Candidate, error)
-	Reclaim(context.Context) error
+	Reclaim(context.Context, ...framevalue.Digest) error
 	Prepare(context.Context, plugin.Installation, plugin.Release) error
 	Realize(context.Context, plugin.Installation, plugin.Release) (Realization, error)
 	ReadResource(context.Context, plugin.Installation, string) ([]byte, error)
@@ -182,7 +182,7 @@ func (c *Coordinator) Install(ctx context.Context, source string, reply operatio
 	if err != nil {
 		return err
 	}
-	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange) error {
+	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
 		if change.Before != nil || change.After == nil || change.After.ID != id.Host() || change.After.Release != installation.Selected() {
 			return plugin.ErrStale
 		}
@@ -195,17 +195,8 @@ func (c *Coordinator) Install(ctx context.Context, source string, reply operatio
 		return FrameworkError(commitErr)
 	}
 	c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})
-	ownerCtx, finish := c.realizationContext(ctx)
-	defer finish()
-	if err := errors.Join(commitErr, c.Reclaim(ownerCtx)); err != nil {
-		slog.WarnContext(ownerCtx, "committed plugin installation could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
-	}
-	return nil
-}
-
-func (c *Coordinator) Reclaim(ctx context.Context) error {
-	if err := c.packages.Reclaim(ctx); err != nil {
-		return fmt.Errorf("plugins: reclaim releases: %w", err)
+	if commitErr != nil {
+		slog.WarnContext(ctx, "committed plugin installation could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(commitErr))
 	}
 	return nil
 }
@@ -265,11 +256,11 @@ func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugi
 	return reconcile, FrameworkError(err)
 }
 
-func (c *Coordinator) reconcileCommittedInstallation(ctx context.Context, id identity.InstallationID, servers []mcpserver.ID, commitErr error) {
+func (c *Coordinator) reconcileCommittedInstallation(ctx context.Context, id identity.InstallationID, servers []mcpserver.ID, commitErr error, released ...framevalue.Digest) {
 	ownerCtx, finish := c.realizationContext(ctx)
 	defer finish()
 	realizationErr := c.realizeInstallationChange(ownerCtx, id, servers)
-	if err := errors.Join(commitErr, realizationErr, c.Reclaim(ownerCtx)); err != nil {
+	if err := errors.Join(commitErr, realizationErr, c.packages.Reclaim(ownerCtx, released...)); err != nil {
 		slog.WarnContext(ownerCtx, "committed plugin update could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
 	}
 }

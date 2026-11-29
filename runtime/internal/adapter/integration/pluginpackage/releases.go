@@ -165,11 +165,15 @@ func (r *Releases) Materialize(ctx context.Context, source string) (_ plugins.Ca
 	return &Candidate{releases: r, lease: lease, release: release}, nil
 }
 
-func (r *Releases) Reclaim(ctx context.Context) error {
+func (r *Releases) Sweep(ctx context.Context) error {
 	digests, err := r.content.Digests(ctx)
 	if err != nil {
 		return err
 	}
+	return r.Reclaim(ctx, digests...)
+}
+
+func (r *Releases) Reclaim(ctx context.Context, digests ...framevalue.Digest) error {
 	var failures []error
 	for _, digest := range digests {
 		if err := frame.ContextError(ctx); err != nil {

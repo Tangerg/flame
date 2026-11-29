@@ -873,8 +873,11 @@ lease and verify the selected artifact through Frame's held directory authority.
 and uninstall; it is never collected automatically. Content remains retained
 while an installation selects or stages it, a content lease is live, or business
 or execution evidence requires it. Reclamation reads those current owners under
-the shared Admission before retiring unretained bytes. The immutable Flame
-metadata catalog remains available for history after content reclamation; its
+the shared Admission before retiring unretained bytes. After replacing a stage,
+selecting a release or uninstalling, Runtime offers the exact digests whose
+installation references the transaction released. Startup sweeps bytes left by
+abandoned preparations or references that retired during the previous lifetime.
+The immutable Flame metadata catalog remains available for history after content reclamation; its
 presence never proves executable availability.
 
 Execution dependency projection follows the actual frozen MCP setup bindings,

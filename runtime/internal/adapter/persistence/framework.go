@@ -2,10 +2,11 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/frame/sqlite"
@@ -74,28 +75,43 @@ func (o *frameworkOwner) references(ctx context.Context, executor sqlite.Reader,
 
 func (o *frameworkOwner) projectInstallation(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) error {
 	return o.db.withExecutor(ctx, executor, func(ctx context.Context) error {
-		if err := o.writeInstallationProjection(ctx, executor, change); err != nil {
+		released, err := o.writeInstallationProjection(ctx, executor, change)
+		if err != nil {
 			return err
 		}
-		return plugins.SettleInstallationCommit(ctx, change)
+		return plugins.SettleInstallationCommit(ctx, change, released)
 	})
 }
 
-func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) error {
+func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) ([]framevalue.Digest, error) {
 	if change.After == nil {
-		if change.Before == nil {
-			return plugin.ErrInvalid
+		var staged sql.NullString
+		if err := executor.QueryRowContext(ctx, `DELETE FROM plugin_installations WHERE id=? RETURNING staged_digest`, change.Before.ID).Scan(&staged); err != nil {
+			return nil, fmt.Errorf("sqlite: remove plugin installation %s: %w", change.Before.ID, err)
 		}
-		_, err := executor.ExecContext(ctx, `DELETE FROM plugin_installations WHERE id=?`, change.Before.ID)
-		return err
+		released := []framevalue.Digest{change.Before.Release}
+		if staged.Valid {
+			digest, err := framevalue.ParseDigest(staged.String)
+			if err != nil {
+				return nil, fmt.Errorf("sqlite: decode removed staged release: %w", err)
+			}
+			released = append(released, digest)
+		}
+		return released, nil
 	}
 	record, err := plugins.DecodeFrameworkConfiguration(*change.After)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var selectedBefore *framevalue.Digest
 	if change.Before != nil {
 		selectedBefore = &change.Before.Release
 	}
-	return o.installations.projectRecord(ctx, record, selectedBefore)
+	if err := o.installations.projectRecord(ctx, record, selectedBefore); err != nil {
+		return nil, err
+	}
+	if selectedBefore != nil && *selectedBefore != record.Selected {
+		return []framevalue.Digest{*selectedBefore}, nil
+	}
+	return nil, nil
 }

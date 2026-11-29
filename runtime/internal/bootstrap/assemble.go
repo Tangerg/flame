@@ -151,7 +151,7 @@ func buildAssemblyCore(
 		cfg.stores.Sessions, sessionStores.WorktreeForkPending, policy.invalidations.publish)
 	worktreeForks := sessions.NewWorktreeForks(sessionCoordinator, taskWorktrees, sessionStores,
 		taskWorktreeBackend, delivery.EncodeWorktreeForkReceipt)
-	recoverUncertain := startupRunRecovery(cfg.stores, pluginCoordinator, runCoordinator, recoveryPersistence, execution.executor, ownershipRecovery)
+	recoverUncertain := startupRunRecovery(cfg.stores, policy.packages.Sweep, runCoordinator, recoveryPersistence, execution.executor, ownershipRecovery)
 	host := &Instance{
 		application: &runtimeApplication{
 			pluginControl: policy.framework.control,

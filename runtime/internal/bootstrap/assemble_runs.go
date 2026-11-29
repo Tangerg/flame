@@ -189,7 +189,7 @@ const (
 
 var errStartupRunRecoveryPending = errors.New("runtime: startup Run recovery is still pending")
 
-func startupRunRecovery(stores *persistence.Bundle, pluginCoordinator *plugins.Coordinator, runCoordinator *runs.Coordinator, recoveryPersistence *persistence.RecoveryStore, executor *executionadapter.InteractionExecutor, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
+func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(context.Context) error, runCoordinator *runs.Coordinator, recoveryPersistence *persistence.RecoveryStore, executor *executionadapter.InteractionExecutor, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
 	var recoveryMu sync.Mutex
 	phase := startupRunPreparation
 	var uncertain runs.UncertainRevival
@@ -203,7 +203,7 @@ func startupRunRecovery(stores *persistence.Bundle, pluginCoordinator *plugins.C
 			return err
 		}
 		if phase == startupRunPreparation {
-			if err := pluginCoordinator.Reclaim(ctx); err != nil {
+			if err := sweepPluginContent(ctx); err != nil {
 				return fmt.Errorf("runtime: reclaim plugin content: %w", err)
 			}
 			phase = startupRunRevival

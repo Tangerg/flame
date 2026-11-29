@@ -13,20 +13,21 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
 	framehost "github.com/Tangerg/frame/host"
+	framevalue "github.com/Tangerg/frame/value"
 )
 
 type installationCommitKey struct{}
 
-type installationCommit func(context.Context, framehost.InstallationChange) error
+type installationCommit func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
 
 func withInstallationCommit(ctx context.Context, commit installationCommit) context.Context {
 	return context.WithValue(ctx, installationCommitKey{}, commit)
 }
 
 // The owner projection supplies the transaction for this admitted change.
-func SettleInstallationCommit(ctx context.Context, change framehost.InstallationChange) error {
+func SettleInstallationCommit(ctx context.Context, change framehost.InstallationChange, released []framevalue.Digest) error {
 	if commit, found := ctx.Value(installationCommitKey{}).(installationCommit); found {
-		return commit(ctx, change)
+		return commit(ctx, change, released)
 	}
 	return nil
 }
@@ -58,7 +59,7 @@ func (c *Coordinator) SetEnablement(ctx context.Context, id identity.Installatio
 	} else {
 		installation = installation.Disable()
 	}
-	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange) error {
+	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Enabled != enabled {
 			return plugin.ErrStale
 		}
@@ -77,7 +78,8 @@ func (c *Coordinator) SetEnablement(ctx context.Context, id identity.Installatio
 
 func (c *Coordinator) Uninstall(ctx context.Context, id identity.InstallationID, reply operation.Reply[struct{}]) error {
 	var servers []mcpserver.ID
-	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange) error {
+	var released []framevalue.Digest
+	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.Before == nil || change.After != nil || change.Before.ID != id.Host() {
 			return plugin.ErrStale
 		}
@@ -87,6 +89,7 @@ func (c *Coordinator) Uninstall(ctx context.Context, id identity.InstallationID,
 				return struct{}{}, err
 			}
 			servers, err = release.InstallationServerIDs(id)
+			released = removed
 			return struct{}{}, err
 		})
 	})
@@ -103,7 +106,7 @@ func (c *Coordinator) Uninstall(ctx context.Context, id identity.InstallationID,
 	withdrawErr := c.connections.WithdrawInstallation(ownerCtx, servers)
 	c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins}, invalidation.Notice{Resource: invalidation.Skills})
 	reconcileErr := c.connections.ReconcileInstallation(ownerCtx, servers)
-	if err := errors.Join(commitErr, withdrawErr, reconcileErr, c.Reclaim(ownerCtx)); err != nil {
+	if err := errors.Join(commitErr, withdrawErr, reconcileErr, c.packages.Reclaim(ownerCtx, released...)); err != nil {
 		slog.WarnContext(ownerCtx, "committed plugin removal could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
 	}
 	return nil

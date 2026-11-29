@@ -65,14 +65,14 @@ func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	err = releases.Reclaim(ctx)
+	err = releases.Sweep(ctx)
 	if !errors.Is(err, fs.ErrPermission) || !errors.Is(err, context.Canceled) || !errors.Is(err, cause) {
 		t.Fatalf("reclaim lost failure or cancellation: %v", err)
 	}
 	if strings.Count(err.Error(), cause.Error()) != 1 {
 		t.Fatalf("reclaim reported the same interruption more than once: %v", err)
 	}
-	if err := releases.Reclaim(t.Context()); err != nil {
+	if err := releases.Sweep(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if remaining, err := content.Digests(t.Context()); err != nil || len(remaining) != 0 {
