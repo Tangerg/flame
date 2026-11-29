@@ -234,21 +234,8 @@ func (i *interactionSession) startWorkers() {
 	default:
 	}
 	i.state.workersStarted = true
-	i.lifetime.start(i.awaitGuarded, i.reconcileUnknownEffectsGuarded, i.reconcileExecutionStateGuarded, i.consumeDeltas, i.followOwnerLifetime)
+	i.lifetime.start(i.awaitGuarded, i.reconcileUnknownEffectsGuarded, i.reconcileExecutionStateGuarded, i.consumeDeltas)
 	i.observations.Start(i.lifetime.execution, i.consumeTelemetry)
-}
-
-func (i *interactionSession) followOwnerLifetime() {
-	select {
-	case <-i.lifetime.done:
-		return
-	case <-i.lifetime.execution.Done():
-	}
-	ctx, cancel := i.lifetime.publicationContext(context.Background())
-	defer cancel()
-	if err := i.engine.Close(ctx); err != nil && !releasedDuringProjection(err) {
-		slog.ErrorContext(ctx, "execution: close Runtime after owner stopped", telemetry.Error(err))
-	}
 }
 
 // Only the awaiting worker may finish the session: a reconciler that tried would
@@ -342,18 +329,12 @@ func (i *interactionSession) await() {
 	joinCtx, cancelJoin := i.lifetime.publicationContext(i.lifetime.execution)
 	defer cancelJoin()
 	result, err := i.state.process.Await(joinCtx)
-	if err != nil {
-		err = errors.Join(err, i.engine.Close(joinCtx))
-	}
 	i.stopReconciliation()
 	if err == nil {
 		ending := i.endingForProcess(result.ProcessID(), result.Termination())
 		i.modelFailures.forget(result.ProcessID())
 		if ending.Outcome() == run.OutcomeCompleted {
 			i.maintainCompletedRoot()
-		}
-		if err := i.closeExecution(joinCtx); err != nil {
-			slog.ErrorContext(joinCtx, "execution: close settled Interaction", telemetry.Error(err))
 		}
 	} else {
 		i.publishProjectionFailure(err)
@@ -409,18 +390,8 @@ func (i *interactionSession) release(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-	}
-	if !workersStarted {
+	} else {
 		i.finish()
-	}
-	return i.closeExecution(ctx)
-}
-
-func (i *interactionSession) closeExecution(ctx context.Context) error {
-	if i.engine != nil {
-		if err := i.engine.Close(ctx); err != nil {
-			return err
-		}
 	}
 	i.state.mu.Lock()
 	deployments := i.state.deployments

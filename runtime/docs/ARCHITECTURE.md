@@ -562,6 +562,8 @@ and byte verification at the package boundary.
 
 Every goroutine has one owner, stop condition, and join path. Request cancellation governs the request; accepted Run execution uses a Runtime-owned lifetime. Transport disconnect does not implicitly cancel durable execution.
 
+The Run pump releases a terminal executor after consuming its committed observations. Runtime shutdown also releases retained executors, including parked ones. Executor release drains Scope and joins its projection workers before returning the captured Tool and model leases.
+
 Language-server clients own their launched process group, including descendants left by a launcher. Initialization failure, natural launcher exit, and shutdown share one stop operation and join the process waiter. Inherited output pipes have a bounded close delay, so a descendant cannot indefinitely prevent resource reclamation.
 
 Authoritative execution publication has no fixed wall-clock deadline. Admission follows its execution context; observed model and Tool outcomes survive execution cancellation until the product owner releases the executor. Release cancels outstanding publication waits when the Run pump stops consuming. Tree reconciliation and final effect inspection follow their owner lifetime. Best-effort lifecycle notifications, refetchable hints, and cleanup callers retain bounded waits. Auxiliary model resolution and generation follow their caller's context, including required compaction, without an adapter-imposed timeout.

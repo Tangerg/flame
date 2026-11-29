@@ -3,15 +3,85 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"sync/atomic"
+	"testing"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 	"github.com/Tangerg/scope/models/catalog"
 )
+
+func TestRunReleasesItsModelLeaseOnce(t *testing.T) {
+	t.Run("completion", func(t *testing.T) { testRunModelLeaseRelease(t, false) })
+	t.Run("shutdown_during_call", func(t *testing.T) { testRunModelLeaseRelease(t, true) })
+}
+
+func testRunModelLeaseRelease(t *testing.T, stopDuringCall bool) {
+	t.Helper()
+	enteredModel, exitedModel := make(chan struct{}), make(chan struct{})
+	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
+		if stopDuringCall {
+			close(enteredModel)
+			<-ctx.Done()
+			close(exitedModel)
+			return nil, context.Cause(ctx)
+		}
+		return completedTextResponse("work finished"), nil
+	})}
+	client, err := chatclient.New(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := &countedModelLeases{staticTestChatResolver: staticTestChatResolver{client: &client, pricing: testsupport.Unpriced()}}
+	cfg := poMCPConfig(t)
+	cfg.modelProviders = resolver
+	runtime := poMCPOpen(t, cfg)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify model lease release"}, "lease-session").(*protocol.Session)
+	result := runtime.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Finish the work."}},
+	}, protocol.CallMetadata{IdempotencyKey: "lease-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	started, events, err := result.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stopDuringCall {
+		waitForSignal(t, enteredModel, "the model call to begin")
+	} else {
+		waitForRunEvents(t, collectRunEvents(events), "the completed Run's observation")
+		finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+		if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+			t.Fatalf("Run did not complete: %+v", finished)
+		}
+	}
+	runtime.close()
+	if stopDuringCall {
+		waitForSignal(t, exitedModel, "the model call to exit on shutdown")
+	}
+	if acquired, released := resolver.acquisitions.Load(), resolver.releases.Load(); acquired != 1 || released != 1 {
+		t.Fatalf("provider resolved %d model leases and received %d releases", acquired, released)
+	}
+}
+
+type countedModelLeases struct {
+	staticTestChatResolver
+	acquisitions atomic.Int32
+	releases     atomic.Int32
+}
+
+func (r *countedModelLeases) OpenChat(_ context.Context, selection flamemodel.Selection, _ modelprovider.Connection) (modeladapter.ResolvedChat, error) {
+	r.acquisitions.Add(1)
+	return modeladapter.NewResolvedChat(r.client, nil, testsupport.ModelFacts(selection), r.pricing,
+		func(context.Context) error { r.releases.Add(1); return nil },
+		func(context.Context, *chat.Request) (bool, error) { return true, nil },
+	)
+}
 
 type staticTestChatResolver struct {
 	client   *chatclient.Client
