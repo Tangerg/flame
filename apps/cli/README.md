@@ -15,7 +15,11 @@ The build includes the complete `out/cli/<platform>/plugins` companion distribut
 embedded Runtime initialization. Keep that directory beside the executable when
 packaging. An HTTP-only client does not initialize a local Runtime.
 
-Running without a subcommand opens the Oolong terminal interface. Runtime owns durable product state and execution; CLI owns process behavior, terminal interaction, rendering, and local authoring state.
+Running without a subcommand opens the Oolong interface. The command acquires
+terminal input and output before opening its Runtime binding. Use `flame run`
+for redirected input or output. Runtime owns durable product state and
+execution. CLI owns process behavior, terminal interaction, rendering, and
+local authoring state.
 
 ## Agent Client Protocol
 

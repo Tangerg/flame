@@ -19,7 +19,6 @@ import (
 	flameauthoring "github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/core/term"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -46,7 +45,6 @@ type Config struct {
 	Workspace        string
 	InitialPrompt    string
 	PluginSources    []extensions.Source
-	Host             program.Host
 	Settings         settings.Config
 	OpenWorkbench    func() (*workbench.Store, error)
 	LocalDirectory   string
@@ -74,7 +72,7 @@ func (c Config) validate() error {
 	return nil
 }
 
-func Run(ctx context.Context, cfg Config) (runErr error) {
+func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error) {
 	if err := cfg.validate(); err != nil {
 		return err
 	}
@@ -97,7 +95,7 @@ func Run(ctx context.Context, cfg Config) (runErr error) {
 
 	var active *app
 	prompts := prepared.workbench.Queue()
-	programConfig := program.ScreenConfig{
+	screen, err := program.NewScreen(program.ScreenConfig{
 		Build: func(loop *program.Runtime) (scene.Element, error) {
 			started, err := startApp(ctx, loop, cfg, prepared, extensionHost, discovered, results, prompts)
 			if err != nil {
@@ -106,33 +104,14 @@ func Run(ctx context.Context, cfg Config) (runErr error) {
 			active = started
 			return active.Element(), nil
 		},
-		Config: program.Config{Terminal: term.Features{Probe: true, Mouse: prepared.settings.UI.Mouse, Focus: true, Keyboard: term.KeyboardCompatible}, Host: cfg.Host},
-	}
-	if err := programConfig.Validate(); err != nil {
-		return err
-	}
-	if programConfig.Host == nil {
-		host, err := term.Open(term.Config{Features: programConfig.Terminal, AltScreen: true})
-		if errors.Is(err, term.ErrNotTerminal) {
-			return terminalUnavailableError{cause: err}
-		}
-		if err != nil {
-			return err
-		}
-		// Images must be released before the terminal drains and closes its writer.
-		defer func() { runErr = errors.Join(runErr, host.Close()) }()
-		programConfig.Host = program.TerminalHost(host)
-	}
-	screen, err := program.NewScreen(programConfig)
+		Config: program.Config{Host: host},
+	})
 	if err != nil {
 		return err
 	}
 	err = screen.Run(ctx)
 	if active != nil {
 		err = errors.Join(err, active.Close(ctx))
-	}
-	if errors.Is(err, term.ErrNotTerminal) {
-		return terminalUnavailableError{cause: err}
 	}
 	return err
 }
@@ -201,12 +180,6 @@ func pendingInstalledCommandsNotice(store *workbench.Store) string {
 	}
 	return "unconfirmed plugin commands · " + strings.Join(intents, ", ")
 }
-
-type terminalUnavailableError struct{ cause error }
-
-func (e terminalUnavailableError) Error() string      { return e.cause.Error() }
-func (e terminalUnavailableError) Unwrap() error      { return e.cause }
-func (terminalUnavailableError) TerminalUnavailable() {}
 
 type preparedSession struct {
 	opened         openedSession

@@ -108,6 +108,10 @@ The terminal package owns an explicit UI state tree and cohesive feature control
 
 Oolong owns terminal mode, input decoding, cell measurement, and low-level editing. Flame owns product interaction, including focus, keymaps, mouse press/release matching, overlays, composer behavior, attention signals, and stable stream presentation.
 
+The terminal entry point acquires its Oolong host before asking process
+composition for a Runtime binding. The same host supplies the screen and
+stays open through application cleanup.
+
 Oolong's scroll owner supplies the queue drawer's frame-local layout and commits it
 with the complete root frame. Flame preserves selection by the queued entry's
 identity when a fresh snapshot arrives and requests that entry remain visible as
@@ -157,7 +161,10 @@ unconfigured editor actions.
 
 Whether the connected Runtime offers an optional surface is the composition root's question, answered once against the negotiated `Profile` and expressed by leaving that consumer port unset. A binding accessor therefore returns a usable value and never reports absence with a nil pointer: assigned into a consumer's interface-typed port, a nil pointer arrives as a non-nil interface, so the consumer's own "is this wired?" check cannot fire and its first call dereferences nil. Absence is the absent field, not a present value that fails on use.
 
-The terminal requires an explicit workbench factory and owns the returned Store until shutdown. Process composition supplies the same lazy factory to terminal startup and command-side Session deletion. It selects in-memory persistence when no state directory is configured, and otherwise opens the rooted state-file adapter. Delivery never chooses persistence or interprets a state directory. Help and completion-script generation do not invoke the factory.
+The terminal requires a Workbench factory and owns the returned Store until
+shutdown. Process composition supplies the same lazy SQLite factory to terminal
+startup and command-side Session fork and deletion. Help and completion-script
+generation operate without acquiring a Workbench lease.
 
 Optional terminal state is asked about once, where the choice is made. A dialog, a draft writer or a pane that has not been opened is absent from the application state, and the code that reads it says so; the type itself assumes it exists rather than returning a zero answer that reads the same as "open, but empty". A presentation block that cannot render fails where it renders instead of drawing nothing.
 

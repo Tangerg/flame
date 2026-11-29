@@ -70,7 +70,7 @@ func TestFlameProcess(t *testing.T) {
 		StartTerminal: func(ctx context.Context, request cmd.TerminalRequest) error {
 			announce()
 			configured := request.Settings.Clone()
-			return terminal.Run(ctx, fixtureTerminalConfig(runtime, profile, terminal.Config{
+			return runFixtureTerminal(ctx, fixtureTerminalConfig(runtime, profile, terminal.Config{
 				SessionID: request.SessionID, Workspace: request.Workspace,
 				InitialPrompt: request.InitialPrompt, Settings: configured,
 				OpenWorkbench: func() (*workbench.Store, error) {
@@ -117,18 +117,30 @@ func TestProductionBinaryOpensAnIsolatedRuntimeAndReleasesItsLease(t *testing.T)
 	t.Setenv("FLAME_HOME", ambientHome)
 	environment := terminalTestEnvironment(t, map[string]string{
 		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5", "FLAME_APIKEY": "test-key",
+		"FLAME_BASEURL": "http://127.0.0.1:1", "OTEL_SDK_DISABLED": "true",
+		"XDG_CONFIG_HOME": t.TempDir(),
 	})
 	flameHome := isolatedProductHome(t, environment, ambientHome)
+	data, err := localruntime.DataDirectoryUnder(flameHome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := exec.CommandContext(t.Context(), binary, "--runtime-mode", "embedded", "--workspace", t.TempDir())
+	command.Env = environment
+	output, err := command.CombinedOutput()
+	exit, exited := errors.AsType[*exec.ExitError](err)
+	if !exited || exit.ExitCode() != 1 || !bytes.Contains(output, []byte("no terminal to draw on")) {
+		t.Fatalf("interactive command without a terminal = %v\n%s", err, output)
+	}
+	if _, err := os.Stat(data.DatabasePath()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("refused interactive command opened the Runtime database: %v", err)
+	}
 
 	profile := decodeCommandJSON[struct {
 		Discovery protocol.DiscoverResponse `json:"discovery"`
 	}](t, runTestBinary(t, binary, environment, "runtime", "info", "--json"), "in-process runtime profile")
 	if profile.Discovery.ProtocolVersion == "" || profile.Discovery.ServerInfo.Name == "" || len(profile.Discovery.Capabilities.RuntimeTopics) == 0 {
 		t.Fatalf("incomplete in-process runtime profile: %+v", profile)
-	}
-	data, err := localruntime.DataDirectoryUnder(flameHome)
-	if err != nil {
-		t.Fatal(err)
 	}
 	if info, err := os.Stat(data.DatabasePath()); err != nil || !info.Mode().IsRegular() {
 		t.Fatalf("runtime database = (%v, %v), want regular file", info, err)
@@ -310,4 +322,10 @@ func fixtureTerminalConfig(runtime *runtimefixture.Runtime, profile terminal.Run
 	config.MCP, config.Plugins, config.DiagnosticTools = runtime, runtime, runtimefixture.UnsupportedDiagnostics{}
 	config.AuthoringContext, config.Hooks, config.Feedback = runtime, runtime, runtime
 	return config
+}
+
+func runFixtureTerminal(ctx context.Context, config terminal.Config) error {
+	return terminal.RunOnTerminal(ctx, config.Settings.UI.Mouse, func(context.Context) (terminal.Config, error) {
+		return config, nil
+	})
 }

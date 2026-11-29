@@ -38,17 +38,19 @@ func runtimeDependencies(owner *runtimebinding.Owner, stateDirectory string) cmd
 			return connection, profile, nil
 		},
 		StartTerminal: func(ctx context.Context, request cmd.TerminalRequest) error {
-			connection, err := owner.Connection(ctx, request.Settings.Runtime)
-			if err != nil {
-				return err
-			}
-			return startTerminal(ctx, connection, request, openWorkbench)
+			return terminal.RunOnTerminal(ctx, request.Settings.UI.Mouse, func(ctx context.Context) (terminal.Config, error) {
+				connection, err := owner.Connection(ctx, request.Settings.Runtime)
+				if err != nil {
+					return terminal.Config{}, err
+				}
+				return terminalConfig(connection, request, openWorkbench), nil
+			})
 		},
 		OpenWorkbench: openWorkbench,
 	}
 }
 
-func startTerminal(ctx context.Context, connection *runtimebinding.Connection, request cmd.TerminalRequest, openWorkbench func(settings.Runtime, string) (*workbench.Store, error)) error {
+func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalRequest, openWorkbench func(settings.Runtime, string) (*workbench.Store, error)) terminal.Config {
 	profile := connection.Profile()
 	configured := request.Settings.Clone()
 	cfg := terminal.Config{
@@ -69,5 +71,5 @@ func startTerminal(ctx context.Context, connection *runtimebinding.Connection, r
 		cfg.LocalDirectory = request.LocalDirectory
 		cfg.DetachOnExit = true
 	}
-	return terminal.Run(ctx, cfg)
+	return cfg
 }

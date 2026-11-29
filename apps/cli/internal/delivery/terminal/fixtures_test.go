@@ -18,9 +18,8 @@ func runUIFromConfig(t *testing.T, config Config) (*uitest.Host, func(), func() 
 	host := uitest.New(t, uitest.Config{Width: 96, Height: 28})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	config.Host = &handoverTestHost{Host: host}
 	go func() {
-		done <- Run(ctx, config)
+		done <- runScreen(ctx, config, &handoverTestHost{Host: host})
 	}()
 
 	var once sync.Once
