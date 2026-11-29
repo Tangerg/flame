@@ -4,12 +4,12 @@ codeberg.org/go-latex/latex v0.3.0 h1:LKTaDHFbEC2PH1sh0sYv6PZ1pzs/g2aoeV1HItWj/b
 codeberg.org/go-latex/latex v0.3.0/go.mod h1:8ETijTpK2bFtwRAXLXe1RZJrYxnc5pibibZfQBj+Lk4=
 github.com/Tangerg/acp v0.4.0 h1:MA3hTqJ3EKp5NZPygV+N1qDE8BkWwkgFGOmmTTLQDQY=
 github.com/Tangerg/acp v0.4.0/go.mod h1:/Yg/2UzV5oCkn7k85oQOBzXorhEiD5ACt2hCCgdIUDc=
-github.com/Tangerg/flame/packages/go-sdk v0.1.107-dev.20261129.t6dcbe6259d44 h1:KsRQMCiq7RullbTD5DRKm8xaMX8fTBBMBWylU0kn/iQ=
-github.com/Tangerg/flame/packages/go-sdk v0.1.107-dev.20261129.t6dcbe6259d44/go.mod h1:ac/7XqIV7/hoHSUsgCZ6a87CEGwHhIMJ15JRwqDK7cw=
+github.com/Tangerg/flame/packages/go-sdk v0.1.108-dev.20261129.tb218a177ca4c h1:y8CHN0DpHWVpQvem6h2TCIYylXw96+NuA949/3WVAh4=
+github.com/Tangerg/flame/packages/go-sdk v0.1.108-dev.20261129.tb218a177ca4c/go.mod h1:ac/7XqIV7/hoHSUsgCZ6a87CEGwHhIMJ15JRwqDK7cw=
 github.com/Tangerg/flame/packages/local-runtime v0.1.14-dev.20261123.tca9fa5e1c260 h1:cZf86C76xIr0cwocGSAcmpWpKxN04f33xvwIjdqEmPw=
 github.com/Tangerg/flame/packages/local-runtime v0.1.14-dev.20261123.tca9fa5e1c260/go.mod h1:k7GImwPntRgT/FNYEO+2Bx351W/ULxJUH2cU0y3zKRg=
-github.com/Tangerg/flame/runtime v0.1.261-dev.20261129.tfae156771bf6 h1:0hH2AcxMh8PdMdSZ2kYHqJzSsDuohSnzxJ6IjBUjWb4=
-github.com/Tangerg/flame/runtime v0.1.261-dev.20261129.tfae156771bf6/go.mod h1:u4Gf7rS0+OyN8cTK9M7RxT8DDh2KCZ+OjxWZ8SFp6og=
+github.com/Tangerg/flame/runtime v0.1.262-dev.20261129.t1e1cfd2f04ef h1:5vFZzWgTL86fxsSFRyxfZ4/oaGtrEqpDixNrITmKLy0=
+github.com/Tangerg/flame/runtime v0.1.262-dev.20261129.t1e1cfd2f04ef/go.mod h1:XOaWBVZ+XFAY5uGKvdTFCfU9kLAFPq8PJk63aY1ged4=
 github.com/Tangerg/frame v0.5.0 h1:x3uYmasJFadXT8q04awNt1Vd5Mfxq0jH91UyzYkul4w=
 github.com/Tangerg/frame v0.5.0/go.mod h1:4DlxVue90iin6SHiaHrMGiako9t9mNrHG7Ed3+YdMdg=
 github.com/Tangerg/go-sdk v1.9.0-scope.1 h1:2cV13pDEdGqNGfunLoeFxHw9Fb2IFk5x9d4EwxSmVjs=

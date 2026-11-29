@@ -224,35 +224,3 @@ func writeFeatureGo(projection frame.CapabilityDescriptor, descriptor value.JSON
 	}
 	return nil
 }
-
-func publishFeatureArtifacts(artifacts []featureArtifact) error {
-	seen := map[string]bool{}
-	for _, output := range artifacts {
-		absolute, err := filepath.Abs(output.target)
-		if err != nil {
-			return err
-		}
-		if seen[absolute] {
-			return fmt.Errorf("feature contracts: duplicate output %s", output.target)
-		}
-		seen[absolute] = true
-		if info, err := os.Lstat(output.target); err == nil && !info.Mode().IsRegular() {
-			return fmt.Errorf("feature contracts: output is not a regular file: %s", output.target)
-		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-	for _, output := range artifacts {
-		body, err := os.ReadFile(output.source)
-		if err != nil {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Dir(output.target), filesystem.SharedDirectoryMode); err != nil {
-			return err
-		}
-		if err := os.WriteFile(output.target, body, filesystem.SharedFileMode); err != nil {
-			return err
-		}
-	}
-	return nil
-}

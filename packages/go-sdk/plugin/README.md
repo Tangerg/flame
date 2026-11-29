@@ -156,6 +156,8 @@ Schema-to-TypeScript emitter and consumes Frame-admitted schemas; no new IDL or 
 is introduced. Numeric/cross-field constraints remain in Schema and the business
 owner where TypeScript cannot express them. Output filenames are fixed; method
 identities never become filesystem paths.
+The generator prepares every output on its destination volume before publishing.
+If a later replacement fails, it restores the files it already replaced.
 
 `pluginmcp.NewBackend` assembles the method exports against one ordinary MCP server.
 Register typed methods against that backend, then `Publish` once before connecting
