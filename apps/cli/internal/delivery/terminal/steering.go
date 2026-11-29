@@ -130,7 +130,7 @@ func (s *steerDesk) deliverPreparedSteer(request authoring.SteerRun, sourceDraft
 		},
 	)
 	if !started {
-		s.receipts.reject(pending)
+		s.receipts.remove(pending)
 		recovered, err := s.rejectSteer(pending)
 		if err != nil {
 			return fmt.Errorf("%w: recover original attachments: %w", steerRunOperation.busy(), err)
@@ -142,16 +142,20 @@ func (s *steerDesk) deliverPreparedSteer(request authoring.SteerRun, sourceDraft
 }
 
 func (s *steerDesk) settleSteer(result runworkflow.SteerResult, deliveryErr error) {
-	switch result.Outcome {
+	switch result.Outcome() {
 	case mutation.Confirmed:
-		s.receipts.accept(result)
-		s.presentSteerReceipts()
+		s.receipts.confirm(result)
+		if result.Retired() {
+			s.notify(retiredSteerNotice(result))
+		} else {
+			s.presentSteerReceipts()
+		}
 		if err := s.acknowledgeSteer(result.Pending); err != nil {
 			s.notify("steer accepted; local settlement pending: " + err.Error())
 			return
 		}
 	case mutation.Rejected:
-		s.receipts.reject(result.Pending)
+		s.receipts.remove(result.Pending)
 		recovered, err := s.rejectSteer(result.Pending)
 		if err != nil {
 			s.notify("steer attachment recovery pending · " + err.Error())
@@ -164,6 +168,10 @@ func (s *steerDesk) settleSteer(result runworkflow.SteerResult, deliveryErr erro
 	default:
 		s.notify("steer settlement returned an invalid outcome")
 	}
+}
+
+func retiredSteerNotice(result runworkflow.SteerResult) string {
+	return "steer acceptance recorded · original run was removed · " + result.UserItemID()
 }
 
 func (s *steerDesk) acknowledgeSteer(pending workbench.PendingSteer) error {

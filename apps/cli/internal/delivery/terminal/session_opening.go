@@ -60,6 +60,9 @@ func (o openedSession) recoveryNotices() []string {
 	if refused := o.steer.Refusal(); refused != nil {
 		notices = append(notices, "steer recovery was refused and attachments returned to the draft · "+refused.Error())
 	}
+	if result, confirmed := o.steer.Accepted(); confirmed && result.Retired() {
+		notices = append(notices, retiredSteerNotice(result))
+	}
 	if o.rollbackIssue != nil {
 		notices = append(notices, rollbackOutcomeNotice(o.rollbackIssue))
 	}

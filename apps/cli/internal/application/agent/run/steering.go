@@ -8,26 +8,27 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	flameauthoring "github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
 type steerRuntime interface {
-	SteerRun(context.Context, flameauthoring.SteerRun) (protocol.SteerRunResponse, error)
+	runAcceptanceReader
+	SteerRun(context.Context, authoring.SteerRun) (protocol.SteerRunResponse, error)
 }
 
 var ErrSteerReplayUnavailable = errors.New("steer replay guarantee is unavailable")
 
 func StageSteer(
-	authoring *workbench.Store,
+	store *workbench.Store,
 	sessionID string,
-	request flameauthoring.SteerRun,
-	sourceDraft flameauthoring.Message,
+	request authoring.SteerRun,
+	sourceDraft authoring.Message,
 	policy mutation.ReplayPolicy,
 	input *workbench.PreparedInput,
 ) (workbench.PendingSteer, error) {
-	if authoring == nil {
+	if store == nil {
 		return workbench.PendingSteer{}, workbench.ErrUnavailable
 	}
 	stagedAt := policy.Now()
@@ -39,17 +40,61 @@ func StageSteer(
 	if err != nil {
 		return workbench.PendingSteer{}, err
 	}
-	staged, err := authoring.StagePendingSteer(pending, sourceDraft, input)
+	staged, err := store.StagePendingSteer(pending, sourceDraft, input)
 	if err != nil {
 		return workbench.PendingSteer{}, fmt.Errorf("stage steer command: %w", err)
 	}
 	return staged, nil
 }
 
+type steerSettlement uint8
+
+const (
+	steerUnknown steerSettlement = iota
+	steerRefused
+	steerAccepted
+	steerRetired
+)
+
 type SteerResult struct {
-	Pending workbench.PendingSteer
-	Outcome mutation.Outcome
-	Receipt protocol.SteerRunResponse
+	Pending    workbench.PendingSteer
+	settlement steerSettlement
+	userItemID string
+}
+
+func (r SteerResult) Outcome() mutation.Outcome {
+	switch r.settlement {
+	case steerRefused:
+		return mutation.Rejected
+	case steerAccepted, steerRetired:
+		return mutation.Confirmed
+	default:
+		return mutation.Unknown
+	}
+}
+
+func (r SteerResult) UserItemID() string { return r.userItemID }
+
+func (r SteerResult) Retired() bool { return r.settlement == steerRetired }
+
+func (r SteerResult) withAcceptance(receipt protocol.RunAcceptance) (SteerResult, error) {
+	command := r.Pending.Command()
+	if receipt.SessionID != r.Pending.SessionID() || receipt.RunID != command.RunID || receipt.SegmentID != command.SegmentID {
+		return r, fmt.Errorf("%w: steer acceptance does not match the submitted session, run and segment", authoring.ErrCommandOutcomeUnknown)
+	}
+	if err := protocol.ValidateItemID(receipt.UserItemID); err != nil {
+		return r, fmt.Errorf("%w: steer acceptance: %w", authoring.ErrCommandOutcomeUnknown, err)
+	}
+	switch receipt.Type {
+	case protocol.RunAcceptanceAccepted:
+		r.settlement = steerAccepted
+	case protocol.RunAcceptanceRetired:
+		r.settlement = steerRetired
+	default:
+		return r, fmt.Errorf("%w: unknown steer acceptance type %q", authoring.ErrCommandOutcomeUnknown, receipt.Type)
+	}
+	r.userItemID = receipt.UserItemID
+	return r, nil
 }
 
 func DeliverSteer(
@@ -60,34 +105,56 @@ func DeliverSteer(
 	policy mutation.ReplayPolicy,
 	backoff retry.Backoff,
 ) (SteerResult, error) {
-	result := SteerResult{Pending: pending, Outcome: mutation.Unknown}
+	result := SteerResult{Pending: pending}
 	if store == nil {
 		return result, workbench.ErrUnavailable
 	}
 	if runtime == nil {
 		return result, errors.New("steer runtime is unavailable")
 	}
+	guard := pending.Replay()
+	lookup := func() (protocol.RunAcceptance, error) {
+		return readRunAcceptance(ctx, runtime, protocol.RunCommandSteer, pending.CommandID(), guard, policy)
+	}
+	acceptance, err := lookup()
+	if err != nil {
+		return result, err
+	}
+	if acceptance.Type != protocol.RunAcceptanceNotRecorded {
+		return result.withAcceptance(acceptance)
+	}
+	admit := mutation.ReplayAdmission(policy, guard)
+	if err := admit(); err != nil {
+		return result, err
+	}
 	command, err := pending.ReplayCommand()
 	if err != nil {
 		return result, err
 	}
-	receipt, err := mutation.ConfirmAdmitted(ctx, backoff,
-		mutation.ReplayAdmission(policy, pending.Replay()), func(ctx context.Context) (protocol.SteerRunResponse, error) {
-			if err := store.DispatchReady(); err != nil {
-				return protocol.SteerRunResponse{}, err
-			}
-			return runtime.SteerRun(ctx, command)
-		})
+	receipt, err := mutation.ConfirmAdmitted(ctx, backoff, admit, func(ctx context.Context) (protocol.SteerRunResponse, error) {
+		if err := store.DispatchReady(); err != nil {
+			return protocol.SteerRunResponse{}, err
+		}
+		return runtime.SteerRun(ctx, command)
+	})
 	if err == nil {
-		result.Outcome = mutation.Confirmed
-		result.Receipt = receipt
+		result.settlement, result.userItemID = steerAccepted, receipt.UserItemID
 		return result, nil
 	}
-	if mutation.OutcomeUnknown(err) || errors.Is(err, conversation.ErrSteerReceiptUnavailable) {
-		result.Outcome = mutation.Unknown
-		return result, fmt.Errorf("steer command outcome is unknown: %w", err)
+	invalidReceipt := errors.Is(err, conversation.ErrSteerReceiptUnavailable) || errors.Is(err, protocol.ErrInvalidResponse)
+	if invalidReceipt || errors.Is(err, authoring.ErrCommandOutcomeUnknown) || errors.Is(err, mutation.ErrReplayGuaranteeUnavailable) {
+		acceptance, lookupErr := lookup()
+		if lookupErr != nil {
+			return result, errors.Join(err, lookupErr)
+		}
+		if acceptance.Type != protocol.RunAcceptanceNotRecorded {
+			return result.withAcceptance(acceptance)
+		}
 	}
-	result.Outcome = mutation.Rejected
+	if invalidReceipt || mutation.OutcomeUnknown(err) {
+		return result, fmt.Errorf("%w: %w", authoring.ErrCommandOutcomeUnknown, err)
+	}
+	result.settlement = steerRefused
 	return result, err
 }
 
@@ -97,7 +164,7 @@ type SteerRecovery struct {
 }
 
 func (r SteerRecovery) Accepted() (SteerResult, bool) {
-	return r.accepted, r.accepted.Outcome == mutation.Confirmed
+	return r.accepted, r.accepted.Outcome() == mutation.Confirmed
 }
 
 func (r SteerRecovery) Refusal() error { return r.refusal }
@@ -105,27 +172,27 @@ func (r SteerRecovery) Refusal() error { return r.refusal }
 func RecoverSteer(
 	ctx context.Context,
 	runtime steerRuntime,
-	authoring *workbench.Store,
+	store *workbench.Store,
 	sessionID string,
 	policy mutation.ReplayPolicy,
 	backoff retry.Backoff,
 ) (SteerRecovery, error) {
-	pending, exists := authoring.PendingSteer(sessionID)
+	pending, exists := store.PendingSteer(sessionID)
 	if !exists {
 		return SteerRecovery{}, nil
 	}
-	result, err := DeliverSteer(ctx, runtime, authoring, pending, policy, backoff)
-	switch result.Outcome {
+	result, err := DeliverSteer(ctx, runtime, store, pending, policy, backoff)
+	switch result.Outcome() {
 	case mutation.Confirmed:
-		return SteerRecovery{accepted: result}, authoring.AcknowledgePendingSteer(sessionID, pending.CommandID())
+		return SteerRecovery{accepted: result}, store.AcknowledgePendingSteer(sessionID, pending.CommandID())
 	case mutation.Rejected:
-		draft, _ := authoring.Draft(sessionID)
-		if _, rejectErr := authoring.RejectPendingSteer(sessionID, pending.CommandID(), draft); rejectErr != nil {
+		draft, _ := store.Draft(sessionID)
+		if _, rejectErr := store.RejectPendingSteer(sessionID, pending.CommandID(), draft); rejectErr != nil {
 			return SteerRecovery{}, errors.Join(err, rejectErr)
 		}
 		return SteerRecovery{refusal: err}, nil
 	case mutation.Unknown:
-		if errors.Is(err, flameauthoring.ErrCommandInputUnavailable) || errors.Is(err, mutation.ErrReplayGuaranteeUnavailable) {
+		if errors.Is(err, authoring.ErrCommandInputUnavailable) || errors.Is(err, mutation.ErrReplayGuaranteeUnavailable) {
 			err = errors.Join(ErrSteerReplayUnavailable, err)
 		}
 		return SteerRecovery{}, err

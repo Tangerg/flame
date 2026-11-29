@@ -281,7 +281,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.buildScreens(cfg)
 	a.registerCommands()
 	if result, accepted := cfg.recoveredSteer.Accepted(); accepted {
-		a.steering.receipts.accept(result)
+		a.steering.receipts.confirm(result)
 	}
 	a.lifecycle.restore(cfg.snapshot)
 	a.runs.restoreSessionOutbox()

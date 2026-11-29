@@ -23,7 +23,7 @@ func (o Opening) Stream() (conversation.SegmentStream, bool) {
 }
 
 type OpeningSource interface {
-	GetRunAcceptance(context.Context, protocol.GetRunAcceptanceRequest) (protocol.RunAcceptance, error)
+	runAcceptanceReader
 	StartRun(context.Context, authoring.StartRun) (conversation.SegmentStream, error)
 	ResumeRun(context.Context, conversation.ResumeRun) (conversation.SegmentStream, error)
 }
@@ -52,9 +52,7 @@ func replayPending[C any](store *workbench.Store, replay func() (C, error), send
 }
 
 func openStartCommand(ctx context.Context, source OpeningSource, command authoring.StartRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {
-	return openCommand(ctx, source, protocol.GetRunAcceptanceRequest{
-		Namespace: guard.Namespace(), Key: string(command.CommandID), Operation: protocol.RunCommandStart,
-	}, guard, policy, func(receipt protocol.RunAcceptance) error {
+	return openCommand(ctx, source, protocol.RunCommandStart, command.CommandID, guard, policy, func(receipt protocol.RunAcceptance) error {
 		if receipt.SessionID != command.SessionID || !command.MatchesRunID(receipt.RunID) || receipt.UserItemID == "" {
 			return fmt.Errorf("start receipt does not match the submitted session and opening input")
 		}
@@ -70,9 +68,7 @@ func OpenPendingResume(ctx context.Context, source OpeningSource, store *workben
 }
 
 func openResumeCommand(ctx context.Context, source OpeningSource, command conversation.ResumeRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {
-	return openCommand(ctx, source, protocol.GetRunAcceptanceRequest{
-		Namespace: guard.Namespace(), Key: string(command.CommandID), Operation: protocol.RunCommandResume,
-	}, guard, policy, func(receipt protocol.RunAcceptance) error {
+	return openCommand(ctx, source, protocol.RunCommandResume, command.CommandID, guard, policy, func(receipt protocol.RunAcceptance) error {
 		if receipt.RunID != command.RunID || (receipt.UserItemID != "") != (command.Message != nil) {
 			return fmt.Errorf("resume receipt does not match the submitted run and input")
 		}
@@ -85,25 +81,16 @@ func openResumeCommand(ctx context.Context, source OpeningSource, command conver
 func openCommand(
 	ctx context.Context,
 	source OpeningSource,
-	query protocol.GetRunAcceptanceRequest,
+	operation protocol.RunCommandOperation,
+	key authoring.CommandID,
 	guard authoring.ReplayGuard,
 	policy mutation.ReplayPolicy,
 	corresponds func(protocol.RunAcceptance) error,
 	dispatch func(context.Context) (conversation.SegmentStream, error),
 	validate func(conversation.SegmentStream) error,
 ) (Opening, error) {
-	if err := context.Cause(ctx); err != nil {
-		return Opening{}, err
-	}
-	if !policy.SameStore(guard) {
-		return Opening{}, mutation.ErrReplayGuaranteeUnavailable
-	}
 	lookup := func() (protocol.RunAcceptance, error) {
-		receipt, err := source.GetRunAcceptance(ctx, query)
-		if err != nil {
-			return protocol.RunAcceptance{}, fmt.Errorf("%w: query run acceptance: %w", authoring.ErrCommandOutcomeUnknown, err)
-		}
-		return receipt, nil
+		return readRunAcceptance(ctx, source, operation, key, guard, policy)
 	}
 	receipt, err := lookup()
 	if err != nil {

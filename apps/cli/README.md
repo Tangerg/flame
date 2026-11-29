@@ -55,6 +55,9 @@ prompts occupy one recall entry. Switching Sessions ends history navigation and
 loads the destination Session's draft.
 Clearing a draft moves its visible content to history in the same transaction.
 Stashing a draft moves its visible content directly to a saved stash.
+Steer recovery queries the original acceptance in the same Runtime store. A
+recorded acceptance settles the Workbench entry even after its replay deadline.
+The transcript confirms when the instruction enters the model context.
 When a steer is refused, the Workbench restores its attachments to the current
 draft and retires the original command in one commit.
 

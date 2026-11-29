@@ -39,7 +39,7 @@ type steerReceipt struct {
 	sessionID   string
 	commandID   authoring.CommandID
 	runID       string
-	receipt     protocol.SteerRunResponse
+	userItemID  string
 	userItems   map[string]struct{}
 	finish      runFinishEvidence
 	readFailure error
@@ -61,8 +61,8 @@ func (s *steerReceipt) failRead(err error) {
 }
 
 func (s *steerReceipt) status() steerReceiptStatus {
-	if s.receipt.UserItemID != "" {
-		if _, found := s.userItems[s.receipt.UserItemID]; found {
+	if s.userItemID != "" {
+		if _, found := s.userItems[s.userItemID]; found {
 			return steerApplied
 		}
 		switch s.finish {
@@ -85,7 +85,7 @@ func (s *steerReceipt) observeBlock(block conversation.Block) {
 	if block.RunID != s.runID || block.Kind != conversation.BlockUser || block.Status != conversation.BlockStatusCompleted {
 		return
 	}
-	if s.receipt.UserItemID == "" || block.ID == s.receipt.UserItemID {
+	if s.userItemID == "" || block.ID == s.userItemID {
 		s.userItems[block.ID] = struct{}{}
 	}
 }
@@ -109,11 +109,15 @@ func (s *steerReceipts) track(pending workbench.PendingSteer) *steerReceipt {
 	return entry
 }
 
-func (s *steerReceipts) accept(result runworkflow.SteerResult) {
-	s.track(result.Pending).receipt = result.Receipt
+func (s *steerReceipts) confirm(result runworkflow.SteerResult) {
+	if result.Retired() {
+		s.remove(result.Pending)
+		return
+	}
+	s.track(result.Pending).userItemID = result.UserItemID()
 }
 
-func (s *steerReceipts) reject(pending workbench.PendingSteer) {
+func (s *steerReceipts) remove(pending workbench.PendingSteer) {
 	s.entries = slices.DeleteFunc(s.entries, func(entry *steerReceipt) bool {
 		return entry.sessionID == pending.SessionID() && entry.commandID == pending.CommandID()
 	})
@@ -223,7 +227,7 @@ func (s *steerDesk) presentSteerReceipts() {
 	if selected == nil {
 		return
 	}
-	identity := selected.receipt.UserItemID
+	identity := selected.userItemID
 	if identity == "" {
 		identity = string(selected.commandID)
 	}

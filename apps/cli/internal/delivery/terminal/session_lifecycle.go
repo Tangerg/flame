@@ -119,7 +119,7 @@ func (l *sessionLifecycle) switchSession(id string) {
 		},
 		func(opened openedSession) error {
 			if result, accepted := opened.steer.Accepted(); accepted {
-				l.steering.receipts.accept(result)
+				l.steering.receipts.confirm(result)
 			}
 			if err := l.installSnapshot(opened.snapshot); err != nil {
 				return err
