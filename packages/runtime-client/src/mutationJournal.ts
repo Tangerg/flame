@@ -28,7 +28,7 @@ import {
   type MutationPromise,
 } from "./mutation";
 import type { CallPluginRequest, PluginCallRoute } from "@flame/runtime-client/wire";
-import { isErrorType, OperationFailure, RpcCancellationError } from "./errors";
+import { isErrorType, OperationFailure, RpcCancellationError, RpcError } from "./errors";
 import { captureRequestMeta } from "./request";
 import { cloneJSON } from "@frame/sdk/json";
 
@@ -131,10 +131,19 @@ export type PendingRunCommand = RunCommand & {
   reserve(): MutationReservation;
 };
 
+type UnconfirmedAttempt =
+  | { type: "unrecordedRefusal"; error: RpcError }
+  | { type: "unresolved" };
+
 type AttemptOutcome<T> =
+  | UnconfirmedAttempt
   | { type: "confirmed"; confirmation: MutationConfirmation<T> }
-  | { type: "unresolved" }
   | { type: "canceled" };
+
+type MutationObservation<T> =
+  | UnconfirmedAttempt
+  | { type: "unobserved" }
+  | { type: "confirmed"; mutation: ConfirmedMutation<T> };
 
 export type MutationJournalCleanupObserver = (failure: MutationJournalCleanupError) => void;
 
@@ -466,34 +475,60 @@ export class MutationJournal {
   ): MutationPromise<T> {
     const idempotencyKey = identity.idempotencyKey;
     let activeAttempts = 0;
-    let confirmed: ConfirmedMutation<T> | undefined;
+    let observation: MutationObservation<T> = { type: "unobserved" };
     let reopen: (() => void) | undefined;
     const releaseClaim = () => {
       if (this.#claims.get(idempotencyKey) !== identity) return;
       this.#claims.delete(idempotencyKey);
-      if (!confirmed?.publishResolution()) this.#publishPluginCommandChange(identity);
+      if (observation.type !== "confirmed" || !observation.mutation.publishResolution()) {
+        this.#publishPluginCommandChange(identity);
+      }
     };
-    const finish = (outcome: AttemptOutcome<T>) => {
-      if (outcome.type === "confirmed" && !confirmed) {
-        const resolution = recovery && recoveryResolution(recovery, outcome.confirmation);
-        confirmed = new ConfirmedMutation(
-          outcome.confirmation,
+    const confirmationOf = (confirmation: MutationConfirmation<T>): MutationObservation<T> => {
+      const resolution = recovery && recoveryResolution(recovery, confirmation);
+      return {
+        type: "confirmed",
+        mutation: new ConfirmedMutation(
+          confirmation,
           () => {
             this.#journal.settle(identity);
             releaseClaim();
           },
           resolution && (() => this.#publishPluginCommandChange(identity, resolution)),
-        );
+        ),
+      };
+    };
+    const finish = (outcome: AttemptOutcome<T>) => {
+      if (observation.type !== "confirmed") {
+        switch (outcome.type) {
+          case "confirmed":
+            observation = confirmationOf(outcome.confirmation);
+            break;
+          case "unrecordedRefusal":
+            if (observation.type !== "unresolved") observation = outcome;
+            break;
+          case "canceled":
+          case "unresolved":
+            observation = { type: "unresolved" };
+            break;
+        }
       }
       activeAttempts--;
       if (activeAttempts !== 0) return;
-      if (confirmed) {
-        this.#cleanConfirmed(confirmed);
-        confirmed.publishResolution();
+      // A refusal of one delivery cannot establish the result of another.
+      if (observation.type === "unrecordedRefusal") {
+        observation = confirmationOf({ type: "refused", error: observation.error });
+      }
+      if (observation.type === "confirmed") {
+        this.#cleanConfirmed(observation.mutation);
+        observation.mutation.publishResolution();
         return;
       }
       try {
-        if (outcome.type === "canceled") reopen = this.#journal.withdrawBeforeDispatch(identity);
+        if (outcome.type === "canceled") {
+          reopen = this.#journal.withdrawBeforeDispatch(identity);
+          if (reopen) observation = { type: "unobserved" };
+        }
       } finally {
         releaseClaim();
       }
@@ -518,6 +553,8 @@ export class MutationJournal {
             finish({ type: "canceled" });
           } else if (mutationSettlementIsUnknown(error) || error instanceof MutationJournalError) {
             finish({ type: "unresolved" });
+          } else if (error instanceof RpcError && !error.recordedOutcome) {
+            finish({ type: "unrecordedRefusal", error });
           } else {
             finish({ type: "confirmed", confirmation: { type: "refused", error } });
           }
@@ -525,12 +562,12 @@ export class MutationJournal {
         },
       );
       const retry: MutationPromise<T>["retry"] = (options) => {
-        const observed = confirmed;
-        if (observed) {
+        if (observation.type === "confirmed") {
+          const confirmed = observation.mutation;
           const result = Promise.resolve().then(() => {
             // The last active attempt retires the entry that the other attempts still use.
-            if (activeAttempts === 0) this.#cleanConfirmed(observed);
-            return observed.result();
+            if (activeAttempts === 0) this.#cleanConfirmed(confirmed);
+            return confirmed.result();
           });
           return mutationHandle(result, idempotencyKey, retry);
         }

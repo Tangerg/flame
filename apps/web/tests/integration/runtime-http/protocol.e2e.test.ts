@@ -24,6 +24,7 @@ import {
   NOTIFICATIONS_RUNTIME_EVENT,
   PROTOCOL_VERSION,
   RPC_HTTP,
+  type GetRunAcceptanceRequest,
   type RequestMeta,
   type RuntimeSubscribeRequest,
 } from "@flame/runtime-client/wire";
@@ -551,8 +552,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   it("admits the same idempotency key through dispatch and receipt lookup", async () => {
     const namespace = fixture.negotiated?.limits.idempotency.namespace;
     if (!namespace) throw new Error("expected the Runtime's idempotency namespace");
-    const lookup = (key: string) =>
-      fixture.postRPC("runs.getAcceptance", { namespace, key, operation: "start" });
+    const lookup = (key: string, operation: GetRunAcceptanceRequest["operation"] = "start") =>
+      fixture.postRPC("runs.getAcceptance", { namespace, key, operation });
     const cancel = (key: string) =>
       fixture.postRPC(
         "runs.cancel",
@@ -580,8 +581,34 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       error: { data: { problem: { type: "run_not_found" } } },
     });
     await expect((await lookup(portableKey)).json()).resolves.toMatchObject({
-      error: { data: { problem: { type: "idempotency_conflict" } } },
+      result: { type: "notRecorded" },
     });
+
+    const session = await fixture.client.sessions.create({ title: "Key admission" });
+    try {
+      const opened = await fixture.postRPC(
+        "runs.start",
+        { sessionId: session.id, input: [{ type: "text", text: "E2E_RUN use the available key." }] },
+        {
+          Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
+          [HTTP_HEADERS.idempotencyKey]: portableKey,
+        },
+      );
+      expect(opened.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.streamMediaType);
+      const acknowledgement = /^data: (.+)$/m.exec(await opened.text())?.[1];
+      if (!acknowledgement) throw new Error("the admitted Start omitted its acknowledgement");
+      const { result: { runId, segmentId } } = JSON.parse(acknowledgement) as {
+        result: { runId: string; segmentId: string };
+      };
+      await expect((await lookup(portableKey)).json()).resolves.toMatchObject({
+        result: { type: "accepted", sessionId: session.id, runId, segmentId },
+      });
+      await expect((await lookup(portableKey, "resume")).json()).resolves.toMatchObject({
+        error: { data: { problem: { type: "idempotency_conflict" } } },
+      });
+    } finally {
+      await fixture.client.sessions.delete(asSessionId(session.id));
+    }
   });
 
   it.each([

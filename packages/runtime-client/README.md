@@ -105,8 +105,10 @@ cannot enter Runtime calls, protocol records or validation; neutral application
 input and presentation code may consume it without importing the client API.
 
 Mutation handles retain the original key and receipt authority after uncertain
-responses. An unresolved retry continues the original command. After
-confirmation, retries return the observed result or refusal directly. Use
+responses. An unresolved retry continues the original command. An unrecorded
+refusal describes one attempt. The handle retains the original command while
+another attempt is still pending or unconfirmed. Once an outcome is confirmed,
+retries return the observed result or refusal directly. Use
 `runs.subscribe` to observe an acknowledged Run, with a snapshot or an optional
 replay cursor for its Segment.
 Opening a keyed mutation validates and stages the command synchronously. A
