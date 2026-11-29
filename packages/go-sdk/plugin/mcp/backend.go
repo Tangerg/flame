@@ -97,7 +97,7 @@ type Backend struct {
 	closeDone    chan struct{}
 	closeErr     error
 	setup        func(context.Context, Setup) (io.Closer, error)
-	activations  map[*sdk.ServerSession]*setupActivation
+	activations  map[*sdk.ServerSession]*sessionActivation
 	setupJoins   sync.WaitGroup
 }
 
@@ -105,7 +105,7 @@ func NewBackend(server *sdk.Server) (*Backend, error) {
 	if server == nil {
 		return nil, errors.New("plugin: MCP server is required")
 	}
-	b := &Backend{server: server, methods: map[string]boundMethod{}, capabilities: map[string]*plugincontract.Capability{}, activations: map[*sdk.ServerSession]*setupActivation{}, closeDone: make(chan struct{})}
+	b := &Backend{server: server, methods: map[string]boundMethod{}, capabilities: map[string]*plugincontract.Capability{}, activations: map[*sdk.ServerSession]*sessionActivation{}, closeDone: make(chan struct{})}
 	for _, register := range []func() error{
 		b.registerSetup,
 		func() error { return sdk.AddReceivingCustomMethod(server, InvokeMethod, b.invoke) },
@@ -116,7 +116,28 @@ func NewBackend(server *sdk.Server) (*Backend, error) {
 			return nil, err
 		}
 	}
+	server.AddReceivingMiddleware(b.admitBusiness)
 	return b, nil
+}
+
+func (b *Backend) admitBusiness(next sdk.MethodHandler) sdk.MethodHandler {
+	return func(ctx context.Context, method string, request sdk.Request) (sdk.Result, error) {
+		if _, tool := request.(*sdk.CallToolRequest); method == InvokeMethod || tool {
+			session, _ := request.GetSession().(*sdk.ServerSession)
+			b.mu.RLock()
+			published := b.phase == backendPublished
+			requiresSetup := b.setup != nil
+			activation := b.activations[session]
+			b.mu.RUnlock()
+			if !published {
+				return nil, errors.New("plugin: backend is not published")
+			}
+			if requiresSetup && (activation == nil || !activation.active()) {
+				return nil, errors.New("plugin: active backend session is required")
+			}
+		}
+		return next(ctx, method, request)
+	}
 }
 
 func (b *Backend) invoke(ctx context.Context, session *sdk.ServerSession, params *invokeParams) (*methodResult[jsontext.Value], error) {

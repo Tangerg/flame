@@ -112,6 +112,12 @@ validation preserves the original JSON and cannot call a business handler.
 `pluginmcp.ErrInvalidInput` identifies only a definite structural refusal; transport and
 backend failures retain their own errors.
 
+On a backend that registers setup, the MCP session admits business operations
+and Tool calls after activation succeeds. Contract description and structural
+input validation are available during discovery and setup. Failed setup or
+startup releases acquired resources, and session exit joins accepted calls
+before releasing the active resource.
+
 Runtime validates fresh unary and streaming inputs before saving a command route
 or recording dispatch. A definite structural refusal leaves the identity unused.
 Structurally accepted business refusals still own their original receipts.

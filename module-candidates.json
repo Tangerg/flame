@@ -460,6 +460,10 @@
     "v0.1.106-dev.20261129.t5285e5161518": {
       "tree": "5285e51615185fe093627e7c8fcfaffc6c4fc78f",
       "time": "2026-11-29T02:24:59Z"
+    },
+    "v0.1.107-dev.20261129.t6dcbe6259d44": {
+      "tree": "6dcbe6259d443d96e2d585d1c78e2fbb4d0d9ac8",
+      "time": "2026-11-29T10:53:46Z"
     }
   },
   "github.com/Tangerg/flame/plugins": {

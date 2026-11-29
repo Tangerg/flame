@@ -90,39 +90,59 @@ type ActivationResource interface {
 	Start() error
 }
 
-type setupActivation struct {
-	mu       sync.Mutex
+type activationPhase uint8
+
+const (
+	activationPreparing activationPhase = iota
+	activationPrepared
+	activationStarting
+	activationActive
+	activationClosed
+)
+
+type sessionActivation struct {
+	mu       sync.RWMutex
+	phase    activationPhase
 	lifetime context.Context
-	start    func() error
-	closed   bool
-	setupErr error
 	cancel   context.CancelFunc
-	ready    chan struct{}
 	done     chan struct{}
 	resource io.Closer
-	err      error
-	once     sync.Once
+	closeErr error
 }
 
-func (a *setupActivation) close() error {
+func (a *sessionActivation) active() bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.phase == activationActive && a.lifetime.Err() == nil
+}
+
+func (a *sessionActivation) close() error {
 	a.cancel()
-	<-a.ready
-	a.once.Do(func() {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		a.closed = true
-		defer close(a.done)
-		defer func() {
-			if recovered := recover(); recovered != nil {
-				a.err = errors.Join(a.err, fmt.Errorf("plugin: setup resource close panicked: %v\n%s", recovered, debug.Stack()))
-			}
-		}()
-		if a.resource != nil {
-			a.err = errors.Join(a.err, a.resource.Close())
+	a.mu.Lock()
+	if a.phase == activationClosed {
+		a.mu.Unlock()
+		<-a.done
+		return a.closeErr
+	}
+	a.phase = activationClosed
+	resource := a.resource
+	a.resource = nil
+	a.mu.Unlock()
+	a.closeErr = closeActivationResource(resource)
+	close(a.done)
+	return a.closeErr
+}
+
+func closeActivationResource(resource io.Closer) (err error) {
+	if resource == nil {
+		return nil
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("plugin: activation resource close panicked: %v\n%s", recovered, debug.Stack())
 		}
-	})
-	<-a.done
-	return a.err
+	}()
+	return resource.Close()
 }
 
 func (b *Backend) Close() error {
@@ -133,7 +153,7 @@ func (b *Backend) Close() error {
 		return b.closeErr
 	}
 	b.phase = backendClosed
-	sessions := make(map[*sdk.ServerSession]*setupActivation, len(b.activations))
+	sessions := make(map[*sdk.ServerSession]*sessionActivation, len(b.activations))
 	for session, activation := range b.activations {
 		sessions[session] = activation
 		activation.cancel()
@@ -181,37 +201,26 @@ func (b *Backend) setUp(ctx context.Context, session *sdk.ServerSession, params 
 	if err != nil {
 		return nil, err
 	}
-	stop := context.AfterFunc(ctx, activation.cancel)
-	err = activation.setUp(handler, params.Contributions)
-	stop()
-	if err == nil {
-		err = ctx.Err()
-	}
-	if err != nil {
+	if err := activation.prepare(ctx, handler, params.Contributions); err != nil {
 		return nil, errors.Join(err, activation.close())
 	}
 	return reply(true, nil, nil)
 }
 
-func (b *Backend) claimActivation(ctx context.Context, session *sdk.ServerSession, contributions []SetupContribution) (*setupActivation, func(context.Context, Setup) (io.Closer, error), error) {
+func (b *Backend) claimActivation(ctx context.Context, session *sdk.ServerSession, contributions []SetupContribution) (*sessionActivation, func(context.Context, Setup) (io.Closer, error), error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if err := b.admitSetupLocked(session, contributions); err != nil {
 		return nil, nil, err
 	}
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	activation := &setupActivation{lifetime: lifetime, cancel: cancel, ready: make(chan struct{}), done: make(chan struct{})}
-	activation.start = sync.OnceValue(func() error {
-		if resource, ok := activation.resource.(ActivationResource); ok {
-			return startActivation(resource)
-		}
-		return nil
-	})
+	activation := &sessionActivation{lifetime: lifetime, cancel: cancel, done: make(chan struct{})}
 	b.activations[session] = activation
 	b.setupJoins.Add(1)
 	go func() {
 		defer b.setupJoins.Done()
 		_ = session.Wait()
+		// MCP joins its accepted requests before reporting transport exit.
 		closeErr := activation.close()
 		b.mu.Lock()
 		b.closeErr = errors.Join(b.closeErr, closeErr)
@@ -239,17 +248,27 @@ func (b *Backend) admitSetupLocked(session *sdk.ServerSession, contributions []S
 	return nil
 }
 
-func (a *setupActivation) setUp(handler func(context.Context, Setup) (io.Closer, error), contributions []SetupContribution) error {
+func (a *sessionActivation) prepare(ctx context.Context, handler func(context.Context, Setup) (io.Closer, error), contributions []SetupContribution) error {
+	stop := context.AfterFunc(ctx, a.cancel)
+	var resource io.Closer
 	var err error
 	if handler != nil {
-		a.resource, err = invokeSetup(handler, a.lifetime, Setup{contributions: contributions})
+		resource, err = invokeSetup(handler, a.lifetime, Setup{contributions: contributions})
 	}
+	stop()
 	background := slices.ContainsFunc(contributions, func(value SetupContribution) bool { return value.Background != nil })
-	if _, ok := a.resource.(ActivationResource); err == nil && background && !ok {
+	if _, ok := resource.(ActivationResource); err == nil && background && !ok {
 		err = errors.New("plugin: background setup requires an activation resource")
 	}
-	a.setupErr = err
-	close(a.ready)
+	if err == nil {
+		err = errors.Join(ctx.Err(), a.lifetime.Err())
+	}
+	a.mu.Lock()
+	a.resource = resource
+	if err == nil {
+		a.phase = activationPrepared
+	}
+	a.mu.Unlock()
 	return err
 }
 
@@ -379,21 +398,41 @@ func (b *Backend) registerActivation() error {
 		if !available || activation == nil {
 			return nil, errors.New("plugin: setup is required before activation")
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-activation.ready:
-		}
-		activation.mu.Lock()
-		defer activation.mu.Unlock()
-		if activation.closed || activation.lifetime.Err() != nil || activation.setupErr != nil {
-			return nil, errors.New("plugin: setup lifetime is unavailable")
-		}
-		if err := activation.start(); err != nil {
+		if err := activation.activate(ctx); err != nil {
 			return nil, err
 		}
 		return reply(true, nil, nil)
 	})
+}
+
+func (a *sessionActivation) activate(ctx context.Context) error {
+	if err := errors.Join(ctx.Err(), a.lifetime.Err()); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	switch a.phase {
+	case activationActive:
+		a.mu.Unlock()
+		return nil
+	case activationPrepared:
+		a.phase = activationStarting
+	default:
+		a.mu.Unlock()
+		return errors.New("plugin: prepared backend session is required")
+	}
+	resource, _ := a.resource.(ActivationResource)
+	a.mu.Unlock()
+	var err error
+	if resource != nil {
+		err = startActivation(resource)
+	}
+	if err = errors.Join(err, ctx.Err(), a.lifetime.Err()); err != nil {
+		return errors.Join(err, a.close())
+	}
+	a.mu.Lock()
+	a.phase = activationActive
+	a.mu.Unlock()
+	return nil
 }
 
 func startActivation(resource ActivationResource) (err error) {

@@ -485,6 +485,12 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 			t.Error(err)
 		}
 	}()
+	if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pluginmcp.Activate(t.Context(), session); err != nil {
+		t.Fatal(err)
+	}
 	contract, err := plugincontract.ParseCapability([]byte(testsupport.SchedulesCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)

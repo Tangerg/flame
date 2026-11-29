@@ -134,6 +134,12 @@ func reviewProcess(t *testing.T, address, database, gitOrigin string, environmen
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
+	if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pluginmcp.Activate(t.Context(), session); err != nil {
+		t.Fatal(err)
+	}
 	return session, command
 }
 

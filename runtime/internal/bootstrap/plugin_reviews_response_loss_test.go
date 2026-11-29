@@ -230,6 +230,12 @@ func TestReviewCapabilityCommittedResponseLossRestoresOriginalExportWithoutResen
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = session.Close() })
+		if err := pluginmcp.SetUp(ctx, session, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := pluginmcp.Activate(ctx, session); err != nil {
+			t.Fatal(err)
+		}
 		return session
 	}
 	session := connect(evidence, "response")
@@ -501,6 +507,12 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 			t.Error(err)
 		}
 	})
+	if err := pluginmcp.SetUp(ctx, backend, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pluginmcp.Activate(ctx, backend); err != nil {
+		t.Fatal(err)
+	}
 	bound, err := pluginmcp.NewCapabilityBinding(backend, "reviews", contract)
 	if err != nil {
 		t.Fatal(err)

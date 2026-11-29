@@ -54,6 +54,12 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
+	if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pluginmcp.Activate(t.Context(), session); err != nil {
+		t.Fatal(err)
+	}
 	host := pluginmcp.NewCallbacks()
 	t.Cleanup(func() { _ = host.Close() })
 	if err := host.AdmitSession(session); err != nil {

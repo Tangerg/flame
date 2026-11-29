@@ -60,6 +60,12 @@ func connectGitHubWrites(t *testing.T, path string, transport http.RoundTripper,
 		})
 	}
 	t.Cleanup(release)
+	if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{}, sdk.ParamsBase{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pluginmcp.Activate(t.Context(), session); err != nil {
+		t.Fatal(err)
+	}
 	return c, session, release
 }
 
