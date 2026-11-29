@@ -1,17 +1,25 @@
 import { execFileSync } from "node:child_process";
 import {
   access,
-  cp,
+  copyFile,
+  lstat,
   mkdir,
   mkdtemp,
-  readFile,
+  readdir,
   rename,
   rm,
+  unlink,
   writeFile,
 } from "node:fs/promises";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, posix, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { readBuildPlan, resourcePath } from "./build.mjs";
+import {
+  readBuildPlan,
+  resolvePackageResource,
+  resourcePath,
+} from "./build.mjs";
+
+const capabilityFilename = "capability.generated.json";
 
 async function exists(path) {
   try {
@@ -120,58 +128,151 @@ async function compileDescriptor(source, temporary) {
   return feature;
 }
 
+async function stageContract(temporary, project, resources, tool, contract) {
+  const { resource, source, typescript, componentProjection } = contract;
+  const feature = typescript
+    ? await compileDescriptor(source, temporary)
+    : source;
+  const output = join(temporary, "package");
+  const component = componentProjection
+    ? join(temporary, "component")
+    : undefined;
+  execFileSync(
+    tool.command,
+    [
+      ...(tool.args ?? []),
+      "feature",
+      "--feature",
+      feature,
+      "--out",
+      output,
+      ...(component ? ["--ts", component] : []),
+    ],
+    {
+      cwd: tool.cwd ?? project,
+      stdio: "inherit",
+      env: tool.env ?? process.env,
+    },
+  );
+  const filename = basename(resource);
+  if (filename !== capabilityFilename) {
+    const target = join(output, filename);
+    if (await exists(target))
+      throw new Error(
+        "contract resource collides with another generated projection",
+      );
+    await rename(join(output, capabilityFilename), target);
+  }
+  return [
+    ...(await projectedFiles(output, resources, posix.dirname(resource))),
+    ...(component ? await projectedFiles(component, project, "component") : []),
+  ];
+}
+
+async function projectedFiles(staged, root, directory) {
+  const files = [];
+  for (const entry of await readdir(staged, { withFileTypes: true })) {
+    if (!entry.isFile())
+      throw new Error(`contract generator emitted a non-file: ${entry.name}`);
+    files.push({
+      staged: join(staged, entry.name),
+      target: await resolvePackageResource(
+        root,
+        posix.join(directory, entry.name),
+      ),
+    });
+  }
+  return files;
+}
+
+async function preparePublication(staging, outputs) {
+  const targets = new Set();
+  const directories = new Set();
+  for (const { target } of outputs) {
+    if (targets.has(target))
+      throw new Error(`multiple contract projections claim ${target}`);
+    targets.add(target);
+    for (
+      let parent = dirname(target);
+      !directories.has(parent);
+      parent = dirname(parent)
+    ) {
+      directories.add(parent);
+      if (dirname(parent) === parent) break;
+    }
+  }
+  const backups = join(staging, "previous");
+  await mkdir(backups);
+  for (const [index, output] of outputs.entries()) {
+    if (directories.has(output.target))
+      throw new Error(
+        `contract projection also names a directory: ${output.target}`,
+      );
+    let existing;
+    try {
+      existing = await lstat(output.target);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      continue;
+    }
+    if (!existing.isFile())
+      throw new Error(
+        `contract projection requires a regular file: ${output.target}`,
+      );
+    output.previous = join(backups, String(index));
+    await copyFile(output.target, output.previous);
+  }
+  for (const { target } of outputs)
+    await mkdir(dirname(target), { recursive: true });
+}
+
 export async function generateContracts(project, tool) {
   const plan = await readBuildPlan(project);
   const contracts = await contractSources(project, plan);
-  for (const {
-    resource,
-    source,
-    typescript,
-    componentProjection,
-  } of contracts) {
-    const temporary = await mkdtemp(join(project, ".flame-contract-"));
-    try {
-      let feature = source;
-      if (typescript) feature = await compileDescriptor(source, temporary);
-      else JSON.parse(await readFile(source, "utf8"));
-      const output = join(temporary, "package");
-      const component = componentProjection
-        ? join(temporary, "component")
-        : undefined;
-      execFileSync(
-        tool.command,
-        [
-          ...(tool.args ?? []),
-          "feature",
-          "--feature",
-          feature,
-          "--out",
-          output,
-          ...(component ? ["--ts", component] : []),
-        ],
-        {
-          cwd: tool.cwd ?? project,
-          stdio: "inherit",
-          env: tool.env ?? process.env,
-        },
+  if (contracts.length === 0) return;
+  const staging = await mkdtemp(join(project, ".flame-contract-"));
+  let preserveStage = false;
+  try {
+    const outputs = [];
+    for (const contract of contracts) {
+      const temporary = await mkdtemp(join(staging, "feature-"));
+      outputs.push(
+        ...(await stageContract(
+          temporary,
+          project,
+          plan.resources,
+          tool,
+          contract,
+        )),
       );
-      if (basename(resource) !== "capability.generated.json") {
-        const target = join(output, basename(resource));
-        if (await exists(target))
-          throw new Error(
-            "contract resource collides with another generated projection",
-          );
-        await rename(join(output, "capability.generated.json"), target);
-      }
-      const destination = dirname(join(project, "package", resource));
-      await mkdir(destination, { recursive: true });
-      await cp(output, destination, { recursive: true });
-      if (component) {
-        await mkdir(join(project, "component"), { recursive: true });
-        await cp(component, join(project, "component"), { recursive: true });
-      }
-    } finally {
-      await rm(temporary, { recursive: true, force: true });
     }
+    await preparePublication(staging, outputs);
+    const written = [];
+    try {
+      for (const output of outputs) {
+        await rename(output.staged, output.target);
+        written.push(output);
+      }
+    } catch (error) {
+      const restoreErrors = [];
+      for (const { target, previous } of written.reverse()) {
+        try {
+          if (previous) await rename(previous, target);
+          else await unlink(target);
+        } catch (restoreError) {
+          restoreErrors.push(restoreError);
+        }
+      }
+      if (restoreErrors.length) {
+        preserveStage = true;
+        throw new AggregateError(
+          [error, ...restoreErrors],
+          `could not restore all contract projections, inspect ${staging}`,
+        );
+      }
+      throw error;
+    }
+  } finally {
+    if (!preserveStage) await rm(staging, { recursive: true, force: true });
   }
 }

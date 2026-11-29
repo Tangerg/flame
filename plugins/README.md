@@ -222,9 +222,10 @@ Managed feature authors define exactly one `contracts/<name>.json` or
 `contracts/<name>.ts` for each declared `<name>.generated.json` resource. A TypeScript
 source exports its descriptor as the default value; it may derive schemas from the
 same types used by its backend. Repository and exported-author generation share
-one implementation. The generator uses the public exact JSON codec, preserves
-wide numeric bounds, and publishes staged resources only after the development
-tool succeeds. Independent descriptors require separate projection directories;
+one implementation. The generator uses the public exact JSON codec and preserves
+wide numeric bounds. It stages every contract in the project and checks the
+output paths before publishing any resource or component projection.
+Independent descriptors require separate projection directories;
 a component's generated method file has one descriptor owner. Tool-only backends
 need no descriptor or contract generator. Native backends retain their Go-owned
 generation path.

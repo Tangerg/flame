@@ -78,7 +78,7 @@ export async function resolvePackageResource(resources, value) {
   const target = join(root, resourcePath(value));
   if (!containsPath(root, await physical(target)))
     throw new Error(`plugin resource resolves outside its package: ${value}`);
-  return target;
+  return join(await physical(dirname(target)), basename(target));
 }
 
 export async function readPackageManifest(resources) {

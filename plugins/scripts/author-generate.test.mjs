@@ -318,6 +318,41 @@ test("tool failure cannot publish partially generated resources", () =>
     },
   ));
 
+test("a failed contract leaves all project projections at their previous version", () =>
+  authorProject(
+    {
+      contributions: [
+        contribution("contracts/alpha/alpha.generated.json"),
+        { ...contribution("contracts/beta/beta.generated.json"), id: "beta" },
+      ],
+      components: [{ id: "example", contribution: "feature" }],
+    },
+    async (directory) => {
+      await compiler(directory);
+      await source(directory, "alpha.json", '{"updated":true}');
+      await source(directory, "beta.ts", "export default { unfinished:");
+      const published = join(directory, "package/contracts/alpha");
+      const component = join(directory, "component");
+      await mkdir(published, { recursive: true });
+      await mkdir(component);
+      const capability = join(published, "alpha.generated.json");
+      const methods = join(component, "methods.generated.ts");
+      await writeFile(capability, "previous capability");
+      await writeFile(methods, "previous component projection");
+      await assert.rejects(
+        generate(directory, await developmentTool(directory)),
+        /PARSE_ERROR/,
+      );
+      assert.equal(await readFile(capability, "utf8"), "previous capability");
+      assert.equal(
+        await readFile(methods, "utf8"),
+        "previous component projection",
+      );
+      assert.deepEqual(await readdir(published), ["alpha.generated.json"]);
+      await noTemporaryFiles(directory);
+    },
+  ));
+
 test("invalid TypeScript default exports are refused before generation", () =>
   authorProject({ contributions: [contribution()] }, async (directory) => {
     await compiler(directory);
@@ -331,6 +366,36 @@ test("invalid TypeScript default exports are refused before generation", () =>
     });
     await noTemporaryFiles(directory);
   }));
+
+test("a non-file destination prevents publishing every project projection", () =>
+  authorProject(
+    {
+      contributions: [
+        contribution("published/alpha/alpha.generated.json"),
+        { ...contribution("published/beta/beta.generated.json"), id: "beta" },
+      ],
+    },
+    async (directory) => {
+      await source(directory, "alpha.json", "{}");
+      await source(directory, "beta.json", "{}");
+      const original = join(directory, "package/published/alpha");
+      const occupied = join(directory, "package/published/beta/schema.json");
+      await mkdir(original, { recursive: true });
+      await mkdir(occupied, { recursive: true });
+      const capability = join(original, "alpha.generated.json");
+      await writeFile(capability, "previous capability");
+      await writeFile(join(occupied, "owner.txt"), "retained resource");
+
+      await assert.rejects(
+        generate(directory, await developmentTool(directory)),
+        /contract projection requires a regular file/,
+      );
+      assert.equal(await readFile(capability, "utf8"), "previous capability");
+      assert.deepEqual(await readdir(occupied), ["owner.txt"]);
+      assert.deepEqual(await readdir(original), ["alpha.generated.json"]);
+      await noTemporaryFiles(directory);
+    },
+  ));
 
 test("root generation follows declared names and leaves native contract owners to their generator", async () => {
   const directory = await mkdtemp(join(tmpdir(), "flame-workspace-generate-"));
