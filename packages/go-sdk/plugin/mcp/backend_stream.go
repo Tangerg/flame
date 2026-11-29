@@ -175,7 +175,7 @@ func (b *Binding) StreamWithMetadata(ctx context.Context, callbacks *Callbacks, 
 	_, metadataErr := json.Marshal(sdk.ParamsBase{Meta: sdk.Meta(frozen)})
 	return func(yield func(StreamValue[jsontext.Value, jsontext.Value], error) bool) {
 		fail := func(err error) {
-			yield(StreamValue[jsontext.Value, jsontext.Value]{}, errors.Join(ErrStreamUnconfirmed, err, ctx.Err(), context.Cause(ctx)))
+			yield(StreamValue[jsontext.Value, jsontext.Value]{}, errors.Join(ErrStreamUnconfirmed, err, frame.ContextError(ctx)))
 		}
 		if err := errors.Join(b.validateStream(callbacks, input), metadataErr); err != nil {
 			fail(err)

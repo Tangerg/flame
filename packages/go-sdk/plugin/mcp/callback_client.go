@@ -98,7 +98,7 @@ func CallHost[P, R any](ctx context.Context, ref CallbackRef, method *Method[P, 
 	response, err := callbackClient.Do(request)
 	if err != nil {
 		if failure, ok := errors.AsType[*url.Error](err); ok {
-			return zero, fmt.Errorf("plugin: callback transport: %w", errors.Join(failure.Err, ctx.Err(), context.Cause(ctx)))
+			return zero, fmt.Errorf("plugin: callback transport: %w", errors.Join(failure.Err, frame.ContextError(ctx)))
 		}
 		return zero, err
 	}

@@ -214,7 +214,7 @@ func StreamHost[P, C, R any](ctx context.Context, ref CallbackRef, method *Strea
 	admitted, admissionErr := framevalue.EncodeJSON(input)
 	return func(yield func(StreamValue[C, R], error) bool) {
 		fail := func(err error) {
-			yield(StreamValue[C, R]{}, errors.Join(ErrStreamUnconfirmed, err, ctx.Err(), context.Cause(ctx)))
+			yield(StreamValue[C, R]{}, errors.Join(ErrStreamUnconfirmed, err, frame.ContextError(ctx)))
 		}
 		if method == nil {
 			fail(errors.New("plugin: streaming method is required"))

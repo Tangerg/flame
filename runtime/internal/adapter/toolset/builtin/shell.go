@@ -15,6 +15,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/infra/process/exec"
+	"github.com/Tangerg/frame"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/content"
 )
@@ -188,11 +189,11 @@ func (c *commandTools) cancelForeground(ctx context.Context, id string, sh *exec
 		if _, err := c.shells.Kill(executionctx.SessionID(ctx).String(), id); err != nil && !errors.Is(err, exec.ErrShellNotFound) {
 			output, readErr := c.shells.Read(executionctx.SessionID(ctx).String(), id)
 			result, resultErr := shellOutputJSON(output, id)
-			return shellResult(result, errors.Join(ctx.Err(), context.Cause(ctx),
+			return shellResult(result, errors.Join(frame.ContextError(ctx),
 				fmt.Errorf("%s: stop canceled foreground command %q: %w", builtincontract.Shell, id, err), readErr, resultErr))
 		}
 		<-sh.Done()
-		return c.completed(executionctx.SessionID(ctx), id, errors.Join(ctx.Err(), context.Cause(ctx)))
+		return c.completed(executionctx.SessionID(ctx), id, frame.ContextError(ctx))
 	}
 }
 
@@ -311,7 +312,7 @@ func waitForShell(ctx context.Context, sh *exec.Shell, timeout exec.Timeout) err
 		select {
 		case <-sh.Done():
 		case <-ctx.Done():
-			return errors.Join(ctx.Err(), context.Cause(ctx))
+			return frame.ContextError(ctx)
 		}
 		return nil
 	}
@@ -321,7 +322,7 @@ func waitForShell(ctx context.Context, sh *exec.Shell, timeout exec.Timeout) err
 	case <-sh.Done():
 	case <-timer.C:
 	case <-ctx.Done():
-		return errors.Join(ctx.Err(), context.Cause(ctx))
+		return frame.ContextError(ctx)
 	}
 	return nil
 }

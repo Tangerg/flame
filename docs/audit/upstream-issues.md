@@ -51,6 +51,12 @@ Runtime shutdown, the Frame owner and a Unit remained in `WaitReleased` for
 30 seconds. Several backend starts had reported `runner: control request failed`,
 and the original runner process was still alive when the diagnostic ended.
 
+A controlled run with an unwritable runner journal returned an unknown
+outcome for both launch and close. After write access returned, the same
+runner returned and acknowledged the original attempt's `not_created`
+receipt. This late proof belongs to the live attempt and remains available
+without opening a new authority epoch.
+
 The process driver can return an unconfirmed resource after its close
 deadline. `Driver.Reconcile` can settle a specific live attempt after local
 cleanup. The Host close path has no continuation that advances these original

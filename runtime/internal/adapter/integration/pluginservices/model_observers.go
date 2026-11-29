@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
+	"github.com/Tangerg/frame"
 	framehost "github.com/Tangerg/frame/host"
 
 	framevalue "github.com/Tangerg/frame/value"
@@ -166,8 +167,8 @@ func (o *observedModel) Call(ctx context.Context, request *chat.Request) (_ *cha
 		}
 		calling, release := modelContinuationContext(ctx, requestCtx)
 		defer release()
-		if err := calling.Err(); err != nil {
-			failure := notExecuted(errors.Join(err, context.Cause(calling)))
+		if err := frame.ContextError(calling); err != nil {
+			failure := notExecuted(err)
 			admission.finish(nil, failure)
 			return nil, failure
 		}
@@ -251,8 +252,8 @@ func (o *streamedObservedModel) continuationCallback(calling context.Context, fr
 			}
 			continuation, release := modelContinuationContext(calling, requestCtx)
 			defer release()
-			if err := continuation.Err(); err != nil {
-				failure := notExecuted(errors.Join(err, context.Cause(continuation)))
+			if err := frame.ContextError(continuation); err != nil {
+				failure := notExecuted(err)
 				admission.finish(nil, failure)
 				yield(nil, failure)
 				return

@@ -11,11 +11,12 @@ import (
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 
+	"github.com/Tangerg/frame"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
 func parseSkills(ctx context.Context, root *os.Root, release *plugin.Builder) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	dir, err := fs.ReadDir(root.FS(), skillsDirectory)
@@ -24,7 +25,7 @@ func parseSkills(ctx context.Context, root *os.Root, release *plugin.Builder) er
 	}
 	if err != nil {
 		report(release, plugin.Component{Kind: plugin.ComponentSkills}, plugin.DiagnosticUnavailableComponent)
-		if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+		if cause := frame.ContextError(ctx); cause != nil {
 			return errors.Join(err, cause)
 		}
 		return nil
@@ -38,7 +39,7 @@ func parseSkills(ctx context.Context, root *os.Root, release *plugin.Builder) er
 			continue
 		}
 		if err != nil {
-			if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+			if cause := frame.ContextError(ctx); cause != nil {
 				return errors.Join(err, cause)
 			}
 			report(release, plugin.Component{Kind: plugin.ComponentSkill, Name: entry.Name()}, plugin.DiagnosticUnavailableComponent)
@@ -46,7 +47,7 @@ func parseSkills(ctx context.Context, root *os.Root, release *plugin.Builder) er
 		}
 		skill, err := skilldocument.Load(ctx, entry.Name(), content)
 		if err != nil {
-			if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+			if cause := frame.ContextError(ctx); cause != nil {
 				return errors.Join(err, cause)
 			}
 			report(release, plugin.Component{Kind: plugin.ComponentSkill, Name: entry.Name()}, plugin.DiagnosticInvalidDeclaration)

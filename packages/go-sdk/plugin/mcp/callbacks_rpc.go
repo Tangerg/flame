@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 
+	"github.com/Tangerg/frame"
 	framecall "github.com/Tangerg/frame/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
@@ -41,7 +42,7 @@ func (c *Callbacks) PublishRPC(handler http.Handler, callbacks ...Callback) erro
 func (c *Callbacks) WaitRPC(ctx context.Context) error {
 	select {
 	case <-ctx.Done():
-		return errors.Join(ctx.Err(), context.Cause(ctx))
+		return frame.ContextError(ctx)
 	case <-c.rpcReady:
 	}
 	c.mu.Lock()

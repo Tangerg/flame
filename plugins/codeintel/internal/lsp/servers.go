@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/frame"
 	"github.com/samber/lo"
 )
 
@@ -112,7 +113,7 @@ func (s *Servers) clientFor(ctx context.Context, root string, spec ServerSpec) (
 			return awaitClientStart(ctx, slot)
 		}
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		s.mu.Unlock()
 		return nil, err
 	}
@@ -163,7 +164,7 @@ func (s *Servers) launchClient(
 		}
 	}
 	var c *client
-	err := errors.Join(ctx.Err(), context.Cause(ctx))
+	err := frame.ContextError(ctx)
 	if err == nil {
 		c, err = runClientLaunch(ctx, launch, spec, root)
 	}
@@ -204,7 +205,7 @@ func awaitClientStart(ctx context.Context, pending *clientSlot) (*client, error)
 		select {
 		case <-pending.done:
 		case <-ctx.Done():
-			return nil, errors.Join(ctx.Err(), context.Cause(ctx))
+			return nil, frame.ContextError(ctx)
 		}
 	}
 	if pending.err != nil {
@@ -291,7 +292,7 @@ func (s *Servers) WorkspaceSymbols(ctx context.Context, root, query string) ([]S
 	var out []Symbol
 	var errs []error
 	for _, spec := range specs {
-		if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+		if err := frame.ContextError(ctx); err != nil {
 			return nil, errors.Join(append(errs, err)...)
 		}
 		c, err := s.clientFor(ctx, root, spec)
@@ -306,7 +307,7 @@ func (s *Servers) WorkspaceSymbols(ctx context.Context, root, query string) ([]S
 		}
 		out = append(out, syms...)
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, errors.Join(append(errs, err)...)
 	}
 	return out, errors.Join(errs...)

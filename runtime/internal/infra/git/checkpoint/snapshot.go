@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	workspacegit "github.com/Tangerg/flame/runtime/internal/infra/git"
+	"github.com/Tangerg/frame"
 )
 
 const maxCheckpointFileSize = 2 << 20
@@ -148,7 +149,7 @@ func checkpointCandidates(ctx context.Context, cwd string, output []byte) ([]str
 	seen := make(map[string]struct{}, min(maxCheckpointPaths, len(output)/2))
 	var admittedBytes int64
 	for p := range strings.SplitSeq(string(output), gitPathRecordSeparator) {
-		if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+		if err := frame.ContextError(ctx); err != nil {
 			return nil, err
 		}
 		if p == "" {

@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/frame"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
@@ -169,7 +170,7 @@ func (c *modelCapture) enter(ctx context.Context) (context.Context, func(), stri
 	c.mu.Lock()
 	if c.closed || c.lifetime.Err() != nil {
 		c.mu.Unlock()
-		return nil, nil, "", errors.Join(pluginmcp.ErrStaleCall, c.lifetime.Err(), context.Cause(c.lifetime))
+		return nil, nil, "", errors.Join(pluginmcp.ErrStaleCall, frame.ContextError(c.lifetime))
 	}
 	c.active.Add(1)
 	c.mu.Unlock()

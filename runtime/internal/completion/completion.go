@@ -3,6 +3,8 @@ package completion
 import (
 	"context"
 	"errors"
+
+	"github.com/Tangerg/frame"
 )
 
 func Wait(ctx context.Context, done <-chan struct{}) error {
@@ -25,7 +27,7 @@ func Wait(ctx context.Context, done <-chan struct{}) error {
 		case <-done:
 			return nil
 		default:
-			return errors.Join(ctx.Err(), context.Cause(ctx))
+			return frame.ContextError(ctx)
 		}
 	}
 }

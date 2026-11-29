@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/frame"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
@@ -92,7 +93,7 @@ func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *filesyste
 }
 
 func beforeCallFailure(ctx context.Context, cause error) error {
-	if canceled := errors.Join(ctx.Err(), context.Cause(ctx)); canceled != nil {
+	if canceled := frame.ContextError(ctx); canceled != nil {
 		return errors.Join(cause, canceled)
 	}
 	return pluginsdk.DefiniteToolFailure(cause)
@@ -153,7 +154,7 @@ type fingerprintObservation struct {
 }
 
 func observeFingerprintExistingFile(ctx context.Context, root *filesystemRoot, path string) (_ fingerprintObservation, exists bool, err error) {
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return fingerprintObservation{}, false, cause
 	}
 	preflight, err := root.Stat(path)

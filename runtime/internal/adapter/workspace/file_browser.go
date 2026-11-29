@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 
+	"github.com/Tangerg/frame"
 	"github.com/Tangerg/scope/tools/textread"
 )
 
@@ -54,7 +55,7 @@ func scanFailure(path string, err error) error {
 }
 
 func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.FileReadPlan) (_ workspaceapp.FileReadResult, err error) {
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return workspaceapp.FileReadResult{}, cause
 	}
 	path := input.Path
@@ -97,7 +98,7 @@ func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.Fil
 	}
 	source := &fileScanInput{reader: file}
 	result, err := scanFileWindow(ctx, source, input, start, lines)
-	err = errors.Join(err, source.readErr, errors.Join(ctx.Err(), context.Cause(ctx)))
+	err = errors.Join(err, source.readErr, frame.ContextError(ctx))
 	if err != nil {
 		return workspaceapp.FileReadResult{}, scanFailure(input.Path, err)
 	}

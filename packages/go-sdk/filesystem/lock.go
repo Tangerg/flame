@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"sync"
+
+	"github.com/Tangerg/frame"
 )
 
 var ErrLockUnsupported = errors.New("advisory lock: unsupported platform")
@@ -48,7 +50,7 @@ func AcquireDirectoryLease(ctx context.Context, directory string) (*DirectoryLea
 	if ctx == nil {
 		return nil, errors.New("advisory lock: context is required")
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	physical, err := resolveDirectory(directory)

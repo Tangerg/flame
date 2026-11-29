@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sync/atomic"
 
+	"github.com/Tangerg/frame"
 	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/frame/sqlite"
 )
@@ -72,7 +73,7 @@ func (d *database) withScope(ctx context.Context, scope *databaseScope, work fun
 }
 
 func (d *database) read(ctx context.Context, read func(context.Context) error) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	if original, found := d.scope(ctx); found {
@@ -85,7 +86,7 @@ func (d *database) read(ctx context.Context, read func(context.Context) error) e
 }
 
 func (d *database) write(ctx context.Context, write func(context.Context) error) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	if original, found := d.scope(ctx); found {

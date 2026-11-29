@@ -18,6 +18,7 @@ import (
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
+	"github.com/Tangerg/frame"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -97,12 +98,12 @@ func (r *SkillSource) openRepository(ctx context.Context, name string) (*skillsp
 	if err := skillspec.ValidateName(name); err != nil {
 		return nil, nil, err
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, nil, err
 	}
 	root, err := r.openRoot()
 	if err != nil {
-		if cancelErr := errors.Join(ctx.Err(), context.Cause(ctx)); cancelErr != nil {
+		if cancelErr := frame.ContextError(ctx); cancelErr != nil {
 			return nil, nil, errors.Join(err, cancelErr)
 		}
 		if errors.Is(err, fs.ErrNotExist) {
@@ -181,7 +182,7 @@ func (r *SkillSource) Lookup(ctx context.Context, name string) (skillspec.Summar
 		return skillspec.Summary{}, err
 	}
 	summary, lookupErr := repository.Lookup(ctx, name)
-	if err := errors.Join(lookupErr, root.Close(), errors.Join(ctx.Err(), context.Cause(ctx))); err != nil {
+	if err := errors.Join(lookupErr, root.Close(), frame.ContextError(ctx)); err != nil {
 		return skillspec.Summary{}, err
 	}
 	return summary, nil
@@ -303,7 +304,7 @@ func (r *SkillSource) OpenResource(ctx context.Context, name, resource string) (
 		return nil, err
 	}
 	file, openErr := repository.OpenResource(ctx, name, resource)
-	if err := errors.Join(openErr, root.Close(), errors.Join(ctx.Err(), context.Cause(ctx))); err != nil {
+	if err := errors.Join(openErr, root.Close(), frame.ContextError(ctx)); err != nil {
 		if file != nil {
 			err = errors.Join(err, file.Close())
 		}
@@ -385,7 +386,7 @@ const (
 )
 
 func skillSourceContextError(ctx context.Context, operation skillSourceOperation) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return fmt.Errorf("runtime skill source: %s: %w", operation, err)
 	}
 	return nil

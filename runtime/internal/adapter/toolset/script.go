@@ -14,6 +14,7 @@ import (
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/infra/script"
+	"github.com/Tangerg/frame"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -105,7 +106,7 @@ func runScript(ctx context.Context, input builtincontract.ScriptArguments) (tool
 	case builtincontract.ScriptCompleted:
 		return output, nil
 	case builtincontract.ScriptCanceled:
-		cause := errors.Join(ctx.Err(), context.Cause(ctx))
+		cause := frame.ContextError(ctx)
 		if cause == nil {
 			cause = errors.New("toolset: script canceled")
 		}

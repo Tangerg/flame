@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/codeintel"
+	"github.com/Tangerg/frame"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
@@ -21,7 +22,7 @@ type autoFormatSource struct {
 }
 
 func readAutoFormatFile(ctx context.Context, root *filesystemRoot, executor *fs.LocalExecutor, path string) (autoFormatSource, error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return autoFormatSource{}, err
 	}
 	before, err := root.Lstat(path)
@@ -36,16 +37,16 @@ func readAutoFormatFile(ctx context.Context, root *filesystemRoot, executor *fs.
 		MaxLineBytes: int(maxAutoFormatFileBytes), MaxOutputBytes: int(maxAutoFormatFileBytes),
 	})
 	if err != nil {
-		return autoFormatSource{}, errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx)))
+		return autoFormatSource{}, errors.Join(err, frame.ContextError(ctx))
 	}
 	if result.Truncated {
-		return autoFormatSource{}, errors.Join(errAutoFormatFileTooLarge, errors.Join(ctx.Err(), context.Cause(ctx)))
+		return autoFormatSource{}, errors.Join(errAutoFormatFileTooLarge, frame.ContextError(ctx))
 	}
 	after, err := root.Lstat(path)
 	if err != nil || !filesystem.SameVersion(before, after) {
-		return autoFormatSource{}, errors.Join(errors.New("file changed while reading for formatting"), err, errors.Join(ctx.Err(), context.Cause(ctx)))
+		return autoFormatSource{}, errors.Join(errors.New("file changed while reading for formatting"), err, frame.ContextError(ctx))
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return autoFormatSource{}, err
 	}
 	return autoFormatSource{content: result.Content, info: after}, nil
@@ -62,16 +63,16 @@ func validateAutoFormatSource(info os.FileInfo) error {
 }
 
 func applyFormattedFile(ctx context.Context, root *filesystemRoot, executor *fs.LocalExecutor, path string, data []byte, source autoFormatSource) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	current, err := root.Lstat(path)
 	if err != nil || !filesystem.SameVersion(source.info, current) {
-		return errors.Join(errors.New("file changed while formatting"), err, errors.Join(ctx.Err(), context.Cause(ctx)))
+		return errors.Join(errors.New("file changed while formatting"), err, frame.ContextError(ctx))
 	}
 	_, err = executor.Edit(ctx, fs.EditRequest{Path: path, OldString: source.content, NewString: string(data)})
 	if err != nil {
-		return errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx)))
+		return errors.Join(err, frame.ContextError(ctx))
 	}
 	return nil
 }

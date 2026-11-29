@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
+	"github.com/Tangerg/frame"
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"
@@ -107,7 +108,7 @@ func (c *Openings) AdmitSelection(ctx context.Context, selection flamemodel.Sele
 
 func (c *Openings) WaitSessionStartable(ctx context.Context, sessionID identity.SessionID) error {
 	for {
-		if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+		if err := frame.ContextError(ctx); err != nil {
 			return err
 		}
 		// A Session edit can change which tree blocks the Run. Its release
@@ -123,7 +124,7 @@ func (c *Openings) WaitSessionStartable(ctx context.Context, sessionID identity.
 		}
 		if ready {
 			active, err := c.rootRuns.ActiveRoot(ctx, sess.ID())
-			if err := errors.Join(err, ctx.Err(), context.Cause(ctx)); err != nil {
+			if err := errors.Join(err, frame.ContextError(ctx)); err != nil {
 				return err
 			}
 			if active == nil {

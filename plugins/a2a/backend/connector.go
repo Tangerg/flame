@@ -14,6 +14,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 
+	"github.com/Tangerg/frame"
 	framecall "github.com/Tangerg/frame/call"
 	"github.com/Tangerg/frame/sqlite"
 	framevalue "github.com/Tangerg/frame/value"
@@ -85,7 +86,7 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 	client, endpoint, err := selected.discover(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
-			return wire.Result{}, errors.Join(err, ctx.Err(), context.Cause(ctx))
+			return wire.Result{}, errors.Join(err, frame.ContextError(ctx))
 		}
 		return pluginstorage.Command(ctx, c.db, method, id, input, nil, func(context.Context, wire.SendRequest) (pluginstorage.CommandPlan[wire.Result], error) {
 			return pluginstorage.CommandPlan[wire.Result]{}, &framecall.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"}

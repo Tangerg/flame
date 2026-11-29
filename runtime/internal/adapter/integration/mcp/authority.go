@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
+	"github.com/Tangerg/frame"
 	framecall "github.com/Tangerg/frame/call"
 	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -80,11 +81,11 @@ func (t authorizedTool) Call(ctx context.Context, invocation toolcontract.Invoca
 }
 
 func (t authorizedTool) admit(ctx context.Context) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	current, found, err := t.registry.Dispatchable(ctx, t.source.config.ID())
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return errors.Join(err, cause)
 	}
 	if err != nil {

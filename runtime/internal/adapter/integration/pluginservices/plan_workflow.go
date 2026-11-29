@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -36,7 +37,7 @@ func (c *CommandCalls) AuthorPlan(ctx context.Context, source extension.Contribu
 		return planworkflow.AuthoredDocument{}, err
 	}
 	decision, err := query[planworkflow.Proposal, planworkflow.Decision](borrow.Context(), location, borrow.Session(), method.Name(), proposal, sdk.ParamsBase{})
-	if err = errors.Join(err, errors.Join(borrow.Context().Err(), context.Cause(borrow.Context()))); err != nil {
+	if err = errors.Join(err, frame.ContextError(borrow.Context())); err != nil {
 		return planworkflow.AuthoredDocument{}, err
 	}
 	document, err := decision.Open()
@@ -58,5 +59,5 @@ func (c *CommandCalls) ReviewPlan(ctx context.Context, source extension.Contribu
 		return "", err
 	}
 	text, err := query[planworkflow.Document, string](borrow.Context(), location, borrow.Session(), method.Name(), document, sdk.ParamsBase{})
-	return text, errors.Join(err, errors.Join(borrow.Context().Err(), context.Cause(borrow.Context())))
+	return text, errors.Join(err, frame.ContextError(borrow.Context()))
 }

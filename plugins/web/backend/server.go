@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	rpc "github.com/Tangerg/flame/plugins/web/internal/contract"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
+	"github.com/Tangerg/frame"
 	framecall "github.com/Tangerg/frame/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 
@@ -25,7 +26,7 @@ func readTool[P, R any](name, description string, read func(context.Context, P) 
 			return result, nil
 		}
 		if ctx.Err() != nil {
-			return result, errors.Join(err, ctx.Err(), context.Cause(ctx))
+			return result, errors.Join(err, frame.ContextError(ctx))
 		}
 		kind, message := tool.FailureKindFailed, "web: read failed"
 		if refusal, known := errors.AsType[*framecall.Refusal](err); known {

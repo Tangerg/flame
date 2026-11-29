@@ -10,6 +10,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -119,7 +120,7 @@ type connections struct {
 }
 
 func (c *connections) cancellationErr(ctx context.Context) error {
-	return errors.Join(errors.Join(ctx.Err(), context.Cause(ctx)), errors.Join(c.lifetime.Err(), context.Cause(c.lifetime)))
+	return errors.Join(frame.ContextError(ctx), frame.ContextError(c.lifetime))
 }
 
 func (c *connections) setToolSink(sink func([]Executable, []mcpserver.ID, []mcpserver.ID)) {
@@ -255,9 +256,9 @@ func (c *connections) waitSession(ctx context.Context, current mcpserver.Server)
 		}
 		select {
 		case <-ctx.Done():
-			return nil, errors.Join(ctx.Err(), context.Cause(ctx))
+			return nil, frame.ContextError(ctx)
 		case <-c.lifetime.Done():
-			return nil, errors.Join(c.lifetime.Err(), context.Cause(c.lifetime))
+			return nil, frame.ContextError(c.lifetime)
 		case <-attempt.done:
 			if attempt.err != nil {
 				return nil, errors.Join(ErrUnavailable, attempt.err)

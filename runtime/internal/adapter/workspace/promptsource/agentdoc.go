@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/frame"
 )
 
 const agentDocName = "AGENTS.md"
@@ -142,7 +143,7 @@ func (a *agentDocScan) try(ctx context.Context, root *os.Root, path string, scop
 }
 
 func resolveAgentDocCandidate(ctx context.Context, path string) (string, bool, error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return "", false, err
 	}
 	if path == "" {

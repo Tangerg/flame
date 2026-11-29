@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/packages/go-sdk/pagination"
+	"github.com/Tangerg/frame"
 	"github.com/samber/lo"
 )
 
@@ -295,7 +296,7 @@ func (f *Files) Read(ctx context.Context, cwd string, input FileReadInput) (File
 }
 
 func (f *Files) Grep(ctx context.Context, cwd string, input GrepInput) (GrepResult, error) {
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return GrepResult{}, cause
 	}
 	if input.Query == "" {

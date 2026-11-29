@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 
+	"github.com/Tangerg/frame"
 	framecall "github.com/Tangerg/frame/call"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -220,7 +221,7 @@ func (m *streamedEndpoint) relay(calling context.Context, request *chat.Request,
 
 func (m *streamedEndpoint) abandon(ctx context.Context, invocation modelref.EndpointInvocation, accumulated *chat.ResponseAccumulator) {
 	response, _ := accumulated.Response()
-	cause := errors.Join(ctx.Err(), context.Cause(ctx), errors.New("model: endpoint stream consumption stopped"))
+	cause := errors.Join(frame.ContextError(ctx), errors.New("model: endpoint stream consumption stopped"))
 	if err := m.finish(ctx, invocation, response, cause); err != nil {
 		trace.SpanFromContext(ctx).RecordError(err)
 	}

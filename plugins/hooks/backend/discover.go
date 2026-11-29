@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/hook"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider"
 
+	"github.com/Tangerg/frame"
 	framevalue "github.com/Tangerg/frame/value"
 )
 
@@ -21,7 +22,7 @@ func discover(ctx context.Context, input hookprovider.Discovery) ([]hook.Hook, e
 	if err := input.Validate(); err != nil {
 		return nil, err
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	cascade := hookCascade{seen: make(map[string]struct{})}
@@ -37,7 +38,7 @@ func discover(ctx context.Context, input hookprovider.Discovery) ([]hook.Hook, e
 			}
 		}
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	return cascade.hooks, nil
@@ -49,7 +50,7 @@ type hookCascade struct {
 }
 
 func (c *hookCascade) add(ctx context.Context, path string, scope hook.Scope) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	abs := filepath.Clean(path)
@@ -107,18 +108,18 @@ func (h hookWire) rule() hook.Hook {
 }
 
 func readHooksFile(ctx context.Context, path string) (file hooksFile, loaded bool, err error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return hooksFile{}, false, err
 	}
 	handle, opened, err := filesystem.OpenFile(path, hook.MaxConfigurationFileBytes)
 	if errors.Is(err, os.ErrNotExist) {
-		return hooksFile{}, false, errors.Join(ctx.Err(), context.Cause(ctx))
+		return hooksFile{}, false, frame.ContextError(ctx)
 	}
 	if errors.Is(err, filesystem.ErrFileTooLarge) {
-		return hooksFile{}, false, fmt.Errorf("%w: %w", hook.ErrConfigurationTooLarge, errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx))))
+		return hooksFile{}, false, fmt.Errorf("%w: %w", hook.ErrConfigurationTooLarge, errors.Join(err, frame.ContextError(ctx)))
 	}
 	if err != nil {
-		return hooksFile{}, false, errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx)))
+		return hooksFile{}, false, errors.Join(err, frame.ContextError(ctx))
 	}
 	defer func() {
 		err = errors.Join(err, handle.Close())
@@ -137,7 +138,7 @@ func readHooksFile(ctx context.Context, path string) (file hooksFile, loaded boo
 	))
 	capacityErr := hook.ValidateConfigurationFileSize(int64(len(data)))
 	verifyErr := filesystem.VerifyPathVersion(handle, opened, path)
-	if err := errors.Join(readErr, capacityErr, verifyErr, errors.Join(ctx.Err(), context.Cause(ctx))); err != nil {
+	if err := errors.Join(readErr, capacityErr, verifyErr, frame.ContextError(ctx)); err != nil {
 		return hooksFile{}, false, fmt.Errorf("inspect configuration after reading: %w", err)
 	}
 	if len(data) == 0 {

@@ -16,6 +16,7 @@ import (
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 
+	"github.com/Tangerg/frame"
 	"github.com/Tangerg/scope/core/jsonschema"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
@@ -144,7 +145,7 @@ func mustRuntimeSearchFunc[Input, Output any](
 }
 
 func runtimeGlob(ctx context.Context, root string, request runtimeGlobRequest) (runtimePathSearchResponse, error) {
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return runtimePathSearchResponse{}, cause
 	}
 	if err := validateRuntimeSearchText(request.Pattern, maxRuntimeGlobPatternBytes, "glob pattern"); err != nil {
@@ -191,7 +192,7 @@ func runtimeGlob(ctx context.Context, root string, request runtimeGlobRequest) (
 }
 
 func runtimeGrep(ctx context.Context, root string, request runtimeGrepRequest) (runtimeSearchResponse, error) {
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return runtimeSearchResponse{}, cause
 	}
 	if err := validateRuntimeSearchText(request.Pattern, maxRuntimeSearchPatternBytes, "grep pattern"); err != nil {

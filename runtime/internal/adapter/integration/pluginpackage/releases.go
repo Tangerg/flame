@@ -211,7 +211,7 @@ func (r *Releases) readResource(ctx context.Context, installation plugin.Install
 
 func (r *Releases) ReadResource(ctx context.Context, installation plugin.Installation, name string) ([]byte, error) {
 	body, err := r.readResource(ctx, installation, name, maxPackageBytes)
-	if err != nil && !errors.Is(err, plugin.ErrInvalid) && errors.Join(ctx.Err(), context.Cause(ctx)) == nil {
+	if err != nil && !errors.Is(err, plugin.ErrInvalid) && frame.ContextError(ctx) == nil {
 		return nil, errors.Join(plugin.ErrUnavailable, err)
 	}
 	return body, err
@@ -225,7 +225,7 @@ func packageInputError(err error) error {
 }
 
 func read(ctx context.Context, root *os.Root, name string, limit int64) (body []byte, err error) {
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return nil, cause
 	}
 	file, _, err := filesystem.OpenFileAt(root, name, limit)
@@ -252,7 +252,7 @@ func read(ctx context.Context, root *os.Root, name string, limit int64) (body []
 	if int64(len(body)) > limit {
 		return nil, errResourceLimit
 	}
-	return body, errors.Join(ctx.Err(), context.Cause(ctx))
+	return body, frame.ContextError(ctx)
 }
 
 func localArchiveDigest(ctx context.Context, path string, expected os.FileInfo) (_ framevalue.Digest, err error) {

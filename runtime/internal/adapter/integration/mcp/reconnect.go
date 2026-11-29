@@ -7,6 +7,7 @@ import (
 	"runtime/debug"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -223,7 +224,7 @@ func admitSession(ctx context.Context, session *sdk.ClientSession, admit func(co
 			err = fmt.Errorf("mcp: connection admission panicked: %v\n%s", recovered, debug.Stack())
 		}
 	}()
-	return errors.Join(admit(ctx, session), errors.Join(ctx.Err(), context.Cause(ctx)))
+	return errors.Join(admit(ctx, session), frame.ContextError(ctx))
 }
 
 var errConnectionSuperseded = errors.New("mcp: connection operation superseded")

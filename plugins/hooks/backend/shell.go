@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider"
 	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
 
+	"github.com/Tangerg/frame"
 	framevalue "github.com/Tangerg/frame/value"
 )
 
@@ -27,7 +28,7 @@ const (
 type Shell struct{}
 
 func (Shell) RunHookCommand(ctx context.Context, req commandRequest) commandResult {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return commandResult{
 			Err: err, ExitCode: -1, TimedOut: ctx.Err() == context.DeadlineExceeded,
 		}
@@ -69,7 +70,7 @@ func (Shell) RunHookCommand(ctx context.Context, req commandRequest) commandResu
 	cmd.Cancel = func() error { return procgroup.Stop(cmd) }
 
 	runErr := cmd.Run()
-	cancellationErr := errors.Join(cctx.Err(), context.Cause(cctx))
+	cancellationErr := frame.ContextError(cctx)
 	timedOut := cctx.Err() == context.DeadlineExceeded
 	cleanupErr := procgroup.Stop(cmd)
 	if errors.Is(cleanupErr, os.ErrProcessDone) {

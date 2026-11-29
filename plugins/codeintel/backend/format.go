@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/capture"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/codeintel"
 	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
+	"github.com/Tangerg/frame"
 )
 
 var errFormattedTooLarge = errors.New("code intelligence: formatted output exceeds document capacity")
@@ -48,7 +49,7 @@ func (f formatter) formatDocument(ctx context.Context, source codeintel.Document
 	if err := source.Validate(); err != nil {
 		return codeintel.Transformation{}, err
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return codeintel.Transformation{}, err
 	}
 	result := codeintel.Transformation{Version: source.Version}
@@ -94,7 +95,7 @@ func (f formatter) formatDocument(ctx context.Context, source codeintel.Document
 	default:
 		return result, nil
 	}
-	if err := errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx))); err != nil {
+	if err := errors.Join(err, frame.ContextError(ctx)); err != nil {
 		return result, err
 	}
 	result.Content = new(string(formatted))
@@ -102,7 +103,7 @@ func (f formatter) formatDocument(ctx context.Context, source codeintel.Document
 }
 
 func runFormatter(ctx context.Context, input []byte, directory, name string, args ...string) ([]byte, error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
@@ -120,7 +121,7 @@ func runFormatter(ctx context.Context, input []byte, directory, name string, arg
 	if errors.Is(cleanupErr, os.ErrProcessDone) {
 		cleanupErr = nil
 	}
-	failure := errors.Join(runErr, cleanupErr, errors.Join(ctx.Err(), context.Cause(ctx)))
+	failure := errors.Join(runErr, cleanupErr, frame.ContextError(ctx))
 	target := name
 	if len(args) > 0 {
 		target = args[len(args)-1]

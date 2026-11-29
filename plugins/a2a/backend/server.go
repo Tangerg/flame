@@ -82,7 +82,7 @@ func (c *connector) statusTool(ctx context.Context, input wire.TaskRequest) (wir
 		return result, nil
 	}
 	if ctx.Err() != nil {
-		return result, errors.Join(err, ctx.Err(), context.Cause(ctx))
+		return result, errors.Join(err, frame.ContextError(ctx))
 	}
 	kind := tool.FailureKindFailed
 	if _, refused := errors.AsType[*framecall.Refusal](err); refused {

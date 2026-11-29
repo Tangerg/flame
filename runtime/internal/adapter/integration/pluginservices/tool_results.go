@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
+	"github.com/Tangerg/frame"
 	framevalue "github.com/Tangerg/frame/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
@@ -78,7 +79,7 @@ func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, rele
 }
 
 func (s *ToolResults) AwaitOriginalToolSource(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation) (bool, error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return false, err
 	}
 	borrowed, err := s.originalToolSession(ctx, ref, release, authority, activation)

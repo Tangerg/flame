@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/capture"
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/frame"
 )
 
 const maxDocumentBytes int64 = 8 << 20
@@ -54,7 +55,7 @@ func (c *client) ensureContent(ctx context.Context, abs string, text []byte) (in
 	if err := admitDocumentText(text); err != nil {
 		return 0, err
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return 0, err
 	}
 	uri := pathToURI(abs)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
+	"github.com/Tangerg/frame"
 	framevalue "github.com/Tangerg/frame/value"
 )
 
@@ -27,7 +28,7 @@ func decodeLocale(body []byte) (map[string]string, error) {
 func (r *Releases) ReadLocale(ctx context.Context, installation plugin.Installation, locale plugin.Locale) (map[string]string, error) {
 	body, err := r.readResource(ctx, installation, locale.Entry, maxManifestBytes)
 	if err != nil {
-		if errors.Join(ctx.Err(), context.Cause(ctx)) != nil {
+		if frame.ContextError(ctx) != nil {
 			return nil, err
 		}
 		return nil, errors.Join(plugin.ErrUnavailable, err)

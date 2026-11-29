@@ -2,14 +2,14 @@ package checkpoint
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/frame"
 )
 
 func (s *Store) checkStorageBoundary(ctx context.Context, cwd string) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	workspace, err := filesystem.ResolvePath("", cwd)

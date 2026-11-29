@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
+	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"golang.org/x/oauth2"
 )
@@ -177,13 +178,13 @@ func connectSession(
 	defer cancelHandshake()
 	stopHandshake := context.AfterFunc(handshakeCtx, cancelLifetime)
 	defer stopHandshake()
-	if err := errors.Join(errors.Join(handshakeCtx.Err(), context.Cause(handshakeCtx)), errors.Join(lifetime.Err(), context.Cause(lifetime))); err != nil {
+	if err := errors.Join(frame.ContextError(handshakeCtx), frame.ContextError(lifetime)); err != nil {
 		return nil, nil, err
 	}
 
 	session, err := connect(lifetimeCtx)
 	stopHandshake()
-	lifetimeErr := errors.Join(errors.Join(handshakeCtx.Err(), context.Cause(handshakeCtx)), errors.Join(lifetime.Err(), context.Cause(lifetime)))
+	lifetimeErr := errors.Join(frame.ContextError(handshakeCtx), frame.ContextError(lifetime))
 	if err != nil {
 		return nil, nil, errors.Join(err, lifetimeErr)
 	}

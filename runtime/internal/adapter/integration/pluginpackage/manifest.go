@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
+	"github.com/Tangerg/frame"
 	framevalue "github.com/Tangerg/frame/value"
 )
 
@@ -150,14 +151,14 @@ func parseMetadata(ctx context.Context, root *os.Root) (*plugin.Builder, error) 
 		if err := parseExtensions(raw, release, ctx, root, nativeServers); err != nil {
 			return nil, err
 		}
-		if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+		if err := frame.ContextError(ctx); err != nil {
 			return nil, err
 		}
 	}
 	if err = parseSkills(ctx, root, release); err != nil {
 		return nil, err
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	return release, nil

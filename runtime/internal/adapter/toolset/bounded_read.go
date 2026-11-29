@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
+	"github.com/Tangerg/frame"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 	"github.com/samber/lo"
@@ -45,7 +46,7 @@ func withDefiniteOutcome(inner toolcontract.Tool) toolcontract.Tool {
 		if err == nil {
 			return output, nil
 		}
-		if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+		if cause := frame.ContextError(ctx); cause != nil {
 			return output, errors.Join(err, cause)
 		}
 		return output, pluginsdk.DefiniteToolFailure(err)
@@ -53,14 +54,14 @@ func withDefiniteOutcome(inner toolcontract.Tool) toolcontract.Tool {
 }
 
 func (r runtimeReadExecutor) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOutput, error) {
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return fs.ReadOutput{}, cause
 	}
 	input.MaxInputBytes = maxRuntimeReadFileBytes
 	input.MaxLineBytes = maxRuntimeReadLineBytes
 	input.MaxOutputBytes = maxRuntimeReadOutputBytes
 	result, err := r.next.Read(ctx, input)
-	err = errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx)))
+	err = errors.Join(err, frame.ContextError(ctx))
 	if err != nil {
 		switch {
 		case errors.Is(err, fs.ErrFileTooLarge):

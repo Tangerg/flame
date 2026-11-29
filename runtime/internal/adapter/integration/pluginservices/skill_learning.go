@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 
+	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	skillspec "github.com/Tangerg/scope/skills"
 	"github.com/google/uuid"
@@ -162,8 +163,8 @@ func (s *SkillLearning) archive(ctx context.Context, binding plugins.Contributio
 	if reply.value.InactiveSince == nil {
 		return nil
 	}
-	if err := ctx.Err(); err != nil {
-		return errors.Join(err, context.Cause(ctx))
+	if err := frame.ContextError(ctx); err != nil {
+		return err
 	}
 	archived, err := s.archives.ArchiveIdle(ctx, now, *reply.value.InactiveSince)
 	recordArchivedIdleSkills(ctx, len(archived))

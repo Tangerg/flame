@@ -11,6 +11,7 @@ import (
 	"github.com/samber/lo"
 
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/frame"
 )
 
 const recoveryInterval = time.Second
@@ -40,25 +41,25 @@ func NewRecovery(runs RunRecovery, goals GoalRecovery) (*RecoveryCoordinator, er
 }
 
 func (c *RecoveryCoordinator) Reconcile(ctx context.Context) (acquired bool, err error) {
-	if err := recoveryContextError(ctx); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return false, err
 	}
 	select {
 	case c.sweepSlot <- struct{}{}:
 		defer func() { <-c.sweepSlot }()
 	default:
-		return false, errors.Join(ctx.Err(), context.Cause(ctx))
+		return false, frame.ContextError(ctx)
 	}
 	return true, c.reconcileOwned(ctx)
 }
 
 func (c *RecoveryCoordinator) ReconcileStartup(ctx context.Context) error {
-	if err := recoveryContextError(ctx); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	select {
 	case <-ctx.Done():
-		return errors.Join(ctx.Err(), context.Cause(ctx))
+		return frame.ContextError(ctx)
 	case c.sweepSlot <- struct{}{}:
 		defer func() { <-c.sweepSlot }()
 	}
@@ -96,24 +97,17 @@ func (c *RecoveryCoordinator) sweep(ctx context.Context) (err error) {
 }
 
 func (c *RecoveryCoordinator) reconcileOwned(ctx context.Context) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	if _, err := c.runs.Reconcile(ctx); err != nil {
-		return fmt.Errorf("ownership recovery: reconcile Runs: %w", errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx))))
+		return fmt.Errorf("ownership recovery: reconcile Runs: %w", errors.Join(err, frame.ContextError(ctx)))
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	if err := c.goals.Reconcile(ctx); err != nil {
-		return fmt.Errorf("ownership recovery: reconcile Goals: %w", errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx))))
+		return fmt.Errorf("ownership recovery: reconcile Goals: %w", errors.Join(err, frame.ContextError(ctx)))
 	}
 	return nil
-}
-
-func recoveryContextError(ctx context.Context) error {
-	if lo.IsNil(ctx) {
-		return errors.New("ownership recovery: context is required")
-	}
-	return errors.Join(ctx.Err(), context.Cause(ctx))
 }

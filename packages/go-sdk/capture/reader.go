@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+
+	"github.com/Tangerg/frame"
 )
 
 type Reader struct {
@@ -20,11 +22,11 @@ func NewReader(ctx context.Context, source io.Reader) (*Reader, error) {
 
 // Cancellation stops the next read; it cannot interrupt an already blocking source.
 func (r *Reader) Read(buffer []byte) (int, error) {
-	if err := errors.Join(r.context.Err(), context.Cause(r.context)); err != nil {
+	if err := frame.ContextError(r.context); err != nil {
 		return 0, err
 	}
 	n, err := r.source.Read(buffer)
-	if canceled := errors.Join(r.context.Err(), context.Cause(r.context)); canceled != nil {
+	if canceled := frame.ContextError(r.context); canceled != nil {
 		return n, errors.Join(err, canceled)
 	}
 	return n, err

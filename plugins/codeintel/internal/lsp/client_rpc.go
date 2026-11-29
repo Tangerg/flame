@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Tangerg/frame"
 	"github.com/sourcegraph/jsonrpc2"
 )
 
@@ -18,8 +19,8 @@ func (c *client) call(ctx context.Context, method string, params, result any) er
 		return err
 	}
 	err = pending.Wait(ctx, result)
-	if err != nil && errors.Is(err, ctx.Err()) {
-		return errors.Join(err, context.Cause(ctx))
+	if err != nil && err == ctx.Err() {
+		return frame.ContextError(ctx)
 	}
 	return err
 }
@@ -32,7 +33,7 @@ func (c *client) notify(ctx context.Context, method string, params any) error {
 // be reused. The guard ends at dispatch, so canceling a response wait keeps a
 // healthy server.
 func (c *client) send(ctx context.Context, send func() error) error {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	closed := make(chan struct{})
@@ -47,5 +48,5 @@ func (c *client) send(ctx context.Context, send func() error) error {
 		return err
 	}
 	<-closed
-	return errors.Join(err, ctx.Err(), context.Cause(ctx), closeErr)
+	return errors.Join(err, frame.ContextError(ctx), closeErr)
 }

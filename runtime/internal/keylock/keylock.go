@@ -2,9 +2,10 @@ package keylock
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"sync"
+
+	"github.com/Tangerg/frame"
 )
 
 type Set struct {
@@ -17,7 +18,7 @@ func NewSet() *Set { return &Set{held: make(map[string]chan struct{})} }
 func (s *Set) Acquire(ctx context.Context, key string) (func(), error) {
 	for {
 		s.mu.Lock()
-		if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+		if err := frame.ContextError(ctx); err != nil {
 			s.mu.Unlock()
 			return nil, err
 		}
@@ -39,7 +40,7 @@ func (s *Set) Acquire(ctx context.Context, key string) (func(), error) {
 		s.mu.Unlock()
 		select {
 		case <-ctx.Done():
-			return nil, errors.Join(ctx.Err(), context.Cause(ctx))
+			return nil, frame.ContextError(ctx)
 		case <-held:
 		}
 	}

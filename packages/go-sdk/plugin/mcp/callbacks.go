@@ -17,6 +17,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 
+	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -272,8 +273,8 @@ func (c *Callbacks) admitCallLocked(ctx context.Context, session *sdk.ClientSess
 	if c.serveErr != nil {
 		return nil, fmt.Errorf("plugin: callback endpoint stopped: %w", c.serveErr)
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, errors.Join(err, context.Cause(ctx))
+	if err := frame.ContextError(ctx); err != nil {
+		return nil, err
 	}
 	count := 0
 	for _, admitted := range c.activations {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/capture"
 	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
+	"github.com/Tangerg/frame"
 )
 
 const (
@@ -44,7 +45,7 @@ func gitCommand(ctx context.Context, overrides []string, args ...string) *exec.C
 }
 
 func runCommand(ctx context.Context, command *exec.Cmd) (Result, error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return Result{}, err
 	}
 	stdout, stdoutWriter, err := os.Pipe()
@@ -62,7 +63,7 @@ func runCommand(ctx context.Context, command *exec.Cmd) (Result, error) {
 	command.Stdout = stdoutWriter
 	command.Stderr = stderrWriter
 	if err := command.Start(); err != nil {
-		return Result{}, fmt.Errorf("process: start: %w", errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx))))
+		return Result{}, fmt.Errorf("process: start: %w", errors.Join(err, frame.ContextError(ctx)))
 	}
 	_ = stdoutWriter.Close()
 	_ = stderrWriter.Close()
@@ -105,7 +106,7 @@ func runCommand(ctx context.Context, command *exec.Cmd) (Result, error) {
 	if !drain.Stop() {
 		<-drainDone
 	}
-	cancelErr := errors.Join(ctx.Err(), context.Cause(ctx))
+	cancelErr := frame.ContextError(ctx)
 	if readErr != nil || cleanupErr != nil || cancelErr != nil {
 		return Result{}, errors.Join(readErr, waitErr, cleanupErr, cancelErr)
 	}

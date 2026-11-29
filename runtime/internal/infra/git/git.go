@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
+	"github.com/Tangerg/frame"
 )
 
 var (
@@ -48,7 +49,7 @@ func Available() bool {
 }
 
 func IsRepo(ctx context.Context, dir string) (bool, error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return false, fmt.Errorf("git rev-parse --is-inside-work-tree: %w", err)
 	}
 	if !Available() {

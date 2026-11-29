@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
+	"github.com/Tangerg/frame"
 	framevalue "github.com/Tangerg/frame/value"
 )
 
@@ -24,7 +25,7 @@ func parseMCP(ctx context.Context, root *os.Root, release *plugin.Builder) ([]st
 		return nil, nil
 	}
 	if err != nil {
-		if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+		if cause := frame.ContextError(ctx); cause != nil {
 			return nil, errors.Join(err, cause)
 		}
 		report(release, plugin.Component{Kind: plugin.ComponentMCP}, plugin.DiagnosticUnavailableComponent)

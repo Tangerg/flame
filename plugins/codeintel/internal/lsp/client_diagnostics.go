@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tangerg/frame"
 	"github.com/sourcegraph/jsonrpc2"
 )
 
@@ -25,7 +26,7 @@ func (e *DiagnosticsPendingError) Error() string {
 func (c *client) diagnostics(ctx context.Context, abs string, settle time.Duration) ([]Diagnostic, error) {
 	content, err := readDocument(ctx, c.workspace, abs)
 	if err != nil {
-		return nil, errors.Join(err, errors.Join(ctx.Err(), context.Cause(ctx)))
+		return nil, errors.Join(err, frame.ContextError(ctx))
 	}
 	return c.diagnosticsContent(ctx, abs, content, settle)
 }
@@ -62,7 +63,7 @@ func (c *client) diagnosticsVersion(ctx context.Context, abs string, version int
 	defer deadline.Stop()
 	expired := false
 	for {
-		if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+		if err := frame.ContextError(ctx); err != nil {
 			return nil, err
 		}
 		select {

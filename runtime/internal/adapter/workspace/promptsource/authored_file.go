@@ -11,10 +11,11 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/frame"
 )
 
 func readAuthoredPromptFile(ctx context.Context, root *os.Root, path string) ([]byte, error) {
-	if cause := errors.Join(ctx.Err(), context.Cause(ctx)); cause != nil {
+	if cause := frame.ContextError(ctx); cause != nil {
 		return nil, cause
 	}
 	file, opened, err := filesystem.OpenFileAt(root, path, workspaceapp.MaxAuthoredPromptDocumentBytes)
@@ -46,7 +47,7 @@ func readAuthoredPromptFile(ctx context.Context, root *os.Root, path string) ([]
 	} else {
 		admissionErr = workspaceapp.ValidateAuthoredPromptDocumentSize(int64(len(document)))
 	}
-	if err := errors.Join(readErr, admissionErr, verifyErr, closeErr, errors.Join(ctx.Err(), context.Cause(ctx))); err != nil {
+	if err := errors.Join(readErr, admissionErr, verifyErr, closeErr, frame.ContextError(ctx)); err != nil {
 		return nil, fmt.Errorf("read %q: %w", path, err)
 	}
 	return document, nil

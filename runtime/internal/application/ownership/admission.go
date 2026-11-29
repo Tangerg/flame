@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/frame"
 )
 
 type Gate struct {
@@ -149,7 +150,7 @@ func (g *Gate) acquireForegroundSession(ctx context.Context, sessionID identity.
 	if err != nil || !ok {
 		return nil, false, err
 	}
-	if err := errors.Join(g.settleRetirement(ctx, sessionID), ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := errors.Join(g.settleRetirement(ctx, sessionID), frame.ContextError(ctx)); err != nil {
 		release()
 		return nil, false, err
 	}
@@ -189,7 +190,7 @@ func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd
 	if sessionID.IsZero() {
 		return RunAdmission{}, false, errors.New("session admission: session identity is required")
 	}
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return RunAdmission{}, false, err
 	}
 	if cwd != "" {
@@ -207,7 +208,7 @@ func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd
 	if err != nil || !ok {
 		return RunAdmission{}, false, err
 	}
-	if err := errors.Join(g.settleRetirement(ctx, sessionID), ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := errors.Join(g.settleRetirement(ctx, sessionID), frame.ContextError(ctx)); err != nil {
 		admission.Release()
 		return RunAdmission{}, false, err
 	}
@@ -361,7 +362,7 @@ func (g *Gate) runStartableLocked(sessionID identity.SessionID, cwd string) (boo
 func (g *Gate) lockForegroundSession(ctx context.Context, sessionID identity.SessionID) error {
 	for {
 		g.mu.Lock()
-		if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+		if err := frame.ContextError(ctx); err != nil {
 			g.mu.Unlock()
 			return err
 		}
@@ -372,7 +373,7 @@ func (g *Gate) lockForegroundSession(ctx context.Context, sessionID identity.Ses
 		g.mu.Unlock()
 		select {
 		case <-ctx.Done():
-			return errors.Join(ctx.Err(), context.Cause(ctx))
+			return frame.ContextError(ctx)
 		case <-changed:
 		}
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	workspacegit "github.com/Tangerg/flame/runtime/internal/infra/git"
+	"github.com/Tangerg/frame"
 )
 
 const commonExcludes = "node_modules/\n.venv/\nvenv/\n__pycache__/\ndist/\nbuild/\ntarget/\n.next/\n.DS_Store\n"
@@ -183,7 +184,7 @@ func (seed sourceRepositorySeed) resolveAlternates(sourceObjects string) ([]stri
 		return nil, fmt.Errorf("checkpoint: read source alternates: %w", err)
 	}
 	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
-		if err := errors.Join(seed.ctx.Err(), context.Cause(seed.ctx)); err != nil {
+		if err := frame.ContextError(seed.ctx); err != nil {
 			return nil, err
 		}
 		alternate, present, err := resolveSourceAlternate(sourceObjects, line)
@@ -224,7 +225,7 @@ func resolveSourceAlternate(sourceObjects, line string) (string, bool, error) {
 }
 
 func (seed sourceRepositorySeed) writeAlternates(alternates []string) error {
-	if err := errors.Join(seed.ctx.Err(), context.Cause(seed.ctx)); err != nil {
+	if err := frame.ContextError(seed.ctx); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(alternatesFile(objectDatabase(seed.gitDir))), filesystem.SharedDirectoryMode); err != nil {
@@ -244,15 +245,15 @@ func (seed sourceRepositorySeed) writeAlternates(alternates []string) error {
 }
 
 func readSourceAlternates(ctx context.Context, path string) (data []byte, err error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	file, opened, err := filesystem.OpenFile(path, maxSourceAlternatesBytes)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, errors.Join(ctx.Err(), context.Cause(ctx))
+		return nil, frame.ContextError(ctx)
 	}
 	if err != nil {
-		return nil, errors.Join(checkpointSourceError(err), errors.Join(ctx.Err(), context.Cause(ctx)))
+		return nil, errors.Join(checkpointSourceError(err), frame.ContextError(ctx))
 	}
 	defer func() {
 		err = errors.Join(err, file.Close())
@@ -273,7 +274,7 @@ func readSourceAlternates(ctx context.Context, path string) (data []byte, err er
 		)
 	}
 	verifyErr := filesystem.VerifyPathVersion(file, opened, path)
-	if err := errors.Join(readErr, capacityErr, verifyErr, errors.Join(ctx.Err(), context.Cause(ctx))); err != nil {
+	if err := errors.Join(readErr, capacityErr, verifyErr, frame.ContextError(ctx)); err != nil {
 		return nil, err
 	}
 	return data, nil
