@@ -1,12 +1,13 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { proxyEnvironment, root, run } from "./workspace.mjs";
+import { proxyEnvironment } from "./go-modules.mjs";
+import { root, run } from "./repository.mjs";
 import { stageNode } from "./node-companion.mjs";
 
 const directory = await mkdtemp(join(tmpdir(), "flame-node-distribution-"));
 const env = {
-  ...proxyEnvironment(join(root, "out/module-proxy")),
+  ...proxyEnvironment(),
   GOWORK: "off",
 };
 try {

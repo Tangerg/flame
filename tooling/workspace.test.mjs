@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { moduleArtifacts, root } from "./workspace.mjs";
+import { moduleArtifacts } from "./go-modules.mjs";
+import { root } from "./repository.mjs";
 
 test("the setup coordinator loads without installed npm dependencies", async () => {
   const repository = await mkdtemp(join(tmpdir(), "flame-clean-setup-"));

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
-import { run, root, goWorkspaceMembers } from "./workspace.mjs";
+import { root, run } from "./repository.mjs";
+import { goWorkspaceMembers } from "./go-modules.mjs";
 
 const members = goWorkspaceMembers();
 if (existsSync(join(root, "go.mod")) || existsSync(join(root, "go.sum")))

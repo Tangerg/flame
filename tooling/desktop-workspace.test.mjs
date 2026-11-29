@@ -1,10 +1,18 @@
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { root } from "./workspace.mjs";
+import { root } from "./repository.mjs";
 import { desktopProduct } from "../apps/desktop/build/product.mjs";
 async function runDesktopCommand(
   t,
@@ -16,6 +24,9 @@ async function runDesktopCommand(
   await mkdir(join(directory, "tooling"));
   for (const file of [
     "workspace.mjs",
+    "repository.mjs",
+    "go-modules.mjs",
+    "npm-workspaces.mjs",
     "node-companion.mjs",
     "presentation.mjs",
   ]) {

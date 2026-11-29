@@ -3,10 +3,10 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
-import { productBuildEnvironment } from "./workspace.mjs";
+import { productBuildEnvironment } from "./go-modules.mjs";
+import { root as repository } from "./repository.mjs";
 import { stageNode } from "./node-companion.mjs";
 
-const repository = fileURLToPath(new URL("../", import.meta.url));
 const execute = promisify(execFile);
 
 // The Desktop stays a client. Its complete distribution also ships a separately

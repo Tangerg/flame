@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
-import { root } from "../../tooling/workspace.mjs";
+import { root } from "../../tooling/repository.mjs";
 
 test("each author tool uses its own frozen dependency graph", async (t) => {
   const scratch = await mkdtemp(join(tmpdir(), "flame-author-tool-versions-"));

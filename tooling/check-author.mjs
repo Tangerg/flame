@@ -10,7 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { run, root, buildShared, proxyEnvironment } from "./workspace.mjs";
+import { root, run } from "./repository.mjs";
+import { proxyEnvironment } from "./go-modules.mjs";
+import { buildShared } from "./npm-workspaces.mjs";
 const scratch = await mkdtemp(join(tmpdir(), "flame-author-check-"));
 const loopbackProbe = `
 import net from "node:net";
@@ -265,5 +267,5 @@ run(
   "go",
   ["test", "-count=1", "-tags", "author", "./integration"],
   join(root, "tooling"),
-  { ...proxyEnvironment(join(root, "out/module-proxy")), GOWORK: "off" },
+  { ...proxyEnvironment(), GOWORK: "off" },
 );

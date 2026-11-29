@@ -10,12 +10,9 @@ import {
 import { isAbsolute, join, relative, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { createConsumerLock } from "../../tooling/npm-consumer-lock.mjs";
-import {
-  moduleArtifacts,
-  root,
-  run,
-  linkDependencies,
-} from "../../tooling/workspace.mjs";
+import { moduleArtifacts } from "../../tooling/go-modules.mjs";
+import { root, run } from "../../tooling/repository.mjs";
+import { linkDependencies } from "../../tooling/npm-workspaces.mjs";
 import {
   prepareGoKit,
   prepareDevelopmentTools,
@@ -75,11 +72,7 @@ try {
     );
   if (!plan.native && modulePath !== undefined)
     throw new Error("--module-path is available for native backend exports");
-  const artifacts = await moduleArtifacts({
-    revision,
-    output: join(root, "out/module-proxy"),
-    offline,
-  });
+  const artifacts = await moduleArtifacts({ revision, offline });
   const writeScript = (source, destination = source) =>
     writeFile(
       join(output, destination),

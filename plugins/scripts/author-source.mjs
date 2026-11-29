@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { root, run } from "../../tooling/workspace.mjs";
+import { root, run } from "../../tooling/repository.mjs";
 import { nodeReleasePath } from "../../tooling/node-companion.mjs";
 
 const authorDirectories = [
