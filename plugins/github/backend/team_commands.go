@@ -48,9 +48,37 @@ func registerTeamQuery[P, R any](backend *pluginmcp.Backend, method *pluginmcp.M
 	})
 }
 
-func registerTeamCommand[P, R any](backend *pluginmcp.Backend, c *connector, method *pluginmcp.Method[P, R], confirm func(context.Context, P) (pluginstorage.CommandPlan[R], error)) error {
-	return method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[P]) (R, error) {
-		var zero R
+func registerTeamGrant(backend *pluginmcp.Backend, c *connector, method *pluginmcp.Method[wire.TeamGrantInput, wire.TeamGrant]) error {
+	return method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TeamGrantInput]) (wire.TeamGrant, error) {
+		var zero wire.TeamGrant
+		if err := requireTeamOwner(ctx); err != nil {
+			return zero, err
+		}
+		input, err := command.RequestInput()
+		if err != nil {
+			return zero, err
+		}
+		prepared, original, err := pluginstorage.AdmitCommand(ctx, c.store.db, method.Name(), string(command.ID), input, nil)
+		if err != nil {
+			return zero, err
+		}
+		if prepared == nil {
+			return pluginmcp.DecodeReply[wire.TeamGrant](original)
+		}
+		plan, decisionErr := c.prepareTeamGrant(ctx, command.Input)
+		grant, err := pluginstorage.CompleteCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[wire.TeamGrant], error) {
+			return plan, decisionErr
+		})
+		if err == nil {
+			c.noticeTeamChange()
+		}
+		return grant, err
+	})
+}
+
+func registerTeamRevoke(backend *pluginmcp.Backend, c *connector, method *pluginmcp.Method[wire.TeamGrantRef, wire.TeamGrant]) error {
+	return method.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TeamGrantRef]) (wire.TeamGrant, error) {
+		var zero wire.TeamGrant
 		if err := requireTeamOwner(ctx); err != nil {
 			return zero, err
 		}
@@ -58,7 +86,7 @@ func registerTeamCommand[P, R any](backend *pluginmcp.Backend, c *connector, met
 		if err != nil {
 			return zero, err
 		}
-		result, err := pluginstorage.Command(ctx, c.store.db, method.Name(), string(command.ID), raw, classify, confirm)
+		result, err := pluginstorage.Command(ctx, c.store.db, method.Name(), string(command.ID), raw, classify, c.revokeTeamWork)
 		if err == nil {
 			c.noticeTeamChange()
 		}
@@ -96,7 +124,7 @@ func (c *connector) projectTeam(ctx context.Context, request wire.TeamProject) (
 	return board, nil
 }
 
-func (c *connector) grantTeamWork(ctx context.Context, input wire.TeamGrantInput) (plan pluginstorage.CommandPlan[wire.TeamGrant], err error) {
+func (c *connector) prepareTeamGrant(ctx context.Context, input wire.TeamGrantInput) (plan pluginstorage.CommandPlan[wire.TeamGrant], err error) {
 	if !c.teamProject(input.ProjectID) {
 		return plan, refused(refusalNotFound, "team sharing is unavailable for this project")
 	}
@@ -118,7 +146,7 @@ func (c *connector) grantTeamWork(ctx context.Context, input wire.TeamGrantInput
 		return plan, err
 	}
 	defer func() { err = errors.Join(err, host.Close()) }()
-	work, err := c.readTeamWork(ctx, host, input.ProjectID, input.DeliveryID)
+	work, err := c.teamWork(ctx, host, input.ProjectID, input.DeliveryID)
 	if err != nil {
 		return plan, err
 	}
@@ -164,7 +192,7 @@ func (c *connector) teamInvite(ctx context.Context, input wire.TeamGrantRef) (wi
 	return wire.TeamInvite{URL: c.teamPolicy.origin + teamPagePath + "#" + grant.ID + "." + hex.EncodeToString(mac)}, nil
 }
 
-func (c *connector) readTeamWork(ctx context.Context, host *runtimeclient.Client, project, delivery string) (issueDeliveryRecord, error) {
+func (c *connector) teamWork(ctx context.Context, host *runtimeclient.Client, project, delivery string) (issueDeliveryRecord, error) {
 	var zero issueDeliveryRecord
 	if !c.teamProject(project) {
 		return zero, refused(refusalNotFound, "the project is unavailable")
@@ -177,18 +205,6 @@ func (c *connector) readTeamWork(ctx context.Context, host *runtimeclient.Client
 		return zero, refused(refusalNotAllowed, "the project is archived")
 	}
 	work, err := c.store.readIssueDelivery(ctx, c.issueScope(), delivery)
-	if err != nil {
-		return zero, err
-	}
-	if work.Status == issueRevoked || work.Rule != c.issuePolicy.digest {
-		return zero, refused(refusalNotAllowed, "the delivery is unavailable")
-	}
-	return work, nil
-}
-
-func (c *connector) teamWork(ctx context.Context, host *runtimeclient.Client, project, delivery string) (issueDeliveryRecord, error) {
-	var zero issueDeliveryRecord
-	work, err := c.readTeamWork(ctx, host, project, delivery)
 	if err != nil {
 		return zero, err
 	}

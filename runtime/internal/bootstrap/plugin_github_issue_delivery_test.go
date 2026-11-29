@@ -188,6 +188,28 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	if first.Ci.Status != "incomplete" || second.Ci.Status != "incomplete" || first.Draft != nil || first.Digest != nil || fixture.posts.Load() != 0 {
 		t.Fatalf("a partial CI listing was treated as a complete verdict: %+v", first)
 	}
+	fixture.revokeLabel.Store(true)
+	fixture.webhook(t, port, "refresh-after-label-withdrawal", githubIssueFixtureSecret, http.StatusNoContent)
+	// The worker checks #41 after #42 in the same sweep, so this follows any write for #42.
+	select {
+	case <-fixture.checkedAfterWithdrawal:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the backend did not complete an eligibility check while the label was withdrawn")
+	}
+	if page := list(); len(page.Items) != 1 || page.Items[0].Id != first.Id {
+		t.Fatalf("withdrawn Issue remained visible: %+v", page.Items)
+	}
+	fixture.revokeLabel.Store(false)
+	page := list()
+	if len(page.Items) != 2 {
+		t.Fatalf("restored eligibility revealed %d deliveries, want two", len(page.Items))
+	}
+	restoredIssue := page.Items[0]
+	if restoredIssue.Id != second.Id || restoredIssue.RunId == nil || *restoredIssue.RunId != *second.RunId ||
+		restoredIssue.Status != phase || activity().Admitted != 2 {
+		t.Fatalf("restored delivery = %+v, want the original %+v", restoredIssue, second)
+	}
+
 	fixture.completeChecks.Store(true)
 	fixture.webhook(t, port, "refresh-complete", githubIssueFixtureSecret, http.StatusNoContent)
 	first, second = wait("41", "ready"), wait("42", "ready")
@@ -364,6 +386,8 @@ type issueDeliveryFixture struct {
 	reconcileSecond, completeChecks, headChanged, revokeLabel, revokeRepository atomic.Bool
 	secondPage, posts                                                           atomic.Int32
 	advanceHeadAfterRead                                                        atomic.Bool
+	checkedWithdrawnLabel                                                       atomic.Bool
+	checkedAfterWithdrawal                                                      chan struct{}
 }
 
 func newIssueDeliveryFixture(t *testing.T) (*issueDeliveryFixture, string) {
@@ -386,7 +410,9 @@ func newIssueDeliveryFixture(t *testing.T) (*issueDeliveryFixture, string) {
 		t.Fatal(err)
 	}
 	issueGit(t, origin, "clone", "--bare", workspace, destination)
-	return &issueDeliveryFixture{t: t, head: head, next: next}, "file://" + origin
+	return &issueDeliveryFixture{
+		t: t, head: head, next: next, checkedAfterWithdrawal: make(chan struct{}, 1),
+	}, "file://" + origin
 }
 
 func issueGit(t *testing.T, cwd string, args ...string) string {
@@ -449,9 +475,19 @@ func (f *issueDeliveryFixture) ServeHTTP(w http.ResponseWriter, request *http.Re
 		w.Header().Set("Link", `<https://api.github.com/repos/owner/repo/issues?page=2>; rel="next"`)
 		fmt.Fprint(w, "["+f.issue(41, true)+"]")
 	case "GET /repos/owner/repo/issues/41":
+		if f.revokeLabel.Load() && f.checkedWithdrawnLabel.Swap(false) {
+			select {
+			case f.checkedAfterWithdrawal <- struct{}{}:
+			default:
+			}
+		}
 		fmt.Fprint(w, f.issue(41, true))
 	case "GET /repos/owner/repo/issues/42":
-		fmt.Fprint(w, f.issue(42, !f.revokeLabel.Load()))
+		withdrawn := f.revokeLabel.Load()
+		if withdrawn {
+			f.checkedWithdrawnLabel.Store(true)
+		}
+		fmt.Fprint(w, f.issue(42, !withdrawn))
 	case "GET /repos/owner/repo/commits/" + f.head + "/check-runs":
 		id := 11
 		if f.completeChecks.Load() {

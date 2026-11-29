@@ -75,13 +75,11 @@ func (c *connector) reviewBackground(lifetime context.Context, interval time.Dur
 				if scan {
 					c.pollReviews(ctx, announce)
 					if progress != nil {
-						changed, err := c.reconcileIssueDeliveries(ctx)
-						if err != nil && ctx.Err() == nil {
+						if err := c.reconcileIssueDeliveries(ctx); err != nil && ctx.Err() == nil {
 							slog.WarnContext(ctx, "github: reconcile Issue deliveries", "error", err)
 						}
-						if changed {
-							announce()
-						}
+						// GitHub can change the visible Issues between scans without changing any local workflow.
+						announce()
 					}
 				}
 				if progress != nil {

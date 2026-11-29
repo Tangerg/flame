@@ -62,8 +62,7 @@ func (c *connector) advanceIssueDeliveries(ctx context.Context, client *runtimec
 func (c *connector) advanceIssue(ctx context.Context, client *runtimeclient.Client, repoID int64, work *issueDeliveryRecord, refreshCI bool) (bool, error) {
 	issue, err := c.currentIssue(ctx, *work, repoID)
 	if issueAccessLost(err) {
-		work.Status, work.Reason = issueRevoked, ""
-		return true, nil
+		return false, nil
 	}
 	if err != nil {
 		return false, err

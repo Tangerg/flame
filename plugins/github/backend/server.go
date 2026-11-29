@@ -82,8 +82,8 @@ func newServer(connector *connector) (*sdk.Server, *pluginmcp.Backend, error) {
 		}),
 		registerTeamQuery(backend, contracts.TeamBoard, connector.projectTeam),
 		registerTeamQuery(backend, contracts.TeamInvite, connector.teamInvite),
-		registerTeamCommand(backend, connector, contracts.TeamGrant, connector.grantTeamWork),
-		registerTeamCommand(backend, connector, contracts.TeamRevoke, connector.revokeTeamWork),
+		registerTeamGrant(backend, connector, contracts.TeamGrant),
+		registerTeamRevoke(backend, connector, contracts.TeamRevoke),
 		registerRead(backend, &tools, contracts.ReviewWork, "review_work", connector.readReviewWork),
 		contracts.UpdateReviewWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ReviewWorkChange]) (wire.ReviewWork, error) {
 			return connector.changeReviewWork(ctx, command, contracts.UpdateReviewWork.Name())

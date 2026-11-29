@@ -25,8 +25,9 @@ const (
 	issueChecking = "checking"
 	issueReady    = "ready"
 	issueBlocked  = "blocked"
-	issueRevoked  = "revoked"
 )
+
+const issueDeliveryPageSize = 24
 
 type issueDeliveryRecord struct {
 	wire.IssueDelivery
@@ -94,12 +95,13 @@ func (s *store) readIssueDelivery(ctx context.Context, scope, id string) (issueD
 	return work, err
 }
 
-func (s *store) issueDeliveries(ctx context.Context, scope string, before int64, active bool) ([]issueDeliveryRecord, error) {
+func (s *store) issueDeliveries(ctx context.Context, scope string, before int64, activeOnly bool) ([]issueDeliveryRecord, error) {
 	items := make([]issueDeliveryRecord, 0)
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
 		query := `SELECT record FROM issue_deliveries WHERE scope=? AND (?=0 OR number<?)
-			AND (?=0 OR status IN ('queued','running','checking','ready')) ORDER BY number DESC LIMIT 25`
-		rows, err := reader.QueryContext(ctx, query, scope, before, before, active)
+			AND (?=0 OR status IN (?,?,?,?)) ORDER BY number DESC LIMIT ?`
+		rows, err := reader.QueryContext(ctx, query, scope, before, before, activeOnly,
+			issueQueued, issueRunning, issueChecking, issueReady, issueDeliveryPageSize+1)
 		if err != nil {
 			return err
 		}

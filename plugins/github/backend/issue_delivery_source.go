@@ -157,36 +157,33 @@ func (c *connector) receiveIssueDelivery(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusAccepted)
 }
 
-func (c *connector) reconcileIssueDeliveries(ctx context.Context) (bool, error) {
+func (c *connector) reconcileIssueDeliveries(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	p := c.issuePolicy
 	repoID, err := c.issueRepositoryID(ctx)
 	if err != nil {
-		return false, err
+		return err
 	}
 	filters := url.Values{"state": {"open"}, "labels": {p.Label}, "sort": {"created"}, "direction": {"asc"}}
-	changed := false
 	for next := new(int64(1)); next != nil; {
 		page, err := readPage(ctx, c, p.repo.apiPath()+"/issues", filters, *next, 100, func(input issueWire) (wire.Issue, error) {
 			return input.admit(p.repo)
 		})
 		if err != nil {
-			return changed, err
+			return err
 		}
 		for _, issue := range page.rows {
 			if !p.matches(issue) {
 				continue
 			}
-			created, err := c.enqueueIssue(ctx, repoID, issue.ID, issue.Number)
-			if err != nil {
-				return changed, err
+			if _, err := c.enqueueIssue(ctx, repoID, issue.ID, issue.Number); err != nil {
+				return err
 			}
-			changed = changed || created
 		}
 		next = page.next
 	}
-	return changed, nil
+	return nil
 }
 
 func (c *connector) issueRepositoryID(ctx context.Context) (int64, error) {

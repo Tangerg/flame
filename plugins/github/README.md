@@ -185,6 +185,9 @@ original GitHub comment receipt. If GitHub could have accepted a write but its
 response was lost, the delivery remains unconfirmed and the original command
 does not post a second comment. Closing the Issue, removing its label or losing
 repository access blocks a new post and hides the delivery from new reads.
+The original verification progress and receipts stay with the delivery.
+When GitHub restores eligibility, the same delivery becomes visible again.
+Signed Issue events and periodic reconciliation refresh that view.
 
 ## Writes and original outcomes
 
@@ -343,7 +346,8 @@ from relocated Go types.
 
 Open **Team and work intake** from a Project's Background panel. A grant covers a
 specific original Issue delivery in the configured Project. The member name is
-retained in the access audit. The owner can grant task access, add verification
+retained in the access audit. GitHub's current eligibility is checked before a
+new grant and receipt are committed. The owner can grant task access, add verification
 access on the original Runtime, and select Viewer, Reviewer, or Publisher.
 Reviewers with machine access can read the publication draft. A Publisher with
 both access grants can approve and publish the exact report from a mobile

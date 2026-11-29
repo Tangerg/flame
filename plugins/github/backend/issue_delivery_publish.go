@@ -35,14 +35,11 @@ func (c *connector) listIssueDeliveries(ctx context.Context, input wire.IssueDel
 	if err != nil {
 		return page, err
 	}
-	if len(rows) == 25 {
-		rows = rows[:24]
-		page.Next = rows[23].Number
+	if len(rows) > issueDeliveryPageSize {
+		rows = rows[:issueDeliveryPageSize]
+		page.Next = rows[len(rows)-1].Number
 	}
 	for _, row := range rows {
-		if row.Status == issueRevoked {
-			continue
-		}
 		issue, err := c.currentIssue(ctx, row, repoID)
 		if issueAccessLost(err) {
 			continue

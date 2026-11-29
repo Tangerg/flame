@@ -196,6 +196,20 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	noMachine := grant("without-machine", "publisher", true, false)
 	reviewer := grant("reviewer", "reviewer", true, true)
 	publisher := grant("publisher", "publisher", true, true)
+	const deniedMember = "without-current-github-access"
+	deniedGrant := map[string]any{
+		"projectId": project.ID, "deliveryId": row.Id, "member": deniedMember,
+		"role": "viewer", "projectAccess": true, "machineAccess": false,
+	}
+	fixture.revokeRepository.Store(true)
+	assertIssueDeliveryRefused(t, call("team-grant", deniedMember, deniedGrant), "forbidden", "")
+	fixture.revokeRepository.Store(false)
+	assertIssueDeliveryRefused(t, call("team-grant", deniedMember, deniedGrant), "forbidden", "")
+	for _, membership := range readBoard(project.ID).Grants {
+		if membership.Member == deniedMember {
+			t.Fatal("refused grant created a membership")
+		}
+	}
 	task := mobile(noMachine, http.MethodGet, "/task", "", http.StatusOK)
 	if strings.Contains(string(task), fixture.head) || !strings.Contains(string(task), "https://github.com/owner/repo/issues/41") {
 		t.Fatalf("task-only permission leaked verification or omitted the original Issue: %s", task)
