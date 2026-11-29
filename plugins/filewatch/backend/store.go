@@ -33,10 +33,18 @@ func openStore(ctx context.Context, path string) (*store, error) {
 		pluginstorage.CommandsSchema,
 		pluginstorage.SnapshotSchema(configurationTable),
 		pluginstorage.RuntimeTargetSchema,
-		`CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, generation TEXT NOT NULL, sequence INTEGER NOT NULL CHECK(sequence>0), capture TEXT NOT NULL CHECK(json_valid(capture)), accepted INTEGER NOT NULL CHECK(accepted IN (0,1)), UNIQUE(generation,sequence))`,
-		`CREATE TABLE IF NOT EXISTS existing_run_acceptances (event TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE, run_id TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS events (
+			id TEXT PRIMARY KEY,
+			generation TEXT NOT NULL,
+			sequence INTEGER NOT NULL CHECK(sequence > 0),
+			capture TEXT NOT NULL CHECK(json_valid(capture)),
+			admitted_run_id TEXT CHECK(admitted_run_id <> ''),
+			UNIQUE(generation, sequence)
+		)`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_capture BEFORE UPDATE OF id,generation,sequence,capture ON events BEGIN SELECT RAISE(ABORT,'observation capture is immutable'); END`,
-		`CREATE TRIGGER IF NOT EXISTS accepted_is_final BEFORE UPDATE OF accepted ON events WHEN OLD.accepted=1 AND NEW.accepted<>1 BEGIN SELECT RAISE(ABORT,'acceptance cannot be withdrawn'); END`,
+		`CREATE TRIGGER IF NOT EXISTS immutable_admitted_run BEFORE UPDATE OF admitted_run_id ON events
+			WHEN OLD.admitted_run_id IS NOT NULL AND NEW.admitted_run_id IS NOT OLD.admitted_run_id
+			BEGIN SELECT RAISE(ABORT,'admitted Run is immutable'); END`,
 	})
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
@@ -130,40 +138,47 @@ func (s *store) capture(ctx context.Context, observation filewatch.Observation) 
 			}
 		}
 		var pending int
-		if err := connection.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE accepted=0`).Scan(&pending); err != nil {
+		if err := connection.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE admitted_run_id IS NULL`).Scan(&pending); err != nil {
 			return err
 		}
 		if pending >= maxPending {
 			return filewatch.ErrCapacity
 		}
-		if _, err := connection.ExecContext(ctx, `DELETE FROM events WHERE rowid IN (SELECT rowid FROM events WHERE accepted=1 ORDER BY rowid LIMIT (SELECT max(0,count(*)-?) FROM events))`, maxEvents-1); err != nil {
+		if _, err := connection.ExecContext(ctx, `DELETE FROM events WHERE rowid IN (
+			SELECT rowid FROM events WHERE admitted_run_id IS NOT NULL
+			ORDER BY rowid LIMIT (SELECT max(0, count(*) - ?) FROM events)
+		)`, maxEvents-1); err != nil {
 			return err
 		}
-		_, err = connection.ExecContext(ctx, `INSERT INTO events(id,generation,sequence,capture,accepted) VALUES(?,?,?,?,0)`, capture.Invocation.ID, capture.Generation, capture.Sequence, string(encoded))
+		_, err = connection.ExecContext(ctx, `INSERT INTO events(id,generation,sequence,capture) VALUES(?,?,?,?)`, capture.Invocation.ID, capture.Generation, capture.Sequence, string(encoded))
 		inserted = err == nil
 		return err
 	})
 	return inserted, err
 }
 
-func (s *store) pending(ctx context.Context) ([]filewatch.Event, error) {
-	result := make([]filewatch.Event, 0)
-	err := s.visitEvents(ctx, pendingEvents, func(event filewatch.Event) { result = append(result, event) })
+func (s *store) pending(ctx context.Context) ([]filewatch.Observation, error) {
+	result := make([]filewatch.Observation, 0)
+	err := s.visitEvents(ctx, pendingEvents, func(retained retainedObservation) {
+		result = append(result, retained.observation)
+	})
 	return result, err
 }
 
 func (s *store) headers(ctx context.Context) ([]filewatch.Header, error) {
 	result := make([]filewatch.Header, 0)
-	err := s.visitEvents(ctx, recentEvents, func(event filewatch.Event) { result = append(result, event.Header()) })
+	err := s.visitEvents(ctx, recentEvents, func(retained retainedObservation) {
+		result = append(result, retained.event().Header())
+	})
 	return result, err
 }
 
 func (s *store) event(ctx context.Context, id string) (filewatch.Event, error) {
-	var generation, raw, admittedRun string
-	var sequence uint64
-	var accepted int
+	var retained retainedObservation
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		return reader.QueryRowContext(ctx, `SELECT generation,sequence,capture,accepted,`+admittedRunColumn+` FROM events WHERE id=?`, id).Scan(&generation, &sequence, &raw, &accepted, &admittedRun)
+		var err error
+		retained, err = scanObservation(reader.QueryRowContext(ctx, `SELECT `+observationColumns+` FROM events WHERE id = ?`, id).Scan)
+		return err
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return filewatch.Event{}, filewatch.ErrNotFound
@@ -171,7 +186,7 @@ func (s *store) event(ctx context.Context, id string) (filewatch.Event, error) {
 	if err != nil {
 		return filewatch.Event{}, err
 	}
-	return decodeEvent(id, generation, sequence, raw, accepted, admittedRun)
+	return retained.event(), nil
 }
 
 type eventSelection struct {
@@ -179,14 +194,14 @@ type eventSelection struct {
 	limit int
 }
 
-const admittedRunColumn = `COALESCE((SELECT run_id FROM existing_run_acceptances WHERE event=events.id),'')`
+const observationColumns = `id, generation, sequence, capture, COALESCE(admitted_run_id, '')`
 
 var (
-	pendingEvents = eventSelection{`SELECT id,generation,sequence,capture,accepted,` + admittedRunColumn + ` FROM events WHERE accepted=0 ORDER BY rowid LIMIT ?`, maxPending}
-	recentEvents  = eventSelection{`SELECT id,generation,sequence,capture,accepted,` + admittedRunColumn + ` FROM events ORDER BY rowid DESC LIMIT ?`, maxEvents}
+	pendingEvents = eventSelection{`SELECT ` + observationColumns + ` FROM events WHERE admitted_run_id IS NULL ORDER BY rowid LIMIT ?`, maxPending}
+	recentEvents  = eventSelection{`SELECT ` + observationColumns + ` FROM events ORDER BY rowid DESC LIMIT ?`, maxEvents}
 )
 
-func (s *store) visitEvents(ctx context.Context, selection eventSelection, visit func(filewatch.Event)) error {
+func (s *store) visitEvents(ctx context.Context, selection eventSelection, visit func(retainedObservation)) error {
 	limit := selection.limit
 	return s.db.Read(ctx, func(reader sqlite.Reader) error {
 		rows, err := reader.QueryContext(ctx, selection.query, limit+1)
@@ -196,13 +211,7 @@ func (s *store) visitEvents(ctx context.Context, selection eventSelection, visit
 		defer rows.Close()
 		count := 0
 		for rows.Next() {
-			var id, generation, raw, admittedRun string
-			var sequence uint64
-			var accepted int
-			if err := rows.Scan(&id, &generation, &sequence, &raw, &accepted, &admittedRun); err != nil {
-				return err
-			}
-			event, err := decodeEvent(id, generation, sequence, raw, accepted, admittedRun)
+			retained, err := scanObservation(rows.Scan)
 			if err != nil {
 				return err
 			}
@@ -210,7 +219,7 @@ func (s *store) visitEvents(ctx context.Context, selection eventSelection, visit
 			if count > limit {
 				return errStored
 			}
-			visit(event)
+			visit(retained)
 		}
 		if err := rows.Err(); err != nil {
 			return err
@@ -219,42 +228,43 @@ func (s *store) visitEvents(ctx context.Context, selection eventSelection, visit
 	})
 }
 
-func decodeEvent(id, generation string, sequence uint64, raw string, accepted int, admittedRun string) (filewatch.Event, error) {
-	var capture filewatch.Capture
-	if err := json.Unmarshal([]byte(raw), &capture, json.RejectUnknownMembers(true)); err != nil {
-		return filewatch.Event{}, errors.Join(errStored, err)
-	}
-	observation, err := filewatch.NewObservation(capture)
-	if err != nil || id != capture.Invocation.ID || generation != capture.Generation || sequence != capture.Sequence || (accepted != 0 && accepted != 1) {
-		return filewatch.Event{}, errors.Join(errStored, err)
-	}
-	runID, err := identity.ParseOptionalRun(admittedRun)
-	expectReceipt := accepted == 1 && capture.RunID.IsZero()
-	if err != nil || expectReceipt == runID.IsZero() {
-		return filewatch.Event{}, errors.Join(errStored, err)
-	}
-	return filewatch.Event{Capture: observation.Capture(), Accepted: accepted == 1, AdmittedRunID: runID}, nil
+type retainedObservation struct {
+	observation   filewatch.Observation
+	admittedRunID identity.RunID
 }
 
-func (s *store) acceptRun(ctx context.Context, capture filewatch.Capture, runID identity.RunID) error {
+func (o retainedObservation) event() filewatch.Event {
+	return filewatch.Event{Capture: o.observation.Capture(), Accepted: !o.admittedRunID.IsZero(), AdmittedRunID: o.admittedRunID}
+}
+
+func scanObservation(scan func(...any) error) (retainedObservation, error) {
+	var id, generation, raw, admittedRun string
+	var sequence uint64
+	if err := scan(&id, &generation, &sequence, &raw, &admittedRun); err != nil {
+		return retainedObservation{}, err
+	}
+	var capture filewatch.Capture
+	if err := json.Unmarshal([]byte(raw), &capture, json.RejectUnknownMembers(true)); err != nil {
+		return retainedObservation{}, errors.Join(errStored, err)
+	}
+	observation, err := filewatch.NewObservation(capture)
+	if err != nil || id != capture.Invocation.ID || generation != capture.Generation || sequence != capture.Sequence {
+		return retainedObservation{}, errors.Join(errStored, err)
+	}
+	runID, err := identity.ParseOptionalRun(admittedRun)
+	if err != nil || !runID.IsZero() && !capture.RunID.IsZero() && runID != capture.RunID {
+		return retainedObservation{}, errors.Join(errStored, err)
+	}
+	return retainedObservation{observation: observation, admittedRunID: runID}, nil
+}
+
+func (s *store) recordAcceptedRun(ctx context.Context, capture filewatch.Capture, runID identity.RunID) error {
 	if runID.IsZero() || !capture.RunID.IsZero() && capture.RunID != runID {
 		return errStored
 	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		connection := s.db.Executor(ctx)
-		id := capture.Invocation.ID
-		if capture.RunID.IsZero() {
-			result, err := connection.ExecContext(ctx, `INSERT INTO existing_run_acceptances(event,run_id) VALUES(?,?)
-			  ON CONFLICT(event) DO UPDATE SET run_id=excluded.run_id WHERE run_id=excluded.run_id`, id, runID.String())
-			if err != nil {
-				return err
-			}
-			count, err := result.RowsAffected()
-			if err != nil || count != 1 {
-				return errors.Join(errStored, err)
-			}
-		}
-		result, err := connection.ExecContext(ctx, `UPDATE events SET accepted=1 WHERE id=?`, id)
+		result, err := s.db.Executor(ctx).ExecContext(ctx,
+			`UPDATE events SET admitted_run_id = ? WHERE id = ?`, runID.String(), capture.Invocation.ID)
 		if err != nil {
 			return err
 		}

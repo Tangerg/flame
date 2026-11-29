@@ -141,8 +141,8 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
       );
       if (reader.signal.aborted) return;
       setDetails({ id: inspected, observation });
-      const runId = observation.admittedRunId || observation.capture.runId;
-      if (!observation.accepted || !runId) return;
+      const runId = observation.admittedRunId;
+      if (!runId) return;
       const run = await context.track((signal) =>
         context.runtime.runs.get(
           asRunId(runId),
@@ -391,7 +391,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
               {t(
                 observed.run?.outcome?.type ??
                   observed.run?.status ??
-                  (observed.observation.accepted ? "admitted" : "pending"),
+                  (observed.observation.admittedRunId ? "admitted" : "pending"),
               )}
             </Metadata>
             {observed.observation.capture.kind === "resync" && (

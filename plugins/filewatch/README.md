@@ -69,8 +69,9 @@ Runtime to atomically refuse a replaced replay store. A lost response or private
 the activation reconciles it through the same public owner after restart. Accepted
 or retired core acceptance settles the private intent, including after Run deletion.
 Detaching the returned execution stream does not cancel the independently accepted
-Run. The private `accepted` flag means the opening was confirmed, not execution
-completion. No Run lifecycle or accounting facts live in this plugin.
+Run. The persisted admitted Run ID confirms the opening and supplies both status
+views. Runtime owns the Run lifecycle and accounting. Use a fresh Filewatch data
+directory for the current schema and retain any previous directory separately.
 
 At most 32 pending intents and 256 total observations are retained. New observations
 prune only the oldest confirmed historical rows. Pending rows are never removed.

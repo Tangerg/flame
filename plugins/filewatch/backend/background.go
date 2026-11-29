@@ -294,7 +294,7 @@ func (w *watcher) captureNotice(ctx context.Context, configuration filewatch.Con
 }
 
 func (w *watcher) reconcile(ctx context.Context) {
-	events, err := w.store.pending(ctx)
+	pending, err := w.store.pending(ctx)
 	if err != nil {
 		if w.dispatchStatus(err) {
 			w.notify(ctx)
@@ -302,26 +302,25 @@ func (w *watcher) reconcile(ctx context.Context) {
 		return
 	}
 	var failures error
-	for _, event := range events {
+	for _, observation := range pending {
 		if ctx.Err() != nil {
 			return
 		}
-		observation, err := filewatch.NewObservation(event.Capture)
-		if err == nil && event.Capture.Invocation.Target != w.target {
-			err = errors.New("filewatch: capture belongs to another installation")
+		capture := observation.Capture()
+		if capture.Invocation.Target != w.target {
+			failures = errors.Join(failures, errors.New("filewatch: capture belongs to another installation"))
+			continue
 		}
+		admission, cancel := context.WithTimeout(ctx, triggerAdmissionTimeout)
+		admission, err := pluginmcp.WithInvocation(admission, capture.Invocation)
 		if err == nil {
-			admission, cancel := context.WithTimeout(ctx, triggerAdmissionTimeout)
-			admission, err = pluginmcp.WithInvocation(admission, event.Capture.Invocation)
+			var runID identity.RunID
+			runID, err = w.host.Admit(admission, w.namespace, observation)
 			if err == nil {
-				var runID identity.RunID
-				runID, err = w.host.Admit(admission, w.namespace, observation)
-				if err == nil {
-					err = w.store.acceptRun(admission, event.Capture, runID)
-				}
+				err = w.store.recordAcceptedRun(admission, capture, runID)
 			}
-			cancel()
 		}
+		cancel()
 		if err != nil {
 			failures = errors.Join(failures, err)
 		} else {

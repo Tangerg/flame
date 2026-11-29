@@ -37,6 +37,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	var calls atomic.Int32
 	var input atomic.Value
 	input.Store("")
+	firstModelCall := make(chan struct{})
 	releaseFirst := make(chan struct{})
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		first := calls.Add(1) == 1
@@ -46,6 +47,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		}
 		input.Store(string(encoded))
 		if follow && first {
+			close(firstModelCall)
 			select {
 			case <-releaseFirst:
 			case <-ctx.Done():
@@ -161,7 +163,11 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		if values[0].Accepted {
 			t.Fatal("lost opening invented private acceptance")
 		}
-		original = capture(values[0].Id).Capture
+		pending := capture(values[0].Id)
+		if pending.Accepted || pending.AdmittedRunId != nil {
+			t.Fatal("pending detail invented an admitted Run")
+		}
+		original = pending.Capture
 		return true
 	})
 	plannedRun := accepted.RunID
@@ -173,6 +179,13 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	}
 	if original.RunId != plannedRun || original.Invocation.Origin != string(extension.Automatic) || original.Invocation.Target.Reference != installed.ID || original.Kind != "changed" {
 		t.Fatalf("capture differs from canonical opening: %+v %+v", original, accepted)
+	}
+	if follow {
+		select {
+		case <-firstModelCall:
+		case <-time.After(10 * time.Second):
+			t.Fatal("continued Run did not reach the model")
+		}
 	}
 	call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureInput{ExpectedRevision: generatedNumber(t, "2"), Trigger: nil}, "disable-source")
 	wait(func() bool { return status(testsupport.FilewatchStatusPhaseDisabled, 3) })
@@ -196,8 +209,12 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	wait(func() bool { values := events(); return len(values) == 1 && values[0].Accepted })
-	if values := events(); !reflect.DeepEqual(capture(values[0].Id).Capture, original) ||
-		values[0].RunId != accepted.RunID || calls.Load() != 1 {
+	values := events()
+	settled := capture(values[0].Id)
+	if !settled.Accepted || settled.AdmittedRunId == nil || *settled.AdmittedRunId != accepted.RunID {
+		t.Fatalf("accepted detail did not expose its admitted Run %q", accepted.RunID)
+	}
+	if !reflect.DeepEqual(settled.Capture, original) || values[0].RunId != accepted.RunID || calls.Load() != 1 {
 		t.Fatalf("recovery changed intent or reexecuted the accepted Run: %+v calls=%d", values, calls.Load())
 	}
 	if follow {
@@ -223,9 +240,15 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	}
 	wait(func() bool {
 		values := events()
-		return len(values) == 2 && values[0].Accepted && values[0].RunId != accepted.RunID && (!follow || values[0].SessionId == original.SessionId)
+		if len(values) != 2 || !values[0].Accepted || values[0].RunId == accepted.RunID || follow && values[0].SessionId != original.SessionId {
+			return false
+		}
+		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: values[0].RunId}, "").(*protocol.RunRef)
+		return run.Outcome != nil && run.Outcome.Type == protocol.OutcomeCompleted
 	})
-	wait(func() bool { return calls.Load() == 2 })
+	if calls.Load() != 2 {
+		t.Fatalf("rearmed observation executed %d total model calls, want 2", calls.Load())
+	}
 }
 
 // lostOpeningFault loses the response of the first runs.start that crosses the
