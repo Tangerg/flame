@@ -47,6 +47,8 @@ metadata. The Go archive is still built by x/mod from those exact Git objects.
 Each commit pin supplies its Git commit time. Each directory tree pin supplies
 its recorded publication time. The file proxy verifies that existing artifacts
 match the metadata and bytes derived from the frozen pin.
+The discovery list exposes tagged versions in their original spelling. A pinned
+pseudo-version resolves through its exact artifact path.
 
 ```sh
 node plugins/scripts/build-author-kit.mjs \

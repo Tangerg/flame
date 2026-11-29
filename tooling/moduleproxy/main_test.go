@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/mod/module"
 	modzip "golang.org/x/mod/zip"
@@ -105,6 +108,74 @@ func newModuleRepository(t *testing.T) (string, func(...string) string) {
 	}
 	git("init", "--quiet")
 	return repository, git
+}
+
+func TestGoClientDiscoversTaggedVersionsFromTheFileProxy(t *testing.T) {
+	repository, git := newModuleRepository(t)
+	const modulePath = "example.com/proxy-versions"
+	const prerelease = "v1.0.0-RC.1"
+	const release = "v1.0.0"
+	if err := os.WriteFile(filepath.Join(repository, "go.mod"), []byte("module "+modulePath+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "go.mod")
+	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "frozen source")
+	frozen := git("rev-parse", "HEAD")
+	timestamp, err := time.Parse(time.RFC3339, git("show", "-s", "--format=%cI", frozen))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pseudo := module.PseudoVersion("v0", "", timestamp, frozen[:12])
+	proxy := t.TempDir()
+	directory := filepath.Join(proxy, filepath.FromSlash(modulePath), "@v")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []string{prerelease, release, pseudo} {
+		candidate := publication{repository: repository, revision: frozen, modulePath: modulePath, version: version}
+		if err := candidate.publishArtifacts(directory); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writeVersionList(directory); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadFile(filepath.Join(directory, "list"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(strings.Fields(string(entries)), pseudo) {
+		t.Error("proxy included a pseudo-version in its discovery list")
+	}
+	consumer := t.TempDir()
+	if err := os.WriteFile(filepath.Join(consumer, "go.mod"), []byte("module example.com/proxy-consumer\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	proxyURL := url.URL{Scheme: "file", Path: proxy}
+	goCommand := func(args ...string) []byte {
+		t.Helper()
+		command := exec.CommandContext(t.Context(), "go", args...)
+		command.Dir = consumer
+		command.Env = append(os.Environ(),
+			"GOWORK=off",
+			"GOFLAGS=-modcacherw",
+			"GOPROXY="+proxyURL.String()+",off",
+			"GONOPROXY=none",
+			"GONOSUMDB="+modulePath,
+			"GOMODCACHE="+filepath.Join(consumer, "modules"),
+		)
+		output, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("go %v: %s: %v", args, output, err)
+		}
+		return output
+	}
+	var listed struct{ Versions []string }
+	response := goCommand("list", "-m", "-versions", "-json", modulePath)
+	if err := json.Unmarshal(response, &listed); err != nil || !slices.Equal(listed.Versions, []string{prerelease, release}) {
+		t.Fatalf("Go discovered versions %v: %v", listed.Versions, err)
+	}
+	goCommand("mod", "download", modulePath+"@"+pseudo)
 }
 
 func TestVersionPublicationCannotReplaceAnExistingArtifact(t *testing.T) {

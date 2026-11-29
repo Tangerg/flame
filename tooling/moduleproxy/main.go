@@ -19,8 +19,9 @@ import (
 )
 
 const (
-	goModFile     = "go.mod"
-	gitExecutable = "git"
+	goModFile         = "go.mod"
+	gitExecutable     = "git"
+	versionInfoSuffix = ".info"
 )
 
 // The proxy builds before any candidate module exists, so it owns its published modes instead of importing them.
@@ -104,7 +105,7 @@ func (p publication) publishArtifacts(directory string) error {
 	for _, artifact := range []struct {
 		suffix string
 		data   []byte
-	}{{".zip", archive.Bytes()}, {".mod", mod}, {".info", info}} {
+	}{{".zip", archive.Bytes()}, {".mod", mod}, {versionInfoSuffix, info}} {
 		if err := publishImmutable(filepath.Join(directory, escapedVersion+artifact.suffix), artifact.data); err != nil {
 			return err
 		}
@@ -120,12 +121,27 @@ func writeVersionList(directory string) error {
 	}
 	var versions []string
 	for _, entry := range entries {
-		if version, found := strings.CutSuffix(entry.Name(), ".info"); found {
+		escaped, found := strings.CutSuffix(entry.Name(), versionInfoSuffix)
+		if !found || entry.IsDir() {
+			continue
+		}
+		version, err := module.UnescapeVersion(escaped)
+		if err != nil {
+			return fmt.Errorf("module proxy: decode published version %q: %w", entry.Name(), err)
+		}
+		if module.CanonicalVersion(version) != version {
+			return fmt.Errorf("module proxy: published version %q is not canonical", version)
+		}
+		if !module.IsPseudoVersion(version) {
 			versions = append(versions, version)
 		}
 	}
 	slices.Sort(versions)
-	return os.WriteFile(filepath.Join(directory, "list"), []byte(strings.Join(versions, "\n")+"\n"), publishedFileMode)
+	list := strings.Join(versions, "\n")
+	if list != "" {
+		list += "\n"
+	}
+	return os.WriteFile(filepath.Join(directory, "list"), []byte(list), publishedFileMode)
 }
 
 func publicationTime(subdir, treeTime, source string, read func(...string) ([]byte, error)) (string, error) {
