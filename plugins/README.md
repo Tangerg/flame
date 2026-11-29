@@ -145,7 +145,9 @@ through the isolated, bridge-free preview; it cannot use native component APIs.
 
 The source folders contain no compiled backend; installation never builds code or
 installs dependencies. Executables are shipped in the admitted package. `--replace`
-is for replacing an owned build output after the new distribution has been built.
+requires a completed catalog whose release manifests account for each file.
+Keep authored copies outside the generated catalog. The builder stages the new
+catalog before moving the previous one.
 
 See [Memory](memory/README.md) and [Schedules](schedules/README.md) for fact owners
 and lifecycle contracts, [Knowledge base](knowledgebase/README.md) for document

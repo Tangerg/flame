@@ -21,6 +21,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 
 const run = promisify(execFile);
+export const pluginManifestName = "plugin.json";
+
 async function physical(path) {
   try {
     return await realpath(path);
@@ -73,7 +75,7 @@ export function resourcePath(value) {
 export async function readBuildPlan(source) {
   const resources = join(source, "package");
   const manifest = JSON.parse(
-    await readFile(join(resources, "plugin.json"), "utf8"),
+    await readFile(join(resources, pluginManifestName), "utf8"),
   );
   const reference =
     manifest.extensions?.["io.github.tangerg.flame"]?.declaration;

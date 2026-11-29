@@ -2,13 +2,24 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, mkdir, writeFile, readdir, rm } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  writeFile,
+  readFile,
+  readdir,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("./build-packages.mjs", import.meta.url));
 const run = promisify(execFile);
+
+function buildCatalog(output, ...args) {
+  return run(process.execPath, [script, "--output", output, ...args]);
+}
 
 async function withSeededOutput(fn) {
   const dir = await mkdtemp(join(tmpdir(), "flame-build-packages-"));
@@ -68,18 +79,37 @@ test("the collection rejects archives inside the replaced directory", () =>
     assert.deepEqual(await readdir(output), ["previous-release.txt"]);
   }));
 
-test("a missing platform fails before touching output", () =>
+test("replacement preserves an unrelated output directory", () =>
   withSeededOutput(async (output) => {
     await assert.rejects(
-      run("node", [
-        script,
-        "--plugin",
-        "memory",
-        "--arch",
-        "arm64",
-        "--output",
-        output,
-      ]),
+      buildCatalog(output, "--plugin", "locale-fr", "--replace"),
+      /cannot replace unowned path/,
     );
     assert.deepEqual(await readdir(output), ["previous-release.txt"]);
   }));
+
+test("replacement checks an existing release's inventory before swapping catalogs", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "flame-build-packages-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const output = join(dir, "release");
+  await buildCatalog(output, "--plugin", "locale-fr");
+  const manifest = join(output, "locale-fr", "manifest.json");
+  const original = await readFile(manifest);
+  const localCopy = join(output, "locale-fr", "local-copy.txt");
+  await writeFile(localCopy, "preserve this local copy");
+  await assert.rejects(
+    buildCatalog(output, "--plugin", "locale-de", "--replace"),
+    /cannot replace unowned path.*local-copy\.txt/,
+  );
+  assert.equal(await readFile(localCopy, "utf8"), "preserve this local copy");
+  await rm(localCopy);
+
+  await assert.rejects(
+    buildCatalog(output, "--plugin", "memory", "--arch", "arm64", "--replace"),
+    /native package target is required/,
+  );
+  assert.deepEqual(await readFile(manifest), original);
+
+  await buildCatalog(output, "--plugin", "locale-de", "--replace");
+  assert.deepEqual(await readdir(output), ["locale-de"]);
+});
