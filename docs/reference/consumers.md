@@ -92,6 +92,9 @@ includes a test script and its Node companion. The generated JavaScript ZIP
 remains portable. The independent check denies Go execution through the author
 PATH as well as network and checkout reads while regenerating, checking, testing
 and packaging that project.
+The generator uses the Go SDK selected by the frozen plugins manifest. The
+release builder uses the Runtime selected by the frozen CLI manifest. Go builds
+each executable with its own module's dependency graph.
 The check includes a Memory author directory with spaces and Unicode, then installs
 the independent release ZIP, selects its exact Memory role, invokes it and verifies
 its original private command outcome after Runtime/backend restart.

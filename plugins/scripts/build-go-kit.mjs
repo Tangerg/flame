@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 
 const sdkPath = "github.com/Tangerg/flame/packages/go-sdk";
 const runtimePath = "github.com/Tangerg/flame/runtime";
 const pluginsPath = "github.com/Tangerg/flame/plugins";
+const cliPath = "github.com/Tangerg/flame/apps/cli";
+const contractGenerator = `${sdkPath}/cmd/flame-sdk`;
 export function authorSDK(artifacts) {
   const version = artifacts.members[pluginsPath]?.requires[sdkPath];
   const artifact = artifacts.modules[`${sdkPath}@${version}`];
@@ -34,74 +35,36 @@ function environment(repository, artifacts, offline) {
     ].join(","),
   };
 }
-async function writeDevelopmentModule(repository, directory, sdk) {
-  const checksum = sdk.directory ? `${sdk.directory}/go.sum` : "go.sum";
-  await writeFile(
-    join(directory, "go.mod"),
-    `module flame.invalid/author-tools\n\ngo ${sdk.go}\n\nrequire ${sdk.path} ${sdk.version}\n`,
-  );
-  await writeFile(
-    join(directory, "go.sum"),
-    execFileSync("git", ["show", `${sdk.revision}:${checksum}`], {
-      cwd: repository,
-    }),
-  );
-}
 export async function prepareDevelopmentTools({
   repository,
   output,
   artifacts,
   offline,
 }) {
-  const source = await mkdtemp(join(tmpdir(), "flame-author-tools-"));
-  try {
-    await writeDevelopmentModule(repository, source, authorSDK(artifacts));
-    const runtimeVersion =
-      artifacts.members["github.com/Tangerg/flame/apps/cli"]?.requires[
-        runtimePath
-      ];
-    if (!artifacts.modules[`${runtimePath}@${runtimeVersion}`])
-      throw new Error(
-        "the frozen CLI must select a prepared Runtime author tool artifact",
-      );
-    execFileSync(
-      "go",
-      ["mod", "edit", `-require=${runtimePath}@${runtimeVersion}`],
-      {
-        cwd: source,
-        env: environment(repository, artifacts, offline),
-        stdio: "inherit",
-      },
+  const sdk = authorSDK(artifacts);
+  const runtimeVersion = artifacts.members[cliPath]?.requires[runtimePath];
+  const runtime = artifacts.modules[`${runtimePath}@${runtimeVersion}`];
+  if (!runtime)
+    throw new Error(
+      "the frozen CLI must select a prepared Runtime author tool artifact",
     );
-    const env = {
-      ...environment(repository, artifacts, offline),
-      GOOS: "",
-      GOARCH: "",
-    };
-    await mkdir(join(output, "tools"));
-    for (const [name, tool] of [
-      ["flame-sdk", `${sdkPath}/cmd/flame-sdk`],
-      ["pluginpack", `${runtimePath}/cmd/pluginpack`],
-    ])
-      execFileSync(
-        "go",
-        [
-          "build",
-          "-mod=mod",
-          "-trimpath",
-          "-o",
-          join(
-            output,
-            "tools",
-            name + (process.platform === "win32" ? ".exe" : ""),
-          ),
-          tool,
-        ],
-        { cwd: source, env, stdio: "inherit" },
-      );
-  } finally {
-    await rm(source, { recursive: true, force: true });
-  }
+  const destination = join(output, "tools");
+  await mkdir(destination);
+  const env = {
+    ...environment(repository, artifacts, offline),
+    GOBIN: destination,
+    GOOS: "",
+    GOARCH: "",
+  };
+  for (const tool of [
+    `${contractGenerator}@${sdk.version}`,
+    `${runtime.path}/cmd/pluginpack@${runtime.version}`,
+  ])
+    execFileSync("go", ["install", "-mod=readonly", "-trimpath", tool], {
+      cwd: output,
+      env,
+      stdio: "inherit",
+    });
 }
 export async function prepareGoKit({
   repository,
@@ -111,7 +74,7 @@ export async function prepareGoKit({
   offline,
   tools,
 }) {
-  const allowed = new Set([`${sdkPath}/cmd/flame-sdk`]);
+  const allowed = new Set([contractGenerator]);
   for (const tool of tools)
     if (!allowed.has(tool))
       throw new Error(`author tool is not public: ${tool}`);
