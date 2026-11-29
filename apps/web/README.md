@@ -465,7 +465,8 @@ Runtime store that admitted it. A replacement store requires a fresh document.
 The reload action waits for the original Realm's local releases and proof
 acknowledgements. If its address now serves a different store, restore the
 original store to deliver any pending proofs. The original control channel can
-reattach during retirement while new component admissions stay closed. The
+reattach during retirement while new component admissions stay closed. Connection
+discovery reattaches an admitted Realm even when its components are unmounted. The
 Realm owns its Runtime RPC client, bound to the endpoint and store verified
 together. Changing the selected endpoint cannot retire that client before the
 Realm seals and releases its resources.

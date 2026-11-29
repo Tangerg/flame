@@ -164,6 +164,9 @@ export class ComponentModules {
     this.#runtime?.disconnect();
     if (host) this.#selectedHost = host;
     if (previous !== this.reloadRequired()) this.#announceReload();
+    // An admitted Realm can owe exit proofs even when no component is mounted.
+    if (host && this.#session && !this.#storeChanged() && !this.#bootstrap.signal.aborted)
+      void this.#connect(host).catch(this.report);
   }
 
   #storeChanged(): boolean {
@@ -260,8 +263,11 @@ export class ComponentModules {
         });
         this.#session = session;
         this.#controlLifetime = lifetime;
-        if (this.#runtime) await this.#runtime.reconnect(control);
-        else {
+        if (this.#runtime) {
+          await this.#runtime.reconnect(control);
+          if (this.#runtime.connection === "cleanupOnly" && this.#phase === "active")
+            this.#changePhase("reloadRequired");
+        } else {
           this.#authorityAtOpen = session.authority;
           const contract = new Service<SourceComponent>(session.componentContract);
           this.#runtime = new Runtime({
@@ -354,8 +360,6 @@ export class ComponentModules {
     scope.lifetime.signal.throwIfAborted();
     await this.#connect(generation);
     scope.lifetime.signal.throwIfAborted();
-    if (this.#runtime!.connection === "cleanupOnly" && this.#phase === "active")
-      this.#changePhase("reloadRequired");
     if (this.#phase !== "active") {
       throw new FrameError(
         "reload_required",
