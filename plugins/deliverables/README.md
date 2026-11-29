@@ -25,8 +25,11 @@ Preparation produces native bytes and evidence. The archive advances the current
 document, publishes the revision and settles the command in one transaction.
 The backend SDK owns transaction admission and fences the original connection
 after an unconfirmed rollback. Reads and receipt lookup resume only after reopening.
-A cancellation observed before publication can be confirmed in its original receipt. An admitted command with no observed settlement remains unconfirmed after interruption;
-its identity cannot execute again. Runtime continues to own runs, model work,
+A cancellation observed before publication can be confirmed in its original
+receipt. When a process takes exclusive ownership of the archive, any remaining
+pending admission has no committed archive change. Startup records an
+`interrupted` receipt for each such command. A retry uses a new command identity.
+Runtime continues to own runs, model work,
 authorization and tool recovery. The plugin has no independent agent or job loop.
 
 Inspection, rendered PDF, page images, checks and visual-review observations are

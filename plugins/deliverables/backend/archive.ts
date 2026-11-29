@@ -25,7 +25,7 @@ import {
 } from "../contracts/capability";
 import { Document, digest } from "./document";
 import { Thread } from "./thread";
-import { refusal } from "./refusal";
+import { refusal, type RefusalCode } from "./refusal";
 
 export interface Original {
   id: string;
@@ -112,6 +112,15 @@ export function retainedJSON(value: unknown): string {
   return encoded;
 }
 
+function encodeReply(reply: Reply): string {
+  const encoded = canonicalJSON(reply);
+  if (Buffer.byteLength(encoded) > LIMITS.reportBytes * 2)
+    throw new Error(
+      "deliverables: original result exceeds the reserved capacity",
+    );
+  return encoded;
+}
+
 function conflict(): never {
   throw new Refusal(
     invocationConflictCode,
@@ -133,6 +142,31 @@ export class Archive {
         "PRAGMA max_page_count=262144",
       ],
     });
+    try {
+      // Exclusive ownership rules out a later commit by the original process.
+      // An archive change and its receipt always commit together.
+      const reply = encodeReply({
+        failure: {
+          code: "interrupted" satisfies RefusalCode,
+          message: "deliverable command interrupted before publication",
+        },
+      });
+      this.#db.transaction(() =>
+        this.#db
+          .prepare("UPDATE commands SET reply=? WHERE reply IS NULL")
+          .run(reply),
+      );
+    } catch (cause) {
+      try {
+        this.#db.close();
+      } catch (close) {
+        throw new AggregateError(
+          [cause, close],
+          "deliverables: archive startup cleanup failed",
+        );
+      }
+      throw cause;
+    }
   }
 
   #writing(): void {
@@ -275,14 +309,9 @@ export class Archive {
   }
 
   #settle(id: string, reply: Reply): void {
-    const encoded = canonicalJSON(reply);
-    if (Buffer.byteLength(encoded) > LIMITS.reportBytes * 2)
-      throw new Error(
-        "deliverables: original result exceeds the reserved capacity",
-      );
     const result = this.#db
       .prepare("UPDATE commands SET reply=? WHERE id=? AND reply IS NULL")
-      .run(encoded, id);
+      .run(encodeReply(reply), id);
     if (result.changes !== 1n)
       throw new Error(
         "deliverables: command settlement requires its pending admission",

@@ -3,7 +3,7 @@ import protocol from "@flame/backend-sdk/protocol" with { type: "json" };
 import { rolldown } from "rolldown";
 import { buildBackend } from "@flame/backend-sdk/build";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm, watch } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -79,7 +79,7 @@ const provenance = {
   units: "USD",
   reproduction: "Authored from the retained create command.",
 };
-async function connect(dataDirectory) {
+async function connect(dataDirectory, temporaryDirectory) {
   if (dataDirectory === undefined) {
     dataDirectory = await mkdtemp(
       join(await realpath(tmpdir()), "flame-deliverables-protocol-"),
@@ -102,6 +102,7 @@ async function connect(dataDirectory) {
     env: {
       PLUGIN_DATA: dataDirectory,
       PLUGIN_ROOT: compiled,
+      ...(temporaryDirectory ? { TMPDIR: temporaryDirectory } : {}),
     },
     stderr: "pipe",
   });
@@ -209,6 +210,12 @@ async function connect(dataDirectory) {
   return {
     dataDirectory,
     close,
+    async crash() {
+      const pid = transport.pid;
+      if (pid === null) throw new Error("packaged backend has already exited");
+      process.kill(pid, "SIGKILL");
+      await ended.promise;
+    },
     invoke,
     tools: () => client.listTools(),
     tool: (name, input, id = randomUUID(), project) =>
@@ -387,6 +394,72 @@ it(
         length: 1,
       }),
     ).rejects.toMatchObject({ code: "asset_not_found" });
+  },
+  scenarioTimeoutMilliseconds,
+);
+it(
+  "reopening the archive settles a command interrupted before publication",
+  async ({ backend: first }) => {
+    await first.close();
+    const temporaryDirectory = await mkdtemp(
+      join(first.dataDirectory, "format-"),
+    );
+    const old = await connect(first.dataDirectory, temporaryDirectory);
+    const input = {
+      title: "Interrupted report",
+      format: "docx",
+      contentJSON: JSON.stringify({
+        title: "Interrupted report",
+        blocks: [{ type: "paragraph", runs: [{ text: "Draft content." }] }],
+      }),
+      provenance,
+    };
+    const command = "interrupted-create";
+    const changes = watch(temporaryDirectory, {
+      signal: AbortSignal.timeout(requestTimeoutMilliseconds),
+    });
+    const started = changes.next();
+    const pending = old
+      .invoke(METHODS.create, input, command)
+      .catch((error) => error);
+    try {
+      // The format workspace is created only after the command is admitted.
+      expect((await started).done).toBe(false);
+      await old.crash();
+    } finally {
+      await changes.return();
+    }
+    expect(await pending).toBeInstanceOf(Error);
+    const database = new DatabaseSync(
+      join(first.dataDirectory, "deliverables.db"),
+      { readOnly: true },
+    );
+    try {
+      expect(
+        database.prepare("SELECT reply FROM commands WHERE id=?").get(command),
+      ).toEqual({ reply: null });
+    } finally {
+      database.close();
+    }
+    const next = await connect(first.dataDirectory);
+    const receipt = await next.invoke(mcpProtocol.constants.receiptMethod, {
+      id: command,
+      method: METHODS.create,
+      inputDigest: digestJSON(input),
+    });
+    expect(receipt).toMatchObject({
+      found: true,
+      reply: { failure: { code: "interrupted" } },
+    });
+    await expect(
+      next.invoke(METHODS.create, input, command),
+    ).rejects.toMatchObject({ code: "interrupted" });
+    expect(await next.invoke(METHODS.list, { limit: 8 })).toEqual({
+      entries: [],
+    });
+    const retried = await next.invoke(METHODS.create, input);
+    const after = await next.invoke(METHODS.list, { limit: 8 });
+    expect(after.entries.map((entry) => entry.id)).toEqual([retried.documentId]);
   },
   scenarioTimeoutMilliseconds,
 );

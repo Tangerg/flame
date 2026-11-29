@@ -36,6 +36,7 @@ export type RefusalCode =
   | "formats_closed"
   | "incomplete_upload"
   | "input_capacity"
+  | "interrupted"
   | "inspection_path_not_found"
   | "invalid_chunk"
   | "invalid_csv_source"
