@@ -111,7 +111,7 @@ func (c *Commands) RestoreInvocation(ctx context.Context, invocation framecall.I
 	}
 	if found {
 		record := command.Snapshot()
-		if record.Invocation != invocation || record.Provider.InstallationID != actor.InstallationID() || record.Provider.Digest != actor.Release() || record.Server != actor.Server() || !command.WasDispatched() {
+		if record.Invocation != invocation || record.Provider.InstallationID != actor.InstallationID() || record.Provider.Digest != actor.Release() || record.Server != actor.Server() || !record.Phase.WasDispatched() {
 			return nil, plugin.ErrCommandConflict
 		}
 	} else if invocation.Origin != extension.Automatic || invocation.Parent != "" || invocation.Target.Scope != extension.ScopeInstallation || invocation.Target.Reference != actor.InstallationID().String() {
@@ -167,8 +167,9 @@ func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue
 	return command, err
 }
 
-func (c *Commands) Dispatch(ctx context.Context, id string, admit func(context.Context, plugin.CommandBinding) error) error {
-	return c.admission.Admit(ctx, func(ctx context.Context) error {
+func (c *Commands) Dispatch(ctx context.Context, id string, admit func(context.Context, plugin.CommandBinding) error) (plugin.CommandBinding, error) {
+	var dispatched *plugin.Command
+	err := c.admission.Admit(ctx, func(ctx context.Context) error {
 		command, found, err := c.store.Get(ctx, id)
 		if err != nil {
 			return err
@@ -183,8 +184,13 @@ func (c *Commands) Dispatch(ctx context.Context, id string, admit func(context.C
 		if err := admit(ctx, record); err != nil {
 			return err
 		}
+		dispatched = command
 		return c.store.Save(ctx, command)
 	})
+	if err != nil {
+		return plugin.CommandBinding{}, err
+	}
+	return dispatched.Snapshot(), nil
 }
 
 func (c *Commands) Observe(ctx context.Context, id string) error {

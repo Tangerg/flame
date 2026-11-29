@@ -102,7 +102,7 @@ func invokeRawCommand(ctx context.Context, c *CommandCalls, route commandRoute, 
 	}
 	defer command.close()
 	var result framevalue.JSON
-	if record.Phase == plugin.CommandPrepared {
+	if command.record.Phase == plugin.CommandPrepared {
 		metadata := sdk.ParamsBase{}
 		if collaborators != nil {
 			var release func() error
@@ -115,7 +115,7 @@ func invokeRawCommand(ctx context.Context, c *CommandCalls, route commandRoute, 
 		if err := command.dispatch(ctx); err != nil {
 			return zero, err
 		}
-		result, err = command.method.InvokeWithMetadata(ctx, pluginmcp.CommandID(record.ID), record.Input, metadata)
+		result, err = command.method.InvokeWithMetadata(ctx, pluginmcp.CommandID(command.record.ID), command.record.Input, metadata)
 	} else {
 		result, err = command.readReceipt(ctx)
 	}
@@ -127,13 +127,12 @@ func invokeRawCommand(ctx context.Context, c *CommandCalls, route commandRoute, 
 }
 
 type openedCommand struct {
-	calls      *CommandCalls
-	record     plugin.CommandBinding
-	binding    plugins.ContributionBinding
-	session    *sdk.ClientSession
-	method     *pluginmcp.Binding
-	release    func()
-	dispatched bool
+	calls   *CommandCalls
+	record  plugin.CommandBinding
+	binding plugins.ContributionBinding
+	session *sdk.ClientSession
+	method  *pluginmcp.Binding
+	release func()
 }
 
 func (c *CommandCalls) openCommand(ctx context.Context, record plugin.CommandBinding) (context.Context, *openedCommand, error) {
@@ -143,48 +142,45 @@ func (c *CommandCalls) openCommand(ctx context.Context, record plugin.CommandBin
 	}
 	command := &openedCommand{calls: c, record: record, release: func() {}}
 	fail := func(err error) (context.Context, *openedCommand, error) {
+		if command.record.Phase.WasDispatched() {
+			err = errors.Join(plugin.ErrCommandUnconfirmed, err)
+		}
 		command.close()
 		return ctx, nil, err
 	}
 	binding, err := c.original(ctx, record)
 	if err != nil {
-		if command.mayHaveTakenEffect() {
-			err = errors.Join(plugin.ErrCommandUnconfirmed, err)
-		}
 		return fail(err)
 	}
 	borrowed, err := c.pool.BorrowActivation(ctx, binding.ServerID, record.Activation)
 	if err != nil {
-		return fail(errors.Join(plugin.ErrCommandUnconfirmed, err))
+		return fail(err)
 	}
 	ctx = borrowed.Context()
 	binding.Activation = &record.Activation
 	command.binding, command.session, command.release = binding, borrowed.Session(), func() { _ = borrowed.Close() }
 	contract, err := plugincontract.ParseCapability(record.Contract.Bytes())
 	if err != nil {
-		return fail(errors.Join(plugin.ErrCommandUnconfirmed, err))
+		return fail(err)
 	}
 	exported, err := pluginmcp.NewCapabilityBinding(command.session, record.Export, contract)
 	if err != nil {
-		return fail(errors.Join(plugin.ErrCommandUnconfirmed, err))
+		return fail(err)
 	}
 	method, err := exported.Method(record.Method)
 	if err != nil || method.Descriptor().Kind != frame.Command {
-		return fail(errors.Join(plugin.ErrCommandUnconfirmed, err, plugin.ErrInvalid))
+		return fail(errors.Join(err, plugin.ErrInvalid))
 	}
 	command.method = method
 	return ctx, command, nil
 }
 
-func (o *openedCommand) mayHaveTakenEffect() bool {
-	return o.record.Phase != plugin.CommandPrepared || o.dispatched
-}
-
 func (o *openedCommand) dispatch(ctx context.Context) error {
-	if err := o.calls.routing.Dispatch(ctx, o.record.ID, o.calls.admitDispatch); err != nil {
+	record, err := o.calls.routing.Dispatch(ctx, o.record.ID, o.calls.admitDispatch)
+	if err != nil {
 		return err
 	}
-	o.dispatched = true
+	o.record = record
 	return nil
 }
 
@@ -213,7 +209,7 @@ func (o *openedCommand) settle(ctx context.Context, result framevalue.JSON, err 
 
 func (o *openedCommand) close() {
 	o.release()
-	if o.mayHaveTakenEffect() {
+	if o.record.Phase.WasDispatched() {
 		o.calls.publish.Notify(invalidation.Notice{Resource: invalidation.PluginData})
 	}
 }

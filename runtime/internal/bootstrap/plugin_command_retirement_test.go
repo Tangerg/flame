@@ -69,7 +69,28 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	}
 	authorPluginPackage(t, source)
 	cfg := poMCPConfig(t)
-	r := poMCPOpen(t, cfg)
+	var closeConnections func(context.Context) error
+	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
+		environment, err := buildToolEnvironment(ctx, deps)
+		if err == nil {
+			closeConnections = environment.mcp.Shutdown
+		}
+		return environment, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &poMCPRuntime{t: t, host: host}
+	t.Cleanup(r.close)
+	if err := host.application.recoverStartup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	r.api, err = pluginProtocolHandler(host, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startTestRuntime(t, host, r.api, cfg.stores)
+	r.endpoint = host.Endpoint()
 	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
@@ -114,6 +135,13 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	}
 	installed = stageCommandReplacement(t, r, installed, source)
 	assertUnresolvedInstallationIsHeld(t, r, installed)
+	if err := closeConnections(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	unavailable := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options)
+	if !errors.Is(unavailable.Failure, protocol.ErrPluginUnavailable) {
+		t.Fatalf("prepared command did not report the unavailable connection: %+v", unavailable.Failure)
+	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	assertUnresolvedInstallationIsHeld(t, r, installed)

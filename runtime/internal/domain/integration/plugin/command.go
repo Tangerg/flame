@@ -35,6 +35,10 @@ func (p CommandPhase) Valid() bool {
 	return p == CommandPrepared || p == CommandDispatched || p == CommandObserved || p == CommandRetired
 }
 
+func (p CommandPhase) WasDispatched() bool {
+	return p == CommandDispatched || p == CommandObserved
+}
+
 func validCommandText(value string) bool {
 	return value != "" && utf8.ValidString(value) && utf8.RuneCountInString(value) <= MaximumCommandTextCharacters
 }
@@ -166,10 +170,6 @@ func PendingCommandPhases() []CommandPhase { return slices.Clone(pendingCommandP
 
 func (c *Command) Pending() bool { return slices.Contains(pendingCommandPhases, c.record.Phase) }
 
-func (c *Command) WasDispatched() bool {
-	return c.record.Phase == CommandDispatched || c.record.Phase == CommandObserved
-}
-
 func (c *Command) Dispatch() error {
 	if c.record.Phase == CommandRetired {
 		return ErrCommandRetired
@@ -192,7 +192,7 @@ func (c *Command) Retire() error {
 }
 
 func (c *Command) Observe() error {
-	if !c.WasDispatched() {
+	if !c.record.Phase.WasDispatched() {
 		return fmt.Errorf("%w: command has no dispatch admission", ErrInvalid)
 	}
 	c.record.Phase = CommandObserved

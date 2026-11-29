@@ -53,7 +53,7 @@ func (c *installedStream) streamCommand(ctx context.Context, yield func(plugins.
 		yield(plugins.StreamEvent{Kind: plugins.StreamResult, Value: result}, nil)
 		return nil
 	}
-	if record.Phase != plugin.CommandPrepared {
+	if command.record.Phase != plugin.CommandPrepared {
 		return settle(command.readReceipt(ctx))
 	}
 	metadata, release, err := c.calls.pool.OpenRPC(ctx, command.binding.ServerID, command.session)
@@ -65,7 +65,7 @@ func (c *installedStream) streamCommand(ctx context.Context, yield func(plugins.
 		return err
 	}
 	var result *framevalue.JSON
-	for value, err := range c.calls.pool.Stream(ctx, command.binding.ServerID, command.session, command.method, record.ID, record.Input, metadata) {
+	for value, err := range c.calls.pool.Stream(ctx, command.binding.ServerID, command.session, command.method, command.record.ID, command.record.Input, metadata) {
 		event, err := streamEvent(value, err)
 		if err != nil {
 			return settle(framevalue.JSON{}, err)
