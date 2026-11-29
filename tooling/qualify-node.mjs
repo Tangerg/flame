@@ -2,8 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { proxyEnvironment } from "./go-modules.mjs";
+import { stageProductDistribution } from "./product-distribution.mjs";
 import { root, run } from "./repository.mjs";
-import { stageNode } from "./node-companion.mjs";
 
 const directory = await mkdtemp(join(tmpdir(), "flame-node-distribution-"));
 const env = {
@@ -14,46 +14,24 @@ try {
   const target = JSON.parse(
     run("go", ["env", "-json", "GOOS", "GOARCH"], root, env, true),
   );
-  await stageNode({
-    os: target.GOOS,
-    arch: target.GOARCH,
-    output: directory,
-    offline: true,
+  await stageProductDistribution(directory, {
+    target,
+    products: ["runtime", "cli"],
+    env,
   });
   run(
-    "node",
+    "go",
     [
-      "plugins/scripts/build-packages.mjs",
-      "--os",
-      target.GOOS,
-      "--arch",
-      target.GOARCH,
-      "--output",
-      join(directory, "plugins"),
+      "build",
+      "-mod=readonly",
+      "-trimpath",
+      "-o",
+      join(directory, "qualify"),
+      "./nodequalification",
     ],
-    root,
+    join(root, "tooling"),
     env,
   );
-  for (const [name, member, owner] of [
-    ["frame-runner", "runtime", "github.com/Tangerg/frame/cmd/frame-runner"],
-    ["flame-worktree-writer", "runtime", "./cmd/flame-worktree-writer"],
-    ["flame-runtime", "runtime", "./cmd/flame-runtime"],
-    ["flame", "apps/cli", "."],
-    ["qualify", "tooling", "./nodequalification"],
-  ])
-    run(
-      "go",
-      [
-        "build",
-        "-mod=readonly",
-        "-trimpath",
-        "-o",
-        join(directory, name),
-        owner,
-      ],
-      join(root, member),
-      env,
-    );
   run(
     join(directory, "qualify"),
     ["--distribution", directory],

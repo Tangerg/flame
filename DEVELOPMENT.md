@@ -53,7 +53,7 @@ Run from the repository root:
 | `make setup`                            | Check the toolchain, prepare immutable candidate modules, install root npm dependencies and shared assets                             |
 | `make generate`                         | Invoke SDK, publisher, Host, consumer and Native generators in dependency order                                                       |
 | `make check`                            | Generated artifact consistency, independent Go member builds and product/distribution tests                                           |
-| `make check-native`                     | Stage the same Web build, test/build Desktop and run its Wails macOS build                                                            |
+| `make check-native`                     | Verify the signed macOS package and test/build Desktop                                                                               |
 | `make check-author`                     | Export independent author namespaces, pack JS dependencies and verify Go vendor execution without external network or checkout access |
 | `make dev-web` / `make dev-desktop`     | Browser/native development of the same Web product                                                                                    |
 | `make build-runtime` / `make build-cli` | Headless executable and companion plugin distribution                                                                                 |
@@ -83,6 +83,9 @@ Cross-module development
 and generation use the workspace. Independent distribution verification uses
 the frozen standard module artifacts described in
 [consumer reference](docs/reference/consumers.md).
+The Runtime and CLI share one build plan for the Node companion, first-party
+plugins and native helpers. Their distributions and the signed Desktop app are
+each assembled in a staging directory before publication.
 
 Owner checks can be run directly, for example `go test ./runtime/...` or
 `npm run typecheck --workspace @flame/web`. Use `npm ci` only at the root, then

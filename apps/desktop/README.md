@@ -46,17 +46,16 @@ Linker warnings are fatal except the duplicate system-library diagnostic produce
 by Go's per-package Objective-C linkage ([Go #67799](https://github.com/golang/go/issues/67799)).
 
 Each macOS distribution targets one explicit `amd64` or `arm64` architecture.
-`ARCH` selects `TARGET_ARCH` once; binary output, bundle output, Go compilation and
-companions consume that same target, including cross-architecture builds.
-The bundle's `Contents/MacOS` contains the Desktop executable, a separately
-started `flame-runtime`, `frame-runner`, `flame-worktree-writer`, the verified Node companion and first-party
-plugin packages built for that same target. Packaging uses the existing pinned
-Node artifact cache prepared by `make setup` and signs the complete bundle after
-all companions are present. Universal packaging is rejected: joining only the
-Desktop binaries would not produce a valid multi-architecture plugin release.
-The Desktop does not silently start its packaged Runtime; deployment starts the
-Runtime separately, and the Desktop attaches through its configured local
-endpoint and credential handoff.
+`ARCH` selects `TARGET_ARCH` for Go compilation and the build output directory.
+The Mac app contains the native Desktop client and its presentation assets.
+Packaging signs the assembled bundle in a staging directory and publishes it
+after signature verification succeeds.
+
+For local use, run `make build-runtime` and start `flame-runtime` from its
+distribution directory under `out/runtime`. That distribution contains its own
+first-party plugins and verified Node and Go companions. Desktop attaches to
+the configured local endpoint through the credential handoff. It can also
+connect to a remote Runtime.
 
 The actual exported `DesktopHost` receiver methods own the native IPC entrance.
 `internal/bridge` owns its pure wire types, typed notification constants and value
@@ -107,5 +106,5 @@ Cancellation, a main-frame navigation, shutdown, and failed transfers discard st
 Cleanup errors remain visible. The transfer retains ownership of a staging file after a
 failed removal and blocks another export until the staging file is removed.
 
-`make check-native` stages the same Web product, runs native Go test/build
-and the supported Wails build. A browser bundle alone is not native verification.
+`make check-native` packages and verifies the signed Wails app in a temporary
+output directory and runs the native Go tests and build.

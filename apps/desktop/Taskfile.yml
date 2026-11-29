@@ -12,6 +12,8 @@ vars:
   TARGET_ARCH: "{{.ARCH | default ARCH}}"
   BIN_DIR: "../../out/desktop/darwin-{{.TARGET_ARCH}}"
   NATIVE_BIN: "{{.BIN_DIR}}/native/{{.APP_NAME}}"
+  APP_BUNDLE: "{{.BIN_DIR}}/{{.APP_NAME}}.app"
+  DEV_APP_BUNDLE: "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
   # Single source for Vite's listener, Wails' webview URL, and the HMR client. See
   # ../web/vite.config.ts for why HMR cannot infer this value reliably.

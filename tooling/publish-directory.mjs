@@ -1,5 +1,5 @@
 import { lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 
 async function existingDirectory(destination) {
   try {
@@ -21,7 +21,7 @@ export async function publishDirectory(
   const staging = await mkdtemp(join(parent, ".flame-directory-"));
   let retainPrevious = false;
   try {
-    const candidate = join(staging, "candidate");
+    const candidate = join(staging, `candidate${extname(destination)}`);
     await prepare(candidate);
     if (!(await lstat(candidate)).isDirectory())
       throw new Error(

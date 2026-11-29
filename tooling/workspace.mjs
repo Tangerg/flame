@@ -478,7 +478,16 @@ async function check() {
 async function checkNative() {
   if (process.platform !== "darwin")
     throw new Error("native verification requires the supported macOS host");
-  run("wails3", ["task", "build"], join(root, "apps/desktop"));
+  const output = await mkdtemp(join(tmpdir(), "flame-native-check-"));
+  try {
+    run(
+      "wails3",
+      ["task", "package", `BIN_DIR=${output}`],
+      join(root, "apps/desktop"),
+    );
+  } finally {
+    await rm(output, { recursive: true, force: true });
+  }
   await goMembers(true);
 }
 
@@ -488,61 +497,20 @@ function hostTarget() {
   );
 }
 
-const PRODUCTS = {
-  runtime: {
-    binary: "flame-runtime",
-    module: "runtime",
-    main: "./cmd/flame-runtime",
-  },
-  cli: { binary: "flame", module: "apps/cli", main: "." },
-};
-
 async function buildProduct(kind) {
-  const product = PRODUCTS[kind];
   const target = hostTarget();
-  const env = productBuildEnvironment();
   const directory = join(root, "out", kind, `${target.GOOS}-${target.GOARCH}`);
-  await mkdir(directory, { recursive: true });
-  await stageNode({
-    os: target.GOOS,
-    arch: target.GOARCH,
-    output: directory,
-    offline: true,
+  const { publishDirectory } = await import("./publish-directory.mjs");
+  const { stageProductDistribution } =
+    await import("./product-distribution.mjs");
+  await publishDirectory(directory, {
+    prepare: (candidate) =>
+      stageProductDistribution(candidate, {
+        target,
+        products: [kind],
+        env: productBuildEnvironment(),
+      }),
   });
-  run(
-    "node",
-    [
-      "plugins/scripts/build-packages.mjs",
-      "--os",
-      target.GOOS,
-      "--arch",
-      target.GOARCH,
-      "--output",
-      join(directory, "plugins"),
-      "--replace",
-    ],
-    root,
-    env,
-  );
-  run(
-    "go",
-    [
-      "build",
-      "-trimpath",
-      "-o",
-      directory,
-      "github.com/Tangerg/frame/cmd/frame-runner",
-      "./cmd/flame-worktree-writer",
-    ],
-    join(root, "runtime"),
-    env,
-  );
-  run(
-    "go",
-    ["build", "-trimpath", "-o", join(directory, product.binary), product.main],
-    join(root, product.module),
-    env,
-  );
 }
 
 async function develop(command, args, directory) {
