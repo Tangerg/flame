@@ -45,7 +45,7 @@ func (c *Coordinator) TestServer(ctx context.Context, input ServerInput) (result
 			result, err = "", errors.Join(err, releaseErr)
 		}
 	}()
-	srv, err := c.validatedServer(ctx, input)
+	srv, err := c.probeCandidate(ctx, input)
 	if err != nil {
 		return "", err
 	}
@@ -65,7 +65,7 @@ func (c *Coordinator) TestServer(ctx context.Context, input ServerInput) (result
 	}
 }
 
-func (c *Coordinator) validatedServer(ctx context.Context, input ServerInput) (mcpserver.Server, error) {
+func (c *Coordinator) probeCandidate(ctx context.Context, input ServerInput) (mcpserver.Server, error) {
 	var current *mcpserver.Server
 	if id, err := userServer(input.Name); err == nil {
 		stored, found, err := c.registry.Definition(ctx, id)
@@ -92,8 +92,12 @@ func serverCandidate(input ServerInput, current *mcpserver.Server) (mcpserver.Se
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
+	source := mcpserver.UserSource()
+	if current != nil {
+		source = current.Source
+	}
 	srv := mcpserver.Server{
-		Source:           mcpserver.UserSource(),
+		Source:           source,
 		Name:             input.Name,
 		Enabled:          input.Enabled,
 		Description:      input.Description,

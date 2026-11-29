@@ -125,6 +125,9 @@ fresh Runtime data directory for this development schema.
 A connected server continues serving during sign-in for the same recipient.
 The attempt has its own status. Runtime switches the connection after the
 candidate completes its handshake and Tool discovery.
+A connection probe can reuse the admitted OAuth token source for the same
+Connector, server, endpoint and headers. A different recipient requires its
+own OAuth authorization.
 
 Runtime commits a Connector choice with the selection acknowledgement before
 switching live connections. Repeating the same choice reuses those connections.
