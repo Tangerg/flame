@@ -3,7 +3,6 @@ package conversation
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -62,13 +61,6 @@ type InputContent struct {
 	Data     []byte
 }
 
-func (i InputContent) Clone() InputContent {
-	i.Text = strings.Clone(i.Text)
-	i.MimeType = strings.Clone(i.MimeType)
-	i.Data = slices.Clone(i.Data)
-	return i
-}
-
 func (i InputContent) Validate() error {
 	switch i.Kind {
 	case protocol.ContentBlockText:
@@ -90,15 +82,6 @@ type DroppedRun struct {
 	Input []InputContent
 }
 
-func (d DroppedRun) Clone() DroppedRun {
-	input := d.Input
-	d.Input = make([]InputContent, len(input))
-	for index, content := range input {
-		d.Input[index] = content.Clone()
-	}
-	return d
-}
-
 func (d DroppedRun) Validate() error {
 	if err := protocol.ValidateRunID(d.RunID); err != nil {
 		return fmt.Errorf("dropped run: %w", err)
@@ -109,20 +92,6 @@ func (d DroppedRun) Validate() error {
 		}
 	}
 	return nil
-}
-
-func (d DroppedRun) OpeningText() (string, int) {
-	parts := make([]string, 0, len(d.Input))
-	images := 0
-	for _, content := range d.Input {
-		switch content.Kind {
-		case protocol.ContentBlockText:
-			parts = append(parts, content.Text)
-		case protocol.ContentBlockImage:
-			images++
-		}
-	}
-	return strings.Join(parts, "\n\n"), images
 }
 
 type RollbackResult struct {
@@ -144,11 +113,21 @@ func (r RollbackResult) Validate() error {
 	return nil
 }
 
-func (r RollbackResult) FirstOpeningInput() (DroppedRun, bool) {
+func (r RollbackResult) FirstOpeningDraft() (text string, images int) {
 	for _, run := range r.Dropped {
-		if len(run.Input) != 0 {
-			return run.Clone(), true
+		if len(run.Input) == 0 {
+			continue
 		}
+		var parts []string
+		for _, content := range run.Input {
+			switch content.Kind {
+			case protocol.ContentBlockText:
+				parts = append(parts, content.Text)
+			case protocol.ContentBlockImage:
+				images++
+			}
+		}
+		return strings.Join(parts, "\n\n"), images
 	}
-	return DroppedRun{}, false
+	return "", 0
 }

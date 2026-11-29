@@ -181,6 +181,10 @@ spellings share a partition for the same store. Distinct reverse-proxy prefixes
 have separate partitions. This development cutover leaves prior authoring
 databases and JSON records in their original directories.
 
+The terminal recovers pending Session commands when opening the Session they
+belong to. An expired rollback stays in the Workbench and appears as an
+unconfirmed outcome when that Session is opened.
+
 `flame plugins get-command --request '<JSON>'` inspects the Core-owned original
 request using its retained `namespace` and `key`. It returns the original
 `route` and admitted `input`, including when that

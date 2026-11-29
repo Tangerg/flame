@@ -196,6 +196,12 @@ local drafts and journals with the store that can acknowledge their commands.
 Reopening the same store keeps its partition across Runtime process restarts.
 Each command still carries its own replay deadline.
 
+Terminal startup and Session switching recover the pending deletion, Steer and
+rollback for the selected Session before reading its snapshot. A fresh Session
+has no previous commands to recover. When rollback replay has expired, opening
+the Session reads Runtime's current state and reports the unresolved rollback.
+The original command remains in the Workbench.
+
 Start and Resume acceptance belongs to Runtime's durable command receipt. Before delivery or redelivery, the Run workflow reads `runs.getAcceptance` using the original namespace, key, and operation. `accepted` settles the local submission using the original Run, Segment, and optional input Item references; observation then restores current material through the existing coherent snapshot boundary. A later active Segment never replaces the opening Segment in the receipt. `retired` settles historical acceptance without subscribing to or canceling replacement material. `notRecorded` proves only the absence of a receipt at that read: it permits a same-key attempt only while the original replay guard still admits delivery. Expiry, a changed waiting set, a finished snapshot, and another command's receipt never authorize a new key or local settlement. Lookup errors preserve the unresolved outbox. Workbench settlement and local write retries name the acknowledged command explicitly; Run lifecycle frames advance only their projection and cannot acknowledge the FIFO head. Missing prepared content blocks redelivery, while acceptance lookup itself requires no attachment or payload reads.
 
 Workbench owns the entire installed-command intent lifecycle: capture and persist

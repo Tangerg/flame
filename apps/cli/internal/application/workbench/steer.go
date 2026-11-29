@@ -113,19 +113,6 @@ func (p PendingSteer) Message() authoring.Message     { return p.command.Message
 func (p PendingSteer) StagedAt() time.Time            { return p.stagedAt }
 func (p PendingSteer) Replay() authoring.ReplayGuard  { return p.replay }
 
-func (s *Store) PendingSteers() []PendingSteer {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	pending := make([]PendingSteer, 0, len(s.pendingSteers))
-	for _, steer := range s.pendingSteers {
-		pending = append(pending, steer.clone())
-	}
-	slices.SortFunc(pending, func(left, right PendingSteer) int {
-		return strings.Compare(left.sessionID, right.sessionID)
-	})
-	return pending
-}
-
 func (s *Store) PendingSteer(sessionID string) (PendingSteer, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

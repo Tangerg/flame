@@ -118,18 +118,21 @@ func settleDeletion(
 	return mutation.Rejected, err
 }
 
-func RecoverDeletions(
+func RecoverDeletion(
 	ctx context.Context,
 	runtime deletionRuntime,
 	store *workbench.Store,
+	sessionID string,
 	policy mutation.ReplayPolicy,
 	backoff retry.Backoff,
 ) error {
-	for _, pending := range store.PendingSessionDeletions() {
-		settled := settlePendingDeletion(ctx, runtime, store, pending, policy, backoff)
-		if settled.outcome == mutation.Unknown || settled.cleanup != nil {
-			return fmt.Errorf("recover session deletion %s: %w", pending.SessionID, errors.Join(settled.failure, settled.cleanup))
-		}
+	pending, exists := store.PendingSessionDeletion(sessionID)
+	if !exists {
+		return nil
+	}
+	settled := settlePendingDeletion(ctx, runtime, store, pending, policy, backoff)
+	if settled.outcome == mutation.Unknown || settled.cleanup != nil {
+		return errors.Join(settled.failure, settled.cleanup)
 	}
 	return nil
 }

@@ -131,7 +131,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	}
 	later := startRun("This later prompt must survive recovery.")
 	reopened := openStore()
-	if err := sessionworkflow.RecoverRollbacks(ctx, connection, reopened, policy, backoff); err != nil {
+	if err := sessionworkflow.RecoverRollback(ctx, connection, reopened, created.ID, policy, backoff); err != nil {
 		t.Fatal(err)
 	}
 	activation := workbench.SessionActivation{SessionID: created.ID, WorkspacePath: committed.Session.Workspace.Path}

@@ -2,8 +2,6 @@ package workbench
 
 import (
 	"errors"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -81,19 +79,6 @@ type SessionRollbackRecovery struct {
 	DroppedCount  int
 	OpeningImages int
 	Merged        bool
-}
-
-func (s *Store) PendingSessionRollbacks() []PendingSessionRollback {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	rollbacks := make([]PendingSessionRollback, 0, len(s.pendingRollbacks))
-	for _, pending := range s.pendingRollbacks {
-		rollbacks = append(rollbacks, pending.clone())
-	}
-	slices.SortFunc(rollbacks, func(left, right PendingSessionRollback) int {
-		return strings.Compare(left.SessionID, right.SessionID)
-	})
-	return rollbacks
 }
 
 func (s *Store) PendingSessionRollback(sessionID string) (PendingSessionRollback, bool) {

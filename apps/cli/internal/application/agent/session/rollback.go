@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
@@ -132,31 +131,12 @@ func settleRollback(
 		return RollbackResult{Outcome: mutation.Unknown}, errors.New("rollback receipt disagrees with the original command")
 	}
 	result := RollbackResult{Outcome: mutation.Confirmed}
-	if err := store.ConfirmSessionRollback(pending.SessionID, pending.CommandID, rollbackDraft(receipt.Dropped)); err != nil {
+	text, images := receipt.FirstOpeningDraft()
+	restoration := workbench.RollbackDraft{DroppedCount: len(receipt.Dropped), OpeningText: text, OpeningImages: images}
+	if err := store.ConfirmSessionRollback(pending.SessionID, pending.CommandID, restoration); err != nil {
 		return result, fmt.Errorf("save rollback restoration: %w", err)
 	}
 	return result, nil
-}
-
-func rollbackDraft(dropped []conversation.DroppedRun) workbench.RollbackDraft {
-	for _, run := range dropped {
-		var text []string
-		var images int
-		for _, part := range run.Input {
-			switch part.Kind {
-			case protocol.ContentBlockText:
-				text = append(text, part.Text)
-			case protocol.ContentBlockImage:
-				images++
-			}
-		}
-		if len(text) != 0 || images != 0 {
-			return workbench.RollbackDraft{
-				DroppedCount: len(dropped), OpeningText: strings.Join(text, "\n\n"), OpeningImages: images,
-			}
-		}
-	}
-	return workbench.RollbackDraft{DroppedCount: len(dropped)}
 }
 
 func rollbackRefused(err error) bool {
@@ -174,26 +154,24 @@ func rollbackRefused(err error) bool {
 		errors.Is(err, protocol.ErrCheckpointUnavailable) || errors.Is(err, protocol.ErrCheckpointConflict)
 }
 
-func RecoverRollbacks(
+func RecoverRollback(
 	ctx context.Context,
 	runtime rollbackRuntime,
 	store *workbench.Store,
+	sessionID string,
 	policy mutation.ReplayPolicy,
 	backoff retry.Backoff,
 ) error {
-	for _, pending := range store.PendingSessionRollbacks() {
-		if pending.Restoration != nil {
-			continue
-		}
-		result, err := settleRollback(ctx, runtime, store, pending, policy, backoff)
-		if err != nil {
-			return errors.Join(result.Refusal, err)
-		}
-		if errors.Is(result.Refusal, conversation.ErrSessionNotFound) {
-			if err := store.RetireSessionState(pending.SessionID); err != nil {
-				return err
-			}
-		}
+	pending, exists := store.PendingSessionRollback(sessionID)
+	if !exists || pending.Restoration != nil {
+		return nil
+	}
+	result, err := settleRollback(ctx, runtime, store, pending, policy, backoff)
+	if err != nil {
+		return errors.Join(result.Refusal, err)
+	}
+	if errors.Is(result.Refusal, conversation.ErrSessionNotFound) {
+		return store.RetireSessionState(sessionID)
 	}
 	return nil
 }

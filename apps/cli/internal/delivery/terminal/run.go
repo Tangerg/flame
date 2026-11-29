@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
@@ -18,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	flameauthoring "github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/term"
@@ -139,9 +137,6 @@ func Run(ctx context.Context, cfg Config) (runErr error) {
 	return err
 }
 
-// startApp builds the terminal app and reports what startup recovered: an
-// interrupted rollback, refused steers, unloaded plugins and unconfirmed
-// installed commands.
 func startApp(
 	ctx context.Context,
 	loop *program.Runtime,
@@ -152,7 +147,7 @@ func startApp(
 	results []extensions.LifecycleResult,
 	prompts *workbench.Queue,
 ) (*app, error) {
-	selected := prepared.opened.Session
+	selected := prepared.opened.snapshot.Session
 	activated, err := prepared.workbench.ActivateSession(workbench.SessionActivation{
 		SessionID: selected.ID, WorkspacePath: selected.Workspace.Path,
 		InitialDraft: flameauthoring.Message{Text: cfg.InitialPrompt},
@@ -167,14 +162,14 @@ func startApp(
 		mcp: cfg.MCP, plugins: cfg.Plugins,
 		diagnosticTools: cfg.DiagnosticTools, authoringContext: cfg.AuthoringContext,
 		hooks: cfg.Hooks, feedback: cfg.Feedback,
-		snapshot: prepared.opened, clientVersion: cfg.ClientVersion,
+		snapshot: prepared.opened.snapshot, clientVersion: cfg.ClientVersion,
 		pluginHost: extensionHost, pluginIssues: discovered.Issues,
 		attachments: prepared.attachments,
 		settings:    prepared.settings,
 		options:     prepared.options, keyBindings: prepared.keyBindings, queue: prompts,
 		workbench: prepared.workbench, initialDraft: activated.Draft, editor: prepared.editor,
-		recoveredSteers: prepared.recoveryIssues.steers.Accepted,
-		localDirectory:  cfg.LocalDirectory, detachOnExit: cfg.DetachOnExit,
+		recoveredSteer: prepared.opened.steer,
+		localDirectory: cfg.LocalDirectory, detachOnExit: cfg.DetachOnExit,
 	})
 	if err != nil {
 		return nil, err
@@ -183,13 +178,12 @@ func startApp(
 	if activated.Rollback != nil {
 		rollbackNotice = rollbackRecoveryNotice(*activated.Rollback)
 	}
-	active.announceStartup(
+	active.announceStartup(append(prepared.opened.recoveryNotices(),
 		rollbackNotice,
-		active.steering.refusedSteersNotice(prepared.recoveryIssues.steers.Refused),
 		unloadedPluginsNotice(results, discovered.Issues),
 		pendingInstalledCommandsNotice(prepared.workbench),
-	)
-	active.reportWorkbenchIssue(workbenchSteerOutbox, prepared.recoveryIssues.steer)
+	)...)
+	active.reportWorkbenchIssue(workbenchSteerOutbox, prepared.opened.steerIssue)
 	if err := loop.Dispatcher().Post(func() { active.shell.FocusPrompt() }); err != nil {
 		return nil, err
 	}
@@ -215,22 +209,16 @@ func (e terminalUnavailableError) Unwrap() error      { return e.cause }
 func (terminalUnavailableError) TerminalUnavailable() {}
 
 type preparedSession struct {
-	opened         conversation.SessionSnapshot
+	opened         openedSession
 	runtimeProfile RuntimeProfile
 	replayPolicy   mutation.ReplayPolicy
 	attachments    *attachment.Resolver
 	keyBindings    keyBindings
 	settings       settings.Config
 
-	options        flameauthoring.RunOptions
-	workbench      *workbench.Store
-	editor         *draftEditor
-	recoveryIssues sessionCommandRecovery
-}
-
-type sessionCommandRecovery struct {
-	steer  error
-	steers runworkflow.SteerRecovery
+	options   flameauthoring.RunOptions
+	workbench *workbench.Store
+	editor    *draftEditor
 }
 
 func prepareSession(ctx context.Context, cfg Config) (preparedSession, error) {
@@ -249,16 +237,10 @@ func prepareSession(ctx context.Context, cfg Config) (preparedSession, error) {
 	if authoring == nil {
 		return preparedSession{}, errors.New("session: workbench factory returned no authoring store")
 	}
-	recovery, err := recoverSessionCommands(ctx, cfg.Runtime, authoring, replayPolicy)
+	prepared, err := openPreparedSession(ctx, cfg, configured, bindings, authoring, replayPolicy)
 	if err != nil {
 		return preparedSession{}, errors.Join(err, authoring.Close())
 	}
-	prepared, err := openPreparedSession(ctx, cfg, configured, bindings, authoring)
-	prepared.replayPolicy = replayPolicy
-	if err != nil {
-		return preparedSession{}, errors.Join(err, authoring.Close())
-	}
-	prepared.recoveryIssues = recovery
 	return prepared, nil
 }
 
@@ -277,52 +259,23 @@ func validatedSessionConfig(cfg Config) (settings.Config, keyBindings, error) {
 	return configured, bindings, nil
 }
 
-func recoverSessionCommands(
-	ctx context.Context,
-	runtime Runtime,
-	authoring *workbench.Store,
-	replayPolicy mutation.ReplayPolicy,
-) (sessionCommandRecovery, error) {
-	recovery := sessionCommandRecovery{}
-	if err := session.RecoverDeletions(
-		ctx, runtime, authoring, replayPolicy, runtimeRecoveryBackoff,
-	); err != nil {
-		return sessionCommandRecovery{}, fmt.Errorf("recover session deletions: %w", err)
-	}
-	steers, err := runworkflow.RecoverSteers(
-		ctx, runtime, authoring, replayPolicy, runtimeRecoveryBackoff,
-	)
-	recovery.steers = steers
-	if err != nil {
-		if !errors.Is(err, runworkflow.ErrSteerReplayUnavailable) {
-			return sessionCommandRecovery{}, fmt.Errorf("recover steer commands: %w", err)
-		}
-		recovery.steer = fmt.Errorf("recover steer commands: %w", err)
-	}
-	if err := session.RecoverRollbacks(
-		ctx, runtime, authoring, replayPolicy, runtimeRecoveryBackoff,
-	); err != nil {
-		return sessionCommandRecovery{}, fmt.Errorf("recover session rollbacks: %w", err)
-	}
-	return recovery, nil
-}
-
 func openPreparedSession(
 	ctx context.Context,
 	cfg Config,
 	configured settings.Config,
 	bindings keyBindings,
 	authoring *workbench.Store,
+	replayPolicy mutation.ReplayPolicy,
 ) (preparedSession, error) {
 	options, err := configured.RunOptions()
 	if err != nil {
 		return preparedSession{}, fmt.Errorf("session run options: %w", err)
 	}
-	opened, err := session.Open(ctx, cfg.Runtime, cfg.SessionID, cfg.Workspace)
+	opened, err := openTerminalSession(ctx, cfg.Runtime, authoring, replayPolicy, cfg.SessionID, cfg.Workspace)
 	if err != nil {
 		return preparedSession{}, err
 	}
-	attachments, err := attachment.New(authoringDirectory(cfg.LocalDirectory, opened.Session.Workspace.Path))
+	attachments, err := attachment.New(authoringDirectory(cfg.LocalDirectory, opened.snapshot.Session.Workspace.Path))
 	if err != nil {
 		return preparedSession{}, fmt.Errorf("session attachments: %w", err)
 	}
@@ -331,7 +284,7 @@ func openPreparedSession(
 		return preparedSession{}, err
 	}
 	return preparedSession{
-		opened: opened, runtimeProfile: cfg.RuntimeProfile, attachments: attachments, keyBindings: bindings,
+		opened: opened, runtimeProfile: cfg.RuntimeProfile, replayPolicy: replayPolicy, attachments: attachments, keyBindings: bindings,
 		settings: configured, options: options,
 		workbench: authoring, editor: editor,
 	}, nil

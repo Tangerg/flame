@@ -52,12 +52,6 @@ func (s *Store) loadSessionDeletions() error {
 	return nil
 }
 
-func (s *Store) PendingSessionDeletions() []PendingSessionDeletion {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return sortedSessionDeletions(s.sessionDeletions)
-}
-
 func (s *Store) PendingSessionDeletion(sessionID string) (PendingSessionDeletion, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

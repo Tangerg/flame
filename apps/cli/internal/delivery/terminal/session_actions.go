@@ -151,7 +151,7 @@ func (l *sessionLifecycle) applyRollbackSettlement(settlement rollbackSettlement
 		l.root.message("rollback refused · " + errors.Join(result.Refusal, settlement.err).Error())
 		return nil
 	case mutation.Unknown:
-		l.root.message("rollback outcome is unknown. The original command is saved for recovery. " + settlement.err.Error())
+		l.root.message(rollbackOutcomeNotice(settlement.err))
 		return nil
 	case mutation.Confirmed:
 	default:
@@ -178,6 +178,10 @@ func (l *sessionLifecycle) applyRollbackSettlement(settlement rollbackSettlement
 
 func rollbackRecoveryNotice(recovery workbench.SessionRollbackRecovery) string {
 	return describeRollbackDraft("recovered rollback input", recovery)
+}
+
+func rollbackOutcomeNotice(cause error) string {
+	return "rollback outcome is unknown. The original command remains saved. " + cause.Error()
 }
 
 func describeRollbackDraft(action string, recovery workbench.SessionRollbackRecovery) string {

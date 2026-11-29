@@ -195,18 +195,3 @@ func (s *steerDesk) rejectSteer(pending workbench.PendingSteer) (authoring.Messa
 	s.report(workbenchSteerOutbox, nil)
 	return recovered, nil
 }
-
-func (s *steerDesk) refusedSteersNotice(refused []runworkflow.SteerRefusal) string {
-	if len(refused) == 0 {
-		return ""
-	}
-	causes := make([]string, 0, len(refused))
-	for _, refusal := range refused {
-		cause := refusal.Cause.Error()
-		if refusal.SessionID != s.session.current.ID {
-			cause = "session " + refusal.SessionID + ": " + cause
-		}
-		causes = append(causes, cause)
-	}
-	return "steer sent before restart was refused; attachments returned to the draft · " + strings.Join(causes, "; ")
-}

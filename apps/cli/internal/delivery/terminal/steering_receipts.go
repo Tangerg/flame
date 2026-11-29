@@ -163,7 +163,7 @@ func (s *steerReceipts) needingRead(sessionID string) []*steerReceipt {
 }
 
 func (s *steerDesk) restoreSteerReceipts(snapshot conversation.SessionSnapshot) {
-	for _, pending := range s.workbench.PendingSteers() {
+	if pending, exists := s.workbench.PendingSteer(snapshot.Session.ID); exists {
 		s.receipts.track(pending)
 	}
 	s.receipts.observeSnapshot(snapshot)

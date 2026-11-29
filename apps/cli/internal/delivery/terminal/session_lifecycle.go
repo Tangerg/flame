@@ -114,8 +114,22 @@ func (l *sessionLifecycle) switchSession(id string) {
 		return
 	}
 	l.runSessionChange("loading session",
-		func(ctx context.Context) (conversation.SessionSnapshot, error) { return l.runtime.GetSession(ctx, id) },
-		func(snapshot conversation.SessionSnapshot) error { return l.installSnapshot(snapshot) },
+		func(ctx context.Context) (openedSession, error) {
+			return openTerminalSession(ctx, l.runtime, l.workbench, l.replayPolicy, id, "")
+		},
+		func(opened openedSession) error {
+			if result, accepted := opened.steer.Accepted(); accepted {
+				l.steering.receipts.accept(result)
+			}
+			if err := l.installSnapshot(opened.snapshot); err != nil {
+				return err
+			}
+			l.report(workbenchSteerOutbox, opened.steerIssue)
+			for _, notice := range opened.recoveryNotices() {
+				l.root.message(notice)
+			}
+			return nil
+		},
 	)
 }
 

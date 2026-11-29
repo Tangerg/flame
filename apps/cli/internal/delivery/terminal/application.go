@@ -139,12 +139,12 @@ type appConfig struct {
 	clientVersion    string
 	snapshot         conversation.SessionSnapshot
 
-	pluginHost      *extensions.Host
-	pluginIssues    []extensions.SourceIssue
-	attachments     *attachment.Resolver
-	initialDraft    authoring.Message
-	recoveredSteers []runworkflow.SteerResult
-	settings        settings.Config
+	pluginHost     *extensions.Host
+	pluginIssues   []extensions.SourceIssue
+	attachments    *attachment.Resolver
+	initialDraft   authoring.Message
+	recoveredSteer runworkflow.SteerRecovery
+	settings       settings.Config
 
 	options        authoring.RunOptions
 	keyBindings    keyBindings
@@ -280,7 +280,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.sessions = a.lifecycle
 	a.buildScreens(cfg)
 	a.registerCommands()
-	for _, result := range cfg.recoveredSteers {
+	if result, accepted := cfg.recoveredSteer.Accepted(); accepted {
 		a.steering.receipts.accept(result)
 	}
 	a.lifecycle.restore(cfg.snapshot)

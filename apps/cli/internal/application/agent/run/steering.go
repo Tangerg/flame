@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
@@ -92,68 +91,45 @@ func DeliverSteer(
 	return result, err
 }
 
-type SteerRefusal struct {
-	SessionID string
-	Cause     error
-}
-
 type SteerRecovery struct {
-	Accepted []SteerResult
-	Refused  []SteerRefusal
+	accepted SteerResult
+	refusal  error
 }
 
-func RecoverSteers(
+func (r SteerRecovery) Accepted() (SteerResult, bool) {
+	return r.accepted, r.accepted.Outcome == mutation.Confirmed
+}
+
+func (r SteerRecovery) Refusal() error { return r.refusal }
+
+func RecoverSteer(
 	ctx context.Context,
 	runtime steerRuntime,
 	authoring *workbench.Store,
+	sessionID string,
 	policy mutation.ReplayPolicy,
 	backoff retry.Backoff,
 ) (SteerRecovery, error) {
-	if authoring == nil {
-		return SteerRecovery{}, workbench.ErrUnavailable
+	pending, exists := authoring.PendingSteer(sessionID)
+	if !exists {
+		return SteerRecovery{}, nil
 	}
-	var recovered SteerRecovery
-	var deferredSessions []string
-	var deferredFailures []error
-	for _, pending := range authoring.PendingSteers() {
-		if _, err := pending.ReplayCommand(); err != nil {
-			deferredSessions = append(deferredSessions, pending.SessionID())
-			deferredFailures = append(deferredFailures, err)
-			continue
+	result, err := DeliverSteer(ctx, runtime, authoring, pending, policy, backoff)
+	switch result.Outcome {
+	case mutation.Confirmed:
+		return SteerRecovery{accepted: result}, authoring.AcknowledgePendingSteer(sessionID, pending.CommandID())
+	case mutation.Rejected:
+		draft, _ := authoring.Draft(sessionID)
+		if _, rejectErr := authoring.RejectPendingSteer(sessionID, pending.CommandID(), draft); rejectErr != nil {
+			return SteerRecovery{}, errors.Join(err, rejectErr)
 		}
-		if !policy.Replayable(pending.Replay()) {
-			deferredSessions = append(deferredSessions, pending.SessionID())
-			continue
+		return SteerRecovery{refusal: err}, nil
+	case mutation.Unknown:
+		if errors.Is(err, flameauthoring.ErrCommandInputUnavailable) || errors.Is(err, mutation.ErrReplayGuaranteeUnavailable) {
+			err = errors.Join(ErrSteerReplayUnavailable, err)
 		}
-		result, err := DeliverSteer(ctx, runtime, authoring, pending, policy, backoff)
-		switch result.Outcome {
-		case mutation.Confirmed:
-			recovered.Accepted = append(recovered.Accepted, result)
-			if acknowledgeErr := authoring.AcknowledgePendingSteer(
-				pending.SessionID(), pending.CommandID(),
-			); acknowledgeErr != nil {
-				return recovered, errors.Join(err, acknowledgeErr)
-			}
-		case mutation.Rejected:
-			draft, _ := authoring.Draft(pending.SessionID())
-			if _, rejectErr := authoring.RejectPendingSteer(
-				pending.SessionID(), pending.CommandID(), draft,
-			); rejectErr != nil {
-				return recovered, errors.Join(err, rejectErr)
-			}
-			recovered.Refused = append(recovered.Refused, SteerRefusal{SessionID: pending.SessionID(), Cause: err})
-		case mutation.Unknown:
-			return recovered, err
-		default:
-			return recovered, errors.New("steer settlement returned an invalid outcome")
-		}
+		return SteerRecovery{}, err
+	default:
+		return SteerRecovery{}, errors.New("steer settlement returned an invalid outcome")
 	}
-	if len(deferredSessions) == 0 {
-		return recovered, nil
-	}
-	return recovered, errors.Join(fmt.Errorf(
-		"%w for sessions %s: input or runtime replay guarantee is unavailable",
-		ErrSteerReplayUnavailable,
-		strings.Join(deferredSessions, ", "),
-	), errors.Join(deferredFailures...))
 }
