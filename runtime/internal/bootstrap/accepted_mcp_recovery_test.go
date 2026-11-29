@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,9 +12,13 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runevent"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
@@ -109,7 +115,9 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	id := accepted[0].RootRunID().String()
 	original := accepted[0].Segments[len(accepted[0].Segments)-1]
 	upstream.cold.Store(true)
-	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
+	model, releaseModel := holdRecoveryReply(acceptedCrashModel(t, home))
+	defer releaseModel()
+	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.approvalMode = approval.ModeSafe
 	cfg.processRunner = runner
 	runtimeCtx, stop := context.WithCancel(t.Context())
@@ -153,6 +161,15 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if err != nil || held.Status != protocol.RunStatusRunning || held.ActiveSegmentID != original.SegmentID.String() {
 		t.Fatalf("the original Segment lost ownership while its source was connecting: %+v, %v", held, err)
 	}
+	client, arriving := connectRecoveryObserver(t, host)
+	target := protocol.SubscribeRunRequest{RunID: id, SegmentID: original.SegmentID.String(), Snapshot: true}
+	options := protocol.RunSubscriptionOptions{RequestMeta: acceptedCommandOptions().RequestMeta}
+	detaching, detach := context.WithTimeout(ctx, 150*time.Millisecond)
+	defer detach()
+	if _, _, err := client.SubscribeRun(detaching, target, options); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("observing the recovering Segment with a caller deadline returned %v", err)
+	}
+	waitForSignal(t, arriving, "the detached HTTP observation")
 	unrelated, err := endpoint.Call[protocol.GetRunRequest, *protocol.RunRef](ctx, delivery.RunsGet,
 		protocol.GetRunRequest{RunID: string(unrelatedID)}, protocol.CallMetadata{})
 	if err != nil || unrelated.Outcome == nil || unrelated.Outcome.Type != protocol.OutcomeLost {
@@ -160,33 +177,49 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	watching, stopWatching := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer stopWatching()
-	subscription := endpoint.Invoke(watching, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{
-		Topics: []protocol.RuntimeTopic{protocol.TopicRunsChanged},
-	}, protocol.CallMetadata{RequestMeta: acceptedCommandOptions().RequestMeta})
-	if subscription.Failure != nil {
-		t.Fatal(subscription.Failure)
+	type observation struct {
+		reply  *protocol.SubscribeRunResponse
+		events iter.Seq2[protocol.RunEvent, error]
+		err    error
 	}
+	opened := make(chan observation, 1)
+	go func() {
+		reply, events, err := client.SubscribeRun(watching, target, options)
+		opened <- observation{reply, events, err}
+	}()
+	waitForSignal(t, arriving, "the waiting HTTP observation")
 	upstream.release()
-	var finished *protocol.RunRef
-	for value, err := range subscription.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-		event := value.(protocol.RuntimeEvent)
-		if event.Type != protocol.RuntimeResync && !slices.Contains(event.RunIDs, id) {
-			continue
-		}
-		current, err := readRun(watching)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if current.Status == protocol.RunStatusFinished {
-			finished = current
+	select {
+	case stream := <-opened:
+		if outcome == protocol.OutcomeLost {
+			if !errors.Is(stream.err, protocol.ErrRunFinished) {
+				t.Fatalf("unrestorable Segment observation = %v, want finished", stream.err)
+			}
 			break
 		}
+		if stream.err != nil {
+			t.Fatal(stream.err)
+		}
+		reply := stream.reply
+		if reply.RunID != id || reply.SegmentID != target.SegmentID || reply.Snapshot == nil ||
+			!slices.ContainsFunc(reply.Snapshot.Runs, func(run protocol.RunRef) bool {
+				return run.ID == id && run.ActiveSegmentID == target.SegmentID && run.Status == protocol.RunStatusRunning
+			}) {
+			t.Fatalf("subscription opened on a different Segment: %+v", reply)
+		}
+		releaseModel()
+		events := waitForRunEvents(t, collectRunEvents(stream.events), "the resumed HTTP observation")
+		if !slices.ContainsFunc(events, func(event protocol.RunEvent) bool {
+			return event.RunID == id && event.SegmentID == target.SegmentID && event.Event.Type == runevent.SegmentFinished
+		}) {
+			t.Fatal("the restored stream omitted its terminal event")
+		}
+	case <-watching.Done():
+		t.Fatal("the HTTP observation did not follow the restored Segment")
 	}
-	if finished == nil || finished.Outcome == nil || finished.Outcome.Type != outcome {
-		t.Fatalf("terminal Run after the original connection settled = %+v, want %s", finished, outcome)
+	finished, err := readRun(ctx)
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != outcome {
+		t.Fatalf("terminal Run after the original connection settled = %+v, %v, want %s", finished, err, outcome)
 	}
 	effect, err := os.ReadFile(filepath.Join(home, "effect.txt"))
 	switch outcome {
@@ -249,4 +282,56 @@ func startUnrelatedRecoveryProbe(t *testing.T, api *delivery.Handler, home, prob
 	if err := os.WriteFile(probe, []byte(run.RunID), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func holdRecoveryReply(model chat.Model) (chat.Model, func()) {
+	release := make(chan struct{})
+	waiting := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+		if slices.ContainsFunc(request.Messages, func(message chat.Message) bool { return message.Role == chat.RoleTool }) {
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, context.Cause(ctx)
+			}
+		}
+		return model.Call(ctx, request)
+	})}
+	return waiting, sync.OnceFunc(func() { close(release) })
+}
+
+func connectRecoveryObserver(t *testing.T, host *Instance) (*runtimeclient.Client, <-chan struct{}) {
+	t.Helper()
+	const token = "recovery-observer-test-token"
+	server, err := runtimehttp.NewServer(runtimehttp.Config{
+		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
+		Addr: "127.0.0.1:0", ServerInfo: host.ServerInfo(), Authentication: mustLocalToken(t, token),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := server.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	arriving := make(chan struct{}, 2)
+	handler := server.Handler()
+	method := runtimehttp.Contract().Headers.Method
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(method) == delivery.RunsSubscribe.String() {
+			arriving <- struct{}{}
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(remote.Close)
+	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return client, arriving
 }

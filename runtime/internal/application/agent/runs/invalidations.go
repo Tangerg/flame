@@ -41,9 +41,8 @@ func (r *runPublications) event(runID identity.RunID, segmentID identity.Segment
 	}
 }
 
-// Published after the durable transition they describe: a client told a run moved
-// and then reading the old record would be worse than not being told.
-
+// A restored Segment needs the same invalidation when its journal becomes
+// available without changing the durable Run.
 func (r *runPublications) publishRunMoved(sessionID identity.SessionID, runID identity.RunID) {
 	r.invalidations.Notify(
 		invalidation.InSession(invalidation.Runs, sessionID, runID),

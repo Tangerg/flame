@@ -179,6 +179,7 @@ func (s *segmentStartup) abort(cause error) error {
 
 func (s *segmentStartup) activate(requestContext context.Context) (iter.Seq2[Event, error], error) {
 	spec := s.spec
+	restoring := spec.restoresSegments()
 	s.treeOwner.observation.Lock()
 	var openings []routeOpening
 	err := s.segments.registry.Open(Record{
@@ -216,6 +217,9 @@ func (s *segmentStartup) activate(requestContext context.Context) (iter.Seq2[Eve
 	// Durable activation may synchronously await a fact receipt from the pump.
 	// Consume events during activation; the owner gate still orders cancellation.
 	if publicationErr == nil {
+		if restoring {
+			s.segments.publications.publishRunMoved(spec.SessionID, spec.RunID)
+		}
 		go s.beginExecution()
 	}
 	go func() {
@@ -239,7 +243,7 @@ func (s *segmentStartup) activate(requestContext context.Context) (iter.Seq2[Eve
 			return nil, err
 		}
 	}
-	if s.spec.restoresSegments() {
+	if restoring {
 		subscription.Cancel()
 		return nil, nil
 	}
@@ -397,21 +401,16 @@ func (c *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, eve
 	}
 }
 
-func (c *Segments) Subscribe(ctx context.Context, req SubscribeRequest) (Subscription, error) {
-	req = req.clone()
-	live, err := c.addressSubscription(ctx, req)
+func (c *Segments) Subscribe(ctx context.Context, target SubscriptionTarget, cursor string) (Subscription, error) {
+	live, err := c.addressSubscription(ctx, target.clone())
 	if err != nil {
 		return Subscription{}, err
 	}
-	return subscribeLiveSegment(ctx, live, req)
+	return subscribeLiveSegment(ctx, live, cursor)
 }
 
-func (c *Segments) SubscribeSnapshot(ctx context.Context, req SubscribeRequest, read func(context.Context, identity.SessionID) error) (Subscription, error) {
-	req = req.clone()
-	if req.Cursor != "" {
-		return Subscription{}, errors.New("runs: snapshot subscription cannot replay a cursor")
-	}
-	live, err := c.addressSubscription(ctx, req)
+func (c *Segments) SubscribeSnapshot(ctx context.Context, target SubscriptionTarget, read func(context.Context, identity.SessionID) error) (Subscription, error) {
+	live, err := c.addressSubscription(ctx, target.clone())
 	if err != nil {
 		return Subscription{}, err
 	}
@@ -422,33 +421,33 @@ func (c *Segments) SubscribeSnapshot(ctx context.Context, req SubscribeRequest, 
 	}
 	// Waiting for publication may cross a park/finish/resume boundary. The
 	// snapshot must not describe a successor Segment while tailing the old one.
-	_, durable, err := c.addressLiveSegment(ctx, req.RunID, req.SegmentID)
+	_, durable, err := c.addressLiveSegment(ctx, target.RunID, target.SegmentID)
 	if err != nil {
 		return Subscription{}, err
 	}
 	if err := read(ctx, durable.SessionID()); err != nil {
 		return Subscription{}, err
 	}
-	return subscribeLiveSegment(ctx, live, req)
+	return subscribeLiveSegment(ctx, live, "")
 }
 
-func subscribeLiveSegment(ctx context.Context, live liveSegment, req SubscribeRequest) (Subscription, error) {
-	attached, err := live.owner.hub.attach(ctx, req.Cursor)
+func subscribeLiveSegment(ctx context.Context, live liveSegment, cursor string) (Subscription, error) {
+	attached, err := live.owner.hub.attach(ctx, cursor)
 	if err != nil {
 		return Subscription{}, err
 	}
 	return Subscription{Record: live.record, HeadCursor: attached.HeadCursor, Events: attached.Events}, nil
 }
 
-func (c *Segments) addressSubscription(ctx context.Context, req SubscribeRequest) (liveSegment, error) {
-	live, durable, err := c.addressLiveSegment(ctx, req.RunID, req.SegmentID)
-	if err != nil {
+func (c *Segments) addressSubscription(ctx context.Context, target SubscriptionTarget) (liveSegment, error) {
+	live, durable, err := c.addressLiveSegment(ctx, target.RunID, target.SegmentID)
+	if err != nil && !errors.Is(err, ErrSegmentRecovering) {
 		return liveSegment{}, err
 	}
-	if gap := durable.Capabilities().MissingFrom(req.CallerCapabilities); !gap.IsEmpty() {
-		return liveSegment{}, fmt.Errorf("runs: run %q: %w", req.RunID, &rundomain.InsufficientCapabilitiesError{Missing: gap})
+	if gap := durable.Capabilities().MissingFrom(target.CallerCapabilities); !gap.IsEmpty() {
+		return liveSegment{}, fmt.Errorf("runs: run %q: %w", target.RunID, &rundomain.InsufficientCapabilitiesError{Missing: gap})
 	}
-	return live, nil
+	return live, err
 }
 
 // Live addressing and the durable recording of a steer both ask the Run the
@@ -491,7 +490,7 @@ func (c *Segments) addressLiveSegment(ctx context.Context, runID identity.RunID,
 		return liveSegment{}, rundomain.Run{}, err
 	}
 	if !liveFound {
-		return liveSegment{}, rundomain.Run{}, fmt.Errorf("runs: run %q is running segment %q with no live stream", runID, segmentID)
+		return liveSegment{}, run, fmt.Errorf("%w: %q", ErrSegmentRecovering, segmentID)
 	}
 	if live.record.SegmentID != segmentID {
 		return liveSegment{}, rundomain.Run{}, fmt.Errorf(

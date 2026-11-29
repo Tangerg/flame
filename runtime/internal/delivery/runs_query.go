@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
@@ -216,27 +217,22 @@ func (s *Handler) SubscribeRun(ctx context.Context, in protocol.SubscribeRunRequ
 	if err != nil {
 		return nil, nil, err
 	}
-	request := runs.SubscribeRequest{
-		RunID:              runID,
-		SegmentID:          segmentID,
-		Cursor:             strings.TrimPrefix(afterEventIDFrom(ctx), protocol.IDPrefixEvent),
-		CallerCapabilities: caller,
+	target := runs.SubscriptionTarget{RunID: runID, SegmentID: segmentID, CallerCapabilities: caller}
+	cursor := strings.TrimPrefix(afterEventIDFrom(ctx), protocol.IDPrefixEvent)
+	if in.Snapshot && cursor != "" {
+		return nil, nil, protocol.NewFailure(protocol.ErrInvalidParams, "snapshot subscription cannot replay a cursor")
 	}
 	var snapshot *protocol.SessionSnapshot
-	var attached runs.Subscription
-	if in.Snapshot {
-		if request.Cursor != "" {
-			return nil, nil, protocol.NewFailure(protocol.ErrInvalidParams, "snapshot subscription cannot replay a cursor")
+	attached, err := s.attachRunObservation(ctx, runID.String(), func() (runs.Subscription, error) {
+		if !in.Snapshot {
+			return s.runStreams.Subscribe(ctx, target, cursor)
 		}
-		attached, err = s.runStreams.SubscribeSnapshot(ctx, request, func(ctx context.Context, sessionID identity.SessionID) error {
+		return s.runStreams.SubscribeSnapshot(ctx, target, func(ctx context.Context, sessionID identity.SessionID) error {
 			var readErr error
 			snapshot, readErr = s.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: sessionID.String(), IncludeDescendants: true})
 			return readErr
 		})
-	} else {
-		attached, err = s.runStreams.Subscribe(ctx, request)
-	}
-
+	})
 	if err != nil {
 		return nil, nil, wireLiveSegmentError(err)
 	}
@@ -248,6 +244,38 @@ func (s *Handler) SubscribeRun(ctx context.Context, in protocol.SubscribeRunRequ
 	return &protocol.SubscribeRunResponse{
 		RunID: in.RunID, SegmentID: attached.Record.SegmentID.String(), HeadEventID: head, Snapshot: snapshot,
 	}, mapRunEvents(attached.Events), nil
+}
+
+func (s *Handler) attachRunObservation(ctx context.Context, runID string, attach func() (runs.Subscription, error)) (runs.Subscription, error) {
+	attached, err := attach()
+	if !errors.Is(err, runs.ErrSegmentRecovering) {
+		return attached, err
+	}
+	watching, stop := context.WithCancel(ctx)
+	defer stop()
+	_, changes, err := s.SubscribeRuntime(watching, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicRunsChanged}})
+	if err != nil {
+		return runs.Subscription{}, err
+	}
+	// The Segment may have become observable before the watcher registered.
+	if attached, err := attach(); !errors.Is(err, runs.ErrSegmentRecovering) {
+		return attached, err
+	}
+	for change, err := range changes {
+		if err != nil {
+			return runs.Subscription{}, err
+		}
+		if change.Type != protocol.RuntimeResync && len(change.RunIDs) != 0 && !slices.Contains(change.RunIDs, runID) {
+			continue
+		}
+		if attached, err := attach(); !errors.Is(err, runs.ErrSegmentRecovering) {
+			return attached, err
+		}
+	}
+	if err := context.Cause(ctx); err != nil {
+		return runs.Subscription{}, err
+	}
+	return runs.Subscription{}, errors.New("delivery: Run changes ended before the segment became observable")
 }
 
 func wireLiveSegmentError(err error) error {

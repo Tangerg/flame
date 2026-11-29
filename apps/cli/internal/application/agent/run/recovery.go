@@ -9,8 +9,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-const sessionAttachAttempts = 8
-
 type RecoverySource interface {
 	SessionReader
 	SubscribeRun(context.Context, conversation.SubscribeRun) (conversation.SegmentStream, error)
@@ -39,26 +37,15 @@ func RecoverSegment(ctx context.Context, source RecoverySource, sessionID, runID
 }
 
 func AttachSession(ctx context.Context, source RecoverySource, sessionID string) (Recovery, error) {
-	for range sessionAttachAttempts {
-		first, err := readSnapshot(ctx, source, sessionID)
-		if err != nil {
-			return Recovery{}, err
-		}
-		run, ok := first.ActiveRun()
-		if !ok || run.Status != protocol.RunStatusRunning {
-			return stateWithoutStream(first), nil
-		}
-
-		recovered, err := attach(ctx, source, sessionID, run)
-		if err != nil {
-			if RecoveryRequired(err) {
-				continue
-			}
-			return Recovery{}, err
-		}
-		return recovered, nil
+	first, err := readSnapshot(ctx, source, sessionID)
+	if err != nil {
+		return Recovery{}, err
 	}
-	return Recovery{}, fmt.Errorf("%w: session %s did not hold a stable active segment", conversation.ErrStaleSegment, sessionID)
+	run, ok := first.ActiveRun()
+	if !ok || run.Status != protocol.RunStatusRunning {
+		return stateWithoutStream(first), nil
+	}
+	return attach(ctx, source, sessionID, run)
 }
 
 func attach(ctx context.Context, source RecoverySource, sessionID string, run conversation.Run) (Recovery, error) {

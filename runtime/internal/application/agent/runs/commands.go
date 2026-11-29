@@ -31,6 +31,7 @@ var (
 	ErrRunWaiting               = errors.New("runs: run is waiting for a response")
 	ErrRunFinished              = errors.New("runs: run has finished")
 	ErrStaleSegment             = errors.New("runs: run is executing a different segment")
+	ErrSegmentRecovering        = errors.New("runs: running segment has no live owner yet")
 	ErrInstallationChanged      = errors.New("runs: installation changed during run assembly")
 	ErrInterruptNotOpen         = errors.New("runs: interrupt not open")
 	ErrInvalidInterruptResponse = errors.New("runs: invalid interrupt response")
@@ -297,14 +298,13 @@ func (s SteerCommand) clone() SteerCommand {
 	return s
 }
 
-type SubscribeRequest struct {
+type SubscriptionTarget struct {
 	RunID              identity.RunID
 	SegmentID          identity.SegmentID
-	Cursor             string
 	CallerCapabilities run.Capabilities
 }
 
-func (s SubscribeRequest) clone() SubscribeRequest {
+func (s SubscriptionTarget) clone() SubscriptionTarget {
 	s.CallerCapabilities = s.CallerCapabilities.Clone()
 	return s
 }

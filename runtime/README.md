@@ -26,6 +26,9 @@ Core `2026-11-29.2` accepts Run replay cursors on `runs.subscribe`.
 `runs.start` and `runs.resume` return their original acknowledgement on keyed
 redelivery and close that response stream after the acknowledgement. Subscribe
 with the acknowledged Run and Segment identities to open a new observation.
+If the accepted Segment is recovering, subscription waits for its journal
+within the caller's lifetime. A Segment that finishes or changes before its
+journal becomes available returns the corresponding Run state.
 Go callers pass `protocol.CommandOptions` to start and resume. Rebuild Protocol
 clients and installed consumers together for the new version.
 

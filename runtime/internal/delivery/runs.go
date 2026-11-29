@@ -10,7 +10,7 @@ import (
 const (
 	RunsStart                 Name = "runs.start"
 	RunsResume                Name = "runs.resume"
-	runsSubscribe             Name = "runs.subscribe"
+	RunsSubscribe             Name = "runs.subscribe"
 	RunsCancel                Name = "runs.cancel"
 	RunsSteer                 Name = "runs.steer"
 	RunsGet                   Name = "runs.get"
@@ -74,7 +74,7 @@ func registerRuns(registry *Registry) {
 	})
 
 	registry.subscription(MethodMeta{
-		Name: runsSubscribe, GoName: "SubscribeRun",
+		Name: RunsSubscribe, GoName: "SubscribeRun",
 		ReplayCursor: ReplayCursorRun,
 		Acknowledgement: []AcknowledgementMatch{
 			{Request: runIDField, Result: runIDField, Compare: AcknowledgementEcho},
