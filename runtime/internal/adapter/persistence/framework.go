@@ -22,7 +22,7 @@ func openFrameworkDatabase(ctx context.Context, path string) (sqlite.Store, fram
 		Path: path, Admission: admission,
 		Owners: []sqlite.OwnerSchema{{
 			ID: flameOwner, Statements: currentSchema(),
-			References: owner.references, ProjectInstallation: owner.projectInstallation,
+			References: referencedPluginReleases, ProjectInstallation: owner.projectInstallation,
 		}},
 	})
 	if err != nil {
@@ -51,21 +51,25 @@ type frameworkOwner struct {
 	installations *InstallationStore
 }
 
-func (o *frameworkOwner) references(ctx context.Context, executor sqlite.Reader, installation framehost.InstallationID) ([]framevalue.Digest, error) {
+func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, installation framehost.InstallationID) ([]framevalue.Digest, error) {
+	rows, err := reader.QueryContext(ctx, `SELECT digest FROM pending_plugin_release_references WHERE installation_id=? ORDER BY digest`, installation)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	var releases []framevalue.Digest
-	err := o.db.withReader(ctx, executor, func(ctx context.Context) error {
-		dependencies, err := pendingPluginDependencies(ctx, o.db)
+	for rows.Next() {
+		var text string
+		if err := rows.Scan(&text); err != nil {
+			return nil, err
+		}
+		release, err := framevalue.ParseDigest(text)
 		if err != nil {
-			return err
+			return nil, fmt.Errorf("sqlite: decode retained release for installation %s: %w", installation, err)
 		}
-		for _, dependency := range dependencies {
-			if dependency.InstallationID.Host() == installation {
-				releases = append(releases, dependency.Digest)
-			}
-		}
-		return nil
-	})
-	return releases, err
+		releases = append(releases, release)
+	}
+	return releases, rows.Err()
 }
 
 func (o *frameworkOwner) projectInstallation(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) error {

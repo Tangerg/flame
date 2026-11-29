@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"slices"
+	"strings"
 
 	flameidentity "github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -165,46 +166,57 @@ func (s *pluginCommandStore) save(ctx context.Context, command *plugin.Command, 
 		if r.Phase != plugin.CommandPrepared && (r.Phase != plugin.CommandRetired || binding.Valid) {
 			return plugin.ErrInvalid
 		}
-		_, err = s.db.connection(ctx).ExecContext(ctx, `INSERT INTO plugin_commands(id,binding_json,phase) VALUES(?,?,?)`, r.ID, binding, r.Phase)
-		return err
+		db := s.db.connection(ctx)
+		if _, err := db.ExecContext(ctx, `INSERT INTO plugin_commands(id,binding_json,phase) VALUES(?,?,?)`, r.ID, binding, r.Phase); err != nil {
+			return err
+		}
+		for _, dependency := range r.Activation.Dependencies {
+			if _, err := db.ExecContext(ctx, `INSERT INTO plugin_command_release_references(command_id,installation_id,digest) VALUES(?,?,?)`,
+				r.ID, dependency.InstallationID.String(), dependency.Digest.String()); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
+func pendingCommandCondition() string {
+	phases := plugin.PendingCommandPhases()
+	names := make([]string, len(phases))
+	for index, phase := range phases {
+		names[index] = string(phase)
+	}
+	return "command.phase IN ('" + strings.Join(names, "','") + "')"
+}
+
 func pendingCommandBindings(ctx context.Context, db *database) ([]plugin.Activation, error) {
-	return scopedValue(ctx, db.read, func(ctx context.Context) ([]plugin.Activation, error) {
-		phases := plugin.PendingCommandPhases()
-		args := make([]any, len(phases))
-		for index, phase := range phases {
-			args[index] = phase
+	rows, err := db.connection(ctx).QueryContext(ctx, `SELECT binding_json FROM plugin_commands command WHERE `+pendingCommandCondition()+` ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var bindings []plugin.Activation
+	for rows.Next() {
+		var source string
+		if err := rows.Scan(&source); err != nil {
+			return nil, err
 		}
-		rows, err := db.connection(ctx).QueryContext(ctx, `SELECT binding_json FROM plugin_commands WHERE phase IN (`+placeholders(len(phases))+`) ORDER BY id`, args...)
+		var binding storedPluginCommandBinding
+		if err := json.Unmarshal([]byte(source), &binding, json.RejectUnknownMembers(true)); err != nil {
+			return nil, err
+		}
+		provider, err := binding.provider()
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
-		var bindings []plugin.Activation
-		for rows.Next() {
-			var source string
-			if err := rows.Scan(&source); err != nil {
-				return nil, err
-			}
-			var binding storedPluginCommandBinding
-			if err := json.Unmarshal([]byte(source), &binding, json.RejectUnknownMembers(true)); err != nil {
-				return nil, err
-			}
-			provider, err := binding.provider()
-			if err != nil {
-				return nil, err
-			}
-			activation, err := plugins.ReadActivation([]byte(binding.Activation))
-			if err != nil {
-				return nil, err
-			}
-			if !slices.Contains(activation.Dependencies, provider) {
-				return nil, plugin.ErrInvalid
-			}
-			bindings = append(bindings, activation)
+		activation, err := plugins.ReadActivation([]byte(binding.Activation))
+		if err != nil {
+			return nil, err
 		}
-		return bindings, rows.Err()
-	})
+		if !slices.Contains(activation.Dependencies, provider) {
+			return nil, plugin.ErrInvalid
+		}
+		bindings = append(bindings, activation)
+	}
+	return bindings, rows.Err()
 }

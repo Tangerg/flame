@@ -878,9 +878,9 @@ lease and verify the selected artifact through Frame's held directory authority.
 and uninstall; it is never collected automatically. Content remains retained
 while an installation selects or stages it, a content lease is live, or business
 or execution evidence requires it. Reclamation reads those current owners under
-the shared Admission before retiring unretained bytes. It queries installation
-references by digest and shares the pending usage read with Frame's installation
-admission and MCP recovery. After replacing a stage,
+the shared Admission before retiring unretained bytes. Reclamation and Frame's
+installation admission query durable release references. MCP recovery reads the
+original bindings for pending work. After replacing a stage,
 selecting a release or uninstalling, Runtime offers the exact digests whose
 installation references the transaction released. Startup sweeps bytes left by
 abandoned preparations or references that retired during the previous lifetime.
@@ -948,9 +948,11 @@ from the canonical union of owner-provided dependency projections: the installat
 release digest set of every owned executable manifest, covering package Skills and
 installation MCP tools, and the same set stored relationally with each pending
 execution checkpoint in the checkpoint's own transaction, plus unresolved commands'
-durable original installation/release bindings. Installation admission
-queries only that projection by installation and never decodes a continuation, so
-an unrelated or unreadable checkpoint cannot block another installation's change.
+durable original installation/release bindings. Checkpoint and command writes
+derive typed release references in their own transactions. Installation admission
+uses the references for the addressed installation, and recovery decodes the
+original binding when it restores execution. This schema requires a fresh
+Runtime data directory.
 Installation changes, including the capacity check of a new install, and the
 publication of an assembled execution and command binding/dispatch share one short serialization point. Run
 assembly, model resolution and package reads happen outside it, so a pending change

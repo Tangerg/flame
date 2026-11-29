@@ -26,15 +26,6 @@ const (
 	disabledSkill  = "skill"
 )
 
-func (s *InstallationStore) retainsRelease(ctx context.Context, digest framevalue.Digest) (bool, error) {
-	var retained bool
-	text := digest.String()
-	err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(
-		SELECT 1 FROM plugin_installations WHERE selected_digest=? OR staged_digest=?
-	)`, text, text).Scan(&retained)
-	return retained, err
-}
-
 func (s *InstallationStore) List(ctx context.Context) ([]plugin.Snapshot, error) {
 	var result []plugin.Snapshot
 	err := s.db.read(ctx, func(ctx context.Context) error {

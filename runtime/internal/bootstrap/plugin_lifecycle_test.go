@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -182,6 +183,20 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if staged.InstallationID != installed.ID || current.Selected.Digest != release.Digest || current.Staged == nil || current.Staged.Digest != staged.Digest {
 		t.Fatal("staging changed executable selection")
 	}
+	t.Run("installation changes require only retained release identities", func(t *testing.T) {
+		added := invoke(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: filepath.Join(firstPartyPackages, "brand")}, "install-unrelated-after-park")
+		if added.Failure != nil {
+			t.Fatal(added.Failure)
+		}
+		unrelated := added.Value.(*protocol.PluginReleaseRef)
+		makeCheckpointBindingUnreadable(t, cfg.stores.DataDirectory)
+		if result := invoke(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: unrelated.InstallationID}, "remove-unrelated-with-unreadable-checkpoint"); result.Failure != nil {
+			t.Errorf("unrelated release removal depended on checkpoint decoding: %v", result.Failure)
+		}
+		if result := invoke(delivery.PluginsSelect, *staged, "select-retained-with-unreadable-checkpoint"); !errors.Is(result.Failure, protocol.ErrPluginInUse) {
+			t.Errorf("unreadable checkpoint lost its retained release protection: %v", result.Failure)
+		}
+	})
 	blocked := invoke(delivery.PluginsSelect, *staged, "select-while-waiting")
 	if blocked.Failure == nil || !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("waiting dependency switch: %v", blocked.Failure)
@@ -212,6 +227,34 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if len(discovered.Skills) != 0 {
 		t.Fatal("disabled skill remained available")
 	}
+}
+
+func makeCheckpointBindingUnreadable(t *testing.T, directory string) {
+	t.Helper()
+	db, err := persistencefixture.OpenRawSQL(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	var root, original string
+	var position int
+	if err := db.QueryRowContext(t.Context(), `SELECT root_member_id, position, binding_json
+		FROM executor_checkpoint_bindings ORDER BY root_member_id, position LIMIT 1`).Scan(&root, &position, &original); err != nil {
+		t.Fatal(err)
+	}
+	const updateBinding = `UPDATE executor_checkpoint_bindings SET binding_json=? WHERE root_member_id=? AND position=?`
+	if _, err := db.ExecContext(t.Context(), updateBinding, `{"unreadable":true}`, root, position); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := db.ExecContext(context.Background(), updateBinding, original, root, position); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 func writeInvalidPluginManifest(t *testing.T, manifest string) string {

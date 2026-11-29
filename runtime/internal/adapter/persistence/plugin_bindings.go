@@ -161,29 +161,33 @@ func (b *Bundle) RecoverPluginBindings(ctx context.Context) error {
 }
 
 func (b *Bundle) PendingPluginBindings(ctx context.Context) ([]plugin.Activation, error) {
-	bindings, _, err := pendingPluginReferences(ctx, b.db)
-	if err != nil {
-		return nil, err
-	}
-	var result []plugin.Activation
-	for _, binding := range bindings {
-		if !slices.ContainsFunc(result, binding.Equal) {
-			result = append(result, binding)
+	return scopedValue(ctx, b.db.read, func(ctx context.Context) ([]plugin.Activation, error) {
+		commands, err := pendingCommandBindings(ctx, b.db)
+		if err != nil {
+			return nil, err
 		}
-	}
-	return result, nil
+		checkpoints, err := pendingCheckpointBindings(ctx, b.db)
+		if err != nil {
+			return nil, err
+		}
+		var result []plugin.Activation
+		for _, binding := range append(commands, checkpoints...) {
+			if !slices.ContainsFunc(result, binding.Equal) {
+				result = append(result, binding)
+			}
+		}
+		return result, nil
+	})
 }
 
 func (b *Bundle) RetainsPluginContent(ctx context.Context, digest framevalue.Digest) (bool, error) {
-	retained, err := scopedValue(ctx, b.db.read, func(ctx context.Context) (bool, error) {
-		installed, err := b.Installations.retainsRelease(ctx, digest)
-		if err != nil || installed {
-			return installed, err
-		}
-		dependencies, err := pendingPluginDependencies(ctx, b.db)
-		return slices.ContainsFunc(dependencies, func(dependency plugin.Dependency) bool {
-			return dependency.Digest == digest
-		}), err
+	text := digest.String()
+	var retained bool
+	err := b.db.read(ctx, func(ctx context.Context) error {
+		return b.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(
+			SELECT 1 FROM plugin_installations WHERE selected_digest=? OR staged_digest=?
+			UNION ALL SELECT 1 FROM pending_plugin_release_references WHERE digest=?
+		)`, text, text, text).Scan(&retained)
 	})
 	if err != nil || retained {
 		return retained, err
@@ -192,29 +196,4 @@ func (b *Bundle) RetainsPluginContent(ctx context.Context, digest framevalue.Dig
 	return slices.ContainsFunc(executions, func(dependency framehost.ReleaseRef) bool {
 		return dependency.Release == digest
 	}), err
-}
-
-func pendingPluginReferences(ctx context.Context, db *database) ([]plugin.Activation, []plugin.Dependency, error) {
-	return scopedPair(ctx, db.read, func(ctx context.Context) ([]plugin.Activation, []plugin.Dependency, error) {
-		commands, err := pendingCommandBindings(ctx, db)
-		if err != nil {
-			return nil, nil, err
-		}
-		checkpoints, resources, err := pendingCheckpointReferences(ctx, db)
-		if err != nil {
-			return nil, nil, err
-		}
-		return append(commands, checkpoints...), resources, nil
-	})
-}
-
-func pendingPluginDependencies(ctx context.Context, db *database) ([]plugin.Dependency, error) {
-	bindings, dependencies, err := pendingPluginReferences(ctx, db)
-	if err != nil {
-		return nil, err
-	}
-	for _, activation := range bindings {
-		dependencies = append(dependencies, activation.Dependencies...)
-	}
-	return plugin.CompactDependencies(dependencies), nil
 }

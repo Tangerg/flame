@@ -391,6 +391,7 @@ func currentSchema() []string {
             phase TEXT NOT NULL CHECK (phase IN ('prepared','dispatched','observed','retired')),
             CHECK (binding_json IS NOT NULL OR phase='retired')
         )`,
+		pluginCommandReleaseReferencesSchema(),
 		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_command BEFORE UPDATE OF id,binding_json ON plugin_commands
             BEGIN SELECT RAISE(ABORT,'command binding is immutable'); END`,
 		`CREATE TRIGGER IF NOT EXISTS plugin_command_phase BEFORE UPDATE OF phase ON plugin_commands
@@ -614,9 +615,12 @@ func currentSchema() []string {
 			binding_json TEXT NOT NULL CHECK(json_valid(binding_json)),
 			PRIMARY KEY(root_member_id, position)
 		)`,
-		executorCheckpointResourcesSchema(),
-		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_resources_installation
-			ON executor_checkpoint_resources(installation_id)`,
+		checkpointReleaseReferencesSchema(),
+		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_release_installation
+			ON executor_checkpoint_release_references(installation_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_plugin_command_release_installation
+			ON plugin_command_release_references(installation_id)`,
+		pendingReleaseReferencesSchema(),
 		// Deliberately not foreign-keyed: feedback may reference runtime records that were
 		// already cleaned up.
 		`CREATE TABLE IF NOT EXISTS session_annotations (
@@ -682,11 +686,34 @@ func mcpOAuthSessionsSchema() string {
 		)`, digestCheck("target_fingerprint"))
 }
 
-func executorCheckpointResourcesSchema() string {
-	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS executor_checkpoint_resources (
+func checkpointReleaseReferencesSchema() string {
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS executor_checkpoint_release_references (
 			root_member_id TEXT NOT NULL REFERENCES executor_checkpoints(root_member_id) ON DELETE CASCADE,
 			installation_id TEXT NOT NULL CHECK (%s),
 			digest TEXT NOT NULL CHECK (%s),
+			direct_resource INTEGER NOT NULL CHECK (direct_resource IN (0, 1)),
 			PRIMARY KEY(root_member_id, installation_id, digest)
 		)`, installationIDCheck("installation_id"), digestCheck("digest"))
+}
+
+func pluginCommandReleaseReferencesSchema() string {
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_command_release_references (
+			command_id TEXT NOT NULL REFERENCES plugin_commands(id) ON DELETE CASCADE,
+			installation_id TEXT NOT NULL CHECK (%s),
+			digest TEXT NOT NULL CHECK (%s),
+			PRIMARY KEY(command_id, installation_id, digest)
+		)`, installationIDCheck("installation_id"), digestCheck("digest"))
+}
+
+func pendingReleaseReferencesSchema() string {
+	return `CREATE VIEW IF NOT EXISTS pending_plugin_release_references AS
+		SELECT reference.installation_id, reference.digest
+		  FROM executor_checkpoint_release_references reference
+		  JOIN executor_checkpoints checkpoint USING (root_member_id)
+		 WHERE ` + pendingCheckpointCondition + `
+		UNION
+		SELECT reference.installation_id, reference.digest
+		  FROM plugin_command_release_references reference
+		  JOIN plugin_commands command ON command.id=reference.command_id
+		 WHERE ` + pendingCommandCondition()
 }
