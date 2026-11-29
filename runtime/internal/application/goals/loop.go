@@ -158,7 +158,7 @@ func (d *Driver) driveRun(ctx context.Context, g *goal.Goal) (settlement runSett
 	if !started {
 		return settlement, err
 	}
-	if result.Reopened() {
+	if result.Events == nil {
 		return runSettlement{}, nil
 	}
 	finished, observationErr := drainRootBoundary(result.Events, result.RunID)

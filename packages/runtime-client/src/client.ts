@@ -81,6 +81,16 @@ export function observeNotifications<M extends WireNotificationName>(
         );
         return;
       }
+      if (metadata?.eventStream?.cursor && method !== NOTIFICATIONS_RUN_EVENT) {
+        consumer.fail(
+          new RpcProtocolError(
+            method,
+            [{ path: "$.id", detail: "is only valid on Run replay notifications" }],
+            metadata.requestId,
+          ),
+        );
+        return;
+      }
 
       let params: WireNotificationParams[M];
       try {
@@ -314,26 +324,12 @@ function assertCallOptions<M extends WireMethodName>(
   if (callOptions.idempotencyNamespace !== undefined && callOptions.idempotencyKey === undefined) {
     throw new TypeError("An idempotency namespace requires an idempotency key");
   }
-  if (callOptions.lastEventId !== undefined)
-    assertReplayCursor(
-      method,
-      requiresIdempotency,
-      callOptions.idempotencyKey,
-      callOptions.lastEventId,
-    );
+  if (callOptions.lastEventId !== undefined) assertReplayCursor(method, callOptions.lastEventId);
 }
 
-function assertReplayCursor(
-  method: WireMethodName,
-  requiresIdempotency: boolean,
-  idempotencyKey: string | undefined,
-  lastEventId: string,
-): void {
+function assertReplayCursor(method: WireMethodName, lastEventId: string): void {
   if (!wireMethodAcceptsReplayCursor(method)) {
     throw new TypeError(`${method} does not accept a run replay cursor`);
-  }
-  if (requiresIdempotency && idempotencyKey === undefined) {
-    throw new TypeError("A run command replay cursor requires an idempotency key");
   }
   if (lastEventId === "") return;
   if (lastEventId.length > MAXIMUM_RUN_EVENT_ID_CHARACTERS) {

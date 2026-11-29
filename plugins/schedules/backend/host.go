@@ -57,7 +57,7 @@ func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) erro
 	if err != nil {
 		return err
 	}
-	options := protocol.RunCommandOptions{IdempotencyKey: key, IdempotencyNamespace: namespace}
+	options := protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: namespace}
 	if start.Background != nil {
 		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},

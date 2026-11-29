@@ -59,7 +59,7 @@ func TestClientRejectsResumeAcknowledgementsThatChangeInputPresence(t *testing.T
 			if withInput {
 				request.Input = []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "additional input"}}
 			}
-			result, _, err := client.ResumeRun(t.Context(), request, protocol.RunCommandOptions{
+			result, _, err := client.ResumeRun(t.Context(), request, protocol.CommandOptions{
 				IdempotencyKey: "resume-response", IdempotencyNamespace: testsupport.IdempotencyNamespace,
 			})
 			if result != nil || !errors.Is(err, protocol.ErrInvalidResponse) || !errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {

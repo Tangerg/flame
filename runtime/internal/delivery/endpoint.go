@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 
-	flameidentity "github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/samber/lo"
@@ -291,7 +290,7 @@ func validateReplayCursor(method MethodMeta, options protocol.CallMetadata) *pro
 	case method.ReplayCursor != ReplayCursorRun:
 		return protocol.NewFailure(protocol.ErrInvalidParams, "this operation does not accept a run replay cursor")
 	}
-	if err := flameidentity.ValidateEventIdentity(options.AfterEventID); err != nil {
+	if err := protocol.ValidateRunEventID(options.AfterEventID); err != nil {
 		return protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("run replay cursor: %v", err))
 	}
 	return nil

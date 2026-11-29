@@ -206,7 +206,7 @@ func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record
 	}
 	observation, cancel := context.WithCancel(ctx)
 	defer cancel()
-	reply, _, err := host.StartRun(observation, request, protocol.RunCommandOptions{
+	reply, _, err := host.StartRun(observation, request, protocol.CommandOptions{
 		IdempotencyKey: key, IdempotencyNamespace: work.Namespace, RequestMeta: meta,
 	})
 	if err != nil {

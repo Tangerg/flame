@@ -88,10 +88,6 @@ func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*p
 	receipt := &protocol.StartRunResponse{
 		RunID: result.RunID.String(), SegmentID: result.SegmentID.String(), UserItemID: result.UserItemID.String(),
 	}
-	if result.Reopened() {
-		events, err := s.acceptedRunEvents(ctx, result)
-		return receipt, events, err
-	}
 	return receipt, mapRunEvents(result.Events), nil
 }
 
@@ -101,32 +97,6 @@ func runCommandIdentity(ctx context.Context) *runs.CommandIdentity {
 		return nil
 	}
 	return &runs.CommandIdentity{Key: identity.key, Fingerprint: identity.fingerprint}
-}
-
-func (s *Handler) acceptedRunEvents(ctx context.Context, accepted runs.StartResult) (iter.Seq2[protocol.RunEvent, error], error) {
-	if accepted.Opening == runs.OpeningRetired {
-		return emptyRunEventStream, nil
-	}
-	_, events, err := s.SubscribeRun(ctx, protocol.SubscribeRunRequest{RunID: accepted.RunID.String(), SegmentID: accepted.SegmentID.String()})
-	switch {
-	case unattachable(err):
-		return emptyRunEventStream, nil
-	case err != nil:
-		return nil, err
-	default:
-		return events, nil
-	}
-}
-
-var emptyRunEventStream iter.Seq2[protocol.RunEvent, error] = func(func(protocol.RunEvent, error) bool) {}
-
-func unattachable(err error) bool {
-	return errors.Is(err, protocol.ErrRunNotFound) ||
-		errors.Is(err, protocol.ErrRunWaiting) ||
-		errors.Is(err, protocol.ErrRunFinished) ||
-		errors.Is(err, protocol.ErrStaleSegment) ||
-		errors.Is(err, protocol.ErrReplayCursorInvalid) ||
-		errors.Is(err, protocol.ErrReplayUnavailable)
 }
 
 func decodeRunInput(blocks []protocol.ContentBlock) ([]transcript.ContentBlock, error) {

@@ -12,8 +12,8 @@ import (
 
 type runBinding interface {
 	GetRunAcceptance(context.Context, protocol.GetRunAcceptanceRequest, protocol.CallOptions) (*protocol.RunAcceptance, error)
-	StartRun(context.Context, protocol.StartRunRequest, protocol.RunCommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error)
-	ResumeRun(context.Context, protocol.ResumeRunRequest, protocol.RunCommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error)
+	StartRun(context.Context, protocol.StartRunRequest, protocol.CommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error)
+	ResumeRun(context.Context, protocol.ResumeRunRequest, protocol.CommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error)
 	SubscribeRun(context.Context, protocol.SubscribeRunRequest, protocol.RunSubscriptionOptions) (*protocol.SubscribeRunResponse, iter.Seq2[protocol.RunEvent, error], error)
 	SteerRun(context.Context, protocol.SteerRunRequest, protocol.CommandOptions) (*protocol.SteerRunResponse, error)
 	CancelRun(context.Context, protocol.CancelRunRequest, protocol.CommandOptions) (*protocol.CancelRunResponse, error)
@@ -41,7 +41,7 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 	if err != nil {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	options, err := r.runCommandOptionsFor(input.CommandID)
+	options, err := r.commandOptionsFor(input.CommandID)
 	if err != nil {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
@@ -93,7 +93,7 @@ func (r *Connection) ResumeRun(ctx context.Context, input conversation.ResumeRun
 		}
 		request.Input = content
 	}
-	options, err := r.runCommandOptionsFor(input.CommandID)
+	options, err := r.commandOptionsFor(input.CommandID)
 	if err != nil {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
@@ -152,10 +152,7 @@ func (r *Connection) SubscribeRun(ctx context.Context, input conversation.Subscr
 }
 
 func (r *Connection) subscribeRun(ctx context.Context, input conversation.SubscribeRun) (conversation.SegmentStream, *protocol.SessionSnapshot, error) {
-	options, err := r.subscriptionOptions(input.AfterEventID)
-	if err != nil {
-		return conversation.SegmentStream{}, nil, err
-	}
+	options := protocol.RunSubscriptionOptions{RequestMeta: r.meta, AfterEventID: input.AfterEventID}
 	ack, events, err := r.runs.SubscribeRun(ctx, protocol.SubscribeRunRequest{
 		RunID: input.RunID, SegmentID: input.SegmentID, Snapshot: input.Snapshot,
 	}, options)
@@ -171,9 +168,6 @@ func (r *Connection) subscribeRun(ctx context.Context, input conversation.Subscr
 	headEventID := ""
 	if ack.HeadEventID != nil {
 		headEventID = *ack.HeadEventID
-	}
-	if _, err := r.subscriptionOptions(headEventID); err != nil {
-		return conversation.SegmentStream{}, nil, runtimeContractViolation("subscribe run returned an invalid head event id: %v", err)
 	}
 	stream := conversation.SegmentStream{
 		RunID: ack.RunID, SegmentID: ack.SegmentID, HeadEventID: headEventID,

@@ -105,7 +105,7 @@ func consume(ctx context.Context, runtime *flameruntime.Runtime) error {
 	if _, err := runtime.Discover(ctx, protocol.CallOptions{}); err != nil {
 		return err
 	}
-	_, events, err := runtime.StartRun(ctx, protocol.StartRunRequest{}, protocol.RunCommandOptions{})
+	_, events, err := runtime.StartRun(ctx, protocol.StartRunRequest{}, protocol.CommandOptions{})
 	if err != nil {
 		return err
 	}

@@ -2,10 +2,6 @@ import { isExpectedAbort, retainCleanupFailure } from "./body";
 import { type EventSourceMessage } from "eventsource-parser";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
 import { isResponse, parseRpcMessage, type RpcMessage } from "../rpcMessage";
-import {
-  wireMethodAcceptsReplayCursor,
-  type WireStreamingMethodName,
-} from "@flame/runtime-client/methods";
 
 interface EventStreamTextParser {
   feed(chunk: string): void;
@@ -15,7 +11,6 @@ const sseMessageEvent = "message";
 
 export function admitStreamFrame(
   event: EventSourceMessage,
-  method: WireStreamingMethodName,
   maximumFrameBytes: number | undefined,
   requestId: string | undefined,
 ): RpcMessage {
@@ -35,12 +30,7 @@ export function admitStreamFrame(
   const message = parseRpcMessage(event.data);
   if (!message) throw invalid("$", "must contain a valid JSON-RPC envelope");
   const cursor = event.id;
-  if (
-    cursor !== undefined &&
-    cursor !== "" &&
-    (isResponse(message) || !wireMethodAcceptsReplayCursor(method))
-  )
-    throw invalid("$.id", "is only valid on Run replay notifications");
+  if (cursor && isResponse(message)) throw invalid("$.id", "is only valid on event notifications");
   return message;
 }
 

@@ -94,7 +94,7 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 	}
 	started, events, err := client.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "delegate both tasks"}},
-	}, protocol.RunCommandOptions{RequestMeta: metadata, IdempotencyKey: "root-stream-start", IdempotencyNamespace: namespace})
+	}, protocol.CommandOptions{RequestMeta: metadata, IdempotencyKey: "root-stream-start", IdempotencyNamespace: namespace})
 	if err != nil {
 		t.Fatal(err)
 	}

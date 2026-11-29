@@ -73,10 +73,10 @@ func (r *Client) ListModelEndpoints(ctx context.Context, request protocol.ListMo
 func (r *Client) ListModelInvocations(ctx context.Context, request protocol.ListModelInvocationsRequest, options protocol.CallOptions) (*protocol.Page[protocol.ModelInvocation], error) {
 	return r.invoke[protocol.ListModelInvocationsRequest, *protocol.Page[protocol.ModelInvocation]](ctx, "modelInvocations.list", request, options.Metadata())
 }
-func (r *Client) StartRun(ctx context.Context, request protocol.StartRunRequest, options protocol.RunCommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error) {
+func (r *Client) StartRun(ctx context.Context, request protocol.StartRunRequest, options protocol.CommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error) {
 	return r.invokeStream[protocol.StartRunRequest, *protocol.StartRunResponse, protocol.RunEvent](ctx, "runs.start", request, options.Metadata())
 }
-func (r *Client) ResumeRun(ctx context.Context, request protocol.ResumeRunRequest, options protocol.RunCommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error) {
+func (r *Client) ResumeRun(ctx context.Context, request protocol.ResumeRunRequest, options protocol.CommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error) {
 	return r.invokeStream[protocol.ResumeRunRequest, *protocol.ResumeRunResponse, protocol.RunEvent](ctx, "runs.resume", request, options.Metadata())
 }
 func (r *Client) SubscribeRun(ctx context.Context, request protocol.SubscribeRunRequest, options protocol.RunSubscriptionOptions) (*protocol.SubscribeRunResponse, iter.Seq2[protocol.RunEvent, error], error) {

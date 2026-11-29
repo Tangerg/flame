@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
@@ -200,44 +199,6 @@ func (r *Connection) originalCommandOptions(commandID authoring.CommandID) (prot
 	return protocol.CommandOptions{
 		RequestMeta: r.meta, IdempotencyKey: string(commandID),
 		IdempotencyNamespace: r.profile.IdempotencyLimits().Namespace,
-	}, nil
-}
-
-func (r *Connection) runCommandOptions() protocol.RunCommandOptions {
-	key := string(mutation.NewCommandID())
-	return protocol.RunCommandOptions{
-		RequestMeta: r.meta, IdempotencyKey: key,
-		IdempotencyNamespace: r.profile.IdempotencyLimits().Namespace,
-	}
-}
-
-func (r *Connection) runCommandOptionsFor(commandID authoring.CommandID) (protocol.RunCommandOptions, error) {
-	if commandID == "" {
-		return r.runCommandOptions(), nil
-	}
-	if err := commandID.Validate(); err != nil {
-		return protocol.RunCommandOptions{}, err
-	}
-	return protocol.RunCommandOptions{
-		RequestMeta: r.meta, IdempotencyKey: string(commandID),
-		IdempotencyNamespace: r.profile.IdempotencyLimits().Namespace,
-	}, nil
-}
-
-func (r *Connection) subscriptionOptions(afterEventID string) (protocol.RunSubscriptionOptions, error) {
-	if afterEventID != "" {
-		if len(afterEventID) > protocol.MaximumRunEventIDCharacters {
-			return protocol.RunSubscriptionOptions{}, fmt.Errorf(
-				"run replay cursor exceeds the %d-character transport limit", protocol.MaximumRunEventIDCharacters,
-			)
-		}
-		if !strings.HasPrefix(afterEventID, protocol.IDPrefixEvent) {
-			return protocol.RunSubscriptionOptions{}, errors.New("run replay cursor has invalid event-id framing")
-		}
-	}
-	return protocol.RunSubscriptionOptions{
-		RequestMeta:  r.meta,
-		AfterEventID: afterEventID,
 	}, nil
 }
 

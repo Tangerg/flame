@@ -291,26 +291,13 @@ func (r *Registry) subscription[Capability, Params, Ack, Event any](
 	meta MethodMeta,
 	call func(Capability, context.Context, Params) (Ack, iter.Seq2[Event, error], error),
 ) {
-	meta.ReplayCursor = replayCursorNone
-	r.registerSubscription(meta, call)
-}
-
-func (r *Registry) registerSubscription[Capability, Params, Ack, Event any](
-	meta MethodMeta,
-	call func(Capability, context.Context, Params) (Ack, iter.Seq2[Event, error], error),
-) {
 	meta.Kind = KindStream
 	meta.Operation = OperationSubscription
 	meta.Idempotency = idempotencyNone
+	if meta.ReplayCursor == "" {
+		meta.ReplayCursor = replayCursorNone
+	}
 	r.registerStream(meta, call)
-}
-
-func (r *Registry) runSubscription[Capability, Params, Ack, Event any](
-	meta MethodMeta,
-	call func(Capability, context.Context, Params) (Ack, iter.Seq2[Event, error], error),
-) {
-	meta.ReplayCursor = ReplayCursorRun
-	r.registerSubscription(meta, call)
 }
 
 func (r *Registry) runStreamOwnerCommand[Capability, Params, Ack, Event any](
@@ -320,7 +307,7 @@ func (r *Registry) runStreamOwnerCommand[Capability, Params, Ack, Event any](
 	meta.Kind = KindStream
 	meta.Operation = OperationCommand
 	meta.Idempotency = IdempotencyOwnerRun
-	meta.ReplayCursor = ReplayCursorRun
+	meta.ReplayCursor = replayCursorNone
 	r.registerStream(meta, call)
 }
 

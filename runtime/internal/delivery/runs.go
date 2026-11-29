@@ -72,8 +72,9 @@ func registerRuns(registry *Registry) {
 		return service.ResumeRun(ctx, request)
 	})
 
-	registry.runSubscription(MethodMeta{
+	registry.subscription(MethodMeta{
 		Name: runsSubscribe, GoName: "SubscribeRun",
+		ReplayCursor: ReplayCursorRun,
 		Acknowledgement: []AcknowledgementMatch{
 			{Request: runIDField, Result: runIDField, Compare: AcknowledgementEcho},
 			{Request: segmentIDField, Result: segmentIDField, Compare: AcknowledgementEcho},

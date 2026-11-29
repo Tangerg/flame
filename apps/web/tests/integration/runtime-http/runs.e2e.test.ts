@@ -49,6 +49,80 @@ function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): str
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
   const fixture = useRuntimeFixture("runs");
 
+  it("refuses a subscription cursor before admitting a Run command", async () => {
+    const source = await fixture.client.sessions.create();
+    const target = await fixture.client.sessions.create();
+    try {
+      const opening = await fixture.client.runs.start({
+        sessionId: asSessionId(source.id),
+        input: [{ type: "text", text: "E2E_RUN produce an event cursor." }],
+      });
+      const events = await collectRunEvents(originalOpeningEvents(opening));
+      const cursor = events.at(-1)?.eventId;
+      if (!cursor) throw new Error("the source Run did not publish an event cursor");
+
+      const response = await fixture.postRPC(
+        "runs.start",
+        {
+          sessionId: target.id,
+          input: [{ type: "text", text: "E2E_RUN a cursor cannot admit this request." }],
+        },
+        {
+          Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
+          [HTTP_HEADERS.idempotencyKey]: "opening-with-subscription-cursor",
+          [HTTP_HEADERS.lastEventId]: cursor,
+        },
+      );
+      const body = await response.text();
+      expect(response.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.documentMediaType);
+      expect(parseJSON(body)).toMatchObject({
+        error: { data: { problem: { type: "invalid_params" } } },
+      });
+      await expect(
+        fixture.client.runs.list({ sessionId: asSessionId(target.id) }),
+      ).resolves.toMatchObject({ data: [] });
+    } finally {
+      await fixture.client.sessions.delete(asSessionId(target.id));
+      await fixture.client.sessions.delete(asSessionId(source.id));
+    }
+  });
+
+  it("returns the original acceptance without opening another observation", async () => {
+    const session = await fixture.client.sessions.create();
+    const gate = createProviderGate("E2E_REPLAY_RECEIPT");
+    fixture.providerGate = gate;
+    const start = () =>
+      fixture.postRPC(
+        "runs.start",
+        {
+          sessionId: session.id,
+          input: [{ type: "text", text: "E2E_REPLAY_RECEIPT retain this original acceptance." }],
+        },
+        {
+          Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
+          [HTTP_HEADERS.idempotencyKey]: "run-opening-acceptance",
+        },
+      );
+    const frames = (body: string) =>
+      [...body.matchAll(/^data: (.+)$/gm)].map((match) => parseJSON(match[1]!));
+    let original: Response | undefined;
+    try {
+      original = await start();
+      await within(gate.arrived.promise, "the original Run to reach the provider");
+      const replay = await start();
+      gate.release.resolve();
+      const [originalBody, replayBody] = await Promise.all([original.text(), replay.text()]);
+      const opening = frames(originalBody);
+      expect(opening.length).toBeGreaterThan(1);
+      expect(frames(replayBody)).toEqual([opening[0]]);
+    } finally {
+      gate.release.resolve();
+      if (original && !original.bodyUsed) await original.body?.cancel();
+      fixture.providerGate = undefined;
+      await fixture.client.sessions.delete(asSessionId(session.id));
+    }
+  });
+
   it("streams a complete run and reconciles its durable state", async () => {
     const session = await fixture.client.sessions.create({
       workspace: { path: fixture.root },

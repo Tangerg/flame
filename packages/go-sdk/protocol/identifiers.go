@@ -49,5 +49,5 @@ func ValidateItemID(value string) error {
 }
 
 func ValidateRunEventID(value string) error {
-	return flameidentity.ValidateResource("event", value, MaximumRunEventIDCharacters)
+	return flameidentity.ValidateEventIdentity(value)
 }

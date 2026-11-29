@@ -106,8 +106,9 @@ input and presentation code may consume it without importing the client API.
 
 Mutation handles retain the original key and receipt authority after uncertain
 responses. An unresolved retry continues the original command. After
-confirmation, retries return the observed result or refusal directly. To open a
-fresh observation of an acknowledged Run, use `runs.subscribe`.
+confirmation, retries return the observed result or refusal directly. Use
+`runs.subscribe` to observe an acknowledged Run, with a snapshot or an optional
+replay cursor for its Segment.
 Opening a keyed mutation validates and stages the command synchronously. A
 staging failure throws its original error before a mutation handle is issued.
 `createMutationSettler` reports that error through its settlement promise.

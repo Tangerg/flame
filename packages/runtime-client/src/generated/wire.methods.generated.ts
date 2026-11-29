@@ -615,14 +615,14 @@ export const WIRE_METHOD_POLICY = {
     operation: "command",
     response: "stream",
     idempotency: "ownerRun",
-    replayCursor: "run",
+    replayCursor: "none",
     pagination: "none",
   },
   "runs.resume": {
     operation: "command",
     response: "stream",
     idempotency: "ownerRun",
-    replayCursor: "run",
+    replayCursor: "none",
     pagination: "none",
   },
   "runs.subscribe": {

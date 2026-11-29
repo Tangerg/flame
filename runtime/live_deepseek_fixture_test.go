@@ -223,7 +223,7 @@ func (f liveDeepSeekFixture) runTurn(t *testing.T, sessionID, prompt string) liv
 	started, events, err := f.runtime.StartRun(f.ctx, protocol.StartRunRequest{
 		SessionID: sessionID,
 		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: prompt}},
-	}, protocol.RunCommandOptions{IdempotencyKey: rand.Text()})
+	}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -155,12 +155,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     let consumption: Promise<void> | undefined;
     const parser = createParser({
       onEvent(event) {
-        const msg = admitStreamFrame(
-          event,
-          method,
-          maximumEventStreamFrameBytes,
-          metadata.requestId,
-        );
+        const msg = admitStreamFrame(event, maximumEventStreamFrameBytes, metadata.requestId);
         const consumed = method === "plugins.stream" ? Promise.withResolvers<void>() : undefined;
         consumption = consumed?.promise;
         parsedEvent = {

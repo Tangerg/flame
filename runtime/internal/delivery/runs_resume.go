@@ -59,10 +59,6 @@ func (s *Handler) ResumeRun(ctx context.Context, in protocol.ResumeRunRequest) (
 		userItemID := result.UserItemID.String()
 		response.UserItemID = &userItemID
 	}
-	if result.Reopened() {
-		events, err := s.acceptedRunEvents(ctx, result)
-		return response, events, err
-	}
 	return response, mapRunEvents(result.Events), nil
 }
 

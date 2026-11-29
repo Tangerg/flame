@@ -1098,7 +1098,7 @@
             },
             {
               "name": "ResumeRun",
-              "signature": "func(ctx context.Context, request protocol.ResumeRunRequest, options protocol.RunCommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error)"
+              "signature": "func(ctx context.Context, request protocol.ResumeRunRequest, options protocol.CommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error)"
             },
             {
               "name": "RetirePluginCommand",
@@ -1166,7 +1166,7 @@
             },
             {
               "name": "StartRun",
-              "signature": "func(ctx context.Context, request protocol.StartRunRequest, options protocol.RunCommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error)"
+              "signature": "func(ctx context.Context, request protocol.StartRunRequest, options protocol.CommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error)"
             },
             {
               "name": "SteerRun",
@@ -10798,7 +10798,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-11-29.1\""
+          "value": "\"2026-11-29.2\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -17223,34 +17223,6 @@
           "underlying": "string"
         },
         {
-          "name": "RunCommandOptions",
-          "kind": "struct",
-          "fields": [
-            {
-              "name": "RequestMeta",
-              "type": "RequestMeta"
-            },
-            {
-              "name": "IdempotencyKey",
-              "type": "string"
-            },
-            {
-              "name": "IdempotencyNamespace",
-              "type": "string"
-            },
-            {
-              "name": "AfterEventID",
-              "type": "string"
-            }
-          ],
-          "methods": [
-            {
-              "name": "Metadata",
-              "signature": "func() CallMetadata"
-            }
-          ]
-        },
-        {
           "name": "RunEvent",
           "kind": "struct",
           "fields": [
@@ -21111,7 +21083,7 @@
             },
             {
               "name": "ResumeRun",
-              "signature": "func(ctx context.Context, request protocol.ResumeRunRequest, options protocol.RunCommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error)"
+              "signature": "func(ctx context.Context, request protocol.ResumeRunRequest, options protocol.CommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error)"
             },
             {
               "name": "RetirePluginCommand",
@@ -21179,7 +21151,7 @@
             },
             {
               "name": "StartRun",
-              "signature": "func(ctx context.Context, request protocol.StartRunRequest, options protocol.RunCommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error)"
+              "signature": "func(ctx context.Context, request protocol.StartRunRequest, options protocol.CommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error)"
             },
             {
               "name": "SteerRun",

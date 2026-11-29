@@ -314,20 +314,11 @@ type Subscription struct {
 	Events     iter.Seq2[Event, error]
 }
 
-type Opening uint8
-
-const (
-	OpeningAdmitted Opening = iota
-	OpeningReopened
-	OpeningRetired
-)
-
 type StartResult struct {
 	RunID      identity.RunID
 	SegmentID  identity.SegmentID
 	UserItemID identity.ItemID
 	Events     iter.Seq2[Event, error]
-	Opening    Opening
 }
 
 func (r RootExecutionStart) Validate() error {
@@ -407,5 +398,3 @@ func (a *ActiveRunConflictError) Error() string {
 }
 
 func (a *ActiveRunConflictError) Unwrap() error { return ErrRunAdmissionBusy }
-
-func (r StartResult) Reopened() bool { return r.Opening != OpeningAdmitted }

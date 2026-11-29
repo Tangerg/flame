@@ -21,13 +21,6 @@ func (o PluginCallOptions) Clone() PluginCallOptions {
 	return o
 }
 
-type RunCommandOptions struct {
-	RequestMeta          RequestMeta
-	IdempotencyKey       string
-	IdempotencyNamespace string
-	AfterEventID         string
-}
-
 type RunSubscriptionOptions struct {
 	RequestMeta  RequestMeta
 	AfterEventID string
@@ -54,13 +47,6 @@ func (o CommandOptions) Metadata() CallMetadata {
 
 func (o PluginCallOptions) Metadata() CallMetadata {
 	return CallMetadata{RequestMeta: o.RequestMeta.withDefaultVersion(), IdempotencyKey: o.IdempotencyKey, IdempotencyNamespace: o.IdempotencyNamespace}
-}
-
-func (o RunCommandOptions) Metadata() CallMetadata {
-	return CallMetadata{
-		RequestMeta: o.RequestMeta.withDefaultVersion(), IdempotencyKey: o.IdempotencyKey,
-		IdempotencyNamespace: o.IdempotencyNamespace, AfterEventID: o.AfterEventID,
-	}
 }
 
 func (o RunSubscriptionOptions) Metadata() CallMetadata {

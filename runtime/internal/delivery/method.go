@@ -334,16 +334,8 @@ func (m MethodMeta) validateIdempotency() error {
 }
 
 func (m MethodMeta) validateReplayCursor() error {
-	if m.ReplayCursor != ReplayCursorRun {
-		return nil
-	}
-	switch {
-	case m.Kind != KindStream:
-		return fmt.Errorf("%s: only a streaming method may accept a run replay cursor", m.Name)
-	case m.Operation == OperationCommand && m.Idempotency != IdempotencyOwnerRun:
-		return fmt.Errorf("%s: a cursor-aware command must own its run opening", m.Name)
-	case m.Operation != OperationCommand && m.Operation != OperationSubscription:
-		return fmt.Errorf("%s: only a run command or subscription may accept a run replay cursor", m.Name)
+	if m.ReplayCursor == ReplayCursorRun && m.Operation != OperationSubscription {
+		return fmt.Errorf("%s: only a subscription may accept a run replay cursor", m.Name)
 	}
 	return nil
 }

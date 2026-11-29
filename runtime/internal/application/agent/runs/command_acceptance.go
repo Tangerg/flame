@@ -209,11 +209,7 @@ func lookupAcceptedCommand(ctx context.Context, acceptances commandAcceptanceRea
 	if !found {
 		return StartResult{}, false, nil
 	}
-	opening := OpeningRetired
-	if record.RetainsMaterial() {
-		opening = OpeningReopened
-	}
 	return StartResult{
-		RunID: accepted.RunID, SegmentID: accepted.SegmentID, UserItemID: accepted.UserItemID, Opening: opening,
+		RunID: accepted.RunID, SegmentID: accepted.SegmentID, UserItemID: accepted.UserItemID,
 	}, true, nil
 }

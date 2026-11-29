@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-11-29.1",
+  "protocolVersion": "2026-11-29.2",
   "features": [
     "reasoning",
     "multimodal",
@@ -369,7 +369,7 @@
       "kind": "stream",
       "operation": "command",
       "idempotency": "ownerRun",
-      "replayCursor": "run",
+      "replayCursor": "none",
       "pagination": "none",
       "errors": [
         "plugin_unavailable",
@@ -392,7 +392,7 @@
       "kind": "stream",
       "operation": "command",
       "idempotency": "ownerRun",
-      "replayCursor": "run",
+      "replayCursor": "none",
       "pagination": "none",
       "errors": [
         "run_not_found",
