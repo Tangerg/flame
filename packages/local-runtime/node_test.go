@@ -1,21 +1,29 @@
 package localruntime
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 )
 
 func TestNodeSelectionUsesOnlyHostDistribution(t *testing.T) {
-	if _, err := NodeForExecutable("node"); err == nil {
-		t.Fatal("relative host executable admitted")
+	if _, err := DistributionAt("node"); err == nil {
+		t.Fatal("relative distribution admitted")
 	}
-	executable := filepath.Join(t.TempDir(), "host with 空格", "flame")
-	selected, err := NodeForExecutable(executable)
+	directory := filepath.Join(t.TempDir(), "host with 空格")
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	distribution, err := DistributionAt(directory)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !filepath.IsAbs(selected.Command()) || !filepath.IsLocal(mustRelative(t, filepath.Dir(executable), selected.Command())) {
+	selected, err := distribution.Node()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !filepath.IsAbs(selected.Command()) || !filepath.IsLocal(mustRelative(t, distribution.Directory(), selected.Command())) {
 		t.Fatal("companion escaped host distribution")
 	}
 	args := selected.Arguments("/leased entry/start.mjs")

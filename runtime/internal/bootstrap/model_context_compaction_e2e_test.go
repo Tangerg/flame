@@ -44,6 +44,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		stores,
 		stores.Providers,
 		"sha256:0000000000000000000000000000000000000000000000000000000000000000",
+		testsupport.CurrentDistribution(t),
 	)
 	cfg.modelProviders = testChatResolver(client)
 	cfg.userHome = home

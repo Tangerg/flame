@@ -36,6 +36,7 @@ func runtimeConfigWithRequiredDeps(t *testing.T) assemblyConfig {
 	}
 	t.Cleanup(func() { _ = stores.Close() })
 	return assemblyConfig{
+		deployment:       testsupport.CurrentDistribution(t),
 		processRunner:    testProcessRunner(t),
 		stores:           stores,
 		defaultSelection: testsupport.MustModelSelection("anthropic", "claude-test"),
@@ -137,7 +138,7 @@ func testProcessRunner(t *testing.T) *runner.Daemon {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(directory) })
-	value, err := runner.NewDaemon(runner.DaemonConfig{Executable: testsupport.RunnerExecutable(t), Directory: directory, StartTimeout: 10 * time.Second})
+	value, err := runner.NewDaemon(runner.DaemonConfig{Executable: testsupport.CurrentDistribution(t).RunnerExecutable(), Directory: directory, StartTimeout: 10 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

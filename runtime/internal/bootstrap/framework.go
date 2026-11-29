@@ -86,7 +86,7 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*plugin
 		return nil, err
 	}
 	lifetime.toolResources = append(lifetime.toolResources, terminalStep(content.Close))
-	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases)
+	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases, cfg.deployment)
 }
 
 func retainedPluginContent(ctx context.Context, stores *persistence.Bundle, digest framevalue.Digest) (bool, error) {
@@ -223,8 +223,8 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err := recovery.restore(ctx); err != nil && !errors.Is(err, framehost.ErrRecoveryRequired) {
 		return nil, err
 	}
-	if cfg.firstPartyDirectory != "" {
-		if err := initializeFirstPartyPlugins(ctx, cfg.stores, host, packages, cfg.firstPartyDirectory); err != nil {
+	if cfg.admitFirstParty {
+		if err := initializeFirstPartyPlugins(ctx, cfg.stores, host, packages, cfg.deployment.PluginDirectory()); err != nil {
 			return nil, err
 		}
 	}

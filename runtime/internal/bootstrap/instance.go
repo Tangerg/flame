@@ -11,8 +11,8 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -25,10 +25,7 @@ type InstanceConfig struct {
 	UserHome             string
 	DefaultWorkspacePath string
 	DataDirectory        string
-	FirstPartyDirectory  string
-	RunnerExecutable     string
 	ConfigDirectories    []string
-	BuildID              string
 	ServerInfo           protocol.ServerInfo
 }
 
@@ -44,6 +41,10 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
+	deployment, executable, err := localruntime.CurrentDistribution()
+	if err != nil {
+		return nil, config.Settings{}, err
+	}
 	directory, err := openDataDirectory(ctx, cfg.DataDirectory)
 	if err != nil {
 		return nil, config.Settings{}, err
@@ -56,7 +57,7 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	}()
 	cfg.DataDirectory = directory.directory
 
-	buildID, err := cfg.buildID()
+	buildID, err := buildIDFromFile(executable)
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
@@ -80,14 +81,14 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
-	processRunner, err := runner.NewDaemon(runner.DaemonConfig{Executable: cfg.RunnerExecutable, Directory: filepath.Join(cfg.DataDirectory, "runner"), StartTimeout: runnerStartTimeout})
+	processRunner, err := runner.NewDaemon(runner.DaemonConfig{Executable: deployment.RunnerExecutable(), Directory: filepath.Join(cfg.DataDirectory, "runner"), StartTimeout: runnerStartTimeout})
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
-	assemblyConfig := composeConfig(settings, stores, providers, buildID)
+	assemblyConfig := composeConfig(settings, stores, providers, buildID, deployment)
 	assemblyConfig.processRunner = processRunner
 	assemblyConfig.closeProcessRunner = processRunner.Close
-	assemblyConfig.firstPartyDirectory = cfg.FirstPartyDirectory
+	assemblyConfig.admitFirstParty = true
 	// Resources close in reverse acquisition order; the directory stays leased even
 	// when a constructor's bounded shutdown wait expires.
 	assemblyConfig.resources = append([]terminalResource{directory}, assemblyConfig.resources...)
@@ -121,13 +122,6 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	runtimeOwned = false
 	hostOwned = false
 	return host, settings, nil
-}
-
-func (c InstanceConfig) buildID() (string, error) {
-	if c.BuildID != "" {
-		return c.BuildID, nil
-	}
-	return ExecutableBuildID()
 }
 
 func (h *Instance) start(ctx, runtimeContext context.Context, stopRuntime context.CancelFunc, serverInfo protocol.ServerInfo, idempotencyNamespace string, validateDirectory func() error) error {
@@ -203,8 +197,6 @@ func (i InstanceConfig) normalized() (InstanceConfig, error) {
 		{name: "user home", value: &i.UserHome},
 		{name: "default workspace path", value: &i.DefaultWorkspacePath},
 		{name: "data directory", value: &i.DataDirectory},
-		{name: "first-party directory", value: &i.FirstPartyDirectory},
-		{name: "runner executable", value: &i.RunnerExecutable},
 	} {
 		cleaned, err := absolutePath(path.name, *path.value)
 		if err != nil {
@@ -224,11 +216,6 @@ func (i InstanceConfig) normalized() (InstanceConfig, error) {
 		directories[index] = cleaned
 	}
 	i.ConfigDirectories = directories
-	if i.BuildID != "" {
-		if _, err := runs.ParseBuild(i.BuildID); err != nil {
-			return InstanceConfig{}, fmt.Errorf("runtime: BuildID: %w", err)
-		}
-	}
 	return i, nil
 }
 

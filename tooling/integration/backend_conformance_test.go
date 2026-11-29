@@ -78,7 +78,11 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 	if output, err := prepare.CombinedOutput(); err != nil {
 		t.Fatalf("prepare companion: %s: %v", output, err)
 	}
-	node, err := localruntime.NodeForExecutable(filepath.Join(distribution, "flame"))
+	deployment, err := localruntime.DistributionAt(distribution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	node, err := deployment.Node()
 	if err != nil {
 		t.Fatal(err)
 	}

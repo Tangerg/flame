@@ -42,7 +42,7 @@ func externalMCPRestartConfig(t *testing.T, data, runnerDir string) assemblyConf
 
 func externalMCPRunner(t *testing.T, runnerDir string) *runner.Daemon {
 	t.Helper()
-	daemon, err := runner.NewDaemon(runner.DaemonConfig{Executable: testsupport.RunnerExecutable(t), Directory: runnerDir, StartTimeout: 10 * time.Second})
+	daemon, err := runner.NewDaemon(runner.DaemonConfig{Executable: testsupport.CurrentDistribution(t).RunnerExecutable(), Directory: runnerDir, StartTimeout: 10 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

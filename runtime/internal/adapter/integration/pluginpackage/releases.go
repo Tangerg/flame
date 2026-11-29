@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/capture"
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
@@ -39,11 +40,15 @@ type Releases struct {
 	content       distribution.Store
 	dataDirectory string
 	catalog       releaseCatalog
+	deployment    localruntime.Distribution
 }
 
-func New(content distribution.Store, dataDirectory string, catalog releaseCatalog) (*Releases, error) {
+func New(content distribution.Store, dataDirectory string, catalog releaseCatalog, deployment localruntime.Distribution) (*Releases, error) {
 	if !content.Valid() || lo.IsNil(catalog) || !filepath.IsAbs(dataDirectory) {
 		return nil, errors.New("pluginpackage: content store, absolute data directory and release catalog are required")
+	}
+	if deployment.Directory() == "" {
+		return nil, errors.New("pluginpackage: runtime distribution is required")
 	}
 	for len(dataDirectory) > 0 && os.IsPathSeparator(dataDirectory[len(dataDirectory)-1]) {
 		dataDirectory = dataDirectory[:len(dataDirectory)-1]
@@ -58,7 +63,7 @@ func New(content distribution.Store, dataDirectory string, catalog releaseCatalo
 	if err != nil {
 		return nil, fmt.Errorf("pluginpackage: resolve data directory parent: %w", err)
 	}
-	return &Releases{content: content, dataDirectory: filepath.Join(parent, namespace), catalog: catalog}, nil
+	return &Releases{content: content, dataDirectory: filepath.Join(parent, namespace), catalog: catalog, deployment: deployment}, nil
 }
 
 func (r *Releases) Root(digest framevalue.Digest) (string, error) {

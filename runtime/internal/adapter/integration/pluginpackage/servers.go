@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginprocess "github.com/Tangerg/flame/packages/go-sdk/plugin/process"
-	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -60,7 +59,7 @@ func (r *Releases) Server(ctx context.Context, installation plugin.Installation,
 		return mcpserver.Server{}, false, fmt.Errorf("pluginpackage: release directory: %w", err)
 	}
 	data := r.dataRoot(installation.ID())
-	server, err := descriptorServer(installation, release, declaration, declared, dir, data)
+	server, err := r.descriptorServer(installation, release, declaration, declared, dir, data)
 	if err != nil || reach == plugins.Declared || !server.Enabled {
 		return server, err == nil, err
 	}
@@ -78,7 +77,7 @@ func (r *Releases) Server(ctx context.Context, installation plugin.Installation,
 	if _, err := selectedVariant(lease.Snapshot().Manifest, declared.Name); err != nil {
 		return mcpserver.Server{}, false, err
 	}
-	if err := realizeBackend(ctx, server, declared, dir, data); err != nil {
+	if err := r.realizeBackend(ctx, server, declared, dir, data); err != nil {
 		return mcpserver.Server{}, false, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, declared.Name, err)
 	}
 	return server, true, nil
@@ -142,7 +141,7 @@ func (r *Releases) Definitions(ctx context.Context, installation plugin.Installa
 		if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
 			return nil, err
 		}
-		server, err := descriptorServer(installation, release, declaration, declared, dir, data)
+		server, err := r.descriptorServer(installation, release, declaration, declared, dir, data)
 		if err != nil {
 			server, err = declaredServer(installation, release, declaration, declared)
 			if err != nil {
@@ -179,8 +178,8 @@ func (r *Releases) Realize(ctx context.Context, installation plugin.Installation
 			result.UnavailableBackends = append(result.UnavailableBackends, declared.Name)
 			continue
 		}
-		server, err := descriptorServer(installation, release, declaration, declared, dir, data)
-		if err != nil || realizeBackend(ctx, server, declared, dir, data) != nil {
+		server, err := r.descriptorServer(installation, release, declaration, declared, dir, data)
+		if err != nil || r.realizeBackend(ctx, server, declared, dir, data) != nil {
 			result.UnavailableBackends = append(result.UnavailableBackends, declared.Name)
 		}
 	}
@@ -218,7 +217,7 @@ func unchangedDataRoot(data string) error {
 	return root.Close()
 }
 
-func descriptorServer(installation plugin.Installation, release plugin.Release, declaration plugin.Declaration, declared plugin.Server, dir, data string) (mcpserver.Server, error) {
+func (r *Releases) descriptorServer(installation plugin.Installation, release plugin.Release, declaration plugin.Declaration, declared plugin.Server, dir, data string) (mcpserver.Server, error) {
 	server, err := declaredServer(installation, release, declaration, declared)
 	if err != nil {
 		return mcpserver.Server{}, err
@@ -229,7 +228,7 @@ func descriptorServer(installation plugin.Installation, release plugin.Release, 
 	}
 	switch startup := declared.Startup.(type) {
 	case plugin.ManagedBackend:
-		node, err := hostNode()
+		node, err := r.deployment.Node()
 		if err != nil {
 			return mcpserver.Server{}, err
 		}
@@ -289,18 +288,15 @@ func realizeProcess(process mcpserver.StdioConnection, static map[string]string,
 	return process, nil
 }
 
-func realizeBackend(ctx context.Context, server mcpserver.Server, declared plugin.Server, dir, data string) error {
-	process, ok := server.Connection.(mcpserver.StdioConnection)
+func (r *Releases) realizeBackend(ctx context.Context, server mcpserver.Server, declared plugin.Server, dir, data string) error {
+	_, ok := server.Connection.(mcpserver.StdioConnection)
 	if !server.Enabled || !ok {
 		return nil
 	}
 	if _, managed := declared.Startup.(plugin.ManagedBackend); managed {
-		node, err := hostNode()
+		node, err := r.deployment.Node()
 		if err != nil {
 			return err
-		}
-		if process.Command != node.Command() {
-			return errors.New("pluginpackage: managed executable differs from distribution")
 		}
 		if err := node.Verify(ctx); err != nil {
 			return err
@@ -326,14 +322,6 @@ func realizeBackend(ctx context.Context, server mcpserver.Server, declared plugi
 		return fmt.Errorf("%w: server %q working directory is not a directory", plugin.ErrUnavailable, declared.Name)
 	}
 	return nil
-}
-
-func hostNode() (localruntime.Node, error) {
-	executable, err := os.Executable()
-	if err != nil {
-		return localruntime.Node{}, err
-	}
-	return localruntime.NodeForExecutable(executable)
 }
 
 func locate(workingDirectory plugin.WorkingDirectory, dir, data string) (boundary, relative string) {

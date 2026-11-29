@@ -93,15 +93,11 @@ func buildProductionBinary(t *testing.T) string {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build flame: %v\n%s", err, output)
 	}
-	directory, err := localruntime.FirstPartyDirectory(binary)
+	deployment, err := localruntime.DistributionAt(filepath.Dir(binary))
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner, err := localruntime.RunnerExecutable(binary)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := runtimefixture.BuildRuntimeCompanions(t.Context(), binary, directory, runner); err != nil {
+	if err := runtimefixture.BuildRuntimeCompanions(t.Context(), deployment); err != nil {
 		t.Fatal(err)
 	}
 	return binary
@@ -125,7 +121,11 @@ func TestProductionBinaryOpensAnIsolatedRuntimeAndReleasesItsLease(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(t.Context(), binary, "--runtime-mode", "embedded", "--workspace", t.TempDir())
+	linked := filepath.Join(t.TempDir(), filepath.Base(binary))
+	if err := os.Symlink(binary, linked); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.CommandContext(t.Context(), linked, "--runtime-mode", "embedded", "--workspace", t.TempDir())
 	command.Env = environment
 	output, err := command.CombinedOutput()
 	exit, exited := errors.AsType[*exec.ExitError](err)
@@ -138,7 +138,7 @@ func TestProductionBinaryOpensAnIsolatedRuntimeAndReleasesItsLease(t *testing.T)
 
 	profile := decodeCommandJSON[struct {
 		Discovery protocol.DiscoverResponse `json:"discovery"`
-	}](t, runTestBinary(t, binary, environment, "runtime", "info", "--json"), "in-process runtime profile")
+	}](t, runTestBinary(t, linked, environment, "runtime", "info", "--json"), "in-process runtime profile")
 	if profile.Discovery.ProtocolVersion == "" || profile.Discovery.ServerInfo.Name == "" || len(profile.Discovery.Capabilities.RuntimeTopics) == 0 {
 		t.Fatalf("incomplete in-process runtime profile: %+v", profile)
 	}
@@ -148,7 +148,7 @@ func TestProductionBinaryOpensAnIsolatedRuntimeAndReleasesItsLease(t *testing.T)
 
 	sessions := decodeCommandJSON[struct {
 		Items []jsontext.Value `json:"items"`
-	}](t, runTestBinary(t, binary, environment, "sessions", "ls", "--json"), "in-process session page")
+	}](t, runTestBinary(t, linked, environment, "sessions", "ls", "--json"), "in-process session page")
 	if len(sessions.Items) != 0 {
 		t.Fatalf("fresh in-process runtime sessions = %d, want 0", len(sessions.Items))
 	}

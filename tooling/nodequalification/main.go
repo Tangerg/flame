@@ -26,6 +26,7 @@ import (
 
 const (
 	runtimeExecutable     = "flame-runtime"
+	cliExecutable         = "flame"
 	configFile            = "config.yaml"
 	originalSaveCommand   = "original-save"
 	originalRemoveCommand = "original-remove"
@@ -48,7 +49,7 @@ func main() {
 const readinessPollInterval = 20 * time.Millisecond
 
 type distribution struct {
-	binaryDir string
+	launchDir string
 	stateDir  string
 	endpoint  string
 	env       []string
@@ -58,10 +59,11 @@ type distribution struct {
 }
 
 func qualify(ctx context.Context, directory string) (err error) {
-	if !filepath.IsAbs(directory) {
-		return errors.New("qualification: distribution must be absolute")
+	deployment, err := localruntime.DistributionAt(directory)
+	if err != nil {
+		return err
 	}
-	node, err := localruntime.NodeForExecutable(filepath.Join(directory, runtimeExecutable))
+	node, err := deployment.Node()
 	if err != nil {
 		return err
 	}
@@ -73,7 +75,7 @@ func qualify(ctx context.Context, directory string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, removeState(state)) }()
-	dist, err := newDistribution(directory, state)
+	dist, err := newDistribution(deployment.Directory(), state)
 	if err != nil {
 		return err
 	}
@@ -113,11 +115,20 @@ func newDistribution(directory, state string) (*distribution, error) {
 	if err := os.WriteFile(filepath.Join(state, configFile), []byte("{}\n"), filesystem.PrivateFileMode); err != nil {
 		return nil, err
 	}
-	return &distribution{binaryDir: directory, stateDir: state, endpoint: "http://" + address, env: env}, nil
+	launchDir := filepath.Join(state, "bin")
+	if err := os.Mkdir(launchDir, filesystem.PrivateDirectoryMode); err != nil {
+		return nil, err
+	}
+	for _, executable := range []string{runtimeExecutable, cliExecutable} {
+		if err := os.Symlink(filepath.Join(directory, executable), filepath.Join(launchDir, executable)); err != nil {
+			return nil, err
+		}
+	}
+	return &distribution{launchDir: launchDir, stateDir: state, endpoint: "http://" + address, env: env}, nil
 }
 
 func (d *distribution) start(ctx context.Context) error {
-	cmd := exec.CommandContext(ctx, filepath.Join(d.binaryDir, runtimeExecutable))
+	cmd := exec.CommandContext(ctx, filepath.Join(d.launchDir, runtimeExecutable))
 	cmd.Dir, cmd.Env, cmd.Stderr = d.stateDir, d.env, os.Stderr
 	if err := cmd.Start(); err != nil {
 		return err
@@ -257,7 +268,7 @@ func (d *distribution) captureWithCLI(ctx context.Context, request protocol.Call
 	if err != nil {
 		return err
 	}
-	cli := exec.CommandContext(ctx, filepath.Join(d.binaryDir, "flame"), "--config", filepath.Join(d.stateDir, configFile), "--runtime-url", d.endpoint, "plugins", "call", "--request", string(input), "--command-id", "cli_0123456789abcdef0123456789abcdef")
+	cli := exec.CommandContext(ctx, filepath.Join(d.launchDir, cliExecutable), "--config", filepath.Join(d.stateDir, configFile), "--runtime-url", d.endpoint, "plugins", "call", "--request", string(input), "--command-id", "cli_0123456789abcdef0123456789abcdef")
 	cli.Dir, cli.Env, cli.Stderr = d.stateDir, d.env, os.Stderr
 	output, err := cli.Output()
 	if err != nil {

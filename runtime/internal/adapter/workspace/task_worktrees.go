@@ -29,12 +29,12 @@ type TaskWorktrees struct {
 	toolDirs []string
 }
 
-func NewTaskWorktrees(ctx context.Context, dataDirectory string, toolDirs []string) (*TaskWorktrees, error) {
+func NewTaskWorktrees(ctx context.Context, dataDirectory, writerExecutable string, toolDirs []string) (*TaskWorktrees, error) {
 	canonical, err := filesystem.CanonicalPath(filepath.Join(dataDirectory, taskCatalogDirectory))
 	if err != nil {
 		return nil, err
 	}
-	writer, err := openTaskWriter(ctx, dataDirectory)
+	writer, err := openTaskWriter(ctx, dataDirectory, writerExecutable)
 	if err != nil {
 		return nil, err
 	}

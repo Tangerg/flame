@@ -29,7 +29,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 		}
 	})
 	fixture := pluginhost.New(t, stores)
-	packages, err := buildPluginPackages(assemblyConfig{stores: stores}, lifetime)
+	packages, err := buildPluginPackages(assemblyConfig{stores: stores, deployment: testsupport.CurrentDistribution(t)}, lifetime)
 	if err != nil {
 		t.Fatal(err)
 	}

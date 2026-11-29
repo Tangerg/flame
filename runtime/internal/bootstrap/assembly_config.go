@@ -8,6 +8,7 @@ import (
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
+	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
@@ -29,10 +30,11 @@ type modelProviderAdapters interface {
 }
 
 type assemblyConfig struct {
-	stores              *persistence.Bundle
-	processRunner       process.Runner
-	closeProcessRunner  func(context.Context) error
-	firstPartyDirectory string
+	stores             *persistence.Bundle
+	processRunner      process.Runner
+	closeProcessRunner func(context.Context) error
+	deployment         localruntime.Distribution
+	admitFirstParty    bool
 
 	buildID string
 

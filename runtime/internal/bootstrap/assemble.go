@@ -143,7 +143,7 @@ func buildAssemblyCore(
 	if err != nil {
 		return nil, fmt.Errorf("runtime: construct Project coordinator: %w", err)
 	}
-	taskWorktreeBackend, err := workspaceadapter.NewTaskWorktrees(ctx, cfg.stores.DataDirectory, cfg.sandboxReadOnlyPaths)
+	taskWorktreeBackend, err := workspaceadapter.NewTaskWorktrees(ctx, cfg.stores.DataDirectory, cfg.deployment.WorktreeWriterExecutable(), cfg.sandboxReadOnlyPaths)
 	if err != nil {
 		return nil, fmt.Errorf("runtime: prepare task worktree storage: %w", err)
 	}

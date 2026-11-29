@@ -12,14 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 )
 
-func ExecutableBuildID() (string, error) {
-	path, err := os.Executable()
-	if err != nil {
-		return "", fmt.Errorf("bootstrap: resolve executable for build identity: %w", err)
-	}
-	return buildIDFromFile(path)
-}
-
 func buildIDFromFile(path string) (string, error) {
 	file, before, err := filesystem.OpenFile(path, 0)
 	if err != nil {

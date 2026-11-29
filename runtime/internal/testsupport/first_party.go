@@ -20,16 +20,16 @@ const (
 )
 
 func RunWithFirstPartyPackages(tests *testing.M) int {
-	executable, err := os.Executable()
+	deployment, _, err := localruntime.CurrentDistribution()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	directory := filepath.Join(filepath.Dir(executable), "plugins")
+	directory := deployment.PluginDirectory()
 	if os.Getenv(firstPartyDirectoryVariable) == directory {
 		return tests.Run()
 	}
-	if err := PrepareRuntimeCompanions(executable); err != nil {
+	if err := PrepareRuntimeCompanions(deployment); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -55,12 +55,12 @@ func RunWithFirstPartyPackages(tests *testing.M) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	if err := os.RemoveAll(filepath.Join(filepath.Dir(executable), managedRuntimesDirectory)); err != nil {
+	if err := os.RemoveAll(filepath.Join(deployment.Directory(), managedRuntimesDirectory)); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	for _, name := range []string{"frame-runner", "flame-worktree-writer"} {
-		if err := os.Remove(filepath.Join(filepath.Dir(executable), name)); err != nil {
+	for _, path := range []string{deployment.RunnerExecutable(), deployment.WorktreeWriterExecutable()} {
+		if err := os.Remove(path); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -68,38 +68,38 @@ func RunWithFirstPartyPackages(tests *testing.M) int {
 	return status
 }
 
-func PrepareRuntimeCompanions(executable string) error {
-	if err := prepareNativeCompanions(executable); err != nil {
+func PrepareRuntimeCompanions(deployment localruntime.Distribution) error {
+	if err := prepareNativeCompanions(deployment.Directory()); err != nil {
 		return err
 	}
-	return prepareNode(executable)
+	return prepareNode(deployment.Directory())
 }
 
 func RunWithNode(tests *testing.M) int {
-	executable, err := os.Executable()
+	deployment, _, err := localruntime.CurrentDistribution()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	if err := prepareNode(executable); err != nil {
+	if err := prepareNode(deployment.Directory()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	status := tests.Run()
-	if err := os.RemoveAll(filepath.Join(filepath.Dir(executable), managedRuntimesDirectory)); err != nil {
+	if err := os.RemoveAll(filepath.Join(deployment.Directory(), managedRuntimesDirectory)); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	return status
 }
 
-func prepareNode(executable string) error {
+func prepareNode(directory string) error {
 	_, file, _, ok := goruntime.Caller(0)
 	if !ok {
 		return fmt.Errorf("locate node companion test preparation")
 	}
 	script := filepath.Join(filepath.Dir(file), "../../..", "tooling", "node-companion.mjs")
-	command := exec.Command(nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", filepath.Dir(executable), "--offline")
+	command := exec.Command(nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", directory, "--offline")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
 }
@@ -131,27 +131,23 @@ func TempDirectory(t testing.TB) string {
 	return directory
 }
 
-func prepareNativeCompanions(executable string) error {
+func prepareNativeCompanions(directory string) error {
 	_, file, _, ok := goruntime.Caller(0)
 	if !ok {
 		return fmt.Errorf("locate native companion sources")
 	}
-	command := exec.Command("go", "build", "-mod=readonly", "-o", filepath.Dir(executable),
+	command := exec.Command("go", "build", "-mod=readonly", "-o", directory,
 		"github.com/Tangerg/frame/cmd/frame-runner", "./cmd/flame-worktree-writer")
 	command.Dir = filepath.Join(filepath.Dir(file), "../..")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
 }
 
-func RunnerExecutable(t testing.TB) string {
+func CurrentDistribution(t testing.TB) localruntime.Distribution {
 	t.Helper()
-	executable, err := os.Executable()
+	deployment, _, err := localruntime.CurrentDistribution()
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner, err := localruntime.RunnerExecutable(executable)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return runner
+	return deployment
 }

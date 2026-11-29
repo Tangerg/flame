@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -64,11 +63,7 @@ func TestManagedBackendLeasesCompleteGraphAndIgnoresAmbientNode(t *testing.T) {
 }
 
 func TestMissingManagedCompanionKeepsNativeActivationAndManagementUsable(t *testing.T) {
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	node, err := localruntime.NodeForExecutable(executable)
+	node, err := testsupport.CurrentDistribution(t).Node()
 	if err != nil {
 		t.Fatal(err)
 	}

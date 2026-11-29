@@ -16,6 +16,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/frame/distribution"
 	framehost "github.com/Tangerg/frame/host"
@@ -180,7 +181,7 @@ func testReleaseStore(t *testing.T) (*Releases, *installationFixture, *persisten
 	if err != nil {
 		t.Fatal(err)
 	}
-	releases, err := New(content, filepath.Join(directory, "data"), db.PluginReleases)
+	releases, err := New(content, filepath.Join(directory, "data"), db.PluginReleases, testsupport.CurrentDistribution(t))
 	if err != nil {
 		t.Fatal(err)
 	}

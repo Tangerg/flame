@@ -53,14 +53,14 @@ func (r *Releases) Connection(ctx context.Context, installation plugin.Installat
 		return mcpapp.Launch{}, false, fmt.Errorf("%w: prepare server %q backend: %w", plugin.ErrUnavailable, name, err)
 	}
 	data := r.dataRoot(installation.ID())
-	executable, err := descriptorServer(installation, release, declaration, declared, directory, data)
+	executable, err := r.descriptorServer(installation, release, declaration, declared, directory, data)
 	if err != nil {
 		return mcpapp.Launch{}, false, err
 	}
-	if err := realizeBackend(ctx, executable, declared, directory, data); err != nil {
+	if err := r.realizeBackend(ctx, executable, declared, directory, data); err != nil {
 		return mcpapp.Launch{}, false, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, name, err)
 	}
-	expected, err := expectedExecutable(declared, variant, lease.Snapshot().Manifest)
+	expected, err := r.expectedExecutable(declared, variant, lease.Snapshot().Manifest)
 	if err != nil {
 		return mcpapp.Launch{}, false, err
 	}
@@ -72,9 +72,9 @@ func (r *Releases) Connection(ctx context.Context, installation plugin.Installat
 	return mcpapp.Launch{Server: server, Stdio: &mcpapp.Stdio{Command: process.Command, ExpectedExecutable: expected, Args: process.Args, Env: process.Env, Dir: process.Dir}, Retire: lease}, true, nil
 }
 
-func expectedExecutable(declared plugin.Server, variant distribution.Variant, manifest distribution.Manifest) (framevalue.Digest, error) {
+func (r *Releases) expectedExecutable(declared plugin.Server, variant distribution.Variant, manifest distribution.Manifest) (framevalue.Digest, error) {
 	if _, managed := declared.Startup.(plugin.ManagedBackend); managed {
-		node, err := hostNode()
+		node, err := r.deployment.Node()
 		if err != nil {
 			return framevalue.Digest{}, err
 		}

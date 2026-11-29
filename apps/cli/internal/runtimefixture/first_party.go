@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 )
 
 const (
@@ -18,26 +19,26 @@ const (
 	nodeExecutable              = "node"
 )
 
-func BuildRuntimeCompanions(ctx context.Context, executable, directory, runner string) error {
+func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distribution) error {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		return fmt.Errorf("locate first-party test sources")
 	}
 	repository := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
-	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", filepath.Dir(runner),
+	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", deployment.Directory(),
 		"github.com/Tangerg/frame/cmd/frame-runner", "github.com/Tangerg/flame/runtime/cmd/flame-worktree-writer")
 	build.Dir = filepath.Join(repository, "apps", "cli")
 	build.Stdout, build.Stderr = os.Stdout, os.Stderr
 	if err := build.Run(); err != nil {
 		return fmt.Errorf("build native Runtime companions: %w", err)
 	}
-	node := exec.CommandContext(ctx, nodeExecutable, filepath.Join(repository, "tooling/node-companion.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", filepath.Dir(executable), "--offline")
+	node := exec.CommandContext(ctx, nodeExecutable, filepath.Join(repository, "tooling/node-companion.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.Directory(), "--offline")
 	node.Stdout, node.Stderr = os.Stdout, os.Stderr
 	if err := node.Run(); err != nil {
 		return fmt.Errorf("prepare pinned Node companion: %w", err)
 	}
 	script := filepath.Join(repository, "plugins", "scripts", "build-packages.mjs")
-	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", directory)
+	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("build first-party test packages: %w", err)
@@ -45,27 +46,18 @@ func BuildRuntimeCompanions(ctx context.Context, executable, directory, runner s
 	return nil
 }
 
-func RunWithRuntimeCompanions(tests *testing.M, directoryForExecutable, runnerForExecutable func(string) (string, error)) int {
-	executable, err := os.Executable()
+func RunWithRuntimeCompanions(tests *testing.M) int {
+	deployment, _, err := localruntime.CurrentDistribution()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	directory, err := directoryForExecutable(executable)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
+	directory := deployment.PluginDirectory()
 	if os.Getenv(firstPartyDirectoryVariable) == directory {
 		return tests.Run()
 	}
-	runner, err := runnerForExecutable(executable)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
 	status := 1
-	if err := BuildRuntimeCompanions(context.Background(), executable, directory, runner); err != nil {
+	if err := BuildRuntimeCompanions(context.Background(), deployment); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	} else if err := os.Setenv(firstPartyDirectoryVariable, directory); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -76,11 +68,11 @@ func RunWithRuntimeCompanions(tests *testing.M, directoryForExecutable, runnerFo
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	if err := os.RemoveAll(filepath.Join(filepath.Dir(executable), "runtimes")); err != nil {
+	if err := os.RemoveAll(filepath.Join(deployment.Directory(), "runtimes")); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	for _, path := range []string{runner, filepath.Join(filepath.Dir(runner), "flame-worktree-writer")} {
+	for _, path := range []string{deployment.RunnerExecutable(), deployment.WorktreeWriterExecutable()} {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			fmt.Fprintln(os.Stderr, err)
 			return 1

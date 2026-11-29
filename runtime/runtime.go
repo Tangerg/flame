@@ -7,7 +7,6 @@ import (
 	"os"
 	"sync"
 
-	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/bootstrap"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 )
@@ -34,24 +33,10 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	executable, err := os.Executable()
-	if err != nil {
-		return nil, fmt.Errorf("runtime: locate distribution executable: %w", err)
-	}
-	firstPartyDirectory, err := localruntime.FirstPartyDirectory(executable)
-	if err != nil {
-		return nil, err
-	}
-	runnerExecutable, err := localruntime.RunnerExecutable(executable)
-	if err != nil {
-		return nil, err
-	}
 	instance, _, err := bootstrap.OpenInstance(ctx, bootstrap.InstanceConfig{
 		UserHome:             resolved.UserHomePath,
 		DefaultWorkspacePath: resolved.DefaultWorkspacePath,
 		DataDirectory:        resolved.DataDirectory,
-		FirstPartyDirectory:  firstPartyDirectory,
-		RunnerExecutable:     runnerExecutable,
 		ConfigDirectories:    resolved.ConfigDirectories,
 	})
 	if err != nil {

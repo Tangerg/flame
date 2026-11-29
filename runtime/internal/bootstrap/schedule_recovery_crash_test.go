@@ -222,7 +222,7 @@ func scheduleCrashConfig(t *testing.T, stores *persistence.Bundle, home string) 
 	t.Helper()
 	cfg := protocolRuntimeConfig(t, stores, scheduleCrashModel(t, home))
 	processRunner, err := runner.NewDaemon(runner.DaemonConfig{
-		Executable: testsupport.RunnerExecutable(t), Directory: filepath.Join(home, "runner"), StartTimeout: 10 * time.Second,
+		Executable: cfg.deployment.RunnerExecutable(), Directory: filepath.Join(home, "runner"), StartTimeout: 10 * time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)

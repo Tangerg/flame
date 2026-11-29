@@ -20547,6 +20547,10 @@
       ],
       "functions": [
         {
+          "name": "CurrentDistribution",
+          "signature": "func() (Distribution, string, error)"
+        },
+        {
           "name": "DataDirectoryAt",
           "signature": "func(path string) (DataDirectory, error)"
         },
@@ -20555,12 +20559,8 @@
           "signature": "func(productRoot string) (DataDirectory, error)"
         },
         {
-          "name": "FirstPartyDirectory",
-          "signature": "func(executable string) (string, error)"
-        },
-        {
-          "name": "NodeForExecutable",
-          "signature": "func(executable string) (Node, error)"
+          "name": "DistributionAt",
+          "signature": "func(directory string) (Distribution, error)"
         },
         {
           "name": "NodeTargets",
@@ -20577,10 +20577,6 @@
         {
           "name": "ReadToken",
           "signature": "func(path string) (*Token, error)"
-        },
-        {
-          "name": "RunnerExecutable",
-          "signature": "func(executable string) (string, error)"
         }
       ],
       "types": [
@@ -20598,6 +20594,32 @@
             },
             {
               "name": "Path",
+              "signature": "func() string"
+            }
+          ]
+        },
+        {
+          "name": "Distribution",
+          "kind": "struct",
+          "methods": [
+            {
+              "name": "Directory",
+              "signature": "func() string"
+            },
+            {
+              "name": "Node",
+              "signature": "func() (Node, error)"
+            },
+            {
+              "name": "PluginDirectory",
+              "signature": "func() string"
+            },
+            {
+              "name": "RunnerExecutable",
+              "signature": "func() string"
+            },
+            {
+              "name": "WorktreeWriterExecutable",
               "signature": "func() string"
             }
           ]

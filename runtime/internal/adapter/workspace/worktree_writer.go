@@ -22,9 +22,8 @@ import (
 )
 
 const (
-	taskWriterExecutable = "flame-worktree-writer"
-	taskWriteDirectory   = "worktree-writes"
-	taskWriteReceipt     = "receipt.json"
+	taskWriteDirectory = "worktree-writes"
+	taskWriteReceipt   = "receipt.json"
 )
 
 type taskWriter struct {
@@ -32,11 +31,7 @@ type taskWriter struct {
 	executable string
 }
 
-func openTaskWriter(ctx context.Context, dataDirectory string) (*taskWriter, error) {
-	executable, err := os.Executable()
-	if err != nil {
-		return nil, err
-	}
+func openTaskWriter(ctx context.Context, dataDirectory, executable string) (*taskWriter, error) {
 	directory := filepath.Join(dataDirectory, taskWriteDirectory)
 	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
 		return nil, err
@@ -50,7 +45,7 @@ func openTaskWriter(ctx context.Context, dataDirectory string) (*taskWriter, err
 	if err := lease.Release(); err != nil {
 		return nil, err
 	}
-	return &taskWriter{directory: directory, executable: filepath.Join(filepath.Dir(executable), taskWriterExecutable)}, nil
+	return &taskWriter{directory: directory, executable: executable}, nil
 }
 
 type taskWriteKind string

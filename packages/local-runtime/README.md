@@ -21,7 +21,11 @@ declared artifact reads return 503 with no-store on unexpected I/O failure.
 Missing and unpublished paths remain 404, including refused lookups outside the
 captured filesystem authority.
 
-`RunnerExecutable` resolves the distribution's sibling `frame-runner` executable.
+`CurrentDistribution` resolves the running executable and captures its physical
+directory. The first-party catalog, Frame runner, worktree writer and managed
+Node use this captured distribution. Launching through a symlink selects the
+companions beside the executable it points to.
+
 The original runner owns process creation, fencing and wait proofs; Runtime never
 substitutes a PID observation or a new runner's empty ledger for that authority.
 The distribution stages it beside the Runtime executable before activation.
@@ -32,8 +36,8 @@ cutover does not read or convert historical plugin state; retain old deployments
 with their old data and start the new distribution in a fresh product root.
 
 `node-release.json` owns the exact managed Node release, target artifacts,
-checksums and launch arguments. `NodeForExecutable` resolves it beneath the
-host's sibling `runtimes/node/<os>-<arch>/` directory. `Node.Verify` checks the
+checksums and launch arguments. `Distribution.Node` resolves it beneath the
+captured `runtimes/node/<os>-<arch>/` directory. `Node.Verify` checks the
 selected executable before plugin evaluation. There is no PATH, data-root,
 workspace or download fallback. Missing companions leave only affected managed
 activations unavailable. Native and UI-only plugins do not require Node.

@@ -95,17 +95,3 @@ func (d DataDirectory) join(name string) string {
 func invalidDataDirectory(reason string) error {
 	return fmt.Errorf("local Runtime data directory: %s: %w", reason, ErrInvalidDataDirectory)
 }
-
-func FirstPartyDirectory(executable string) (string, error) {
-	if !filepath.IsAbs(executable) {
-		return "", errors.New("first-party distribution: executable must be absolute")
-	}
-	return filepath.Join(filepath.Dir(executable), "plugins"), nil
-}
-
-func RunnerExecutable(executable string) (string, error) {
-	if !filepath.IsAbs(executable) {
-		return "", errors.New("runner distribution: executable must be absolute")
-	}
-	return filepath.Join(filepath.Dir(executable), "frame-runner"), nil
-}

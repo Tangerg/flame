@@ -72,9 +72,9 @@ func NodeTargets() ([]NodeTarget, error) {
 	return targets, nil
 }
 
-func NodeForExecutable(executable string) (Node, error) {
-	if !filepath.IsAbs(executable) {
-		return Node{}, errors.New("node companion: host executable must be absolute")
+func (d Distribution) Node() (Node, error) {
+	if d.directory == "" {
+		return Node{}, errors.New("node companion: runtime distribution is required")
 	}
 	release, err := nodeSelection()
 	if err != nil {
@@ -86,8 +86,8 @@ func NodeForExecutable(executable string) (Node, error) {
 	}
 	policy := sha256.Sum256([]byte(target.ArchiveSHA256 + "\x00" + strings.Join(release.Arguments, "\x00")))
 	return Node{
-		distribution: filepath.Dir(executable),
-		command:      filepath.Join(filepath.Dir(executable), "runtimes", "node", runtime.GOOS+"-"+runtime.GOARCH, filepath.FromSlash(target.Executable)),
+		distribution: d.directory,
+		command:      filepath.Join(d.directory, "runtimes", "node", runtime.GOOS+"-"+runtime.GOARCH, filepath.FromSlash(target.Executable)),
 		identity:     "node-" + release.Version + "-" + runtime.GOOS + "-" + runtime.GOARCH + ":" + hex.EncodeToString(policy[:]),
 		expected:     target.ExecutableSHA256,
 		arguments:    release.Arguments,
