@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"iter"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
@@ -68,51 +67,32 @@ func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*p
 	// The opening transaction still checks the initiating grant. Host-owned
 	// preparation and its service calls must use their own authority.
 	opening, actor := operation.DetachActor(ctx)
+	command.Actor = actor
 	if source := in.Background; source != nil {
-		server := source.Kind
-		switch source.Kind {
-		case "method-change", "method-review":
-			server = "methods"
-		case "schedules", "filewatch", "github":
-		default:
-			server = ""
-		}
-		if server == "" || actor == nil || command.Acceptance == nil || actor.Server().String() != server {
-			return nil, nil, protocol.NewFailure(protocol.ErrInvalidParams, "background events require an authenticated trigger and a command identity", nil)
-		}
-		if source.Kind == "github" || server == "methods" {
-			if in.NewSession == nil || in.NewSession.Workspace == nil {
-				return nil, nil, protocol.NewFailure(protocol.ErrInvalidParams, "this background work requires a dedicated session and workspace", nil)
-			}
-			if source.Kind != "method-review" {
-				command.Capabilities.ChildRuns = false
-			} else if !command.Capabilities.ChildRuns {
-				return nil, nil, protocol.NewFailure(protocol.ErrInvalidParams, "method review requires direct child Runs", nil)
-			}
-		}
 		projectID, err := wireIdentity("background.projectId", source.ProjectID, identity.ParseProject)
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, value := range []string{source.ID, source.Version, source.Title} {
-			if strings.TrimSpace(value) == "" || len(value) > 512 {
-				return nil, nil, protocol.NewFailure(protocol.ErrInvalidParams, "background event requires a bounded source ID, version and title", nil)
-			}
-		}
-		*actor = actor.WithBackground(project.BackgroundSource{
+		event := project.BackgroundSource{
 			ProjectID: projectID, Kind: source.Kind, ID: source.ID, Version: source.Version, Title: source.Title,
-		})
+		}
+		dedicatedWorkspace := in.NewSession != nil && in.NewSession.Workspace != nil
+		if err := command.BindBackground(event, dedicatedWorkspace); err != nil {
+			return nil, nil, wireRunStartErr(err)
+		}
 	}
-	command.Actor = actor
 	result, err := s.runOpenings.Start(opening, command)
 	if err != nil {
 		return nil, nil, wireRunStartErr(err)
 	}
+	receipt := &protocol.StartRunResponse{
+		RunID: result.RunID.String(), SegmentID: result.SegmentID.String(), UserItemID: result.UserItemID.String(),
+	}
 	if result.Reopened() {
 		events, err := s.acceptedRunEvents(ctx, result)
-		return &protocol.StartRunResponse{RunID: result.RunID.String(), SegmentID: result.SegmentID.String(), UserItemID: result.UserItemID.String()}, events, err
+		return receipt, events, err
 	}
-	return &protocol.StartRunResponse{RunID: result.RunID.String(), SegmentID: result.SegmentID.String(), UserItemID: result.UserItemID.String()}, mapRunEvents(result.Events), nil
+	return receipt, mapRunEvents(result.Events), nil
 }
 
 func runCommandIdentity(ctx context.Context) *runs.CommandIdentity {

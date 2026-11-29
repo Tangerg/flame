@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-11-28.9";
+export const PROTOCOL_VERSION = "2026-11-29.1";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 32;
@@ -395,7 +395,7 @@ export interface ArtifactToolResult {
 
 export interface BackgroundSource {
   id: string;
-  kind: string;
+  kind: SourceKind;
   projectId: string;
   title: string;
   version: string;
@@ -2400,6 +2400,8 @@ export type SkillProposalScope = "repository" | "user";
 
 export type SkillScope = "repository" | "user" | "installation";
 
+export type SourceKind = "schedules" | "filewatch" | "github" | "method-change" | "method-review";
+
 export interface StagePluginRequest {
   installationId: string;
   source: string;
@@ -2815,6 +2817,7 @@ export const WIRE_ENUMS = {
   SkillProposalOrigin: ["requested", "mined"],
   SkillProposalScope: ["repository", "user"],
   SkillScope: ["repository", "user", "installation"],
+  SourceKind: ["schedules", "filewatch", "github", "method-change", "method-review"],
   SuppressibleRunEventType: ["segment.progress", "item.delta"],
   TerminalActionTarget: ["view", "row"],
   TerminalBindingSource: ["value", "row", "context", "form"],

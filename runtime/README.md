@@ -156,6 +156,11 @@ Session is retired. PR reviews open the original GitHub work at the configured
 repository, number and optional revision. The GitHub contribution continues to
 own follow settings, decisions and publication receipts.
 
+Core `2026-11-29.1` uses the shared Go SDK background-source kinds for
+trigger admission and Project activity. Each kind selects its original
+authenticated trigger, workspace requirement, and tool policy. Rebuild the
+Runtime, protocol clients, and installed trigger packages together.
+
 Core `2026-11-26.2` classifies `tools.invoke` as a query. Its direct `read`,
 `glob` and `grep` tools observe the current workspace on every call. Go callers
 use `CallOptions` and TypeScript callers can use `queryJSON`. Rebuild Runtime and

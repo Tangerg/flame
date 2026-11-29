@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -382,14 +381,8 @@ func (c *Openings) prepareRootStart(
 		GoalIncarnationID:        cmd.GoalIncarnationID,
 	}
 	if cmd.Actor != nil {
-		source, _ := cmd.Actor.Background()
-		switch source.Kind {
-		case "github":
-			draft.ToolProfile = domaintool.ProfileVerification
-		case "method-change":
-			draft.ToolProfile = domaintool.ProfileMethodChange
-		case "method-review":
-			draft.ToolProfile = domaintool.ProfileMethodReview
+		if source, ok := cmd.Actor.Background(); ok {
+			draft.ToolProfile = backgroundPolicyFor(source.Kind).tools
 		}
 	}
 	draft.WorkingContext = []corechat.Message{currentMessage}

@@ -13,6 +13,7 @@ including in tests and development commands.
 | `builtin`                                                                              | Runtime built-in identities, arguments and normalized result values                  |
 | `wiregen`                                                                              | Pure schema graph and TypeScript rendering for Runtime and native bridge generators  |
 | `question`                                                                             | Runtime's ordered answer space and field-specific validation                         |
+| `background`                                                                           | Background Run source kinds shared by Runtime and installed triggers                 |
 | `hook`                                                                                 | Portable lifecycle events, rules and bounded command material                        |
 | `plugin`                                                                               | Flame model roles, tool authoring and product receipt contracts                      |
 | `plugin/backend`, `plugin/process`                                                     | Package backend process entry and the environment the Runtime binds for it           |

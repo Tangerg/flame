@@ -1,6 +1,49 @@
 {
   "packages": [
     {
+      "path": "github.com/Tangerg/flame/packages/go-sdk/background",
+      "constants": [
+        {
+          "name": "FileWatch",
+          "type": "SourceKind",
+          "value": "\"filewatch\""
+        },
+        {
+          "name": "GitHubIssue",
+          "type": "SourceKind",
+          "value": "\"github\""
+        },
+        {
+          "name": "MethodChange",
+          "type": "SourceKind",
+          "value": "\"method-change\""
+        },
+        {
+          "name": "MethodReview",
+          "type": "SourceKind",
+          "value": "\"method-review\""
+        },
+        {
+          "name": "Schedule",
+          "type": "SourceKind",
+          "value": "\"schedules\""
+        }
+      ],
+      "types": [
+        {
+          "name": "SourceKind",
+          "kind": "defined",
+          "underlying": "string",
+          "methods": [
+            {
+              "name": "Values",
+              "signature": "func() []string"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "path": "github.com/Tangerg/flame/packages/go-sdk/builtin",
       "imports": [
         "github.com/Tangerg/flame/packages/go-sdk/extension"
@@ -8974,6 +9017,7 @@
       "path": "github.com/Tangerg/flame/packages/go-sdk/protocol",
       "imports": [
         "encoding/json/jsontext",
+        "github.com/Tangerg/flame/packages/go-sdk/background",
         "github.com/Tangerg/flame/packages/go-sdk/builtin",
         "github.com/Tangerg/flame/packages/go-sdk/extension",
         "github.com/Tangerg/flame/packages/go-sdk/hook",
@@ -10754,7 +10798,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-11-28.9\""
+          "value": "\"2026-11-29.1\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -11731,7 +11775,7 @@
             },
             {
               "name": "Kind",
-              "type": "string",
+              "type": "background.SourceKind",
               "tag": "json:\"kind\""
             },
             {

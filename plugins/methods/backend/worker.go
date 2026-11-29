@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/background"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
@@ -119,7 +120,7 @@ func (c *connector) advanceAll(ctx context.Context, host *runtimeclient.Client) 
 func (c *connector) advance(ctx context.Context, host *runtimeclient.Client, work *record) error {
 	switch work.State {
 	case wire.Queued:
-		run, err := stageRun(ctx, host, *work, false)
+		run, err := startMethodRun(ctx, host, *work, background.MethodChange)
 		if err != nil {
 			return err
 		}
@@ -141,14 +142,14 @@ func (c *connector) advance(ctx context.Context, host *runtimeclient.Client, wor
 	return nil
 }
 
-func stageRun(ctx context.Context, host *runtimeclient.Client, work record, review bool) (*wire.Run, error) {
-	stage := "method-change"
+func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record, stage background.SourceKind) (*wire.Run, error) {
+	stageName := string(stage)
+	review := stage == background.MethodReview
 	body := "Make the requested changes in this managed worktree. Apply edits in this workspace and report the results.\n\n" + work.Version.Change + "\n\nOriginal worktree handoff: " + work.Before
 	meta := protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
 		InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},
 	}}
 	if review {
-		stage = "method-review"
 		assignments, err := json.Marshal(methodAssignments(work))
 		if err != nil {
 			return nil, err
@@ -156,7 +157,7 @@ func stageRun(ctx context.Context, host *runtimeclient.Client, work record, revi
 		body = "Delegate both checks in the same turn. Pass through each summary and instructions exactly. Wait for both original results, then summarize.\n\n" + string(assignments)
 		meta.ClientCapabilities.Features = map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}
 	}
-	entropy, err := methodDigest([2]string{work.ID, stage})
+	entropy, err := methodDigest([2]string{work.ID, stageName})
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +168,7 @@ func stageRun(ctx context.Context, host *runtimeclient.Client, work record, revi
 	}
 	request := protocol.StartRunRequest{
 		NewSession: &protocol.RunSessionOpening{
-			SessionID: session.String(), RunID: run.String(), Title: stage + " " + work.Version.Title,
+			SessionID: session.String(), RunID: run.String(), Title: stageName + " " + work.Version.Title,
 			ProjectID: work.ProjectID, Workspace: &protocol.WorkspaceRef{Path: work.Workspace},
 		},
 		Provider: work.Version.Provider, Model: work.Version.Model,
@@ -175,7 +176,7 @@ func stageRun(ctx context.Context, host *runtimeclient.Client, work record, revi
 		Input:      []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: body}},
 	}
 	expected := &wire.Run{ID: run.String(), SessionID: session.String()}
-	key := stage + ":" + work.ID
+	key := stageName + ":" + work.ID
 	acceptance, err := host.GetRunAcceptance(ctx, protocol.GetRunAcceptanceRequest{
 		Namespace: work.Namespace, Key: key, Operation: protocol.RunCommandStart, Request: &request,
 	}, protocol.CallOptions{RequestMeta: meta})
@@ -261,7 +262,7 @@ func advanceReview(ctx context.Context, host *runtimeclient.Client, work *record
 		return refuse("the worktree or handoff target changed during review")
 	}
 	if work.Review == nil {
-		run, err := stageRun(ctx, host, *work, true)
+		run, err := startMethodRun(ctx, host, *work, background.MethodReview)
 		if err != nil {
 			return err
 		}

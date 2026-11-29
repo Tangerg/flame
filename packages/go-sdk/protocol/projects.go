@@ -1,6 +1,10 @@
 package protocol
 
-import "time"
+import (
+	"time"
+
+	"github.com/Tangerg/flame/packages/go-sdk/background"
+)
 
 type Project struct {
 	ID           string    `json:"id"`
@@ -49,11 +53,11 @@ type SessionProjectChange struct {
 
 // BackgroundSource describes the immutable event captured by an installed trigger.
 type BackgroundSource struct {
-	ProjectID string `json:"projectId"`
-	Kind      string `json:"kind"`
-	ID        string `json:"id"`
-	Version   string `json:"version"`
-	Title     string `json:"title"`
+	ProjectID string                `json:"projectId"`
+	Kind      background.SourceKind `json:"kind"`
+	ID        string                `json:"id"`
+	Version   string                `json:"version"`
+	Title     string                `json:"title"`
 }
 
 type ProjectBackgroundPolicy struct {

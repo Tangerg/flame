@@ -2,9 +2,12 @@ package project
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/background"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 )
 
@@ -40,10 +43,21 @@ func (p BackgroundPolicy) Validate() error {
 
 type BackgroundSource struct {
 	ProjectID identity.ProjectID
-	Kind      string
+	Kind      background.SourceKind
 	ID        string
 	Version   string
 	Title     string
+}
+
+const maxBackgroundSourceFieldBytes = 512
+
+func (s BackgroundSource) Validate() error {
+	for _, value := range []string{s.ID, s.Version, s.Title} {
+		if strings.TrimSpace(value) == "" || len(value) > maxBackgroundSourceFieldBytes {
+			return fmt.Errorf("%w: background event requires a bounded source ID, version and title", ErrInvalid)
+		}
+	}
+	return nil
 }
 
 type BackgroundRun struct {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Tangerg/flame/packages/go-sdk/background"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
@@ -44,7 +45,7 @@ func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) erro
 			title = request.ScheduleID()
 		}
 		start.Background = &protocol.BackgroundSource{
-			ProjectID: execution.ProjectID(), Kind: "schedules", ID: request.ScheduleID(),
+			ProjectID: execution.ProjectID(), Kind: background.Schedule, ID: request.ScheduleID(),
 			Version: request.EventVersion(), Title: title,
 		}
 	}

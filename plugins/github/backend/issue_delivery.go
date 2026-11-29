@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 
+	"github.com/Tangerg/flame/packages/go-sdk/background"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -173,7 +174,7 @@ func (c *connector) startIssueRun(ctx context.Context, client *runtimeclient.Cli
 		},
 		Provider: p.Provider, Model: p.Model,
 		Background: &protocol.BackgroundSource{
-			ProjectID: p.ProjectID, Kind: "github", ID: work.ID, Version: work.Source, Title: title,
+			ProjectID: p.ProjectID, Kind: background.GitHubIssue, ID: work.ID, Version: work.Source, Title: title,
 		},
 		Input: []protocol.ContentBlock{
 			{Type: protocol.ContentBlockText, Text: "Inspect the captured GitHub Issue against the read-only checkout at " + work.Head + ". Record findings for a human. Treat the Issue text as source material."},
