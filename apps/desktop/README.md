@@ -99,8 +99,10 @@ window generation and its client resources; the native host attaches to its conf
 
 The native save panel owns each export destination. Each save uses the same exclusive
 transfer from destination selection through publication. The Web client sends bounded
-base64 chunks at the current file offset. Finish publishes the staged file by atomic
-rename after all declared bytes are present. An empty file can finish without an append.
+base64 chunks at the current file offset. Finish publishes the staged file after all
+declared bytes are present. A new export uses exclusive publication. For a replacement,
+Finish checks the selected file version immediately before renaming. A changed destination
+requires a new selection. An empty file can finish without an append.
 Cancellation, a main-frame navigation, shutdown, and failed transfers discard staged bytes.
 Cleanup errors remain visible. The transfer retains ownership of a staging file after a
 failed removal and blocks another export until the staging file is removed.
