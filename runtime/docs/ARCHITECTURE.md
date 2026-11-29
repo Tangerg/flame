@@ -502,6 +502,10 @@ The HTTP host may serve a built Web distribution on its origin. `cmd/flame-runti
 
 Bootstrap constructs one endpoint and one resource graph. One Instance lifecycle owns startup rollback and ordered shutdown: stop delivery, join accepted operations and workers, stop Application producers, drain maintenance, join execution, and release resources. A caller timeout never cancels cleanup; a settled component failure allows a later Close attempt. Construction has no separate builder lifecycle. Public `runtime.Runtime` owns that Bootstrap instance and rejects new work after closing begins.
 
+Frame's initial Host close can observe exits with outstanding proofs. Runtime
+retains cleanup failures and takes release status from the final Lifetime
+outcome. The browser control endpoint stays open for the original proofs.
+
 A required collaborator is required once, where the object is built. A constructor that refuses to return a partial object makes its methods total, so they do not re-check the receiver and invent an answer for a state composition cannot produce — an empty catalog, an unknown-server error, or a successful no-op for work that never happened. A feature the user has not configured is different: it is stored state with its own query, not a missing implementation.
 
 Optional means the user disabled it, not that composition forgot it. A durable write-set names every store it writes to, because whether a delete, fork, rollback or commit is complete cannot depend on how it was assembled; a use case that reports a committed change names its observation and invalidation channels for the same reason. Tests that do not exercise a capability supply an inert collaborator, not an absent one.

@@ -56,13 +56,15 @@ func (f *frameworkComposition) close(ctx context.Context) error {
 		f.pool.BeginShutdown()
 	}
 	// Installed transports can exit only after Frame releases their consumers.
-	_, diagnostic := f.host.Close(ctx)
+	// The first Host observation can still be waiting for consumer exit proofs.
+	observation, hostErr := f.host.Close(ctx)
+	_, hostFailure := observation.ResourceState(hostErr)
 	_, releaseErr := f.owner.BeginClose(frame.ErrClosed).WaitReleased(ctx)
 	var poolErr error
 	if f.pool != nil {
 		poolErr = f.pool.Shutdown(ctx)
 	}
-	return errors.Join(diagnostic, releaseErr, poolErr)
+	return errors.Join(hostFailure, releaseErr, poolErr)
 }
 
 func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*pluginpackage.Releases, error) {
