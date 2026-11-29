@@ -1,0 +1,152 @@
+import { parseJSON, stringifyJSON } from "@frame/sdk/json";
+import {
+  createFlameClient,
+  createHttpTransport,
+  type FlameClient,
+  type PluginCommandBinding,
+} from "@flame/runtime-client";
+import { HTTP_HEADERS, type CallPluginResponse } from "@flame/runtime-client/wire";
+import { describe, expect, it } from "vitest";
+import { METHODS } from "../../../../../plugins/memory/component/methods";
+import { CAPABILITY_JSON } from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
+import { useRuntimeFixture } from "./fixture";
+import { captureMemoryBinding } from "./memoryOperations";
+import { MemoryMutationStorage } from "./mutationStorage";
+
+const memorySubmissions = [
+  {
+    name: "an authored intent",
+    submit(client, binding, input) {
+      return client.plugins.command(
+        "memory-authoring",
+        { contract: CAPABILITY_JSON, method: METHODS.add, input },
+        async () => binding,
+        (value) => value,
+      );
+    },
+  },
+  {
+    name: "a caller-chosen key",
+    async submit(client, binding, input) {
+      const response = await client.plugins.call(
+        { route: { ...binding, contract: CAPABILITY_JSON, method: METHODS.add }, input },
+        { idempotencyKey: "same-memory-command" },
+      );
+      if (!response.output) throw new Error("Runtime did not return the Memory");
+      return parseJSON(response.output);
+    },
+  },
+] satisfies {
+  name: string;
+  submit(client: FlameClient, binding: PluginCommandBinding, input: string): Promise<unknown>;
+}[];
+
+describe("SDK mutation journal Runtime ownership", () => {
+  const original = useRuntimeFixture("journal-original");
+  const replacement = useRuntimeFixture("journal-replacement");
+
+  it.each(memorySubmissions)(
+    "scopes $name to the store that admitted it",
+    async ({ name, submit }) => {
+      const namespace = original.negotiated?.limits.idempotency.namespace;
+      const replacementNamespace = replacement.negotiated?.limits.idempotency.namespace;
+      expect(namespace).toEqual(expect.any(String));
+      expect(replacementNamespace).toEqual(expect.any(String));
+      expect(replacementNamespace).not.toBe(namespace);
+
+      const storage = new MemoryMutationStorage();
+      const committed: { key: string; output: unknown }[] = [];
+      const open = (runtime: typeof original, fetcher?: typeof fetch) =>
+        createFlameClient(createHttpTransport({ baseUrl: runtime.baseUrl, fetch: fetcher }), {
+          capabilities: () => runtime.negotiated,
+          mutationStorage: storage,
+        });
+      const author = open(original, async (url, options) => {
+        const response = await fetch(url, options);
+        const { result } = (await response.clone().json()) as { result?: CallPluginResponse };
+        const key = new Headers(options?.headers).get(HTTP_HEADERS.idempotencyKey);
+        if (!key || !result?.output) return response;
+        committed.push({ key, output: parseJSON(result.output) });
+        await response.arrayBuffer();
+        throw new TypeError("connection lost after the original Memory was saved");
+      });
+      const replaced = open(replacement);
+      const reattached = open(original);
+      try {
+        const [originalBinding, replacementBinding] = await Promise.all([
+          captureMemoryBinding(original.client),
+          captureMemoryBinding(replacement.client),
+        ]);
+        const content = `Independent Memory receipts for ${name}.`;
+        const input = stringifyJSON({
+          scope: "user",
+          cwd: "",
+          content,
+        });
+        await expect(submit(author, originalBinding, input)).rejects.toMatchObject({
+          name: "RpcConnectionError",
+        });
+        await author.close();
+        const [receipt] = committed;
+        if (!receipt) throw new Error("Runtime did not save the original Memory");
+        for (const reply of committed) expect(reply).toEqual(receipt);
+        expect(storage.size).toBe(1);
+
+        const second = await submit(replaced, replacementBinding, input);
+        expect(second).toMatchObject({ item: { content } });
+        expect(second).not.toEqual(receipt.output);
+        expect(replaced.plugins.commands()).toEqual([]);
+        expect(storage.size).toBe(1);
+
+        const commands = reattached.plugins.commands();
+        expect(commands).toHaveLength(1);
+        const [command] = commands;
+        if (command?.state !== "recoverable")
+          throw new Error("the original Memory receipt was lost");
+        expect(command.idempotencyKey).toBe(receipt.key);
+        await expect(command.recover((value) => value)).resolves.toEqual(receipt.output);
+        expect(storage.size).toBe(0);
+      } finally {
+        await Promise.all([author.close(), replaced.close(), reattached.close()]);
+      }
+    },
+  );
+
+  it("keeps plugin preparation in the Runtime store that started it", async () => {
+    const storage = new MemoryMutationStorage();
+    let selected = original;
+    let deliveries = 0;
+    const client = createFlameClient(
+      createHttpTransport({
+        baseUrl: original.baseUrl,
+        fetch: (url, options) => {
+          deliveries++;
+          return fetch(url, options);
+        },
+      }),
+      { capabilities: () => selected.negotiated, mutationStorage: storage },
+    );
+    try {
+      const input = stringifyJSON({
+        scope: "user",
+        cwd: "",
+        content: "Prepared for the original store.",
+      });
+      const prepared = client.plugins.command(
+        "memory-preparation",
+        { contract: CAPABILITY_JSON, method: METHODS.add, input },
+        async () => {
+          const binding = await captureMemoryBinding(original.client);
+          selected = replacement;
+          return binding;
+        },
+        (value) => value,
+      );
+      await expect(prepared).rejects.toMatchObject({ name: "MutationJournalOwnershipError" });
+      expect(deliveries).toBe(0);
+      expect(storage.size).toBe(0);
+    } finally {
+      await client.close();
+    }
+  });
+});

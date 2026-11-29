@@ -33,10 +33,13 @@ export type RuntimeCommandMethod = {
     : M;
 }[WireMutationMethodName];
 
-export interface PendingRuntimeCommand {
-  readonly method: RuntimeCommandMethod;
+export interface MutationKey {
   readonly namespace: string;
   readonly idempotencyKey: string;
+}
+
+export interface PendingRuntimeCommand extends MutationKey {
+  readonly method: RuntimeCommandMethod;
 }
 
 function isRuntimeCommandMethod(value: unknown): value is RuntimeCommandMethod {

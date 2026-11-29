@@ -123,11 +123,18 @@ Presentation components
 must not rebuild settlement or invent a replacement identity. Streaming reads
 and durable commands retain their registry-classified distinction.
 
+Each Runtime store has its own journal partition, selected by the negotiated
+idempotency namespace. Command keys, authored plugin intents, active claims and
+the journal entry limit apply within that partition. Reattaching to the
+original store restores its unresolved commands. The development cutover uses
+new record keys and leaves the previous records in storage.
+
 Each new Runtime command without a supplied key gets a fresh command identity.
 Retry the original handle or select the pending command by its retained identity
 after reconnect. For ordinary unary commands, `runtime.pendingCommands()` lists
-the original method, namespace and idempotency key. Pass those values and the
-original input to `runtime.retryCommand(method, identity, params)`. Admission
+the original method, namespace and key of each pending command in the current
+store. Pass those values and the original input to
+`runtime.retryCommand(method, identity, params)`. Admission
 verifies the retained command using its captured metadata. The journal stores a
 fingerprint for ordinary command inputs, so credentials and other inputs stay
 with the caller. The stable-intent plugin API can recover the original command
@@ -156,8 +163,9 @@ one further observation through the same handle. If that observation cannot be
 opened or also reaches its deadline, `MutationLookupError` preserves the unknown
 outcome and the journal remains available for recovery.
 
-`plugins.commands()` lists active claims and recoverable entries under their
-original keys. Only recoverable entries expose `recover()` and `retire()`.
+`plugins.commands()` lists the current store's active claims and recoverable
+entries under their original keys. Only recoverable entries expose `recover()`
+and `retire()`.
 `plugins.subscribeCommands(listener)` observes claim and settlement changes,
 and `plugins.commandsVersion()` supplies the current snapshot version.
 Each change identifies the original key. A resolved change reports the

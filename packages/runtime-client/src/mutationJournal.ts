@@ -1,4 +1,5 @@
 import {
+  mutationEntryKey,
   openDurableMutationJournal,
   type DurableMutationJournal,
   type DurableMutationJournalOptions,
@@ -9,6 +10,7 @@ import {
   mutationIdentity,
   runtimeCommandMethod,
   type DurableMutationIdentity,
+  type MutationKey,
   type PendingRuntimeCommand,
   type RunCommand,
   type WorktreeCommand,
@@ -217,9 +219,10 @@ export class MutationJournal {
 
   pendingRuntimeCommands(): PendingRuntimeCommand[] {
     this.#assertCurrent();
-    return this.#journal.pendingEntries().flatMap(({ command, idempotencyKey, namespace }) => {
+    return this.#journal.pendingEntries().flatMap((entry) => {
+      const { command, namespace, idempotencyKey } = entry;
       const method = runtimeCommandMethod(command);
-      if (!method || this.#claims.has(idempotencyKey)) return [];
+      if (!method || this.#claimed(entry)) return [];
       return [{ method, idempotencyKey, namespace }];
     });
   }
@@ -227,17 +230,18 @@ export class MutationJournal {
   pendingWorktreeCommands(): PendingWorktreeCommand[] {
     this.#assertCurrent();
     return this.#journal
-      .pendingForCurrentStore()
+      .replayableEntries()
       .sort((left, right) => left.createdAt - right.createdAt)
-      .flatMap(({ command, idempotencyKey, namespace }) => {
-        if (command.kind !== "worktree" || this.#claims.has(idempotencyKey)) return [];
+      .flatMap((entry) => {
+        const { command, namespace, idempotencyKey } = entry;
+        if (command.kind !== "worktree" || this.#claimed(entry)) return [];
         return [{ request: command.request, idempotencyKey, namespace }];
       });
   }
 
   recoverRuntimeCommand(command: PendingRuntimeCommand, params: unknown): MutationReservation {
     this.#assertCurrent();
-    if (this.#claims.has(command.idempotencyKey)) {
+    if (this.#claimed(command)) {
       throw new MutationJournalOwnershipError(
         "Runtime mutation identity is already owned by an active command",
       );
@@ -259,8 +263,7 @@ export class MutationJournal {
           return this.#journal.matchesPluginCommandIntent(identity, intent);
         },
       };
-      if (this.#claims.has(identity.idempotencyKey))
-        return [{ ...reference, state: "active" }];
+      if (this.#claimed(identity)) return [{ ...reference, state: "active" }];
       return [
         {
           ...reference,
@@ -268,7 +271,7 @@ export class MutationJournal {
           namespace: identity.namespace,
           reserve: (action) => {
             this.#assertCurrent();
-            if (this.#claims.has(identity.idempotencyKey))
+            if (this.#claimed(identity))
               throw new MutationJournalOwnershipError(
                 "plugin command is already owned by an active attempt",
               );
@@ -337,17 +340,22 @@ export class MutationJournal {
   ): Promise<{ request: CallPluginRequest; reservation: MutationReservation }> {
     this.#assertCurrent();
     if (signal?.aborted) throw new RpcCancellationError(signal.reason);
-    if (this.#preparing.has(intent))
+    const { namespace } = this.#journal.requireScope();
+    const preparation = JSON.stringify([namespace, intent]);
+    if (this.#preparing.has(preparation))
       throw new MutationJournalOwnershipError("plugin command intent is already being prepared");
-    this.#preparing.add(intent);
+    this.#preparing.add(preparation);
     try {
       const preparedInput: PluginCommandInput = {
         contract: input.contract,
         method: input.method,
         input: input.input,
       };
-      let captured = this.#journal.findPluginCommand(intent, preparedInput, (key) =>
-        this.#claims.has(key),
+      let captured = this.#journal.findPluginCommand(
+        namespace,
+        intent,
+        preparedInput,
+        this.#claimed,
       );
       if (!captured) {
         const metadata = captureRequestMeta(requestMeta?.());
@@ -355,25 +363,26 @@ export class MutationJournal {
         this.#assertCurrent();
         if (signal?.aborted) throw new RpcCancellationError(signal.reason);
         captured = this.#journal.stagePluginCommand(
+          namespace,
           intent,
           {
             route: { ...binding, contract: preparedInput.contract, method: preparedInput.method },
             input: preparedInput.input,
           },
-          (key) => this.#claims.has(key),
+          this.#claimed,
           metadata,
         );
       }
       return { request: captured.request, reservation: this.#claim(captured.identity) };
     } finally {
-      this.#preparing.delete(intent);
+      this.#preparing.delete(preparation);
     }
   }
   pendingCommands(): PendingRunCommand[] {
     this.#assertCurrent();
     return this.#journal.pendingEntries().flatMap((entry) => {
       const { command } = entry;
-      if (command.kind !== "run" || this.#claims.has(entry.idempotencyKey)) return [];
+      if (command.kind !== "run" || this.#claimed(entry)) return [];
       const identity = mutationIdentity(entry);
       const pending: PendingRunCommand = {
         ...copyJournalProjection(command.request),
@@ -383,7 +392,7 @@ export class MutationJournal {
         acknowledge: () => this.#journal.settle(identity),
         reserve: () => {
           this.#assertCurrent();
-          if (this.#claims.has(identity.idempotencyKey))
+          if (this.#claimed(identity))
             throw new MutationJournalOwnershipError(
               "Runtime mutation identity is already owned by an active command",
             );
@@ -405,7 +414,7 @@ export class MutationJournal {
       method,
       params,
       requestedKey,
-      (idempotencyKey) => this.#claims.has(idempotencyKey),
+      this.#claimed,
       requestMeta,
     );
     return this.#claim(identity);
@@ -449,9 +458,11 @@ export class MutationJournal {
   }
 
   #own(identity: DurableMutationIdentity): void {
-    this.#claims.set(identity.idempotencyKey, identity);
+    this.#claims.set(mutationEntryKey(identity), identity);
     this.#publishPluginCommandChange(identity);
   }
+
+  #claimed = (key: MutationKey): boolean => this.#claims.has(mutationEntryKey(key));
 
   #publishPluginCommandChange(
     identity: DurableMutationIdentity,
@@ -474,12 +485,13 @@ export class MutationJournal {
     recovery?: PluginRecoveryAction,
   ): MutationPromise<T> {
     const idempotencyKey = identity.idempotencyKey;
+    const claimKey = mutationEntryKey(identity);
     let activeAttempts = 0;
     let observation: MutationObservation<T> = { type: "unobserved" };
     let reopen: (() => void) | undefined;
     const releaseClaim = () => {
-      if (this.#claims.get(idempotencyKey) !== identity) return;
-      this.#claims.delete(idempotencyKey);
+      if (this.#claims.get(claimKey) !== identity) return;
+      this.#claims.delete(claimKey);
       if (observation.type !== "confirmed" || !observation.mutation.publishResolution()) {
         this.#publishPluginCommandChange(identity);
       }
@@ -573,7 +585,7 @@ export class MutationJournal {
         }
         try {
           this.#assertCurrent();
-          const claimed = this.#claims.get(idempotencyKey);
+          const claimed = this.#claims.get(claimKey);
           if (claimed && claimed !== identity)
             throw new MutationJournalOwnershipError(
               "Runtime mutation identity is already owned by another attempt",
@@ -607,7 +619,7 @@ export class MutationJournal {
 
   #assertClaim(identity: DurableMutationIdentity): void {
     this.#assertCurrent();
-    if (this.#claims.get(identity.idempotencyKey) !== identity) {
+    if (this.#claims.get(mutationEntryKey(identity)) !== identity) {
       throw new MutationJournalOwnershipError(
         "Runtime mutation identity is no longer owned by this client",
       );

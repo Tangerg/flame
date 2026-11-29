@@ -40,8 +40,8 @@ the Session's existing draft. An unresolved Run opening retains its original
 command identity.
 
 Task worktree handoff and release retain their original command across page
-reloads. The Tasks panel reads recoverable commands from the Runtime client's
-mutation journal when the connection is ready. Recover original command sends
+reloads. The Tasks panel reads recoverable commands for the connected Runtime
+store from the client's mutation journal. Recover original command sends
 the captured request and key. A completed release returns its original receipt
 even after the checkout leaves the list.
 
