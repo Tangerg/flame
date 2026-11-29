@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildComponent } from "@flame/component-sdk/build";
+import { readBuildPlan } from "./build.mjs";
 
 const root = new URL("../", import.meta.url);
 for (const directory of await readdir(root, { withFileTypes: true })) {
@@ -16,20 +17,8 @@ for (const directory of await readdir(root, { withFileTypes: true })) {
     if (error.code === "ENOENT") continue;
     throw error;
   }
-  const manifest = JSON.parse(
-    await readFile(
-      new URL(`${directory.name}/package/plugin.json`, root),
-      "utf8",
-    ),
-  );
-  const declaration = JSON.parse(
-    await readFile(
-      new URL(
-        `${directory.name}/package/${manifest.extensions["io.github.tangerg.flame"].declaration}`,
-        root,
-      ),
-      "utf8",
-    ),
+  const { declaration } = await readBuildPlan(
+    fileURLToPath(new URL(directory.name, root)),
   );
   assert.ok(declaration.components.length > 0);
   assert.equal(

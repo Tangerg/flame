@@ -30,37 +30,6 @@ import {
 const wireValidator = "packages/go-sdk/protocol/wire_constraints.generated.go";
 const wireEnumVocabulary = "packages/go-sdk/protocol/wire_enums.generated.go";
 
-async function declarationFiles(directory) {
-  const found = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (entry.name === "node_modules") continue;
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) found.push(...(await declarationFiles(path)));
-    else if (entry.name === "declaration.json") found.push(path);
-  }
-  return found;
-}
-
-// The plugin protocol identity has one owner, plugincontract.Protocol. Stamp it
-// into every first-party package declaration so a bump needs no hand-edited
-// manifest; checkGenerated then enforces the projection stays current.
-async function stampDeclarations(repository) {
-  const method = await readFile(
-    join(repository, "packages/go-sdk/plugin/contract/capability.go"),
-    "utf8",
-  );
-  const owner = method.match(/\bconst Protocol = "([^"]+)"/);
-  if (!owner)
-    throw new Error("plugincontract.Protocol not found in capability.go");
-  const protocol = JSON.stringify(owner[1]);
-  for (const base of ["plugins", "examples/plugins"])
-    for (const file of await declarationFiles(join(repository, base))) {
-      const text = await readFile(file, "utf8");
-      const stamped = text.replace(/("protocol":\s*)"[^"]*"/, `$1${protocol}`);
-      if (stamped !== text) await writeFile(file, stamped);
-    }
-}
-
 async function generateRuntimeContract(repository, env) {
   const temporary = await mkdtemp(join(tmpdir(), "flame-contract-source-"));
   try {
@@ -219,6 +188,9 @@ export async function generate(repository = root) {
     GOWORK: join(repository, "go.work"),
   };
   await generateRuntimeContract(repository, env);
+  const { projectDeclarationProtocols } =
+    await import("./plugin-declarations.mjs");
+  await projectDeclarationProtocols(repository);
   const go = (args, member = "") =>
     run("go", args, join(repository, member), env);
   run(
@@ -281,7 +253,6 @@ export async function generate(repository = root) {
   );
   for (const p of dependencyOrder(await workspaces(repository)))
     if (p.scripts?.generate) run("npm", ["run", "generate"], p.directory, env);
-  await stampDeclarations(repository);
 }
 
 async function trackedSources(repository) {

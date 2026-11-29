@@ -72,19 +72,25 @@ export function resourcePath(value) {
     throw new Error("plugin build requires a package-relative resource path");
   return value;
 }
-export async function readBuildPlan(source) {
-  const resources = join(source, "package");
+export async function readPackageManifest(resources) {
   const manifest = JSON.parse(
     await readFile(join(resources, pluginManifestName), "utf8"),
   );
   const reference =
     manifest.extensions?.["io.github.tangerg.flame"]?.declaration;
-  const declaration =
+  const declarationPath =
     reference === undefined
-      ? {}
-      : JSON.parse(
-          await readFile(join(resources, resourcePath(reference)), "utf8"),
-        );
+      ? undefined
+      : join(resources, resourcePath(reference));
+  return { manifest, declarationPath };
+}
+
+export async function readBuildPlan(source) {
+  const resources = join(source, "package");
+  const { manifest, declarationPath } = await readPackageManifest(resources);
+  const declaration = declarationPath
+    ? JSON.parse(await readFile(declarationPath, "utf8"))
+    : {};
   const mcpPath = join(resources, "mcp.json");
   const mcp = (await exists(mcpPath))
     ? JSON.parse(await readFile(mcpPath, "utf8"))
