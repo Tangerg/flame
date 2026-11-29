@@ -12,7 +12,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
@@ -96,19 +95,7 @@ func TestOAuthCodeExchangePublishesTheIssuedGrant(t *testing.T) {
 
 	endpoint := issuer.URL + resourcePath
 	target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("issued-grant"), URL: endpoint}
-	stores, err := persistencefixture.Open(t, ctx, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := stores.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	if _, err := stores.ExecContext(ctx, `INSERT INTO mcp_sources(origin,name) VALUES(?,?)`, string(mcpserver.OriginUser), target.Name.String()); err != nil {
-		t.Fatal(err)
-	}
-	grantStore := stores.MCPAuthorization()
+	grantStore := oauthStoreFixture(t, target)
 	fetch := func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
 		return flow.waitForCallback(ctx, args.URL, func(ctx context.Context, address string) error {
 			request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
@@ -131,14 +118,10 @@ func TestOAuthCodeExchangePublishesTheIssuedGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := sdk.NewClient(&sdk.Implementation{Name: "oauth-client-fixture", Version: "1"}, nil)
-	session, err := client.Connect(ctx, &sdk.StreamableClientTransport{
-		Endpoint: endpoint, OAuthHandler: authorizationChallenge{oauth: handler, interactive: true},
-	}, nil)
+	session, err := dialOAuthFixture(t, target, handler)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = session.Close() })
 	finish()
 	tools, err := session.ListTools(ctx, nil)
 	if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != toolName {

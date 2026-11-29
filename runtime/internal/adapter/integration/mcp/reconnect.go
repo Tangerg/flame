@@ -7,7 +7,6 @@ import (
 	"runtime/debug"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -21,11 +20,11 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 	target := attempt.target
 	oauth := reusableOAuth(target.config, cfg.Server, target.oauth)
 	if oauth == nil {
-		oauth = cfg.OAuthHandler
+		oauth = cfg.oauth
 	}
 	target.oauth = oauth
 	target.config = cfg.Server.Clone()
-	cfg.OAuthHandler = oauth
+	cfg.oauth = oauth
 	c.mu.Unlock()
 
 	if grant, ok := cfg.OAuthTarget(); ok && oauth == nil {
@@ -41,12 +40,12 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 		}
 		target.oauth = oauth
 		c.mu.Unlock()
-		cfg.OAuthHandler = oauth
+		cfg.oauth = oauth
 	}
 	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeTimeout)
 }
 
-func reusableOAuth(current, candidate mcpserver.Server, handler auth.OAuthHandler) auth.OAuthHandler {
+func reusableOAuth(current, candidate mcpserver.Server, handler oauthAuthorization) oauthAuthorization {
 	currentTarget, currentOK := current.OAuthTarget()
 	candidateTarget, candidateOK := candidate.OAuthTarget()
 	if handler == nil || !currentOK || !candidateOK || currentTarget.Fingerprint() != candidateTarget.Fingerprint() {
@@ -57,7 +56,7 @@ func reusableOAuth(current, candidate mcpserver.Server, handler auth.OAuthHandle
 
 func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) {
 	cfg := &prepared.config
-	if cfg.OAuthHandler != nil {
+	if cfg.oauth != nil {
 		return errors.New("mcp: explicit authorization cannot supply an OAuth handler")
 	}
 	target, _ := cfg.OAuthTarget()
@@ -89,7 +88,7 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)
 		return err
 	}
-	cfg.OAuthHandler = handler
+	cfg.oauth = handler
 	return c.dialAndSwap(ctx, attempt, prepared, mcpserver.HandshakeTimeout{})
 }
 
@@ -188,7 +187,7 @@ func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession
 		c.watchToolChangesLocked(session, owned, cfg, toolVersion)
 	}
 	target.config = cfg.Server.Clone()
-	target.oauth = cfg.OAuthHandler
+	target.oauth = cfg.oauth
 	c.retireSessionLocked(previous)
 }
 

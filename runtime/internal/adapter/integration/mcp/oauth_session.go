@@ -12,7 +12,6 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/go-sdk/auth"
 	"golang.org/x/oauth2"
 )
 
@@ -32,9 +31,13 @@ const (
 	oauthInvalidGrant       = "invalid_grant"
 	oauthInvalidClient      = "invalid_client"
 	oauthUnauthorizedClient = "unauthorized_client"
+	oauthRefreshTimeout     = 30 * time.Second
 )
 
-var errStoredOAuthRejected = errors.New("mcp oauth: token issuer rejected the stored grant")
+var (
+	errStoredOAuthRejected = errors.New("mcp oauth: token issuer rejected the stored grant")
+	errStoredOAuthExpired  = errors.New("mcp oauth: grant expired without a refresh token")
+)
 
 type storedOAuthSession struct {
 	Config storedOAuthConfig `json:"config"`
@@ -161,7 +164,7 @@ type oauthSession struct {
 	binding string
 }
 
-func (s *oauthSession) refresh(ctx context.Context, cfg *oauth2.Config, token *oauth2.Token) error {
+func (s *oauthSession) saveRotation(ctx context.Context, cfg *oauth2.Config, token *oauth2.Token) error {
 	payload, err := encodeOAuthSession(cfg, token)
 	if err != nil {
 		return err
@@ -177,44 +180,105 @@ func (s *oauthSession) remove(ctx context.Context) error {
 }
 
 type sessionTokenSource struct {
-	mu        sync.Mutex
-	ctx       context.Context
-	session   *oauthSession
-	config    *oauth2.Config
-	source    oauth2.TokenSource
-	saved     storedOAuthToken
-	rejection error
+	lifetime context.Context
+	session  *oauthSession
+	config   *oauth2.Config
+
+	mu          sync.Mutex
+	current     *oauth2.Token
+	pendingSave bool
+	rejection   error
+	refresh     *tokenRefresh
 }
 
-func (s *oauthSession) tokenSource(ctx context.Context, cfg *oauth2.Config, token *oauth2.Token) oauth2.TokenSource {
-	return &sessionTokenSource{
-		ctx: ctx, session: s, config: cfg, source: cfg.TokenSource(ctx, token), saved: storedToken(token),
-	}
+type tokenRefresh struct {
+	done  chan struct{}
+	token *oauth2.Token
+	err   error
+}
+
+func (s *oauthSession) tokenSource(lifetime context.Context, cfg *oauth2.Config, token *oauth2.Token) *sessionTokenSource {
+	return &sessionTokenSource{lifetime: lifetime, session: s, config: cfg, current: token}
 }
 
 func (s *sessionTokenSource) Token() (*oauth2.Token, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.rejection != nil {
-		return nil, s.rejection
-	}
-	token, err := s.source.Token()
-	if err != nil {
-		if !oauthCredentialRejected(err) {
-			return nil, err
-		}
-		s.rejection = errors.Join(mcpserver.ErrAuthorizationRequired, errStoredOAuthRejected, s.session.remove(s.ctx))
-		return nil, s.rejection
-	}
-	updated := storedToken(token)
-	if updated == s.saved {
-		return token, nil
-	}
-	if err := s.session.refresh(s.ctx, s.config, token); err != nil {
+	return s.token(s.lifetime)
+}
+
+func (s *sessionTokenSource) token(ctx context.Context) (*oauth2.Token, error) {
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	s.saved = updated
-	return token, nil
+	s.mu.Lock()
+	if s.rejection != nil {
+		err := s.rejection
+		s.mu.Unlock()
+		return nil, err
+	}
+	if !s.pendingSave && s.current.Valid() {
+		token := s.current
+		s.mu.Unlock()
+		return token, nil
+	}
+	refresh := s.refresh
+	if refresh == nil {
+		refresh = &tokenRefresh{done: make(chan struct{})}
+		s.refresh = refresh
+		go s.renew(refresh, s.current, s.pendingSave)
+	}
+	s.mu.Unlock()
+	select {
+	case <-refresh.done:
+		return refresh.token, refresh.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (s *sessionTokenSource) renew(refresh *tokenRefresh, token *oauth2.Token, pendingSave bool) {
+	// The issuer can rotate the grant even when the request waiting for it leaves.
+	ctx, cancel := context.WithTimeout(s.lifetime, oauthRefreshTimeout)
+	defer cancel()
+	var err, rejection error
+	if pendingSave {
+		err = s.session.saveRotation(ctx, s.config, token)
+		pendingSave = err != nil
+	}
+	if err == nil && !token.Valid() {
+		var rotated *oauth2.Token
+		rotated, err = s.rotate(ctx, token)
+		switch err {
+		case nil:
+			token = rotated
+			err = s.session.saveRotation(ctx, s.config, token)
+			pendingSave = err != nil
+		case errStoredOAuthExpired, errStoredOAuthRejected:
+			token = nil
+			rejection = errors.Join(mcpserver.ErrAuthorizationRequired, err, s.session.remove(ctx))
+			err = rejection
+		}
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.current, s.pendingSave, s.rejection = token, pendingSave, rejection
+	if err == nil {
+		refresh.token = token
+	}
+	refresh.err = err
+	s.refresh = nil
+	close(refresh.done)
+}
+
+func (s *sessionTokenSource) rotate(ctx context.Context, previous *oauth2.Token) (*oauth2.Token, error) {
+	if previous.RefreshToken == "" {
+		return nil, errStoredOAuthExpired
+	}
+	token, err := s.config.TokenSource(ctx, previous).Token()
+	if oauthCredentialRejected(err) {
+		return nil, errStoredOAuthRejected
+	}
+	return token, err
 }
 
 func oauthCredentialRejected(err error) bool {
@@ -233,16 +297,10 @@ func oauthCredentialRejected(err error) bool {
 // Boot never starts an interactive browser flow; an explicit authorization attempt
 // owns user interaction.
 type restoredOAuthHandler struct {
-	source oauth2.TokenSource
+	*sessionTokenSource
 }
 
-var _ auth.OAuthHandler = (*restoredOAuthHandler)(nil)
-
-func (r *restoredOAuthHandler) TokenSource(context.Context) (oauth2.TokenSource, error) {
-	return r.source, nil
-}
-
-func (*restoredOAuthHandler) Authorize(_ context.Context, _ *http.Request, response *http.Response) error {
+func (*restoredOAuthHandler) authorize(_ context.Context, _ *http.Request, response *http.Response) error {
 	return rejectAuthorizationChallenge(response)
 }
 
@@ -251,7 +309,7 @@ func restoreOAuthHandler(
 	lifetime context.Context,
 	store oauthGrantStore,
 	target mcpserver.OAuthTarget,
-) (auth.OAuthHandler, error) {
+) (oauthAuthorization, error) {
 	if lifetime == nil {
 		return nil, errors.New("mcp oauth: lifetime is required")
 	}
@@ -267,12 +325,6 @@ func restoreOAuthHandler(
 		return nil, fmt.Errorf("mcp oauth: restore session for %q: %w", target.ID(), err)
 	}
 	session := &oauthSession{store: store, server: target.ID(), binding: binding}
-	if token.RefreshToken == "" && !token.Valid() {
-		if err := session.remove(ctx); err != nil {
-			return nil, fmt.Errorf("mcp oauth: remove expired session for %q: %w", target.ID(), err)
-		}
-		return nil, nil
-	}
 	refresh := context.WithValue(lifetime, oauth2.HTTPClient, oauthHTTPClient())
-	return &restoredOAuthHandler{source: session.tokenSource(refresh, cfg, token)}, nil
+	return &restoredOAuthHandler{session.tokenSource(refresh, cfg, token)}, nil
 }

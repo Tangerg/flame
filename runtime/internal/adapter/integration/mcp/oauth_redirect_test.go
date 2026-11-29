@@ -32,11 +32,7 @@ func TestRestoredRefreshDoesNotForwardTokenBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src, err := h.TokenSource(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = src.Token(); err == nil {
+	if _, err = h.token(t.Context()); err == nil {
 		t.Fatal("accepted cross-origin token response")
 	}
 	select {

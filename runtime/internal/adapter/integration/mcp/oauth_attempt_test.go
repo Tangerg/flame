@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func TestClosedOAuthAttemptCannotAuthorizeAReusedConnection(t *testing.T) {
@@ -35,17 +34,13 @@ func TestClosedOAuthAttemptCannotAuthorizeAReusedConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, setupErr := newOAuthHandler(attempt, t.Context(), flow.redirectURI, flow.fetch, nil, target)
+	handler, setupErr := newOAuthHandler(attempt, t.Context(), flow.redirectURI, flow.fetch, oauthStoreFixture(t, target), target)
 	finish()
 	if err := errors.Join(setupErr, flow.close(attempt)); err != nil {
 		t.Fatal(err)
 	}
-	client := sdk.NewClient(&sdk.Implementation{Name: "oauth-attempt-fixture", Version: "1"}, nil)
-	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
-		Endpoint: endpoint, OAuthHandler: authorizationChallenge{oauth: handler, interactive: true},
-	}, nil)
+	_, err = dialOAuthFixture(t, target, handler)
 	if err == nil {
-		_ = session.Close()
 		t.Fatal("authorization refusal appeared successful")
 	}
 	if !errors.Is(err, mcpserver.ErrAuthorizationRequired) || authorizationRequests.Load() != 0 {

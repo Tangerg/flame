@@ -1040,6 +1040,9 @@ OAuth credentials are bound to the fingerprint of the OAuth target that requeste
 its MCP identity and credential recipient (for a user server its endpoint and headers; for
 an installation server the recipient above). A recipient change makes them stop matching
 without any invalidation step; they are removed with their MCP source.
+Requests using the same grant share one bounded refresh. A canceled request can leave
+independently while the grant saves the issuer's rotation before making it available.
+An expired grant without a refresh token requires a new sign-in.
 Cold restart preserves exact dependency
 checks and command replay identities. Installation commands commit desired state before connection realization.
 Every installation read and command result carries `realization`, observed from its live

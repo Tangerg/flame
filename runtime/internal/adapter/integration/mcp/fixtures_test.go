@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	framevalue "github.com/Tangerg/frame/value"
+	sdk "github.com/Tangerg/go-sdk/mcp"
 	"golang.org/x/oauth2"
 )
 
@@ -72,6 +74,41 @@ func oauthSessionFixture(t *testing.T, token *oauth2.Token) (*oauth2.Config, []b
 		t.Fatalf("encodeOAuthSession: %v", err)
 	}
 	return cfg, payload
+}
+
+func oauthStoreFixture(t *testing.T, target mcpserver.OAuthTarget) oauthSessionStore {
+	t.Helper()
+	ctx := t.Context()
+	stores, err := persistencefixture.Open(t, ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := stores.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := stores.ExecContext(ctx, `INSERT INTO mcp_sources(origin,name) VALUES(?,?)`, string(mcpserver.OriginUser), target.Name.String()); err != nil {
+		t.Fatal(err)
+	}
+	return stores.MCPAuthorization()
+}
+
+func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler oauthAuthorization) (*sdk.ClientSession, error) {
+	t.Helper()
+	cfg := ServerConfig{Server: mcpserver.Server{
+		Source: target.Source, Name: target.Name, Enabled: true,
+		Connection: mcpserver.HTTPConnection{URL: target.URL},
+	}, oauth: handler}
+	client := sdk.NewClient(clientImplementation(), nil)
+	session, cleanup, err := dial(t.Context(), t.Context(), client, &launch{config: cfg}, cfg.HandshakeTimeout)
+	if err == nil {
+		t.Cleanup(func() {
+			_ = session.Close()
+			_ = cleanup()
+		})
+	}
+	return session, err
 }
 
 func mustHandshakeTimeout(t *testing.T, value time.Duration) mcpserver.HandshakeTimeout {

@@ -14,10 +14,10 @@ import (
 // An anonymous probe of an OAuth-protected server would always 401 even though the
 // live connection is authorized, so the probe reuses the session's sign-in.
 func (c *connections) probe(ctx context.Context, cfg ServerConfig) error {
-	if cfg.OAuthHandler == nil && c != nil {
+	if cfg.oauth == nil && c != nil {
 		c.mu.Lock()
 		if configuredServer := c.find(cfg.ID()); configuredServer != nil {
-			cfg.OAuthHandler = reusableOAuth(configuredServer.config, cfg.Server, configuredServer.oauth)
+			cfg.oauth = reusableOAuth(configuredServer.config, cfg.Server, configuredServer.oauth)
 		}
 		c.mu.Unlock()
 	}

@@ -57,7 +57,7 @@ func sourceTools(ctx context.Context, owner *connections, descriptor ServerConfi
 		return nil, discoverErr
 	}
 	config := descriptor.Clone()
-	config.OAuthHandler = nil
+	config.oauth = nil
 	result := make([]Executable, len(tools))
 	for index, executable := range tools {
 		result[index] = Executable{Tool: executable, config: config, owner: owner, session: session, callKey: callKey}

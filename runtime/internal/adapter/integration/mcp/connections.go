@@ -10,7 +10,6 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -25,7 +24,7 @@ type server struct {
 	failure     mcpserver.ConnectionFailure
 	cause       error
 
-	oauth auth.OAuthHandler
+	oauth oauthAuthorization
 
 	attempt *attempt
 }
