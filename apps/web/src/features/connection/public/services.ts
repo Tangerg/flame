@@ -32,7 +32,10 @@ export function followRuntimeGeneration(
   });
 }
 
+export type RuntimeStoreObserver = (namespace: string | null, previous: string | null) => void;
+
 export interface RuntimeServerScope {
+  followStore(onStore: RuntimeStoreObserver): () => void;
   subscribeReplacement: (onReplace: () => void) => () => void;
 }
 

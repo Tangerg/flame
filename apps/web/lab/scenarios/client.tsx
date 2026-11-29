@@ -29,6 +29,9 @@ import { InstalledPluginsProvider } from "@/features/plugins/context";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { ThemeProvider } from "@/features/theme/public/theme";
 import { VISUAL_RUNTIME_GENERATION } from "./agentFixtureFacts";
+import { type RuntimeServerScope } from "@/features/connection/public/services";
+
+const VISUAL_RUNTIME_STORE = "visual-runtime";
 
 /** One browser fixture owns these feature instances; production has no default instance. */
 export function createVisualClient(runtimeClient: () => FlameClient, messages: NotificationFeed) {
@@ -38,7 +41,11 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   const projection = createRuntimeConnectionProjection();
   projection.store.setState({ connectionGeneration: VISUAL_RUNTIME_GENERATION });
   const replacements = new Set<() => void>();
-  const scope = {
+  const scope: RuntimeServerScope = {
+    followStore(onStore) {
+      onStore(VISUAL_RUNTIME_STORE, null);
+      return () => undefined;
+    },
     subscribeReplacement(listener: () => void) {
       replacements.add(listener);
       return () => {
@@ -95,7 +102,6 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
       subscribeLifecycle: agent.access.subscribeAgentSessionLifecycle,
       subscribeDeleted: agent.access.subscribeDeletedAgentSession,
     },
-    runtime.endpoint.currentRuntimeEndpoint,
     scope,
     stream,
   );

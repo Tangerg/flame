@@ -89,7 +89,6 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
       subscribeLifecycle: agent.access.subscribeAgentSessionLifecycle,
       subscribeDeleted: agent.access.subscribeDeletedAgentSession,
     },
-    connection.access.endpoint.currentRuntimeEndpoint,
     connection.scope,
     connection.stream,
   );

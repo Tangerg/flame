@@ -56,7 +56,6 @@ const compactionCutpointDeadlineMilliseconds = 15_000;
 
 function openWebComposer(
   { agent, connection }: ReturnType<typeof openWebSession>,
-  endpoint: string,
   sessionId: string,
 ) {
   const access = agent.access;
@@ -68,7 +67,6 @@ function openWebComposer(
       subscribeLifecycle: access.subscribeAgentSessionLifecycle,
       subscribeDeleted: access.subscribeDeletedAgentSession,
     },
-    () => endpoint,
     connection.scope,
     connection.stream,
   );
@@ -460,7 +458,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const web = openWebSession(client, fixture.baseUrl, sessionId);
     const { agent, notifications, dispose } = web;
     const access = agent.access;
-    const composer = openWebComposer(web, fixture.baseUrl, sessionId);
+    const composer = openWebComposer(web, sessionId);
     try {
       await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
       const opening = access
@@ -526,7 +524,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       return response;
     });
     const web = openWebSession(client, fixture.baseUrl, sessionId);
-    const composer = openWebComposer(web, fixture.baseUrl, sessionId);
+    const composer = openWebComposer(web, sessionId);
     const access = web.agent.access;
     const unsent = "My separate unsent notes stay in the draft.";
     composer.access.checkpoint(DraftContent.fromText(unsent));

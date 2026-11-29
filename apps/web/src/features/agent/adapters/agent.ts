@@ -21,7 +21,6 @@ import { createAgentState } from "@/features/agent/adapters/agentStatePorts";
 import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGateway";
 import { RuntimeRunOpenings } from "./runtimeRunOpenings";
 import { createActiveSessionObservation } from "@/features/agent/adapters/activeSessionObservation";
-import { installAgentSessionScope } from "@/features/agent/adapters/agentSessionScope";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 export function createAgent(
   client: () => FlameClient,
@@ -67,7 +66,6 @@ export function composeAgent(
   const sessionDependencies = () => ({
     agentAccess: dependencies,
     projection,
-    sessions,
     runOpenings,
   });
   const useObserveActiveSession = createActiveSessionObservation(
@@ -117,12 +115,9 @@ export function composeAgent(
       if (started) return;
       started = true;
       stops.push(
-        installAgentSessionScope(
-          navigation,
-          sessions,
-          scope,
-          runtime.endpoint.currentRuntimeEndpoint,
-        ),
+        scope.followStore((namespace, previous) => {
+          if (sessions.activate(namespace)) state.restoreSessionSelection(previous);
+        }),
         scope.subscribeReplacement(() => {
           state.retirePendingSessionOpen();
           gateway.replaceServerScope();

@@ -34,7 +34,7 @@ export function openWebSession(
     notifications,
   );
   if (sessionId) {
-    agent.sessions.store.getState().holdOpen(sessionId);
+    agent.sessions.store.getState().rememberSelection(sessionId);
     agent.projection.store.getState().ensureSession(sessionId);
   }
   return {

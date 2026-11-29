@@ -1,18 +1,13 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useAgentSessions } from "@/features/agent/application/session/sessionQueries";
 
 export function useReconcilePersistedAgentSessions(): void {
   const agentAccess = useAgentDependencies();
 
   const { data, isSuccess } = useAgentSessions();
-  const restored = useRef(false);
   useEffect(() => {
     const { state, runtime, commands } = agentAccess;
-    if (!restored.current) {
-      restored.current = true;
-      state.restoreLastSession();
-    }
     if (!isSuccess || !data) return;
     const known = new Set(data.map(({ id }) => id));
     const { activeSessionId, openSessionIds } = state.getLifecycleSnapshot();

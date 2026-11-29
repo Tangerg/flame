@@ -58,8 +58,8 @@ interface ComposerActions {
   historyPrev(): boolean;
   historyNext(): boolean;
 }
-interface Target {
-  endpoint: string | null;
+interface RuntimeDrafts {
+  readonly runtimeStore: string | null;
   state: ComposerState;
   // A failed or abandoned read returns to unread so it can be retried.
   hydration: "unread" | "reading" | "loaded";
@@ -69,7 +69,7 @@ interface Target {
   dirty: Map<string, ComposerDraft>;
 }
 interface ImageRead {
-  target: Target;
+  target: RuntimeDrafts;
   sessionId: string;
   id: string;
   file: File;
@@ -96,49 +96,48 @@ function authoredDraft(input: ComposerDraftInput): ComposerDraft {
 
 export function createComposerStore() {
   const database = new DraftDatabase();
-  const targets = new Map<string, Target>();
+  const stores = new Map<string, RuntimeDrafts>();
   let storageGeneration: object = {};
   let disposed = false;
-  const emptyState = (): ComposerState => ({
-    composer: Composer.empty(),
-    modelPreference: { kind: "session" },
-    persistenceState: SAVED,
-    pendingInputDeliveries: new Set(),
-  });
-  const target = (endpoint: string | null): Target => ({
-    endpoint,
-    state: emptyState(),
-    hydration: endpoint === null ? "loaded" : "unread",
+  const runtimeDrafts = (runtimeStore: string | null): RuntimeDrafts => ({
+    runtimeStore,
+    state: {
+      composer: Composer.empty(),
+      modelPreference: { kind: "session" },
+      persistenceState: runtimeStore === null ? { status: "loading" } : SAVED,
+      pendingInputDeliveries: new Set(),
+    },
+    hydration: runtimeStore === null ? "loaded" : "unread",
     writing: false,
     authored: false,
     textTouched: new Set(),
     dirty: new Map(),
   });
-  let current = target(null);
+  let current = runtimeDrafts(null);
   const reads: ImageRead[] = [];
   let activeRead: ImageRead | null = null;
   const persistenceListeners = new Set<() => void>();
 
-  function present(owner: Target) {
+  function present(owner: RuntimeDrafts) {
     if (disposed) return;
     if (owner === current) useComposerStore.setState(owner.state);
     for (const listener of persistenceListeners) listener();
   }
-  function setInputDelivery(owner: Target, sessionId: string, pending: boolean) {
+  function setInputDelivery(owner: RuntimeDrafts, sessionId: string, pending: boolean) {
     const deliveries = new Set(owner.state.pendingInputDeliveries);
     if (pending) deliveries.add(sessionId);
     else deliveries.delete(sessionId);
     owner.state = { ...owner.state, pendingInputDeliveries: deliveries };
     present(owner);
   }
-  function persistence(owner: Target, state: ComposerPersistenceState) {
+  function persistence(owner: RuntimeDrafts, state: ComposerPersistenceState) {
     owner.state = { ...owner.state, persistenceState: state };
     present(owner);
   }
-  async function flush(owner: Target) {
+  async function flush(owner: RuntimeDrafts) {
     if (
       disposed ||
-      owner.endpoint === null ||
+      owner.runtimeStore === null ||
       owner.hydration !== "loaded" ||
       owner.writing ||
       !owner.dirty.size ||
@@ -149,7 +148,7 @@ export function createComposerStore() {
     owner.writing = true;
     const batch = new Map(owner.dirty);
     try {
-      await database.write(owner.endpoint, batch);
+      await database.write(owner.runtimeStore, batch);
       for (const [session, draft] of batch)
         if (owner.dirty.get(session) === draft) owner.dirty.delete(session);
       persistence(owner, owner.dirty.size ? { status: "pending" } : SAVED);
@@ -160,12 +159,12 @@ export function createComposerStore() {
     }
     if (!disposed && owner.state.persistenceState.status === "pending") void flush(owner);
   }
-  async function hydrate(owner: Target) {
-    if (owner.endpoint === null || owner.hydration === "reading") return;
+  async function hydrate(owner: RuntimeDrafts) {
+    if (owner.runtimeStore === null || owner.hydration === "reading") return;
     owner.hydration = "reading";
     persistence(owner, { status: "loading" });
     try {
-      const loaded = await database.read(owner.endpoint);
+      const loaded = await database.read(owner.runtimeStore);
       if (disposed) return;
       owner.hydration = "loaded";
       owner.state = {
@@ -209,7 +208,7 @@ export function createComposerStore() {
         pumpReads();
       });
   }
-  function cancelReads(owner: Target, sessionId?: string, id?: string) {
+  function cancelReads(owner: RuntimeDrafts, sessionId?: string, id?: string) {
     const matches = (read: ImageRead) =>
       read.target === owner &&
       (sessionId === undefined || read.sessionId === sessionId) &&
@@ -220,7 +219,7 @@ export function createComposerStore() {
     ];
     for (let i = reads.length - 1; i >= 0; i--) if (matches(reads[i]!)) reads.splice(i, 1);
     for (const read of canceled) {
-      // Keep a removable failure when this endpoint is retained; it must never remain pending forever.
+      // The user can revisit this store and remove a canceled attachment.
       owner.state = {
         ...owner.state,
         composer: owner.state.composer.settleImageRead(read.sessionId, read.id, {
@@ -267,7 +266,7 @@ export function createComposerStore() {
           else if (beforeState.persistenceState.status === "failed")
             next.persistenceState = { ...beforeState.persistenceState };
         }
-        if (textChanged && owner.endpoint !== null) {
+        if (textChanged && owner.runtimeStore !== null) {
           owner.textTouched.add(sessionId);
           owner.dirty.set(sessionId, after);
           if (
@@ -449,20 +448,19 @@ export function createComposerStore() {
     };
   });
 
-  function activate(endpoint: string): boolean {
-    if (disposed || current.endpoint === endpoint) return false;
+  function activateStore(runtimeStore: string | null): void {
+    if (disposed || current.runtimeStore === runtimeStore) return;
     cancelReads(current);
     storageGeneration = {};
-    let retained = targets.get(endpoint);
-    if (!retained) {
-      retained = target(endpoint);
-      targets.set(endpoint, retained);
+    if (runtimeStore === null) {
+      current = runtimeDrafts(null);
+    } else {
+      current = stores.get(runtimeStore) ?? runtimeDrafts(runtimeStore);
+      stores.set(runtimeStore, current);
     }
-    current = retained;
     present(current);
     if (current.hydration === "unread" && current.state.persistenceState.status === "saved")
       void hydrate(current);
-    return true;
   }
   function retryPersistence() {
     if (disposed || current.state.persistenceState.status !== "failed") return;
@@ -473,7 +471,7 @@ export function createComposerStore() {
     }
   }
   const unconfirmed = () =>
-    [...targets.values()].filter(
+    [...stores.values()].filter(
       (owner) =>
         owner.dirty.size > 0 ||
         owner.state.persistenceState.status === "failed" ||
@@ -482,9 +480,9 @@ export function createComposerStore() {
   return {
     store: useComposerStore,
     draftKey(sessionId: string) {
-      return JSON.stringify([current.endpoint, sessionId]);
+      return JSON.stringify([current.runtimeStore, sessionId]);
     },
-    activate,
+    activateStore,
     retryPersistence,
     hasUnconfirmedDrafts: () => unconfirmed().length > 0,
     subscribePersistence: (listener: () => void) => {
@@ -498,7 +496,10 @@ export function createComposerStore() {
         {
           targets: unconfirmed().map((owner) => ({
             active: owner === current,
-            stored: owner.endpoint === null ? undefined : database.recoveryRecords(owner.endpoint),
+            stored:
+              owner.runtimeStore === null
+                ? undefined
+                : database.recoveryRecords(owner.runtimeStore),
             drafts: Object.fromEntries(owner.state.composer.durableDraftTexts()),
           })),
         },
@@ -507,7 +508,7 @@ export function createComposerStore() {
       ),
     dispose() {
       if (disposed) return;
-      for (const owner of new Set([current, ...targets.values()])) cancelReads(owner);
+      for (const owner of new Set([current, ...stores.values()])) cancelReads(owner);
       disposed = true;
       storageGeneration = {};
       database.close();

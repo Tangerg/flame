@@ -212,7 +212,10 @@ endpoint and token. Its mutation-journal storage is required at construction and
 remains owned by that connection. Changing the target retires the previous client
 before successor work is issued. Final disposal joins
 all outstanding retirements and reports their failures. A disposed connection
-cannot create new clients.
+cannot create new clients. The same process inspection verifies the durable
+Runtime store namespace from discovery. Temporary connection loss retains the
+verified namespace. Explicit target selection clears it until inspection
+succeeds. A different namespace at the same address replaces the server scope.
 
 Plugins receive a required provider such as `runtimeClient: () => FlameClient`.
 The provider resolves the current connection. A query captures that client once
@@ -387,9 +390,10 @@ rollback result.
 The client owns authoring facts: drafts, attachment preparation, queued intent,
 and unresolved command identity. A draft reference keeps the label and model text
 its producer wrote when the user added it; the Composer shows and removes it but
-never rewrites it, and Runtime owns it once the message is sent. Changing the endpoint scopes this local state
-to the selected Runtime. A remote path describes the Runtime machine; a browser
-file selection does not turn it into a server workspace.
+never rewrites it, and Runtime owns it once the message is sent. The verified
+Runtime store scopes local drafts and persisted Session selection. Navigation
+publishes the selected Session to the store's local recall. Remote paths describe
+the Runtime machine. Browser file selections belong to the local draft.
 
 One chat input delivery holds the captured Composer draft for its Session.
 A settled acceptance consumes that draft. Unconfirmed delivery transfers

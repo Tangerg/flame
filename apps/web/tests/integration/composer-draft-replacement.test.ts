@@ -15,8 +15,7 @@ it("retains a draft with a reference until replacing it from a sent message is c
       subscribeLifecycle: unexpectedRuntimeCall,
       subscribeDeleted: unexpectedRuntimeCall,
     },
-    unexpectedRuntimeCall,
-    { subscribeReplacement: unexpectedRuntimeCall },
+    { followStore: unexpectedRuntimeCall, subscribeReplacement: unexpectedRuntimeCall },
     {
       connectionGeneration: unexpectedRuntimeCall,
       subscribeConnection: unexpectedRuntimeCall,

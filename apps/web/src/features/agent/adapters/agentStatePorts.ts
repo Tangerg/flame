@@ -48,15 +48,27 @@ export function createAgentState(
     if (pending && pendingSessionOpen.withdraw(pending)) pending.abort();
   }
   const stopNavigation = navigation.subscribe((location, previous) => {
-    if (location.session !== previous.session) retirePendingSessionOpen();
+    if (location.session === previous.session) return;
+    retirePendingSessionOpen();
+    useAgentSessionStore.getState().rememberSelection(location.session);
   });
 
   function goToSession(id: string, options?: { replace?: boolean }): void {
     retirePendingSessionOpen();
-    const store = useAgentSessionStore.getState();
-    if (id !== "") store.holdOpen(id);
-    store.rememberSession(id);
     navigation.go({ session: id, view: null }, options);
+  }
+
+  function restoreSessionSelection(previousStore: string | null): void {
+    const store = useAgentSessionStore.getState();
+    const current = activeSessionId();
+    const selected = previousStore === null && current ? current : store.lastSessionId;
+    if (selected === current) store.rememberSelection(selected);
+    if (previousStore !== null)
+      navigation.go(
+        { session: selected, view: null, dock: null, subagent: null },
+        { replace: true },
+      );
+    else if (selected !== current) goToSession(selected, { replace: true });
   }
 
   const selectExistingSession: AgentSessionStatePort["selectExistingSession"] = async (
@@ -90,11 +102,7 @@ export function createAgentState(
       id,
     );
     store.release(id);
-    if (next.activeSessionId === currentSessionId) {
-      store.rememberSession(next.activeSessionId);
-      return;
-    }
-    goToSession(next.activeSessionId, options);
+    if (next.activeSessionId !== currentSessionId) goToSession(next.activeSessionId, options);
   };
   const state: AgentSessionStatePort = {
     useActiveSessionId: () => navigation.use((location) => location.session),
@@ -134,12 +142,6 @@ export function createAgentState(
     subscribeDeletedSession: (listener) => {
       deletedSessionListeners.add(listener);
       return () => deletedSessionListeners.delete(listener);
-    },
-    restoreLastSession: () => {
-      if (activeSessionId() !== "") return;
-      const { lastSessionId } = useAgentSessionStore.getState();
-      if (lastSessionId === "") return;
-      goToSession(lastSessionId);
     },
   };
 
@@ -187,6 +189,7 @@ export function createAgentState(
   return {
     state,
     view,
+    restoreSessionSelection,
     retirePendingSessionOpen,
     dispose() {
       stopNavigation();

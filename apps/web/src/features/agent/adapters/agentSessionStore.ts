@@ -15,14 +15,13 @@ interface AgentSessionState {
 }
 
 interface AgentSessionActions {
-  holdOpen: (id: string) => void;
   release: (id: string) => void;
-  rememberSession: (id: string) => void;
+  rememberSelection: (id: string) => void;
 }
 
 // One owner for the persisted store key: the ScopedPersistence slot and persist's
 // name must agree, or a reload reads from a different slot than it wrote.
-const PERSISTENCE_KEY = "flame.agent-session";
+const PERSISTENCE_KEY = "flame.agent-session.by-runtime-store";
 
 export function createAgentSessionStore() {
   const persistence = new ScopedPersistence<AgentSessionState>(PERSISTENCE_KEY);
@@ -39,10 +38,13 @@ export function createAgentSessionStore() {
       (set, get) => ({
         ...emptySessionState(),
 
-        holdOpen: (id) => set({ openSessionIds: openSession(get().openSessionIds, id) }),
         release: (id) =>
           set({ openSessionIds: get().openSessionIds.filter((openId) => openId !== id) }),
-        rememberSession: (id) => set({ lastSessionId: id }),
+        rememberSelection: (id) =>
+          set({
+            lastSessionId: id,
+            openSessionIds: id ? openSession(get().openSessionIds, id) : get().openSessionIds,
+          }),
       }),
       {
         name: PERSISTENCE_KEY,
@@ -72,10 +74,11 @@ export function createAgentSessionStore() {
     ),
   );
 
-  function activateAgentSessionStorage(endpoint: string): boolean {
-    return persistence.activate(endpoint, useAgentSessionStore);
-  }
-
-  return { store: useAgentSessionStore, activate: activateAgentSessionStorage };
+  return {
+    store: useAgentSessionStore,
+    activate(runtimeStore: string | null): boolean {
+      return persistence.activate(runtimeStore, useAgentSessionStore);
+    },
+  };
 }
 export type AgentSessionStore = ReturnType<typeof createAgentSessionStore>;

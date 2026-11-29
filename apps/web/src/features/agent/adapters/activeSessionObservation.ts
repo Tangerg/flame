@@ -14,16 +14,16 @@ export function createActiveSessionObservation(
 ) {
   return function useObserveActiveSession(): void {
     const sessionId = navigation.use((location) => location.session);
-    const { agentAccess, projection, sessions, runOpenings } = dependencies();
+    const { agentAccess, projection, runOpenings } = dependencies();
     const reportConnectionLoss = useEffectEvent(onConnectionLost);
     useEffect(() => {
       if (!sessionId) return;
       return bindAgentSession(
-        { agentAccess, projection, sessions, runOpenings },
+        { agentAccess, projection, runOpenings },
         runtimeClient,
         sessionId,
         reportConnectionLoss,
       );
-    }, [runtimeClient, sessionId, agentAccess, projection, sessions, runOpenings]);
+    }, [runtimeClient, sessionId, agentAccess, projection, runOpenings]);
   };
 }

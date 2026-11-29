@@ -5,6 +5,7 @@ import {
   RUNTIME_SERVER_SCOPE,
   RUNTIME_STREAM,
   type RuntimeConnectionGeneration,
+  type RuntimeServerScope,
 } from "@/features/connection/public/services";
 export function createRuntimePlugin(connection: ReturnType<typeof createRuntimeConnection>) {
   return definePlugin({
@@ -13,11 +14,12 @@ export function createRuntimePlugin(connection: ReturnType<typeof createRuntimeC
     setup(ctx) {
       const binding = connection.bind(ctx);
       ctx.lifetime.defer(binding.dispose);
+      const serverScope: RuntimeServerScope = {
+        followStore: (onStore) => binding.owner.followStore(onStore),
+        subscribeReplacement: (onReplace) => binding.owner.subscribeReplacement(onReplace),
+      };
       return {
-        serverScope: {
-          subscribeReplacement: (onReplace: () => void) =>
-            binding.owner.subscribeServerReplacement(onReplace),
-        },
+        serverScope,
         stream: {
           connectionGeneration: () => binding.owner.connectionGeneration(),
           subscribeConnection: (onChange: () => void) =>

@@ -1,6 +1,5 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
-import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
 import { type FlameClient } from "@flame/runtime-client";
 import { t } from "@/lib/i18n/index";
 import {
@@ -40,20 +39,16 @@ import { revalidateRunTermination } from "@/features/agent/application/run/reval
 export interface AgentSessionDependencies {
   agentAccess: AgentDependencies;
   projection: AgentStoreOwner;
-  sessions: AgentSessionStore;
   runOpenings: RuntimeRunOpenings;
 }
 
 export function bindAgentSession(
-  { agentAccess, projection, sessions, runOpenings }: AgentSessionDependencies,
+  { agentAccess, projection, runOpenings }: AgentSessionDependencies,
   client: () => FlameClient,
   sessionId: string,
   reportConnectionLoss: () => void,
 ): () => void {
   const store = projection.store.getState;
-  const sessionMemory = sessions.store.getState();
-  sessionMemory.holdOpen(sessionId);
-  sessionMemory.rememberSession(sessionId);
   store().ensureSession(sessionId);
 
   let observation: AbortController | null = null;

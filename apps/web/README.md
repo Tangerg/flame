@@ -302,25 +302,31 @@ retained images are ready. Failed selections stay visible for removal and
 reselection. Reads complete against the original Session, in selection order,
 even while another Session is active. Clearing, replacing or discarding that draft
 retires its pending selections. Reads run one at a time. Removing a selection,
-clearing/replacing/discarding its draft, endpoint replacement and disposal abort
-the active FileReader and remove queued reads. Returning to a retired endpoint
+clearing/replacing/discarding its draft, Runtime store replacement and disposal
+abort the active FileReader and remove queued reads. Returning to a previous store
 retains ready images and shows canceled pending images as removable failures;
-they cannot remain indefinitely preparing. Replacement at the same endpoint and
+they cannot remain indefinitely preparing. Reconnecting to the same store and
 ordinary Session navigation preserve authorized reads. Image bytes and read
 intents remain in memory; only draft text and pasted text are persisted.
 
-Composer owns asynchronous IndexedDB draft persistence, keyed by endpoint and
-Session. Each commit writes only changed Session records. Pasted text has separate
+Composer owns asynchronous IndexedDB draft persistence, keyed by Runtime store
+namespace and Session. Connection discovery confirms the store identity before
+Composer loads its drafts and Agent restores its Session selection. A transient
+disconnect keeps the verified store and its authoring state. Selecting a new
+connection waits for discovery to confirm its store. The previous endpoint-keyed
+records remain in their original browser storage.
+
+Each commit writes only changed Session records. Pasted text has separate
 immutable records; ordinary typing writes compact references without cloning
 unchanged paste bodies or serializing other Sessions. One commit is in flight per
-endpoint and queued revisions of the same Session coalesce to the latest draft.
+store and queued revisions of the same Session coalesce to the latest draft.
 Only transaction completion confirms saving. A request that later aborts cannot
 confirm a draft. Pending commits participate in the exit warning.
 
 Storage refusal retains the latest draft and original failure cause beside the
 input without interrupting image preparation or settlement of accepted input.
 Explicit Retry saves current pending changes, including cleared or discarded
-drafts, without resending a message. Inactive endpoint owners retain their pending
+drafts, without resending a message. Inactive stores retain their pending
 or failed revisions. Loading never overwrites later edits or explicit removals;
 untouched Sessions and image-only selections can still receive saved text.
 

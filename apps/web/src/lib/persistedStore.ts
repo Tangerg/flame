@@ -28,19 +28,17 @@ export class ScopedPersistence<State> {
     removeItem: (name) => localStorage.removeItem(name),
   };
 
-  isActive(scope: string): boolean {
-    return this.#scope === scope;
-  }
-
-  activate(scope: string, store: ScopedStore<State>): boolean {
-    if (this.isActive(scope)) return false;
+  activate(scope: string | null, store: ScopedStore<State>): boolean {
+    if (this.#scope === scope) return false;
     if (this.#scope !== null) this.#snapshots.set(this.#scope, store.getState());
     this.#scope = scope;
     this.#restoring = true;
-    store.persist.setOptions({ name: `${this.name}:${encodeURIComponent(scope)}` });
+    store.persist.setOptions({
+      name: scope === null ? this.name : `${this.name}:${encodeURIComponent(scope)}`,
+    });
     try {
-      const retained = this.#snapshots.get(scope);
-      this.#snapshots.delete(scope);
+      const retained = scope === null ? undefined : this.#snapshots.get(scope);
+      if (scope !== null) this.#snapshots.delete(scope);
       if (retained) store.setState(retained);
       else void store.persist.rehydrate();
     } finally {

@@ -13,13 +13,11 @@ import {
 import { createComposerStore, type DraftCapture } from "@/features/composer/adapters/composerStore";
 export function createComposer(
   sessions: AgentSessions,
-  endpoint: () => string,
   scope: RuntimeServerScope,
   stream: RuntimeStream,
 ) {
   const owner = createComposerStore();
   const useComposerStore = owner.store;
-  const activateComposerStorage = owner.activate;
   let stopSessionSync: (() => void) | null = null;
   let disposed = false;
   let inputScope = {};
@@ -235,13 +233,7 @@ export function createComposer(
         () => inputScope,
       );
       return useMemo(() => {
-        const targetEndpoint = endpoint();
-        const session = useComposerStore.getState().composer.activeSessionId;
-        const current = () =>
-          !disposed &&
-          inputScope === source &&
-          endpoint() === targetEndpoint &&
-          useComposerStore.getState().composer.activeSessionId === session;
+        const current = () => !disposed && inputScope === source;
         return {
           current,
           addFiles(files: File[]) {
@@ -287,24 +279,19 @@ export function createComposer(
     owner.dispose();
   }
 
-  function installComposerSessionSync(
-    sessions: AgentSessions,
-    endpoint: () => string,
-    scope: RuntimeServerScope,
-  ): () => void {
+  function start(): () => void {
+    if (disposed) throw new Error("Composer is disposed");
     stopSessionSync?.();
     const sync = ({ activeSessionId }: ReturnType<AgentSessions["getLifecycleSnapshot"]>) => {
-      activateComposerStorage(endpoint());
-      const composer = useComposerStore.getState();
-      composer.loadSession(activeSessionId);
+      useComposerStore.getState().loadSession(activeSessionId);
     };
     const stopGeneration = followRuntimeGeneration(stream, advanceInputScope);
     const stopLifecycle = sessions.subscribeLifecycle(sync);
-    const stopDeletion = sessions.subscribeDeleted((sessionId) => {
-      activateComposerStorage(endpoint());
-      useComposerStore.getState().discardSession(sessionId);
-    });
-    const stopScope = scope.subscribeReplacement(() => {
+    const stopDeletion = sessions.subscribeDeleted((sessionId) =>
+      useComposerStore.getState().discardSession(sessionId),
+    );
+    const stopScope = scope.followStore((namespace) => {
+      owner.activateStore(namespace);
       advanceInputScope();
       sync(sessions.getLifecycleSnapshot());
     });
@@ -316,7 +303,6 @@ export function createComposer(
     };
     stopSessionSync = stop;
 
-    sync(sessions.getLifecycleSnapshot());
     return () => {
       stop();
       if (stopSessionSync === stop) stopSessionSync = null;
@@ -326,15 +312,11 @@ export function createComposer(
   return {
     access,
     store: useComposerStore,
-    activate: activateComposerStorage,
     hasUnconfirmedDrafts: owner.hasUnconfirmedDrafts,
     subscribePersistence: owner.subscribePersistence,
     // The caller's lifetime owns only this session sync; the composer itself belongs to
     // whoever created it, so a restarted plugin cannot dispose drafts the UI still reads.
-    start(): () => void {
-      if (disposed) throw new Error("Composer is disposed");
-      return installComposerSessionSync(sessions, endpoint, scope);
-    },
+    start,
     dispose,
   };
 }
