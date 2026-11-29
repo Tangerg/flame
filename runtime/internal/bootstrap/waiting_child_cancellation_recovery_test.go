@@ -125,7 +125,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	if afterRelease {
 		continued, finish = make(chan struct{}), make(chan struct{})
 	}
-	host, api, stores := openProtocolRuntimeWithStores(t, singleWaitingChildModel(continued, finish))
+	host, api, stores := openWaitingChildCrashRuntime(t, singleWaitingChildModel(continued, finish))
 	defer host.Close()
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
@@ -162,7 +162,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 				WHEN OLD.canceled_run_id IS NOT NULL
 				BEGIN SELECT RAISE(ABORT, 'test refused cancellation retirement'); END`)
 		}
-		result, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: marker.ChildID, Reason: "finish without the child"})
+		result, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: marker.ChildID, Reason: waitingChildRecoveryReason})
 		switch {
 		case cut == waitingChildRetirementRefused:
 			if settlement, ok := errors.AsType[*runs.CancellationSettlementError](err); !ok || !strings.Contains(settlement.Error(), "refused cancellation retirement") {
@@ -193,8 +193,10 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 		BEGIN SELECT test_crash_waiting_child_cancel(
 			OLD.payload, (SELECT active_segment_id FROM runs WHERE run_id = '%s')
 		); END`, session.ID, marker.ChildID, marker.RootID))
-	result, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: marker.ChildID, Reason: "finish without the child"})
-	t.Fatalf("cancellation did not reach the %s cut: %+v, %v", cut, result, err)
+	result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, protocol.CancelRunRequest{
+		RunID: marker.ChildID, Reason: waitingChildRecoveryReason,
+	}, protocol.CallMetadata{RequestMeta: waitingChildCancellationMeta(), IdempotencyKey: waitingChildRecoveryKey})
+	t.Fatalf("cancellation did not reach the %s cut: %+v", cut, result)
 }
 
 func TestReleasedChildCancellationLeavesSubsequentModelLossToRunRecovery(t *testing.T) {

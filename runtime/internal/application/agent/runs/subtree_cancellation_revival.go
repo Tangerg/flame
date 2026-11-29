@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
 func (c *Cancellations) ReviveAcceptedSubtreeCancellations(ctx context.Context) error {
@@ -21,7 +23,11 @@ func (c *Cancellations) ReviveAcceptedSubtreeCancellations(ctx context.Context) 
 		if _, live := c.segments.registry.Running(value.RootRunID()); live {
 			continue
 		}
-		if err := c.reviveAcceptedSubtreeCancellation(ctx, value); err != nil && !errors.Is(err, rundomain.ErrSessionBusy) {
+		err := c.reviveAcceptedSubtreeCancellation(ctx, value)
+		switch {
+		case err == nil, errors.Is(err, rundomain.ErrSessionBusy), errors.Is(err, ErrOriginalSourcePending):
+			continue
+		default:
 			return fmt.Errorf("runs: revive accepted cancellation of %q: %w", value.TargetRunID, err)
 		}
 	}
@@ -99,10 +105,30 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, a
 	if err := c.prepareAcceptedSubtreeRevival(ctx, &revival); err != nil {
 		return err
 	}
-	if revival.accepted.Disposition() == WaitingSubtreeStaysWaiting {
-		return c.reviveWaitingSubtreeCancellation(ctx, revival)
+	disposition := revival.accepted.Disposition()
+	recovered, err := c.subtreeCancellationRestorer.StageAcceptedSubtreeCancellation(ctx, revival.request, disposition)
+	switch {
+	case errors.Is(err, ErrSubtreeCancellationReleased):
+		return revival.retire(ctx, c.acceptedSubtreeCancellations)
+	case errors.Is(err, ErrExecutorStateLost):
+		slog.WarnContext(ctx, "runs: accepted child cancellation cannot restore the original tree",
+			telemetry.RunID(revival.root.ID()), telemetry.Error(err))
+		return revival.retire(ctx, c.acceptedSubtreeCancellations)
+	case err != nil:
+		return err
 	}
-	return c.reviveRunningSubtreeCancellation(ctx, revival, &admission)
+
+	staged := ownStagedExecution(c.releases, revival.request.executorRef())
+	defer func() { err = staged.abandon(ctx, err, "staged subtree cancellation") }()
+	if disposition == WaitingSubtreeStaysWaiting {
+		if err := c.reviveWaitingSubtreeCancellation(ctx, revival, recovered); err != nil {
+			return err
+		}
+		staged.transfer()
+	} else if err := c.reviveRunningSubtreeCancellation(ctx, revival, &admission, recovered, staged); err != nil {
+		return err
+	}
+	return revival.retire(ctx, c.acceptedSubtreeCancellations)
 }
 
 type acceptedSubtreeRevival struct {
@@ -154,7 +180,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	return nil
 }
 
-func (c *Cancellations) reviveWaitingSubtreeCancellation(ctx context.Context, revival acceptedSubtreeRevival) error {
+func (c *Cancellations) reviveWaitingSubtreeCancellation(ctx context.Context, revival acceptedSubtreeRevival, recovered RecoveredSubtreeCancellation) error {
 	pending, found, err := c.interrupts.Get(ctx, revival.root.ID())
 	if err != nil {
 		return err
@@ -165,17 +191,16 @@ func (c *Cancellations) reviveWaitingSubtreeCancellation(ctx context.Context, re
 	if err := validatePendingRunTree(pending, revival.tree); err != nil {
 		return err
 	}
-	recovered, err := c.subtreeCancellationRestorer.StageAcceptedSubtreeCancellation(ctx, revival.request, WaitingSubtreeStaysWaiting)
-	if err != nil {
-		return err
-	}
-	if err := recovered.Settle(ctx); err != nil {
-		return err
-	}
-	return revival.retire(ctx, c.acceptedSubtreeCancellations)
+	return recovered.Settle(ctx)
 }
 
-func (c *Cancellations) reviveRunningSubtreeCancellation(ctx context.Context, revival acceptedSubtreeRevival, admission *ownership.RunAdmission) (err error) {
+func (c *Cancellations) reviveRunningSubtreeCancellation(
+	ctx context.Context,
+	revival acceptedSubtreeRevival,
+	admission *ownership.RunAdmission,
+	recovered RecoveredSubtreeCancellation,
+	staged *stagedExecutionHandoff,
+) error {
 	accepted, sess, root := revival.accepted, revival.session, revival.root
 	if err := validateAcceptedSegments(sess.ID(), accepted.Segments, revival.tree); err != nil {
 		return err
@@ -193,24 +218,11 @@ func (c *Cancellations) reviveRunningSubtreeCancellation(ctx context.Context, re
 	if err := handoff.validate(); err != nil {
 		return err
 	}
-	recovered, err := c.subtreeCancellationRestorer.StageAcceptedSubtreeCancellation(ctx, revival.request, WaitingSubtreeResumesRunning)
-	if errors.Is(err, ErrSubtreeCancellationReleased) {
-		return revival.retire(ctx, c.acceptedSubtreeCancellations)
-	}
-	if err != nil {
-		return err
-	}
-	ref := revival.request.executorRef()
-	staged := ownStagedExecution(c.releases, ref)
-	defer func() { err = staged.abandon(ctx, err, "staged subtree cancellation") }()
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: sess.ID(),
-		WorkspaceCWD: sess.Workspace().Path(), Isolated: sess.Isolated(), ExecutorID: ref.ExecutorID,
+		WorkspaceCWD: sess.Workspace().Path(), Isolated: sess.Isolated(), ExecutorID: staged.ref.ExecutorID,
 		Opening: treeResumption{Continuation: handoff}, admission: admission, staged: staged,
 		BeginExecution: recovered.Settle,
 	})
-	if err != nil {
-		return err
-	}
-	return revival.retire(ctx, c.acceptedSubtreeCancellations)
+	return err
 }

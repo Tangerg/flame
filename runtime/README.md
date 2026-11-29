@@ -2105,7 +2105,11 @@ acknowledgement and the settlement of the original spawning Tool Item. The
 confirmed child Exit identifies the request whose response commits with that
 Item. A child cancellation that reaches an in-flight park joins the Segment
 owner and continues against the committed waiting tree. Replaying the original
-key returns the snapshots recorded by the cancellation transaction.
+key returns the snapshots recorded by the cancellation transaction. Recovery
+stages the surviving tree from its original deployment. A source still connecting
+keeps that handoff eligible for a later sweep. A definitively missing deployment
+retires the handoff so ordinary Run recovery can settle the surviving tree. The
+canceled child and its original acknowledgement retain their committed outcome.
 
 The TypeScript SDK's Start and Resume now return `RunOpeningResult`: the original
 acknowledgement is `result`, and `observation` is a closed `stream`, `snapshot`,
