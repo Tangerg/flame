@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,6 +21,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	framecall "github.com/Tangerg/frame/call"
 	"github.com/Tangerg/scope/core/chat"
@@ -198,7 +202,12 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 		report.Checks[1].RunID != paused.Checks[1].RunID || report.Digest == "" || report.Version.ID != version {
 		t.Fatalf("resumed report replaced an original phase: %+v (A completed %d times)", report, finishedChecks.Load())
 	}
-	r = reopenPluginRuntime(t, r, &cfg)
+	readCut := &methodReviewReadCut{captured: make(chan struct{}), proceed: make(chan struct{})}
+	releaseReviewRead := sync.OnceFunc(func() { close(readCut.proceed) })
+	defer releaseReviewRead()
+	r.close()
+	reopenPluginStores(t, &cfg)
+	r = poMCPOpenWithCallbackRPC(t, cfg, readCut.decorate)
 	waitConnected()
 	if retained := read(); retained.Digest != report.Digest || retained.State != report.State || retained.Decision != nil {
 		t.Fatalf("restart lost the pending human decision: %+v", retained)
@@ -231,6 +240,14 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	decode(invoke("start", "rerun-method-after-original-approval", args), &started)
 	pendingID = ""
 	next := wait(hasQuestion)
+	readCut.child.Store(new(next.Checks[1].RunID))
+	waiting, stopWaiting := context.WithTimeout(ctx, lifecycleWaitBudget(t))
+	defer stopWaiting()
+	select {
+	case <-readCut.captured:
+	case <-waiting.Done():
+		t.Fatal("the Methods worker did not capture the waiting check's original status")
+	}
 	_, events, err = r.api.ResumeRun(ctx, protocol.ResumeRunRequest{
 		RunID: next.Review.ID,
 		Responses: []protocol.InterruptResponse{{
@@ -241,6 +258,7 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForRunEvents(t, collectRunEvents(events), "rerun method review")
+	releaseReviewRead()
 	next = wait(func(current methodTestExecution) bool { return current.State == "awaiting_approval" })
 	if err := os.WriteFile(changedFile, []byte("changed after review\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -254,6 +272,42 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 		t.Fatalf("rejection altered the original report evidence or left the worktree locked: %+v", rejected)
 	}
 
+}
+
+type methodReviewReadCut struct {
+	child    atomic.Pointer[string]
+	captured chan struct{}
+	proceed  chan struct{}
+}
+
+func (c *methodReviewReadCut) decorate(rpc http.Handler) http.Handler {
+	methodHeader := runtimehttp.Contract().Headers.Method
+	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		child := c.child.Load()
+		if child == nil || request.Header.Get(methodHeader) != "runs.list" {
+			rpc.ServeHTTP(w, request)
+			return
+		}
+		captured := httptest.NewRecorder()
+		rpc.ServeHTTP(captured, request)
+		var reply struct {
+			Result protocol.Page[protocol.RunRef] `json:"result"`
+		}
+		if err := json.Unmarshal(captured.Body.Bytes(), &reply); err == nil &&
+			slices.ContainsFunc(reply.Result.Data, func(run protocol.RunRef) bool {
+				return run.ID == *child && run.Status == protocol.RunStatusWaiting
+			}) && c.child.CompareAndSwap(child, nil) {
+			close(c.captured)
+			select {
+			case <-c.proceed:
+			case <-request.Context().Done():
+				return
+			}
+		}
+		maps.Copy(w.Header(), captured.Header())
+		w.WriteHeader(captured.Code)
+		_, _ = w.Write(captured.Body.Bytes())
+	})
 }
 
 func methodRestartScript(t *testing.T, finishedChecks *atomic.Int32, parentCompletion <-chan struct{}) chat.ModelFunc {
