@@ -16,8 +16,8 @@ type featureUpdate struct {
 	backup      string
 }
 
-func publishFeatureArtifacts(artifacts []featureArtifact) (err error) {
-	targets := make(map[string]struct{}, len(artifacts))
+func publishFeatureArtifacts(input os.FileInfo, artifacts []featureArtifact) (err error) {
+	targets := make(map[string]os.FileInfo, len(artifacts))
 	updates := make([]featureUpdate, 0, len(artifacts))
 	defer func() {
 		for _, update := range updates {
@@ -27,7 +27,7 @@ func publishFeatureArtifacts(artifacts []featureArtifact) (err error) {
 		}
 	}()
 	for _, artifact := range artifacts {
-		update, err := prepareFeatureUpdate(artifact, targets)
+		update, err := prepareFeatureUpdate(input, artifact, targets)
 		if err != nil {
 			return err
 		}
@@ -49,7 +49,7 @@ func publishFeatureArtifacts(artifacts []featureArtifact) (err error) {
 	return nil
 }
 
-func prepareFeatureUpdate(output featureArtifact, targets map[string]struct{}) (_ featureUpdate, err error) {
+func prepareFeatureUpdate(input os.FileInfo, output featureArtifact, targets map[string]os.FileInfo) (_ featureUpdate, err error) {
 	body, err := os.ReadFile(output.source)
 	if err != nil {
 		return featureUpdate{}, err
@@ -70,7 +70,6 @@ func prepareFeatureUpdate(output featureArtifact, targets map[string]struct{}) (
 	if _, duplicate := targets[target]; duplicate {
 		return featureUpdate{}, fmt.Errorf("feature contracts: duplicate output %s", target)
 	}
-	targets[target] = struct{}{}
 	info, err := os.Lstat(target)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return featureUpdate{}, err
@@ -78,6 +77,17 @@ func prepareFeatureUpdate(output featureArtifact, targets map[string]struct{}) (
 	if info != nil && !info.Mode().IsRegular() {
 		return featureUpdate{}, fmt.Errorf("feature contracts: output is not a regular file: %s", target)
 	}
+	if info != nil {
+		if input != nil && os.SameFile(info, input) {
+			return featureUpdate{}, fmt.Errorf("feature contracts: output would overwrite descriptor input: %s", target)
+		}
+		for previous, original := range targets {
+			if original != nil && os.SameFile(info, original) {
+				return featureUpdate{}, fmt.Errorf("feature contracts: aliased outputs %s and %s", previous, target)
+			}
+		}
+	}
+	targets[target] = info
 
 	// A same-directory stage permits replacement even when destinations span volumes.
 	stage, err := os.MkdirTemp(directory, ".flame-feature-*")

@@ -44,6 +44,10 @@ func runFeature(args []string) error {
 		defer file.Close()
 		reader = file
 	}
+	input, err := reader.Stat()
+	if err != nil {
+		return err
+	}
 	data, err := io.ReadAll(io.LimitReader(reader, int64(frame.CurrentPortableProfile().Limits.MaxDescriptorBytes)+1))
 	if err != nil {
 		return err
@@ -52,12 +56,12 @@ func runFeature(args []string) error {
 	if err != nil {
 		return err
 	}
-	return generateFeature(capability, *out, *ts, contractgen.GoOutput{Path: *goOut, Package: *goPackage, Prefix: *goPrefix})
+	return generateFeature(capability, input, *out, *ts, contractgen.GoOutput{Path: *goOut, Package: *goPackage, Prefix: *goPrefix})
 }
 
 type featureArtifact struct{ source, target string }
 
-func generateFeature(capability *contract.Capability, directory, tsDirectory string, goOutput contractgen.GoOutput) error {
+func generateFeature(capability *contract.Capability, input os.FileInfo, directory, tsDirectory string, goOutput contractgen.GoOutput) error {
 	stage, err := os.MkdirTemp("", "flame-feature-*")
 	if err != nil {
 		return err
@@ -86,7 +90,7 @@ func generateFeature(capability *contract.Capability, directory, tsDirectory str
 	if err != nil {
 		return err
 	}
-	return publishFeatureArtifacts(artifacts)
+	return publishFeatureArtifacts(input, artifacts)
 }
 
 type stagedFeature struct {

@@ -157,6 +157,7 @@ is introduced. Numeric/cross-field constraints remain in Schema and the business
 owner where TypeScript cannot express them. Output filenames are fixed; method
 identities never become filesystem paths.
 The generator prepares every output on its destination volume before publishing.
+The opened descriptor and its file aliases are excluded from the output set.
 If a later replacement fails, it restores the files it already replaced.
 
 `pluginmcp.NewBackend` assembles the method exports against one ordinary MCP server.

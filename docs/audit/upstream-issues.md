@@ -37,6 +37,18 @@ A browser Realm's executions and Uses are released only by the original page's `
 
 The smallest framework change is an explicit Realm-loss settlement: an authenticated, idempotent request through which the trusted host or a successor document holding the Realm's resume credential attests that the Realm's JavaScript heap no longer exists, after which the Bridge releases that Realm's executions and Uses with a distinct abandonment exit kind.
 
+## Frame method projections and descriptor identity (Frame v0.5.0)
+
+`contractgen.Generate` emits portable identity constants together with the
+Go and TypeScript method projections. Flame uses a portable projection with
+readable schema names and supplies the admitted Flame descriptor identity to
+its generated bindings. The adapter currently rewrites declarations in the
+generated source before publishing.
+
+Expose method projections independently from identity declarations. Flame
+could then compose those projections with its canonical capability metadata
+and submit the complete output set to one publisher.
+
 ## Scope retries inside model calls (Scope v0.64.0)
 
 A model created with `NewMessages` sent three HTTP requests during one call
