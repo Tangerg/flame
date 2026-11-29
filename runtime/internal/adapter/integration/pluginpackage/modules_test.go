@@ -36,7 +36,7 @@ func TestReleaseRequiresExactCompiledComponentRuntimeProfile(t *testing.T) {
 				directory + moduleGraphFilename:        string(graph),
 			})
 			releases := testReleases(t)
-			release, err := publishPackage(t.Context(), releases, source)
+			release, err := materializePackage(t.Context(), releases, source)
 			if item.profile != hostModuleProfile {
 				if !errors.Is(err, plugin.ErrInvalid) || !strings.Contains(err.Error(), "requires rebuilding") {
 					t.Fatalf("publish component runtime profile %q: %v", item.profile, err)

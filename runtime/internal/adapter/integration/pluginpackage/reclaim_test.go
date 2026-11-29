@@ -61,7 +61,7 @@ func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {
 		source := writePackage(t, map[string]string{
 			"plugin.json": `{"$schema":"` + manifestSchema + `","name":"` + name + `"}`,
 		})
-		if _, err := publishPackage(t.Context(), releases, source); err != nil {
+		if _, err := materializePackage(t.Context(), releases, source); err != nil {
 			t.Fatal(err)
 		}
 	}

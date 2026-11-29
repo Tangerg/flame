@@ -174,11 +174,12 @@ func (i Installation) bound(release Release) error {
 
 type StagedRelease struct {
 	installation identity.InstallationID
-	digest       framevalue.Digest
+	release      Release
 }
 
 func (s StagedRelease) InstallationID() identity.InstallationID { return s.installation }
-func (s StagedRelease) Digest() framevalue.Digest               { return s.digest }
+func (s StagedRelease) Digest() framevalue.Digest               { return s.release.Digest() }
+func (s StagedRelease) Release() Release                        { return s.release }
 
 func (i Installation) Stage(selected, candidate Release) (StagedRelease, error) {
 	if err := i.bound(selected); err != nil {
@@ -187,7 +188,7 @@ func (i Installation) Stage(selected, candidate Release) (StagedRelease, error) 
 	if err := validateStaged(selected, candidate); err != nil {
 		return StagedRelease{}, err
 	}
-	return StagedRelease{installation: i.ID(), digest: candidate.Digest()}, nil
+	return StagedRelease{installation: i.ID(), release: candidate}, nil
 }
 
 func validateStaged(selected, candidate Release) error {

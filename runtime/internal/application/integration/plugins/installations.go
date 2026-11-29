@@ -36,7 +36,6 @@ type packages interface {
 
 type Candidate interface {
 	Release() plugin.Release
-	Publish(context.Context) (plugin.Release, error)
 	Close() error
 	Discard(context.Context) error
 }
@@ -164,24 +163,10 @@ func (c *Coordinator) Install(ctx context.Context, source string, reply operatio
 		return fmt.Errorf("plugins: materialize package: %w", err)
 	}
 	defer finishCandidate(ctx, candidate, id, &err)
-	installation, err := plugin.New(id, source, candidate.Release())
+	release := candidate.Release()
+	installation, err := plugin.New(id, source, release)
 	if err != nil {
 		return fmt.Errorf("plugins: admit installation: %w", err)
-	}
-	published, err := candidate.Publish(ctx)
-	if err != nil {
-		return fmt.Errorf("plugins: publish release: %w", err)
-	}
-	projection, err := c.packages.Project(published)
-	if err != nil {
-		return err
-	}
-	if err := RegisterFrameworkRelease(c.framework, projection); err != nil {
-		return err
-	}
-	configuration, err := EncodeFrameworkConfiguration(installation.Snapshot())
-	if err != nil {
-		return err
 	}
 	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
 		if change.Before != nil || change.After == nil || change.After.ID != id.Host() || change.After.Release != installation.Selected() {
@@ -191,7 +176,7 @@ func (c *Coordinator) Install(ctx context.Context, source string, reply operatio
 			return installation, nil
 		})
 	})
-	_, commitErr := c.framework.Install(bound, framehost.InstallationConfig{ID: id.Host(), Plugin: projection.Plugin, Configuration: configuration, Enabled: installation.Enabled()})
+	commitErr := installRelease(bound, c.framework, c.packages, installation, release)
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
 		return FrameworkError(commitErr)
 	}

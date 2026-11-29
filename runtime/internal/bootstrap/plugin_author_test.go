@@ -12,6 +12,7 @@ import (
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
+	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -50,7 +51,7 @@ func publishTestBackend(t *testing.T, server *sdk.Server) {
 	t.Cleanup(func() { _ = backend.Close() })
 }
 
-func authorPluginPackage(t *testing.T, source string) {
+func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 	t.Helper()
 	declaration, err := os.ReadFile(filepath.Join(source, "mcp.json"))
 	if err != nil && !os.IsNotExist(err) {
@@ -72,7 +73,9 @@ func authorPluginPackage(t *testing.T, source string) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard); err != nil {
+	release, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard)
+	if err != nil {
 		t.Fatalf("author plugin release: %v", err)
 	}
+	return release.Digest
 }

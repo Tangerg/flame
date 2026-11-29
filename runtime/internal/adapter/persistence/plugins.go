@@ -253,6 +253,9 @@ func (s *InstallationStore) MarkInitialized(ctx context.Context) error {
 
 func (s *InstallationStore) Stage(ctx context.Context, candidate plugin.StagedRelease) error {
 	return s.db.write(ctx, func(ctx context.Context) error {
+		if err := s.releases.record(ctx, candidate.Release()); err != nil {
+			return err
+		}
 		result, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_installations SET staged_digest=? WHERE id=?`, candidate.Digest().String(), candidate.InstallationID().String())
 		if err != nil {
 			return err

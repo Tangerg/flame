@@ -6,20 +6,23 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	framevalue "github.com/Tangerg/frame/value"
 )
 
-func releaseChoiceSource(t *testing.T, contents string) string {
+func releaseChoiceSource(t *testing.T, contents string) (string, framevalue.Digest) {
 	t.Helper()
 	source := poMCPPackage(t, map[string]string{"plugin.json": poMCPManifest, "notes.txt": contents})
-	authorPluginPackage(t, source)
-	return source
+	return source, authorPluginPackage(t, source)
 }
 
 func TestPluginStagingCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
-	installed := r.installAndInspect(releaseChoiceSource(t, "original"), "install-for-staging")
-	request := protocol.StagePluginRequest{InstallationID: installed.ID, Source: releaseChoiceSource(t, "first candidate")}
+	original, _ := releaseChoiceSource(t, "original")
+	installed := r.installAndInspect(original, "install-for-staging")
+	source, digest := releaseChoiceSource(t, "first candidate")
+	request := protocol.StagePluginRequest{InstallationID: installed.ID, Source: source}
 	const key = "stage-original-candidate"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	failed := r.endpoint.Invoke(t.Context(), delivery.PluginsStage, request, protocol.CallMetadata{
@@ -29,13 +32,17 @@ func TestPluginStagingCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	if failed.Failure == nil {
 		t.Fatal("staging succeeded with a refused receipt")
 	}
+	if _, err := cfg.stores.PluginReleases.Get(t.Context(), digest); !errors.Is(err, plugin.ErrNotFound) {
+		t.Fatalf("refused stage left release %s in the catalog: %v", digest, err)
+	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
 	if current := r.pluginInstallation(installed.ID); current.Staged != nil || current.Selected.Digest != installed.Selected.Digest {
 		t.Fatal("a candidate escaped the staging acknowledgement transaction")
 	}
 	first := r.must(delivery.PluginsStage, request, key).(*protocol.PluginReleaseRef)
-	replacement := protocol.StagePluginRequest{InstallationID: installed.ID, Source: releaseChoiceSource(t, "second candidate")}
+	replacementSource, _ := releaseChoiceSource(t, "second candidate")
+	replacement := protocol.StagePluginRequest{InstallationID: installed.ID, Source: replacementSource}
 	second := r.must(delivery.PluginsStage, replacement, "stage-new-candidate").(*protocol.PluginReleaseRef)
 	replayed := r.must(delivery.PluginsStage, request, key).(*protocol.PluginReleaseRef)
 	if first.InstallationID != installed.ID || second.InstallationID != installed.ID || first.Digest == second.Digest || *replayed != *first {
@@ -49,10 +56,12 @@ func TestPluginStagingCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 func TestPluginSelectionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
-	installed := r.installAndInspect(releaseChoiceSource(t, "original"), "install-for-selection")
+	original, _ := releaseChoiceSource(t, "original")
+	installed := r.installAndInspect(original, "install-for-selection")
 	stage := func(contents, key string) protocol.PluginReleaseRef {
 		t.Helper()
-		return *r.must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: installed.ID, Source: releaseChoiceSource(t, contents)}, key).(*protocol.PluginReleaseRef)
+		source, _ := releaseChoiceSource(t, contents)
+		return *r.must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: installed.ID, Source: source}, key).(*protocol.PluginReleaseRef)
 	}
 	request := stage("approved candidate", "stage-for-selection")
 	const key = "select-approved-candidate"

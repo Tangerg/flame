@@ -57,64 +57,26 @@ func (s *ReleaseStore) Get(ctx context.Context, digest framevalue.Digest) (plugi
 	})
 }
 
-func (s *ReleaseStore) Admit(ctx context.Context, release plugin.Release) error {
+func (s *ReleaseStore) record(ctx context.Context, release plugin.Release) error {
 	declaration := release.Declaration()
 	body, err := encodeStoredJSON(storeDeclaration(declaration))
 	if err != nil {
 		return err
 	}
 	digest := release.Digest().String()
-	return s.db.write(ctx, func(ctx context.Context) error {
-		db := s.db.connection(ctx)
-		result, err := db.ExecContext(ctx, `INSERT INTO plugin_releases(digest,declaration) VALUES(?,?) ON CONFLICT(digest) DO NOTHING`, digest, string(body))
-		if err != nil {
+	db := s.db.connection(ctx)
+	result, err := db.ExecContext(ctx, `INSERT INTO plugin_releases(digest,declaration) VALUES(?,?) ON CONFLICT(digest) DO NOTHING`, digest, string(body))
+	if err != nil {
+		return err
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil || inserted == 0 {
+		return err
+	}
+	for _, server := range declaration.Servers {
+		if _, err := db.ExecContext(ctx, `INSERT INTO plugin_release_servers(digest,name) VALUES(?,?)`, digest, server.Name.String()); err != nil {
 			return err
 		}
-		inserted, err := result.RowsAffected()
-		if err != nil || inserted == 0 {
-			return err
-		}
-		for _, server := range declaration.Servers {
-			if _, err := db.ExecContext(ctx, `INSERT INTO plugin_release_servers(digest,name) VALUES(?,?)`, digest, server.Name.String()); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func (s *ReleaseStore) Digests(ctx context.Context) ([]framevalue.Digest, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]framevalue.Digest, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT digest FROM plugin_releases ORDER BY digest`)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		var result []framevalue.Digest
-		for rows.Next() {
-			var text string
-			if err := rows.Scan(&text); err != nil {
-				return nil, err
-			}
-			digest, err := framevalue.ParseDigest(text)
-			if err != nil {
-				return nil, fmt.Errorf("sqlite: decode release digest: %w", err)
-			}
-			result = append(result, digest)
-		}
-		return result, rows.Err()
-	})
-}
-
-func (s *ReleaseStore) Remove(ctx context.Context, digest framevalue.Digest) error {
-	return s.db.write(ctx, func(ctx context.Context) error {
-		_, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM plugin_releases WHERE digest=?`, digest.String())
-		if err != nil {
-			return err
-		}
-		s.mu.Lock()
-		delete(s.projections, digest)
-		s.mu.Unlock()
-		return nil
-	})
+	}
+	return nil
 }

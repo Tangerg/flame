@@ -104,7 +104,15 @@ func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, execut
 		return nil, err
 	}
 	var selectedBefore *framevalue.Digest
-	if change.Before != nil {
+	if change.Before == nil {
+		release, err := plugins.PreparedInstallationRelease(ctx, record.Selected)
+		if err != nil {
+			return nil, err
+		}
+		if err := o.installations.releases.record(ctx, release); err != nil {
+			return nil, err
+		}
+	} else {
 		selectedBefore = &change.Before.Release
 	}
 	if err := o.installations.projectRecord(ctx, record, selectedBefore); err != nil {

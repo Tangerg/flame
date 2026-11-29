@@ -22,17 +22,14 @@ func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, sou
 		return fmt.Errorf("plugins: materialize package: %w", err)
 	}
 	defer finishCandidate(ctx, candidate, id, &err)
-	published, err := candidate.Publish(ctx)
-	if err != nil {
-		return err
-	}
+	release := candidate.Release()
 	var previous *plugin.Release
 	err = c.transact(ctx, func(tx context.Context) error {
 		snapshot, err := c.installationSnapshot(tx, id)
 		if err != nil {
 			return err
 		}
-		staged, err := snapshot.Installation.Stage(snapshot.Selected, published)
+		staged, err := snapshot.Installation.Stage(snapshot.Selected, release)
 		if err != nil {
 			return err
 		}
@@ -45,7 +42,7 @@ func (c *Coordinator) Stage(ctx context.Context, id identity.InstallationID, sou
 		return err
 	}
 	c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})
-	if previous == nil || previous.Digest() == published.Digest() {
+	if previous == nil || previous.Digest() == release.Digest() {
 		return nil
 	}
 	ownerCtx, finish := c.realizationContext(ctx)

@@ -814,7 +814,9 @@ projection against that manifest. Hidden Units, changed imports, substituted
 runtime identities or a different contract cannot be introduced through a
 second metadata document. Inert content packages need no executable Unit.
 
-The immutable Flame release catalog retains the accepted product interpretation.
+Installation and staging commit the verified Flame declaration, reference and
+acknowledgement together. The immutable release catalog retains that accepted
+product interpretation.
 An installation selects or stages the original neutral release digest; catalog
 presence is not proof that its bytes remain available. Current resource reads
 and activation acquire the content through the original Store. A candidate keeps

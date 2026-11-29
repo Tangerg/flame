@@ -110,21 +110,7 @@ func (entry distributionCandidate) install(ctx context.Context, host framehost.H
 			return err
 		}
 	}
-	if _, err := entry.candidate.Publish(ctx); err != nil {
-		return err
-	}
-	projection, err := packages.Project(release)
-	if err != nil {
-		return err
-	}
-	if err := RegisterFrameworkRelease(host, projection); err != nil {
-		return err
-	}
-	configuration, err := EncodeFrameworkConfiguration(installation.Snapshot())
-	if err != nil {
-		return err
-	}
-	if _, err := host.Install(ctx, framehost.InstallationConfig{ID: id.Host(), Plugin: projection.Plugin, Configuration: configuration, Enabled: installation.Enabled()}); err != nil {
+	if err := installRelease(ctx, host, packages, installation, release); err != nil {
 		return err
 	}
 	return packages.Prepare(ctx, installation, release)

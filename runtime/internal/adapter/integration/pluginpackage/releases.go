@@ -34,7 +34,6 @@ var errResourceLimit = errors.New("pluginpackage: resource limit exceeded")
 
 type releaseCatalog interface {
 	Get(context.Context, framevalue.Digest) (plugin.Release, error)
-	Admit(context.Context, plugin.Release) error
 }
 
 type Releases struct {
@@ -81,16 +80,6 @@ type Candidate struct {
 }
 
 func (c *Candidate) Release() plugin.Release { return c.release }
-
-func (c *Candidate) Publish(ctx context.Context) (plugin.Release, error) {
-	if _, err := c.lease.Directory(); err != nil {
-		return plugin.Release{}, err
-	}
-	if err := c.releases.catalog.Admit(ctx, c.release); err != nil {
-		return plugin.Release{}, err
-	}
-	return c.releases.catalog.Get(ctx, c.release.Digest())
-}
 
 func (c *Candidate) Close() error { return c.lease.Close() }
 

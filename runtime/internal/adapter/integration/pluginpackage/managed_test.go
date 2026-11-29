@@ -27,7 +27,7 @@ func managedFiles(managed string) map[string]string {
 func TestManagedBackendLeasesCompleteGraphAndIgnoresAmbientNode(t *testing.T) {
 	r := testReleases(t)
 	source := writePackage(t, managedFiles(`[{"id":"backend","runtime":"node","entry":"backend/start.mjs"}]`))
-	release, err := publishPackage(t.Context(), r, source)
+	release, err := materializePackage(t.Context(), r, source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestMissingManagedCompanionKeepsNativeActivationAndManagementUsable(t *test
 	files["bin/native"] = "fixture"
 	r := testReleases(t)
 	source := writePackage(t, files)
-	release, err := publishPackage(t.Context(), r, source)
+	release, err := materializePackage(t.Context(), r, source)
 	if err != nil {
 		t.Fatal(err)
 	}

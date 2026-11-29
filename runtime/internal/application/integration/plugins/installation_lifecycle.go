@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
@@ -17,6 +18,7 @@ import (
 )
 
 type installationCommitKey struct{}
+type installationReleaseKey struct{}
 
 type installationCommit func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
 
@@ -30,6 +32,33 @@ func SettleInstallationCommit(ctx context.Context, change framehost.Installation
 		return commit(ctx, change, released)
 	}
 	return nil
+}
+
+// The transaction must store the declaration from which Frame admitted this installation.
+func PreparedInstallationRelease(ctx context.Context, digest framevalue.Digest) (plugin.Release, error) {
+	release, found := ctx.Value(installationReleaseKey{}).(plugin.Release)
+	if !found || release.Digest() != digest {
+		return plugin.Release{}, fmt.Errorf("%w: installation release %s was not prepared", plugin.ErrStale, digest)
+	}
+	return release, nil
+}
+
+func installRelease(ctx context.Context, host framehost.Host, packages packages, installation plugin.Installation, release plugin.Release) error {
+	projection, err := packages.Project(release)
+	if err != nil {
+		return err
+	}
+	if err := RegisterFrameworkRelease(host, projection); err != nil {
+		return err
+	}
+	configuration, err := EncodeFrameworkConfiguration(installation.Snapshot())
+	if err != nil {
+		return err
+	}
+	_, err = host.Install(context.WithValue(ctx, installationReleaseKey{}, release), framehost.InstallationConfig{
+		ID: installation.ID().Host(), Plugin: projection.Plugin, Configuration: configuration, Enabled: installation.Enabled(),
+	})
+	return err
 }
 
 func (c *Coordinator) SetEnablement(ctx context.Context, id identity.InstallationID, enabled bool, reply operation.Reply[bool]) error {

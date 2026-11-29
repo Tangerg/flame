@@ -1,17 +1,20 @@
 package bootstrap
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 )
 
 func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
-	request := protocol.InstallPluginRequest{Source: releaseChoiceSource(t, "installation receipt")}
+	source, digest := releaseChoiceSource(t, "installation receipt")
+	request := protocol.InstallPluginRequest{Source: source}
 	const key = "install-original-release"
 
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
@@ -22,6 +25,9 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	if failed.Failure == nil {
 		t.Fatal("installation succeeded with a refused receipt")
 	}
+	if _, err := cfg.stores.PluginReleases.Get(t.Context(), digest); !errors.Is(err, plugin.ErrNotFound) {
+		t.Fatalf("refused install left release %s in the catalog: %v", digest, err)
+	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
 	if page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation]); len(page.Data) != 0 {
@@ -29,6 +35,9 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 	first := r.must(delivery.PluginsInstall, request, key).(*protocol.PluginReleaseRef)
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: first.InstallationID}, "uninstall-acknowledged-installation")
+	if release, err := cfg.stores.PluginReleases.Get(t.Context(), digest); err != nil || release.Digest() != digest {
+		t.Fatalf("uninstall lost the original acknowledged release %s: %v", digest, err)
+	}
 	replayed := r.must(delivery.PluginsInstall, request, key).(*protocol.PluginReleaseRef)
 	if *replayed != *first {
 		t.Fatal("install replay changed the original release identity")
