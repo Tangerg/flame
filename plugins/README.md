@@ -242,11 +242,12 @@ In an exported TypeScript author project:
 npm ci --ignore-scripts
 npm run generate
 npm run typecheck
-npm test
-npm run build
 npm run package -- --output /absolute/new/package --archives /absolute/new/releases
 ```
 
+The exported README lists the scripts in that project's manifest. Run its test
+and component build commands when present before packaging. Resource-only kits
+package directly through `node build.mjs --source .`.
 These commands run outside the Flame checkout without Go. The package builder
 compiles a declared `backend/start.mjs` from author `backend/start.ts` with an
 explicit compiler and includes its complete chunks, maps and package resources.

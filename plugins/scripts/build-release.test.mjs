@@ -119,7 +119,17 @@ test("replacement refuses to erase the author project", async () => {
       manifest,
     );
     const output = join(root, "output");
-    await buildPlugin({ source: author, output, os: "darwin", arch: "arm64" });
+    execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./build.mjs", import.meta.url)),
+        "--source",
+        ".",
+        "--output",
+        output,
+      ],
+      { cwd: author },
+    );
     assert.equal(await readFile(join(output, "plugin.json"), "utf8"), manifest);
   } finally {
     await rm(root, { recursive: true, force: true });

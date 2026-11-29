@@ -246,5 +246,9 @@ if (
   });
   if (!values.source || !values.output)
     throw new Error("--source and --output are required");
-  await buildPlugin({ ...values, packageTool: values["package-tool"] });
+  await buildPlugin({
+    ...values,
+    source: resolve(values.source),
+    packageTool: values["package-tool"],
+  });
 }

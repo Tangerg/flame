@@ -24,6 +24,7 @@ import {
 } from "./build-go-kit.mjs";
 import { validateDestination, readBuildPlan } from "./build.mjs";
 import { authorDependencies } from "./author-dependencies.mjs";
+import { authorReadme } from "./author-readme.mjs";
 import { stageNode } from "../../tooling/node-companion.mjs";
 
 const { values } = parseArgs({
@@ -128,7 +129,6 @@ const artifacts = await moduleArtifacts({
   output: join(root, "out/module-proxy"),
   offline,
 });
-const sdk = authorSDK(artifacts);
 const exists = async (path) => {
   try {
     await access(path);
@@ -232,10 +232,6 @@ try {
   });
   if (managed) {
     await cp(
-      new URL("./author-package.mjs", import.meta.url),
-      join(output, "package.mjs"),
-    );
-    await cp(
       new URL("./author-generate.mjs", import.meta.url),
       join(output, "generate.mjs"),
     );
@@ -245,7 +241,7 @@ try {
     );
   }
   const component = await exists(join(output, "component/component.tsx"));
-  let testCommand = "";
+  let scripts;
   if (component || managed) {
     const packageDirectories = [
       "packages/runtime-client",
@@ -368,24 +364,21 @@ try {
       ...(hasTests ? ["vitest"] : []),
     ])
       devDependencies[name] = version(name);
+    scripts = {
+      ...(managed ? { generate: "node generate.mjs" } : {}),
+      typecheck:
+        managed && component
+          ? "tsc --noEmit && tsc -p backend.tsconfig.json"
+          : "tsc --noEmit",
+      ...(hasTests ? { test: "node test-sources.mjs" } : {}),
+      ...(component ? { build: "node build-component.mjs" } : {}),
+      ...(managed ? { package: "node build.mjs --source ." } : {}),
+    };
     const consumer = {
       name: `${plugin}-author`,
       private: true,
       type: "module",
-      scripts: {
-        typecheck:
-          managed && component
-            ? "tsc --noEmit && tsc -p backend.tsconfig.json"
-            : "tsc --noEmit",
-        ...(component ? { build: "node build-component.mjs" } : {}),
-        ...(managed
-          ? {
-              generate: "node generate.mjs",
-              package: "node package.mjs",
-            }
-          : {}),
-        ...(hasTests ? { test: "node test-sources.mjs" } : {}),
-      },
+      scripts,
       dependencies,
       devDependencies,
       overrides: rootManifest.overrides,
@@ -446,7 +439,6 @@ try {
     if (component) run("npm", ["run", "build"], output);
     if (managed) run("npm", ["run", "generate"], output);
     if (hasTests) {
-      testCommand = "npm test\n";
       const node = await stageNode({
         os: process.platform,
         arch: process.arch === "x64" ? "amd64" : process.arch,
@@ -462,11 +454,14 @@ try {
   }
   await writeFile(
     join(output, "README.md"),
-    managed && !plan.native
-      ? `# ${plugin} TypeScript author project\n\nImplementation source is frozen at ${revision}. Packed public SDKs and this project's lock own the npm graph. There is no Go source or Go compiler prerequisite. The prebuilt contract generator and pluginpack release builder are development tools.${testCommand ? " The included Node companion runs the exported tests." : ""}\n\nFrom this directory:\n\n\`\`\`sh\nnpm ci --ignore-scripts\nnpm run generate\nnpm run typecheck\n${testCommand}npm run build\nnpm run package -- --output /absolute/new/release --archives /absolute/new/archives\n\`\`\`\n\nThe portable ZIP contains its complete backend graph and declared resources, without node_modules or an interpreter. Install it through Runtime; Runtime supplies its qualified Node companion. Generation projects only the feature contracts named by the package declaration without changing existing opaque schema names; a Tool-only package has none. Rebuild and explicitly select a new release after edits. Preserve prior installations and their original pending work when changing releases.\n`
-      : component && !plan.native
-        ? `# ${plugin} component author project\n\nImplementation source is frozen at ${revision}. The component and package resource root use the same layout as Flame. Public SDKs, artwork and UI dependencies are packed from that commit; this project's lock owns their npm graph. There is no backend or Go compiler prerequisite.\n\nFrom this directory:\n\n\`\`\`sh\nnpm ci --ignore-scripts\nnpm run typecheck\n${testCommand}npm run build\nnode build.mjs --source "$PWD" --output /absolute/new/release --os darwin --arch arm64\n\`\`\`\n\nThe release contains the compiled component and declared resources. Install it through Runtime and explicitly select its new digest after edits. The graphical host supplies the public component context and shared runtime modules.\n`
-        : `# ${plugin} author project\n\nThe backend, component and package resource root use the same layout as Flame.\nYour module is ${modulePath}; its implementation source is frozen at ${revision}. Flame dependencies are immutable module artifacts ${sdk.path}@${sdk.version} from ${sdk.revision}.\nGo production and generation tools are vendored; there is no local replace or Flame checkout dependency.\nJS dependencies use packed SDKs and this project's own lock. They require an ordinary npm install and are not claimed to be fully offline.\n\nRun with the Go version in go.mod:\n\n\`\`\`sh\nGOWORK=off GOTOOLCHAIN=local GOPROXY=off GONOPROXY=none GOFLAGS=-mod=vendor go test ./...\nGOWORK=off GOTOOLCHAIN=local GOPROXY=off GONOPROXY=none GOFLAGS=-mod=vendor go generate ./...\n${component ? `npm ci --ignore-scripts\nnpm run typecheck\n${testCommand}npm run build\n` : ""}node build.mjs --source "$PWD" --output /absolute/new/release --os darwin --arch arm64\n\`\`\`\n\nInstall the built release; installation needs neither Go nor Node. Existing consumer contracts come from the pinned public SDK or the plugin's published contracts/ projection. Local Go types implement them without redefining their identity. The original publisher retains contractgen/; this implementation kit does not copy that authority. Local go generate refreshes package/UI projections from the published descriptor, preserving its opaque schema names after module relocation. Change an existing contract at its original publisher and regenerate its complete release. New business contracts must be defined and published explicitly by their owner.\n`,
+    authorReadme({
+      plugin,
+      revision,
+      scripts,
+      native: plan.native
+        ? { modulePath, sdk: authorSDK(artifacts) }
+        : undefined,
+    }),
   );
   console.log(output);
 } catch (error) {
