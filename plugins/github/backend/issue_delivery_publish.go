@@ -16,7 +16,13 @@ import (
 	framevalue "github.com/Tangerg/frame/value"
 )
 
-const issuePublishing = "publishing"
+const (
+	issuePublishing             = "publishing"
+	issuePublished              = "published"
+	issuePublicationRefused     = "publicationRefused"
+	issuePublicationUnconfirmed = "publicationUnconfirmed"
+	capturedIssuePolicyChanged  = "the verification policy changed after this delivery was queued"
+)
 
 func (c *connector) listIssueDeliveries(ctx context.Context, input wire.IssueDeliveriesInput, method *frame.Method) (wire.IssueDeliveryPage, error) {
 	page := wire.IssueDeliveryPage{Items: []wire.IssueDelivery{}}
@@ -47,29 +53,41 @@ func (c *connector) listIssueDeliveries(ctx context.Context, input wire.IssueDel
 		if err != nil {
 			return page, err
 		}
-		view := row.IssueDelivery
+		view, err := c.issueDeliveryView(ctx, row, method)
+		if err != nil {
+			return page, err
+		}
 		if view.Title == "" {
 			view.Title, _ = limitReviewEvidence(issue.Title, 512)
 			view.IssueURL = issue.URL
 		}
-		if row.Publication != nil {
-			view.ApprovedAt = &instant.Timestamp{Time: row.Publication.Approved}
-			receipt, err := c.issuePublication(ctx, row, method)
-			switch {
-			case errors.Is(err, pluginstorage.ErrCommandUnconfirmed):
-				view.Status = "publicationUnconfirmed"
-			case err != nil:
-				if _, known := classify(err); !known {
-					return page, err
-				}
-				view.Status, view.Reason = "publicationRefused", err.Error()
-			default:
-				view.Status, view.Receipt = "published", &receipt
-			}
-		}
 		page.Items = append(page.Items, view)
 	}
 	return page, nil
+}
+
+func (c *connector) issueDeliveryView(ctx context.Context, work issueDeliveryRecord, method *frame.Method) (wire.IssueDelivery, error) {
+	view := work.IssueDelivery
+	if work.Publication == nil {
+		if view.Status != issueBlocked && !c.issuePolicy.matchesCapture(work) {
+			view.Status, view.Reason = issueBlocked, capturedIssuePolicyChanged
+		}
+		return view, nil
+	}
+	view.ApprovedAt = &instant.Timestamp{Time: work.Publication.Approved}
+	receipt, err := c.issuePublication(ctx, work, method)
+	switch {
+	case errors.Is(err, pluginstorage.ErrCommandUnconfirmed):
+		view.Status = issuePublicationUnconfirmed
+	case err != nil:
+		if _, known := classify(err); !known {
+			return wire.IssueDelivery{}, err
+		}
+		view.Status, view.Reason = issuePublicationRefused, err.Error()
+	default:
+		view.Status, view.Receipt = issuePublished, &receipt
+	}
+	return view, nil
 }
 
 func (c *connector) issuePublication(ctx context.Context, work issueDeliveryRecord, method *frame.Method) (wire.IssueDeliveryReceipt, error) {
@@ -129,6 +147,9 @@ func (c *connector) publishAuthorizedIssue(ctx context.Context, input wire.Publi
 			return zero, refused(refusalConflict, "the report already has an original publication command")
 		}
 		return c.issuePublication(ctx, work, method)
+	}
+	if !c.issuePolicy.matchesCapture(work) {
+		return zero, refused(refusalConflict, capturedIssuePolicyChanged)
 	}
 	if work.Status != issueReady || work.Digest != input.Digest {
 		return zero, refused(refusalConflict, "the report is not ready at the approved evidence revision")

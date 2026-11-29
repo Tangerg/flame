@@ -27,7 +27,7 @@ func (c *connector) advanceIssueDeliveries(ctx context.Context, client *runtimec
 			return
 		}
 		for _, item := range items {
-			if item.Status == issueReady && !refreshCI {
+			if !c.issuePolicy.matchesCapture(item) || item.Status == issueReady && !refreshCI {
 				continue
 			}
 			if repoID == 0 {

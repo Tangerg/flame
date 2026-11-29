@@ -86,10 +86,14 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	if len(installed.Selected.Diagnostics) != 0 {
 		t.Fatalf("GitHub Issue fixture release diagnostics: %+v", installed.Selected.Diagnostics)
 	}
+	issuePolicy := func(model string) string {
+		return fmt.Sprintf(`{"repository":%q,"projectId":%q,"branch":"main","label":"flame-delivery","provider":"anthropic","model":%q}`,
+			githubIssueFixtureRepo, project.ID, model)
+	}
 	values := map[string]protocol.PluginValueChange{}
 	for id, value := range map[string]string{
 		"token":          githubIssueFixtureToken,
-		"issue-delivery": fmt.Sprintf(`{"repository":%q,"projectId":%q,"branch":"main","label":"flame-delivery","provider":"anthropic","model":"claude-test"}`, githubIssueFixtureRepo, project.ID),
+		"issue-delivery": issuePolicy("claude-test"),
 		"review-checks":  `{"owner/repo":{"environment":"loopback-fixture","checks":[{"name":"Captured tree","command":"/usr/bin/grep -qx captured expected.txt","timeoutSeconds":10}]}}`,
 		"webhook-port":   port,
 		"webhook-secret": githubIssueFixtureSecret,
@@ -225,6 +229,34 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 		t.Fatalf("publication did not retain the approved report and upstream receipt: %+v", published)
 	}
 	assertIssueDeliveryRefused(t, publish(first, *first.Digest, "another-approval"), "conflict", "original publication command")
+
+	configureModel := func(model, key string) {
+		t.Helper()
+		value := issuePolicy(model)
+		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
+			InstallationID: installed.ID, Digest: installed.Selected.Digest,
+			ValueChanges: map[string]protocol.PluginValueChange{"issue-delivery": {Type: protocol.PluginValueSet, Value: &value}},
+		}, key)
+		waitForConnector()
+	}
+	configureModel("different-verification-model", "change-verification-policy")
+	history := list()
+	if len(history.Items) != 2 {
+		t.Fatalf("changing only the verification model hid original deliveries: %+v", history.Items)
+	}
+	held, receipt := history.Items[0], history.Items[1]
+	if held.Id != second.Id || held.Status != "blocked" || held.Digest == nil || *held.Digest != *second.Digest ||
+		receipt.Id != first.Id || receipt.Status != "published" || receipt.Receipt == nil ||
+		receipt.Receipt.Comment == nil || receipt.Receipt.Comment.Id.String() != published.Comment.Id.String() {
+		t.Fatalf("policy change replaced original work or its publication: held=%+v published=%+v", held, receipt)
+	}
+	assertIssueDeliveryRefused(t, publish(second, *second.Digest, "obsolete-verification-policy"), "conflict", "verification policy changed")
+	if fixture.posts.Load() != 1 || activity().Admitted != 2 {
+		t.Fatal("a policy change admitted another Run or GitHub comment")
+	}
+	configureModel("claude-test", "restore-verification-policy")
+	second = wait("42", "ready")
+
 	fixture.advanceHeadAfterRead.Store(true)
 	assertIssueDeliveryRefused(t, publish(second, *second.Digest, "stale-head"), "conflict", "branch head changed")
 	refused := wait("42", "publicationRefused")

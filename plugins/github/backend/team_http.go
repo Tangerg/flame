@@ -169,36 +169,37 @@ func (c *connector) readTeamHTTP(w http.ResponseWriter, r *http.Request, host *r
 		portalError(ctx, w, err)
 		return
 	}
-	if _, err := c.authorizeTeam(ctx, id, evidence, false); err != nil {
+	view, err := c.issueDeliveryView(ctx, work, method)
+	if err != nil {
+		portalError(ctx, w, err)
+		return
+	}
+	grant, err = c.authorizeTeam(ctx, id, evidence, false)
+	if err != nil {
 		portalError(ctx, w, err)
 		return
 	}
 	if !evidence {
-		portalJSON(w, teamTaskView{ID: work.ID, Title: work.Title, URL: work.IssueURL, Status: work.Status,
+		portalJSON(w, teamTaskView{ID: view.ID, Title: view.Title, URL: view.IssueURL, Status: view.Status,
 			HasEvidence: grant.MachineAccess && work.Namespace != ""})
 		return
 	}
-	value := teamEvidenceView{Head: work.Head, Workspace: work.Workspace, SessionID: work.SessionID, Project: work.Project, CI: work.CI}
+	value := teamEvidenceView{Head: view.Head, Workspace: view.Workspace, SessionID: view.SessionID, Project: view.Project, CI: view.CI, Receipt: view.Receipt}
 	if grant.Role == teamReviewer || grant.Role == teamPublisher {
-		value.Draft, value.Digest = work.Draft, work.Digest
-		value.CanPublish = grant.Role == teamPublisher && work.Status == issueReady && work.Digest != ""
+		value.Draft, value.Digest = view.Draft, view.Digest
+		value.CanPublish = grant.Role == teamPublisher && view.Status == issueReady && view.Digest != ""
 	}
 	if work.Publication != nil {
-		receipt, err := c.issuePublication(ctx, work, method)
-		switch {
-		case errors.Is(err, pluginstorage.ErrCommandUnconfirmed):
+		switch view.Status {
+		case issuePublicationUnconfirmed:
 			value.Publication = "unconfirmed"
 			value.CanPublish = grant.Role == teamPublisher &&
-				work.Publication.Key == mobileApprovalKey(grant.ID, work.Digest)
-		case err != nil:
+				work.Publication.Key == mobileApprovalKey(grant.ID, view.Digest)
+		case issuePublicationRefused:
 			value.Publication = "refused"
-		default:
-			value.Publication, value.Receipt = "published", &receipt
+		case issuePublished:
+			value.Publication = issuePublished
 		}
-	}
-	if _, err := c.authorizeTeam(ctx, id, true, false); err != nil {
-		portalError(ctx, w, err)
-		return
 	}
 	portalJSON(w, value)
 }

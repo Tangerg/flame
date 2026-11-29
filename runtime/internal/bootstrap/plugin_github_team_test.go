@@ -263,6 +263,12 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	if replay := mobile(signer, http.MethodPost, "/approve", body, http.StatusOK); string(replay) != string(receipt) || fixture.posts.Load() != 1 {
 		t.Fatalf("a repeated approval replaced the original receipt: %s", replay)
 	}
+	var taskAfterPublication struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(mobile(signer, http.MethodGet, "/task", "", http.StatusOK), &taskAfterPublication); err != nil || taskAfterPublication.Status != "published" {
+		t.Fatalf("the team task did not show the published receipt: %+v, %v", taskAfterPublication, err)
+	}
 	durable := waitIssueDelivery(t, list, "41", "published")
 	if durable.Receipt == nil || durable.Receipt.Head != fixture.head || durable.ApprovedAt == nil {
 		t.Fatalf("the mobile approval did not settle the original Issue: %+v", durable)

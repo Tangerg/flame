@@ -90,6 +90,10 @@ func (c *connector) issueScope() string {
 	return c.credential.cacheKey("issue delivery\n" + p.Repository + "\n" + p.ProjectID)
 }
 
+func (p *issueDeliveryPolicy) matchesCapture(work issueDeliveryRecord) bool {
+	return work.Rule == p.digest
+}
+
 func (p *issueDeliveryPolicy) matches(issue wire.Issue) bool {
 	return issue.Repository == p.Repository && issue.State == wire.Open && !issue.PullRequest &&
 		slices.ContainsFunc(issue.Labels, func(label string) bool { return strings.EqualFold(label, p.Label) })
@@ -204,8 +208,8 @@ func (c *connector) issueRepositoryID(ctx context.Context) (int64, error) {
 }
 
 func (c *connector) currentIssue(ctx context.Context, work issueDeliveryRecord, repoID int64) (wire.Issue, error) {
-	if work.RepoID != repoID || work.Rule != c.issuePolicy.digest {
-		return wire.Issue{}, refused(refusalNotFound, "issue delivery is no longer visible under this policy")
+	if work.RepoID != repoID {
+		return wire.Issue{}, refused(refusalNotFound, "issue delivery repository changed")
 	}
 	issue, err := c.getIssue(ctx, work.IssueInput)
 	if err != nil {

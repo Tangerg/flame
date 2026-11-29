@@ -187,6 +187,8 @@ does not post a second comment. Closing the Issue, removing its label or losing
 repository access blocks a new post and hides the delivery from new reads.
 The original verification progress and receipts stay with the delivery.
 When GitHub restores eligibility, the same delivery becomes visible again.
+Changes to verification settings preserve visible reports and receipts.
+Further verification and new publication require the delivery's captured policy.
 Signed Issue events and periodic reconciliation refresh that view.
 
 ## Writes and original outcomes
