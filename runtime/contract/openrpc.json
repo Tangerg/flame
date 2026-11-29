@@ -2230,6 +2230,10 @@
         {
           "code": -32006,
           "message": "capability_not_negotiated"
+        },
+        {
+          "code": -32045,
+          "message": "plugin_unavailable"
         }
       ],
       "x-flame-kind": "unary",

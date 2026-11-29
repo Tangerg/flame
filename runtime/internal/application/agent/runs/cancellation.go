@@ -237,9 +237,7 @@ func finishLiveCancellation(ctx context.Context, receipt CancellationReceipt, er
 	switch {
 	case errors.Is(err, ErrRunFinished), errors.Is(err, ErrRunNotFound), errors.Is(err, rundomain.ErrSessionBusy), errors.Is(err, errClosed):
 		if receipt != nil {
-			if recordErr := receipt.Refuse(ctx, err); recordErr != nil {
-				return &CancellationSettlementError{Cause: recordErr}
-			}
+			return receipt.SettleRefusal(ctx, err)
 		}
 		return err
 	default:

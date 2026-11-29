@@ -75,7 +75,7 @@ func wireRunResumeErr(err error) error {
 	case errors.Is(err, runs.ErrRunNotFound):
 		return protocol.ErrRunNotFound
 	case errors.Is(err, runs.ErrOriginalSourcePending):
-		return protocol.NewFailure(protocol.ErrPluginUnavailable, "the original tool source is still connecting", err)
+		return wireOriginalSourcePending(err)
 	case errors.Is(err, runs.ErrInstallationChanged), errors.Is(err, framehost.ErrStaleBinding):
 		return pluginChanged(err)
 	default:

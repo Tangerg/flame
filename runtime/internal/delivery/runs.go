@@ -104,6 +104,7 @@ func registerRuns(registry *Registry) {
 			Error(), protocol.ErrRunFinished.
 			Error(), protocol.ErrSessionBusy.
 			Error(), protocol.ErrCapabilityNotNeg.
+			Error(), protocol.ErrPluginUnavailable.
 			Error(),
 		},
 	}, func(service interface {

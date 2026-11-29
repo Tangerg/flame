@@ -43,17 +43,16 @@ func (c *DeferredCompletion) Stage(ctx context.Context, write func(context.Conte
 	})
 }
 
-func (c *DeferredCompletion) Complete(ctx context.Context, payload []byte) error {
+func (c *DeferredCompletion) Complete(ctx context.Context, payload []byte) (ReplayRecord, error) {
 	if !c.reserved.Load() {
-		return ErrClaimLost
+		return ReplayRecord{}, ErrClaimLost
 	}
 	if len(payload) == 0 {
-		return errors.New("idempotency: reserved completion requires an outcome")
+		return ReplayRecord{}, errors.New("idempotency: reserved completion requires an outcome")
 	}
 	record := c.record
 	record.Payload = payload
-	_, err := c.replay.persistOutcome(ctx, record)
-	return err
+	return c.replay.persistOutcome(ctx, record)
 }
 
 func (c *DeferredCompletion) claim(ctx context.Context, runID identity.RunID) error {
@@ -132,7 +131,7 @@ func (r *Replay) InvokeDeferred(
 		return nil, settlementError(err)
 	}
 	if !found {
-		if completion.reserved.Load() {
+		if completion.reserved.Load() || len(payload) == 0 {
 			return nil, ErrClaimLost
 		}
 		outcome, _, err := r.commitOutcome(ctx, key, fingerprint, func(context.Context) ([]byte, error) { return payload, nil })

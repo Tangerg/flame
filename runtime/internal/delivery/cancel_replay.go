@@ -1,7 +1,6 @@
 package delivery
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -24,22 +23,27 @@ type cancellationReceipt struct {
 	key        string
 	method     *Method
 	completion *operation.DeferredCompletion
-	reserveErr error
 }
 
 func (r *cancellationReceipt) Key() string { return r.key }
 
 func (r *cancellationReceipt) ReserveForRun(ctx context.Context, runID identity.RunID) error {
-	r.reserveErr = r.completion.ReserveForRun(ctx, runID)
-	return r.reserveErr
+	return r.completion.ReserveForRun(ctx, runID)
 }
 
-func (r *cancellationReceipt) Refuse(ctx context.Context, reason error) error {
+func (r *cancellationReceipt) SettleRefusal(ctx context.Context, reason error) error {
 	payload, err := encodeStoredOutcome(failed(projectError(wireCancellationError(reason))))
 	if err != nil {
-		return err
+		return &runs.CancellationSettlementError{Cause: err}
 	}
-	return r.completion.Complete(ctx, payload)
+	recorded, err := r.completion.Complete(ctx, payload)
+	if err != nil {
+		return &runs.CancellationSettlementError{Cause: err}
+	}
+	if recorded.Refusal != nil {
+		return recorded.Refusal
+	}
+	return reason
 }
 
 func (r *cancellationReceipt) Stage(ctx context.Context, ref runs.ExecutorRef, commit func(context.Context) (runs.CancelResult, error)) error {
@@ -66,11 +70,11 @@ func (s *Handler) settleReplayedCancellation(ctx context.Context, method *Method
 		return nil, err
 	}
 	if response.RootRun != nil && !s.requestCanUseFeature(ctx, protocol.FeatureChildRuns) {
-		return nil, wireCancellationError(runs.ErrChildRunNotAllowed)
+		return nil, runs.ErrChildRunNotAllowed
 	}
 	if recoverPending {
 		if err := s.settleStagedCancellation(ctx, pending.ExecutorID, response); err != nil {
-			return nil, wireCancellationError(err)
+			return nil, err
 		}
 	}
 	return pending.Outcome, nil
@@ -78,34 +82,13 @@ func (s *Handler) settleReplayedCancellation(ctx context.Context, method *Method
 
 func (s *Handler) replayCancellation(ctx context.Context, in protocol.CancelRunRequest, call keyedCall) protocol.OperationResult {
 	method := call.method
-	var observedFailure *protocol.Failure
-	var encodedFailure []byte
-	encodeFailure := func(err error) ([]byte, error) {
-		observedFailure = projectError(err)
-		data, err := encodeStoredOutcome(failed(observedFailure))
-		encodedFailure = data
-		return data, err
-	}
 	payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, call.admit, func(complete *operation.DeferredCompletion) ([]byte, error) {
 		receipt := &cancellationReceipt{key: call.key, method: method, completion: complete}
-		result, err := s.cancelRun(ctx, in, receipt)
-		_, settlementFailed := errors.AsType[*runs.CancellationSettlementError](err)
-		switch {
-		case receipt.reserveErr != nil:
-			return nil, receipt.reserveErr
-		case err != nil && (settlementFailed || errors.Is(err, protocol.ErrCapabilityNotNeg)):
-			return nil, err
-		case err != nil:
-			return encodeFailure(err)
-		default:
-			return encodeAtomicResult(method, presentCancelResult(result))
-		}
+		_, err := s.cancelRun(ctx, in, receipt)
+		return nil, err
 	}, func(data []byte, recoverPending bool) ([]byte, error) {
 		return s.settleReplayedCancellation(ctx, method, in.RunID, data, recoverPending)
 	})
-	if err == nil && observedFailure != nil && bytes.Equal(payload, encodedFailure) {
-		return failed(observedFailure)
-	}
 	replayed := call.result(ctx, payload, wireCancellationError(err))
 	if replayed.Failure != nil {
 		return replayed

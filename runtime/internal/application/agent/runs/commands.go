@@ -226,7 +226,8 @@ type CancelCommand struct {
 type CancellationReceipt interface {
 	Key() string
 	ReserveForRun(ctx context.Context, runID identity.RunID) error
-	Refuse(ctx context.Context, reason error) error
+	// The Run's terminal transaction may have already decided this key.
+	SettleRefusal(ctx context.Context, reason error) error
 	Stage(ctx context.Context, ref ExecutorRef, commit func(context.Context) (CancelResult, error)) error
 }
 

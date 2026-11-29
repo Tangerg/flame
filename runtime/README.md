@@ -2081,7 +2081,10 @@ with the Run and, for cancellation, its receipt. The Run holds the original
 request identity while Scope admits the control and while the terminal
 transaction settles. A request timeout ends the caller's wait. The Run's
 cancellation continues under its original key. The Run owner records a definitive
-refusal even after the caller stops waiting. If an interrupt transaction has
+refusal even after the caller stops waiting. A refusal before cancellation
+admission leaves the command key available. A waiting child whose original
+source is still connecting returns `plugin_unavailable`. The caller can retry
+the same key when that source is ready. If an interrupt transaction has
 already begun, cancellation joins it before choosing the live or parked Run.
 The Segment owner retains the terminal write-set across temporary failures and
 joins the Scope writer before acknowledging teardown.

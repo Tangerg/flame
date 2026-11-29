@@ -16,7 +16,7 @@ import (
 func (s *Handler) CancelRun(ctx context.Context, in protocol.CancelRunRequest) (*protocol.CancelRunResponse, error) {
 	result, err := s.cancelRun(ctx, in, nil)
 	if err != nil {
-		return nil, err
+		return nil, wireCancellationError(err)
 	}
 	return presentCancelResult(result), nil
 }
@@ -26,13 +26,12 @@ func (s *Handler) cancelRun(ctx context.Context, in protocol.CancelRunRequest, r
 	if err != nil {
 		return runs.CancelResult{}, err
 	}
-	result, err := s.runCancellations.Cancel(ctx, runs.CancelCommand{
+	return s.runCancellations.Cancel(ctx, runs.CancelCommand{
 		RunID:         runID,
 		Reason:        in.Reason,
 		AllowChildRun: s.requestCanUseFeature(ctx, protocol.FeatureChildRuns),
 		Receipt:       receipt,
 	})
-	return result, wireCancellationError(err)
 }
 
 func wireCancellationError(err error) error {
@@ -46,6 +45,8 @@ func wireCancellationError(err error) error {
 		return protocol.ErrRunFinished
 	case errors.Is(err, rundomain.ErrSessionBusy):
 		return protocol.ErrSessionBusy
+	case errors.Is(err, runs.ErrOriginalSourcePending):
+		return wireOriginalSourcePending(err)
 	case errors.Is(err, runs.ErrInvalidCancellationReason):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	case errors.Is(err, runs.ErrChildRunNotAllowed):
@@ -56,6 +57,10 @@ func wireCancellationError(err error) error {
 	default:
 		return err
 	}
+}
+
+func wireOriginalSourcePending(err error) *protocol.Failure {
+	return protocol.NewFailure(protocol.ErrPluginUnavailable, "the original tool source is still connecting", err)
 }
 
 func (s *Handler) SteerRun(ctx context.Context, in protocol.SteerRunRequest) (*protocol.SteerRunResponse, error) {

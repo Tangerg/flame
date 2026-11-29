@@ -433,7 +433,8 @@
         "run_not_found",
         "run_finished",
         "session_busy",
-        "capability_not_negotiated"
+        "capability_not_negotiated",
+        "plugin_unavailable"
       ]
     },
     {
@@ -2421,6 +2422,7 @@
           "providers.list",
           "providers.test",
           "providers.update",
+          "runs.cancel",
           "runs.resume",
           "runs.start",
           "sessions.create",
