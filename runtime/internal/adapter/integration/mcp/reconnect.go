@@ -73,14 +73,17 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 
 	// The human flow has its own deadline; a handshake timeout cannot bound it.
 	ctx, cancel := context.WithTimeout(attempt.ctx, oauthFlowTimeout)
-	defer cancel()
 	cfg.HandshakeTimeout = mcpserver.HandshakeTimeout{}
 	flow, err := newOAuthFlow(ctx)
 	if err != nil {
+		cancel()
 		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)
 		return err
 	}
-	defer func() { err = errors.Join(err, flow.close(ctx)) }()
+	defer func() {
+		cancel()
+		err = errors.Join(err, flow.close(ctx))
+	}()
 	handler, err := newOAuthHandler(ctx, flow, c.lifetime, c.oauthSessions, target)
 	if err != nil {
 		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)

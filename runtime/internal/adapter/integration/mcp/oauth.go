@@ -168,6 +168,23 @@ func (o *oauthFlow) close(ctx context.Context) error {
 	return nil
 }
 
+type authorizationAttemptHandler struct {
+	auth.OAuthHandler
+	attempt context.Context
+}
+
+func (h authorizationAttemptHandler) Authorize(ctx context.Context, request *http.Request, response *http.Response) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(h.attempt, cancel)
+	defer stop()
+	// A connected session keeps its token source after the explicit sign-in ends.
+	if h.attempt.Err() != nil {
+		return rejectAuthorizationChallenge(response)
+	}
+	return h.OAuthHandler.Authorize(ctx, request, response)
+}
+
 func newOAuthHandler(
 	ctx context.Context,
 	flow *oauthFlow,
@@ -210,7 +227,11 @@ func newOAuthHandler(
 			return session.tokenSource(refreshCtx, cfg, token), nil
 		}
 	}
-	return auth.NewAuthorizationCodeHandler(config)
+	handler, err := auth.NewAuthorizationCodeHandler(config)
+	if err != nil {
+		return nil, err
+	}
+	return authorizationAttemptHandler{OAuthHandler: handler, attempt: ctx}, nil
 }
 
 // The issuer can differ from the MCP resource; form credentials must not follow a

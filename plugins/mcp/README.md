@@ -116,6 +116,9 @@ sign-in. A server that rejects a configured Authorization header reports a
 configuration failure, so the saved value can be corrected.
 Resource access refusals and gateway errors preserve the saved OAuth refresh
 grant. An explicit credential rejection from the token issuer retires that grant.
+Issuer discovery, client registration and browser interaction use the lifetime of
+the explicit sign-in attempt. Connected sessions keep their token source for
+normal refreshes after the attempt ends.
 
 Runtime commits a Connector choice with the selection acknowledgement before
 switching live connections. Repeating the same choice reuses those connections.
