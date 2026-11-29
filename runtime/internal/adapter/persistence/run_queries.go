@@ -220,6 +220,10 @@ func (r *RunStore) CompletedRunWork(ctx context.Context, sessionID identity.Sess
 }
 
 func (r *RunStore) Tree(ctx context.Context, runID identity.RunID) ([]rundomain.Run, error) {
+	return r.readTree(ctx, runID, "")
+}
+
+func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restriction string) ([]rundomain.Run, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]rundomain.Run, error) {
 		if err := validateResource("read Run tree", runID); err != nil {
 			return nil, err
@@ -233,7 +237,7 @@ func (r *RunStore) Tree(ctx context.Context, runID identity.RunID) ([]rundomain.
 		 FROM runs AS r
 		 CROSS JOIN target
 		 `+runReadJoins+`
-		 WHERE r.run_id = target.tree_root_id OR r.root_run_id = target.tree_root_id`, runID)
+		 WHERE (r.run_id = target.tree_root_id OR r.root_run_id = target.tree_root_id)`+restriction, runID)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: read tree containing run %q: %w", runID, err)
 		}

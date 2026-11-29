@@ -15,11 +15,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 const acceptedCrashMCPEnv = "FLAME_TEST_ACCEPTED_MCP_URL"
 const acceptedCrashMCPRunnerEnv = "FLAME_TEST_ACCEPTED_MCP_RUNNER"
 const acceptedCrashMCPTool = "accepted_continuation_probe"
+const acceptedRecoveryProbeEnv = "FLAME_TEST_ACCEPTED_RECOVERY_PROBE"
+const unrelatedRecoveryProbePrompt = "Wait for the interrupted model call."
 
 type heldMCPReconnect struct {
 	url        string
@@ -92,8 +95,13 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if _, err := runner.Identity(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	probe := filepath.Join(t.TempDir(), "unrelated-run")
 	home, stores := acceptedCrashStores(t, crashAtAcceptance,
-		acceptedCrashMCPEnv+"="+upstream.url, acceptedCrashMCPRunnerEnv+"="+runnerDir)
+		acceptedCrashMCPEnv+"="+upstream.url, acceptedCrashMCPRunnerEnv+"="+runnerDir, acceptedRecoveryProbeEnv+"="+probe)
+	unrelatedID, err := os.ReadFile(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
 	accepted, err := stores.AcceptedContinuations.List(t.Context())
 	if err != nil || len(accepted) != 1 {
 		t.Fatalf("process did not commit the original Resume: %+v, %v", accepted, err)
@@ -144,6 +152,11 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	held, err := readRun(ctx)
 	if err != nil || held.Status != protocol.RunStatusRunning || held.ActiveSegmentID != original.SegmentID.String() {
 		t.Fatalf("the original Segment lost ownership while its source was connecting: %+v, %v", held, err)
+	}
+	unrelated, err := endpoint.Call[protocol.GetRunRequest, *protocol.RunRef](ctx, delivery.RunsGet,
+		protocol.GetRunRequest{RunID: string(unrelatedID)}, protocol.CallMetadata{})
+	if err != nil || unrelated.Outcome == nil || unrelated.Outcome.Type != protocol.OutcomeLost {
+		t.Fatalf("the connecting source blocked recovery of an unrelated Run: %+v, %v", unrelated, err)
 	}
 	watching, stopWatching := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer stopWatching()
@@ -197,5 +210,43 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	for event, err := range replay.Events {
 		t.Fatalf("acceptance replay returned execution work: %+v, %v", event, err)
+	}
+}
+
+func holdUnrelatedModelCall(model chat.Model, started chan<- struct{}) chat.Model {
+	return delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+		for _, message := range request.Messages {
+			if message.Role == chat.RoleUser && message.Text() == unrelatedRecoveryProbePrompt {
+				close(started)
+				<-ctx.Done()
+				return nil, context.Cause(ctx)
+			}
+		}
+		return model.Call(ctx, request)
+	})}
+}
+
+func startUnrelatedRecoveryProbe(t *testing.T, api *delivery.Handler, home, probe string, started <-chan struct{}) {
+	t.Helper()
+	workspace := filepath.Join(home, "unrelated-workspace")
+	if err := os.Mkdir(workspace, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx := acceptedCrashContext(t)
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "Unrelated model call",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, _, err := api.StartRun(ctx, protocol.StartRunRequest{
+		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: unrelatedRecoveryProbePrompt}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForSignal(t, started, "the unrelated model call")
+	if err := os.WriteFile(probe, []byte(run.RunID), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

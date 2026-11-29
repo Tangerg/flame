@@ -15,7 +15,8 @@ import (
 )
 
 type uncertainRevivalSource interface {
-	ListNonTerminalRuns(context.Context) ([]run.Run, error)
+	ListRecoveryCandidates(context.Context) ([]run.Run, error)
+	RecoveryTree(context.Context, identity.RunID) ([]run.Run, error)
 	ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
 	ListOpenToolInvocations(context.Context) ([]OpenToolInvocation, error)
 }
@@ -59,7 +60,7 @@ type UncertainRevival struct {
 }
 
 func (r *UncertainRevival) Reconcile(ctx context.Context, c *Coordinator, source uncertainRevivalSource, executor uncertainExecutionRecovery) error {
-	values, err := source.ListNonTerminalRuns(ctx)
+	values, err := source.ListRecoveryCandidates(ctx)
 	if err != nil {
 		return err
 	}
@@ -100,7 +101,7 @@ func (r *UncertainRevival) reviveRoot(ctx context.Context, c *Coordinator, sourc
 			admission.Release()
 		}
 	}()
-	values, err := c.runs.Tree(ctx, candidate.ID())
+	values, err := source.RecoveryTree(ctx, candidate.ID())
 	if err != nil {
 		return err
 	}

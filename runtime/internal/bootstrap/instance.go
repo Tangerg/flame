@@ -255,5 +255,5 @@ func (i *Instance) PluginControl() http.Handler { return i.application.pluginCon
 func (i *Instance) CheckPlugins(context.Context) error { return i.stores.Admission.RecoveryError() }
 
 func startupRecoveryDeferred(err error) bool {
-	return errors.Is(err, framehost.ErrRecoveryRequired) || errors.Is(err, runs.ErrOriginalSourcePending)
+	return errors.Is(err, framehost.ErrRecoveryRequired) || errors.Is(err, errStartupRunRecoveryPending)
 }

@@ -179,43 +179,54 @@ func composeRuns(
 	return composedRuns{coordinator: coordinator, openings: openings, cancellations: cancellations, segments: segments}, nil
 }
 
+type startupRunPhase uint8
+
+const (
+	startupRunPreparation startupRunPhase = iota
+	startupRunRevival
+	startupRunRecovered
+)
+
+var errStartupRunRecoveryPending = errors.New("runtime: startup Run recovery is still pending")
+
 func startupRunRecovery(stores *persistence.Bundle, pluginCoordinator *plugins.Coordinator, runCoordinator *runs.Coordinator, recoveryPersistence *persistence.RecoveryStore, executor *executionadapter.InteractionExecutor, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
 	var recoveryMu sync.Mutex
-	recovered := false
-	prepared := false
+	phase := startupRunPreparation
 	var uncertain runs.UncertainRevival
 	return func(ctx context.Context) error {
 		recoveryMu.Lock()
 		defer recoveryMu.Unlock()
-		if recovered {
+		if phase == startupRunRecovered {
 			return nil
 		}
 		if err := stores.Admission.RecoveryError(); err != nil {
 			return err
 		}
-		if !prepared {
+		if phase == startupRunPreparation {
 			if err := pluginCoordinator.Reclaim(ctx); err != nil {
 				return fmt.Errorf("runtime: reclaim plugin content: %w", err)
-			}
-			if err := runCoordinator.ReviveAcceptedContinuations(ctx); err != nil {
-				return fmt.Errorf("runtime: revive accepted continuations: %w", err)
 			}
 			if err := stores.ModelInvocations.ReconcileEndpointInvocations(ctx, time.Now().UTC()); err != nil {
 				return err
 			}
-			prepared = true
+			phase = startupRunRevival
 		}
-		err := uncertain.Reconcile(ctx, runCoordinator, recoveryPersistence, executor)
-		if err != nil && !errors.Is(err, runs.ErrOriginalSourcePending) {
+		acceptedPending, err := runCoordinator.ReviveAcceptedContinuations(ctx)
+		if err != nil {
+			return fmt.Errorf("runtime: revive accepted continuations: %w", err)
+		}
+		err = uncertain.Reconcile(ctx, runCoordinator, recoveryPersistence, executor)
+		uncertainPending := errors.Is(err, runs.ErrOriginalSourcePending)
+		if err != nil && !uncertainPending {
 			return fmt.Errorf("runtime: revive uncertain executions: %w", err)
 		}
 		if err := ownershipRecovery.ReconcileStartup(ctx); err != nil {
 			return fmt.Errorf("runtime: reconcile abandoned ownership: %w", err)
 		}
-		if err != nil {
-			return err
+		if acceptedPending || uncertainPending {
+			return errStartupRunRecoveryPending
 		}
-		recovered = true
+		phase = startupRunRecovered
 		return nil
 	}
 }

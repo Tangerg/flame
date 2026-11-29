@@ -34,10 +34,6 @@ func (c *Cancellations) ReviveAcceptedSubtreeCancellations(ctx context.Context) 
 	return nil
 }
 
-func (c *Cancellations) unrevivedSubtreeCancellations(ctx context.Context) ([]AcceptedSubtreeCancellation, error) {
-	return c.acceptedSubtreeCancellations.ListSubtreeCancellations(ctx)
-}
-
 func (c *Cancellations) SettleAcceptedSubtreeCancellation(ctx context.Context, ref ExecutorRef, rootRunID, targetRunID identity.RunID) error {
 	cleanupCtx, cancel := runCleanupContext(ctx)
 	defer cancel()

@@ -21,8 +21,22 @@ func (s *acceptedContinuationStore) Put(ctx context.Context, accepted runs.Accep
 	return s.saveContinuation(ctx, record)
 }
 
+const resumeContinuationFilter = `WHERE canceled_run_id IS NULL`
+
 func (s *acceptedContinuationStore) List(ctx context.Context) ([]runs.AcceptedContinuation, error) {
-	records, err := s.continuationRecords(ctx, `WHERE canceled_run_id IS NULL`)
+	return s.resumeContinuations(ctx, resumeContinuationFilter)
+}
+
+func (s *acceptedContinuationStore) Find(ctx context.Context, rootRunID identity.RunID) (runs.AcceptedContinuation, bool, error) {
+	values, err := s.resumeContinuations(ctx, resumeContinuationFilter+` AND root_run_id = ?`, rootRunID)
+	if err != nil || len(values) == 0 {
+		return runs.AcceptedContinuation{}, false, err
+	}
+	return values[0], true, nil
+}
+
+func (s *acceptedContinuationStore) resumeContinuations(ctx context.Context, filter string, args ...any) ([]runs.AcceptedContinuation, error) {
+	records, err := s.continuationRecords(ctx, filter, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -70,13 +70,23 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	}
 	var waitingHead runsapp.ExecutionTreeHead
 	installAcceptedCrash(stores, phase, &waitingHead)
-	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
+	model := acceptedCrashModel(t, home)
+	probe := os.Getenv(acceptedRecoveryProbeEnv)
+	var probeStarted chan struct{}
+	if probe != "" {
+		probeStarted = make(chan struct{})
+		model = holdUnrelatedModelCall(model, probeStarted)
+	}
+	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.approvalMode = approval.ModeSafe
 	if runnerDir := os.Getenv(acceptedCrashMCPRunnerEnv); runnerDir != "" {
 		cfg.processRunner = externalMCPRunner(t, runnerDir)
 	}
 	host, api := buildProtocolRuntime(t, cfg, home)
 	defer host.Close()
+	if probe != "" {
+		startUnrelatedRecoveryProbe(t, api, home, probe, probeStarted)
+	}
 	if upstream := os.Getenv(acceptedCrashMCPEnv); upstream != "" {
 		runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
 		runtime.registerContinuationMCP(upstream)

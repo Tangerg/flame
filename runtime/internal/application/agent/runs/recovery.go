@@ -21,7 +21,7 @@ const lostToolResult = "tool result unavailable because execution state was lost
 
 type RecoveryStore interface {
 	ToolResultPublications
-	ListNonTerminalRuns(ctx context.Context) ([]rundomain.Run, error)
+	ListRecoveryCandidates(ctx context.Context) ([]rundomain.Run, error)
 	ListPendingInterrupts(ctx context.Context) ([]Pending, error)
 	ListOpenModelInvocations(ctx context.Context) ([]OpenModelInvocation, error)
 	ListIndependentEndpoints(context.Context) ([]modelref.EndpointObservation, error)
@@ -163,11 +163,12 @@ func (r *Recovery) publishRecoveredReadModels(commit RecoveryCommit) {
 func (r *Recovery) claimAbandonedSessions(
 	ctx context.Context,
 ) (*recoverySessionClaims, error) {
-	candidates, err := r.store.ListNonTerminalRuns(ctx)
+	candidates, err := r.store.ListRecoveryCandidates(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("runs: load recovery candidates: %w", err)
 	}
 	ids := recoveryRunCatalogSessionIDs(candidates)
+	admitted := make(map[identity.SessionID]struct{}, len(ids))
 	claims := &recoverySessionClaims{
 		sessionIDs: make(map[identity.SessionID]struct{}, len(ids)),
 		releases:   make([]func(), 0, len(ids)),
@@ -179,27 +180,21 @@ func (r *Recovery) claimAbandonedSessions(
 			return nil, fmt.Errorf("runs: acquire recovery Session %q: %w", sessionID, err)
 		}
 		if ok {
-			claims.sessionIDs[sessionID] = struct{}{}
+			admitted[sessionID] = struct{}{}
 			claims.releases = append(claims.releases, release)
 		}
 	}
-	protected, err := r.subtreeCancellations.unrevivedSubtreeCancellations(ctx)
-	if err != nil {
-		claims.release()
-		return nil, fmt.Errorf("runs: read accepted subtree cancellations under recovery admission: %w", err)
-	}
-	for _, value := range protected {
-		delete(claims.sessionIDs, value.SessionID)
-	}
-	current, err := r.store.ListNonTerminalRuns(ctx)
+	// A continuation can be accepted between the catalog read and admission.
+	current, err := r.store.ListRecoveryCandidates(ctx)
 	if err != nil {
 		claims.release()
 		return nil, fmt.Errorf("runs: reload claimed recovery Runs: %w", err)
 	}
 	claims.active = make([]rundomain.Run, 0, len(current))
 	for _, candidate := range current {
-		if claims.includes(candidate.SessionID()) {
+		if _, owned := admitted[candidate.SessionID()]; owned {
 			claims.active = append(claims.active, candidate)
+			claims.sessionIDs[candidate.SessionID()] = struct{}{}
 		}
 	}
 	return claims, nil

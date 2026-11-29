@@ -91,6 +91,7 @@ type approvalRulePreparer interface {
 
 type acceptedContinuationStore interface {
 	List(ctx context.Context) ([]AcceptedContinuation, error)
+	Find(ctx context.Context, rootRunID identity.RunID) (AcceptedContinuation, bool, error)
 	Delete(ctx context.Context, rootRunID identity.RunID) error
 }
 

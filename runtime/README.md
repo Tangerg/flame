@@ -1333,10 +1333,11 @@ ownership and before starting each phase, releases acquired ownership on every
 exit, and retains a failed phase's cause alongside concurrent cancellation.
 Cancellation stops unstarted phases; an already completed recovery retains its
 committed result.
-Before abandoned Running Runs are classified, startup acquires the ordinary
-Run admission for each accepted Resume handoff and stages its original deployment
-before restoring the Segment. Runtime can serve while a captured source connects,
-and the startup worker revisits its retained handoff after the source settles.
+An accepted Resume or subtree cancellation fences its Run tree from abandoned
+execution recovery. Startup uses ordinary Run admission, reads the retained
+handoff under that admission, and stages the original deployment before restoring
+the Segment. A handoff awaiting its source is retried while unrelated Sessions
+are reconciled in the same recovery pass.
 An inconclusive storage or dependency failure stops startup with the binding
 retained. An incompatible deployment or head follows the existing Run-lost policy.
 Unix directory leases consume their opened descriptor. Acquisition failure or

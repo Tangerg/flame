@@ -48,8 +48,12 @@ func (p *RecoveryStore) SessionByID(ctx context.Context, sessionID identity.Sess
 	return p.sessions.Get(ctx, sessionID)
 }
 
-func (p *RecoveryStore) ListNonTerminalRuns(ctx context.Context) ([]run.Run, error) {
-	return p.runs.ListNonTerminalRuns(ctx)
+func (p *RecoveryStore) ListRecoveryCandidates(ctx context.Context) ([]run.Run, error) {
+	return p.runs.listNonTerminalRuns(ctx, withoutAcceptedContinuation)
+}
+
+func (p *RecoveryStore) RecoveryTree(ctx context.Context, runID identity.RunID) ([]run.Run, error) {
+	return p.runs.readTree(ctx, runID, withoutAcceptedContinuation)
 }
 
 func (p *RecoveryStore) ListPendingInterrupts(ctx context.Context) ([]runs.Pending, error) {

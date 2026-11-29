@@ -14,46 +14,50 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-func (c *Coordinator) ReviveAcceptedContinuations(ctx context.Context) error {
+func (c *Coordinator) ReviveAcceptedContinuations(ctx context.Context) (bool, error) {
 	accepted, err := c.acceptedContinuations.List(ctx)
 	if err != nil {
-		return fmt.Errorf("runs: list accepted continuations: %w", err)
+		return false, fmt.Errorf("runs: list accepted continuations: %w", err)
 	}
 	var pending bool
 	for _, value := range accepted {
-		err := c.reviveAcceptedContinuation(ctx, value)
-		if errors.Is(err, ErrOriginalSourcePending) {
-			pending = true
+		if _, live := c.segments.registry.Running(value.RootRunID()); live {
 			continue
 		}
-		if err != nil {
-			return fmt.Errorf("runs: revive accepted continuation %q: %w", value.RootRunID(), err)
+		err := c.reviveAcceptedContinuation(ctx, value.SessionID, value.RootRunID())
+		switch {
+		case err == nil:
+		case errors.Is(err, ErrOriginalSourcePending), errors.Is(err, ErrRunAdmissionBusy):
+			pending = true
+		default:
+			return false, fmt.Errorf("runs: revive accepted continuation %q: %w", value.RootRunID(), err)
 		}
 	}
-	if pending {
-		return ErrOriginalSourcePending
-	}
-	return nil
+	return pending, nil
 }
 
-func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, accepted AcceptedContinuation) (err error) {
-	if err := accepted.Validate(); err != nil {
-		return err
-	}
-	sess, err := c.sessionReader.Get(ctx, accepted.SessionID)
+func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID) (err error) {
+	sess, err := c.sessionReader.Get(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	admission, acquired, err := c.admission.AcquireRun(ctx, accepted.SessionID, sess.Workspace().Path())
-	if err != nil || !acquired {
+	admission, acquired, err := c.admission.AcquireRun(ctx, sessionID, sess.Workspace().Path())
+	if err != nil {
 		return err
+	}
+	if !acquired {
+		return ErrRunAdmissionBusy
 	}
 	defer admission.Release()
-	values, err := c.runs.Tree(ctx, accepted.RootRunID())
+	accepted, found, err := c.acceptedContinuations.Find(ctx, rootRunID)
+	if err != nil || !found {
+		return err
+	}
+	values, err := c.runs.Tree(ctx, rootRunID)
 	if err != nil {
 		return err
 	}
-	root, found := parkedRoot(accepted.RootRunID(), values)
+	root, found := parkedRoot(rootRunID, values)
 	if !found {
 		return errors.New("runs: accepted continuation root is missing")
 	}

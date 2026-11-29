@@ -9,7 +9,6 @@ import (
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
@@ -117,7 +116,7 @@ func (h *runtimeApplication) startWorkers(ctx context.Context) workerJoins {
 		for {
 			if err := h.recoverUncertainExecutions(ctx); err == nil {
 				break
-			} else if ctx.Err() == nil && !errors.Is(err, runs.ErrOriginalSourcePending) {
+			} else if ctx.Err() == nil && !errors.Is(err, errStartupRunRecoveryPending) {
 				slog.ErrorContext(ctx, "runtime: original startup recovery is pending", telemetry.Error(err))
 			}
 			select {
