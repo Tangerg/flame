@@ -149,7 +149,7 @@ test("an archive collision preserves the ZIP and leaves the build path retryable
   const output = join(root, "retry");
   await assert.rejects(
     buildPlugin({ source, output, archives }),
-    /file exists/i,
+    /file (?:already )?exists/i,
   );
   await assert.rejects(access(output), { code: "ENOENT" });
   assert.deepEqual(await readFile(join(archives, archive)), original);

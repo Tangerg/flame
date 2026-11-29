@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 )
 
@@ -31,13 +30,13 @@ func run(args []string, output io.Writer) (err error) {
 		return err
 	}
 	writer := io.Discard
-	var out *archiveOutput
+	var out *stagedArchive
 	if *archive != "" {
-		out, err = createArchive(physicalSource, *archive)
+		out, err = stageArchive(physicalSource, *archive)
 		if err != nil {
 			return err
 		}
-		defer func() { err = errors.Join(err, out.close()) }()
+		defer func() { err = errors.Join(err, out.discard()) }()
 		writer = out.file
 	}
 	release, err := pluginpackage.BuildRelease(context.Background(), *source, pluginpackage.BuildTarget{OS: *osName, Arch: *arch}, writer)
@@ -45,7 +44,7 @@ func run(args []string, output io.Writer) (err error) {
 		return err
 	}
 	if out != nil {
-		if err := out.commit(); err != nil {
+		if err := out.publish(); err != nil {
 			return err
 		}
 	}
@@ -68,13 +67,12 @@ func main() {
 	}
 }
 
-type archiveOutput struct {
-	path     string
-	file     *os.File
-	complete bool
+type stagedArchive struct {
+	file        *os.File
+	destination string
 }
 
-func createArchive(physicalSource, path string) (*archiveOutput, error) {
+func stageArchive(physicalSource, path string) (*stagedArchive, error) {
 	if !filepath.IsAbs(path) {
 		return nil, errors.New("pluginpack: archive must be absolute")
 	}
@@ -82,29 +80,39 @@ func createArchive(physicalSource, path string) (*archiveOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	relative, err := filepath.Rel(physicalSource, filepath.Join(physicalParent, filepath.Base(path)))
+	destination := filepath.Join(physicalParent, filepath.Base(path))
+	relative, err := filepath.Rel(physicalSource, destination)
 	if err != nil || filepath.IsLocal(relative) {
 		return nil, errors.New("pluginpack: archive must be outside source")
 	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, filesystem.PrivateFileMode)
+	if _, err := os.Lstat(destination); err == nil {
+		return nil, &os.PathError{Op: "create archive", Path: destination, Err: os.ErrExist}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	file, err := os.CreateTemp(physicalParent, ".flame-pluginpack-*.tmp")
 	if err != nil {
 		return nil, err
 	}
-	return &archiveOutput{path: path, file: file}, nil
+	return &stagedArchive{file: file, destination: destination}, nil
 }
 
-func (a *archiveOutput) commit() error {
+func (a *stagedArchive) publish() error {
 	if err := a.file.Sync(); err != nil {
 		return err
 	}
-	a.complete = true
-	return nil
+	if err := a.file.Close(); err != nil {
+		return err
+	}
+	// The exact name becomes visible only after the bytes are complete, and a
+	// racing publication must retain its original file.
+	return os.Link(a.file.Name(), a.destination)
 }
 
-func (a *archiveOutput) close() error {
+func (a *stagedArchive) discard() error {
 	err := a.file.Close()
-	if !a.complete {
-		err = errors.Join(err, os.Remove(a.path))
+	if errors.Is(err, os.ErrClosed) {
+		err = nil
 	}
-	return err
+	return errors.Join(err, os.Remove(a.file.Name()))
 }

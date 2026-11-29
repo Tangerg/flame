@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	json "encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -50,5 +51,39 @@ func TestCommandPublishesOneNeutralIdentityWithoutExecutingCode(t *testing.T) {
 	actual, err := os.ReadFile(archive)
 	if err != nil || !bytes.Equal(actual, data) {
 		t.Fatalf("original archive changed after refusal: %v", err)
+	}
+}
+
+func TestArchivePublicationKeepsACompetingDestination(t *testing.T) {
+	source, err := filepath.EvalSymlinks(authorSource(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(t.TempDir(), "release.zip")
+	stage, err := stageArchive(source, destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := stage.discard(); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := stage.file.WriteString("staged release"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("publication visible before completion: %v", err)
+	}
+	const published = "release from another publisher"
+	if err := os.WriteFile(destination, []byte(published), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := stage.publish(); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("publication over a competing file: %v", err)
+	}
+	got, err := os.ReadFile(destination)
+	if err != nil || string(got) != published {
+		t.Fatalf("competing release changed: %q, %v", got, err)
 	}
 }
