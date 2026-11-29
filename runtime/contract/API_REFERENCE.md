@@ -34,7 +34,7 @@ Protocol `2026-11-29.2` · 116 methods
 | `modelInvocations.endpoints` | query | unary | none | none | cursor | — | — | `capability_not_negotiated` |
 | `modelInvocations.list` | query | unary | none | none | cursor | — | — | `run_not_found`, `capability_not_negotiated` |
 | `runs.start` | command | stream | ownerRun | none | none | — | — | `plugin_unavailable`, `plugin_stale`, `session_not_found`, `project_not_found`, `session_busy`, `session_has_active_run`, `workspace_unavailable`, `prompt_source_too_large`, `prompt_rejected`, `unsupported_mime`, `capability_not_negotiated`, `plugin_changed` |
-| `runs.resume` | command | stream | ownerRun | none | none | — | — | `run_not_found`, `interrupt_not_open`, `capability_not_negotiated`, `plugin_changed` |
+| `runs.resume` | command | stream | ownerRun | none | none | — | — | `run_not_found`, `interrupt_not_open`, `capability_not_negotiated`, `plugin_unavailable`, `plugin_changed` |
 | `runs.subscribe` | subscription | stream | none | run | none | — | — | `run_not_found`, `run_not_root`, `run_waiting`, `run_finished`, `stale_segment`, `replay_cursor_invalid`, `replay_unavailable`, `capability_not_negotiated` |
 | `runs.cancel` | command | unary | replayResponse | none | none | — | — | `run_not_found`, `run_finished`, `session_busy`, `capability_not_negotiated` |
 | `runs.steer` | command | unary | ownerRun | none | none | — | — | `run_not_found`, `run_not_root`, `run_waiting`, `run_finished`, `stale_segment` |

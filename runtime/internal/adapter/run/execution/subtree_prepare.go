@@ -23,16 +23,7 @@ func (i *InteractionExecutor) PrepareWaitingSubtreeCancellation(
 	}
 	session, err := i.session(ref)
 	if errors.Is(err, runs.ErrExecutorNotLive) {
-		if restoreErr := i.restoreContinuationTree(
-			ctx,
-			ref,
-			continuation,
-			interactionBoundaryWaiting,
-			nil,
-		); restoreErr != nil {
-			return runs.PreparedWaitingSubtreeCancellation{}, restoreErr
-		}
-		session, err = i.session(ref)
+		session, err = i.restoreContinuationTree(ctx, ref, continuation, interactionBoundaryWaiting, nil)
 	}
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err

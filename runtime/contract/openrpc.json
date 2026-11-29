@@ -2037,6 +2037,10 @@
           "message": "capability_not_negotiated"
         },
         {
+          "code": -32045,
+          "message": "plugin_unavailable"
+        },
+        {
           "code": -32046,
           "message": "plugin_changed"
         }

@@ -135,8 +135,25 @@ func (c *Coordinator) openResumedSegment(
 	parked parkedTree,
 	prepared preparedResume,
 	cmd ResumeCommand,
-) (StartResult, error) {
+) (_ StartResult, err error) {
 	sessionID, waiting := sess.ID(), prepared.waiting
+	ref := ExecutorRef{SessionID: sessionID, ExecutorID: waiting.ExecutorID}
+	cold, err := c.continuation.StageColdContinuation(ctx, waiting)
+	if err != nil {
+		return StartResult{}, err
+	}
+	var staged *stagedExecutionHandoff
+	var stageLive func(context.Context) error
+	if cold != nil {
+		ref = *cold
+		staged = ownStagedExecution(c.segments.releases, ref)
+		defer func() { err = staged.abandon(ctx, err, "cold Resume") }()
+	} else {
+		stageLive = func(stageCtx context.Context) error {
+			_, err := c.continuation.StageAcceptedContinuation(stageCtx, waiting)
+			return err
+		}
+	}
 	segmentID := c.segments.newSegmentID()
 	var committedInput *CommittedUserInput
 	if len(cmd.Input) > 0 {
@@ -148,23 +165,19 @@ func (c *Coordinator) openResumedSegment(
 		SessionID:    sessionID,
 		WorkspaceCWD: sess.Workspace().Path(),
 		Isolated:     sess.Isolated(),
-		ExecutorID:   waiting.ExecutorID,
+		ExecutorID:   ref.ExecutorID,
 		Opening: treeResumption{
-			Continuation:     prepared.continuation,
-			Input:            cmd.Input,
-			ResumeAcceptance: &prepared.acceptance,
-			StageExecution: func(stageCtx context.Context) error {
-				_, err := c.continuation.StageAcceptedContinuation(stageCtx, waiting)
-				return err
-			},
+			Continuation:          prepared.continuation,
+			Input:                 cmd.Input,
+			ResumeAcceptance:      &prepared.acceptance,
+			StageLiveContinuation: stageLive,
 		},
 		CommandAcceptance: cmd.Acceptance,
 		admission:         runAdmission,
+		staged:            staged,
 		DetachActivation:  true,
 		BeginExecution: func(beginCtx context.Context) error {
-			return c.continuation.BeginContinuation(
-				beginCtx, ExecutorRef{SessionID: sessionID, ExecutorID: waiting.ExecutorID}, prepared.answers, committedInput,
-			)
+			return c.continuation.BeginContinuation(beginCtx, ref, prepared.answers, committedInput)
 		},
 	})
 	if err != nil {

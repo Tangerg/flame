@@ -62,6 +62,7 @@ func registerRuns(registry *Registry) {
 		Errors: []string{protocol.ErrRunNotFound.
 			Error(), protocol.ErrInterruptNotOpen.
 			Error(), protocol.ErrCapabilityNotNeg.
+			Error(), protocol.ErrPluginUnavailable.
 			Error(), protocol.ErrPluginChanged.
 			Error(),
 		},

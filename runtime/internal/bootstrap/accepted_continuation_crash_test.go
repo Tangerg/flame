@@ -79,16 +79,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	defer host.Close()
 	if upstream := os.Getenv(acceptedCrashMCPEnv); upstream != "" {
 		runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
-		installExternalConnector(runtime)
-		server := runtime.createUserServer(protocol.MCPServerCandidate{
-			Name:             "accepted-continuation-source",
-			Enabled:          true,
-			Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: upstream},
-			HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
-		}, "register-accepted-crash-source")
-		runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool {
-			return len(tools) == 1 && tools[0].Name == acceptedCrashMCPTool
-		})
+		runtime.registerContinuationMCP(upstream)
 	}
 	ctx := acceptedCrashContext(t)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: "accepted crash"})

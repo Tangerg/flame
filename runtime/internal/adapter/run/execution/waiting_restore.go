@@ -9,74 +9,40 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 )
 
-func (i *InteractionExecutor) RestoreWaitingExecution(
-	ctx context.Context,
-	continuation runs.ExecutionContinuation,
-) (runs.ExecutorRef, error) {
-	continuation = continuation.Clone()
-	if err := continuation.Validate(); err != nil {
-		return runs.ExecutorRef{}, err
-	}
-	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
-		return runs.ExecutorRef{}, fmt.Errorf(
-			"%w: checkpoint build %q does not match %q",
-			runs.ErrExecutorStateLost,
-			continuation.Checkpoint.BuildID,
-			i.buildID.String(),
-		)
-	}
-	ref := runs.ExecutorRef{SessionID: continuation.SessionID, ExecutorID: continuation.ExecutorID}
-	if _, err := i.session(ref); err == nil {
-		return runs.ExecutorRef{}, runs.ErrExecutionClaimed
-	} else if !errors.Is(err, runs.ErrExecutorNotLive) {
-		return runs.ExecutorRef{}, err
-	}
-	if err := i.restoreContinuationTree(
-		ctx,
-		ref,
-		continuation,
-		interactionBoundaryWaiting,
-		nil,
-	); err != nil {
-		return runs.ExecutorRef{}, err
-	}
-	return ref, nil
-}
-
 func (i *InteractionExecutor) restoreContinuationTree(
 	ctx context.Context,
 	ref runs.ExecutorRef,
 	continuation runs.ExecutionContinuation,
 	boundary interactionBoundary,
 	subtree *subtreeCancellationRestore,
-) (err error) {
+) (_ *interactionSession, err error) {
 	finishAssembly, err := i.sessions.beginAssembly()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer finishAssembly()
 	if err := validateRestoreWorkspace(continuation); err != nil {
-		return err
+		return nil, err
 	}
 	checkpoint, err := i.loadCheckpointTree(ctx, continuation)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if boundary == interactionBoundaryWaiting {
 		if err := requireWaitingBoundary(checkpoint); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if subtree != nil {
 		continuation, err = subtree.bindMembers(continuation, checkpoint)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	start := checkpoint.restoredStart(continuation)
 	session, err := i.assembleInteraction(ctx, ref, start, &checkpoint)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() {
 		if err != nil {
@@ -84,17 +50,20 @@ func (i *InteractionExecutor) restoreContinuationTree(
 		}
 	}()
 	if pendingCheckpointSources(session, checkpoint) {
-		return runs.ErrOriginalSourcePending
+		return nil, runs.ErrOriginalSourcePending
 	}
 	if err := session.validateContinuationTree(ctx, continuation, checkpoint, subtree == nil && boundary == interactionBoundaryAccepted); err != nil {
-		return fmt.Errorf("execution: validate continuation tree: %w", err)
+		return nil, fmt.Errorf("execution: validate continuation tree: %w", err)
 	}
 	// Recover commits activation without replaying process admission. Its first
 	// Store callback must already see the original product ownership projection.
 	if err := session.restoreContinuationProjection(continuation, checkpoint, boundary); err != nil {
-		return err
+		return nil, err
 	}
-	return i.publishRestored(ctx, session, checkpoint, boundary, subtree)
+	if err := i.publishRestored(ctx, session, checkpoint, boundary, subtree); err != nil {
+		return nil, err
+	}
+	return session, nil
 }
 
 func (i *InteractionExecutor) publishRestored(

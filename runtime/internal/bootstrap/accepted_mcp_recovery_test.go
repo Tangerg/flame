@@ -21,6 +21,58 @@ const acceptedCrashMCPEnv = "FLAME_TEST_ACCEPTED_MCP_URL"
 const acceptedCrashMCPRunnerEnv = "FLAME_TEST_ACCEPTED_MCP_RUNNER"
 const acceptedCrashMCPTool = "accepted_continuation_probe"
 
+type heldMCPReconnect struct {
+	url        string
+	cold       atomic.Bool
+	connecting chan struct{}
+	release    func()
+}
+
+func newHeldMCPReconnect(t *testing.T, restoredTool string) *heldMCPReconnect {
+	t.Helper()
+	releaseConnection := make(chan struct{})
+	fixture := &heldMCPReconnect{
+		connecting: make(chan struct{}),
+		release:    sync.OnceFunc(func() { close(releaseConnection) }),
+	}
+	connecting := sync.OnceFunc(func() { close(fixture.connecting) })
+	original := poMCPRemoteHandler(t, acceptedCrashMCPTool)
+	restored := poMCPRemoteHandler(t, restoredTool)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if !fixture.cold.Load() {
+			original.ServeHTTP(w, request)
+			return
+		}
+		connecting()
+		select {
+		case <-releaseConnection:
+			restored.ServeHTTP(w, request)
+		case <-request.Context().Done():
+		}
+	}))
+	fixture.url = server.URL
+	t.Cleanup(server.Close)
+	t.Cleanup(fixture.release)
+	return fixture
+}
+
+func (r *poMCPRuntime) registerContinuationMCP(url string) protocol.MCPServerID {
+	r.t.Helper()
+	installExternalConnector(r)
+	server := r.createUserServer(protocol.MCPServerCandidate{
+		Name:             "accepted-continuation-source",
+		Enabled:          true,
+		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
+		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+	}, "register-continuation-source")
+	r.poMCPTools(&server, continuationMCPToolReady)
+	return server
+}
+
+func continuationMCPToolReady(tools []protocol.MCPTool) bool {
+	return len(tools) == 1 && tools[0].Name == acceptedCrashMCPTool
+}
+
 func TestAcceptedContinuationKeepsOwnershipWhileMCPReconnects(t *testing.T) {
 	t.Run("original_catalog", func(t *testing.T) {
 		testAcceptedContinuationMCPStartup(t, acceptedCrashMCPTool, protocol.OutcomeCompleted)
@@ -32,27 +84,8 @@ func TestAcceptedContinuationKeepsOwnershipWhileMCPReconnects(t *testing.T) {
 
 func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outcome protocol.RunOutcomeType) {
 	t.Helper()
-	var cold atomic.Bool
-	reconnecting, releaseConnection := make(chan struct{}), make(chan struct{})
-	connecting := sync.OnceFunc(func() { close(reconnecting) })
-	release := sync.OnceFunc(func() { close(releaseConnection) })
-	defer release()
-	originalUpstream := poMCPRemoteHandler(t, acceptedCrashMCPTool)
-	restoredUpstream := poMCPRemoteHandler(t, restoredTool)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		if cold.Load() {
-			connecting()
-			select {
-			case <-releaseConnection:
-			case <-request.Context().Done():
-				return
-			}
-			restoredUpstream.ServeHTTP(w, request)
-			return
-		}
-		originalUpstream.ServeHTTP(w, request)
-	}))
-	t.Cleanup(server.Close)
+	upstream := newHeldMCPReconnect(t, restoredTool)
+	defer upstream.release()
 
 	runnerDir := testsupport.TempDirectory(t)
 	runner := externalMCPRunner(t, runnerDir)
@@ -60,14 +93,14 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		t.Fatal(err)
 	}
 	home, stores := acceptedCrashStores(t, crashAtAcceptance,
-		acceptedCrashMCPEnv+"="+server.URL, acceptedCrashMCPRunnerEnv+"="+runnerDir)
+		acceptedCrashMCPEnv+"="+upstream.url, acceptedCrashMCPRunnerEnv+"="+runnerDir)
 	accepted, err := stores.AcceptedContinuations.List(t.Context())
 	if err != nil || len(accepted) != 1 {
 		t.Fatalf("process did not commit the original Resume: %+v, %v", accepted, err)
 	}
 	id := accepted[0].RootRunID().String()
 	original := accepted[0].Segments[len(accepted[0].Segments)-1]
-	cold.Store(true)
+	upstream.cold.Store(true)
 	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 	cfg.approvalMode = approval.ModeSafe
 	cfg.processRunner = runner
@@ -101,7 +134,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	case <-startup.Done():
 		t.Fatal("Runtime startup waited for the original MCP handshake")
 	}
-	waitForSignal(t, reconnecting, "the original MCP handshake to reach the held transport")
+	waitForSignal(t, upstream.connecting, "the original MCP handshake to reach the held transport")
 	ctx := acceptedCrashContext(t)
 	endpoint := host.Endpoint()
 	get := protocol.GetRunRequest{RunID: id}
@@ -120,7 +153,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)
 	}
-	release()
+	upstream.release()
 	var finished *protocol.RunRef
 	for value, err := range subscription.Events {
 		if err != nil {

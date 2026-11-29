@@ -2400,13 +2400,15 @@ resources, acquires a writer, attaches an observer, or delivers Signals. Remembe
 rule subjects and source authority are prepared without writes and commit only in
 the acceptance transaction.
 
-After acceptance, the existing Run owner stages the continuation, attaches its
-observer, and begins answer delivery under one activation gate. Restore and observe
-failures settle the accepted Run through that owner and preserve its command receipt.
-A cancellation that wins before activation suppresses the whole activation; steer
-and subtree cancellation wait for activation to resolve. Restart uses the same pure
-preflight and the same Run lifecycle, retaining inconclusive preflight read failures
-for startup retry. No accepted-command queue or second lifecycle owner is introduced.
+After preflight, a cold Resume stages the original deployment before acceptance.
+A connecting captured source returns a temporary unavailable error and leaves the
+approval or question open for the same command. The staged deployment can attach an
+observer and take the writer only through its admitted Segment. An in-memory
+continuation binds its already retained deployment after the acceptance transaction.
+The Run owner begins answer delivery under one activation gate and preserves the
+command receipt through any later activation failure. Cancellation before activation
+suppresses answer delivery. Steer and subtree cancellation wait for that activation
+to resolve. Restart uses the same pure preflight and Run lifecycle.
 
 An accepted Resume can survive a crash while its recipients are still at the
 original paused handoff. The acceptance transaction retains the exact Run and

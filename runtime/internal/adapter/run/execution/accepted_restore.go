@@ -10,27 +10,48 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
+func (i *InteractionExecutor) StageColdContinuation(ctx context.Context, continuation runs.ExecutionContinuation) (*runs.ExecutorRef, error) {
+	session, restored, err := i.continuationSession(ctx, continuation.Clone())
+	if err != nil || !restored {
+		return nil, err
+	}
+	return new(session.ref), nil
+}
+
 func (i *InteractionExecutor) StageAcceptedContinuation(ctx context.Context, continuation runs.ExecutionContinuation) (runs.ExecutorRef, error) {
 	continuation = continuation.Clone()
-	if err := continuation.Validate(); err != nil {
+	session, restored, err := i.continuationSession(ctx, continuation)
+	if err != nil {
 		return runs.ExecutorRef{}, err
 	}
-	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
-		return runs.ExecutorRef{}, fmt.Errorf("%w: accepted continuation belongs to another build", runs.ErrExecutorStateLost)
-	}
-	ref := runs.ExecutorRef{SessionID: continuation.SessionID, ExecutorID: continuation.ExecutorID}
-	if session, err := i.session(ref); err == nil {
+	if !restored {
 		if err := session.stageAcceptedContinuation(continuation.Checkpoint); err != nil {
 			return runs.ExecutorRef{}, err
 		}
-		return ref, nil
-	} else if !errors.Is(err, runs.ErrExecutorNotLive) {
-		return runs.ExecutorRef{}, err
 	}
-	if err := i.restoreContinuationTree(ctx, ref, continuation, interactionBoundaryAccepted, nil); err != nil {
-		return runs.ExecutorRef{}, err
+	return session.ref, nil
+}
+
+func (i *InteractionExecutor) continuationSession(ctx context.Context, continuation runs.ExecutionContinuation) (*interactionSession, bool, error) {
+	if err := continuation.Validate(); err != nil {
+		return nil, false, err
 	}
-	return ref, nil
+	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
+		return nil, false, fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
+	}
+	ref := runs.ExecutorRef{SessionID: continuation.SessionID, ExecutorID: continuation.ExecutorID}
+	session, err := i.session(ref)
+	if err == nil {
+		return session, false, nil
+	}
+	if !errors.Is(err, runs.ErrExecutorNotLive) {
+		return nil, false, err
+	}
+	session, err = i.restoreContinuationTree(ctx, ref, continuation, interactionBoundaryAccepted, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	return session, true, nil
 }
 
 // Scope can acknowledge some Resume controls before a crash. The handoff

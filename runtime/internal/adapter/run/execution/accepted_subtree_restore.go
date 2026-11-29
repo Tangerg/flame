@@ -107,10 +107,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 		boundary = interactionBoundaryAccepted
 	}
 	restore := subtreeCancellationRestore{targetID: targetID, reason: request.Reason(), disposition: disposition}
-	if err := i.restoreContinuationTree(ctx, ref, continuation, boundary, &restore); err != nil {
-		return nil, err
-	}
-	session, err := i.session(ref)
+	session, err := i.restoreContinuationTree(ctx, ref, continuation, boundary, &restore)
 	if err != nil {
 		return nil, err
 	}

@@ -143,7 +143,7 @@ func (c *Segments) prepareSegmentStartup(
 		releaseTask: releaseTask,
 	}
 	var err error
-	if _, deferred := spec.stageExecution(); !deferred {
+	if _, deferred := spec.liveContinuationStage(); !deferred {
 		startup.executorEvents, err = c.observations.Observe(runContext, spec.executorRef())
 		if err != nil {
 			return nil, startup.abort(err)
@@ -287,7 +287,7 @@ func (s *segmentStartup) beginExecution() {
 }
 
 func (s *segmentStartup) activateExecutor(ctx context.Context) error {
-	if stage, deferred := s.spec.stageExecution(); deferred {
+	if stage, deferred := s.spec.liveContinuationStage(); deferred {
 		if err := stage(ctx); err != nil {
 			return err
 		}
