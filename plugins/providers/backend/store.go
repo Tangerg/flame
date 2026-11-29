@@ -37,7 +37,7 @@ type client struct {
 	stream  chat.Streamer
 	count   inputTokenCounter
 	embed   embedding.Model
-	active  sync.WaitGroup
+	calls   sync.RWMutex
 }
 
 type store struct {
@@ -55,6 +55,8 @@ type clientConstruction struct {
 }
 
 const refusalModelUnavailable = "model_unavailable"
+
+var errClientStoreRetired = errors.New("model provider: client store is retired")
 
 func openStore(ctx context.Context, path string) (*store, error) {
 	db, err := sqlite.OpenSchema(ctx, path, []string{
@@ -207,7 +209,7 @@ func (s *store) acquire(ctx context.Context, handle modelprovider.Handle, kind c
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.retired {
-		return nil, nil, errors.New("model provider: client store is retired")
+		return nil, nil, errClientStoreRetired
 	}
 	var storedKind string
 	var snapshot sql.NullString
@@ -235,31 +237,42 @@ func (s *store) acquire(ctx context.Context, handle modelprovider.Handle, kind c
 	if (kind == chatClient && entry.chat == nil) || (kind == embeddingClient && entry.embed == nil) {
 		return nil, nil, errors.New("model provider: captured client is unavailable")
 	}
-	entry.active.Add(1)
-	return entry, entry.active.Done, nil
+	if !entry.calls.TryRLock() {
+		return nil, nil, errors.New("model provider: captured client is retiring")
+	}
+	return entry, entry.calls.RUnlock, nil
 }
 
-func (s *store) closeClient(ctx context.Context, handle modelprovider.Handle) error {
-	if err := handle.Validate(); err != nil {
-		return err
+func (s *store) closeClient(ctx context.Context, method string, command pluginmcp.Command[modelprovider.Handle]) (struct{}, error) {
+	input, err := command.RequestInput()
+	if err != nil {
+		return struct{}{}, err
 	}
 	s.mu.Lock()
-	entry := s.clients[handle.ID]
-	err := s.db.RunInTx(ctx, func(ctx context.Context) error {
-		_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE clients SET snapshot=NULL WHERE id=?`, handle.ID)
-		return err
-	})
-	s.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	if entry != nil {
-		entry.active.Wait()
-		s.mu.Lock()
-		delete(s.clients, handle.ID)
+	if entry := s.clients[command.Input.ID]; entry != nil {
+		// Join this handle before opening a write transaction so other calls can settle.
 		s.mu.Unlock()
+		entry.calls.Lock()
+		defer entry.calls.Unlock()
+		s.mu.Lock()
 	}
-	return nil
+	defer s.mu.Unlock()
+	if s.retired {
+		return struct{}{}, errClientStoreRetired
+	}
+	result, err := pluginstorage.Command(ctx, s.db, method, string(command.ID), input, nil, func(_ context.Context, handle modelprovider.Handle) (pluginstorage.CommandPlan[struct{}], error) {
+		if err := handle.Validate(); err != nil {
+			return pluginstorage.CommandPlan[struct{}]{}, &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid handle"}
+		}
+		return pluginstorage.NewCommandPlan(struct{}{}, func(ctx context.Context) error {
+			_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE clients SET snapshot=NULL WHERE id=?`, handle.ID)
+			return err
+		})
+	})
+	if err == nil {
+		delete(s.clients, command.Input.ID)
+	}
+	return result, err
 }
 
 func (s *store) Close() error {
@@ -271,7 +284,8 @@ func (s *store) Close() error {
 	}
 	s.mu.Unlock()
 	for _, entry := range entries {
-		entry.active.Wait()
+		entry.calls.Lock()
+		entry.calls.Unlock()
 	}
 	return s.db.Close()
 }

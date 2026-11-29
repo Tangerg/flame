@@ -63,9 +63,7 @@ func newServer(store *store, deployments azureDeployments) (*sdk.Server, error) 
 			})
 		}),
 		release.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[modelprovider.Handle]) (struct{}, error) {
-			return execute(ctx, store, release.Name(), command, modelprovider.Handle.Validate, func(ctx context.Context, input modelprovider.Handle) (struct{}, func(), error) {
-				return struct{}{}, nil, store.closeClient(ctx, input)
-			})
+			return store.closeClient(ctx, release.Name(), command)
 		}),
 		call.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[modelprovider.ChatRequest]) (modelprovider.ChatResult, error) {
 			return execute(ctx, store, call.Name(), command, modelprovider.ChatRequest.Validate, store.call)

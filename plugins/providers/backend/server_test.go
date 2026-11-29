@@ -32,7 +32,7 @@ func buildProviderBackend(t *testing.T) string {
 	return binary
 }
 
-func connectProvider(t *testing.T, binary, data string) (*sdk.ClientSession, func()) {
+func startProvider(t *testing.T, binary, data string) (*sdk.ClientSession, *exec.Cmd) {
 	t.Helper()
 	client, err := pluginmcp.NewProcessClient()
 	if err != nil {
@@ -44,6 +44,12 @@ func connectProvider(t *testing.T, binary, data string) (*sdk.ClientSession, fun
 	if err != nil {
 		t.Fatal(err)
 	}
+	return session, command
+}
+
+func connectProvider(t *testing.T, binary, data string) (*sdk.ClientSession, func()) {
+	t.Helper()
+	session, _ := startProvider(t, binary, data)
 	release := sync.OnceFunc(func() {
 		if err := session.Close(); err != nil {
 			t.Error(err)
