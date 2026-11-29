@@ -54,14 +54,6 @@ func (b *scheduleScanner) scan(lifetime context.Context, now time.Time) {
 		report(lifetime, "caller admission", err)
 		return
 	}
-	namespace, err := b.host.Namespace(ctx)
-	if err == nil {
-		err = pluginstorage.BindRuntimeTarget(ctx, b.db, namespace)
-	}
-	if err != nil {
-		report(lifetime, "Runtime binding", err)
-		return
-	}
 	requests, err := b.scanner.Scan(ctx, now, invocation)
 	if err != nil {
 		report(lifetime, "private scan", err)

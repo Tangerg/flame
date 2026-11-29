@@ -11,7 +11,13 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 )
 
-var manualSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS manual_firings (run_id TEXT PRIMARY KEY, captured_request_json TEXT NOT NULL CHECK(json_valid(captured_request_json)) CHECK(json_type(captured_request_json,'$.commandId') IS 'text' AND length(json_extract(captured_request_json,'$.commandId')) > 0), state TEXT NOT NULL CHECK(state IN ('%s','%s')))`, scheduleFiringPending.databaseValue(), scheduleFiringAccepted.databaseValue())
+var manualSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS manual_firings (
+	run_id TEXT PRIMARY KEY,
+	`+runtimeTargetReference+`,
+	captured_request_json TEXT NOT NULL CHECK(json_valid(captured_request_json))
+		CHECK(json_type(captured_request_json,'$.commandId') IS 'text' AND length(json_extract(captured_request_json,'$.commandId')) > 0),
+	state TEXT NOT NULL CHECK(state IN ('%s','%s'))
+)`, scheduleFiringPending.databaseValue(), scheduleFiringAccepted.databaseValue())
 
 func (s *ScheduleStore) QueueManual(ctx context.Context, request schedule.RunRequest) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {

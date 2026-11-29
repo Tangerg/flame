@@ -93,8 +93,9 @@ installed operation entrances retain that same original business owner.
 The backend executable connects through the public `ConnectCallback` and ordinary
 Runtime Client. `runs.start.newSession` carries the captured Session/Run identities;
 `runs.getAcceptance` checks that same original request before submission or
-reconciliation. Dispatch carries that lookup's Runtime namespace so the receiving
-owner atomically refuses a replaced replay store. A retired acceptance still proves the original opening. Core
+reconciliation. Dispatch carries the namespace verified when the backend binds its
+private database. Runtime atomically refuses a different replay store. A retired
+acceptance still proves the original opening. Core
 observation detachment does not cancel an accepted Run. Each admission owns a
 child observation context and releases it on return, including invalid or lost
 acknowledgements, while retaining the original request for acceptance recovery.
@@ -107,8 +108,9 @@ Callback references travel as ephemeral MCP metadata, outside business input,
 fingerprints and saved pending work. The actual managed connection establishes
 the installed actor and its release/source authority. The private database binds
 to one Runtime store namespace before capturing work and refuses another store.
-Former private databases without this binding are refused without conversion;
-retain them separately and use a fresh directory. The host's former automation
+Manual and cron captures reference that binding in SQLite. Runtime discovery
+failure leaves a new manual command uncaptured. Use a fresh Schedules data
+directory for the binding constraint and retain any previous directory separately. The host's former automation
 receipt table and special opening API are removed in the same cutover.
 
 Disable and uninstall withdraw new Run admission and stop the process.

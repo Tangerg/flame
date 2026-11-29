@@ -49,10 +49,24 @@ func captureManual(ctx context.Context, db framesqlite.Database, store store, co
 	if err != nil {
 		return result, err
 	}
+	receipt, err := pluginstorage.ReadReceipt(ctx, db, pluginmcp.ReceiptRequest{
+		ID: pluginmcp.CommandID(command.id), Method: wire.RunNow, InputDigest: command.admitted.Digest(),
+	})
+	if err != nil {
+		return result, err
+	}
+	if receipt.Found {
+		return pluginmcp.DecodeReply[scheduling.RunReference](receipt.Reply)
+	}
 	sessionID, runID, err := manualRunIdentity(invocation, command.id)
 	if err != nil {
 		return result, err
 	}
+	runs, release, err := connectRunHost(ctx, db)
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, release()) }()
 	admission := manualAdmission{store: store, command: command, scheduleID: input.ID, invocation: invocation, sessionID: sessionID, runID: runID}
 	if err := db.RunInTx(ctx, func(ctx context.Context) error { return admission.admit(ctx, db) }); err != nil {
 		return result, errors.Join(pluginmcp.ErrOutcomeUnconfirmed, err)
@@ -64,11 +78,6 @@ func captureManual(ctx context.Context, db framesqlite.Database, store store, co
 	if captured.Invocation() != invocation || captured.CommandID() != command.id || captured.ScheduleID() != input.ID || captured.SessionID() != sessionID {
 		return result, errors.New("schedules: manual request differs from its original capture")
 	}
-	runs, release, err := connectRuntime(ctx, db)
-	if err != nil {
-		return result, err
-	}
-	defer func() { err = errors.Join(err, release()) }()
 	dispatcher, err := scheduling.NewDispatcher(dispatchCommit{DispatchStore: store, db: db, command: admission.prepared}, runs)
 	if err != nil {
 		return result, err
@@ -105,10 +114,7 @@ type manualAdmission struct {
 }
 
 func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) error {
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, db, wire.RunNow, m.command.id, m.command.admitted, func(ctx context.Context) error {
-		_, err := pluginmcp.CallbackFromContext(ctx)
-		return err
-	})
+	prepared, original, err := pluginstorage.AdmitCommand(ctx, db, wire.RunNow, m.command.id, m.command.admitted, nil)
 	m.prepared, m.original = prepared, original
 	if errors.Is(err, framecall.ErrConflict) {
 		conflict, encodeErr := pluginmcp.EncodeReply(scheduling.RunReference{}, framecall.ErrConflict, nil)

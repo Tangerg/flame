@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/packages/go-sdk/exactint"
@@ -11,10 +10,11 @@ import (
 	"github.com/Tangerg/frame/sqlite"
 )
 
+const runtimeTargetReference = `runtime_target_id INTEGER NOT NULL DEFAULT 1 REFERENCES runtime_target(id)`
+
 func Open(ctx context.Context, path string) (sqlite.Database, error) {
 	firstExactInteger := exactint.First().Value()
-	db, err := sqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, manualSchema,
-		pluginstorage.RuntimeTargetSchema,
+	return sqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, pluginstorage.RuntimeTargetSchema, manualSchema,
 
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS schedules (
 			id          TEXT    PRIMARY KEY,
@@ -36,6 +36,7 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			ON schedules(next_run_at)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS schedule_firings (
 			id          TEXT    PRIMARY KEY,
+			`+runtimeTargetReference+`,
 			schedule_id TEXT    NOT NULL,
 			title       TEXT    NOT NULL DEFAULT '',
 			instructions      TEXT    NOT NULL,
@@ -63,26 +64,4 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 		fmt.Sprintf(`CREATE UNIQUE INDEX IF NOT EXISTS idx_schedule_firings_schedule_pending
 			ON schedule_firings(schedule_id) WHERE state = '%s'`, scheduleFiringPending.databaseValue()),
 	})
-	if err != nil {
-		return db, err
-	}
-	err = db.RunInTx(ctx, func(tx context.Context) error {
-		executor := db.Executor(tx)
-		for _, table := range []string{"schedules", "schedule_firings"} {
-			var existing int
-			if err := executor.QueryRowContext(tx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = 'project_id'`, table).Scan(&existing); err != nil {
-				return err
-			}
-			if existing == 0 {
-				if _, err := executor.ExecContext(tx, "ALTER TABLE "+table+" ADD COLUMN project_id TEXT NOT NULL DEFAULT ''"); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return sqlite.Database{}, errors.Join(err, db.Close())
-	}
-	return db, nil
 }

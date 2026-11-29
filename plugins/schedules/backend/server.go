@@ -113,20 +113,9 @@ func (s scheduleServer) setup(ctx context.Context, setup pluginmcp.Setup) (io.Cl
 		if value.Export != wire.CapabilityReference || value.Background == nil {
 			continue
 		}
-		ref, err := pluginmcp.CallbackFromContext(ctx)
+		host, release, err := connectRunHost(ctx, s.db)
 		if err != nil {
 			return nil, err
-		}
-		host, release, err := connectRunHost(ctx, ref)
-		if err != nil {
-			return nil, err
-		}
-		namespace, err := host.Namespace(ctx)
-		if err == nil {
-			err = pluginstorage.CheckRuntimeTarget(ctx, s.db, namespace)
-		}
-		if err != nil {
-			return nil, errors.Join(err, release())
 		}
 		background, err := newBackground(ctx, s.db, s.store, s.scanner, host, value.ID, *value.Background, release)
 		if err != nil {

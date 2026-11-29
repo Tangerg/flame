@@ -12,25 +12,6 @@ import (
 	framesqlite "github.com/Tangerg/frame/sqlite"
 )
 
-func connectRuntime(ctx context.Context, db framesqlite.Database) (remoteRuns, func() error, error) {
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return remoteRuns{}, nil, err
-	}
-	host, release, err := connectRunHost(ctx, ref)
-	if err != nil {
-		return remoteRuns{}, nil, err
-	}
-	namespace, err := host.Namespace(ctx)
-	if err == nil {
-		err = pluginstorage.BindRuntimeTarget(ctx, db, namespace)
-	}
-	if err != nil {
-		return remoteRuns{}, nil, errors.Join(err, release())
-	}
-	return host, release, nil
-}
-
 type dispatchCommit struct {
 	scheduling.DispatchStore
 	db      framesqlite.Database

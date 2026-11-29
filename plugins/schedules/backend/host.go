@@ -10,24 +10,34 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+
+	framesqlite "github.com/Tangerg/frame/sqlite"
 )
 
-type remoteRuns struct{ client *runtimeclient.Client }
+type remoteRuns struct {
+	client    *runtimeclient.Client
+	namespace string
+}
 
-func connectRunHost(ctx context.Context, ref pluginmcp.CallbackRef) (remoteRuns, func() error, error) {
+func connectRunHost(ctx context.Context, db framesqlite.Database) (remoteRuns, func() error, error) {
+	ref, err := pluginmcp.CallbackFromContext(ctx)
+	if err != nil {
+		return remoteRuns{}, nil, err
+	}
 	client, err := runtimeclient.ConnectCallback(ctx, ref)
 	if err != nil {
 		return remoteRuns{}, nil, err
 	}
-	return remoteRuns{client: client}, client.Close, nil
-}
-
-func (h remoteRuns) Namespace(ctx context.Context) (string, error) {
-	discovery, err := h.client.Discover(ctx, protocol.CallOptions{})
+	discovery, err := client.Discover(ctx, protocol.CallOptions{})
 	if err != nil {
-		return "", err
+		return remoteRuns{}, nil, errors.Join(err, client.Close())
 	}
-	return discovery.Capabilities.Limits.Idempotency.Namespace, nil
+	namespace := discovery.Capabilities.Limits.Idempotency.Namespace
+	if err := pluginstorage.BindRuntimeTarget(ctx, db, namespace); err != nil {
+		return remoteRuns{}, nil, errors.Join(err, client.Close())
+	}
+	return remoteRuns{client: client, namespace: namespace}, client.Close, nil
 }
 
 func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) error {
@@ -53,17 +63,13 @@ func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) erro
 		start.NewSession.Workspace = &protocol.WorkspaceRef{Path: execution.CWD()}
 	}
 	key := "schedules:run:" + request.RunID().String()
-	namespace, err := h.Namespace(ctx)
-	if err != nil {
-		return err
-	}
-	options := protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: namespace}
+	options := protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: h.namespace}
 	if start.Background != nil {
 		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},
 		}
 	}
-	acceptance, err := h.client.GetRunAcceptance(ctx, protocol.GetRunAcceptanceRequest{Namespace: namespace, Key: key, Operation: protocol.RunCommandStart, Request: &start}, protocol.CallOptions{RequestMeta: options.RequestMeta})
+	acceptance, err := h.client.GetRunAcceptance(ctx, protocol.GetRunAcceptanceRequest{Namespace: h.namespace, Key: key, Operation: protocol.RunCommandStart, Request: &start}, protocol.CallOptions{RequestMeta: options.RequestMeta})
 	if err != nil {
 		return err
 	}
