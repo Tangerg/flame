@@ -24,6 +24,8 @@ are refused. URL userinfo is rejected. Query-bearing URLs are private installati
 configuration and are never included in connection error messages. The connector
 does not negotiate remote authentication; authenticated deployments must supply
 an admitted gateway endpoint. No parent process credentials are inherited.
+HTTP+JSON requests carry the gateway query from the selected endpoint.
+The connector reserves `historyLength` for A2A task status requests.
 
 `a2a_agents`, `a2a_send`, `a2a_status` and `a2a_cancel` share the same owners as
 the `remote-agents` contribution. Send and cancel use durable command receipts.

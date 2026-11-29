@@ -2,6 +2,10 @@ package bootstrap
 
 import (
 	json "encoding/json/v2"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -49,6 +53,43 @@ func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 	if result.Failure == nil || result.Failure.Code != "agent_unconfigured" {
 		t.Fatalf("unconfigured agent was not refused: %+v", result)
 	}
+
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		var err error
+		switch request.Method + " " + request.URL.Path {
+		case "GET /card":
+			_, err = fmt.Fprintf(w, `{"supportedInterfaces":[{"url":%q,"protocolBinding":"HTTP+JSON","protocolVersion":"1.0"}]}`, "http://"+request.Host+"/gateway?route=approved")
+		case "POST /gateway/message:send":
+			if request.URL.RawQuery != "route=approved" {
+				t.Error("installed connector lost the gateway route")
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, err = io.WriteString(w, `{"task":{"id":"gateway-task","contextId":"gateway-context","status":{"state":"TASK_STATE_WORKING"}}}`)
+		default:
+			t.Errorf("unexpected gateway request %s %s", request.Method, request.URL.Path)
+			http.NotFound(w, request)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(gateway.Close)
+	configuration := fmt.Sprintf(`[{"name":"research","cardUrl":%q}]`, gateway.URL+"/card")
+	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
+		InstallationID: installed.ID,
+		Digest:         installed.Selected.Digest,
+		ValueChanges:   map[string]protocol.PluginValueChange{"agents": {Type: protocol.PluginValueSet, Value: &configuration}},
+	}, "configure-a2a-gateway")
+	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
+	call.Input = `{"agent":"research","message":"hello"}`
+	result = r.must(delivery.PluginsCall, call, "send-through-a2a-gateway").(*protocol.CallPluginResponse)
+	var send testsupport.A2ASendV1OutputWireResult
+	if result.Failure != nil || json.Unmarshal([]byte(result.Output), &send) != nil || send.TaskId == nil || *send.TaskId != "gateway-task" {
+		t.Fatalf("installed send did not reach the configured gateway: %+v", result)
+	}
+
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-a2a")
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 0 })
 	call.Route.Method, call.Input = testsupport.A2AAgentsV1Method, `{}`

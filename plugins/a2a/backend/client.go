@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
@@ -47,8 +48,7 @@ func (a agent) discover(ctx context.Context) (*a2aclient.Client, a2a.AgentInterf
 	if err != nil {
 		return nil, a2a.AgentInterface{}, &remoteError{operation: "card discovery", cause: err}
 	}
-	var selected a2a.AgentInterface
-	client, err := a2aclient.NewFromCard(ctx, card, a.clientOptions(&selected)...)
+	client, selected, err := a.newClient(ctx, card.SupportedInterfaces)
 	if err != nil {
 		return nil, a2a.AgentInterface{}, &remoteError{operation: "endpoint admission", cause: err}
 	}
@@ -56,38 +56,86 @@ func (a agent) discover(ctx context.Context) (*a2aclient.Client, a2a.AgentInterf
 }
 
 func (a agent) connect(ctx context.Context, endpoint a2a.AgentInterface) (*a2aclient.Client, error) {
-	client, err := a2aclient.NewFromEndpoints(ctx, []*a2a.AgentInterface{&endpoint}, a.clientOptions(nil)...)
+	client, _, err := a.newClient(ctx, []*a2a.AgentInterface{&endpoint})
 	if err != nil {
 		return nil, &remoteError{operation: "bound endpoint admission", cause: err}
 	}
 	return client, nil
 }
 
-func (a agent) clientOptions(selected *a2a.AgentInterface) []a2aclient.FactoryOption {
+type rpcEndpoint struct {
+	url   *url.URL
+	query url.Values
+}
+
+const historyLengthQueryParam = "historyLength"
+
+func (a agent) admitEndpoint(endpoint *a2a.AgentInterface) (rpcEndpoint, bool) {
+	if endpoint == nil {
+		return rpcEndpoint{}, false
+	}
+	u, origin, err := parseEndpoint(endpoint.URL)
+	if err != nil || !slices.Contains(a.origins, origin) {
+		return rpcEndpoint{}, false
+	}
+	switch endpoint.ProtocolBinding {
+	case a2a.TransportProtocolJSONRPC:
+		return rpcEndpoint{url: u}, true
+	case a2a.TransportProtocolHTTPJSON:
+		query, err := url.ParseQuery(u.RawQuery)
+		if err != nil || query.Has(historyLengthQueryParam) {
+			return rpcEndpoint{}, false
+		}
+		return rpcEndpoint{url: u, query: query}, true
+	default:
+		return rpcEndpoint{}, false
+	}
+}
+
+func (a agent) newClient(ctx context.Context, offered []*a2a.AgentInterface) (*a2aclient.Client, a2a.AgentInterface, error) {
+	// The SDK logs failed transport URLs during fallback, so only admitted endpoints reach transport selection.
+	admitted := make([]*a2a.AgentInterface, 0, len(offered))
+	routes := make(map[a2a.AgentInterface]rpcEndpoint, len(offered))
+	for _, endpoint := range offered {
+		if route, ok := a.admitEndpoint(endpoint); ok {
+			admitted = append(admitted, endpoint)
+			routes[*endpoint] = route
+		}
+	}
+	if len(admitted) == 0 {
+		return nil, a2a.AgentInterface{}, errors.New("a2a: no admitted RPC endpoint")
+	}
 	client := httpresponse.NewClient(maxResponseBytes, errResponseLimit)
 	client.Timeout = rpcTimeout
 	client.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return errors.New("a2a: RPC redirects cannot replace the selected task endpoint")
 	}
+	var selected a2a.AgentInterface
+	var gateway gatewayQueryInterceptor
 	factory := a2aclient.TransportFactoryFn(func(_ context.Context, _ *a2a.AgentCard, endpoint *a2a.AgentInterface) (a2aclient.Transport, error) {
-		u, origin, err := parseEndpoint(endpoint.URL)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(a.origins, origin) {
-			return nil, errors.New("a2a: RPC endpoint origin is not allowed")
-		}
-		if selected != nil {
-			*selected = *endpoint
-		}
+		selected = *endpoint
 		if endpoint.ProtocolBinding == a2a.TransportProtocolJSONRPC {
 			return a2aclient.NewJSONRPCTransport(endpoint.URL, client), nil
 		}
-		return a2aclient.NewRESTTransport(u, client), nil
+		route := routes[selected]
+		gateway.params = route.query
+		return a2aclient.NewRESTTransport(route.url, client), nil
 	})
-	return []a2aclient.FactoryOption{
+	connected, err := a2aclient.NewFromEndpoints(ctx, admitted,
 		a2aclient.WithDefaultsDisabled(),
 		a2aclient.WithTransport(a2a.TransportProtocolJSONRPC, factory),
 		a2aclient.WithTransport(a2a.TransportProtocolHTTPJSON, factory),
-	}
+		a2aclient.WithCallInterceptors(&gateway),
+	)
+	return connected, selected, err
+}
+
+type gatewayQueryInterceptor struct {
+	a2aclient.PassthroughInterceptor
+	params url.Values
+}
+
+func (g *gatewayQueryInterceptor) Before(ctx context.Context, _ *a2aclient.Request) (context.Context, any, error) {
+	// The REST transport replaces the base URL query with the operation's query.
+	return a2aclient.AttachHTTPQueryParams(ctx, g.params), nil, nil
 }
