@@ -1,6 +1,7 @@
 package runtimebinding
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -41,7 +42,7 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	if pending, exists := store.PendingSessionDeletion(created.ID); exists {
 		t.Fatalf("confirmed deletion is still in the Workbench: %+v", pending)
 	}
-	if err := owner.Close(); err != nil {
+	if err := owner.Shutdown(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := target.Discover(t.Context(), protocol.CallOptions{}); err != nil {
@@ -77,7 +78,7 @@ func remoteDeletionConnection(t *testing.T, malformed bool) (
 	t.Cleanup(server.Close)
 	owner := NewOwner(Config{RemoteToken: "test-token", ClientVersion: "test"})
 	t.Cleanup(func() {
-		if err := owner.Close(); err != nil {
+		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
 			t.Error(err)
 		}
 	})

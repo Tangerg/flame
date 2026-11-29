@@ -89,8 +89,7 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	assemblyConfig.processRunner = processRunner
 	assemblyConfig.closeProcessRunner = processRunner.Close
 	assemblyConfig.admitFirstParty = true
-	// Resources close in reverse acquisition order; the directory stays leased even
-	// when a constructor's bounded shutdown wait expires.
+	// Persistence and its Frame resources can finish only while this directory is leased.
 	assemblyConfig.resources = append([]terminalResource{directory}, assemblyConfig.resources...)
 	assemblyConfig.userHome = cfg.UserHome
 	assemblyConfig.defaultWorkspacePath = cfg.DefaultWorkspacePath
@@ -111,7 +110,7 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	hostOwned := true
 	defer func() {
 		if hostOwned {
-			err = errors.Join(err, host.Close())
+			err = errors.Join(err, host.Shutdown(context.WithoutCancel(ctx)))
 		}
 	}()
 	if err := host.start(ctx, runtimeContext, stopRuntime, cfg.serverInfo(), idempotencyNamespace, stores.ValidateDirectory); err != nil {

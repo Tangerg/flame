@@ -1350,6 +1350,11 @@ Unix directory leases consume their opened descriptor. Acquisition failure or
 contention closes it immediately; an acquired lease owns both unlock and close,
 retains their combined diagnostic, and never retries a retired descriptor.
 
+An embedded process owner can call `Runtime.Shutdown(ctx)` to wait for Runtime
+resource release. Canceling that context ends the caller's wait. Runtime keeps
+ownership of the same cleanup operation until it finishes.
+If startup fails, `Open` completes its rollback before returning the error.
+
 ## Attach without owning the Runtime
 
 ```go
@@ -1437,7 +1442,9 @@ does not require a migration of completed history or alter the public protocol.
 
 Run the built `flame-runtime` server in the foreground. It reports its bound
 address after listening, including the assigned port when configured with port
-zero. Use Ctrl-C and wait for shutdown before replacing it. For isolated data, supply a new absolute
+zero. The first interrupt starts graceful shutdown and waits for the Runtime
+to finish releasing its resources. A second interrupt exits immediately.
+Wait for graceful shutdown before replacing the distribution. For isolated data, supply a new absolute
 `FLAME_HOME` to that process. Building does not remove or convert existing data.
 Data cleanup remains an explicit offline operation.
 

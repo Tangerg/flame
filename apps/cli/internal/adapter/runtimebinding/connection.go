@@ -39,16 +39,11 @@ type Config struct {
 	RemoteToken          string
 }
 
-type runtimeLifecycle interface {
-	Close() error
-}
-
 type discoveryBinding interface {
 	Discover(context.Context, protocol.CallOptions) (*protocol.DiscoverResponse, error)
 }
 
 type runtimeBinding interface {
-	runtimeLifecycle
 	discoveryBinding
 	modelCatalogBinding
 	approvalBinding
@@ -72,7 +67,7 @@ type runtimeBinding interface {
 }
 
 type Connection struct {
-	lifecycle        runtimeLifecycle
+	shutdown         func(context.Context) error
 	discovery        discoveryBinding
 	modelCatalog     modelCatalogBinding
 	approvals        approvalBinding
@@ -118,18 +113,24 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 		return nil, err
 	}
 	var binding runtimeBinding
-	var err error
+	var shutdown func(context.Context) error
 	if target.Mode == settings.RuntimeEmbedded {
-		binding, err = openEmbeddedBinding(ctx, cfg)
+		embedded, err := openEmbeddedBinding(ctx, cfg)
+		if err != nil {
+			return nil, classifyError(err)
+		}
+		binding, shutdown = embedded, embedded.Shutdown
 	} else {
-		binding, err = runtimeclient.Connect(ctx, runtimeclient.RemoteConfig{Endpoint: target.Endpoint, Token: cfg.RemoteToken})
-	}
-	if err != nil {
-		return nil, classifyError(err)
+		remote, err := runtimeclient.Connect(ctx, runtimeclient.RemoteConfig{Endpoint: target.Endpoint, Token: cfg.RemoteToken})
+		if err != nil {
+			return nil, classifyError(err)
+		}
+		binding = remote
+		shutdown = func(context.Context) error { return remote.Close() }
 	}
 
 	connection := &Connection{
-		lifecycle:        binding,
+		shutdown:         shutdown,
 		discovery:        binding,
 		modelCatalog:     binding,
 		approvals:        binding,
@@ -243,8 +244,8 @@ func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 	return nil
 }
 
-func (r *Connection) Close() error {
-	return classifyError(r.lifecycle.Close())
+func (r *Connection) close(ctx context.Context) error {
+	return classifyError(r.shutdown(ctx))
 }
 
 // A failed open may be retried after successful cleanup; incomplete cleanup moves
@@ -277,7 +278,7 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 	opened, err := openConnection(ctx, o.config, target)
 	if err != nil {
 		if opened != nil {
-			err = o.rejectOpen(opened, err)
+			err = o.rejectOpen(ctx, opened, err)
 		}
 		return nil, err
 	}
@@ -286,8 +287,8 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 	return opened, nil
 }
 
-func (o *Owner) rejectOpen(opened *Connection, openErr error) error {
-	closeErr := opened.Close()
+func (o *Owner) rejectOpen(ctx context.Context, opened *Connection, openErr error) error {
+	closeErr := opened.close(ctx)
 	if closeErr == nil {
 		return openErr
 	}
@@ -323,20 +324,22 @@ func (r *Connection) requireFeature(name string) error {
 	return fmt.Errorf("%w: runtime capability %q was not negotiated", conversation.ErrIncompatibleRuntime, name)
 }
 
-func (o *Owner) Close() error {
+func (o *Owner) Shutdown(ctx context.Context) error {
 	if o == nil {
 		return nil
 	}
 	o.mu.Lock()
-	defer o.mu.Unlock()
 	o.closing = true
 	connection := o.connection
+	o.mu.Unlock()
 	if connection == nil {
 		return nil
 	}
-	err := connection.Close()
-	if err == nil {
-		o.connection = nil
+	if err := connection.close(ctx); err != nil {
+		return err
 	}
-	return err
+	o.mu.Lock()
+	o.connection = nil
+	o.mu.Unlock()
+	return nil
 }

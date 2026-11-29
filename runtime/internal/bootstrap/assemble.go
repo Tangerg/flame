@@ -30,7 +30,7 @@ import (
 func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, buildTools toolEnvironmentBuilder) (_ *Instance, err error) {
 	defer func() {
 		if err != nil {
-			if rollbackErr := closeRuntimeLifetime(lifetime); rollbackErr != nil {
+			if rollbackErr := lifetime.awaitShutdown(context.WithoutCancel(ctx)); rollbackErr != nil {
 				err = errors.Join(err, fmt.Errorf("runtime: rollback assembly: %w", rollbackErr))
 			}
 		}

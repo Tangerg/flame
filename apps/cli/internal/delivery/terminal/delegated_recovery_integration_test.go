@@ -45,7 +45,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				t.Fatal(err)
 			}
 			t.Cleanup(func() {
-				if err := owner.Close(); err != nil {
+				if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
 					t.Error(err)
 				}
 			})

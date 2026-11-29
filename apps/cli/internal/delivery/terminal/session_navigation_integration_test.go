@@ -147,7 +147,7 @@ func openTerminalIntegrationRuntime(t *testing.T, providerURL string) (*runtimeb
 		UserHomePath: t.TempDir(), ConfigDirectories: []string{t.TempDir()}, ClientVersion: "test",
 	})
 	t.Cleanup(func() {
-		if err := owner.Close(); err != nil {
+		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
 			t.Error(err)
 		}
 	})

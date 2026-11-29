@@ -1,6 +1,7 @@
 package runtimebinding
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
@@ -30,7 +31,7 @@ func openIntegrationRuntime(t *testing.T, workspace string) *Connection {
 		t.Fatalf("open Runtime: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := owner.Close(); err != nil {
+		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
 			t.Errorf("close Runtime: %v", err)
 			const shutdownDiagnosticBytes = 1 << 20
 			stack := make([]byte, shutdownDiagnosticBytes)

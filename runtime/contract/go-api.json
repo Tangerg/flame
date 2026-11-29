@@ -21164,6 +21164,10 @@
               "signature": "func(ctx context.Context, request protocol.UtilityRole, options protocol.CommandOptions) (*protocol.UtilityRole, error)"
             },
             {
+              "name": "Shutdown",
+              "signature": "func(ctx context.Context) error"
+            },
+            {
               "name": "StagePlugin",
               "signature": "func(ctx context.Context, request protocol.StagePluginRequest, options protocol.CommandOptions) (*protocol.PluginReleaseRef, error)"
             },

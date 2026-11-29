@@ -75,15 +75,27 @@ func (r *Runtime) endpoint() (*delivery.Endpoint, error) {
 }
 
 func (r *Runtime) Close() error {
-	if r == nil {
-		return nil
-	}
-	r.mu.Lock()
-	r.stopping = true
-	instance := r.instance
-	r.mu.Unlock()
+	instance := r.sealBinding()
 	if instance == nil {
 		return nil
 	}
 	return instance.Close()
+}
+
+func (r *Runtime) Shutdown(ctx context.Context) error {
+	instance := r.sealBinding()
+	if instance == nil {
+		return nil
+	}
+	return instance.Shutdown(ctx)
+}
+
+func (r *Runtime) sealBinding() *bootstrap.Instance {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.stopping = true
+	return r.instance
 }

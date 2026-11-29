@@ -16,11 +16,10 @@ type runtimeLifetime struct {
 	stopRuntime  context.CancelFunc
 	recoveryDone <-chan struct{}
 
-	context      context.Context
-	closeMu      sync.Mutex
-	phase        lifetimePhase
-	shutdownWait shutdownWaitPolicy
-	shutdown     *shutdownAttempt
+	context  context.Context
+	closeMu  sync.Mutex
+	phase    lifetimePhase
+	shutdown *shutdownAttempt
 
 	goalDriver      shutdownComponent
 	mcpCoordinator  shutdownComponent
@@ -44,7 +43,6 @@ const (
 func newRuntimeLifetime(ctx context.Context, resources []terminalResource) *runtimeLifetime {
 	return &runtimeLifetime{
 		context:       ctx,
-		shutdownWait:  defaultShutdownWaitPolicy(),
 		hostResources: terminalResources(resources),
 	}
 }
@@ -74,34 +72,41 @@ type taskOwner interface {
 	Wait(ctx context.Context) error
 }
 
-const runEffectDrainTimeout = 5 * time.Second
+const (
+	runEffectDrainTimeout = 5 * time.Second
+	runtimeCloseWait      = 10 * time.Second
+)
 
 func (i *Instance) Close() error {
-	return closeRuntimeLifetime(i.lifetime)
+	return i.lifetime.close()
 }
 
-func closeRuntimeLifetime(lifetime *runtimeLifetime) (err error) {
+func (i *Instance) Shutdown(ctx context.Context) error {
+	return i.lifetime.awaitShutdown(ctx)
+}
+
+func (l *runtimeLifetime) close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), runtimeCloseWait)
+	defer cancel()
+	return l.awaitShutdown(ctx)
+}
+
+func (l *runtimeLifetime) awaitShutdown(ctx context.Context) (err error) {
 	defer func() {
-		if lifetime.frameworkCauses != nil {
-			if cause := lifetime.frameworkCauses.Err(); cause != nil && !errors.Is(err, cause) {
+		if l.frameworkCauses != nil {
+			if cause := l.frameworkCauses.Err(); cause != nil && !errors.Is(err, cause) {
 				err = errors.Join(err, cause)
 			}
 		}
 	}()
 	// Preserve instance trace values, but never let the caller that happened to
 	// start Close cancel the owner generation.
-	ownerCtx := context.WithoutCancel(lifetime.context)
-	timeout, err := shutdownWaitTimeout(lifetime.shutdownWait)
-	if err != nil {
-		return err
-	}
-	attempt, closed := beginShutdown(ownerCtx, lifetime)
+	ownerCtx := context.WithoutCancel(l.context)
+	attempt, closed := beginShutdown(ownerCtx, l)
 	if closed {
 		return attempt.err
 	}
-	waitCtx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	if err := completion.Wait(waitCtx, attempt.done); err != nil {
+	if err := completion.Wait(ctx, attempt.done); err != nil {
 		return err
 	}
 	return attempt.err

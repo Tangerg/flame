@@ -33,9 +33,27 @@ A browser Realm's executions and Uses are released only by the original page's `
 
 - **Recovery barrier.** `sqlite` raises the admission barrier at open while any attempt or Use is unsettled, and the Frame document example keeps it closed until every Realm proves its exits. Flame previously copied that policy, so one ordinary reload followed by any Runtime restart withheld every plugin and stalled Run recovery permanently (reproduced 2026-11-24). Flame now clears the barrier after Process recovery and its own binding settlement, because a Realm from an earlier authority epoch is fenced to cleanup and cannot admit work (`runtime/internal/bootstrap/framework.go`).
 - **Retained protection.** The abandoned attempts and Uses stay unsettled in the store, so `ExecutionDependencies` keeps their release content retained indefinitely.
-- **Shutdown wait.** Until the next restart the Bridge still holds the abandoned Realm's executions, so Runtime shutdown waits for exits that never arrive and fails with `context deadline exceeded` after its 10 s shutdown timeout.
+- **Shutdown wait.** The Bridge still holds the abandoned Realm's executions. The foreground Runtime waits for their exit proofs until another interrupt forces the process to exit.
 
 The smallest framework change is an explicit Realm-loss settlement: an authenticated, idempotent request through which the trusted host or a successor document holding the Realm's resume credential attests that the Realm's JavaScript heap no longer exists, after which the Bridge releases that Realm's executions and Uses with a distinct abandonment exit kind.
+
+## Frame process retirement after a close timeout (Frame v0.5.0)
+
+A foreground Runtime with live packaged backends began shutdown while its
+original runner was suspended. After the configured process-close timeout,
+the runner resumed and answered again. The Runtime and Frame instance
+retirements stayed in `WaitReleased` (reproduced 2026-11-30 with real runner and
+managed processes).
+
+The process driver can return an unconfirmed resource after its close
+deadline. `Driver.Reconcile` can settle a specific live attempt after local
+cleanup. The Host close path has no continuation that advances these original
+attempts when the runner becomes reachable again, and startup `Recover` is for
+earlier authority epochs.
+
+Have the driver retain ownership of the original close and continue acquiring
+its exact exit proof after an observer's deadline. Publish that proof through
+the original resource handle so dependent retirements can finish.
 
 ## Frame method projections and descriptor identity (Frame v0.5.0)
 

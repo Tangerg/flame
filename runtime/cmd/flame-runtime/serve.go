@@ -25,6 +25,8 @@ const (
 func run(ctx context.Context, errw io.Writer) (err error) {
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	restoreSignals := context.AfterFunc(ctx, stop)
+	defer restoreSignals()
 	shutdownTelemetry := configureTelemetry(resolvedVersion())
 	defer func() { err = errors.Join(err, shutdownTelemetry(context.WithoutCancel(ctx))) }()
 
@@ -34,7 +36,7 @@ func run(ctx context.Context, errw io.Writer) (err error) {
 	}
 	httpServer, token, err := configureHTTPServer(instance, cfg.Server, paths.dataDirectory)
 	if err != nil {
-		return errors.Join(err, instance.Close())
+		return errors.Join(err, instance.Shutdown(context.WithoutCancel(ctx)))
 	}
 	return serveRuntime(ctx, errw, instance, httpServer, token)
 }
@@ -117,26 +119,27 @@ func resolvedVersion() string {
 }
 
 func serveRuntime(ctx context.Context, errw io.Writer, instance *bootstrap.Instance, httpServer *runtimehttp.Server, token *localruntime.Token) error {
+	ownerCtx := context.WithoutCancel(ctx)
 	address, stopped, err := httpServer.Start(ctx)
 	if err != nil {
-		return errors.Join(err, instance.Close(), normalizeHTTPServerError(httpServer.Close()))
+		return errors.Join(err, instance.Shutdown(ownerCtx), normalizeHTTPServerError(httpServer.Close()))
 	}
 	reportListener(errw, address, token)
 	select {
 	case serveErr := <-stopped:
 		return errors.Join(
-			instance.Close(),
+			instance.Shutdown(ownerCtx),
 			normalizeHTTPServerError(serveErr),
 			normalizeHTTPServerError(httpServer.Close()),
 		)
 	case <-ctx.Done():
-		_, _ = fmt.Fprintln(errw, runtimeLogPrefix+" shutdown requested, draining...")
+		_, _ = fmt.Fprintln(errw, runtimeLogPrefix+" shutdown requested, draining. Interrupt again to exit immediately.")
 	}
 
 	// The Realm cleanup endpoint must remain reachable while Runtime joins
 	// original browser exits. Delivery seals new product work itself.
-	runtimeErr := instance.Close()
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), serverShutdownTimeout)
+	runtimeErr := instance.Shutdown(ownerCtx)
+	shutdownCtx, cancel := context.WithTimeout(ownerCtx, serverShutdownTimeout)
 	defer cancel()
 	shutdownErr := httpServer.Shutdown(shutdownCtx)
 	if shutdownErr != nil {

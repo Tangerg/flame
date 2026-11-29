@@ -282,7 +282,7 @@ type scriptedRuntimeOwner struct {
 	closes      int
 }
 
-func (s *scriptedRuntimeOwner) Close() error {
+func (s *scriptedRuntimeOwner) Shutdown(context.Context) error {
 	index := s.closes
 	s.closes++
 	if index >= len(s.closeErrors) {
