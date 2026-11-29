@@ -36,9 +36,12 @@ Agent Card change. A changed installation agent authority refuses that binding.
 Remote task status remains a remote fact; the connector does not advance a
 second local task state machine.
 
-A lost response or local cancellation leaves an unconfirmed command. Reusing
-that command identity never sends again. Local cancellation does not assert
-remote task cancellation. Only a confirmed remote reply supplies that outcome.
+The connector discovers the Agent Card before claiming a send. It records a
+discovery refusal as a completed command. Cancellation during discovery ends
+that attempt before it claims a send. Once the connector claims a remote
+operation, a lost response leaves it unconfirmed. Reusing that command identity
+never sends again. Only a confirmed remote reply establishes the result of
+remote task cancellation.
 
 Rebuild all consumers and install this package to replace the removed Runtime
 `a2a` configuration and `FLAME_A2A_AGENTS` entrypoint. There is no configuration

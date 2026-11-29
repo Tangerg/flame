@@ -65,13 +65,38 @@ func (c *connector) list(context.Context, struct{}) (wire.Agents, error) {
 }
 
 func (c *connector) send(ctx context.Context, method, id string, input framevalue.JSON) (_ wire.Result, err error) {
-	var request wire.SendRequest
-	var selected agent
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, c.db, method, id, input, func(context.Context) error {
-		var err error
-		request, selected, err = c.admitSend(input)
-		return err
-	})
+	previous, retained, reply, err := pluginstorage.ResumeCommand(ctx, c.db, method, id)
+	if err == nil {
+		if retained.String() != input.String() {
+			return wire.Result{}, framecall.ErrConflict
+		}
+		if previous != nil {
+			return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
+		}
+		return pluginmcp.DecodeReply[wire.Result](reply)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return wire.Result{}, err
+	}
+	request, selected, err := c.admitSend(input)
+	if err != nil {
+		return wire.Result{}, err
+	}
+	client, endpoint, err := selected.discover(ctx)
+	if err != nil {
+		if ctx.Err() != nil {
+			return wire.Result{}, errors.Join(err, ctx.Err(), context.Cause(ctx))
+		}
+		return pluginstorage.Command(ctx, c.db, method, id, input, nil, func(context.Context, wire.SendRequest) (pluginstorage.CommandPlan[wire.Result], error) {
+			return pluginstorage.CommandPlan[wire.Result]{}, &framecall.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"}
+		})
+	}
+	defer func() { err = errors.Join(err, client.Destroy()) }()
+	message := &a2a.SendMessageRequest{
+		Message: a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart(request.Message)),
+		Config:  &a2a.SendMessageConfig{ReturnImmediately: true},
+	}
+	prepared, reply, err := pluginstorage.AdmitCommand(ctx, c.db, method, id, input, nil)
 	if err != nil {
 		return wire.Result{}, err
 	}
@@ -81,16 +106,7 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 	if !prepared.NewlyAdmitted() {
 		return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
 	}
-	client, endpoint, err := selected.discover(ctx)
-	if err != nil {
-		if ctx.Err() != nil {
-			return wire.Result{}, errors.Join(err, ctx.Err(), context.Cause(ctx))
-		}
-		return complete(ctx, prepared, wire.Result{}, &framecall.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"})
-	}
-	defer func() { err = errors.Join(err, client.Destroy()) }()
-	message := a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart(request.Message))
-	remote, err := client.SendMessage(ctx, &a2a.SendMessageRequest{Message: message, Config: &a2a.SendMessageConfig{ReturnImmediately: true}})
+	remote, err := client.SendMessage(ctx, message)
 	if err != nil {
 		return wire.Result{}, &remoteError{operation: "send", cause: err}
 	}

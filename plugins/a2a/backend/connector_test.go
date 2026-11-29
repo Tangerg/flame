@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	stdjson "encoding/json"
 	json "encoding/json/v2"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
@@ -29,8 +31,12 @@ type remoteFixture struct {
 	lost       map[string]bool
 	task       a2a.Task
 	message    *a2a.Message
-	block      string
-	entered    chan struct{}
+	discovery  *discoveryBarrier
+}
+
+type discoveryBarrier struct {
+	started chan struct{}
+	release chan struct{}
 }
 
 func newRemoteFixture(t *testing.T) *remoteFixture {
@@ -40,8 +46,18 @@ func newRemoteFixture(t *testing.T) *remoteFixture {
 		f.mu.Lock()
 		if r.URL.Path == "/card" {
 			f.cards++
+			barrier := f.discovery
+			f.discovery = nil
 			card := a2a.AgentCard{Name: "remote", SupportedInterfaces: []*a2a.AgentInterface{{URL: f.advertised, ProtocolBinding: a2a.TransportProtocolJSONRPC, ProtocolVersion: a2a.Version}}}
 			f.mu.Unlock()
+			if barrier != nil {
+				close(barrier.started)
+				select {
+				case <-barrier.release:
+				case <-r.Context().Done():
+					return
+				}
+			}
 			if err := json.MarshalWrite(w, card); err != nil {
 				t.Error(err)
 			}
@@ -64,13 +80,8 @@ func newRemoteFixture(t *testing.T) *remoteFixture {
 		}
 		f.mu.Lock()
 		f.calls[request.Method]++
-		lost, task, message, block, entered := f.lost[request.Method], f.task, f.message, f.block == request.Method, f.entered
+		lost, task, message := f.lost[request.Method], f.task, f.message
 		f.mu.Unlock()
-		if block {
-			close(entered)
-			<-r.Context().Done()
-			return
-		}
 		if lost {
 			_, _ = w.Write([]byte(`{"jsonrpc":"2.0"`))
 			return
@@ -121,6 +132,13 @@ func newRemoteFixture(t *testing.T) *remoteFixture {
 
 func (f *remoteFixture) spec() agentSpec {
 	return agentSpec{Name: "research", CardURL: f.server.URL + "/card"}
+}
+
+func (f *remoteFixture) pauseNextDiscovery() *discoveryBarrier {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.discovery = &discoveryBarrier{started: make(chan struct{}), release: make(chan struct{})}
+	return f.discovery
 }
 
 func newTestConnector(t *testing.T, path string, spec agentSpec) *connector {
@@ -232,6 +250,90 @@ func TestLostMutationRepliesNeverResend(t *testing.T) {
 				t.Fatalf("mutation was replayed %d times", count)
 			}
 		})
+	}
+}
+
+func TestInterruptedDiscoveryLeavesNoRemoteSendToRecover(t *testing.T) {
+	remote := newRemoteFixture(t)
+	barrier := remote.pauseNextDiscovery()
+	path := filepath.Join(t.TempDir(), "a2a.db")
+	c := newTestConnector(t, path, remote.spec())
+	method := testContracts(t).Send.Name()
+	const id = "interrupted-before-send"
+	input := inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	returned := make(chan error, 1)
+	go func() {
+		_, err := c.send(ctx, method, id, input)
+		returned <- err
+	}()
+	select {
+	case <-barrier.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("connector did not start discovery")
+	}
+	cancel()
+	if err := <-returned; !errors.Is(err, context.Canceled) {
+		t.Fatalf("interrupted discovery returned %v", err)
+	}
+	remote.mu.Lock()
+	sends := remote.calls["SendMessage"]
+	remote.mu.Unlock()
+	if sends != 0 {
+		t.Fatalf("interrupted discovery sent %d requests", sends)
+	}
+	if err := c.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	c = newTestConnector(t, path, remote.spec())
+	result, err := c.send(t.Context(), method, id, input)
+	if err != nil || result.RequestID != id || result.TaskID != "remote-task" {
+		t.Fatalf("request never dispatched before restart: %+v %v", result, err)
+	}
+	remote.mu.Lock()
+	defer remote.mu.Unlock()
+	if remote.cards != 2 || remote.calls["SendMessage"] != 1 {
+		t.Fatalf("unexpected calls: cards=%d send=%d", remote.cards, remote.calls["SendMessage"])
+	}
+}
+
+func TestConcurrentDiscoverySharesOneSendReceipt(t *testing.T) {
+	remote := newRemoteFixture(t)
+	barrier := remote.pauseNextDiscovery()
+	c := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), remote.spec())
+	method := testContracts(t).Send.Name()
+	const id = "concurrent-send"
+	input := inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	type sendResult struct {
+		reply wire.Result
+		err   error
+	}
+	first := make(chan sendResult, 1)
+	go func() {
+		reply, err := c.send(ctx, method, id, input)
+		first <- sendResult{reply, err}
+	}()
+	select {
+	case <-barrier.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("connector did not start discovery")
+	}
+	winner, err := c.send(ctx, method, id, input)
+	if err != nil || winner.TaskID != "remote-task" {
+		t.Fatalf("send during discovery: %+v %v", winner, err)
+	}
+	close(barrier.release)
+	resolved := <-first
+	if resolved.err != nil || resolved.reply != winner {
+		t.Fatalf("concurrent replay: %+v %v", resolved.reply, resolved.err)
+	}
+	remote.mu.Lock()
+	defer remote.mu.Unlock()
+	if remote.cards != 2 || remote.calls["SendMessage"] != 1 {
+		t.Fatalf("unexpected calls: cards=%d send=%d", remote.cards, remote.calls["SendMessage"])
 	}
 }
 
