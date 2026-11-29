@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -42,7 +43,10 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath, cfg.approvalMode = source, approval.ModeBalanced
 	var finishedChecks atomic.Int32
-	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(methodRestartScript(t, &finishedChecks))})
+	parentCompletion := make(chan struct{})
+	completeParent := sync.OnceFunc(func() { close(parentCompletion) })
+	defer completeParent()
+	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(methodRestartScript(t, &finishedChecks, parentCompletion))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +184,15 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "original method review")
+	resumed := collectRunEvents(events)
+	checked := wait(func(current methodTestExecution) bool {
+		return len(current.Checks) == 2 && current.Checks[0].Status == "passed" && current.Checks[1].Status == "passed"
+	})
+	if checked.State != "reviewing" || checked.Digest != "" {
+		t.Fatalf("method published an approval before the review Run completed: %+v", checked)
+	}
+	completeParent()
+	waitForRunEvents(t, resumed, "original method review")
 	report := wait(func(current methodTestExecution) bool { return current.State == "awaiting_approval" })
 	if finishedChecks.Load() != 1 || len(report.Checks) != 2 || report.Checks[0] != paused.Checks[0] ||
 		report.Checks[1].RunID != paused.Checks[1].RunID || report.Digest == "" || report.Version.ID != version {
@@ -244,8 +256,8 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 
 }
 
-func methodRestartScript(t *testing.T, finishedChecks *atomic.Int32) chat.ModelFunc {
-	return func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+func methodRestartScript(t *testing.T, finishedChecks *atomic.Int32, parentCompletion <-chan struct{}) chat.ModelFunc {
+	return func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		var prompt string
 		for _, message := range request.Messages {
 			if message.Role == chat.RoleUser {
@@ -287,7 +299,12 @@ func methodRestartScript(t *testing.T, finishedChecks *atomic.Int32) chat.ModelF
 				t.Errorf("original review parent offered %v, want %v", tools, want)
 			}
 			if toolResultNamed(request, "delegate_task") != nil {
-				return completedTextResponse("Both original checks finished."), nil
+				select {
+				case <-parentCompletion:
+					return completedTextResponse("Both original checks finished."), nil
+				case <-ctx.Done():
+					return nil, context.Cause(ctx)
+				}
 			}
 			_, payload, _ := strings.Cut(prompt, "\n\n")
 			var assignments [2]json.RawMessage

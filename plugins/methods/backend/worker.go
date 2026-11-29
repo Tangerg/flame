@@ -4,11 +4,9 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"reflect"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/background"
@@ -126,7 +124,11 @@ func (c *connector) advance(ctx context.Context, host *runtimeclient.Client, wor
 		}
 		work.Change, work.State, work.Reason = run, wire.Changing, ""
 	case wire.Changing:
-		done, err := completedRun(ctx, host, work.Change)
+		current, err := readMethodRun(ctx, host, work.Change)
+		if err != nil {
+			return err
+		}
+		done, err := methodRunCompleted(current)
 		if err != nil || !done {
 			return err
 		}
@@ -218,17 +220,21 @@ func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record
 	return expected, nil
 }
 
-func completedRun(ctx context.Context, host *runtimeclient.Client, run *wire.Run) (bool, error) {
+func readMethodRun(ctx context.Context, host *runtimeclient.Client, run *wire.Run) (*protocol.RunRef, error) {
 	current, err := host.GetRun(ctx, protocol.GetRunRequest{RunID: run.ID}, protocol.CallOptions{})
 	if errors.Is(err, protocol.ErrRunNotFound) {
-		return false, refuse("the original method Run is unavailable")
+		return nil, refuse("the original method Run is unavailable")
 	}
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	if current.ID != run.ID || current.SessionID != run.SessionID {
-		return false, protocol.ErrInvalidResponse
+		return nil, protocol.ErrInvalidResponse
 	}
+	return current, nil
+}
+
+func methodRunCompleted(current *protocol.RunRef) (bool, error) {
 	if current.Status != protocol.RunStatusFinished {
 		return false, nil
 	}
@@ -236,166 +242,4 @@ func completedRun(ctx context.Context, host *runtimeclient.Client, run *wire.Run
 		return false, refuse("the original method Run did not complete")
 	}
 	return true, nil
-}
-
-type assignment struct {
-	Summary      string `json:"summary"`
-	Instructions string `json:"instructions"`
-}
-
-func methodAssignments(work record) [2]assignment {
-	// The exact change identity is passed to each native child. The report keeps
-	// the full handoff patch. Reviewers also read the retained worktree.
-	handoff := fmt.Sprintf("\n\nReview handoff %s on base %s. Keep the worktree read-only. Begin your final response with PASS or FAIL, followed by the evidence.", work.Handoff, work.Base)
-	return [2]assignment{
-		{Summary: "Method review A", Instructions: work.Version.ReviewA + handoff},
-		{Summary: "Method review B", Instructions: work.Version.ReviewB + handoff},
-	}
-}
-
-func advanceReview(ctx context.Context, host *runtimeclient.Client, work *record) error {
-	preview, err := currentWorktree(ctx, host, *work)
-	if err != nil {
-		return err
-	}
-	if preview.Digest != work.Handoff {
-		return refuse("the worktree or handoff target changed during review")
-	}
-	if work.Review == nil {
-		run, err := startMethodRun(ctx, host, *work, background.MethodReview)
-		if err != nil {
-			return err
-		}
-		work.Review, work.Reason = run, ""
-		return nil
-	}
-	checks, err := readChecks(ctx, host, *work)
-	if err != nil {
-		return err
-	}
-	work.Checks, work.Reason = checks, ""
-	done, err := completedRun(ctx, host, work.Review)
-	if err != nil || !done {
-		return err
-	}
-	if len(checks) != 2 || checks[0].Status != "passed" || checks[1].Status != "passed" {
-		return refuse("both original reviewers must return passing evidence")
-	}
-	digest, err := methodDigest(struct {
-		Execution, Version, Handoff string
-		Checks                      []wire.Review
-	}{work.ID, work.Version.ID, work.Handoff, checks})
-	if err != nil {
-		return err
-	}
-	work.Digest, work.State = digest, wire.Awaiting
-	return nil
-}
-
-func readChecks(ctx context.Context, host *runtimeclient.Client, work record) ([]wire.Review, error) {
-	options := protocol.CallOptions{RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
-		Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-	}}}
-	page, err := host.ListRuns(ctx, protocol.ListRunsRequest{
-		SessionID: work.Review.SessionID, IncludeDescendants: true, PageQuery: protocol.PageQuery{Limit: new(100)},
-	}, options)
-	if err != nil {
-		return nil, err
-	}
-	if len(page.Data) <= 1 {
-		return []wire.Review{}, nil
-	}
-	if len(page.Data) > 3 || page.NextCursor != "" {
-		return nil, refuse("the original review launched additional Runs")
-	}
-	parentItems, err := runItems(ctx, host, work.Review.ID, options)
-	if err != nil {
-		return nil, err
-	}
-	planned := methodAssignments(work)
-	results := make(map[string]wire.Review, 2)
-	for _, run := range page.Data {
-		if run.ID == work.Review.ID {
-			continue
-		}
-		if run.ParentRunID != work.Review.ID || run.SessionID != work.Review.SessionID {
-			return nil, refuse("a review Run is outside the original parent")
-		}
-		var slot string
-		for _, item := range parentItems {
-			if item.ID != run.SpawnedByItemID || item.Tool == nil || item.Tool.Name != "delegate_task" {
-				continue
-			}
-			summary, _ := item.Tool.Arguments["summary"].(string)
-			instructions, _ := item.Tool.Arguments["instructions"].(string)
-			for index, expected := range planned {
-				if summary == expected.Summary && instructions == expected.Instructions {
-					slot = []string{"A", "B"}[index]
-					break
-				}
-			}
-		}
-		if _, duplicate := results[slot]; duplicate || slot == "" {
-			return nil, refuse("a review Run did not use an original distinct assignment")
-		}
-		evidence := wire.Review{Slot: slot, RunID: run.ID, Status: string(run.Status)}
-		if run.Status == protocol.RunStatusFinished {
-			evidence.Status = "failed"
-			if run.Outcome != nil && run.Outcome.Type == protocol.OutcomeCompleted {
-				items, err := runItems(ctx, host, run.ID, options)
-				if err != nil {
-					return nil, err
-				}
-				for _, item := range items {
-					if item.Type != protocol.ItemTypeAgentMessage || item.Phase != protocol.MessagePhaseFinalAnswer ||
-						item.Status != protocol.ItemStatusCompleted || item.Redacted {
-						continue
-					}
-					var response strings.Builder
-					for _, block := range item.Content {
-						if block.Type == protocol.ContentBlockText {
-							response.WriteString(block.Text)
-						}
-					}
-					result := []rune(response.String())
-					evidence.Result = string(result[:min(len(result), 2048)])
-					marker, _, _ := strings.Cut(strings.TrimSpace(evidence.Result), "\n")
-					if marker == "PASS" || strings.HasPrefix(marker, "PASS ") || strings.HasPrefix(marker, "PASS:") {
-						evidence.Status = "passed"
-					}
-					break
-				}
-			}
-		}
-		results[slot] = evidence
-	}
-	checks := make([]wire.Review, 0, len(results))
-	for _, slot := range []string{"A", "B"} {
-		if result, known := results[slot]; known {
-			checks = append(checks, result)
-		}
-	}
-	return checks, nil
-}
-
-func runItems(ctx context.Context, host *runtimeclient.Client, run string, options protocol.CallOptions) ([]protocol.Item, error) {
-	var items []protocol.Item
-	var cursor string
-	for {
-		page, err := host.ListItems(ctx, protocol.ListItemsRequest{
-			Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: run},
-			Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Limit: new(100), Cursor: cursor},
-		}, options)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, page.Data...)
-		if page.NextCursor == "" {
-			return items, nil
-		}
-		if page.NextCursor == cursor {
-			return nil, protocol.ErrInvalidResponse
-		}
-		cursor = page.NextCursor
-	}
 }
