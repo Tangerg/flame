@@ -109,6 +109,7 @@ export async function createCompositionTransport(
   };
   let sealed = false;
   const client = {
+    async close() {},
     plugins: {
       openBrowserRealm: () => mutation(async () => session),
       acquireComponent: (request) =>

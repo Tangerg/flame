@@ -63,9 +63,11 @@ export const VISUAL_CAPABILITIES: ServerCapabilities = {
   },
 };
 
+export const VISUAL_RUNTIME_ENDPOINT = "https://visual.flame.test";
 export const VISUAL_RUNTIME_GENERATION = RuntimeConnectionGeneration.forProcess(
   "visual-runtime-connection",
   VISUAL_CAPABILITIES.limits.idempotency.namespace,
+  VISUAL_RUNTIME_ENDPOINT,
 );
 
 export const VISUAL_PLUGIN_DIGEST = "a".repeat(64);

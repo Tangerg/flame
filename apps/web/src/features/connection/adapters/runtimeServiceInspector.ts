@@ -60,13 +60,11 @@ function assertRuntimeProcessGeneration(
 }
 
 export function runtimeServiceInspector(
-  runtimeClient: () => FlameClient,
-  runtimeSidecar: () => SidecarClient,
+  capture: () => { endpoint: string; client: FlameClient; sidecar: SidecarClient },
 ): RuntimeConnectionInspector<ServerCapabilities> {
   return {
     async inspect(signal) {
-      const sidecar = runtimeSidecar();
-      const client = runtimeClient();
+      const { endpoint, client, sidecar } = capture();
       const cohort = new AbortController();
       const linkedSignal = AbortSignal.any([signal, cohort.signal]);
       let info: RuntimeInfo;
@@ -101,6 +99,7 @@ export function runtimeServiceInspector(
       }
       return {
         processGeneration,
+        endpoint,
         service: {
           server: { name: info.server.name, version: info.server.version },
           protocolVersion: info.protocolVersion,

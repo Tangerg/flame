@@ -3,17 +3,23 @@ export class RuntimeConnectionGeneration {
   private constructor(
     readonly processGeneration: string,
     readonly storeNamespace: string,
+    readonly endpoint: string,
   ) {}
 
   static forProcess(
     processGeneration: string,
     storeNamespace: string,
+    endpoint: string,
   ): RuntimeConnectionGeneration {
-    return new RuntimeConnectionGeneration(processGeneration, storeNamespace);
+    return new RuntimeConnectionGeneration(processGeneration, storeNamespace, endpoint);
   }
 
-  belongsTo(processGeneration: string, storeNamespace: string): boolean {
-    return this.processGeneration === processGeneration && this.storeNamespace === storeNamespace;
+  belongsTo(processGeneration: string, storeNamespace: string, endpoint: string): boolean {
+    return (
+      this.processGeneration === processGeneration &&
+      this.storeNamespace === storeNamespace &&
+      this.endpoint === endpoint
+    );
   }
 }
 

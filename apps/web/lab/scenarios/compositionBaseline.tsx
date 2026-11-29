@@ -58,7 +58,7 @@ export async function createCompositionFixture(
   const count = sample.frames;
   const transport = await createCompositionTransport(installation, entry);
   const runtime = transport.client;
-  const modules = new ComponentModules(wrap);
+  const modules = new ComponentModules(() => runtime, wrap);
   let lifetime!: ContributionScope;
   await loadPluginsForTest(
     definePlugin({
@@ -83,14 +83,9 @@ export async function createCompositionFixture(
   const generation = RuntimeConnectionGeneration.forProcess(
     "composition-lab",
     VISUAL_RUNTIME_GENERATION.storeNamespace,
-  );
-  const compositions = new ComponentCompositions(
-    runtime,
-    modules,
     location.origin,
-    generation,
-    lifetime,
   );
+  const compositions = new ComponentCompositions(runtime, modules, generation, lifetime);
   const reference = {
     installationId: "22222222-2222-4222-8222-222222222222",
     digest: "b".repeat(64),

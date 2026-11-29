@@ -15,6 +15,7 @@ import { bindRuntimeEndpointConfiguration } from "@/features/connection/adapters
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
+import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 import { createHttpTransport, createFlameClient, createSidecarClient } from "@flame/runtime-client";
 export function createRuntimeConnection(
@@ -114,9 +115,12 @@ export function createRuntimeConnection(
     return true;
   };
   const target = (): RuntimeEndpointTarget => configuration?.read() ?? bootstrap().runtime;
-  const client = () => {
+  const clientAt = ({
+    endpoint: baseUrl,
+    localToken,
+    expectedRuntimeStore,
+  }: RuntimeEndpointTarget) => {
     assertOpen();
-    const { endpoint: baseUrl, localToken, expectedRuntimeStore } = target();
     const signature = tupleKey(baseUrl, localToken ?? "", expectedRuntimeStore ?? "");
     if (shared?.signature === signature) return shared.client;
     if (shared) retire(shared.client);
@@ -131,17 +135,37 @@ export function createRuntimeConnection(
     shared = { signature, client };
     return client;
   };
-  const sidecarClient = () => {
+  const sidecarAt = (endpoint: string) => {
     assertOpen();
-    const { endpoint } = target();
     if (sidecar?.endpoint === endpoint) return sidecar.client;
     const client = createSidecarClient({ baseUrl: endpoint });
     sidecar = { endpoint, client };
     return client;
   };
   return {
-    client,
-    sidecar: sidecarClient,
+    client: () => clientAt(target()),
+    openBrowserRealmClient(generation: RuntimeConnectionGeneration): FlameClient {
+      const { endpoint, localToken } = target();
+      const capabilities = projection.capabilities.negotiated();
+      if (
+        projection.stream.connectionGeneration() !== generation ||
+        generation.endpoint !== endpoint ||
+        !capabilities
+      )
+        throw new GenerationRetiredError("browser_realm");
+      return createFlameClient(
+        createHttpTransport({
+          baseUrl: endpoint,
+          localToken,
+          expectedRuntimeStore: generation.storeNamespace,
+        }),
+        {
+          requestMeta: () => requestMeta(host.kind),
+          capabilities: () => capabilities,
+          mutationStorage: storage,
+        },
+      );
+    },
     access,
     stream: projection.stream,
     scope: projection.scope,
@@ -155,7 +179,14 @@ export function createRuntimeConnection(
         () => bootstrap().runtime,
       );
       configuration = binding;
-      const inspector = runtimeServiceInspector(client, sidecarClient);
+      const inspector = runtimeServiceInspector(() => {
+        const selected = target();
+        return {
+          endpoint: selected.endpoint,
+          client: clientAt(selected),
+          sidecar: sidecarAt(selected.endpoint),
+        };
+      });
       const owner = projection.start({
         async inspect(signal) {
           if (binding.usesHostCredential() && !(await readHost(signal))) {

@@ -6,19 +6,28 @@ import { type ComponentContext } from "@flame/component-sdk";
 import { type ContributionScope, type PluginContext } from "@/extensions/definePlugin";
 import { type RuntimeStream, followRuntimeGeneration } from "@/features/connection/public/services";
 import { registerPackageContributions } from "@/features/plugins/contributions";
-import { ComponentModules } from "@/features/plugins/adapters/componentModules";
+import {
+  ComponentModules,
+  type OpenBrowserRealmClient,
+} from "@/features/plugins/adapters/componentModules";
 import { createInstalledPackageState } from "@/features/plugins/adapters/packages";
 import { type ReactNode } from "react";
+
+interface InstalledPluginConnection {
+  client(): FlameClient;
+  endpoint(): string;
+  openBrowserRealmClient: OpenBrowserRealmClient;
+}
+
 export function createInstalledPlugins(
-  runtimeClient: () => FlameClient,
-  runtimeEndpoint: () => string,
+  connection: InstalledPluginConnection,
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
   saveFile: ComponentContext["saveFile"],
   wrap: (children: ReactNode) => ReactNode = (children) => children,
 ) {
-  const access = createInstalledPackageState(runtimeEndpoint);
-  const modules = new ComponentModules(wrap);
+  const access = createInstalledPackageState(connection.endpoint);
+  const modules = new ComponentModules(connection.openBrowserRealmClient, wrap);
   let current: ContributionScope | undefined;
   let retiring = Promise.resolve();
   let latest: object = {};
@@ -38,11 +47,7 @@ export function createInstalledPlugins(
       if (stop) throw new Error("Installed plugins are already started");
       const replace = () => {
         const generation = runtime.connectionGeneration();
-        modules.observeHost(
-          generation
-            ? { endpoint: runtimeEndpoint(), storeNamespace: generation.storeNamespace }
-            : null,
-        );
+        modules.observeHost(generation);
         const intent = {};
         latest = intent;
         const predecessor = current;
@@ -57,10 +62,9 @@ export function createInstalledPlugins(
             registerPackageContributions(
               access,
               owned,
-              runtimeClient(),
+              connection.client(),
               modules,
               generation,
-              runtimeEndpoint(),
               workspace,
               themeAccess,
               saveFile,

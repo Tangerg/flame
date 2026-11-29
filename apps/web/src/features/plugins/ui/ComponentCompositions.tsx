@@ -89,7 +89,6 @@ export class ComponentCompositions {
   constructor(
     private readonly client: FlameClient,
     private readonly modules: ComponentModules,
-    private readonly endpoint: string,
     readonly generation: RuntimeConnectionGeneration,
     private readonly moduleScope: ContributionScope,
   ) {}
@@ -159,7 +158,6 @@ export class ComponentCompositions {
           this.modules.component(
             this.moduleScope,
             this.client,
-            this.endpoint,
             this.generation,
             installation,
             entry,

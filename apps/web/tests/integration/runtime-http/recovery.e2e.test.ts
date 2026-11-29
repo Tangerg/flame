@@ -297,10 +297,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const access = web.agent.access;
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
     web.connection.start(
-      runtimeServiceInspector(
-        () => client,
-        () => sidecar,
-      ),
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
     );
     const presentations: string[] = [];
     const notifications = new NotificationFeed(({ level }) => presentations.push(level));

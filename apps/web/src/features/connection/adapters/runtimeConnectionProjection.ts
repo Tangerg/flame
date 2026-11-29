@@ -187,11 +187,12 @@ export function createRuntimeConnectionProjection() {
       const storeNamespace = inspection.capabilities.limits.idempotency.namespace;
       const replacedStore =
         current.storeNamespace !== null && current.storeNamespace !== storeNamespace;
+      const { processGeneration, endpoint } = inspection;
       const connectionGeneration =
-        current.connectionGeneration?.belongsTo(inspection.processGeneration, storeNamespace) ===
+        current.connectionGeneration?.belongsTo(processGeneration, storeNamespace, endpoint) ===
         true
           ? current.connectionGeneration
-          : RuntimeConnectionGeneration.forProcess(inspection.processGeneration, storeNamespace);
+          : RuntimeConnectionGeneration.forProcess(processGeneration, storeNamespace, endpoint);
       useRuntimeConnectionStore.setState({
         connectionGeneration,
         capabilities: inspection.capabilities,

@@ -45,18 +45,11 @@ function createPackageReconciler(
   modules: ComponentModules,
   generation: RuntimeConnectionGeneration,
   moduleScope: ContributionScope,
-  endpoint: string,
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
   saveFile: ComponentContext["saveFile"],
 ): (installations: PluginInstallation[]) => Promise<void> {
-  const compositions = new ComponentCompositions(
-    client,
-    modules,
-    endpoint,
-    generation,
-    moduleScope,
-  );
+  const compositions = new ComponentCompositions(client, modules, generation, moduleScope);
   const resources = new Map<string, { signature: string; lifetime: ContributionScope }>();
   const reconcileLocales = createLocaleReconciler(scope, (error) =>
     reportPluginError(INSTALLED_PLUGIN_LOADER, "setup", error),
@@ -87,7 +80,6 @@ function createPackageReconciler(
             const loaded = await modules.component(
               moduleScope,
               client,
-              endpoint,
               generation,
               installation,
               entry,
@@ -158,7 +150,6 @@ export function registerPackageContributions(
   client: FlameClient,
   modules: ComponentModules,
   generation: RuntimeConnectionGeneration,
-  endpoint: string,
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
   saveFile: ComponentContext["saveFile"],
@@ -218,7 +209,6 @@ export function registerPackageContributions(
       modules,
       generation,
       scope,
-      endpoint,
       workspace,
       themeAccess,
       saveFile,

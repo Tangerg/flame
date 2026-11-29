@@ -13,6 +13,7 @@ type RuntimeProcessGeneration = string;
 
 export interface RuntimeConnectionInspection<Capabilities> {
   processGeneration: RuntimeProcessGeneration;
+  endpoint: string;
   service: RuntimeServiceObservation;
   capabilities: Capabilities;
 }

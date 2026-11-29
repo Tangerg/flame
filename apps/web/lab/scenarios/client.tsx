@@ -28,7 +28,7 @@ import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlu
 import { InstalledPluginsProvider } from "@/features/plugins/context";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { ThemeProvider } from "@/features/theme/public/theme";
-import { VISUAL_RUNTIME_GENERATION } from "./agentFixtureFacts";
+import { VISUAL_RUNTIME_ENDPOINT, VISUAL_RUNTIME_GENERATION } from "./agentFixtureFacts";
 import { type RuntimeServerScope } from "@/features/connection/public/services";
 
 /** One browser fixture owns these feature instances; production has no default instance. */
@@ -52,8 +52,8 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     },
   };
   let configuration: RuntimeEndpointConfiguration = {
-    read: () => ({ endpoint: "https://visual.flame.test" }),
-    defaultTarget: () => ({ endpoint: "https://visual.flame.test" }),
+    read: () => ({ endpoint: VISUAL_RUNTIME_ENDPOINT }),
+    defaultTarget: () => ({ endpoint: VISUAL_RUNTIME_ENDPOINT }),
     replace() {
       throw new Error("Visual Runtime endpoint is not bound");
     },
@@ -126,8 +126,13 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     messages,
   );
   const installedPlugins = createInstalledPlugins(
-    runtimeClient,
-    runtime.endpoint.currentRuntimeEndpoint,
+    {
+      client: runtimeClient,
+      endpoint: runtime.endpoint.currentRuntimeEndpoint,
+      openBrowserRealmClient() {
+        throw new Error("This visual Runtime does not support browser Realms");
+      },
+    },
     workspace.access,
     theme.access,
     (request) => host.saveFile(request),

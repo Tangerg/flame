@@ -115,8 +115,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     messages,
   );
   const installedPlugins = createInstalledPlugins(
-    connection.client,
-    connection.endpoint,
+    connection,
     workspace.access,
     theme.access,
     (request) => host.saveFile(request),
