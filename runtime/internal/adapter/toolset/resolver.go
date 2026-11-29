@@ -37,11 +37,10 @@ type Resolver struct {
 	lateMu     sync.RWMutex
 	createGoal toolcontract.Tool
 
-	mcp atomic.Pointer[mcpCatalog]
+	mcp atomic.Pointer[[]toolcontract.Tool]
 
-	externalDirectoryReady func() bool
-	listMCPExposure        func(context.Context) ([]domaintool.Ref, error)
-	restoreMCP             func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+	listMCPExposure     func(context.Context) ([]domaintool.Ref, error)
+	restoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
 }
 
 type audience uint8
@@ -93,26 +92,25 @@ type staticSpec struct {
 }
 
 type resolverDeps struct {
-	GoalAvailable          func(context.Context) (bool, error)
-	PlanAvailable          func(context.Context) (bool, error)
-	SkillSources           promptsource.SkillSources
-	SkillsUserDir          string
-	SkillUsage             builtin.SkillUsageRecorder
-	Shell                  []toolcontract.Tool
-	AskUser                toolcontract.Tool
-	EnterPlan              toolcontract.Tool
-	ExitPlan               toolcontract.Tool
-	Plan                   toolcontract.Tool
-	ToolResult             toolcontract.Tool
-	Script                 toolcontract.Tool
-	GoalGet                toolcontract.Tool
-	GoalReport             toolcontract.Tool
-	ProposeSkill           toolcontract.Tool
-	CodeIntel              CodeIntelligence
-	ReadTracker            *readTracker
-	ExternalDirectoryReady func() bool
-	ListMCPExposure        func(context.Context) ([]domaintool.Ref, error)
-	RestoreMCP             func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+	GoalAvailable       func(context.Context) (bool, error)
+	PlanAvailable       func(context.Context) (bool, error)
+	SkillSources        promptsource.SkillSources
+	SkillsUserDir       string
+	SkillUsage          builtin.SkillUsageRecorder
+	Shell               []toolcontract.Tool
+	AskUser             toolcontract.Tool
+	EnterPlan           toolcontract.Tool
+	ExitPlan            toolcontract.Tool
+	Plan                toolcontract.Tool
+	ToolResult          toolcontract.Tool
+	Script              toolcontract.Tool
+	GoalGet             toolcontract.Tool
+	GoalReport          toolcontract.Tool
+	ProposeSkill        toolcontract.Tool
+	CodeIntel           CodeIntelligence
+	ReadTracker         *readTracker
+	ListMCPExposure     func(context.Context) ([]domaintool.Ref, error)
+	RestoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
 }
 
 func newResolver(d resolverDeps) (*Resolver, error) {
@@ -122,7 +120,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 	}{
 		{"read tracker", d.ReadTracker}, {"code intelligence", d.CodeIntel}, {"Skill usage recorder", d.SkillUsage},
 		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable},
-		{"external MCP directory readiness", d.ExternalDirectoryReady}, {"MCP exposure policy", d.ListMCPExposure}, {"MCP restoration", d.RestoreMCP},
+		{"MCP exposure policy", d.ListMCPExposure}, {"installed MCP restoration", d.RestoreInstalledMCP},
 		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"set_plan", d.Plan},
 		{"read_tool_result", d.ToolResult}, {"run_script", d.Script}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
 	} {
@@ -155,12 +153,11 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 			{tool: d.GoalGet, audience: audienceRoot, placement: rootTail},
 			{tool: d.GoalReport, audience: audienceRoot, placement: rootTail, availability: goalRunsOnly},
 		},
-		codeIntel:              d.CodeIntel,
-		readTracker:            d.ReadTracker,
-		pathLocker:             keylock.NewSet(),
-		externalDirectoryReady: d.ExternalDirectoryReady,
-		listMCPExposure:        d.ListMCPExposure,
-		restoreMCP:             d.RestoreMCP,
+		codeIntel:           d.CodeIntel,
+		readTracker:         d.ReadTracker,
+		pathLocker:          keylock.NewSet(),
+		listMCPExposure:     d.ListMCPExposure,
+		restoreInstalledMCP: d.RestoreInstalledMCP,
 	}
 	return resolver, nil
 }
@@ -288,11 +285,11 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 				tools.direct(spec.tool)
 			}
 		}
-		return tools, tools.bindDiscovery(retained)
+		return tools, tools.bindDiscovery()
 	}
 	tools.direct(localTools.edit)
 	tools.direct(localTools.applyPatch)
-	mcpTools, pending, closeMCP, err := r.resolveMCPTools(ctx, retained)
+	mcpTools, closeMCP, err := r.resolveMCPTools(ctx, retained)
 	if err != nil {
 		return manifestBuilder{}, err
 	}
@@ -301,7 +298,6 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 		tools.close = release
 	}
 	tools.deferred = append(tools.deferred, mcpTools...)
-	tools.pendingMCP = pending
 	tools.direct(r.shell...)
 	if err := r.resolveSkillTools(ctx, cwd, retained, &tools); err != nil {
 		return manifestBuilder{}, err
@@ -314,14 +310,14 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 		}
 		r.appendStatic(ctx, &tools, rootTail, group)
 	}
-	if err := tools.bindDiscovery(retained); err != nil {
+	if err := tools.bindDiscovery(); err != nil {
 		return manifestBuilder{}, err
 	}
 	return tools, nil
 }
 
-func (m *manifestBuilder) bindDiscovery(retained *Retained) error {
-	if err := m.bindModelNames(retained); err != nil {
+func (m *manifestBuilder) bindDiscovery() error {
+	if err := m.bindModelNames(); err != nil {
 		return err
 	}
 	if len(m.deferred) == 0 {

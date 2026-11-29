@@ -53,7 +53,7 @@ type RecoveredTool struct {
 	Invocation OpenToolInvocation
 }
 
-var ErrOriginalSourcePending = errors.New("runs: original source is still connecting")
+var ErrOriginalSourcePending = errors.New("runs: original tool source is temporarily unavailable")
 
 type UncertainRevival struct {
 	deferred map[identity.RunID]ownership.RunAdmission

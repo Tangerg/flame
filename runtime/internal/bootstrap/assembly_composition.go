@@ -242,6 +242,7 @@ func buildExecutionComposition(
 		ModelContextState:      workingContexts,
 		CompactionHook:         workingContexts,
 		ToolResolver:           toolRuntime.tools.Resolver,
+		RestoreUserTools:       toolRuntime.restoreUserTools,
 		ToolResultOffloadBytes: cfg.toolResultOffloadThreshold,
 	}
 	interactionExecutor, err := executionadapter.NewInteractionExecutor(interactionConfig)

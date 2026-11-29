@@ -6,7 +6,6 @@ import (
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
@@ -21,7 +20,6 @@ type Manifest struct {
 	Resources      []plugin.Dependency
 	Visible        []toolcontract.Tool
 	Deferred       []toolcontract.Tool
-	PendingMCP     []mcpserver.ID
 	skillDiscovery string
 	workflows      workflowOffers
 	discovery      *Discovery
@@ -34,7 +32,6 @@ func (m Manifest) Clone() Manifest {
 	m.Resources = slices.Clone(m.Resources)
 	m.Visible = slices.Clone(m.Visible)
 	m.Deferred = slices.Clone(m.Deferred)
-	m.PendingMCP = slices.Clone(m.PendingMCP)
 	return m
 }
 
@@ -55,7 +52,6 @@ func (m Manifest) Close() error {
 type manifestBuilder struct {
 	skillDiscovery promptsource.SkillCapture
 	workflows      workflowOffers
-	pendingMCP     []mcpserver.ID
 	installations  []plugin.Dependency
 	visible        []toolcontract.Tool
 	deferred       []toolcontract.Tool
@@ -123,7 +119,6 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 		Resources:      plugin.CompactDependencies(m.installations),
 		Visible:        visible,
 		Deferred:       deferred,
-		PendingMCP:     slices.Clone(m.pendingMCP),
 		skillDiscovery: m.skillDiscovery.Command,
 		workflows:      m.workflows,
 		discovery:      m.discovery,
@@ -158,14 +153,11 @@ func (t namedRemoteTool) Definition() toolcontract.Definition {
 
 func (t namedRemoteTool) Unwrap() toolcontract.Tool { return t.Tool }
 
-func (m *manifestBuilder) bindModelNames(retained *Retained) error {
+func (m *manifestBuilder) bindModelNames() error {
 	if m.err != nil {
 		return m.err
 	}
 	var refs []tool.Ref
-	if retained != nil {
-		refs = slices.Clone(retained.MCP)
-	}
 	for _, set := range [][]toolcontract.Tool{m.visible, m.deferred} {
 		for _, executable := range set {
 			ref, err := Identify(executable)

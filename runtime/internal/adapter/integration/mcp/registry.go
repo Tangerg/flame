@@ -76,16 +76,12 @@ func (c *connections) publishToolsLocked(changed ...mcpserver.ID) {
 		return
 	}
 	var catalog []Executable
-	var pending []mcpserver.ID
 	for _, configuredServer := range c.servers {
-		if configuredServer.connectionState() == mcpserver.ConnectionConnecting {
-			pending = append(pending, configuredServer.id)
-		}
 		if configuredServer.session != nil {
 			catalog = append(catalog, configuredServer.tools...)
 		}
 	}
-	c.onTools(catalog, pending, changed)
+	c.onTools(catalog, changed)
 }
 
 func (c *connections) shutdown(ctx context.Context) error {

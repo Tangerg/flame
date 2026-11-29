@@ -94,6 +94,10 @@ func (i *InteractionExecutor) assembleInteraction(
 	start runs.RootExecutionStart,
 	checkpoint *interactionCheckpointState,
 ) (_ *interactionSession, err error) {
+	restoration, err := i.restoreInteractionSources(ctx, checkpoint)
+	if err != nil {
+		return nil, err
+	}
 	var resolved modeladapter.ResolvedChat
 	if checkpoint != nil {
 		resolved, err = i.config.ChatResolver.RestoreChat(ctx, start.ModelSelection, checkpoint.modelProvider)
@@ -156,7 +160,7 @@ func (i *InteractionExecutor) assembleInteraction(
 		return nil, fmt.Errorf("execution: build Interaction Runtime: %w", err)
 	}
 	deployments, err := i.buildInteractionDeployments(
-		runExecutionContext(ctx, rootExecutionScope(start), start), session, start, observed, counter, checkpoint,
+		runExecutionContext(ctx, rootExecutionScope(start), start), session, start, observed, counter, restoration,
 	)
 	if err != nil {
 		return nil, err

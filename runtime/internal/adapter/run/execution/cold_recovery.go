@@ -124,6 +124,9 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	defer finish()
 	checkpoint := plan.checkpoint
 	session, err := i.assembleInteraction(ctx, plan.ref, checkpoint.restoredStart(plan.continuation), &checkpoint)
+	if errors.Is(err, runs.ErrOriginalSourcePending) {
+		return runs.RecoveryDeferred{}, nil
+	}
 	if errors.Is(err, runs.ErrExecutorStateLost) {
 		return runs.RecoveryUnavailable{}, nil
 	}
@@ -135,9 +138,6 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 			resultErr = errors.Join(resultErr, i.discardInteraction(session))
 		}
 	}()
-	if pendingCheckpointSources(session, checkpoint) {
-		return runs.RecoveryDeferred{}, nil
-	}
 	if err := validateRecovery(ctx, session.deployment, checkpoint.tree); err != nil {
 		if errors.Is(err, runs.ErrExecutorStateLost) {
 			return runs.RecoveryUnavailable{}, nil

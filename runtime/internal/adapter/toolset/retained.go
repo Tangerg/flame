@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	framevalue "github.com/Tangerg/frame/value"
@@ -17,9 +18,10 @@ type workflowOffers struct {
 }
 
 type Capture struct {
-	SkillDiscovery string           `json:"skillDiscovery,omitzero"`
-	MCP            []domaintool.Ref `json:"mcp,omitempty"`
-	Workflows      workflowOffers   `json:"workflows,omitzero"`
+	SkillDiscovery string                `json:"skillDiscovery,omitzero"`
+	InstalledMCP   []domaintool.Ref      `json:"installedMcp,omitempty"`
+	UserMCP        []mcp.UserToolBinding `json:"userMcp,omitempty"`
+	Workflows      workflowOffers        `json:"workflows,omitzero"`
 }
 
 func (m Manifest) Capture() (Capture, error) {
@@ -30,12 +32,25 @@ func (m Manifest) Capture() (Capture, error) {
 			if err != nil {
 				return Capture{}, err
 			}
-			if ref.Kind() == domaintool.MCPKind {
-				capture.MCP = append(capture.MCP, ref)
+			source, _, remote := ref.MCP()
+			if !remote {
+				continue
 			}
+			if _, installed := source.Origin().Installation(); installed {
+				capture.InstalledMCP = append(capture.InstalledMCP, ref)
+				continue
+			}
+			authority, err := SourceFingerprint(executable, ref)
+			if err != nil {
+				return Capture{}, err
+			}
+			capture.UserMCP = append(capture.UserMCP, mcp.UserToolBinding{Reference: ref, Authority: authority})
 		}
 	}
-	slices.SortFunc(capture.MCP, func(a, b domaintool.Ref) int { return cmp.Compare(a.String(), b.String()) })
+	slices.SortFunc(capture.InstalledMCP, func(a, b domaintool.Ref) int { return cmp.Compare(a.String(), b.String()) })
+	slices.SortFunc(capture.UserMCP, func(a, b mcp.UserToolBinding) int {
+		return cmp.Compare(a.Reference.String(), b.Reference.String())
+	})
 	return capture, nil
 }
 
@@ -45,9 +60,20 @@ func (c Capture) Validate() error {
 			return fmt.Errorf("toolset: captured Skill discovery: %w", err)
 		}
 	}
-	for index, ref := range c.MCP {
-		if ref.Kind() != domaintool.MCPKind || slices.Contains(c.MCP[:index], ref) {
-			return fmt.Errorf("%w: capture requires distinct MCP tool references", plugin.ErrInvalid)
+	for index, ref := range c.InstalledMCP {
+		source, _, remote := ref.MCP()
+		if _, installed := source.Origin().Installation(); !remote || !installed || slices.Contains(c.InstalledMCP[:index], ref) {
+			return fmt.Errorf("%w: capture requires distinct installed MCP tool references", plugin.ErrInvalid)
+		}
+	}
+	for index, binding := range c.UserMCP {
+		if err := binding.Validate(); err != nil {
+			return fmt.Errorf("toolset: captured user MCP Tool: %w", err)
+		}
+		if slices.ContainsFunc(c.UserMCP[:index], func(existing mcp.UserToolBinding) bool {
+			return binding.Reference == existing.Reference
+		}) {
+			return fmt.Errorf("%w: capture requires distinct user MCP tool references", plugin.ErrInvalid)
 		}
 	}
 	return nil
@@ -57,6 +83,7 @@ type Retained struct {
 	Capture
 	Bindings  []plugin.Activation
 	Resources []plugin.Dependency
+	UserTools map[domaintool.Ref]toolcontract.Tool
 }
 
 func (r *Retained) validate() error {

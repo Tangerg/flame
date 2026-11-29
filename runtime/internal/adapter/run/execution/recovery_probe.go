@@ -77,6 +77,9 @@ func (i *InteractionExecutor) probeAssembledTree(ctx context.Context, continuati
 	start := state.restoredStart(continuation)
 	ref := runs.ExecutorRef{SessionID: start.SessionID, ExecutorID: continuation.ExecutorID}
 	assembled, err := i.assembleInteraction(ctx, ref, start, &state)
+	if errors.Is(err, runs.ErrOriginalSourcePending) {
+		return runs.DeferredWaiting(), nil
+	}
 	if errors.Is(err, runs.ErrExecutorStateLost) {
 		return unresumable(ctx, continuation, run.LossConfigurationChanged, "captured Tool source changed", err)
 	}
@@ -89,9 +92,6 @@ func (i *InteractionExecutor) probeAssembledTree(ctx context.Context, continuati
 			err = errors.Join(err, cleanupErr)
 		}
 	}()
-	if pendingCheckpointSources(assembled, state) {
-		return runs.DeferredWaiting(), nil
-	}
 	if err := assembled.validateContinuationTree(ctx, continuation, state, false); err != nil {
 		if errors.Is(err, runs.ErrExecutorStateLost) {
 			return unresumable(ctx, continuation, run.LossConfigurationChanged, "waiting tree validation failed", err)

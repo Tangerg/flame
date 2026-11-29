@@ -98,10 +98,10 @@ func (i *InteractionExecutor) buildInteractionDeployments(
 	start runs.RootExecutionStart,
 	model *observedInteractionModel,
 	counter modelContextInputTokenCounter,
-	checkpoint *interactionCheckpointState,
+	restoration *interactionRestoration,
 ) (*interactionDeploymentSet, error) {
 	builder, err := i.newInteractionDeploymentBuilder(
-		ctx, session, start, model, counter, checkpoint,
+		ctx, session, start, model, counter, restoration,
 	)
 	if err != nil {
 		return nil, err
@@ -130,7 +130,7 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 	start runs.RootExecutionStart,
 	model *observedInteractionModel,
 	counter modelContextInputTokenCounter,
-	checkpoint *interactionCheckpointState,
+	restoration *interactionRestoration,
 ) (_ *interactionDeploymentBuilder, err error) {
 	instructions, err := interactionInstructionContext(start.WorkingContext)
 	if err != nil {
@@ -169,7 +169,7 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 		groups = append(groups, domaintool.GroupDelegated)
 	}
 	for _, group := range groups {
-		manifest, err := i.resolveInteractionManifest(ctx, group, checkpoint, start.ToolProfile)
+		manifest, err := i.resolveInteractionManifest(ctx, group, restoration, start.ToolProfile)
 		if err != nil {
 			return nil, err
 		}
@@ -314,19 +314,22 @@ func interactionTreeLimits(start runs.RootExecutionStart) scoperun.TreeLimits {
 func (i *InteractionExecutor) resolveInteractionManifest(
 	ctx context.Context,
 	group domaintool.Group,
-	checkpoint *interactionCheckpointState,
+	restoration *interactionRestoration,
 	profile domaintool.Profile,
 ) (toolset.Manifest, error) {
 	var retained *toolset.Retained
-	if checkpoint != nil {
+	if restoration != nil {
+		checkpoint := restoration.checkpoint
 		captured, found := checkpoint.toolGroups[group]
 		if !found {
 			return toolset.Manifest{}, errors.New("execution: captured Tool group is missing")
 		}
-		retained = &toolset.Retained{Capture: captured, Bindings: checkpoint.bindings, Resources: checkpoint.resources}
+		retained = &toolset.Retained{
+			Capture: captured, Bindings: checkpoint.bindings, Resources: checkpoint.resources, UserTools: restoration.userTools,
+		}
 	}
 	manifest, err := i.config.ToolResolver.Manifest(ctx, group, retained, profile)
-	if checkpoint != nil && errors.Is(err, plugin.ErrStale) {
+	if restoration != nil && errors.Is(err, plugin.ErrStale) {
 		err = fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
 	}
 	if err != nil {

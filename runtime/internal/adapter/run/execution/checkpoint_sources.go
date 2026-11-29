@@ -1,12 +1,16 @@
 package execution
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func (i *interactionSession) captureToolGroups() (map[domaintool.Group]toolset.Capture, error) {
@@ -40,20 +44,36 @@ func validateCapturedToolGroups(groups map[domaintool.Group]toolset.Capture) err
 	return nil
 }
 
-func pendingCheckpointSources(session *interactionSession, checkpoint interactionCheckpointState) bool {
-	session.state.mu.Lock()
-	deployments := session.state.deployments
-	session.state.mu.Unlock()
-	if deployments == nil {
-		return false
+type interactionRestoration struct {
+	checkpoint *interactionCheckpointState
+	userTools  map[domaintool.Ref]toolcontract.Tool
+}
+
+func (i *InteractionExecutor) restoreInteractionSources(ctx context.Context, checkpoint *interactionCheckpointState) (*interactionRestoration, error) {
+	if checkpoint == nil {
+		return nil, nil
 	}
-	for group, tools := range deployments.toolGroups {
-		for _, ref := range checkpoint.toolGroups[group].MCP {
-			source, _, _ := ref.MCP()
-			if slices.Contains(tools.manifest.PendingMCP, source) {
-				return true
+	restoration := &interactionRestoration{checkpoint: checkpoint}
+	var bindings []mcp.UserToolBinding
+	for _, capture := range checkpoint.toolGroups {
+		for _, binding := range capture.UserMCP {
+			if !slices.Contains(bindings, binding) {
+				bindings = append(bindings, binding)
 			}
 		}
 	}
-	return false
+	if len(bindings) == 0 {
+		return restoration, nil
+	}
+	userTools, err := i.config.RestoreUserTools(ctx, bindings)
+	switch {
+	case errors.Is(err, mcp.ErrOriginalCatalogPending):
+		return nil, fmt.Errorf("%w: %w", runs.ErrOriginalSourcePending, err)
+	case errors.Is(err, mcp.ErrOriginalCatalogChanged):
+		return nil, fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
+	case err != nil:
+		return nil, err
+	}
+	restoration.userTools = userTools
+	return restoration, nil
 }

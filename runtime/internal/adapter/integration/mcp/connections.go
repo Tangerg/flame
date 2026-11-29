@@ -107,7 +107,7 @@ type connections struct {
 	client    *sdk.Client
 	// onTools runs while mu is held, so it must be an in-memory publication that never
 	// blocks or calls back into connections.
-	onTools       func([]Executable, []mcpserver.ID, []mcpserver.ID)
+	onTools       func([]Executable, []mcpserver.ID)
 	closed        bool
 	shutdownState *shutdownAttempt
 	sessions      map[*sdk.ClientSession]*ownedSession
@@ -123,7 +123,7 @@ func (c *connections) cancellationErr(ctx context.Context) error {
 	return errors.Join(frame.ContextError(ctx), frame.ContextError(c.lifetime))
 }
 
-func (c *connections) setToolSink(sink func([]Executable, []mcpserver.ID, []mcpserver.ID)) {
+func (c *connections) setToolSink(sink func([]Executable, []mcpserver.ID)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.onTools = sink

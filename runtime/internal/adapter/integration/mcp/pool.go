@@ -166,12 +166,12 @@ func (p *Pool) Detach(name mcpserver.ID) error {
 	return p.inner.detach(name)
 }
 
-func (p *Pool) SetToolSink(sink func([]toolcontract.Tool, []mcpserver.ID), prepare ToolPreparation) error {
+func (p *Pool) SetToolSink(sink func([]toolcontract.Tool), prepare ToolPreparation) error {
 	if sink == nil || prepare == nil {
 		return errors.New("mcp: tool sink and preparation are required")
 	}
-	p.inner.setToolSink(func(catalog []Executable, pending, changed []mcpserver.ID) {
-		sink(p.authorizedTools(catalog, prepare), pending)
+	p.inner.setToolSink(func(catalog []Executable, changed []mcpserver.ID) {
+		sink(p.authorizedTools(catalog, prepare))
 		if len(changed) > 0 {
 			p.publish.Notify(invalidation.ForMCP(changed...))
 		}
@@ -180,8 +180,6 @@ func (p *Pool) SetToolSink(sink func([]toolcontract.Tool, []mcpserver.ID), prepa
 }
 
 func (p *Pool) ConfirmExternalDirectory() { p.externalDirectoryReady.Store(true) }
-
-func (p *Pool) ExternalDirectoryReady() bool { return p.externalDirectoryReady.Load() }
 
 func (p *Pool) BeginShutdown() {
 	p.inner.beginShutdown()

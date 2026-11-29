@@ -43,6 +43,7 @@ type toolEnvironment struct {
 	closers               []*teardownStep
 	admission             framehost.Admission
 	validatePluginSources func(context.Context, []plugin.Activation, []plugin.Dependency) error
+	restoreUserTools      func(context.Context, []mcp.UserToolBinding) (map[tool.Ref]toolcontract.Tool, error)
 }
 
 type toolEnvironmentDependencies struct {
@@ -170,6 +171,9 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return environment, err
 	}
+	environment.restoreUserTools = func(ctx context.Context, bindings []mcp.UserToolBinding) (map[tool.Ref]toolcontract.Tool, error) {
+		return mcpPool.RestoreUserTools(ctx, bindings, prepareTool)
+	}
 	environment.memory, err = pluginservices.NewMemory(pluginservices.MemoryConfig{Installations: cfg.stores.Installations, Connections: mcpPool, Callbacks: deps.callbacks, Utility: environment.models.utilityModel, Embeddings: environment.models.liveEmbedder.Resolve, Conversation: deps.conversation, Commands: commandCalls})
 	if err != nil {
 		return environment, err
@@ -186,15 +190,14 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		Lifetime:      deps.lifetime,
 		UserHome:      cfg.userHome,
 		SkillsUserDir: cfg.skillsUserDir, SkillSources: skillSources,
-		CodeIntelligence:       commandCalls,
-		GoalAvailable:          commandCalls.GoalAvailable,
-		PlanAvailable:          commandCalls.PlanAvailable,
-		Plan:                   environment.plans,
-		Interrupt:              runinput.Require,
-		ExternalDirectoryReady: mcpPool.ExternalDirectoryReady,
-		ListMCPExposure:        cfg.stores.MCPServers.ListExposure,
-		RestoreMCP: func(ctx context.Context, refs []tool.Ref, activations []plugin.Activation) ([]toolcontract.Tool, func() error, error) {
-			return mcpPool.RestoreTools(ctx, refs, activations, prepareTool)
+		CodeIntelligence: commandCalls,
+		GoalAvailable:    commandCalls.GoalAvailable,
+		PlanAvailable:    commandCalls.PlanAvailable,
+		Plan:             environment.plans,
+		Interrupt:        runinput.Require,
+		ListMCPExposure:  cfg.stores.MCPServers.ListExposure,
+		RestoreInstalledMCP: func(ctx context.Context, refs []tool.Ref, activations []plugin.Activation) ([]toolcontract.Tool, func() error, error) {
+			return mcpPool.RestoreInstalledTools(ctx, refs, activations, prepareTool)
 		},
 		SkillProposals:       environment.skills,
 		SandboxShell:         cfg.sandboxShell,

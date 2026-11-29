@@ -14,7 +14,7 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func (p *Pool) RestoreTools(ctx context.Context, refs []domaintool.Ref, activations []plugin.Activation, prepare ToolPreparation) (_ []toolcontract.Tool, _ func() error, err error) {
+func (p *Pool) RestoreInstalledTools(ctx context.Context, refs []domaintool.Ref, activations []plugin.Activation, prepare ToolPreparation) (_ []toolcontract.Tool, _ func() error, err error) {
 	if prepare == nil {
 		return nil, nil, errors.New("mcp: restored tools require call preparation")
 	}

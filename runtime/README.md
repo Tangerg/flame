@@ -79,7 +79,7 @@ Core `2026-11-27.4` also distinguishes a supplied request protocol version from
 omission. A supplied version must equal the Runtime's version. HTTP requests
 that omit the member use the current Runtime protocol.
 
-Run accounting retains unreported model identities until the first reported usage. Missing cache partitions yield an unknown price when the catalog could charge different amounts. Existing data directories must be retained separately; the private Run accounting representation requires a fresh directory. A connecting MCP source fences its original crash-uncertain Run while other Sessions remain available.
+Run accounting retains unreported model identities until the first reported usage. Missing cache partitions yield an unknown price when the catalog could charge different amounts. The private Run accounting representation requires a fresh development directory.
 
 Read-only Git status, diff and file listing compare the workspace against an isolated metadata view. It retains the original HEAD, index (including linked worktrees and split indexes), object store, path attributes and ignore rules. Repository hooks, external clean filters, lazy remote fetches and recursive submodule worktree scans cannot run as part of a query. Changed submodule commits remain visible. Set the process temporary directory outside the worktree so inspection cannot enumerate its own metadata.
 Git opens split-index companions only in the private view because opening one
@@ -2586,18 +2586,20 @@ shutdown does not claim process exit. Waiting Run restoration obtains original
 executable schemas and bindings independently of the current catalog and never
 publishes restored providers as a new selection.
 
-Catalog publications include pending source identities atomically with executable Tools.
-Each checkpoint's `toolGroups` captures MCP references, Skill discovery and installed
-workflow Tool offers separately for the root and delegated groups. A connection may
-publish between those resolutions, so a union cannot reconstruct either group's
-original authority. Recovery restores the captured offers and filters each group to
-its captured MCP references before discovery, name resolution and validation against
-the exact Deployment. Provider selections and MCP exposure edits affect future Run
-captures. Recovery reconstructs a private catalog, and Tool calls still require
-ordinary transport and approval checks. Validation of a captured external source
-waits for directory admission, and validation of any connecting original source waits
-for its result. A definitively missing deployment records a configuration loss for
-the affected Run. Inconclusive errors propagate to the startup reconciler.
+Each checkpoint's `toolGroups` captures MCP references, original user MCP
+authorities, Skill discovery and installed workflow Tool offers separately for
+the root and delegated groups. A connection may publish between those resolutions.
+Recovery resolves the original user sources before assembling the Deployment,
+then gives each group its captured Tools and offers. Provider selections and MCP
+exposure edits affect future Run captures. Recovered Tools require ordinary
+transport and approval checks.
+
+The MCP Pool reads the connector's admitted directory and the matching live
+connection's tool catalog. An unchanged source awaiting a verified catalog
+keeps its original approval or accepted Segment pending. A withdrawn or changed
+definition, or a verified catalog that omits a captured Tool, establishes a
+configuration loss. Inconclusive directory errors propagate to the recovery
+coordinator with the original execution retained.
 Finish waiting work from earlier checkpoint formats with its original binary.
 Plugin realization describes current release and backend availability separately.
 Server listing and startup enumerate desired definitions without realizing plugin resources;

@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -110,6 +111,11 @@ func withRequiredCapabilities(config InteractionExecutorConfig) InteractionExecu
 	}
 	if config.ToolResolver == nil {
 		config.ToolResolver = staticInteractionTools{}
+	}
+	if config.RestoreUserTools == nil {
+		config.RestoreUserTools = func(context.Context, []mcp.UserToolBinding) (map[domaintool.Ref]toolcontract.Tool, error) {
+			return nil, nil
+		}
 	}
 	if config.ToolInterpreter == nil {
 		config.ToolInterpreter = testInteractionToolInterpreter{}

@@ -49,9 +49,6 @@ func (i *InteractionExecutor) restoreContinuationTree(
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	if pendingCheckpointSources(session, checkpoint) {
-		return nil, runs.ErrOriginalSourcePending
-	}
 	if err := session.validateContinuationTree(ctx, continuation, checkpoint, subtree == nil && boundary == interactionBoundaryAccepted); err != nil {
 		return nil, fmt.Errorf("execution: validate continuation tree: %w", err)
 	}

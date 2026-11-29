@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -19,15 +21,22 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 		tool      = "waiting_catalog_probe"
 		nextInput = "Open a new Run with the current MCP catalog."
 	)
+	type sourceChange uint8
+	const (
+		hideTool sourceChange = iota
+		withdrawSource
+		changeEndpoint
+	)
 	cases := []struct {
-		name     string
-		origin   protocol.MCPOriginType
-		withdraw bool
+		name   string
+		origin protocol.MCPOriginType
+		change sourceChange
 	}{
-		{name: "hide_user_tool", origin: protocol.MCPOriginUser},
-		{name: "hide_installed_tool", origin: protocol.MCPOriginInstallation},
-		{name: "withdraw_user_source", origin: protocol.MCPOriginUser, withdraw: true},
-		{name: "withdraw_installed_source", origin: protocol.MCPOriginInstallation, withdraw: true},
+		{name: "hide_user_tool", origin: protocol.MCPOriginUser, change: hideTool},
+		{name: "hide_installed_tool", origin: protocol.MCPOriginInstallation, change: hideTool},
+		{name: "withdraw_user_source", origin: protocol.MCPOriginUser, change: withdrawSource},
+		{name: "withdraw_installed_source", origin: protocol.MCPOriginInstallation, change: withdrawSource},
+		{name: "retarget_user_source_to_unavailable_endpoint", origin: protocol.MCPOriginUser, change: changeEndpoint},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -106,16 +115,31 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				t.Fatalf("Run did not park with its original catalog: %+v, %v", interrupts, err)
 			}
 			question := interrupts.Data[0].Interrupts[0].ItemID
-			if tc.withdraw {
+			switch tc.change {
+			case withdrawSource:
 				if server.Origin.Type == protocol.MCPOriginUser {
 					r.must(delivery.MCPServersDelete, r.userServerTarget(server), "withdraw-user-source")
 				} else {
 					r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: server.Origin.InstallationID, Enabled: false}, "withdraw-installation-source")
 				}
-			} else if err := r.api.SetMCPToolExposure(ctx, protocol.SetMCPToolExposureRequest{Server: server, Name: tool, Disabled: true}); err != nil {
-				t.Fatal(err)
+			case changeEndpoint:
+				offline := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusServiceUnavailable)
+				}))
+				t.Cleanup(offline.Close)
+				r.must(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{
+					MCPDirectoryTarget: r.userServerTarget(server),
+					Connection:         &protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: offline.URL},
+				}, "retarget-user-source")
+			case hideTool:
+				if err := r.api.SetMCPToolExposure(ctx, protocol.SetMCPToolExposureRequest{Server: server, Name: tool, Disabled: true}); err != nil {
+					t.Fatal(err)
+				}
 			}
 			r = reopenPluginRuntime(t, r, &cfg)
+			if tc.change == changeEndpoint {
+				waitForMCPDialFailure(t, ctx, r, server)
+			}
 			requireCompleted := func(runID string) {
 				t.Helper()
 				result, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
@@ -123,7 +147,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 					t.Fatalf("Run %s did not complete: %+v, %v", runID, result, err)
 				}
 			}
-			if !tc.withdraw {
+			if tc.change == hideTool {
 				r.poMCPTools(&server, toolDiscovered)
 				_, events, err := r.api.ResumeRun(ctx, protocol.ResumeRunRequest{
 					RunID: original,
@@ -151,7 +175,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 					result, err = r.api.GetRun(ctx, protocol.GetRunRequest{RunID: original})
 				}
 				if err != nil || result.Outcome == nil || result.Outcome.Type != protocol.OutcomeLost || result.Outcome.Loss == nil || result.Outcome.Loss.Reason != protocol.LossConfigurationChanged {
-					t.Fatalf("Run with withdrawn source = %+v, %v; want loss %s", result, err, protocol.LossConfigurationChanged)
+					t.Fatalf("Run with changed source authority = %+v, %v; want loss %s", result, err, protocol.LossConfigurationChanged)
 				}
 			}
 			requireCompleted(start(nextInput))

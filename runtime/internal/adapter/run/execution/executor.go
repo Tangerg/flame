@@ -10,6 +10,7 @@ import (
 	flameidentity "github.com/Tangerg/flame/packages/go-sdk/identity"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
@@ -71,6 +72,7 @@ type InteractionExecutorConfig struct {
 	DeltaBufferCapacity       *int
 	MaxConcurrentToolCalls    *int
 	ToolResolver              interactionToolResolver
+	RestoreUserTools          func(context.Context, []mcp.UserToolBinding) (map[domaintool.Ref]toolcontract.Tool, error)
 	ToolInterpreter           interactionToolInterpreter
 	ToolPresenter             interactionToolPresenter
 	ToolAuthorizer            interactionToolAuthorizer
@@ -110,6 +112,7 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		{name: "model composition", value: config.CallComposition},
 		{name: "original Tool results", value: config.OriginalToolResults},
 		{name: "Tool resolver", value: config.ToolResolver},
+		{name: "user MCP tool restoration", value: config.RestoreUserTools},
 		{name: "Tool interpreter", value: config.ToolInterpreter},
 		{name: "Tool presenter", value: config.ToolPresenter},
 		{name: "Tool authorizer", value: config.ToolAuthorizer},

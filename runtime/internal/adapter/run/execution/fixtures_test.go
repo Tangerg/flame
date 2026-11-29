@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
@@ -255,7 +256,8 @@ func (s staticInteractionTools) Manifest(_ context.Context, _ domaintool.Group, 
 			if err != nil {
 				return toolset.Manifest{}, err
 			}
-			if _, _, mcp := ref.MCP(); mcp && !slices.Contains(retained.MCP, ref) {
+			if _, _, remote := ref.MCP(); remote && !slices.Contains(retained.InstalledMCP, ref) &&
+				!slices.ContainsFunc(retained.UserMCP, func(binding mcp.UserToolBinding) bool { return binding.Reference == ref }) {
 				continue
 			}
 			selected = append(selected, executable)

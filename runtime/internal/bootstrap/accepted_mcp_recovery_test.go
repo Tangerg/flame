@@ -34,6 +34,7 @@ const unrelatedRecoveryProbePrompt = "Wait for the interrupted model call."
 type heldMCPReconnect struct {
 	url        string
 	cold       atomic.Bool
+	refusing   atomic.Bool
 	connecting chan struct{}
 	release    func()
 }
@@ -56,6 +57,10 @@ func newHeldMCPReconnect(t *testing.T, restoredTool string) *heldMCPReconnect {
 		connecting()
 		select {
 		case <-releaseConnection:
+			if fixture.refusing.Load() {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			restored.ServeHTTP(w, request)
 		case <-request.Context().Done():
 		}
