@@ -69,6 +69,7 @@ func dial(
 	lifetime context.Context,
 	client *sdk.Client,
 	input *launch,
+	handshake mcpserver.HandshakeTimeout,
 ) (_ *sdk.ClientSession, _ sessionCleanup, err error) {
 	defer func() {
 		if err != nil {
@@ -80,7 +81,7 @@ func dial(
 	}
 	connection := &dialedConnection{client: client, input: input}
 	var timeout *time.Duration
-	if duration, bounded := input.config.HandshakeTimeout.Duration(); bounded {
+	if duration, bounded := handshake.Duration(); bounded {
 		timeout = &duration
 	}
 	session, cancelLifetime, err := connectSession(ctx, lifetime, timeout, connection.connect)

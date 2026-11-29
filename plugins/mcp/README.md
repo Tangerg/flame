@@ -122,6 +122,9 @@ normal refreshes after the attempt ends.
 A new sign-in preserves the current grant until its replacement commits. The
 Runtime schema now stores exchange claims separately from issued grants. Use a
 fresh Runtime data directory for this development schema.
+A connected server continues serving during sign-in for the same recipient.
+The attempt has its own status. Runtime switches the connection after the
+candidate completes its handshake and Tool discovery.
 
 Runtime commits a Connector choice with the selection acknowledgement before
 switching live connections. Repeating the same choice reuses those connections.

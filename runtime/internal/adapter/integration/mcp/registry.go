@@ -19,10 +19,15 @@ func (c *connections) statuses() []mcpserver.ConnectionStatus {
 	defer c.mu.Unlock()
 	out := make([]mcpserver.ConnectionStatus, 0, len(c.servers))
 	for _, configuredServer := range c.servers {
+		state := configuredServer.connectionState()
+		var failure mcpserver.ConnectionFailure
+		if state == mcpserver.ConnectionFailed {
+			failure = configuredServer.failure
+		}
 		out = append(out, mcpserver.ConnectionStatus{
 			Server:    configuredServer.name(),
-			State:     configuredServer.state,
-			Failure:   configuredServer.failure,
+			State:     state,
+			Failure:   failure,
 			ToolCount: len(configuredServer.tools),
 		})
 	}
@@ -73,7 +78,7 @@ func (c *connections) publishToolsLocked(changed ...mcpserver.ID) {
 	var catalog []Executable
 	var pending []mcpserver.ID
 	for _, configuredServer := range c.servers {
-		if configuredServer.state == mcpserver.ConnectionConnecting {
+		if configuredServer.connectionState() == mcpserver.ConnectionConnecting {
 			pending = append(pending, configuredServer.id)
 		}
 		if configuredServer.session != nil {

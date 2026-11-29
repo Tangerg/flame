@@ -19,13 +19,12 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 		return errors.Join(errConnectionSuperseded, err)
 	}
 	target := attempt.target
-	oauth := reusableOAuth(target.config, *cfg, target.oauth)
+	oauth := reusableOAuth(target.config, cfg.Server, target.oauth)
 	if oauth == nil {
 		oauth = cfg.OAuthHandler
 	}
 	target.oauth = oauth
-	target.config = cfg.Clone()
-	target.config.OAuthHandler = nil
+	target.config = cfg.Server.Clone()
 	cfg.OAuthHandler = oauth
 	c.mu.Unlock()
 
@@ -44,10 +43,10 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 		c.mu.Unlock()
 		cfg.OAuthHandler = oauth
 	}
-	return c.dialAndSwap(attempt.ctx, attempt, prepared)
+	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeTimeout)
 }
 
-func reusableOAuth(current, candidate ServerConfig, handler auth.OAuthHandler) auth.OAuthHandler {
+func reusableOAuth(current, candidate mcpserver.Server, handler auth.OAuthHandler) auth.OAuthHandler {
 	currentTarget, currentOK := current.OAuthTarget()
 	candidateTarget, candidateOK := candidate.OAuthTarget()
 	if handler == nil || !currentOK || !candidateOK || currentTarget.Fingerprint() != candidateTarget.Fingerprint() {
@@ -67,13 +66,14 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		c.mu.Unlock()
 		return errors.Join(errConnectionSuperseded, err)
 	}
-	attempt.target.config = cfg.Clone()
-	attempt.target.oauth = nil
+	if attempt.target.session == nil {
+		attempt.target.config = cfg.Server.Clone()
+		attempt.target.oauth = nil
+	}
 	c.mu.Unlock()
 
 	// The human flow has its own deadline; a handshake timeout cannot bound it.
 	ctx, cancel := context.WithTimeout(attempt.ctx, oauthFlowTimeout)
-	cfg.HandshakeTimeout = mcpserver.HandshakeTimeout{}
 	flow, err := newOAuthFlow(ctx)
 	if err != nil {
 		cancel()
@@ -90,10 +90,10 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		return err
 	}
 	cfg.OAuthHandler = handler
-	return c.dialAndSwap(ctx, attempt, prepared)
+	return c.dialAndSwap(ctx, attempt, prepared, mcpserver.HandshakeTimeout{})
 }
 
-func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch) (*sdk.ClientSession, *ownedSession, uint64, error) {
+func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, handshake mcpserver.HandshakeTimeout) (*sdk.ClientSession, *ownedSession, uint64, error) {
 	var session *sdk.ClientSession
 	var cleanupSession sessionCleanup
 	var observation *installedObservation
@@ -103,7 +103,7 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch) 
 		session, cleanupSession = observation.session, observation.retire
 		prepared.retire = func() error { return prepared.managed.release(context.WithoutCancel(ctx)) }
 	} else {
-		session, cleanupSession, err = dial(ctx, c.lifetime, c.client, prepared)
+		session, cleanupSession, err = dial(ctx, c.lifetime, c.client, prepared, handshake)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -120,13 +120,13 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch) 
 	return session, owned, toolVersion, err
 }
 
-func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch) error {
+func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, handshake mcpserver.HandshakeTimeout) error {
 	cfg := prepared.config
-	session, owned, toolVersion, err := c.adoptLaunchSession(ctx, prepared)
+	session, owned, toolVersion, err := c.adoptLaunchSession(ctx, prepared, handshake)
 	step := mcpserver.FailureConnection
 	var verifiedTools []Executable
 	if err == nil {
-		verifiedTools, step, err = c.proveSession(ctx, cfg, session, prepared.admission.Run)
+		verifiedTools, step, err = c.proveSession(ctx, cfg, session, prepared.admission.Run, handshake)
 	}
 	if prepared.managed != nil {
 		err = errors.Join(err, prepared.close())
@@ -154,16 +154,16 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 		}
 		return errors.Join(errConnectionSuperseded, c.cancellationErr(attempt.ctx), err, closeErr)
 	}
-	if err != nil {
-		attempt.target.fail(err, step)
-	} else {
+	target := attempt.target
+	target.attempt = nil
+	switch {
+	case err == nil:
 		c.connectLocked(attempt, session, owned, cfg, verifiedTools, toolVersion)
+		c.publishToolsLocked(target.id)
+	case target.session == nil:
+		target.fail(err, step)
+		c.publishToolsLocked(target.id)
 	}
-	attempt.target.attempt = nil
-	// Publish only the snapshots proved above: re-querying other servers would let an
-	// unrelated transient tools/list failure erase their tools while their status
-	// stays connected.
-	c.publishToolsLocked(attempt.target.id)
 	// Teardown must run outside mu.
 	staleSession := session
 	if err == nil {
@@ -179,6 +179,7 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 
 func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession, owned *ownedSession, cfg ServerConfig, tools []Executable, toolVersion uint64) {
 	target := attempt.target
+	previous := target.session
 	for index := range tools {
 		tools[index].catalogVersion = toolVersion
 	}
@@ -186,13 +187,15 @@ func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession
 	if owned != nil && owned.toolChanges != nil {
 		c.watchToolChangesLocked(session, owned, cfg, toolVersion)
 	}
+	target.config = cfg.Server.Clone()
 	target.oauth = cfg.OAuthHandler
+	c.retireSessionLocked(previous)
 }
 
-func (c *connections) proveSession(ctx context.Context, cfg ServerConfig, session *sdk.ClientSession, admit func(context.Context, *sdk.ClientSession) error) ([]Executable, mcpserver.ConnectionFailure, error) {
+func (c *connections) proveSession(ctx context.Context, cfg ServerConfig, session *sdk.ClientSession, admit func(context.Context, *sdk.ClientSession) error, handshake mcpserver.HandshakeTimeout) ([]Executable, mcpserver.ConnectionFailure, error) {
 	if admit != nil {
 		admissionCtx := ctx
-		if duration, bounded := cfg.HandshakeTimeout.Duration(); bounded {
+		if duration, bounded := handshake.Duration(); bounded {
 			var cancel context.CancelFunc
 			admissionCtx, cancel = context.WithTimeout(ctx, duration)
 			defer cancel()

@@ -17,7 +17,7 @@ func (c *connections) probe(ctx context.Context, cfg ServerConfig) error {
 	if cfg.OAuthHandler == nil && c != nil {
 		c.mu.Lock()
 		if configuredServer := c.find(cfg.ID()); configuredServer != nil {
-			cfg.OAuthHandler = reusableOAuth(configuredServer.config, cfg, configuredServer.oauth)
+			cfg.OAuthHandler = reusableOAuth(configuredServer.config, cfg.Server, configuredServer.oauth)
 		}
 		c.mu.Unlock()
 	}
@@ -37,7 +37,7 @@ func probe(ctx context.Context, cfg ServerConfig) (err error) {
 	defer span.End()
 
 	client := sdk.NewClient(clientImplementation(), nil)
-	session, cleanupSession, err := dial(ctx, ctx, client, &launch{config: cfg})
+	session, cleanupSession, err := dial(ctx, ctx, client, &launch{config: cfg}, cfg.HandshakeTimeout)
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		return err

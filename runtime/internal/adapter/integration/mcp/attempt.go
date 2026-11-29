@@ -24,10 +24,11 @@ const (
 )
 
 type connectionPlan struct {
-	id         mcpserver.ID
-	accepts    func(mcpserver.Server) bool
-	launch     func(*connections, *attempt, *launch) error
-	superseded error
+	id            mcpserver.ID
+	accepts       func(mcpserver.Server) bool
+	launch        func(*connections, *attempt, *launch) error
+	superseded    error
+	retainSession bool
 }
 
 type attempt struct {
@@ -67,7 +68,9 @@ func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, rec
 			target, eligible := server.OAuthTarget()
 			return eligible && target.Fingerprint() == recipient
 		},
-		launch: (*connections).authorize, superseded: errors.Join(errSourceWithdrawn, mcpserver.ErrOAuthSessionSuperseded),
+		launch:        (*connections).authorize,
+		superseded:    errors.Join(errSourceWithdrawn, mcpserver.ErrOAuthSessionSuperseded),
+		retainSession: true,
 	}, resolve, nil)
 }
 
@@ -105,12 +108,15 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve fu
 	}
 	attempt := &attempt{
 		owner: c, target: target, ctx: ctx, cancel: cancel, resolve: resolve,
-		plan: plan, withdrawn: c.retireSessionLocked(target.session),
+		plan:  plan,
 		start: make(chan struct{}), done: make(chan struct{}),
 	}
 	target.attempt = attempt
-	target.markConnecting()
-	c.publishToolsLocked(name)
+	if !plan.retainSession || target.session == nil || !plan.accepts(target.config) {
+		attempt.withdrawn = c.retireSessionLocked(target.session)
+		target.clearConnection()
+		c.publishToolsLocked(name)
+	}
 	c.attempts.Add(1)
 	go attempt.run()
 	return attempt, nil
@@ -141,9 +147,7 @@ func (a *attempt) run() {
 			// Detach by attempt identity; a stale source read cannot remove its successor.
 			c.removeLocked(a.target)
 		} else {
-			a.target.markFailed(mcpserver.FailureConfiguration, a.err)
-			a.target.attempt = nil
-			c.publishToolsLocked(a.target.id)
+			c.rejectAttemptLocked(a, mcpserver.FailureConfiguration, a.err)
 		}
 	}
 	c.mu.Unlock()
@@ -206,9 +210,16 @@ func (c *connections) currentAttempt(attempt *attempt) bool {
 func (c *connections) failAttempt(attempt *attempt, failure mcpserver.ConnectionFailure, cause error) {
 	c.mu.Lock()
 	if c.currentAttempt(attempt) {
-		attempt.target.markFailed(failure, cause)
-		attempt.target.attempt = nil
-		c.publishToolsLocked(attempt.target.id)
+		c.rejectAttemptLocked(attempt, failure, cause)
 	}
 	c.mu.Unlock()
+}
+
+func (c *connections) rejectAttemptLocked(attempt *attempt, failure mcpserver.ConnectionFailure, cause error) {
+	target := attempt.target
+	target.attempt = nil
+	if target.session == nil {
+		target.markFailed(failure, cause)
+		c.publishToolsLocked(target.id)
+	}
 }

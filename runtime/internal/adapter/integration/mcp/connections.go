@@ -17,13 +17,13 @@ import (
 var errConnectionsClosed = errors.New("mcp: connections closed")
 
 type server struct {
-	id      mcpserver.ID
-	config  ServerConfig
-	session *sdk.ClientSession
-	tools   []Executable
-	state   mcpserver.ConnectionState
-	failure mcpserver.ConnectionFailure
-	cause   error
+	id          mcpserver.ID
+	config      mcpserver.Server
+	session     *sdk.ClientSession
+	tools       []Executable
+	unavailable mcpserver.ConnectionState
+	failure     mcpserver.ConnectionFailure
+	cause       error
 
 	oauth auth.OAuthHandler
 
@@ -39,22 +39,33 @@ func (s *server) matchesConnection(target mcpserver.Server) bool {
 	return s.config.SameConnection(target)
 }
 
-func (s *server) markConnecting() {
-	s.session, s.tools, s.state, s.failure, s.cause = nil, nil, mcpserver.ConnectionConnecting, "", nil
+func (s *server) connectionState() mcpserver.ConnectionState {
+	switch {
+	case s.session != nil:
+		return mcpserver.ConnectionConnected
+	case s.attempt != nil:
+		return mcpserver.ConnectionConnecting
+	default:
+		return s.unavailable
+	}
+}
+
+func (s *server) clearConnection() {
+	s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, "", "", nil
 }
 
 func (s *server) markConnected(session *sdk.ClientSession, tools []Executable) {
-	s.session, s.tools, s.state, s.failure, s.cause = session, tools, mcpserver.ConnectionConnected, "", nil
+	s.session, s.tools, s.unavailable, s.failure, s.cause = session, tools, "", "", nil
 }
 
 func (s *server) markFailed(failure mcpserver.ConnectionFailure, cause error) {
-	s.session, s.tools, s.state, s.failure, s.cause = nil, nil, mcpserver.ConnectionFailed, failure, cause
+	s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, mcpserver.ConnectionFailed, failure, cause
 }
 
 func (s *server) fail(cause error, step mcpserver.ConnectionFailure) {
 	switch {
 	case errors.Is(cause, mcpserver.ErrAuthorizationRequired):
-		s.session, s.tools, s.state, s.failure, s.cause = nil, nil, mcpserver.ConnectionNeedsAuth, "", nil
+		s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, mcpserver.ConnectionNeedsAuth, "", nil
 		s.oauth = nil
 	case errors.Is(cause, errStaticAuthorizationRejected):
 		s.markFailed(mcpserver.FailureConfiguration, cause)

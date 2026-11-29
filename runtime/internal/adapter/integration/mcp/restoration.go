@@ -83,7 +83,7 @@ func (p *Pool) RestorationFailure(id mcpserver.ID, activation plugin.Activation)
 	p.inner.mu.Lock()
 	defer p.inner.mu.Unlock()
 	current := p.inner.find(id)
-	if current == nil || current.state != mcpserver.ConnectionFailed {
+	if current == nil || current.connectionState() != mcpserver.ConnectionFailed {
 		return false, nil
 	}
 	failure, found := errors.AsType[*restorationFailure](current.cause)

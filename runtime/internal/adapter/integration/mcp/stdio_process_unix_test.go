@@ -45,7 +45,7 @@ func TestStdioSessionCleanupKillsDescendants(t *testing.T) {
 	pidFile := t.TempDir() + "/descendant.pid"
 	client := sdk.NewClient(&sdk.Implementation{Name: "process-owner-test", Version: "v1"}, nil)
 	timeout := 2 * time.Second
-	session, cleanup, err := dial(t.Context(), t.Context(), client, &launch{config: ServerConfig{
+	config := ServerConfig{
 		Server: mcpserver.Server{
 			Source:           mcpserver.UserSource(),
 			Name:             testsupport.ServerName("process-owner-test"),
@@ -55,7 +55,8 @@ func TestStdioSessionCleanupKillsDescendants(t *testing.T) {
 				stdioDescendantPID:  pidFile,
 			})},
 		},
-	}})
+	}
+	session, cleanup, err := dial(t.Context(), t.Context(), client, &launch{config: config}, config.HandshakeTimeout)
 	if err != nil {
 		t.Fatalf("dial helper server: %v", err)
 	}
