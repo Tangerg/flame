@@ -2,7 +2,11 @@ import { mkdtemp, mkdir, readdir, access, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { buildPlugin, validateDestination } from "./build.mjs";
+import {
+  buildPlugin,
+  validateArchiveDirectory,
+  validateDestination,
+} from "./build.mjs";
 const source = fileURLToPath(new URL("../", import.meta.url));
 const { values } = parseArgs({
   options: {
@@ -16,6 +20,7 @@ const { values } = parseArgs({
   },
 });
 await validateDestination(source, values.output);
+await validateArchiveDirectory(values.output, values.archives);
 // Resolve the selection to a validated build plan before any output is touched.
 // Enumerating all plugins skips ordinary directories; an explicit --plugin must
 // name a real plugin and the plan must be non-empty, so a missing or non-plugin

@@ -50,6 +50,24 @@ test("a missing plugin name fails without replacing output", () =>
 test("a non-plugin directory selection fails without replacing output", () =>
   rejectsWithoutReplacing(["--plugin", "scripts"]));
 
+test("the collection rejects archives inside the replaced directory", () =>
+  withSeededOutput(async (output) => {
+    await assert.rejects(
+      run(process.execPath, [
+        script,
+        "--plugin",
+        "locale-fr",
+        "--output",
+        output,
+        "--archives",
+        join(output, "archives"),
+        "--replace",
+      ]),
+      /archive directory must be outside the build output/,
+    );
+    assert.deepEqual(await readdir(output), ["previous-release.txt"]);
+  }));
+
 test("a missing platform fails before touching output", () =>
   withSeededOutput(async (output) => {
     await assert.rejects(

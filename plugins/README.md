@@ -248,6 +248,8 @@ npm run package -- --output /absolute/new/package --archives /absolute/new/relea
 The exported README lists the scripts in that project's manifest. Run its test
 and component build commands when present before packaging. Resource-only kits
 package directly through `node build.mjs --source .`.
+Place the archive directory outside the build output. A failed author build
+removes the directory it created so the output path can be retried.
 These commands run outside the Flame checkout without Go. The package builder
 compiles a declared `backend/start.mjs` from author `backend/start.ts` with an
 explicit compiler and includes its complete chunks, maps and package resources.

@@ -4,6 +4,7 @@ import {
   mkdir,
   readFile,
   realpath,
+  rm,
   writeFile,
 } from "node:fs/promises";
 import { execFile } from "node:child_process";
@@ -28,24 +29,27 @@ async function physical(path) {
     return join(await physical(dirname(path)), basename(path));
   }
 }
+function containsPath(parent, child) {
+  const path = relative(parent, child);
+  return (
+    path === "" ||
+    (!isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`))
+  );
+}
 export async function validateDestination(source, output) {
   if (!isAbsolute(source) || !isAbsolute(output))
     throw new Error("source and output must be absolute directories");
   const from = await realpath(source),
     to = await physical(output);
-  for (const [parent, child] of [
-    [from, to],
-    [to, from],
-  ]) {
-    const difference = relative(parent, child);
-    if (
-      difference === "" ||
-      (difference !== ".." &&
-        !difference.startsWith(`..${sep}`) &&
-        !isAbsolute(difference))
-    )
-      throw new Error("build destinations must be outside the plugin source");
-  }
+  if (containsPath(from, to) || containsPath(to, from))
+    throw new Error("build destinations must be outside the plugin source");
+}
+export async function validateArchiveDirectory(output, archives) {
+  if (!archives) return;
+  if (!isAbsolute(archives))
+    throw new Error("archive directory must be absolute");
+  if (containsPath(await physical(output), await physical(archives)))
+    throw new Error("archive directory must be outside the build output");
 }
 async function exists(path) {
   try {
@@ -164,10 +168,9 @@ async function buildManagedBackends(backends, { source, output }) {
     });
 }
 
-async function archiveArguments(plan, { source, archives, os, arch }) {
-  if (!archives) return [];
+async function archivePath(plan, { source, archives, os, arch }) {
+  if (!archives) return;
   await validateDestination(source, archives);
-  await mkdir(archives, { recursive: true });
   const { name, version } = plan.manifest;
   for (const value of [name, version])
     if (
@@ -176,15 +179,10 @@ async function archiveArguments(plan, { source, archives, os, arch }) {
     )
       throw new Error("plugin archive requires a bounded name and version");
   const target = plan.native ? `-${os}-${arch}` : "";
-  return [
-    "--archive",
-    join(archives, `plugin-${name}-${version}${target}.zip`),
-  ];
+  return join(archives, `plugin-${name}-${version}${target}.zip`);
 }
 
 async function runPackageTool(packageTool, args, source) {
-  if (packageTool !== undefined && !isAbsolute(packageTool))
-    throw new Error("package tool must be an absolute executable path");
   const env = { ...process.env, GOOS: "", GOARCH: "" };
   const bundled = fileURLToPath(
     new URL(
@@ -215,20 +213,37 @@ async function runPackageTool(packageTool, args, source) {
 }
 
 export async function buildPlugin(options) {
-  const { source, output, os, arch, packageTool } = options;
+  const { source, output, os, arch, archives, packageTool } = options;
   await validateDestination(source, output);
+  await validateArchiveDirectory(output, archives);
+  if (packageTool !== undefined && !isAbsolute(packageTool))
+    throw new Error("package tool must be an absolute executable path");
   const plan = await readBuildPlan(source);
-  await mkdir(output);
-  await cp(join(source, "package"), output, { recursive: true });
-  if (plan.mcp) await buildNativeBackends(plan.mcp, options);
-  if (plan.managed.length) await buildManagedBackends(plan.managed, options);
+  const archive = await archivePath(plan, options);
   const packageArgs = [
     "--source",
     output,
     ...(plan.native ? ["--os", os, "--arch", arch] : []),
-    ...(await archiveArguments(plan, options)),
+    ...(archive ? ["--archive", archive] : []),
   ];
-  await runPackageTool(packageTool, packageArgs, source);
+  await mkdir(output);
+  try {
+    await cp(join(source, "package"), output, { recursive: true });
+    if (plan.mcp) await buildNativeBackends(plan.mcp, options);
+    if (plan.managed.length) await buildManagedBackends(plan.managed, options);
+    if (archive) await mkdir(archives, { recursive: true });
+    await runPackageTool(packageTool, packageArgs, source);
+  } catch (failure) {
+    try {
+      await rm(output, { recursive: true, force: true });
+    } catch (cleanup) {
+      throw new AggregateError(
+        [failure, cleanup],
+        "plugin build failed and its output could not be removed",
+      );
+    }
+    throw failure;
+  }
 }
 if (
   process.argv[1] &&

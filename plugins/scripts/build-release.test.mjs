@@ -2,6 +2,7 @@ import protocol from "@flame/backend-sdk/protocol" with { type: "json" };
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  access,
   cp,
   mkdir,
   mkdtemp,
@@ -134,6 +135,31 @@ test("replacement refuses to erase the author project", async () => {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("an archive collision preserves the ZIP and leaves the build path retryable", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "flame-release-retry-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = fileURLToPath(new URL("../locale-fr", import.meta.url));
+  const archives = join(root, "archives");
+  const archive = "plugin-flame.locale.fr-1.0.0.zip";
+  await buildPlugin({ source, output: join(root, "original"), archives });
+  const original = await readFile(join(archives, archive));
+
+  const output = join(root, "retry");
+  await assert.rejects(
+    buildPlugin({ source, output, archives }),
+    /file exists/i,
+  );
+  await assert.rejects(access(output), { code: "ENOENT" });
+  assert.deepEqual(await readFile(join(archives, archive)), original);
+
+  await buildPlugin({ source, output, archives: root });
+  const release = JSON.parse(
+    await readFile(join(output, "manifest.json"), "utf8"),
+  );
+  assert.equal(release.package, "flame.locale.fr");
+  assert.deepEqual(await readFile(join(root, archive)), original);
 });
 
 test("repository native packaging resolves Go modules with workspace mode disabled", async () => {
