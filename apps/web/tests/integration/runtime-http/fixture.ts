@@ -33,6 +33,7 @@ const runtimeFixtureStartupMilliseconds = 60_000;
 const runtimeListen = "127.0.0.1:0";
 const listenerAnnouncement = "[flame] http listening on ";
 const sandboxExecutable = "/usr/bin/sandbox-exec";
+const worktreeWriterName = "flame-worktree-writer";
 const unavailableIsolationProfile = `(version 1)(allow default)(deny file-read-metadata (literal "${sandboxExecutable}"))`;
 
 // One fixture per suite file: a runner, a Runtime and a scripted provider that
@@ -77,6 +78,7 @@ export function useRuntimeFixture(
   let negotiated: ServerCapabilities | undefined;
   let processOutput = "";
   const runtimeExecutable = join(distribution, "flame-e2e");
+  const worktreeWriterExecutable = join(distribution, worktreeWriterName);
   const cliExecutable = join(environmentRoot, "flame-cli-e2e");
   const managedOwners = new Map<"memory" | "schedules", PluginInstallation>();
 
@@ -400,7 +402,7 @@ export function useRuntimeFixture(
       const directory = join(distribution, "plugins");
       await mkdir(directory, { recursive: true });
       await Promise.all([
-        ...["flame-e2e", "frame-runner", "flame-worktree-writer"].map((name) =>
+        ...["flame-e2e", "frame-runner", worktreeWriterName].map((name) =>
           link(join(environmentRoot, name), join(distribution, name)),
         ),
         ...packages.map((name) =>
@@ -455,6 +457,7 @@ export function useRuntimeFixture(
 
   return {
     environmentRoot,
+    worktreeWriterExecutable,
     root,
     runtimeHome,
     runtimeStore,

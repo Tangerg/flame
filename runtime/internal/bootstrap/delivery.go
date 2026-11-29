@@ -41,7 +41,7 @@ type workerJoins struct {
 }
 
 func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
-	if err := h.delivery.WorktreeForks.Recover(ctx); err != nil {
+	if err := h.delivery.WorktreeForks.Recover(ctx, h.delivery.GitAvailable); err != nil {
 		return err
 	}
 	if err := h.retirer.RecoverPending(ctx, h.admissions); err != nil {

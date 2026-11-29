@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, watch, writeFile } from "node:fs/promises";
+import { mkdir, rename, watch, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import type { useRuntimeFixture } from "./fixture";
@@ -70,25 +70,38 @@ fi
 `,
     { mode: 0o700 },
   );
-  await fixture.client.close();
-  await fixture.stopRuntimeProcess();
-  await fixture.startRuntimeProcess({
-    executableSearchPath: `${control}${delimiter}${process.env.PATH ?? ""}`,
-  });
-  fixture.client = fixture.createRuntimeClient();
-  const cut = new AbortController();
-  const events = watch(control, { signal: cut.signal });
-  const entered = (async () => {
-    for await (const event of events) if (event.filename === marker) return;
-    throw new Error("native Git did not reach the write boundary");
-  })();
-  return {
-    entered,
-    async resume() {
-      cut.abort();
-      await writeFile(continued, "");
-    },
-  };
+  const writer = fixture.worktreeWriterExecutable;
+  const native = writer + ".native";
+  await rename(writer, native);
+  try {
+    await writeFile(
+      writer,
+      `#!/bin/sh
+PATH=${shellWord(control + delimiter)}"$PATH" exec ${shellWord(native)} "$@"
+`,
+      { mode: 0o700 },
+    );
+    const cut = new AbortController();
+    const events = watch(control, { signal: cut.signal });
+    const entered = (async () => {
+      for await (const event of events) if (event.filename === marker) return;
+      throw new Error("native Git did not reach the write boundary");
+    })();
+    return {
+      entered,
+      async resume() {
+        cut.abort();
+        try {
+          await writeFile(continued, "");
+        } finally {
+          await rename(native, writer);
+        }
+      },
+    };
+  } catch (error) {
+    await rename(native, writer);
+    throw error;
+  }
 }
 
 export async function crashAfterGit(

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS, type Session } from "@flame/runtime-client/wire";
@@ -108,5 +108,68 @@ describe("independent Session fork commit", () => {
       registrations.split("\n").filter((line) => line === `worktree ${preview.destination.path}`),
     ).toHaveLength(1);
     await expect(readFile(join(preview.destination.path, file), "utf8")).resolves.toBe(approved);
+  });
+});
+
+describe("independent Session fork admission", () => {
+  const fixture = useRuntimeFixture("fork-launch");
+
+  it("finishes the original fork on restart when the admitted writer could not start", async () => {
+    const source = join(fixture.root, "source");
+    await mkdir(source);
+    const git = gitIn(source);
+    const file = "tracked.txt";
+    const approved = "approved for the original fork\n";
+    await git("init", "--quiet", "--template=");
+    await writeFile(join(source, file), "baseline\n");
+    await git("add", "--", file);
+    await git("commit", "--quiet", "-m", "baseline");
+
+    const parent = await fixture.client.sessions.create({
+      workspace: { path: source },
+      title: "Parent",
+    });
+    await writeFile(join(source, file), approved);
+    const preview = await fixture.client.sessions.previewFork({ sessionId: parent.id });
+    const { capabilities } = await fixture.client.runtime.discover();
+    const call = async () =>
+      (
+        await fixture.postRPC(
+          "sessions.fork",
+          { sessionId: parent.id, worktree: preview.worktree },
+          {
+            [HTTP_HEADERS.idempotencyKey]: "fork-before-native-write",
+            [HTTP_HEADERS.idempotencyNamespace]: capabilities.limits.idempotency.namespace,
+          },
+        )
+      ).json();
+
+    const writer = fixture.worktreeWriterExecutable;
+    const unavailable = writer + ".unavailable";
+    await rename(writer, unavailable);
+    try {
+      expect(await call()).toMatchObject({
+        error: { data: { problem: { type: "idempotency_in_progress" } } },
+      });
+      await expect(stat(preview.destination.path)).rejects.toMatchObject({ code: "ENOENT" });
+      await fixture.client.close();
+      await fixture.killRuntimeProcess();
+    } finally {
+      await rename(unavailable, writer);
+    }
+
+    await writeFile(join(source, file), "later source content\n");
+    await git("add", "--", file);
+    await git("commit", "--quiet", "-m", "advance the source after admission");
+    await fixture.startRuntimeProcess();
+    fixture.client = fixture.createRuntimeClient();
+    const child = (await fixture.client.sessions.list()).data.find(({ id }) => id !== parent.id);
+    expect(child).toMatchObject({ title: "Parent", workspace: { ref: preview.destination } });
+    await expect(call()).resolves.toMatchObject({
+      result: { id: child?.id, workspace: { ref: preview.destination } },
+    });
+    const checkout = gitIn(preview.destination.path);
+    expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(preview.head);
+    expect((await checkout("show", ":" + file)).stdout).toBe(approved);
   });
 });

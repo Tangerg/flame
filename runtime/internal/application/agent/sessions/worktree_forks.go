@@ -31,7 +31,7 @@ type worktreeForkJournal interface {
 
 type forkCheckoutWriter interface {
 	WriteFork(context.Context, uuid.UUID, workspace.WorktreeFork) error
-	ReadForkReceipt(uuid.UUID) (workspace.ForkWriteReceipt, bool, error)
+	ReadForkReceipt(uuid.UUID) (*workspace.ForkWriteReceipt, error)
 	RetireReceipt(uuid.UUID) error
 }
 
@@ -84,49 +84,52 @@ func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval Worktr
 	if err := f.journal.AdmitWorktreeFork(ctx, intent, plan); err != nil {
 		return err
 	}
-	return f.run(context.WithoutCancel(ctx), intent)
+	return f.settle(context.WithoutCancel(ctx), intent, true)
 }
 
-func (f *WorktreeForks) Resume(ctx context.Context, receipt operation.ReplayClaim) error {
+func (f *WorktreeForks) Resume(ctx context.Context, receipt operation.ReplayClaim, gitAvailable bool) error {
 	intent, err := f.journal.PendingWorktreeFork(ctx, receipt)
 	if err != nil {
 		return err
 	}
-	return f.run(context.WithoutCancel(ctx), intent)
+	return f.settle(context.WithoutCancel(ctx), intent, gitAvailable)
 }
 
-func (f *WorktreeForks) run(ctx context.Context, intent WorktreeForkIntent) error {
-	receipt, found, err := f.writer.ReadForkReceipt(intent.WriteID)
+func (f *WorktreeForks) settle(ctx context.Context, intent WorktreeForkIntent, gitAvailable bool) error {
+	receipt, err := f.writer.ReadForkReceipt(intent.WriteID)
 	if err != nil {
 		return err
 	}
-	if !found {
+	if receipt == nil && gitAvailable {
 		startErr := f.writer.WriteFork(ctx, intent.WriteID, intent.Checkout)
-		receipt, found, err = f.writer.ReadForkReceipt(intent.WriteID)
-		if !found || err != nil {
-			return errors.Join(operation.ErrOutcomePending, err, startErr)
+		receipt, err = f.writer.ReadForkReceipt(intent.WriteID)
+		if err != nil {
+			return errors.Join(err, startErr)
+		}
+		if receipt == nil && startErr != nil {
+			return errors.Join(operation.ErrInProgress, startErr)
 		}
 	}
-	return f.publish(ctx, intent, receipt)
+	if receipt == nil {
+		return operation.ErrInProgress
+	}
+	return f.publish(ctx, intent, *receipt)
 }
 
-func (f *WorktreeForks) Recover(ctx context.Context) error {
+func (f *WorktreeForks) Recover(ctx context.Context, gitAvailable bool) error {
 	pending, err := f.journal.PendingWorktreeForks(ctx)
 	if err != nil {
 		return err
 	}
 	for _, intent := range pending {
-		receipt, found, err := f.writer.ReadForkReceipt(intent.WriteID)
-		if errors.Is(err, operation.ErrInProgress) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if found {
-			if err := f.publish(ctx, intent, receipt); err != nil {
-				return err
+		switch err := f.settle(ctx, intent, gitAvailable); {
+		case err == nil:
+		case errors.Is(err, operation.ErrInProgress):
+			if err != operation.ErrInProgress {
+				slog.WarnContext(ctx, "admitted worktree fork remains pending", "worktree_id", intent.Checkout.ID, "error", err)
 			}
+		default:
+			return err
 		}
 	}
 	return nil

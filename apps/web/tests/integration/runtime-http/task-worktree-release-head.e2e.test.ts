@@ -33,7 +33,7 @@ describe("task worktree release", () => {
         )
         .then((response) => response.json());
 
-    const writer = join(fixture.environmentRoot, "flame-worktree-writer");
+    const writer = fixture.worktreeWriterExecutable;
     const actualWriter = `${writer}.actual`;
     const marker = "writer-entered";
     const resume = join(control, "continue");

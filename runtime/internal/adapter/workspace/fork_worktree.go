@@ -67,15 +67,15 @@ func (b *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork work.W
 	return start(ctx, id, []byte(forkCheckoutCommitted))
 }
 
-func (b *TaskWorktrees) ReadForkReceipt(id uuid.UUID) (work.ForkWriteReceipt, bool, error) {
+func (b *TaskWorktrees) ReadForkReceipt(id uuid.UUID) (*work.ForkWriteReceipt, error) {
 	payload, err := b.ReadReceipt(id)
-	if err != nil {
-		return work.ForkWriteReceipt{}, false, err
+	if err != nil || len(payload) == 0 {
+		return nil, err
 	}
 	if bytes.Equal(payload, []byte(forkCheckoutCommitted)) {
-		return work.ForkWriteReceipt{}, true, nil
+		return &work.ForkWriteReceipt{}, nil
 	}
-	return work.ForkWriteReceipt{Refusal: payload}, len(payload) != 0, nil
+	return &work.ForkWriteReceipt{Refusal: payload}, nil
 }
 
 func writeForkCheckout(ctx context.Context, fork work.WorktreeFork, index string) error {

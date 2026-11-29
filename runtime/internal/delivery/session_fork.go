@@ -41,7 +41,7 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.ForkSessionRequest
 	receipt := operation.ReplayClaim{Key: call.key, Fingerprint: call.fingerprint}
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
-			return s.worktreeForks.Resume(ctx, receipt)
+			return s.worktreeForks.Resume(ctx, receipt, s.features.git)
 		}
 		spec, err := forkSpec(in.SessionID, in.FromRunID, in.Title)
 		if err != nil {

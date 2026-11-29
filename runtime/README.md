@@ -138,9 +138,11 @@ Protocol 2026-11-28.9 requires a caller-retained idempotency key for
 approved checkout recipe and copied Session history before Git registers a
 worktree. The worktree writer records its own result, and Runtime consumes
 that result in the SQLite transaction that publishes the child Session and
-its original receipt. A replacement Runtime publishes completed writes
-before admitting requests or modifying their checkouts. Replaying the key
-uses the admitted snapshot even if the source changes or Git is unavailable.
+its original receipt. Before admitting requests, a replacement Runtime
+publishes completed writes and, when Git is available, starts admitted
+commands whose writers never began. A writer admission without a receipt
+keeps the command pending. Replaying the key uses the admitted snapshot
+even if the source changes. Completed receipts remain available without Git.
 Use a fresh Runtime data directory for development checkouts whose old fork
 catalog entries still contain the former approval and checkout digests.
 
