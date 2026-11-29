@@ -70,7 +70,7 @@ func (r taskRecord) registration() (*taskRegistration, error) {
 }
 
 func (r taskRecord) registrationAt(path string) (*taskRegistration, error) {
-	if filepath.Base(filepath.Dir(path)) != gitWorktreeRegistrations {
+	if !isLinkedGitDirectory(path) {
 		return nil, nil
 	}
 	directory, err := os.OpenRoot(path)
@@ -104,6 +104,10 @@ func (r taskRecord) registrationAt(path string) (*taskRegistration, error) {
 		link = filepath.Join(path, link)
 	}
 	return &taskRegistration{directory: path, checkout: filepath.Dir(link)}, nil
+}
+
+func isLinkedGitDirectory(path string) bool {
+	return filepath.IsAbs(path) && filepath.Base(filepath.Dir(path)) == gitWorktreeRegistrations
 }
 
 func (r taskRecord) registrationForRelease(ctx context.Context, checkout string) (*taskRegistration, error) {
@@ -146,16 +150,10 @@ func (t *taskCheckout) PrepareRelease(ctx context.Context) (operation.ExternalEx
 		if registration.checkout != t.path {
 			return nil, fmt.Errorf("%w: Git moved the task worktree to %q", work.ErrTaskWorktreeChanged, registration.checkout)
 		}
-		head, err := taskGitValue(ctx, registration.directory, "rev-parse", "--verify", "HEAD")
-		if err != nil {
-			return nil, err
-		}
-		if head != t.record.Base {
-			return nil, fmt.Errorf("%w: the task worktree contains committed changes", work.ErrTaskWorktreeChanged)
-		}
-		write.Registration = &checkoutRemoval{
-			Repository: filepath.Dir(filepath.Dir(registration.directory)),
-			Checkout:   registration.checkout,
+		write.Removal = &checkoutRemoval{
+			GitDirectory: registration.directory,
+			Checkout:     registration.checkout,
+			ExpectedHead: t.record.Base,
 		}
 	}
 	return t.writer.prepare(writeRelease, write)

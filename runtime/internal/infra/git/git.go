@@ -77,11 +77,17 @@ func isNotRepositoryDiagnostic(diagnostic string) bool {
 	return strings.HasPrefix(diagnostic, "fatal: not a git repository")
 }
 
-func RemoveWorktree(ctx context.Context, repository, checkout string) error {
-	// Git's removal guard uses status. A display preference must not hide
-	// untracked files from that check.
-	_, err := run(ctx, repository, "-c", "status.showUntrackedFiles=normal", "worktree", "remove", "--", checkout)
-	return err
+func RemoveWorktree(ctx context.Context, repository, registration, checkout, expectedHead string) (removed bool, err error) {
+	err = process.WithWorktreeHead(ctx, repository, registration, expectedHead, func(write process.WorktreeWrite) error {
+		// Git's removal guard uses status. A display preference must not hide
+		// untracked files from that check.
+		args := []string{"-c", "status.showUntrackedFiles=normal", "worktree", "remove", "--", checkout}
+		result, err := write(nil, args...)
+		_, err = readCommandOutput(args, result, err, -1)
+		removed = err == nil
+		return err
+	})
+	return removed, err
 }
 
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {

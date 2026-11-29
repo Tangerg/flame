@@ -29,15 +29,24 @@ type Result struct {
 }
 
 func Run(ctx context.Context, overrides []string, input io.Reader, args ...string) (Result, error) {
-	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
-		return Result{}, err
-	}
-	command := exec.CommandContext(ctx, "git", args...)
+	command := gitCommand(ctx, overrides, args...)
 	command.Stdin = input
+	return runCommand(ctx, command)
+}
+
+func gitCommand(ctx context.Context, overrides []string, args ...string) *exec.Cmd {
+	command := exec.CommandContext(ctx, "git", args...)
 	command.Env = environment(overrides...)
 	command.WaitDelay = processWaitDelay
 	procgroup.Prepare(command)
 	command.Cancel = func() error { return procgroup.Stop(command) }
+	return command
+}
+
+func runCommand(ctx context.Context, command *exec.Cmd) (Result, error) {
+	if err := errors.Join(ctx.Err(), context.Cause(ctx)); err != nil {
+		return Result{}, err
+	}
 	stdout, stdoutWriter, err := os.Pipe()
 	if err != nil {
 		return Result{}, fmt.Errorf("process: stdout pipe: %w", err)

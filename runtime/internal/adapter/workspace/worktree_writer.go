@@ -89,13 +89,14 @@ func (w handoffWrite) run(ctx context.Context) error {
 }
 
 type releaseWrite struct {
-	Manifest     string           `json:"manifest"`
-	Registration *checkoutRemoval `json:"registration,omitzero"`
+	Manifest string           `json:"manifest"`
+	Removal  *checkoutRemoval `json:"removal,omitzero"`
 }
 
 type checkoutRemoval struct {
-	Repository string `json:"repository"`
-	Checkout   string `json:"checkout"`
+	GitDirectory string `json:"gitDirectory"`
+	Checkout     string `json:"checkout"`
+	ExpectedHead string `json:"expectedHead"`
 }
 
 func (w releaseWrite) run(ctx context.Context) error {
@@ -104,12 +105,22 @@ func (w releaseWrite) run(ctx context.Context) error {
 		return err
 	}
 	defer root.Close()
-	if w.Registration != nil {
-		if err := git.RemoveWorktree(ctx, w.Registration.Repository, w.Registration.Checkout); err != nil {
+	removed := false
+	if r := w.Removal; r != nil {
+		repository := filepath.Dir(filepath.Dir(r.GitDirectory))
+		removed, err = git.RemoveWorktree(ctx, repository, r.GitDirectory, r.Checkout, r.ExpectedHead)
+		if err != nil {
+			if removed {
+				return errors.Join(operation.ErrOutcomePending, err)
+			}
 			return errors.Join(work.ErrTaskWorktreeChanged, err)
 		}
 	}
-	return root.Remove(filepath.Base(w.Manifest))
+	err = root.Remove(filepath.Base(w.Manifest))
+	if removed && err != nil {
+		return errors.Join(operation.ErrOutcomePending, err)
+	}
+	return err
 }
 
 func (w *taskWriter) prepare(kind taskWriteKind, action any) (operation.ExternalExecution, error) {
@@ -297,9 +308,12 @@ func (p taskWritePlan) execution(scratch string, control *bufio.Reader, encodeCr
 		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
 		}
-		if !filepath.IsAbs(write.Manifest) || write.Registration != nil &&
-			(!filepath.IsAbs(write.Registration.Repository) || !filepath.IsAbs(write.Registration.Checkout)) {
-			return nil, errors.New("workspace: release requires absolute paths")
+		if !filepath.IsAbs(write.Manifest) {
+			return nil, errors.New("workspace: release requires an absolute catalog path")
+		}
+		if r := write.Removal; r != nil &&
+			(!isLinkedGitDirectory(r.GitDirectory) || !filepath.IsAbs(r.Checkout) || !validTaskSHA(r.ExpectedHead)) {
+			return nil, errors.New("workspace: checkout removal requires a linked Git directory, an absolute checkout and an expected HEAD")
 		}
 		return p.replyAfter(write.run), nil
 	case writeFork:

@@ -22,21 +22,21 @@ import (
 type taskGitBoundary string
 
 const (
-	beforeBaseResolution       taskGitBoundary = "before-resolve-base"
-	beforeCheckoutRegistration taskGitBoundary = "before-register"
-	afterCheckoutRegistration  taskGitBoundary = "after-register"
-	beforeHandoffPreview       taskGitBoundary = "before-preview"
-	afterHandoffApply          taskGitBoundary = "after-apply"
-	beforeUntrackedInclusion   taskGitBoundary = "before-untracked-inclusion"
-	beforeCheckoutReleaseCheck taskGitBoundary = "before-check-release"
-	afterCheckoutRemoval       taskGitBoundary = "after-remove"
+	beforeBaseResolution           taskGitBoundary = "before-resolve-base"
+	beforeCheckoutRegistration     taskGitBoundary = "before-register"
+	afterCheckoutRegistration      taskGitBoundary = "after-register"
+	beforeHandoffPreview           taskGitBoundary = "before-preview"
+	afterHandoffApply              taskGitBoundary = "after-apply"
+	beforeUntrackedInclusion       taskGitBoundary = "before-untracked-inclusion"
+	beforeCheckoutReleasePreflight taskGitBoundary = "before-release-preflight"
+	afterCheckoutRemoval           taskGitBoundary = "after-remove"
 )
 
 func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the Git timing fixture uses a POSIX shell")
 	}
-	for _, boundary := range []taskGitBoundary{beforeHandoffPreview, afterHandoffApply, beforeCheckoutReleaseCheck, afterCheckoutRemoval} {
+	for _, boundary := range []taskGitBoundary{beforeHandoffPreview, afterHandoffApply, beforeCheckoutReleasePreflight, afterCheckoutRemoval} {
 		t.Run(string(boundary), func(t *testing.T) {
 			source, git := taskWorktreeTestRepository(t)
 			const name = "material.txt"
@@ -64,7 +64,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 			var method delivery.Name
 			var request any
 			var preview *protocol.WorktreeHandoff
-			releasing := boundary == beforeCheckoutReleaseCheck || boundary == afterCheckoutRemoval
+			releasing := boundary == beforeCheckoutReleasePreflight || boundary == afterCheckoutRemoval
 			if releasing {
 				method, request = delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: task.ID}
 			} else {
@@ -105,12 +105,12 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 			switch boundary {
 			case beforeHandoffPreview:
 				requireStaged(original)
-			case beforeCheckoutReleaseCheck:
+			case beforeCheckoutReleasePreflight:
 				if _, err := os.Stat(task.Workspace.Path); err != nil {
 					t.Fatalf("release changed the checkout during cancelled preflight: %v", err)
 				}
 			}
-			if boundary == beforeHandoffPreview || boundary == beforeCheckoutReleaseCheck {
+			if boundary == beforeHandoffPreview || boundary == beforeCheckoutReleasePreflight {
 				if initial.Failure == nil {
 					t.Fatalf("cancelled preflight returned a success: %+v", initial.Value)
 				}
@@ -319,7 +319,7 @@ for argument do
     --intent-to-add) if [ "$previous" = add ]; then operation=untracked-inclusion; fi ;;
     *'^{commit}') operation=resolve-base ;;
     add) if [ "$previous" = worktree ]; then operation=register; fi ;;
-    HEAD) if [ "$previous" = --verify ]; then operation=check-release; fi ;;
+    --absolute-git-dir) operation=release-preflight ;;
     remove) if [ "$previous" = worktree ]; then operation=remove; fi ;;
   esac
   previous=$argument

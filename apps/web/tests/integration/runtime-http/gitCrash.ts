@@ -26,22 +26,22 @@ export function gitIn(cwd: string) {
     );
 }
 
-function shellWord(value: string) {
+export function shellWord(value: string) {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-export async function crashAfterGit(
+type GitWrite = "add" | "apply" | "remove" | "read-tree";
+
+export async function holdGitWrite(
   fixture: ReturnType<typeof useRuntimeFixture>,
-  command: "add" | "apply" | "remove" | "read-tree",
-  invoke: () => Promise<unknown>,
-  observeWrite: () => Promise<void>,
-  afterExit?: () => Promise<void>,
+  command: GitWrite,
+  phase: "before" | "after",
 ) {
   const control = join(fixture.root, `${command}-git`);
   await mkdir(control);
   const git = (await exec("/bin/sh", ["-c", "command -v git"])).stdout.trim();
   const continued = join(control, "continue");
-  const marker = "git-written";
+  const marker = "git-write-boundary";
   await writeFile(
     join(control, "git"),
     `#!/bin/sh
@@ -59,9 +59,14 @@ done
 if [ "$selected" != ${shellWord(command)} ]; then
   exec ${shellWord(git)} "$@"
 fi
-${shellWord(git)} "$@" || exit
-: > ${shellWord(join(control, marker))}
-while [ ! -f ${shellWord(continued)} ]; do sleep 0.02; done
+if [ ${shellWord(phase)} = after ]; then
+  ${shellWord(git)} "$@" || exit
+fi
+: > ${shellWord(join(control, marker))} || exit
+while [ ! -f ${shellWord(continued)} ]; do sleep 0.02 || exit; done
+if [ ${shellWord(phase)} = before ]; then
+  exec ${shellWord(git)} "$@"
+fi
 `,
     { mode: 0o700 },
   );
@@ -73,10 +78,27 @@ while [ ! -f ${shellWord(continued)} ]; do sleep 0.02; done
   fixture.client = fixture.createRuntimeClient();
   const cut = new AbortController();
   const events = watch(control, { signal: cut.signal });
-  const written = (async () => {
+  const entered = (async () => {
     for await (const event of events) if (event.filename === marker) return;
     throw new Error("native Git did not reach the write boundary");
   })();
+  return {
+    entered,
+    async resume() {
+      cut.abort();
+      await writeFile(continued, "");
+    },
+  };
+}
+
+export async function crashAfterGit(
+  fixture: ReturnType<typeof useRuntimeFixture>,
+  command: GitWrite,
+  invoke: () => Promise<unknown>,
+  observeWrite: () => Promise<void>,
+  afterExit?: () => Promise<void>,
+) {
+  const boundary = await holdGitWrite(fixture, command, "after");
   const original = invoke().then(
     (response) => {
       throw new Error(`original request answered before termination: ${JSON.stringify(response)}`);
@@ -86,7 +108,7 @@ while [ ! -f ${shellWord(continued)} ]; do sleep 0.02; done
   try {
     await within(
       Promise.race([
-        written,
+        boundary.entered,
         original.then((cause) => {
           throw cause;
         }),
@@ -99,7 +121,6 @@ while [ ! -f ${shellWord(continued)} ]; do sleep 0.02; done
     await within(original, "the disconnected original request");
     await afterExit?.();
   } finally {
-    cut.abort();
-    await writeFile(continued, "");
+    await boundary.resume();
   }
 }
