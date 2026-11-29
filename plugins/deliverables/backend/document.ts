@@ -87,7 +87,7 @@ export class Document {
       !["create", "import", "copy"].includes(initial.operation)
     )
       throw new Error(
-        "deliverables: initial revision requires a creation or import",
+        "deliverables: initial revision must create a deliverable",
       );
     return new Document({
       id: initial.documentId,
@@ -111,18 +111,18 @@ export class Document {
       );
   }
 
-  revise(expected: string, next: Revision): Document {
-    this.requireHead(expected);
+  revise(next: Revision): Document {
     if (
+      !next.parent ||
       next.documentId !== this.#header.id ||
-      next.parent !== expected ||
       next.format !== this.#header.format ||
       !["edit", "recalculate", "restore"].includes(next.operation) ||
-      next.id === expected
+      next.id === next.parent
     )
       throw new Error(
         "deliverables: revision ancestry or format differs from its document",
       );
+    this.requireHead(next.parent);
     return new Document({ ...this.#header, head: next.id });
   }
 }

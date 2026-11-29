@@ -37,6 +37,12 @@ export interface Original {
 }
 export type Reply =
   { value: unknown } | { failure: { code: string; message: string } };
+interface PreparedRevision {
+  readonly metadata: Revision;
+  readonly bytes: Uint8Array;
+  readonly inspection: unknown;
+  readonly processing?: unknown;
+}
 type Row = Record<string, SQLOutputValue>;
 
 type AnnotationTable = "suggestions" | "threads";
@@ -95,6 +101,17 @@ function json(value: SQLOutputValue | undefined): unknown {
     throw new Error("deliverables: archive JSON is not canonical");
   return decoded;
 }
+
+export function retainedJSON(value: unknown): string {
+  const encoded = canonicalJSON(value);
+  if (Buffer.byteLength(encoded) > LIMITS.reportBytes)
+    throw refusal(
+      "report_capacity",
+      "deliverable evidence exceeds its retained capacity",
+    );
+  return encoded;
+}
+
 function conflict(): never {
   throw new Refusal(
     invocationConflictCode,
@@ -340,20 +357,47 @@ export class Archive {
     };
   }
 
-  publish(
-    owner: Document,
-    revision: Revision,
-    content: Uint8Array,
-    inspection: unknown,
-    expected?: string,
-    processing?: unknown,
+  createDocument(
+    prepared: PreparedRevision,
+    title: string,
+    project?: string,
   ): Revision {
     this.#writing();
-    schemas.revision.parse(revision);
+    const header = Document.create(title, prepared.metadata, project).snapshot();
     if (
-      revision.size !== content.byteLength ||
-      revision.sha256 !== digest(content) ||
-      Buffer.byteLength(canonicalJSON(inspection)) > LIMITS.reportBytes
+      (this.#db.prepare("SELECT count(*) AS n FROM documents").get()!
+        .n as bigint) >= BigInt(LIMITS.documents)
+    )
+      throw refusal(
+        "document_capacity",
+        "retained deliverable capacity is exhausted",
+      );
+    this.#db
+      .prepare("INSERT INTO documents(id,header) VALUES(?,?)")
+      .run(header.id, canonicalJSON(header));
+    return this.#storeRevision(prepared);
+  }
+
+  reviseDocument(prepared: PreparedRevision): Revision {
+    this.#writing();
+    const header = this.document(prepared.metadata.documentId)
+      .revise(prepared.metadata)
+      .snapshot();
+    this.#db
+      .prepare("UPDATE documents SET header=? WHERE id=?")
+      .run(canonicalJSON(header), header.id);
+    return this.#storeRevision(prepared);
+  }
+
+  #storeRevision({
+    metadata,
+    bytes: content,
+    inspection,
+    processing,
+  }: PreparedRevision): Revision {
+    if (
+      metadata.size !== content.byteLength ||
+      metadata.sha256 !== digest(content)
     )
       throw new Error(
         "deliverables: publication differs from admitted native bytes",
@@ -365,44 +409,19 @@ export class Archive {
         "revision_capacity",
         "retained revision capacity is exhausted",
       );
-    const header = owner.snapshot();
-    if (expected) {
-      const next = this.document(header.id)
-        .revise(expected, revision)
-        .snapshot();
-      if (canonicalJSON(next) !== canonicalJSON(header))
-        throw new Error(
-          "deliverables: document transition differs from publication",
-        );
-      this.#db
-        .prepare("UPDATE documents SET header=? WHERE id=?")
-        .run(canonicalJSON(header), header.id);
-    } else {
-      if (
-        (this.#db.prepare("SELECT count(*) AS n FROM documents").get()!
-          .n as bigint) >= BigInt(LIMITS.documents)
-      )
-        throw refusal(
-          "document_capacity",
-          "retained deliverable capacity is exhausted",
-        );
-      this.#db
-        .prepare("INSERT INTO documents(id,header) VALUES(?,?)")
-        .run(header.id, canonicalJSON(header));
-    }
     this.#db
       .prepare(
         "INSERT INTO revisions(id,document_id,metadata,bytes,inspection,processing) VALUES(?,?,?,?,?,?)",
       )
       .run(
-        revision.id,
-        header.id,
-        canonicalJSON(revision),
+        metadata.id,
+        metadata.documentId,
+        canonicalJSON(metadata),
         content,
-        canonicalJSON(inspection),
-        processing === undefined ? null : canonicalJSON(processing),
+        retainedJSON(inspection),
+        processing === undefined ? null : retainedJSON(processing),
       );
-    return revision;
+    return metadata;
   }
 
   list(

@@ -1513,7 +1513,7 @@ it(
   scenarioTimeoutMilliseconds,
 );
 it(
-  "open editors reading a revision while the model edits it all succeed",
+  "reads retain their selected revision while competing edits advance the head once",
   async ({ backend }) => {
     const created = await backend.invoke(METHODS.create, {
       title: "Status note",
@@ -1529,23 +1529,53 @@ it(
       backend
         .invoke(METHODS.blocks, { id, revision })
         .then((result) => JSON.parse(result.layoutJSON).blocks);
-    const [first, second, edited] = await Promise.all([
-      read(created.id),
-      read(created.id),
-      backend.invoke(METHODS.edit, {
+    const edits = ["Next: launch.", "Next: review."].map((text) => ({
+      text,
+      command: randomUUID(),
+      input: {
         id,
         expectedRevision: created.id,
         operationsJSON: JSON.stringify({
-          operations: [{ type: "appendParagraph", text: "Next: launch." }],
+          operations: [{ type: "appendParagraph", text }],
         }),
-      }),
+      },
+    }));
+    const [first, second, outcomes] = await Promise.all([
+      read(created.id),
+      read(created.id),
+      Promise.allSettled(
+        edits.map(({ command, input }) =>
+          backend.invoke(METHODS.edit, input, command),
+        ),
+      ),
     ]);
     expect(first).toEqual(second);
     expect(first).toHaveLength(1);
-    const after = await read(edited.id);
+    expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    const winner = outcomes.findIndex(({ status }) => status === "fulfilled");
+    const loser = outcomes.findIndex(({ status }) => status === "rejected");
+    const edited = outcomes[winner].value;
+    expect(outcomes[loser].reason).toMatchObject({ code: "revision_conflict" });
+    expect(
+      await backend.invoke(mcpProtocol.constants.receiptMethod, {
+        id: edits[loser].command,
+        method: METHODS.edit,
+        inputDigest: digestJSON(edits[loser].input),
+      }),
+    ).toMatchObject({
+      found: true,
+      reply: { failure: { code: "revision_conflict" } },
+    });
+    const history = await backend.invoke(METHODS.history, { id, limit: 8 });
+    expect(history.entries.map(({ id }) => id)).toEqual([edited.id, created.id]);
+    const current = await backend.invoke(METHODS.blocks, { id });
+    const after = JSON.parse(current.layoutJSON).blocks;
     expect(
       after.map((block) => block.runs.map((run) => run.text).join("")),
-    ).toEqual(["On track.", "Next: launch."]);
+    ).toEqual(["On track.", edits[winner].text]);
   },
   scenarioTimeoutMilliseconds,
 );

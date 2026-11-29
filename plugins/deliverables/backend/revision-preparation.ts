@@ -9,22 +9,12 @@ import {
 } from "../contracts/capability";
 import { LIMITS } from "../contracts/limits";
 import { renderReportSchema, reviewReportSchema } from "../contracts/evidence";
-import { Archive } from "./archive";
-import { Document, digest, filename, revision, type Origin } from "./document";
+import { Archive, retainedJSON } from "./archive";
+import { digest, filename, revision, type Origin } from "./document";
 import { Engine } from "./engine";
 import { encodeArchive, type Format } from "./formats";
 import { Formats } from "./format-process";
 import { refusal } from "./refusal";
-
-export function retainedJSON(value: unknown): string {
-  const text = canonicalJSON(value);
-  if (Buffer.byteLength(text) > LIMITS.reportBytes)
-    throw refusal(
-      "report_capacity",
-      "inspection exceeds the retained evidence capacity",
-    );
-  return text;
-}
 
 export function asset(
   command: string,
@@ -76,26 +66,18 @@ export class RevisionPreparation {
     this.#formats = formats;
   }
 
-  // Inspection is published as retained evidence, so content whose inspection
-  // cannot be retained is refused before any state changes.
-  async #inspect(format: Format, bytes: Uint8Array, signal: AbortSignal) {
-    const inspection = await this.#formats.inspect(format, bytes, signal);
-    retainedJSON(inspection);
-    return inspection;
-  }
-
   async #initial(
     context: CallContext,
     command: string,
     now: string,
     source: InitialSource,
   ) {
-    const inspection = await this.#inspect(
+    const inspection = await this.#formats.inspect(
       source.format,
       source.bytes,
       context.signal,
     );
-    const initial = revision({
+    const metadata = revision({
       command,
       documentId: digest(`document:${command}`),
       title: source.title,
@@ -105,16 +87,14 @@ export class RevisionPreparation {
       bytes: source.bytes,
       provenance: source.provenance,
     });
-    const document = Document.create(source.title, initial, source.project);
+    const prepared = {
+      metadata,
+      bytes: source.bytes,
+      inspection,
+      processing: source.processing,
+    };
     return () =>
-      this.#archive.publish(
-        document,
-        initial,
-        source.bytes,
-        inspection,
-        undefined,
-        source.processing,
-      );
+      this.#archive.createDocument(prepared, source.title, source.project);
   }
 
   async prepareCreate(
@@ -214,9 +194,9 @@ export class RevisionPreparation {
     derive: (source: RevisionSource) => Promise<Derived>,
     origin: Origin = { operation: "edit" },
   ) {
-    const owner = this.#archive.document(value.id);
-    owner.requireHead(value.expectedRevision);
-    const header = owner.snapshot();
+    const base = this.#archive.document(value.id);
+    base.requireHead(value.expectedRevision);
+    const header = base.snapshot();
     const source = this.#archive.revision(value.id, value.expectedRevision);
     const { bytes, processing } = await derive({
       id: source.metadata.id,
@@ -224,12 +204,12 @@ export class RevisionPreparation {
       format: header.format,
       bytes: source.bytes,
     });
-    const inspection = await this.#inspect(
+    const inspection = await this.#formats.inspect(
       header.format,
       bytes,
       context.signal,
     );
-    const next = revision({
+    const metadata = revision({
       command,
       documentId: header.id,
       title: header.title,
@@ -240,16 +220,8 @@ export class RevisionPreparation {
       bytes,
       provenance: source.metadata.provenance,
     });
-    const document = owner.revise(value.expectedRevision, next);
-    return () =>
-      this.#archive.publish(
-        document,
-        next,
-        bytes,
-        inspection,
-        value.expectedRevision,
-        processing,
-      );
+    const prepared = { metadata, bytes, inspection, processing };
+    return () => this.#archive.reviseDocument(prepared);
   }
 
   // Restoring publishes the earlier revision's exact bytes on top of the

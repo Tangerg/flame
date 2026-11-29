@@ -20,7 +20,9 @@ The private SQLite archive owns revisions, derivative assets and original comman
 receipts. Receipts bind the validated canonical input by digest, so retired upload
 chunks leave no payload in the ledger. Business payload bytes and pending-command
 admission are budgeted independently of retained outcomes. Completed identities
-remain readable and cannot recreate a discarded upload or removed document. Revision publication and command settlement share one transaction.
+remain readable and cannot recreate a discarded upload or removed document.
+Preparation produces native bytes and evidence. The archive advances the current
+document, publishes the revision and settles the command in one transaction.
 The backend SDK owns transaction admission and fences the original connection
 after an unconfirmed rollback. Reads and receipt lookup resume only after reopening.
 A cancellation observed before publication can be confirmed in its original receipt. An admitted command with no observed settlement remains unconfirmed after interruption;
