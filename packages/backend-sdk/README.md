@@ -7,6 +7,11 @@ Portable method admission and schema validation use the released `@frame/sdk/nod
 Capability; exact JSON uses `@frame/sdk/json`. The Runtime executes managed
 backends through Frame process, Host, runner and lifetime ownership.
 
+A connected backend describes its contracts and validates inputs during the
+handshake. Operations and Tool calls enter only after activation succeeds.
+Setup and activation failures begin closing the resources acquired for that
+activation.
+
 ```ts
 import { Backend, Capability, parseJSON } from "@flame/backend-sdk/mcp";
 import { runtime } from "@flame/backend-sdk";

@@ -135,7 +135,7 @@ export class Backend {
     const tool = this.#tools.get(params.name as string);
     if (!tool) throw new Error("plugin: tool is not published");
     const input = tool.admitInput(params.arguments ?? {});
-    const call = this.#call(extra.signal);
+    const call = await this.#call(extra.signal);
     try {
       const context = callContext({ input, _meta: params._meta }, call);
       context.signal.throwIfAborted();
@@ -200,7 +200,7 @@ export class Backend {
       bound,
       bound.method.admitInvocation(params.input, params.commandId),
     );
-    const call = this.#call(extra.signal);
+    const call = await this.#call(extra.signal);
     try {
       const context = callContext(
         params,
@@ -270,9 +270,8 @@ export class Backend {
     try {
       await this.#setupResult;
       return { value: true };
-    } catch (error) {
-      await closeOwned(this.#activation);
-      throw new Error("plugin: setup failed", { cause: error });
+    } catch (cause) {
+      return await this.#failActivation("setup", cause);
     } finally {
       extra.signal.removeEventListener("abort", abort);
     }
@@ -283,10 +282,24 @@ export class Backend {
     if (!this.#setupResult)
       throw new Error("plugin: setup is required before activation");
     const resource = await this.#setupResult;
-    this.#lifetime.signal.throwIfAborted();
-    this.#start ??= this.#activation.run(() => resource?.start?.());
+    this.#start ??= this.#activation
+      .run(() => resource?.start?.())
+      .catch((cause) => this.#failActivation("activation", cause));
     await this.#start;
+    this.#activation.signal.throwIfAborted();
     return { value: true };
+  }
+  async #failActivation(
+    phase: "setup" | "activation",
+    cause: unknown,
+  ): Promise<never> {
+    const message = `plugin: ${phase} failed`;
+    try {
+      await closeOwned(this.#activation);
+    } catch (cleanup) {
+      throw new AggregateError([cause, cleanup], message);
+    }
+    throw new Error(message, { cause });
   }
   #receive(
     name: string,
@@ -504,15 +517,20 @@ export class Backend {
       }
     })();
   }
-  #call(signal: AbortSignal): Lifetime {
+  async #call(signal: AbortSignal): Promise<Lifetime> {
+    const start = this.#start;
+    if (!start)
+      throw new Error("plugin: activation is required before calling a backend");
+    await start;
+    signal.throwIfAborted();
+    this.#activation.assertOpen();
     const owner = this.#lifetime.branch("call");
     owner.dependsOn(this.#activation);
     const cancel = () => owner.beginClose();
     owner.cleanup(() => {
       signal.removeEventListener("abort", cancel);
     }, "request-cancellation");
-    if (signal.aborted) cancel();
-    else signal.addEventListener("abort", cancel, { once: true });
+    signal.addEventListener("abort", cancel, { once: true });
     return owner;
   }
 

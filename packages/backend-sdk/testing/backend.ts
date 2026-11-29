@@ -141,7 +141,17 @@ toolReceipts(backend, (_context, input) => {
   };
 });
 backend.bindCapability("fixture", contract);
-backend.onSetup(() => {});
+backend.onSetup(({ contributions }) => {
+  if (!contributions.some(({ id }) => id === "failed-start")) return;
+  return {
+    start() {
+      throw new Error("fixture activation failed");
+    },
+    close() {
+      writeFileSync(new URL("./failed-start.txt", import.meta.url), "released");
+    },
+  };
+});
 backend.tool(
   {
     name: "host_echo",

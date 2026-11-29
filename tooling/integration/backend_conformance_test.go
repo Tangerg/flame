@@ -115,29 +115,52 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFixtureDescriptors(t, packageDirectory, map[string]any{"contract.json": contract.Descriptor(), "host.json": hostMethod.Descriptor()})
-	command := exec.Command(node.Command(), node.Arguments(filepath.Join(packageDirectory, "start.mjs"))...)
-	command.Env = []string{"PATH="}
-	var diagnostics typescriptDiagnostics
-	command.Stderr = &diagnostics
-	client := sdk.NewClient(&sdk.Implementation{Name: "go.conformance"}, nil)
-	if err := pluginmcp.RegisterClient(client); err != nil {
-		t.Fatal(err)
+	connect := func(t *testing.T) (*sdk.ClientSession, *typescriptDiagnostics) {
+		t.Helper()
+		command := exec.Command(node.Command(), node.Arguments(filepath.Join(packageDirectory, "start.mjs"))...)
+		command.Env = []string{"PATH="}
+		diagnostics := new(typescriptDiagnostics)
+		command.Stderr = diagnostics
+		client := sdk.NewClient(&sdk.Implementation{Name: "go.conformance"}, nil)
+		if err := pluginmcp.RegisterClient(client); err != nil {
+			t.Fatal(err)
+		}
+		session, err := client.Connect(t.Context(), &sdk.CommandTransport{Command: command}, nil)
+		if err != nil {
+			t.Fatalf("connect: %v; stderr: %s", err, diagnostics.String())
+		}
+		t.Cleanup(func() {
+			if err := session.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+		return session, diagnostics
 	}
-	session, err := client.Connect(t.Context(), &sdk.CommandTransport{Command: command}, nil)
-	if err != nil {
-		t.Fatalf("connect: %v; stderr: %s", err, diagnostics.String())
-	}
-	t.Cleanup(func() {
-		if err := session.Close(); err != nil {
-			t.Error(err)
+	t.Run("failed activation", func(t *testing.T) {
+		session, _ := connect(t)
+		capability, err := pluginmcp.ResolveCapability(t.Context(), session, "fixture", contract)
+		if err != nil {
+			t.Fatal(err)
+		}
+		binding, err := write.Bind(capability)
+		if err != nil {
+			t.Fatal(err)
+		}
+		contribution := pluginmcp.SetupContribution{ID: "failed-start", Export: "fixture", Requires: []pluginmcp.SetupDependency{}}
+		if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{contribution}, sdk.ParamsBase{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := pluginmcp.Activate(t.Context(), session); err == nil {
+			t.Fatal("failed startup was accepted")
+		}
+		if receipt, err := os.ReadFile(filepath.Join(packageDirectory, "failed-start.txt")); err != nil || string(receipt) != "released" {
+			t.Errorf("failed activation left its resource open: %q, %v", receipt, err)
+		}
+		if _, err := binding.CallCommand(t.Context(), "failed-activation", typescriptInput{Mode: echoMode, Value: jsontext.Value(`true`)}); err == nil {
+			t.Error("failed activation admitted a business command")
 		}
 	})
-	if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{{ID: "fixture", Export: "fixture", Requires: []pluginmcp.SetupDependency{}}}, sdk.ParamsBase{}); err != nil {
-		t.Fatalf("setup: %v; stderr: %s", err, diagnostics.String())
-	}
-	if err := pluginmcp.Activate(t.Context(), session); err != nil {
-		t.Fatal(err)
-	}
+	session, diagnostics := connect(t)
 	bound, err := pluginmcp.ResolveCapability(t.Context(), session, "fixture", contract)
 	if err != nil {
 		t.Fatalf("resolve: %v; stderr: %s", err, diagnostics.String())
@@ -152,6 +175,29 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	input.Value = exact.Bytes()
+	writeBinding, err := write.Bind(bound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const commandBeforeActivation = "before-activation"
+	refusesInactiveCommand := func(stage string) {
+		t.Helper()
+		if _, err := writeBinding.CallCommand(t.Context(), commandBeforeActivation, input); err == nil {
+			t.Errorf("%s admitted a command before activation", stage)
+		}
+	}
+	refusesInactiveCommand("discovery")
+	if err := pluginmcp.SetUp(t.Context(), session, []pluginmcp.SetupContribution{{ID: "fixture", Export: "fixture", Requires: []pluginmcp.SetupDependency{}}}, sdk.ParamsBase{}); err != nil {
+		t.Fatalf("setup: %v; stderr: %s", err, diagnostics.String())
+	}
+	refusesInactiveCommand("completed setup")
+	if err := pluginmcp.Activate(t.Context(), session); err != nil {
+		t.Fatal(err)
+	}
+	activated := typescriptInput{Mode: echoMode, Value: jsontext.Value(`"admitted after activation"`)}
+	if result, err := writeBinding.CallCommand(t.Context(), commandBeforeActivation, activated); err != nil || string(result.Value) != string(activated.Value) {
+		t.Fatalf("inactive requests consumed the command identity: %+v, %v", result, err)
+	}
 	output, err := readBinding.Call(t.Context(), input)
 	if err != nil || string(output.Value) != string(input.Value) {
 		t.Fatalf("exact round trip: %s, %v", output.Value, err)
@@ -163,10 +209,6 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 	_, err = readBinding.Call(t.Context(), typescriptInput{Mode: emptyRefusalMode, Value: input.Value})
 	if refusal, ok := errors.AsType[*framecall.Refusal](err); !ok || refusal.Code != "fixture_refused" || refusal.Message != "" {
 		t.Fatalf("empty-message business refusal lost its category: %v", err)
-	}
-	writeBinding, err := write.Bind(bound)
-	if err != nil {
-		t.Fatal(err)
 	}
 	input.Mode = invalidOutputMode
 	if _, err := writeBinding.CallCommand(t.Context(), "original", input); err == nil {
