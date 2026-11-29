@@ -49,6 +49,7 @@ its recorded publication time. The file proxy verifies that existing artifacts
 match the metadata and bytes derived from the frozen pin.
 The discovery list exposes tagged versions in their original spelling. A pinned
 pseudo-version resolves through its exact artifact path.
+Each open discovery file retains the complete list published when it was opened.
 
 ```sh
 node plugins/scripts/build-author-kit.mjs \

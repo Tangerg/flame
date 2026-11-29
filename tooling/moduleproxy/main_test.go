@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -192,5 +193,45 @@ func TestVersionPublicationCannotReplaceAnExistingArtifact(t *testing.T) {
 	actual, err := os.ReadFile(name)
 	if err != nil || string(actual) != "original" {
 		t.Fatalf("published bytes = %q, %v", actual, err)
+	}
+}
+
+func TestVersionListKeepsTheSnapshotAnExistingReaderOpened(t *testing.T) {
+	repository, git := newModuleRepository(t)
+	const modulePath = "example.com/proxy-snapshot"
+	const first = "v1.0.0"
+	const second = "v1.1.0"
+	if err := os.WriteFile(filepath.Join(repository, "go.mod"), []byte("module "+modulePath+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "go.mod")
+	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "frozen source")
+	frozen := git("rev-parse", "HEAD")
+	directory := t.TempDir()
+	publish := func(version string) {
+		t.Helper()
+		candidate := publication{repository: repository, revision: frozen, modulePath: modulePath, version: version}
+		if err := candidate.publishArtifacts(directory); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeVersionList(directory); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publish(first)
+	path := filepath.Join(directory, "list")
+	reader, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	publish(second)
+	previous, err := io.ReadAll(reader)
+	if err != nil || string(previous) != first+"\n" {
+		t.Fatalf("open reader saw a rewritten list: %q, %v", previous, err)
+	}
+	current, err := os.ReadFile(path)
+	if err != nil || string(current) != first+"\n"+second+"\n" {
+		t.Fatalf("new reader did not see the current list: %q, %v", current, err)
 	}
 }

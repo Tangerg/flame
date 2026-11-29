@@ -141,7 +141,7 @@ func writeVersionList(directory string) error {
 	if list != "" {
 		list += "\n"
 	}
-	return os.WriteFile(filepath.Join(directory, "list"), []byte(list), publishedFileMode)
+	return publishStagedFile(filepath.Join(directory, "list"), []byte(list), os.Rename)
 }
 
 func publicationTime(subdir, treeTime, source string, read func(...string) ([]byte, error)) (string, error) {
@@ -193,7 +193,25 @@ func versionInfo(version, timestamp string) ([]byte, error) {
 }
 
 func publishImmutable(name string, data []byte) error {
-	staged, err := os.CreateTemp(filepath.Dir(name), ".module-*")
+	return publishStagedFile(name, data, func(staged, destination string) error {
+		if err := os.Link(staged, destination); err == nil {
+			return nil
+		} else if !errors.Is(err, os.ErrExist) {
+			return err
+		}
+		original, err := os.ReadFile(destination)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(original, data) {
+			return fmt.Errorf("module proxy: immutable artifact differs: %s", destination)
+		}
+		return nil
+	})
+}
+
+func publishStagedFile(destination string, data []byte, install func(staged, destination string) error) error {
+	staged, err := os.CreateTemp(filepath.Dir(destination), ".module-*")
 	if err != nil {
 		return err
 	}
@@ -207,17 +225,5 @@ func publishImmutable(name string, data []byte) error {
 	if err := staged.Close(); err != nil {
 		return err
 	}
-	if err := os.Link(staged.Name(), name); err == nil {
-		return nil
-	} else if !errors.Is(err, os.ErrExist) {
-		return err
-	}
-	original, err := os.ReadFile(name)
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(original, data) {
-		return fmt.Errorf("module proxy: immutable artifact differs: %s", name)
-	}
-	return nil
+	return install(staged.Name(), destination)
 }
