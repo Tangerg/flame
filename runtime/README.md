@@ -100,9 +100,11 @@ writer completes the admitted creation and retains the result under its original
 Registration uses the shared Git repository. The selected checkout remains the
 handoff destination. Handoff previews bind tracked and untracked
 changes to the original checkout's branch and HEAD. Accepting a current preview
-stages its changes in that clean destination. The preview and receipt carry the
-exact patch that Git applies. Text patches must be valid UTF-8. Git's binary
-patches retain arbitrary file bytes. Use the `diff` attribute in `.gitattributes`
+stages its changes in that clean destination. The writer verifies the approved
+branch and commit and holds Git's reference locks through staging. A switch to
+another branch at the same commit requires a fresh preview. The preview and
+receipt carry the exact patch that Git applies. Text patches must be valid UTF-8.
+Git's binary patches retain arbitrary file bytes. Use the `diff` attribute in `.gitattributes`
 to mark files that Git should treat as binary. The release writer checks the
 owned registration against its original base in a Git reference transaction.
 It holds the HEAD lock and any attached branch lock through Git's non-forced

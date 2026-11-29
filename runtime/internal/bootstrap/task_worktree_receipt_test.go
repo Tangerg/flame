@@ -26,6 +26,8 @@ const (
 	beforeCheckoutRegistration     taskGitBoundary = "before-register"
 	afterCheckoutRegistration      taskGitBoundary = "after-register"
 	beforeHandoffPreview           taskGitBoundary = "before-preview"
+	beforeHandoffLock              taskGitBoundary = "before-handoff-lock"
+	beforeHandoffApply             taskGitBoundary = "before-apply"
 	afterHandoffApply              taskGitBoundary = "after-apply"
 	beforeUntrackedInclusion       taskGitBoundary = "before-untracked-inclusion"
 	beforeCheckoutReleasePreflight taskGitBoundary = "before-release-preflight"
@@ -316,6 +318,7 @@ for argument do
   case "$argument" in
     list) if [ "$previous" = worktree ]; then operation=preview; fi ;;
     apply) operation=apply ;;
+    update-ref) operation=handoff-lock ;;
     --intent-to-add) if [ "$previous" = add ]; then operation=untracked-inclusion; fi ;;
     *'^{commit}') operation=resolve-base ;;
     add) if [ "$previous" = worktree ]; then operation=register; fi ;;

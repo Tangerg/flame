@@ -154,12 +154,11 @@ func At(ctx context.Context, dir string, args ...string) (Result, error) {
 	return Run(ctx, env, nil, append(prefix, args...)...)
 }
 
-func ApplyIndexPatch(ctx context.Context, dir string, patch string) (Result, error) {
-	prefix, env := worktreeInvocation(dir)
-	// Git checks that affected files match the index before writing, and local
-	// apply.whitespace settings must not rewrite the reviewed patch.
-	args := append(prefix, "apply", "--index", "--whitespace=nowarn", "-")
-	return Run(ctx, env, strings.NewReader(patch), args...)
+const preservePatchWhitespace = "--whitespace=nowarn"
+
+func (write WorktreeWrite) StagePatch(gitDir, worktree, patch string) (Result, error) {
+	return write(strings.NewReader(patch), "--git-dir="+gitDir, "--work-tree="+worktree,
+		"apply", "--index", preservePatchWhitespace, "-")
 }
 
 func PrepareCheckoutTree(ctx context.Context, repository, head, patch, index string) (string, error) {
@@ -181,7 +180,7 @@ func PrepareCheckoutTree(ctx context.Context, repository, head, patch, index str
 	if _, err := run(nil, "read-tree", head); err != nil {
 		return "", err
 	}
-	if _, err := run(strings.NewReader(patch), "apply", "--cached", "--whitespace=nowarn", "-"); err != nil {
+	if _, err := run(strings.NewReader(patch), "apply", "--cached", preservePatchWhitespace, "-"); err != nil {
 		return "", err
 	}
 	return run(nil, "write-tree")

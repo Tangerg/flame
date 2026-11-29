@@ -13,43 +13,47 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/capture"
 )
 
+const BranchRefPrefix = "refs/heads/"
+
 type WorktreeWrite func(input io.Reader, args ...string) (Result, error)
 
-func WithWorktreeHead(ctx context.Context, repository, registration, expected string, write func(WorktreeWrite) error) (err error) {
-	const (
-		head             = "HEAD"
-		detachedHeadExit = 1
-	)
-	prefix, env := worktreeInvocation(repository)
-	linked := append(prefix, "--git-dir="+registration)
-	check, err := prepareRefCheck(ctx, env, linked, head, expected, verifyDirectRef)
+type WorktreeRefs struct {
+	GitDir    string
+	CommonDir string
+}
+
+func (r WorktreeRefs) WithHead(ctx context.Context, directory, expected string, write func(WorktreeWrite) error) (err error) {
+	const head = "HEAD"
+	prefix, env := worktreeInvocation(directory)
+	headArgs := append(prefix, "--git-dir="+r.GitDir)
+	linked := r.GitDir != r.CommonDir
+	mode := verifyRefTarget
+	if linked {
+		mode = verifyDirectRef
+	}
+	check, err := prepareRefCheck(ctx, env, headArgs, head, expected, mode)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, check.finish()) }()
 	leases := []*os.File{check.input}
 
-	// A linked HEAD and its branch can live in separate reftable stores.
-	// Locking HEAD first fixes the choice of branch for the second check.
-	symbolic, err := Run(ctx, env, nil, append(linked, "symbolic-ref", "--quiet", "--no-recurse", head)...)
-	if err != nil {
-		return err
-	}
-	switch symbolic.ExitCode {
-	case 0:
-		branch := strings.TrimSuffix(string(symbolic.Stdout), "\n")
-		if !strings.HasPrefix(branch, "refs/heads/") {
-			return fmt.Errorf("git: worktree HEAD points outside the branch namespace: %q", branch)
+	// Linked HEAD and its branch can live in separate reftable stores.
+	// Holding HEAD first fixes the branch for the second transaction.
+	if linked {
+		branch, branchErr := linkedHeadBranch(ctx, env, headArgs, head)
+		if branchErr != nil {
+			return branchErr
 		}
-		branchCheck, err := prepareRefCheck(ctx, env, prefix, branch, expected, verifyRefTarget)
-		if err != nil {
-			return err
+		if branch != "" {
+			common := append(prefix, "--git-dir="+r.CommonDir)
+			branchCheck, lockErr := prepareRefCheck(ctx, env, common, branch, expected, verifyRefTarget)
+			if lockErr != nil {
+				return lockErr
+			}
+			defer func() { err = errors.Join(err, branchCheck.finish()) }()
+			leases = append(leases, branchCheck.input)
 		}
-		defer func() { err = errors.Join(err, branchCheck.finish()) }()
-		leases = append(leases, branchCheck.input)
-	case detachedHeadExit:
-	default:
-		return fmt.Errorf("git symbolic-ref HEAD exited %d: %s", symbolic.ExitCode, strings.TrimSpace(symbolic.Stderr))
 	}
 
 	return write(func(input io.Reader, args ...string) (Result, error) {
@@ -59,6 +63,26 @@ func WithWorktreeHead(ctx context.Context, repository, registration, expected st
 		command.ExtraFiles = leases
 		return runCommand(ctx, command)
 	})
+}
+
+func linkedHeadBranch(ctx context.Context, env, prefix []string, head string) (string, error) {
+	const detachedHeadExit = 1
+	symbolic, err := Run(ctx, env, nil, append(prefix, "symbolic-ref", "--quiet", "--no-recurse", head)...)
+	if err != nil {
+		return "", err
+	}
+	switch symbolic.ExitCode {
+	case 0:
+		branch := strings.TrimSuffix(string(symbolic.Stdout), "\n")
+		if !strings.HasPrefix(branch, BranchRefPrefix) {
+			return "", fmt.Errorf("git: worktree HEAD points outside the branch namespace: %q", branch)
+		}
+		return branch, nil
+	case detachedHeadExit:
+		return "", nil
+	default:
+		return "", fmt.Errorf("git symbolic-ref HEAD exited %d: %s", symbolic.ExitCode, strings.TrimSpace(symbolic.Stderr))
+	}
 }
 
 type refCheckMode string

@@ -79,15 +79,6 @@ const (
 	cancelTaskSetup     = 'c'
 )
 
-type handoffWrite struct {
-	Destination string `json:"destination"`
-	Patch       string `json:"patch"`
-}
-
-func (w handoffWrite) run(ctx context.Context) error {
-	return applyWorktreePatch(ctx, w.Destination, w.Patch)
-}
-
 type releaseWrite struct {
 	Manifest string           `json:"manifest"`
 	Removal  *checkoutRemoval `json:"removal,omitzero"`
@@ -299,8 +290,8 @@ func (p taskWritePlan) execution(scratch string, control *bufio.Reader, encodeCr
 		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
 		}
-		if !filepath.IsAbs(write.Destination) {
-			return nil, errors.New("workspace: handoff destination must be absolute")
+		if !filepath.IsAbs(write.Destination) || !filepath.IsAbs(write.CommonDir) || !validTaskSHA(write.Head.Commit) {
+			return nil, errors.New("workspace: handoff requires an absolute destination, an absolute Git directory, and an approved HEAD")
 		}
 		return p.replyAfter(write.run), nil
 	case writeRelease:

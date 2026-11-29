@@ -1,14 +1,100 @@
 package bootstrap
 
 import (
+	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"sync"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 )
+
+func TestTaskWorktreeHandoffBindsTheDestinationAtWriteTime(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the Git timing fixture uses a POSIX shell")
+	}
+	for _, boundary := range []taskGitBoundary{beforeHandoffLock, beforeHandoffApply} {
+		t.Run(string(boundary), func(t *testing.T) { testHandoffWhileSwitchingBranch(t, boundary) })
+	}
+}
+
+func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
+	t.Helper()
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
+	git("branch", "replacement")
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := poMCPConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
+		Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD",
+	}, "create-handoff-task").(*protocol.TaskWorktree)
+	const file, contents = "handed-off.txt", "approved staged change"
+	if err := os.WriteFile(filepath.Join(task.Workspace.Path, file), []byte(contents+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskWorktreeRequest{ID: task.ID}, "").(*protocol.WorktreeHandoff)
+
+	entered, proceed := holdTaskGitBoundary(t, boundary)
+	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	var caller sync.WaitGroup
+	defer func() {
+		cancel()
+		if err := os.WriteFile(proceed, nil, 0o600); err != nil {
+			t.Error(err)
+		}
+		caller.Wait()
+	}()
+	request := protocol.ApplyWorktreeHandoffRequest{ID: task.ID, Digest: preview.Digest}
+	options := protocol.CallMetadata{IdempotencyKey: "apply-approved-handoff"}
+	result := make(chan protocol.OperationResult, 1)
+	caller.Go(func() { result <- r.endpoint.Invoke(ctx, delivery.TaskWorktreesApply, request, options) })
+	awaitTaskGitBoundary(t, ctx, entered, result)
+	switchBranch := exec.CommandContext(ctx, realGit, "-C", source, "switch", "--quiet", "replacement")
+	output, switchErr := switchBranch.CombinedOutput()
+	if boundary == beforeHandoffLock && switchErr != nil {
+		t.Fatalf("switch before lock: %v: %s", switchErr, output)
+	}
+	if boundary == beforeHandoffApply && switchErr == nil {
+		t.Errorf("Git switched the destination branch while the approved handoff was writing: %s", output)
+	}
+	if err := os.WriteFile(proceed, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	caller.Wait()
+	applied := <-result
+	if boundary == beforeHandoffLock {
+		for _, attempt := range []protocol.OperationResult{
+			applied, r.endpoint.Invoke(ctx, delivery.TaskWorktreesApply, request, options),
+		} {
+			if attempt.Failure == nil || !errors.Is(attempt.Failure, protocol.ErrRevisionConflict) || !attempt.Failure.RPCData().RecordedOutcome {
+				t.Errorf("handoff to a replaced branch = %+v, %v; want recorded revision conflict", attempt.Value, attempt.Failure)
+			}
+		}
+		if status := git("status", "--porcelain"); status != "" {
+			t.Errorf("refused handoff changed the destination: %s", status)
+		}
+		return
+	}
+	if applied.Failure != nil {
+		t.Fatalf("approved handoff failed: %v", applied.Failure)
+	}
+	if branch := git("branch", "--show-current"); branch != "target" {
+		t.Errorf("handoff was applied to branch %q; want target", branch)
+	}
+	if staged := git("show", ":"+file); staged != contents {
+		t.Errorf("staged contents = %q; want %q", staged, contents)
+	}
+}
 
 func TestTaskWorktreeHandoffTargetsTheOriginalCheckoutHead(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
