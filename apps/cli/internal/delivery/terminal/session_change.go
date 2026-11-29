@@ -25,6 +25,11 @@ type sessionChangeReceipt struct {
 	action  string
 }
 
+type sessionMutationResult struct {
+	session    conversation.Session
+	cleanupErr error
+}
+
 func (r sessionChangeReceipt) summary() string {
 	return r.action + " · " + displayTitle(r.session)
 }
@@ -36,27 +41,30 @@ const (
 	openCreatedSession
 )
 
-func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source sessionOpeningSource, command func(context.Context) (conversation.Session, error)) {
+func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source sessionOpeningSource, command func(context.Context) (sessionMutationResult, error)) {
 	if !l.beginSessionChange(text.working) {
 		return
 	}
-	l.runSessionChangeStep(text.working, command, func(committed conversation.Session, err error) {
+	l.runSessionChangeStep(text.working, command, func(committed sessionMutationResult, err error) {
 		if err != nil {
 			l.root.message(text.working + " failed: " + err.Error())
 			l.settleSessionChange()
 			return
 		}
-		receipt := &sessionChangeReceipt{session: committed, action: text.committed}
+		receipt := &sessionChangeReceipt{session: committed.session, action: text.committed}
 		l.state.change.receipt = receipt
 		if source == openCreatedSession {
-			l.finishSessionOpening(conversation.SessionSnapshot{Session: committed}, nil)
+			l.finishSessionOpening(conversation.SessionSnapshot{Session: receipt.session}, nil)
 			return
 		}
 		l.runSessionChangeStep(receipt.summary()+" · opening",
 			func(ctx context.Context) (conversation.SessionSnapshot, error) {
 				return l.readSessionAfterMutation(ctx, receipt.session.ID)
 			},
-			l.finishSessionOpening,
+			func(snapshot conversation.SessionSnapshot, err error) {
+				l.finishSessionOpening(snapshot, err)
+				l.report(workbenchSessionFork, committed.cleanupErr)
+			},
 		)
 	})
 }

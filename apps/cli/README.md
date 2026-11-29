@@ -70,6 +70,10 @@ Runtime operation.
 When `/mcp-auth <server>` loses an acknowledgement, repeat the same command in
 the same terminal to recover the original authorization attempt.
 
+When a Session fork loses its acknowledgement, repeat the original `/fork` or
+`flame sessions fork` request. The Workbench retains the original command
+identity across process restarts and either entry point can recover its receipt.
+
 Workspace `/diff --raw` displays the original patch, including file headers and
 line-termination markers. `/diff --rows` renders Runtime's per-file rows with
 old/new line numbers, rename paths, binary changes and truncation feedback.

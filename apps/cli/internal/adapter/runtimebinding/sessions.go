@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -136,11 +137,11 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 	return projectSessionResult("update session", input.SessionID, updated, err)
 }
 
-func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession) (conversation.Session, error) {
-	if err := input.Validate(); err != nil {
+func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession, commandID authoring.CommandID) (conversation.Session, error) {
+	options, err := r.originalCommandOptions(commandID)
+	if err != nil {
 		return conversation.Session{}, err
 	}
-	options := r.commandOptions()
 	forked, err := r.sessionCatalog.ForkSession(ctx, protocol.ForkSessionRequest{
 		SessionID: input.SessionID, FromRunID: input.FromRunID, Title: input.Title,
 	}, options)

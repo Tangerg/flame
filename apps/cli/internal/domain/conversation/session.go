@@ -491,9 +491,9 @@ func (u UpdateSession) Validate() error {
 }
 
 type ForkSession struct {
-	SessionID string
-	FromRunID string
-	Title     string
+	SessionID string `json:"sessionId"`
+	FromRunID string `json:"fromRunId,omitzero"`
+	Title     string `json:"title,omitzero"`
 }
 
 func (f ForkSession) Validate() error {

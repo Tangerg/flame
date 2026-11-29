@@ -192,14 +192,15 @@ func (l *sessionLifecycle) relocateSession(path string) {
 	}
 	sessionID := l.state.current.ID
 	text := sessionChangeText{working: "relocating session", committed: "relocated session"}
-	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (conversation.Session, error) {
+	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
 		latest, err := l.runtime.GetSession(ctx, sessionID)
 		if err != nil {
-			return conversation.Session{}, err
+			return sessionMutationResult{}, err
 		}
-		return l.runtime.UpdateSession(ctx, conversation.UpdateSession{
+		updated, err := l.runtime.UpdateSession(ctx, conversation.UpdateSession{
 			SessionID: sessionID, Workspace: &path, ExpectedRevision: latest.Session.Revision,
 		})
+		return sessionMutationResult{session: updated}, err
 	})
 }
 
@@ -208,8 +209,9 @@ func (l *sessionLifecycle) startSessionInWorkspace(workspace string) {
 	if l.state.freshness == sessionMissing {
 		text = sessionChangeText{working: "current session missing · creating a replacement", committed: "created replacement session"}
 	}
-	l.runSessionMutation(text, openCreatedSession, func(ctx context.Context) (conversation.Session, error) {
-		return l.runtime.CreateSession(ctx, conversation.CreateSession{Workspace: workspace})
+	l.runSessionMutation(text, openCreatedSession, func(ctx context.Context) (sessionMutationResult, error) {
+		created, err := l.runtime.CreateSession(ctx, conversation.CreateSession{Workspace: workspace})
+		return sessionMutationResult{session: created}, err
 	})
 }
 

@@ -238,15 +238,29 @@ func newSessionsForkCommand(provider runtimeProvider) *cobra.Command {
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			runtime, err := provider.Runtime(cmd)
+			runtime, profile, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
-			forked, err := runtime.ForkSession(cmd.Context(), conversation.ForkSession{SessionID: args[0], FromRunID: fromRun, Title: title})
+			policy, err := mutation.NewReplayPolicy(profile.IdempotencyLimits(), time.Now)
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), forked.ID)
+			journal, err := provider.workbench()
+			if err != nil {
+				return err
+			}
+			forked, err := session.Fork(cmd.Context(), runtime, journal, conversation.ForkSession{
+				SessionID: args[0], FromRunID: fromRun, Title: title,
+			}, policy)
+			closeErr := journal.Close()
+			if err != nil {
+				return errors.Join(err, closeErr)
+			}
+			if cleanupErr := errors.Join(forked.LocalCleanupError, closeErr); cleanupErr != nil {
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "session forked. Local state cleanup is pending (%v)\n", cleanupErr)
+			}
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), forked.Session.ID)
 			return err
 		},
 	}

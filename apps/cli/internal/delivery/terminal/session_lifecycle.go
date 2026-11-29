@@ -102,8 +102,9 @@ func (l *sessionLifecycle) forkSession(request conversation.ForkSession) {
 	if request.FromRunID != "" {
 		text.working += " from " + shortIdentity(request.FromRunID)
 	}
-	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (conversation.Session, error) {
-		return l.runtime.ForkSession(ctx, request)
+	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
+		forked, err := session.Fork(ctx, l.runtime, l.workbench, request, l.replayPolicy)
+		return sessionMutationResult{session: forked.Session, cleanupErr: forked.LocalCleanupError}, err
 	})
 }
 

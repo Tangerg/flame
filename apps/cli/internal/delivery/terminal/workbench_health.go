@@ -7,6 +7,7 @@ const (
 	workbenchResumeOutbox
 	workbenchRunOutbox
 	workbenchSteerOutbox
+	workbenchSessionFork
 	workbenchDraft
 	workbenchConcernCount
 )

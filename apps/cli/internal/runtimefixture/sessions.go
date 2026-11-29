@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/packages/go-sdk/exactint"
@@ -261,7 +262,7 @@ func availableWorkspace(path string) workspace.Workspace {
 	return workspace.Workspace{Path: path, RepositoryRoot: path, Availability: protocol.WorkspaceAvailable}
 }
 
-func (r *Runtime) ForkSession(ctx context.Context, in conversation.ForkSession) (conversation.Session, error) {
+func (r *Runtime) ForkSession(ctx context.Context, in conversation.ForkSession, _ authoring.CommandID) (conversation.Session, error) {
 	if err := context.Cause(ctx); err != nil {
 		return conversation.Session{}, err
 	}
