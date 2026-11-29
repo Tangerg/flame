@@ -122,7 +122,9 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       if (++observations === 2) realizedChange.resolve();
     });
     const modules = new ComponentModules();
-    const generation = RuntimeConnectionGeneration.forProcess("package-catalog");
+    const namespace = fixture.negotiated?.limits.idempotency.namespace;
+    if (!namespace) throw new Error("the Runtime store was not negotiated");
+    const generation = RuntimeConnectionGeneration.forProcess("package-catalog", namespace);
     const host = await startKernel([
       definePlugin({
         name: "flame.test.installed-package-catalog",

@@ -15,6 +15,7 @@ import { RenderingComponent } from "@/features/plugins/ui/InstalledComponent";
 import { PACKAGES_KEY } from "@/features/plugins/adapters/packages";
 import { COMPOSITION_SAMPLES } from "./compositionFixtureStates";
 import { createCompositionTransport } from "./compositionTransport";
+import { VISUAL_RUNTIME_GENERATION } from "./agentFixtureFacts";
 import declaration from "../../../../examples/plugins/composition/provider/package/io.github.tangerg.flame/declaration.json";
 import frames from "../../../../examples/plugins/composition/provider/package/io.github.tangerg.flame/contracts/frames.json";
 
@@ -79,7 +80,10 @@ export async function createCompositionFixture(
     }),
   );
   queryClient.setQueryData([PACKAGES_KEY], [installation]);
-  const generation = RuntimeConnectionGeneration.forProcess("composition-lab");
+  const generation = RuntimeConnectionGeneration.forProcess(
+    "composition-lab",
+    VISUAL_RUNTIME_GENERATION.storeNamespace,
+  );
   const compositions = new ComponentCompositions(
     runtime,
     modules,

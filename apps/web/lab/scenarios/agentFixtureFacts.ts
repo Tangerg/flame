@@ -37,10 +37,6 @@ function visualFeatureCapabilities(): Record<
   );
 }
 
-export const VISUAL_RUNTIME_GENERATION = RuntimeConnectionGeneration.forProcess(
-  "visual-runtime-connection",
-);
-
 export const VISUAL_CAPABILITIES: ServerCapabilities = {
   runEvents: [],
   runtimeTopics: [
@@ -66,5 +62,10 @@ export const VISUAL_CAPABILITIES: ServerCapabilities = {
     mcpAuthorizationAttempts: { retentionSeconds: 600 },
   },
 };
+
+export const VISUAL_RUNTIME_GENERATION = RuntimeConnectionGeneration.forProcess(
+  "visual-runtime-connection",
+  VISUAL_CAPABILITIES.limits.idempotency.namespace,
+);
 
 export const VISUAL_PLUGIN_DIGEST = "a".repeat(64);

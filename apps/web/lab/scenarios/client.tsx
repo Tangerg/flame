@@ -31,8 +31,6 @@ import { ThemeProvider } from "@/features/theme/public/theme";
 import { VISUAL_RUNTIME_GENERATION } from "./agentFixtureFacts";
 import { type RuntimeServerScope } from "@/features/connection/public/services";
 
-const VISUAL_RUNTIME_STORE = "visual-runtime";
-
 /** One browser fixture owns these feature instances; production has no default instance. */
 export function createVisualClient(runtimeClient: () => FlameClient, messages: NotificationFeed) {
   const host = createBrowserHost();
@@ -43,7 +41,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   const replacements = new Set<() => void>();
   const scope: RuntimeServerScope = {
     followStore(onStore) {
-      onStore(VISUAL_RUNTIME_STORE, null);
+      onStore(VISUAL_RUNTIME_GENERATION.storeNamespace, null);
       return () => undefined;
     },
     subscribeReplacement(listener: () => void) {

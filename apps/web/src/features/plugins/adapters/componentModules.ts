@@ -22,6 +22,7 @@ import {
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { NativeComponentMount } from "@/features/plugins/adapters/NativeComponentMount";
+import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 export interface LoadedComponent {
   component: PluginComponent;
@@ -47,6 +48,13 @@ interface ControlChannel {
   readonly control: HTTPControl;
 }
 
+interface RealmHost {
+  readonly endpoint: string;
+  readonly storeNamespace: string;
+}
+
+type DocumentPhase = "active" | "reloadRequired" | "retiring";
+
 // A component unit exports exactly the published component contract and imports nothing.
 function assertComponentPlan(unit: PlannedUnit, contract: Service<SourceComponent>["ref"]): void {
   if (
@@ -63,7 +71,10 @@ function assertComponentPlan(unit: PlannedUnit, contract: Service<SourceComponen
 
 // Shared imports must come from this host's module profile, so the component
 // renders with the host's React, SDK and UI instances.
-function componentConfiguration(configurationJson: string): { componentId: string; export: string } {
+function componentConfiguration(configurationJson: string): {
+  componentId: string;
+  export: string;
+} {
   const configuration = parseJSON(configurationJson) as {
     componentId?: unknown;
     export?: unknown;
@@ -72,8 +83,10 @@ function componentConfiguration(configurationJson: string): { componentId: strin
   };
   if (
     !configuration ||
-    typeof configuration.componentId !== "string" || !configuration.componentId ||
-    typeof configuration.export !== "string" || !configuration.export
+    typeof configuration.componentId !== "string" ||
+    !configuration.componentId ||
+    typeof configuration.export !== "string" ||
+    !configuration.export
   )
     throw new FrameError(
       "contract_mismatch",
@@ -107,7 +120,9 @@ export class ComponentModules {
   readonly #modules = new RealmModules((unit, signal) => this.#openArtifact(unit, signal));
   readonly #wrap: (children: ReactNode) => ReactNode;
   #client?: FlameClient;
-  #generation?: object;
+  #generation?: RuntimeConnectionGeneration;
+  #originalHost?: RealmHost;
+  #selectedHost?: RealmHost;
   #session?: PluginBrowserSession;
   #runtime?: Runtime;
   #channel?: ControlChannel;
@@ -117,14 +132,11 @@ export class ComponentModules {
   #closingMutation?: MutationPromise<void>;
   #sealed = false;
   #retiring?: Promise<void>;
-  #closed = false;
+  #phase: DocumentPhase = "active";
   // An acquisition completes only after this Realm's control pump prepares its plan.
   // Concurrent acquisitions can hold every browser connection to the Runtime origin
   // and starve the pump they wait for, so the Realm admits one at a time.
   #admissions: Promise<unknown> = Promise.resolve();
-  // A cleanup-only Realm keeps its evaluated modules, so only a controlled
-  // window reload can restore its components.
-  #reloadRequired = false;
   readonly #reloadListeners = new Set<() => void>();
 
   constructor(wrap: (children: ReactNode) => ReactNode = (children) => children) {
@@ -135,21 +147,62 @@ export class ComponentModules {
     reportPluginError("installed-components", "other", error, diagnostics);
   };
 
-  disconnect(): void {
+  observeHost(host: RealmHost | null): void {
+    const previous = this.reloadRequired();
     this.#runtime?.disconnect();
+    if (host) this.#selectedHost = host;
+    if (previous !== this.reloadRequired()) this.#announceReload();
   }
 
-  readonly reloadRequired = (): boolean => this.#reloadRequired;
+  #storeChanged(): boolean {
+    return Boolean(
+      this.#originalHost &&
+      this.#selectedHost &&
+      this.#originalHost.storeNamespace !== this.#selectedHost.storeNamespace,
+    );
+  }
+
+  #addressDisplaced(host: RealmHost): boolean {
+    return (
+      this.#selectedHost?.endpoint === host.endpoint &&
+      this.#selectedHost.storeNamespace !== host.storeNamespace
+    );
+  }
+
+  readonly reloadRequired = (): boolean => this.#phase !== "active" || this.#storeChanged();
+
+  #changePhase(phase: DocumentPhase): void {
+    const previous = this.reloadRequired();
+    this.#phase = phase;
+    if (previous !== this.reloadRequired()) this.#announceReload();
+  }
+
+  #announceReload(): void {
+    for (const listener of this.#reloadListeners) listener();
+  }
 
   readonly subscribeReloadRequired = (listener: () => void): (() => void) => {
     this.#reloadListeners.add(listener);
     return () => this.#reloadListeners.delete(listener);
   };
 
-  async #connect(client: FlameClient, endpoint: string, generation: object): Promise<void> {
-    if (this.#closed) throw new FrameError("closed", "browser plugin bootstrap is closed");
+  async #connect(
+    client: FlameClient,
+    endpoint: string,
+    generation: RuntimeConnectionGeneration,
+  ): Promise<void> {
+    this.#bootstrap.assertOpen();
+    if (this.#originalHost && this.#originalHost.storeNamespace !== generation.storeNamespace)
+      throw new FrameError(
+        "reload_required",
+        "an evaluated browser Realm belongs to its original Runtime store",
+      );
     if (this.#connection) await this.#connection;
+    if (this.#phase === "retiring" && !this.#session)
+      throw new FrameError("closed", "this document is retiring its browser Realm");
     if (this.#generation === generation && this.#runtime) return;
+    const host = { endpoint, storeNamespace: generation.storeNamespace };
+    this.#originalHost ??= host;
     const previousClient = this.#client;
     this.#client = client;
     this.#connection = this.#bootstrap
@@ -175,7 +228,18 @@ export class ComponentModules {
           credential: session.credential,
           maximumMessageBytes: session.maximumMessageBytes,
           lifetime,
+          fetch: (input, init) => {
+            if (this.#addressDisplaced(host))
+              return Promise.reject(
+                new FrameError(
+                  "unavailable",
+                  "the original Runtime store no longer serves this address",
+                ),
+              );
+            return fetch(input, init);
+          },
         });
+        this.#originalHost = host;
         this.#session = session;
         this.#channel = { lifetime, control };
         if (this.#runtime) await this.#runtime.reconnect(control);
@@ -265,18 +329,16 @@ export class ComponentModules {
     scope: ContributionScope,
     client: FlameClient,
     endpoint: string,
-    generation: object,
+    generation: RuntimeConnectionGeneration,
     installation: PluginInstallation,
     entry: PluginClientComponent,
   ): Promise<LoadedComponent> {
     scope.lifetime.signal.throwIfAborted();
     await this.#connect(client, endpoint, generation);
     scope.lifetime.signal.throwIfAborted();
-    if (this.#runtime!.connection === "cleanupOnly") {
-      if (!this.#reloadRequired) {
-        this.#reloadRequired = true;
-        for (const listener of this.#reloadListeners) listener();
-      }
+    if (this.#runtime!.connection === "cleanupOnly" && this.#phase === "active")
+      this.#changePhase("reloadRequired");
+    if (this.#phase !== "active") {
       throw new FrameError(
         "reload_required",
         "the previous browser authority requires a controlled Realm reload",
@@ -290,15 +352,16 @@ export class ComponentModules {
     const acquire = async (parent?: Use): Promise<ComponentAcquisition> => {
       const runtime = this.#runtime!;
       const session = this.#session!;
-      if (runtime.connection !== "connected")
-        throw new FrameError(
-          "unavailable",
-          "component admission requires the current Host control channel",
-        );
       const operationId = crypto.randomUUID();
       const admission = this.#admissions.then(() =>
-        this.#bootstrap.run((signal) =>
-          this.#client!.plugins.acquireComponent(
+        this.#bootstrap.run((signal) => {
+          scope.lifetime.signal.throwIfAborted();
+          if (this.#phase !== "active" || runtime.connection !== "connected")
+            throw new FrameError(
+              "unavailable",
+              "component admission requires the current Host control channel",
+            );
+          return client.plugins.acquireComponent(
             {
               ...request,
               operationId,
@@ -306,8 +369,8 @@ export class ComponentModules {
               ...(parent ? { parentUseId: parent.id } : {}),
             },
             signal,
-          ),
-        ),
+          );
+        }),
       );
       this.#admissions = admission.catch(() => undefined);
       const grant = await admission;
@@ -395,18 +458,35 @@ export class ComponentModules {
   }
 
   close(): Promise<void> {
-    this.#closed = true;
-    this.#retiring ??= this.#close().finally(() => {
-      this.#retiring = undefined;
-    });
+    this.#retiring ??= Promise.resolve()
+      .then(() => this.#close())
+      .finally(() => {
+        this.#retiring = undefined;
+      });
+    this.#changePhase("retiring");
     return this.#retiring;
   }
 
   async #close(): Promise<void> {
     if (this.#connection) await this.#connection;
     if (this.#session && this.#runtime) {
-      // The Host seals a Realm before it grants a cleanup-only channel.
-      if (!this.#sealed && this.#runtime.connection !== "cleanupOnly") {
+      const displaced = this.#addressDisplaced(this.#originalHost!);
+      if (displaced && this.#runtime.pendingProofs.length > 0)
+        throw new FrameError(
+          "close_unconfirmed",
+          "restore the original Runtime store to deliver the browser Realm's pending exit proofs",
+        );
+      const original = this.#runtime.authority;
+      const { authority: attached } = this.#session;
+      // A restarted Host can receive the original proofs after a local close,
+      // even when Frame keeps reporting the connection as closed.
+      if (
+        !this.#sealed &&
+        this.#runtime.connection !== "cleanupOnly" &&
+        attached.id === original.id &&
+        attached.epoch === original.epoch &&
+        !displaced
+      ) {
         this.#closingMutation = this.#closingMutation
           ? this.#closingMutation.retry()
           : this.#client!.plugins.closeBrowserRealm({ realm: this.#session.realm });
@@ -414,10 +494,9 @@ export class ComponentModules {
         this.#sealed = true;
         this.#closingMutation = undefined;
       }
-      // The pump joins preparation and control work before the transport retires.
-      // The Runtime gate also checks the complete original proof outbox.
-      await this.#pump!.close();
+      // Keep the control pump recoverable until the original release is proved.
       await this.#runtime.reload(() => {});
+      await this.#pump!.close();
     }
     this.#channel?.lifetime.beginClose();
     const outcome = await this.#bootstrap.close();

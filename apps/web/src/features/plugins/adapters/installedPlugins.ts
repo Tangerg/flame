@@ -37,14 +37,18 @@ export function createInstalledPlugins(
       if (disposal) throw new Error("Installed plugins are disposed");
       if (stop) throw new Error("Installed plugins are already started");
       const replace = () => {
-        modules.disconnect();
+        const generation = runtime.connectionGeneration();
+        modules.observeHost(
+          generation
+            ? { endpoint: runtimeEndpoint(), storeNamespace: generation.storeNamespace }
+            : null,
+        );
         const intent = {};
         latest = intent;
         const predecessor = current;
         current = undefined;
         const release = predecessor?.[asyncDisposeSymbol]() ?? Promise.resolve();
         retiring = Promise.all([retiring, release]).then(async () => {
-          const generation = runtime.connectionGeneration();
           if (disposal || ctx.lifetime.signal.aborted || latest !== intent || generation === null)
             return;
           const owned = ctx.contributions.child("runtime-packages");

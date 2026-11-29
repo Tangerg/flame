@@ -17,7 +17,7 @@ export const en = {
   "packages.module.failed": "The plugin view couldn’t be loaded or displayed.",
   "packages.module.unavailable": "The plugin is unavailable.",
   "packages.module.reload": "Reload window",
-  "packages.reloadRequired": "The Runtime restarted. Reload the window to restore plugins.",
+  "packages.reloadRequired": "Reload the window to open plugins from the connected Runtime.",
   "packages.module.resolvingWorkspace": "Resolving the current workspace…",
   "packages.module.selectWorkspace": "Choose a session with a workspace to view this page.",
   "packages.providers.title": "Provider selections",

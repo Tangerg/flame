@@ -460,8 +460,12 @@ boundary. Client effects and toolbar actions have no surface to recover in, so
 their failures go to plugin diagnostics and leave the host layout unchanged.
 After a Runtime restart the Host has already sealed the cleanup-only Realm, so
 Reload window delivers its proofs without sealing it again, and a notice above
-the Composer offers the same reload. Component retirement and actual window
-reload keep their existing owners.
+the Composer offers the same reload. An evaluated Realm belongs to the verified
+Runtime store that admitted it. A replacement store requires a fresh document.
+The reload action waits for the original Realm's local releases and proof
+acknowledgements. If its address now serves a different store, restore the
+original store to deliver any pending proofs. The original control channel can
+reattach during retirement while new component admissions stay closed.
 
 An independently mounted component's render failure returns lost owned focus to
 its existing reading host before fallback appears. Later outside focus, explicit

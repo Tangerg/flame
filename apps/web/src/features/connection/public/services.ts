@@ -1,13 +1,19 @@
 import { service } from "dougong";
 export class RuntimeConnectionGeneration {
-  private constructor(readonly processGeneration: string) {}
+  private constructor(
+    readonly processGeneration: string,
+    readonly storeNamespace: string,
+  ) {}
 
-  static forProcess(processGeneration: string): RuntimeConnectionGeneration {
-    return new RuntimeConnectionGeneration(processGeneration);
+  static forProcess(
+    processGeneration: string,
+    storeNamespace: string,
+  ): RuntimeConnectionGeneration {
+    return new RuntimeConnectionGeneration(processGeneration, storeNamespace);
   }
 
-  belongsTo(processGeneration: string): boolean {
-    return this.processGeneration === processGeneration;
+  belongsTo(processGeneration: string, storeNamespace: string): boolean {
+    return this.processGeneration === processGeneration && this.storeNamespace === storeNamespace;
   }
 }
 
