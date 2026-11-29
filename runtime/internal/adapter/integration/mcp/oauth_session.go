@@ -23,7 +23,13 @@ type oauthSessionStore interface {
 	RemoveOAuthSession(ctx context.Context, server mcpserver.ID, binding string) error
 }
 
-var errStoredOAuthRejected = errors.New("mcp oauth: stored session was rejected; sign in again")
+const (
+	oauthInvalidGrant       = "invalid_grant"
+	oauthInvalidClient      = "invalid_client"
+	oauthUnauthorizedClient = "unauthorized_client"
+)
+
+var errStoredOAuthRejected = errors.New("mcp oauth: token issuer rejected the stored grant")
 
 type storedOAuthSession struct {
 	Config storedOAuthConfig `json:"config"`
@@ -47,6 +53,12 @@ type storedOAuthToken struct {
 	Expiry       time.Time `json:"expiry,omitzero"`
 }
 
+func storedToken(token *oauth2.Token) storedOAuthToken {
+	return storedOAuthToken{
+		AccessToken: token.AccessToken, TokenType: token.TokenType, RefreshToken: token.RefreshToken, Expiry: token.Expiry.UTC(),
+	}
+}
+
 func encodeOAuthSession(cfg *oauth2.Config, token *oauth2.Token) ([]byte, error) {
 	if cfg == nil || token == nil {
 		return nil, errors.New("mcp oauth: config and token are required")
@@ -61,12 +73,7 @@ func encodeOAuthSession(cfg *oauth2.Config, token *oauth2.Token) ([]byte, error)
 			RedirectURL:  cfg.RedirectURL,
 			Scopes:       slices.Clone(cfg.Scopes),
 		},
-		Token: storedOAuthToken{
-			AccessToken:  token.AccessToken,
-			TokenType:    token.TokenType,
-			RefreshToken: token.RefreshToken,
-			Expiry:       token.Expiry,
-		},
+		Token: storedToken(token),
 	}
 	if err := session.validate(); err != nil {
 		return nil, err
@@ -164,76 +171,45 @@ func (s *oauthSession) remove(ctx context.Context) error {
 	return s.store.RemoveOAuthSession(ctx, s.server, s.binding)
 }
 
-type savingTokenSource struct {
-	mu     sync.Mutex
-	source oauth2.TokenSource
-	config oauth2.Config
-	last   *oauth2.Token
-	save   func(*oauth2.Config, *oauth2.Token) error
+type sessionTokenSource struct {
+	mu        sync.Mutex
+	ctx       context.Context
+	session   *oauthSession
+	config    *oauth2.Config
+	source    oauth2.TokenSource
+	saved     storedOAuthToken
+	rejection error
 }
 
-type invalidatingTokenSource struct {
-	mu          sync.Mutex
-	source      oauth2.TokenSource
-	lifetime    context.Context
-	session     *oauthSession
-	invalidated bool
-}
-
-func newSavingTokenSource(source oauth2.TokenSource, cfg *oauth2.Config, token *oauth2.Token, save func(*oauth2.Config, *oauth2.Token) error) oauth2.TokenSource {
-	config := *cfg
-	config.Scopes = slices.Clone(cfg.Scopes)
-	clonedToken := token
-	if clonedToken != nil {
-		clonedToken = new(*clonedToken)
+func (s *oauthSession) tokenSource(ctx context.Context, cfg *oauth2.Config, token *oauth2.Token) oauth2.TokenSource {
+	return &sessionTokenSource{
+		ctx: ctx, session: s, config: cfg, source: cfg.TokenSource(ctx, token), saved: storedToken(token),
 	}
-	return &savingTokenSource{source: source, config: config, last: clonedToken, save: save}
 }
 
-func (s *savingTokenSource) Token() (*oauth2.Token, error) {
+func (s *sessionTokenSource) Token() (*oauth2.Token, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
+	if s.rejection != nil {
+		return nil, s.rejection
+	}
 	token, err := s.source.Token()
 	if err != nil {
-		return nil, err
+		if !oauthCredentialRejected(err) {
+			return nil, err
+		}
+		s.rejection = errors.Join(mcpserver.ErrAuthorizationRequired, errStoredOAuthRejected, s.session.remove(s.ctx))
+		return nil, s.rejection
 	}
-	if sameOAuthToken(s.last, token) {
+	updated := storedToken(token)
+	if updated == s.saved {
 		return token, nil
 	}
-	if err := s.save(&s.config, token); err != nil {
+	if err := s.session.save(s.ctx, s.config, token); err != nil {
 		return nil, err
 	}
-	s.last = token
-	if s.last != nil {
-		s.last = new(*s.last)
-	}
+	s.saved = updated
 	return token, nil
-}
-
-func sameOAuthToken(left, right *oauth2.Token) bool {
-	if left == nil || right == nil {
-		return left == right
-	}
-	return left.AccessToken == right.AccessToken &&
-		left.TokenType == right.TokenType &&
-		left.RefreshToken == right.RefreshToken &&
-		left.Expiry.Equal(right.Expiry)
-}
-
-func (i *invalidatingTokenSource) Token() (*oauth2.Token, error) {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.invalidated {
-		return nil, errors.Join(mcpserver.ErrAuthorizationRequired, errStoredOAuthRejected)
-	}
-	token, err := i.source.Token()
-	if err == nil || !oauthCredentialRejected(err) {
-		return token, err
-	}
-	i.invalidated = true
-	removeErr := i.session.remove(i.lifetime)
-	return nil, errors.Join(mcpserver.ErrAuthorizationRequired, errStoredOAuthRejected, err, removeErr)
 }
 
 func oauthCredentialRejected(err error) bool {
@@ -242,53 +218,27 @@ func oauthCredentialRejected(err error) bool {
 		return false
 	}
 	switch retrieveErr.ErrorCode {
-	case "invalid_grant", "invalid_client", "unauthorized_client":
+	case oauthInvalidGrant, oauthInvalidClient, oauthUnauthorizedClient:
 		return true
-	}
-	return retrieveErr.Response != nil &&
-		(retrieveErr.Response.StatusCode == http.StatusUnauthorized ||
-			retrieveErr.Response.StatusCode == http.StatusForbidden)
-}
-
-func invalidateRejectedTokens(
-	source oauth2.TokenSource,
-	lifetime context.Context,
-	session *oauthSession,
-) oauth2.TokenSource {
-	if session == nil {
-		return source
-	}
-	return &invalidatingTokenSource{
-		source: source, lifetime: lifetime, session: session,
+	default:
+		return false
 	}
 }
 
 // Boot never starts an interactive browser flow; an explicit authorization attempt
 // owns user interaction.
 type restoredOAuthHandler struct {
-	mu      sync.RWMutex
-	source  oauth2.TokenSource
-	session *oauthSession
+	source oauth2.TokenSource
 }
 
 var _ auth.OAuthHandler = (*restoredOAuthHandler)(nil)
 
 func (r *restoredOAuthHandler) TokenSource(context.Context) (oauth2.TokenSource, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
 	return r.source, nil
 }
 
-func (r *restoredOAuthHandler) Authorize(ctx context.Context, _ *http.Request, response *http.Response) error {
-	var responseErr error
-	if response != nil && response.Body != nil {
-		responseErr = response.Body.Close()
-	}
-	r.mu.Lock()
-	r.source = nil
-	r.mu.Unlock()
-	removeErr := r.session.remove(ctx)
-	return errors.Join(errStoredOAuthRejected, responseErr, removeErr)
+func (*restoredOAuthHandler) Authorize(_ context.Context, _ *http.Request, response *http.Response) error {
+	return rejectAuthorizationChallenge(response)
 }
 
 func restoreOAuthHandler(
@@ -318,14 +268,6 @@ func restoreOAuthHandler(
 		}
 		return nil, nil
 	}
-	source := newSavingTokenSource(
-		cfg.TokenSource(context.WithValue(lifetime, oauth2.HTTPClient, oauthHTTPClient()), token),
-		cfg,
-		token,
-		func(updatedConfig *oauth2.Config, updatedToken *oauth2.Token) error {
-			return session.save(lifetime, updatedConfig, updatedToken)
-		},
-	)
-	source = invalidateRejectedTokens(source, lifetime, session)
-	return &restoredOAuthHandler{source: source, session: session}, nil
+	refresh := context.WithValue(lifetime, oauth2.HTTPClient, oauthHTTPClient())
+	return &restoredOAuthHandler{source: session.tokenSource(refresh, cfg, token)}, nil
 }

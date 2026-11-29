@@ -207,15 +207,7 @@ func newOAuthHandler(
 			if client := tokenCtx.Value(oauth2.HTTPClient); client != nil {
 				refreshCtx = context.WithValue(refreshCtx, oauth2.HTTPClient, client)
 			}
-			source := newSavingTokenSource(
-				cfg.TokenSource(refreshCtx, token),
-				cfg,
-				token,
-				func(updatedConfig *oauth2.Config, updatedToken *oauth2.Token) error {
-					return session.save(lifetime, updatedConfig, updatedToken)
-				},
-			)
-			return invalidateRejectedTokens(source, lifetime, session), nil
+			return session.tokenSource(refreshCtx, cfg, token), nil
 		}
 	}
 	return auth.NewAuthorizationCodeHandler(config)

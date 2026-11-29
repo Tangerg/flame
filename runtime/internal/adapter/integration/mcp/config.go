@@ -267,7 +267,7 @@ func (a authorizationChallenge) TokenSource(ctx context.Context) (oauth2.TokenSo
 func (a authorizationChallenge) Authorize(ctx context.Context, request *http.Request, response *http.Response) error {
 	var err error
 	if a.oauth == nil {
-		err = errors.Join(fmt.Errorf("mcp: server responded %s", response.Status), response.Body.Close())
+		err = rejectAuthorizationChallenge(response)
 	} else {
 		err = a.oauth.Authorize(ctx, request, response)
 	}
@@ -278,6 +278,10 @@ func (a authorizationChallenge) Authorize(ctx context.Context, request *http.Req
 		return errors.Join(mcpserver.ErrAuthorizationRequired, err)
 	}
 	return errors.Join(errStaticAuthorizationRejected, err)
+}
+
+func rejectAuthorizationChallenge(response *http.Response) error {
+	return errors.Join(fmt.Errorf("mcp: server returned HTTP %d", response.StatusCode), response.Body.Close())
 }
 
 func (h *headerRoundTripper) validateTarget(target *url.URL) error {

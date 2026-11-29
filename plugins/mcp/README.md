@@ -114,6 +114,8 @@ the published retention window.
 A server that challenges an OAuth-eligible connection can offer interactive
 sign-in. A server that rejects a configured Authorization header reports a
 configuration failure, so the saved value can be corrected.
+Resource access refusals and gateway errors preserve the saved OAuth refresh
+grant. An explicit credential rejection from the token issuer retires that grant.
 
 Runtime commits a Connector choice with the selection acknowledgement before
 switching live connections. Repeating the same choice reuses those connections.
