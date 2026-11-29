@@ -37,7 +37,7 @@ Protocol `2026-11-29.2` · 116 methods
 | `runs.resume` | command | stream | ownerRun | none | none | — | — | `run_not_found`, `interrupt_not_open`, `capability_not_negotiated`, `plugin_unavailable`, `plugin_changed` |
 | `runs.subscribe` | subscription | stream | none | run | none | — | — | `run_not_found`, `run_not_root`, `run_waiting`, `run_finished`, `stale_segment`, `replay_cursor_invalid`, `replay_unavailable`, `capability_not_negotiated` |
 | `runs.cancel` | command | unary | replayResponse | none | none | — | — | `run_not_found`, `run_finished`, `session_busy`, `capability_not_negotiated`, `plugin_unavailable` |
-| `runs.steer` | command | unary | ownerRun | none | none | — | — | `run_not_found`, `run_not_root`, `run_waiting`, `run_finished`, `stale_segment` |
+| `runs.steer` | command | unary | ownerRun | none | none | — | — | `run_not_found`, `run_not_root`, `run_waiting`, `run_finished`, `stale_segment`, `session_busy` |
 | `runs.get` | query | unary | none | none | none | — | — | `run_not_found`, `capability_not_negotiated` |
 | `runs.getAcceptance` | query | unary | none | none | none | — | — | — |
 | `runs.list` | query | unary | none | none | cursor | — | `childRuns` | `capability_not_negotiated` |

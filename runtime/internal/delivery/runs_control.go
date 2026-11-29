@@ -45,6 +45,8 @@ func wireCancellationError(err error) error {
 		return protocol.ErrRunFinished
 	case errors.Is(err, rundomain.ErrSessionBusy):
 		return protocol.ErrSessionBusy
+	case errors.Is(err, runs.ErrSegmentRecovering):
+		return wireLiveSegmentError(err)
 	case errors.Is(err, runs.ErrOriginalSourcePending):
 		return wireOriginalSourcePending(err)
 	case errors.Is(err, runs.ErrInvalidCancellationReason):

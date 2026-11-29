@@ -2332,6 +2332,10 @@
         {
           "code": -32026,
           "message": "stale_segment"
+        },
+        {
+          "code": -32018,
+          "message": "session_busy"
         }
       ],
       "x-flame-kind": "unary",

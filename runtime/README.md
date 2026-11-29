@@ -2087,7 +2087,9 @@ request identity while Scope admits the control and while the terminal
 transaction settles. A request timeout ends the caller's wait. The Run's
 cancellation continues under its original key. The Run owner records a definitive
 refusal even after the caller stops waiting. A refusal before cancellation
-admission leaves the command key available. A waiting child whose original
+admission leaves the command key available. Steer and cancel return `session_busy`
+while the active Segment is recovering. The caller can retry the original
+command key once the Segment is live. A waiting child whose original
 source is still connecting returns `plugin_unavailable`. The caller can retry
 the same key when that source is ready. If an interrupt transaction has
 already begun, cancellation joins it before choosing the live or parked Run.

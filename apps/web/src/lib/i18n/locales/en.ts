@@ -743,7 +743,7 @@ export const en = {
   "rpcError.run_waiting": "That run is waiting for an answer — respond to it instead.",
   "rpcError.run_finished": "That run has already finished.",
   "rpcError.stale_segment": "That run has moved on — reload it to see where it stands.",
-  "rpcError.session_busy": "Session is busy — wait for the current run to finish.",
+  "rpcError.session_busy": "The session is busy. Try again when it’s ready.",
   "rpcError.checkpoint_unavailable": "No file checkpoint for that turn — nothing was changed.",
   "rpcError.checkpoint_conflict":
     "Restore was refused to protect files not saved in the checkpoint. No files were changed.",

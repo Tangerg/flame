@@ -124,6 +124,7 @@ func registerRuns(registry *Registry) {
 			Error(), protocol.ErrRunWaiting.
 			Error(), protocol.ErrRunFinished.
 			Error(), protocol.ErrStaleSegment.
+			Error(), protocol.ErrSessionBusy.
 			Error(),
 		},
 	}, func(service interface {

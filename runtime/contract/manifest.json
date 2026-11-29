@@ -450,7 +450,8 @@
         "run_not_root",
         "run_waiting",
         "run_finished",
-        "stale_segment"
+        "stale_segment",
+        "session_busy"
       ]
     },
     {
@@ -2564,6 +2565,7 @@
         "methods": [
           "runs.cancel",
           "runs.start",
+          "runs.steer",
           "sessions.export",
           "sessions.exportTrajectory",
           "sessions.fork",

@@ -293,6 +293,8 @@ func wireLiveSegmentError(err error) error {
 		return protocol.NewFailure(protocol.ErrRunFinished, err.Error(), err)
 	case errors.Is(err, runs.ErrStaleSegment):
 		return protocol.NewFailure(protocol.ErrStaleSegment, err.Error(), err)
+	case errors.Is(err, runs.ErrSegmentRecovering):
+		return protocol.NewFailure(protocol.ErrSessionBusy, "the active segment is recovering", err)
 	case errors.Is(err, runs.ErrReplayCursorInvalid):
 		return protocol.NewFailure(protocol.ErrReplayCursorInvalid, err.Error(), err)
 	case errors.Is(err, runs.ErrReplayUnavailable):

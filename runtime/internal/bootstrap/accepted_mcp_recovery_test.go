@@ -22,6 +22,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/invocation"
 )
 
 const acceptedCrashMCPEnv = "FLAME_TEST_ACCEPTED_MCP_URL"
@@ -89,6 +90,9 @@ func TestAcceptedContinuationKeepsOwnershipWhileMCPReconnects(t *testing.T) {
 	t.Run("changed_catalog", func(t *testing.T) {
 		testAcceptedContinuationMCPStartup(t, "replacement_continuation_probe", protocol.OutcomeLost)
 	})
+	t.Run("controls_after_reattachment", func(t *testing.T) {
+		testAcceptedContinuationMCPStartup(t, acceptedCrashMCPTool, protocol.OutcomeCanceled)
+	})
 }
 
 func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outcome protocol.RunOutcomeType) {
@@ -115,7 +119,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	id := accepted[0].RootRunID().String()
 	original := accepted[0].Segments[len(accepted[0].Segments)-1]
 	upstream.cold.Store(true)
-	model, releaseModel := holdRecoveryReply(acceptedCrashModel(t, home))
+	model, enteredModel, releaseModel := holdRecoveryReply(acceptedCrashModel(t, home))
 	defer releaseModel()
 	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.approvalMode = approval.ModeSafe
@@ -164,6 +168,21 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	client, arriving := connectRecoveryObserver(t, host)
 	target := protocol.SubscribeRunRequest{RunID: id, SegmentID: original.SegmentID.String(), Snapshot: true}
 	options := protocol.RunSubscriptionOptions{RequestMeta: acceptedCommandOptions().RequestMeta}
+	steer := protocol.SteerRunRequest{
+		RunID: id, ExpectedSegmentID: target.SegmentID,
+		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Inspect the finished effect."}},
+	}
+	steerKey := protocol.CommandOptions{IdempotencyKey: "steer-recovering-segment", RequestMeta: options.RequestMeta}
+	stopRun := protocol.CancelRunRequest{RunID: id, Reason: "Stop after the approved effect."}
+	stopKey := protocol.CommandOptions{IdempotencyKey: "cancel-recovering-segment", RequestMeta: options.RequestMeta}
+	if outcome == protocol.OutcomeCanceled {
+		if _, err := client.SteerRun(ctx, steer, steerKey); !errors.Is(err, protocol.ErrSessionBusy) {
+			t.Errorf("steer while the exact Segment was recovering = %v, want session_busy", err)
+		}
+		if _, err := client.CancelRun(ctx, stopRun, stopKey); !errors.Is(err, protocol.ErrSessionBusy) {
+			t.Errorf("cancel while the exact Segment was recovering = %v, want session_busy", err)
+		}
+	}
 	detaching, detach := context.WithTimeout(ctx, 150*time.Millisecond)
 	defer detach()
 	if _, _, err := client.SubscribeRun(detaching, target, options); !errors.Is(err, context.DeadlineExceeded) {
@@ -207,6 +226,22 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 			}) {
 			t.Fatalf("subscription opened on a different Segment: %+v", reply)
 		}
+		if outcome == protocol.OutcomeCanceled {
+			waitForSignal(t, enteredModel, "the restored model call after the approved effect")
+			admitted, err := client.SteerRun(ctx, steer, steerKey)
+			if err != nil || admitted.UserItemID == "" {
+				t.Fatalf("retry steer on the restored Segment = %+v, %v", admitted, err)
+			}
+			canceled, err := client.CancelRun(ctx, stopRun, stopKey)
+			if err != nil || canceled.Run.ID != id || canceled.Run.Outcome == nil ||
+				canceled.Run.Outcome.Type != protocol.OutcomeCanceled || canceled.Run.Outcome.Detail != stopRun.Reason {
+				t.Fatalf("retry cancel on the restored Segment = %+v, %v", canceled, err)
+			}
+			replayed, err := client.SteerRun(ctx, steer, steerKey)
+			if err != nil || *replayed != *admitted {
+				t.Fatalf("steer acceptance changed after cancel = %+v, %v", replayed, err)
+			}
+		}
 		releaseModel()
 		events := waitForRunEvents(t, collectRunEvents(stream.events), "the resumed HTTP observation")
 		if !slices.ContainsFunc(events, func(event protocol.RunEvent) bool {
@@ -223,7 +258,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	effect, err := os.ReadFile(filepath.Join(home, "effect.txt"))
 	switch outcome {
-	case protocol.OutcomeCompleted:
+	case protocol.OutcomeCompleted, protocol.OutcomeCanceled:
 		if err != nil || string(effect) != "executed" {
 			t.Fatalf("committed approval produced effect %q, %v", effect, err)
 		}
@@ -284,19 +319,22 @@ func startUnrelatedRecoveryProbe(t *testing.T, api *delivery.Handler, home, prob
 	}
 }
 
-func holdRecoveryReply(model chat.Model) (chat.Model, func()) {
+func holdRecoveryReply(model chat.Model) (chat.Model, <-chan struct{}, func()) {
+	entered := make(chan struct{})
+	enter := sync.OnceFunc(func() { close(entered) })
 	release := make(chan struct{})
 	waiting := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if slices.ContainsFunc(request.Messages, func(message chat.Message) bool { return message.Role == chat.RoleTool }) {
+			enter()
 			select {
 			case <-release:
 			case <-ctx.Done():
-				return nil, context.Cause(ctx)
+				return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: context.Cause(ctx)}
 			}
 		}
 		return model.Call(ctx, request)
 	})}
-	return waiting, sync.OnceFunc(func() { close(release) })
+	return waiting, entered, sync.OnceFunc(func() { close(release) })
 }
 
 func connectRecoveryObserver(t *testing.T, host *Instance) (*runtimeclient.Client, <-chan struct{}) {

@@ -160,7 +160,10 @@ func (c *Cancellations) Cancel(ctx context.Context, cmd CancelCommand) (CancelRe
 	if child && target.MemberID == "" {
 		return CancelResult{}, fmt.Errorf("runs: running child Run %q has no admitted executor member", cmd.RunID)
 	}
-	live, err := c.liveCancellationSegment(ctx, target)
+	live, _, err := c.segments.addressLiveSegment(ctx, target.Root.ID(), target.Root.ActiveSegmentID())
+	if errors.Is(err, ErrRunWaiting) || errors.Is(err, ErrStaleSegment) {
+		return CancelResult{}, fmt.Errorf("%w: %w", rundomain.ErrSessionBusy, err)
+	}
 	if err != nil {
 		return CancelResult{}, err
 	}
@@ -174,27 +177,6 @@ func (c *Cancellations) Cancel(ctx context.Context, cmd CancelCommand) (CancelRe
 		return c.cancelLiveChild(cmd, target, ref, live.owner)
 	}
 	return c.cancelLiveRoot(cmd, ref, live.owner)
-}
-
-func (c *Cancellations) liveCancellationSegment(ctx context.Context, target CancellationTarget) (liveSegment, error) {
-	live, found := c.segments.registry.Running(target.Root.ID())
-	if found && target.Root.Executes(live.record.SegmentID) {
-		return live, nil
-	}
-	// A retiring owner can leave the registry after the durable snapshot.
-	current, exists, err := c.runs.Run(ctx, target.Run.ID())
-	switch {
-	case err != nil:
-		return liveSegment{}, err
-	case !exists:
-		return liveSegment{}, fmt.Errorf("%w: %q", ErrRunNotFound, target.Run.ID())
-	case current.State().IsTerminal():
-		return liveSegment{}, fmt.Errorf("%w: %q", ErrRunFinished, current.ID())
-	case !current.Executes(target.Run.ActiveSegmentID()):
-		return liveSegment{}, fmt.Errorf("%w: Run %q changed segments during cancellation", rundomain.ErrSessionBusy, current.ID())
-	default:
-		return liveSegment{}, fmt.Errorf("runs: root Run %q has no live owner for segment %q", target.Root.ID(), target.Root.ActiveSegmentID())
-	}
 }
 
 type liveCancellationResult struct {
