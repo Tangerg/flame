@@ -8,6 +8,7 @@ import (
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	"github.com/Tangerg/scope/agent/interaction"
@@ -325,6 +326,9 @@ func (i *InteractionExecutor) resolveInteractionManifest(
 		retained = &toolset.Retained{Capture: captured, Bindings: checkpoint.bindings, Resources: checkpoint.resources}
 	}
 	manifest, err := i.config.ToolResolver.Manifest(ctx, group, retained, profile)
+	if checkpoint != nil && errors.Is(err, plugin.ErrStale) {
+		err = fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
+	}
 	if err != nil {
 		return toolset.Manifest{}, fmt.Errorf("execution: resolve Interaction %s Tools: %w", group, err)
 	}

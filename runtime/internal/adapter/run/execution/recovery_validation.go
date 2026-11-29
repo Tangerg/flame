@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"iter"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
@@ -27,6 +28,13 @@ func validateRecovery(ctx context.Context, program scoperun.Program[scoperun.Pay
 	}
 	if err == nil {
 		return errors.New("execution: read-only recovery unexpectedly acquired a writer")
+	}
+	// Scope can wrap cancellation as an invalid snapshot without proving it unusable.
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	if errors.Is(err, scoperun.ErrInvalidLog) || errors.Is(err, scoperun.ErrInvalidProgram) {
+		return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
 	}
 	return err
 }

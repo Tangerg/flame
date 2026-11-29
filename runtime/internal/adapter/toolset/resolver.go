@@ -11,11 +11,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
@@ -42,8 +39,9 @@ type Resolver struct {
 
 	mcp atomic.Pointer[mcpCatalog]
 
-	listMCPExposure func(context.Context) ([]domaintool.Ref, error)
-	restoreMCP      func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+	externalDirectoryReady func() bool
+	listMCPExposure        func(context.Context) ([]domaintool.Ref, error)
+	restoreMCP             func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
 }
 
 type audience uint8
@@ -95,25 +93,26 @@ type staticSpec struct {
 }
 
 type resolverDeps struct {
-	GoalAvailable   func(context.Context) (bool, error)
-	PlanAvailable   func(context.Context) (bool, error)
-	SkillSources    promptsource.SkillSources
-	SkillsUserDir   string
-	SkillUsage      builtin.SkillUsageRecorder
-	Shell           []toolcontract.Tool
-	AskUser         toolcontract.Tool
-	EnterPlan       toolcontract.Tool
-	ExitPlan        toolcontract.Tool
-	Plan            toolcontract.Tool
-	ToolResult      toolcontract.Tool
-	Script          toolcontract.Tool
-	GoalGet         toolcontract.Tool
-	GoalReport      toolcontract.Tool
-	ProposeSkill    toolcontract.Tool
-	CodeIntel       CodeIntelligence
-	ReadTracker     *readTracker
-	ListMCPExposure func(context.Context) ([]domaintool.Ref, error)
-	RestoreMCP      func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+	GoalAvailable          func(context.Context) (bool, error)
+	PlanAvailable          func(context.Context) (bool, error)
+	SkillSources           promptsource.SkillSources
+	SkillsUserDir          string
+	SkillUsage             builtin.SkillUsageRecorder
+	Shell                  []toolcontract.Tool
+	AskUser                toolcontract.Tool
+	EnterPlan              toolcontract.Tool
+	ExitPlan               toolcontract.Tool
+	Plan                   toolcontract.Tool
+	ToolResult             toolcontract.Tool
+	Script                 toolcontract.Tool
+	GoalGet                toolcontract.Tool
+	GoalReport             toolcontract.Tool
+	ProposeSkill           toolcontract.Tool
+	CodeIntel              CodeIntelligence
+	ReadTracker            *readTracker
+	ExternalDirectoryReady func() bool
+	ListMCPExposure        func(context.Context) ([]domaintool.Ref, error)
+	RestoreMCP             func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
 }
 
 func newResolver(d resolverDeps) (*Resolver, error) {
@@ -123,7 +122,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 	}{
 		{"read tracker", d.ReadTracker}, {"code intelligence", d.CodeIntel}, {"Skill usage recorder", d.SkillUsage},
 		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable},
-		{"MCP exposure policy", d.ListMCPExposure}, {"MCP restoration", d.RestoreMCP},
+		{"external MCP directory readiness", d.ExternalDirectoryReady}, {"MCP exposure policy", d.ListMCPExposure}, {"MCP restoration", d.RestoreMCP},
 		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"set_plan", d.Plan},
 		{"read_tool_result", d.ToolResult}, {"run_script", d.Script}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
 	} {
@@ -156,11 +155,12 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 			{tool: d.GoalGet, audience: audienceRoot, placement: rootTail},
 			{tool: d.GoalReport, audience: audienceRoot, placement: rootTail, availability: goalRunsOnly},
 		},
-		codeIntel:       d.CodeIntel,
-		readTracker:     d.ReadTracker,
-		pathLocker:      keylock.NewSet(),
-		listMCPExposure: d.ListMCPExposure,
-		restoreMCP:      d.RestoreMCP,
+		codeIntel:              d.CodeIntel,
+		readTracker:            d.ReadTracker,
+		pathLocker:             keylock.NewSet(),
+		externalDirectoryReady: d.ExternalDirectoryReady,
+		listMCPExposure:        d.ListMCPExposure,
+		restoreMCP:             d.RestoreMCP,
 	}
 	return resolver, nil
 }
@@ -188,143 +188,6 @@ func (r *Resolver) createGoalTool() toolcontract.Tool {
 	r.lateMu.RLock()
 	defer r.lateMu.RUnlock()
 	return r.createGoal
-}
-
-type mcpCatalog struct {
-	tools   []toolcontract.Tool
-	pending []mcpserver.ID
-}
-
-func (r *Resolver) mcpTools(ctx context.Context, retained *Retained) ([]toolcontract.Tool, []mcpserver.ID, func() error, error) {
-	disabled, err := r.disabledMCPTools(ctx)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	snapshot := r.mcp.Load()
-	if snapshot == nil {
-		snapshot = &mcpCatalog{}
-	}
-	if retained == nil {
-		tools, err := exposedMCPTools(snapshot.tools, nil, disabled)
-		return tools, slices.Clone(snapshot.pending), nil, err
-	}
-	users := make([]domaintool.Ref, 0, len(retained.MCP))
-	var installed []domaintool.Ref
-	for _, ref := range retained.MCP {
-		server, _, _ := ref.MCP()
-		if _, managed := server.Origin().Installation(); managed {
-			installed = append(installed, ref)
-		} else {
-			users = append(users, ref)
-		}
-	}
-	current, err := exposedMCPTools(snapshot.tools, users, disabled)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	var pending []mcpserver.ID
-	for _, source := range snapshot.pending {
-		if slices.ContainsFunc(users, func(ref domaintool.Ref) bool {
-			server, _, _ := ref.MCP()
-			return server == source
-		}) {
-			pending = append(pending, source)
-		}
-	}
-	if len(installed) == 0 {
-		return current, pending, nil, nil
-	}
-	original, release, err := r.restoreMCP(ctx, installed, cloneManifestBindings(retained.Bindings))
-	if err != nil {
-		if release != nil {
-			err = errors.Join(err, release())
-		}
-		return nil, nil, nil, err
-	}
-	if release == nil {
-		return nil, nil, nil, errors.New("toolset: original MCP restoration requires resource ownership")
-	}
-	if err := validateRestoredMCP(original, installed, retained.Bindings); err != nil {
-		return nil, nil, nil, errors.Join(err, release())
-	}
-	original, err = exposedMCPTools(original, installed, disabled)
-	if err != nil {
-		return nil, nil, nil, errors.Join(err, release())
-	}
-	return append(slices.Clone(current), original...), pending, release, nil
-}
-
-func validateRestoredMCP(values []toolcontract.Tool, references []domaintool.Ref, bindings []plugin.Activation) error {
-	if len(values) != len(references) {
-		return fmt.Errorf("%w: original MCP tools are incomplete", plugin.ErrUnavailable)
-	}
-	var seen []domaintool.Ref
-	for _, executable := range values {
-		ref, found, err := mcp.IdentifyTool(executable)
-		if err != nil {
-			return err
-		}
-		if !found || !slices.Contains(references, ref) || slices.Contains(seen, ref) {
-			return fmt.Errorf("%w: original MCP tool identity changed", plugin.ErrStale)
-		}
-		seen = append(seen, ref)
-		dependency, installed, err := InstallationDependency(executable)
-		if err != nil {
-			return err
-		}
-		if !installed {
-			return fmt.Errorf("%w: restored MCP tool is not installed", plugin.ErrInvalid)
-		}
-		server, _, _ := ref.MCP()
-		original, err := plugins.OriginalActivation(bindings, dependency.InstallationID, dependency.Digest, server.Name())
-		if err != nil {
-			return err
-		}
-		actual, err := InstallationActivation(executable)
-		if err != nil {
-			return err
-		}
-		if !actual.Equal(original) {
-			return fmt.Errorf("%w: original MCP setup binding changed", plugin.ErrStale)
-		}
-	}
-	return nil
-}
-
-func (r *Resolver) mcpSnapshot() []toolcontract.Tool {
-	p := r.mcp.Load()
-	if p == nil {
-		return nil
-	}
-	return p.tools
-}
-
-func exposedMCPTools(values []toolcontract.Tool, captured []domaintool.Ref, disabled map[domaintool.Ref]struct{}) ([]toolcontract.Tool, error) {
-	var out []toolcontract.Tool
-	for i, tool := range values {
-		ref, err := mcpToolRef(tool)
-		if err != nil {
-			return nil, err
-		}
-		_, hidden := disabled[ref]
-		if hidden || (captured != nil && !slices.Contains(captured, ref)) {
-			if out == nil {
-				out = append(make([]toolcontract.Tool, 0, len(values)-1), values[:i]...)
-			}
-			continue
-		}
-		if out != nil {
-			out = append(out, tool)
-		}
-	}
-	if out == nil {
-		return values, nil
-	}
-	return out, nil
-}
-
-func (r *Resolver) SetMCPTools(tools []toolcontract.Tool, pending []mcpserver.ID) {
-	r.mcp.Store(&mcpCatalog{tools: slices.Clone(tools), pending: slices.Clone(pending)})
 }
 
 // A replaced or compacted context must earn fresh read-before-write authority.
@@ -429,7 +292,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	}
 	tools.direct(localTools.edit)
 	tools.direct(localTools.applyPatch)
-	mcpTools, pending, closeMCP, err := r.mcpTools(ctx, retained)
+	mcpTools, pending, closeMCP, err := r.resolveMCPTools(ctx, retained)
 	if err != nil {
 		return manifestBuilder{}, err
 	}

@@ -26,6 +26,7 @@ type Attempt interface {
 
 type Connections interface {
 	Statuses() []mcpserver.ConnectionStatus
+	ConfirmExternalDirectory()
 	// A matching attempt keeps its ownership, so there is no new attempt to run.
 	EnsureConnection(ctx context.Context, target mcpserver.Server) (Attempt, error)
 	BeginReconnect(ctx context.Context, target mcpserver.Server) (Attempt, error)

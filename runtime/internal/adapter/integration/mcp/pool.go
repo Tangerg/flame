@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"iter"
+	"sync/atomic"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
@@ -27,11 +28,12 @@ const callbackPayloadBytes = 4 << 20
 var callbackPayloadLimits = pluginmcp.CallbackLimits{MaxRequestBytes: callbackPayloadBytes, MaxResponseBytes: callbackPayloadBytes}
 
 type Pool struct {
-	registry  sourceRegistry
-	inner     *connections
-	publish   invalidation.Publish
-	callbacks *pluginmcp.Callbacks
-	installed *Installed
+	externalDirectoryReady atomic.Bool
+	registry               sourceRegistry
+	inner                  *connections
+	publish                invalidation.Publish
+	callbacks              *pluginmcp.Callbacks
+	installed              *Installed
 }
 
 var _ mcpapp.Connections = (*Pool)(nil)
@@ -176,6 +178,10 @@ func (p *Pool) SetToolSink(sink func([]toolcontract.Tool, []mcpserver.ID), prepa
 	})
 	return nil
 }
+
+func (p *Pool) ConfirmExternalDirectory() { p.externalDirectoryReady.Store(true) }
+
+func (p *Pool) ExternalDirectoryReady() bool { return p.externalDirectoryReady.Load() }
 
 func (p *Pool) BeginShutdown() {
 	p.inner.beginShutdown()

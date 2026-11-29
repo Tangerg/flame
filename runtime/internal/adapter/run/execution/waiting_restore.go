@@ -84,7 +84,7 @@ func (i *InteractionExecutor) restoreContinuationTree(
 		}
 	}()
 	if pendingCheckpointSources(session, checkpoint) {
-		return errors.New("execution: required MCP source is still connecting")
+		return runs.ErrOriginalSourcePending
 	}
 	if err := session.validateContinuationTree(ctx, continuation, checkpoint, subtree == nil && boundary == interactionBoundaryAccepted); err != nil {
 		return fmt.Errorf("execution: validate continuation tree: %w", err)

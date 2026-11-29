@@ -32,15 +32,7 @@ func (i *interactionSession) validateContinuationTree(ctx context.Context, conti
 			return fmt.Errorf("%w: waiting tree contains unresolved effects", runs.ErrExecutorStateLost)
 		}
 	}
-	// Scope's pure restore validation may wrap cancellation as an invalid
-	// snapshot. An interrupted check proves nothing about checkpoint validity.
 	if err := validateRecovery(ctx, i.deployment, checkpoint.tree); err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return err
-		}
-		if errors.Is(err, scoperun.ErrInvalidLog) {
-			return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
-		}
 		return err
 	}
 	members, err := i.restoredExecutionMembers(continuation, snapshots, checkpoint.tree.Root)

@@ -124,6 +124,9 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	defer finish()
 	checkpoint := plan.checkpoint
 	session, err := i.assembleInteraction(ctx, plan.ref, checkpoint.restoredStart(plan.continuation), &checkpoint)
+	if errors.Is(err, runs.ErrExecutorStateLost) {
+		return runs.RecoveryUnavailable{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -135,16 +138,16 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	if pendingCheckpointSources(session, checkpoint) {
 		return runs.RecoveryDeferred{}, nil
 	}
+	if err := validateRecovery(ctx, session.deployment, checkpoint.tree); err != nil {
+		if errors.Is(err, runs.ErrExecutorStateLost) {
+			return runs.RecoveryUnavailable{}, nil
+		}
+		return nil, err
+	}
 	if err := session.verifySettledTools(ctx, checkpoint.tree, plan.proofs, plan.tools); err != nil {
 		return nil, err
 	}
 	if err := session.validateCapturedToolArguments(plan.inspection, plan.proofs); err != nil {
-		return nil, err
-	}
-	if err := validateRecovery(ctx, session.deployment, checkpoint.tree); err != nil {
-		if errors.Is(err, scoperun.ErrInvalidLog) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-			return runs.RecoveryUnavailable{}, nil
-		}
 		return nil, err
 	}
 	session.material.restoreCalibrations(checkpoint.contextByProcess)

@@ -2530,11 +2530,13 @@ workflow Tool offers separately for the root and delegated groups. A connection 
 publish between those resolutions, so a union cannot reconstruct either group's
 original authority. Recovery restores the captured offers and filters each group to
 its captured MCP references before discovery, name resolution and validation against
-the exact Deployment. A changed provider selection affects future Run captures.
-The restoration filter leaves the shared current catalog untouched. Recovery defers
-validation only when a source captured by that group is still connecting, without
-granting resumption or blocking startup on unrelated sources. Finish waiting work
-from earlier checkpoint formats with its original binary.
+the exact Deployment. Provider selections and MCP exposure edits affect future Run
+captures. Recovery reconstructs a private catalog, and Tool calls still require
+ordinary transport and approval checks. Validation of a captured external source
+waits for directory admission, and validation of any connecting original source waits
+for its result. A definitively missing deployment records a configuration loss for
+the affected Run. Inconclusive errors propagate to the startup reconciler.
+Finish waiting work from earlier checkpoint formats with its original binary.
 Plugin realization describes current release and backend availability separately.
 Server listing and startup enumerate desired definitions without realizing plugin resources;
 these reads cannot overwrite the state of an admitted connection.

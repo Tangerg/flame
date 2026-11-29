@@ -77,6 +77,9 @@ func (i *InteractionExecutor) probeAssembledTree(ctx context.Context, continuati
 	start := state.restoredStart(continuation)
 	ref := runs.ExecutorRef{SessionID: start.SessionID, ExecutorID: continuation.ExecutorID}
 	assembled, err := i.assembleInteraction(ctx, ref, start, &state)
+	if errors.Is(err, runs.ErrExecutorStateLost) {
+		return unresumable(ctx, continuation, run.LossConfigurationChanged, "captured Tool source changed", err)
+	}
 	if err != nil {
 		return runs.WaitingResumption{}, fmt.Errorf("execution: assemble Interaction checkpoint probe: %w", err)
 	}

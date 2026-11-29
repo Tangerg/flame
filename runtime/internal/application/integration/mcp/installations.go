@@ -36,7 +36,7 @@ func (c *Coordinator) ReconcileInstallation(ctx context.Context, servers []mcpse
 		return err
 	}
 	affected, selectionErr := c.external.Affected(ctx, servers)
-	result := c.reconcileSources(ctx, servers)
+	result := c.reconcileSources(ctx, mcpserver.OriginInstallation, servers)
 	if selectionErr != nil {
 		return errors.Join(result, selectionErr)
 	}
@@ -112,10 +112,10 @@ func (c *Coordinator) reconcileExternal(ctx context.Context) error {
 	for _, s := range definitions {
 		ids = append(ids, s.ID())
 	}
-	return c.reconcileSources(ctx, ids)
+	return c.reconcileSources(ctx, mcpserver.OriginUser, ids)
 }
 
-func (c *Coordinator) reconcileSources(ctx context.Context, servers []mcpserver.ID) error {
+func (c *Coordinator) reconcileSources(ctx context.Context, origin mcpserver.OriginKind, servers []mcpserver.ID) error {
 	write, err := c.beginMutation(ctx)
 	if err != nil {
 		return errors.Join(err, c.refuseUnrealized(ctx, servers))
@@ -140,6 +140,9 @@ func (c *Coordinator) reconcileSources(ctx context.Context, servers []mcpserver.
 			result = errors.Join(result, c.connections.Detach(id))
 		}
 		events = append(events, c.statusQueue.prepare(id))
+	}
+	if origin == mcpserver.OriginUser {
+		c.connections.ConfirmExternalDirectory()
 	}
 	write.unlock()
 	for _, event := range events {

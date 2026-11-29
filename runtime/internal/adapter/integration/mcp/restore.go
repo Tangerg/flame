@@ -81,8 +81,11 @@ func restoredSources(refs []domaintool.Ref) ([]mcpserver.ID, map[domaintool.Ref]
 
 func (p *Pool) borrowOriginal(ctx context.Context, source mcpserver.ID, activations []plugin.Activation) (*BorrowedSession, mcpserver.Server, error) {
 	descriptor, found, err := p.registry.Dispatchable(ctx, source)
-	if err != nil || !found || !descriptor.Enabled {
-		return nil, mcpserver.Server{}, errors.Join(ErrUnavailable, err)
+	if err != nil {
+		return nil, mcpserver.Server{}, err
+	}
+	if !found || !descriptor.Enabled {
+		return nil, mcpserver.Server{}, fmt.Errorf("%w: original MCP source %s was withdrawn", plugin.ErrStale, source)
 	}
 	installation, _ := source.Origin().Installation()
 	release, _, _ := descriptor.Source.Release()

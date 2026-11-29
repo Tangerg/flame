@@ -33,8 +33,9 @@ type BuildConfig struct {
 	GoalReader       goalReader
 	GoalReporter     builtin.GoalOutcomeReporter
 
-	ListMCPExposure func(context.Context) ([]tool.Ref, error)
-	RestoreMCP      func(context.Context, []tool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+	ExternalDirectoryReady func() bool
+	ListMCPExposure        func(context.Context) ([]tool.Ref, error)
+	RestoreMCP             func(context.Context, []tool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
 
 	SandboxShell         bool
 	SandboxReadOnlyPaths []string
@@ -111,22 +112,23 @@ func Build(config BuildConfig) (_ Built, err error) {
 	resolver, err := newResolver(resolverDeps{
 		SkillUsage:    config.SkillUsage,
 		SkillsUserDir: config.SkillsUserDir, SkillSources: config.SkillSources,
-		Shell:           shellTools,
-		AskUser:         askUserTool,
-		GoalAvailable:   config.GoalAvailable,
-		PlanAvailable:   config.PlanAvailable,
-		EnterPlan:       planFamily.Enter,
-		ExitPlan:        planFamily.Exit,
-		Plan:            planFamily.Set,
-		ToolResult:      toolResultTool,
-		Script:          scriptTool,
-		GoalGet:         goalGetTool,
-		GoalReport:      goalReportTool,
-		ProposeSkill:    proposeSkillTool,
-		CodeIntel:       config.CodeIntelligence,
-		ReadTracker:     tracker,
-		ListMCPExposure: config.ListMCPExposure,
-		RestoreMCP:      config.RestoreMCP,
+		Shell:                  shellTools,
+		AskUser:                askUserTool,
+		GoalAvailable:          config.GoalAvailable,
+		PlanAvailable:          config.PlanAvailable,
+		EnterPlan:              planFamily.Enter,
+		ExitPlan:               planFamily.Exit,
+		Plan:                   planFamily.Set,
+		ToolResult:             toolResultTool,
+		Script:                 scriptTool,
+		GoalGet:                goalGetTool,
+		GoalReport:             goalReportTool,
+		ProposeSkill:           proposeSkillTool,
+		CodeIntel:              config.CodeIntelligence,
+		ReadTracker:            tracker,
+		ExternalDirectoryReady: config.ExternalDirectoryReady,
+		ListMCPExposure:        config.ListMCPExposure,
+		RestoreMCP:             config.RestoreMCP,
 	})
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build resolver: %w", err)
