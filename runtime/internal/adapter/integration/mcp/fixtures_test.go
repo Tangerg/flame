@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"crypto/rand"
 	"sync"
 	"testing"
 	"time"
@@ -21,16 +20,6 @@ type memoryOAuthStore struct {
 	saveErr error
 }
 
-func (m *memoryOAuthStore) BeginOAuthSession(ctx context.Context, target mcpserver.OAuthTarget) (string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	m.target, m.binding, m.payload = target.Fingerprint(), rand.Text(), nil
-	return m.binding, nil
-}
-
 func (m *memoryOAuthStore) LoadOAuthSession(_ context.Context, target mcpserver.OAuthTarget) ([]byte, string, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -40,7 +29,7 @@ func (m *memoryOAuthStore) LoadOAuthSession(_ context.Context, target mcpserver.
 	return append([]byte(nil), m.payload...), m.binding, true, nil
 }
 
-func (m *memoryOAuthStore) SaveOAuthSession(ctx context.Context, _ mcpserver.ID, binding string, payload []byte) error {
+func (m *memoryOAuthStore) RefreshOAuthSession(ctx context.Context, _ mcpserver.ID, binding string, payload []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := ctx.Err(); err != nil {

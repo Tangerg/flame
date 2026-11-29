@@ -171,9 +171,10 @@ func (o *oauthFlow) close(ctx context.Context) error {
 type authorizationAttemptHandler struct {
 	auth.OAuthHandler
 	attempt context.Context
+	mu      sync.Mutex
 }
 
-func (h authorizationAttemptHandler) Authorize(ctx context.Context, request *http.Request, response *http.Response) error {
+func (h *authorizationAttemptHandler) Authorize(ctx context.Context, request *http.Request, response *http.Response) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(h.attempt, cancel)
@@ -182,13 +183,18 @@ func (h authorizationAttemptHandler) Authorize(ctx context.Context, request *htt
 	if h.attempt.Err() != nil {
 		return rejectAuthorizationChallenge(response)
 	}
+	// A simultaneous challenge could replace the browser callback or publish an older token source.
+	if !h.mu.TryLock() {
+		return rejectAuthorizationChallenge(response)
+	}
+	defer h.mu.Unlock()
 	return h.OAuthHandler.Authorize(ctx, request, response)
 }
 
 func newOAuthHandler(
-	ctx context.Context,
-	flow *oauthFlow,
-	lifetime context.Context,
+	ctx, lifetime context.Context,
+	redirectURI string,
+	fetch auth.AuthorizationCodeFetcher,
 	store oauthSessionStore,
 	target mcpserver.OAuthTarget,
 ) (auth.OAuthHandler, error) {
@@ -200,26 +206,31 @@ func newOAuthHandler(
 		DynamicClientRegistrationConfig: &auth.DynamicClientRegistrationConfig{
 			Metadata: &oauthex.ClientRegistrationMetadata{
 				ClientName:              "Flame",
-				RedirectURIs:            []string{flow.redirectURI},
+				RedirectURIs:            []string{redirectURI},
 				GrantTypes:              []string{"authorization_code", "refresh_token"},
 				ResponseTypes:           []string{"code"},
 				TokenEndpointAuthMethod: "none",
 			},
 		},
-		RedirectURL:              flow.redirectURI,
-		AuthorizationCodeFetcher: flow.fetch,
+		RedirectURL:              redirectURI,
+		AuthorizationCodeFetcher: fetch,
 		RequestRefreshToken:      store != nil,
 	}
 	if store != nil {
-		binding, err := store.BeginOAuthSession(ctx, target)
+		claim, err := store.BeginOAuthExchange(ctx, target)
 		if err != nil {
-			return nil, fmt.Errorf("mcp oauth: begin session for %q: %w", target.ID(), err)
+			return nil, fmt.Errorf("mcp oauth: begin exchange for %q: %w", target.ID(), err)
 		}
-		session := &oauthSession{store: store, server: target.ID(), binding: binding}
 		config.NewTokenSource = func(tokenCtx context.Context, cfg *oauth2.Config, token *oauth2.Token) (oauth2.TokenSource, error) {
-			if err := session.save(ctx, cfg, token); err != nil {
+			payload, err := encodeOAuthSession(cfg, token)
+			if err != nil {
 				return nil, err
 			}
+			binding, err := store.CommitOAuthGrant(ctx, target.ID(), claim, payload)
+			if err != nil {
+				return nil, fmt.Errorf("mcp oauth: commit grant for %q: %w", target.ID(), err)
+			}
+			session := &oauthSession{store: store, server: target.ID(), binding: binding}
 			refreshCtx := lifetime
 			if client := tokenCtx.Value(oauth2.HTTPClient); client != nil {
 				refreshCtx = context.WithValue(refreshCtx, oauth2.HTTPClient, client)
@@ -231,7 +242,7 @@ func newOAuthHandler(
 	if err != nil {
 		return nil, err
 	}
-	return authorizationAttemptHandler{OAuthHandler: handler, attempt: ctx}, nil
+	return &authorizationAttemptHandler{OAuthHandler: handler, attempt: ctx}, nil
 }
 
 // The issuer can differ from the MCP resource; form credentials must not follow a

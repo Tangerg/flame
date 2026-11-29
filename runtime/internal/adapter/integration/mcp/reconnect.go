@@ -84,7 +84,7 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		cancel()
 		err = errors.Join(err, flow.close(ctx))
 	}()
-	handler, err := newOAuthHandler(ctx, flow, c.lifetime, c.oauthSessions, target)
+	handler, err := newOAuthHandler(ctx, c.lifetime, flow.redirectURI, flow.fetch, c.oauthSessions, target)
 	if err != nil {
 		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)
 		return err

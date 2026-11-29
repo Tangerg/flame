@@ -35,7 +35,7 @@ func TestClosedOAuthAttemptCannotAuthorizeAReusedConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, setupErr := newOAuthHandler(attempt, flow, t.Context(), nil, target)
+	handler, setupErr := newOAuthHandler(attempt, t.Context(), flow.redirectURI, flow.fetch, nil, target)
 	finish()
 	if err := errors.Join(setupErr, flow.close(attempt)); err != nil {
 		t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 )
 
 func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
@@ -26,7 +27,16 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 		Connection: mcpserver.HTTPConnection{URL: upstream.URL + "/original"},
 	}}
 	current := original.Clone()
-	owner, err := newConnections(t.Context(), t.Context(), []ServerConfig{original}, &memoryOAuthStore{}, pluginmcp.NewCallbacks())
+	stores, err := persistencefixture.Open(t, t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := stores.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	owner, err := newConnections(t.Context(), t.Context(), []ServerConfig{original}, stores.MCPAuthorization(), pluginmcp.NewCallbacks())
 	if err != nil {
 		t.Fatal(err)
 	}

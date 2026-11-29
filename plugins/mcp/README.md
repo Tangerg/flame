@@ -119,6 +119,9 @@ grant. An explicit credential rejection from the token issuer retires that grant
 Issuer discovery, client registration and browser interaction use the lifetime of
 the explicit sign-in attempt. Connected sessions keep their token source for
 normal refreshes after the attempt ends.
+A new sign-in preserves the current grant until its replacement commits. The
+Runtime schema now stores exchange claims separately from issued grants. Use a
+fresh Runtime data directory for this development schema.
 
 Runtime commits a Connector choice with the selection acknowledgement before
 switching live connections. Repeating the same choice reuses those connections.

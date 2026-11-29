@@ -52,8 +52,6 @@ func modelInvocationUsageColumn() string {
 		modelInvocationStatePredicate([]modelref.InvocationState{modelref.InvocationCompleted}, endpointResponseStates()), string(modelref.InvocationFailed))
 }
 
-const oauthBindingColumn = "binding TEXT NOT NULL DEFAULT ''"
-
 const resultPublicationSourceColumn = "source_message_seq INTEGER REFERENCES messages(seq) ON DELETE SET NULL"
 const resultPublicationResultsColumn = "model_results TEXT CHECK (model_results IS NULL OR json_valid(model_results))"
 
@@ -482,6 +480,7 @@ func currentSchema() []string {
             BEGIN
                 SELECT RAISE(ABORT, 'MCP tool exposure limit exceeded');
             END`, mcpserver.MaxRemoteToolsPerServer),
+		mcpOAuthExchangeClaimsSchema(),
 		mcpOAuthSessionsSchema(),
 		`CREATE TABLE IF NOT EXISTS messages (
 			seq        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -666,13 +665,21 @@ func pluginReleaseServersSchema() string {
         )`, serverNameCheck())
 }
 
+func mcpOAuthExchangeClaimsSchema() string {
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_oauth_exchange_claims (
+			source_id INTEGER PRIMARY KEY REFERENCES mcp_sources(id) ON DELETE CASCADE,
+			target_fingerprint TEXT NOT NULL CHECK (%s),
+			claim TEXT NOT NULL CHECK (claim <> '')
+		)`, digestCheck("target_fingerprint"))
+}
+
 func mcpOAuthSessionsSchema() string {
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_oauth_sessions (
 			source_id   INTEGER PRIMARY KEY REFERENCES mcp_sources(id) ON DELETE CASCADE,
 			target_fingerprint TEXT NOT NULL CHECK (%s),
-			%s,
-			payload     BLOB NOT NULL
-		)`, digestCheck("target_fingerprint"), oauthBindingColumn)
+			binding TEXT NOT NULL CHECK (binding <> ''),
+			payload     BLOB NOT NULL CHECK (length(payload) > 0)
+		)`, digestCheck("target_fingerprint"))
 }
 
 func executorCheckpointResourcesSchema() string {

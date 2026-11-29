@@ -8,8 +8,8 @@ github.com/Tangerg/flame/packages/go-sdk v0.1.107-dev.20261129.t6dcbe6259d44 h1:
 github.com/Tangerg/flame/packages/go-sdk v0.1.107-dev.20261129.t6dcbe6259d44/go.mod h1:ac/7XqIV7/hoHSUsgCZ6a87CEGwHhIMJ15JRwqDK7cw=
 github.com/Tangerg/flame/packages/local-runtime v0.1.14-dev.20261123.tca9fa5e1c260 h1:cZf86C76xIr0cwocGSAcmpWpKxN04f33xvwIjdqEmPw=
 github.com/Tangerg/flame/packages/local-runtime v0.1.14-dev.20261123.tca9fa5e1c260/go.mod h1:k7GImwPntRgT/FNYEO+2Bx351W/ULxJUH2cU0y3zKRg=
-github.com/Tangerg/flame/runtime v0.1.255-dev.20261129.tdb8c77c8275c h1:NwL5LJwzLY6bLb7PWc9EhxMgNkv2OTDEws9AeD1JdwI=
-github.com/Tangerg/flame/runtime v0.1.255-dev.20261129.tdb8c77c8275c/go.mod h1:u4Gf7rS0+OyN8cTK9M7RxT8DDh2KCZ+OjxWZ8SFp6og=
+github.com/Tangerg/flame/runtime v0.1.256-dev.20261129.t5f1586661d1d h1:Ym1dlpQOFCpYY0tStwZGxZroq0zG6lW8Y7d+tSzcKAk=
+github.com/Tangerg/flame/runtime v0.1.256-dev.20261129.t5f1586661d1d/go.mod h1:u4Gf7rS0+OyN8cTK9M7RxT8DDh2KCZ+OjxWZ8SFp6og=
 github.com/Tangerg/frame v0.5.0 h1:x3uYmasJFadXT8q04awNt1Vd5Mfxq0jH91UyzYkul4w=
 github.com/Tangerg/frame v0.5.0/go.mod h1:4DlxVue90iin6SHiaHrMGiako9t9mNrHG7Ed3+YdMdg=
 github.com/Tangerg/go-sdk v1.9.0-scope.1 h1:2cV13pDEdGqNGfunLoeFxHw9Fb2IFk5x9d4EwxSmVjs=

@@ -16,11 +16,16 @@ import (
 	"golang.org/x/oauth2"
 )
 
-type oauthSessionStore interface {
-	BeginOAuthSession(ctx context.Context, target mcpserver.OAuthTarget) (binding string, err error)
+type oauthGrantStore interface {
 	LoadOAuthSession(ctx context.Context, target mcpserver.OAuthTarget) (payload []byte, binding string, found bool, err error)
-	SaveOAuthSession(ctx context.Context, server mcpserver.ID, binding string, payload []byte) error
+	RefreshOAuthSession(ctx context.Context, server mcpserver.ID, binding string, payload []byte) error
 	RemoveOAuthSession(ctx context.Context, server mcpserver.ID, binding string) error
+}
+
+type oauthSessionStore interface {
+	oauthGrantStore
+	BeginOAuthExchange(ctx context.Context, target mcpserver.OAuthTarget) (claim string, err error)
+	CommitOAuthGrant(ctx context.Context, server mcpserver.ID, claim string, payload []byte) (binding string, err error)
 }
 
 const (
@@ -151,18 +156,18 @@ func validateStoredOAuthURL(field, raw string) error {
 }
 
 type oauthSession struct {
-	store   oauthSessionStore
+	store   oauthGrantStore
 	server  mcpserver.ID
 	binding string
 }
 
-func (s *oauthSession) save(ctx context.Context, cfg *oauth2.Config, token *oauth2.Token) error {
+func (s *oauthSession) refresh(ctx context.Context, cfg *oauth2.Config, token *oauth2.Token) error {
 	payload, err := encodeOAuthSession(cfg, token)
 	if err != nil {
 		return err
 	}
-	if err := s.store.SaveOAuthSession(ctx, s.server, s.binding, payload); err != nil {
-		return fmt.Errorf("mcp oauth: persist session for %q: %w", s.server, err)
+	if err := s.store.RefreshOAuthSession(ctx, s.server, s.binding, payload); err != nil {
+		return fmt.Errorf("mcp oauth: persist refreshed grant for %q: %w", s.server, err)
 	}
 	return nil
 }
@@ -205,7 +210,7 @@ func (s *sessionTokenSource) Token() (*oauth2.Token, error) {
 	if updated == s.saved {
 		return token, nil
 	}
-	if err := s.session.save(s.ctx, s.config, token); err != nil {
+	if err := s.session.refresh(s.ctx, s.config, token); err != nil {
 		return nil, err
 	}
 	s.saved = updated
@@ -244,7 +249,7 @@ func (*restoredOAuthHandler) Authorize(_ context.Context, _ *http.Request, respo
 func restoreOAuthHandler(
 	ctx context.Context,
 	lifetime context.Context,
-	store oauthSessionStore,
+	store oauthGrantStore,
 	target mcpserver.OAuthTarget,
 ) (auth.OAuthHandler, error) {
 	if lifetime == nil {
