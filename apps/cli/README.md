@@ -124,7 +124,8 @@ contract for raw pipes; an unsupported descriptor backend is refused before read
 CLI defaults to remote mode at `http://127.0.0.1:17171`. Use `--runtime-mode embedded`
 to exclusively own the local Runtime data directory until shutdown completes.
 The CLI waits for its embedded Runtime to finish releasing resources before
-exiting. A second process interrupt forces immediate exit.
+exiting. The process reports the signal it received and returns status 130 for
+SIGINT or 143 for SIGTERM. A second process interrupt forces immediate exit.
 An empty or unreachable remote endpoint never selects an embedded Runtime.
 Set `--runtime-url`, `FLAME_CLI_RUNTIME_ENDPOINT`, or `runtime.endpoint` in user-level
 or explicitly selected `--config` YAML to attach to an already running Runtime

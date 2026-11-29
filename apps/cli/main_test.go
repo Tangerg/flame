@@ -80,7 +80,7 @@ func TestFlameProcess(t *testing.T) {
 		},
 		OpenWorkbench: openWorkbench,
 	}
-	os.Exit(runWithDependencies(dependencies, new(scriptedRuntimeOwner)))
+	os.Exit(runWithDependencies(dependencies, fixtureRuntimeOwner{}))
 }
 
 func buildProductionBinary(t *testing.T) string {
@@ -197,7 +197,7 @@ func runTestBinary(t *testing.T, binary string, environment []string, arguments 
 	return output
 }
 
-func TestHeadlessBinaryReturnsConventionalSignalExitCodes(t *testing.T) {
+func TestHeadlessBinaryReportsEachSignalOnceWithItsExitStatus(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows does not expose Unix signal exit semantics")
 	}
@@ -210,11 +210,13 @@ func TestHeadlessBinaryReturnsConventionalSignalExitCodes(t *testing.T) {
 		{name: "SIGINT", signal: os.Interrupt, want: 130},
 		{name: "SIGTERM", signal: syscall.SIGTERM, want: 143},
 	} {
-		t.Run(test.name, func(t *testing.T) { requireHeadlessSignalExit(t, binary, test.signal, test.want) })
+		t.Run(test.name, func(t *testing.T) {
+			requireHeadlessSignalExit(t, binary, test.signal, test.want, "received "+test.name)
+		})
 	}
 }
 
-func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, want int) {
+func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, status int, diagnostic string) {
 	t.Helper()
 	ready := make(chan struct{})
 	diagnostics := &runtimeDiagnostics{ready: ready}
@@ -249,8 +251,11 @@ func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, wa
 	case err := <-waited:
 		waiting = false
 		exit, ok := errors.AsType[*exec.ExitError](err)
-		if !ok || exit.ExitCode() != want {
-			t.Fatalf("signal exit = %v, want code %d\nstderr:\n%s", err, want, diagnostics.String())
+		if !ok || exit.ExitCode() != status {
+			t.Fatalf("signal exit = %v, want code %d\nstderr:\n%s", err, status, diagnostics.String())
+		}
+		if output := diagnostics.String(); strings.Count(output, diagnostic) != 1 {
+			t.Fatalf("want one %q diagnostic, stderr:\n%s", diagnostic, output)
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("headless run did not stop after signal")
@@ -277,19 +282,9 @@ func (d *runtimeDiagnostics) String() string { return d.text.String() }
 
 const testRuntimeReadyMarker = "flame: test runtime ready"
 
-type scriptedRuntimeOwner struct {
-	closeErrors []error
-	closes      int
-}
+type fixtureRuntimeOwner struct{}
 
-func (s *scriptedRuntimeOwner) Shutdown(context.Context) error {
-	index := s.closes
-	s.closes++
-	if index >= len(s.closeErrors) {
-		return nil
-	}
-	return s.closeErrors[index]
-}
+func (fixtureRuntimeOwner) Shutdown(context.Context) error { return nil }
 
 func terminalTestEnvironment(t *testing.T, overrides map[string]string) []string {
 	t.Helper()

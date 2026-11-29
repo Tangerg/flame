@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
+	"github.com/Tangerg/frame"
 	"github.com/Tangerg/frame/distribution"
 	framehost "github.com/Tangerg/frame/host"
 	framevalue "github.com/Tangerg/frame/value"
@@ -171,8 +172,15 @@ func (r *Releases) Reclaim(ctx context.Context) error {
 	}
 	var failures []error
 	for _, digest := range digests {
-		if err := r.content.Remove(ctx, digest); err != nil && !errors.Is(err, framehost.ErrInUse) {
+		if err := frame.ContextError(ctx); err != nil {
 			failures = append(failures, err)
+			break
+		}
+		if err := r.content.Remove(ctx, digest); err != nil && !errors.Is(err, framehost.ErrInUse) {
+			failures = append(failures, fmt.Errorf("remove release %s: %w", digest, err))
+			if errors.Is(err, ctx.Err()) {
+				break
+			}
 		}
 	}
 	return errors.Join(failures...)
