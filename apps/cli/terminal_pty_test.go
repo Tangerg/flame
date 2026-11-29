@@ -314,7 +314,7 @@ func TestMixedInterruptPTYRuntime(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := terminal.Run(t.Context(), fixtureTerminalConfig(backend, profile, terminal.Config{
-		OpenWorkbench: func() (*workbench.Store, error) { return workbenchFactory("")("") },
+		OpenWorkbench: func() (*workbench.Store, error) { return workbench.OpenMemory(), nil },
 		Workspace:     t.TempDir(), Settings: settings.Default(),
 	})); err != nil {
 		t.Fatal(err)
@@ -387,7 +387,7 @@ func TestCancelReentryPTYRuntime(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := terminal.Run(t.Context(), fixtureTerminalConfig(backend, profile, terminal.Config{
-		OpenWorkbench: func() (*workbench.Store, error) { return workbenchFactory("")("") },
+		OpenWorkbench: func() (*workbench.Store, error) { return workbench.OpenMemory(), nil },
 		Workspace:     t.TempDir(), Settings: settings.Default(),
 	})); err != nil {
 		t.Fatal(err)

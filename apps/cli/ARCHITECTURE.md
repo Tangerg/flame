@@ -189,7 +189,12 @@ extension host. Generic installed operations remain available through
 `flame plugins call`. Package management screens are the terminal views installed
 releases declare; their mutations keep the Workbench command-intent lifetime.
 
-Remote authoring persistence is partitioned by the configured endpoint; embedded state keeps its existing directory. The terminal and command-side session deletion workflow use the same partition. Endpoint identity scopes local drafts and journals, while Runtime's advertised idempotency namespace and retention independently decide whether an exact command may replay. Neither a new process instance ID nor an endpoint spelling change authorizes migration of a pending mutation.
+The terminal, Session fork and Session deletion select their Workbench using the
+connected Runtime's durable idempotency namespace. Remote endpoints also scope
+the partition by their canonical base URL. The resulting partition keeps the
+local drafts and journals with the store that can acknowledge their commands.
+Reopening the same store keeps its partition across Runtime process restarts.
+Each command still carries its own replay deadline.
 
 Start and Resume acceptance belongs to Runtime's durable command receipt. Before delivery or redelivery, the Run workflow reads `runs.getAcceptance` using the original namespace, key, and operation. `accepted` settles the local submission using the original Run, Segment, and optional input Item references; observation then restores current material through the existing coherent snapshot boundary. A later active Segment never replaces the opening Segment in the receipt. `retired` settles historical acceptance without subscribing to or canceling replacement material. `notRecorded` proves only the absence of a receipt at that read: it permits a same-key attempt only while the original replay guard still admits delivery. Expiry, a changed waiting set, a finished snapshot, and another command's receipt never authorize a new key or local settlement. Lookup errors preserve the unresolved outbox. Workbench settlement and local write retries name the acknowledged command explicitly; Run lifecycle frames advance only their projection and cannot acknowledge the FIFO head. Missing prepared content blocks redelivery, while acceptance lookup itself requires no attachment or payload reads.
 
@@ -228,9 +233,8 @@ request and its guard. Prompt settlement commits history and retires the
 original queue or Steer entry in the same transaction. Terminal controllers
 read the committed queue through detached snapshots.
 
-Each partition opens `authoring.db`. The development cutover leaves the former
-JSON state with the previous build. Outstanding attachment commands retain the
-snapshot layout of the build that admitted them.
+Each partition opens `authoring.db`. The development cutover leaves prior
+authoring databases and JSON state in their original directories.
 
 Drafts and queued prompts keep attachment paths editable. Before the first
 mutation dispatch, the binding adapter materializes those paths into Runtime

@@ -42,19 +42,13 @@ func runtimeDependencies(owner *runtimebinding.Owner, stateDirectory string) cmd
 			if err != nil {
 				return err
 			}
-			return startTerminal(ctx, connection, request, func() (*workbench.Store, error) {
-				partition, err := request.Settings.Runtime.AuthoringPartition()
-				if err != nil {
-					return nil, err
-				}
-				return openWorkbench(partition)
-			})
+			return startTerminal(ctx, connection, request, openWorkbench)
 		},
 		OpenWorkbench: openWorkbench,
 	}
 }
 
-func startTerminal(ctx context.Context, connection *runtimebinding.Connection, request cmd.TerminalRequest, openWorkbench func() (*workbench.Store, error)) error {
+func startTerminal(ctx context.Context, connection *runtimebinding.Connection, request cmd.TerminalRequest, openWorkbench func(settings.Runtime, string) (*workbench.Store, error)) error {
 	profile := connection.Profile()
 	configured := request.Settings.Clone()
 	cfg := terminal.Config{
@@ -67,7 +61,9 @@ func startTerminal(ctx context.Context, connection *runtimebinding.Connection, r
 		ClientVersion: cmd.Version(), SessionID: request.SessionID, Workspace: request.Workspace,
 		InitialPrompt: request.InitialPrompt, Settings: configured,
 		PluginSources: []extensions.Source{sideload.New(configured.Plugins.Directories)},
-		OpenWorkbench: openWorkbench,
+		OpenWorkbench: func() (*workbench.Store, error) {
+			return openWorkbench(configured.Runtime, profile.IdempotencyLimits().Namespace)
+		},
 	}
 	if configured.Runtime.Mode == settings.RuntimeRemote {
 		cfg.LocalDirectory = request.LocalDirectory

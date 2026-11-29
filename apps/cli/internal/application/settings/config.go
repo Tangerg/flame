@@ -42,20 +42,6 @@ const (
 	ActionExternalEditor  Action = "external-editor"
 )
 
-func (r Runtime) AuthoringPartition() (string, error) {
-	if err := r.Validate(); err != nil {
-		return "", err
-	}
-	if r.Mode == RuntimeEmbedded {
-		return "", nil
-	}
-	endpoint, err := httporigin.ParseEndpoint(r.Endpoint)
-	if err != nil {
-		return "", err
-	}
-	return endpoint.CanonicalBase(), nil
-}
-
 type Config struct {
 	Runtime  Runtime             `json:"runtime" mapstructure:"runtime"`
 	Provider string              `json:"provider" mapstructure:"provider"`

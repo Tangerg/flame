@@ -166,18 +166,20 @@ Closing a terminal attached to a shared Runtime detaches its observations and sa
 its authoring state. It leaves accepted Runs running. `Ctrl-C` remains an explicit
 Run cancellation; one-shot `flame run` also cancels its own Run when interrupted.
 Neither action shuts down the shared Runtime. Drafts, outboxes, deletion journals,
-and history are stored separately for each configured endpoint beneath
-`$FLAME_HOME/cli/targets/`; embedded state retains `$FLAME_HOME/cli`. One writable Workbench owns each physical
-partition from loading through Close; a second terminal targeting it is refused.
-Each partition uses a private SQLite `authoring.db`. Draft transfers, stashing,
+and history belong to a Runtime store. Remote partitions are grouped by canonical
+endpoint beneath `$FLAME_HOME/cli/targets/`. Embedded partitions live beneath
+`$FLAME_HOME/cli/stores/`. Each uses the Runtime's durable idempotency namespace
+to select a private SQLite `authoring.db`. One writable Workbench holds the
+partition lease from loading through Close. Draft transfers, stashing,
 prompt settlement and session retirement publish their local changes in single
 transactions. Pending Runtime commands retain their original keys across reconnects.
 When a Start or Resume loses its opening observation, the CLI settles the outbox
 from the original Runtime receipt and recovers the accepted Run's observation.
-This development cutover starts a fresh authoring database in each partition and
-leaves existing JSON records on disk for prior builds.
-Runtime's durable idempotency namespace still guards command replay independently
-of that local endpoint partition. Equivalent endpoint spellings share their authoring partition. Distinct reverse-proxy prefixes have separate partitions.
+Resetting or replacing the Runtime store at an endpoint opens a fresh Workbench.
+Reconnecting to the original store restores its Workbench. Equivalent endpoint
+spellings share a partition for the same store. Distinct reverse-proxy prefixes
+have separate partitions. This development cutover leaves prior authoring
+databases and JSON records in their original directories.
 
 `flame plugins get-command --request '<JSON>'` inspects the Core-owned original
 request using its retained `namespace` and `key`. It returns the original

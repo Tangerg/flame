@@ -25,10 +25,11 @@ describe("Go CLI ↔ HTTP Runtime: session deletion settlement", () => {
     const home = await mkdtemp(join(fixture.environmentRoot, "deletion-authoring-"));
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
     expect(await deleteSession(home, session.id)).toMatchObject({ code: 0 });
-    const targets = join(home, "cli", "targets");
-    const partitions = await readdir(targets);
-    expect(partitions).toHaveLength(1);
-    const database = new DatabaseSync(join(targets, partitions[0]!, "authoring.db"));
+    const records = await readdir(join(home, "cli"), { recursive: true, withFileTypes: true });
+    const databases = records.filter((entry) => entry.isFile() && entry.name === "authoring.db");
+    expect(databases).toHaveLength(1);
+    const file = databases[0]!;
+    const database = new DatabaseSync(join(file.parentPath, file.name));
     onTestFinished(() => database.close());
     return { database, home };
   }

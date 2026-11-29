@@ -13,10 +13,10 @@ import (
 
 func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 	const sessionID = "ses_01"
-	open := workbenchFactory(t.TempDir())
+	directory := t.TempDir()
 	openQueue := func() (*workbench.Store, *workbench.Queue) {
 		t.Helper()
-		store, err := open("")
+		store, err := openWorkbenchDirectory(directory)
 		if err != nil {
 			t.Fatal(err)
 		}

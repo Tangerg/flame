@@ -1,0 +1,136 @@
+import { once } from "node:events";
+import { createServer, request } from "node:http";
+import { join } from "node:path";
+import { asSessionId } from "@flame/runtime-client";
+import { HTTP_HEADERS } from "@flame/runtime-client/wire";
+import { describe, expect, it } from "vitest";
+import { useRuntimeFixture } from "./fixture";
+import { within } from "./observation";
+
+describe("CLI Workbench Runtime ownership", () => {
+  const original = useRuntimeFixture("cli-workbench-original");
+  const replacement = useRuntimeFixture("cli-workbench-replacement");
+
+  it("keeps an unconfirmed fork with its original Runtime store", async () => {
+    const firstNamespace = original.negotiated?.limits.idempotency.namespace;
+    const secondNamespace = replacement.negotiated?.limits.idempotency.namespace;
+    expect(firstNamespace).toBeTruthy();
+    expect(secondNamespace).toBeTruthy();
+    expect(secondNamespace).not.toBe(firstNamespace);
+    const parent = await original.client.sessions.create({ title: "Original fork source" });
+    const { artifact } = await original.client.sessions.export(asSessionId(parent.id), "json");
+    if (!artifact) throw new Error("Runtime omitted the original Session artifact");
+    const imported = await replacement.client.sessions.import(artifact);
+    expect(imported.session.id).toBe(parent.id);
+
+    let target = original.baseUrl;
+    let refuseFork = true;
+    const originalDispatch = Promise.withResolvers<void>();
+    const forkRequests: { target: string; key: string | string[] | undefined }[] = [];
+    const proxy = createServer((incoming, response) => {
+      if (incoming.headers[HTTP_HEADERS.method.toLowerCase()] === "sessions.fork") {
+        forkRequests.push({
+          target,
+          key: incoming.headers[HTTP_HEADERS.idempotencyKey.toLowerCase()],
+        });
+        if (refuseFork) {
+          incoming.resume();
+          response.writeHead(503).end();
+          originalDispatch.resolve();
+          return;
+        }
+      }
+      const upstream = new URL(incoming.url ?? "/", target);
+      const forwarded = request(
+        upstream,
+        { method: incoming.method, headers: { ...incoming.headers, host: upstream.host } },
+        (reply) => {
+          response.writeHead(reply.statusCode!, reply.headers);
+          reply.pipe(response);
+        },
+      );
+      forwarded.on("error", (error) => response.destroy(error));
+      incoming.pipe(forwarded);
+    });
+    const listening = once(proxy, "listening");
+    proxy.listen(0, "127.0.0.1");
+    await listening;
+    try {
+      const address = proxy.address();
+      if (!address || typeof address === "string") throw new Error("CLI relay did not bind TCP");
+      const endpoint = `http://127.0.0.1:${address.port}`;
+      const home = join(original.environmentRoot, "cli-workbench-replacement-test");
+      const startFork = (runtimeURL = endpoint) =>
+        original.startCLI(
+          [
+            "--runtime-url",
+            runtimeURL,
+            "sessions",
+            "fork",
+            parent.id,
+            "--title",
+            "Fork at address",
+          ],
+          home,
+        );
+      const fork = async (phase: string, runtimeURL?: string) => {
+        const command = startFork(runtimeURL);
+        try {
+          return await within(command.done, phase);
+        } finally {
+          if (command.child.exitCode === null) command.child.kill("SIGKILL");
+          await command.done;
+        }
+      };
+
+      const originalCLI = startFork();
+      try {
+        await within(
+          Promise.race([
+            originalDispatch.promise,
+            originalCLI.done.then(({ stderr }) => {
+              throw new Error(`CLI exited before attempting its original fork: ${stderr}`);
+            }),
+          ]),
+          "the original CLI fork request",
+        );
+      } finally {
+        if (originalCLI.child.exitCode === null) originalCLI.child.kill("SIGKILL");
+        await originalCLI.done;
+      }
+      const originalKey = forkRequests[0]?.key;
+      expect(originalKey).toEqual(expect.any(String));
+      expect(forkRequests.every(({ key }) => key === originalKey)).toBe(true);
+      const originalAttempts = forkRequests.length;
+
+      target = replacement.baseUrl;
+      refuseFork = false;
+      const newStore = await fork("the CLI fork against the replacement store");
+      expect(newStore, newStore.stderr).toMatchObject({ code: 0 });
+      const newKey = forkRequests[originalAttempts]?.key;
+      expect(newKey).toEqual(expect.any(String));
+      expect(newKey).not.toBe(originalKey);
+      const newID = newStore.stdout.trim();
+      await expect(replacement.client.sessions.get(asSessionId(newID))).resolves.toMatchObject({
+        title: "Fork at address",
+      });
+
+      target = original.baseUrl;
+      const sameStore = await fork(
+        "the original CLI fork to resume after reattachment",
+        endpoint + "/",
+      );
+      expect(sameStore, sameStore.stderr).toMatchObject({ code: 0 });
+      expect(forkRequests.at(-1)).toEqual({ target, key: originalKey });
+      const originalID = sameStore.stdout.trim();
+      expect(originalID).not.toBe(newID);
+      await expect(original.client.sessions.get(asSessionId(originalID))).resolves.toMatchObject({
+        title: "Fork at address",
+      });
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        proxy.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  }, 30_000);
+});

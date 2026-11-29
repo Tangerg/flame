@@ -15,7 +15,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	directory := t.TempDir()
 	open := func() *workbench.Store {
 		t.Helper()
-		store, err := workbenchFactory(directory)("")
+		store, err := openWorkbenchDirectory(directory)
 		if err != nil {
 			t.Fatal(err)
 		}

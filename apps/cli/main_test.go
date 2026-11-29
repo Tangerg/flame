@@ -74,11 +74,7 @@ func TestFlameProcess(t *testing.T) {
 				SessionID: request.SessionID, Workspace: request.Workspace,
 				InitialPrompt: request.InitialPrompt, Settings: configured,
 				OpenWorkbench: func() (*workbench.Store, error) {
-					partition, err := request.Settings.Runtime.AuthoringPartition()
-					if err != nil {
-						return nil, err
-					}
-					return openWorkbench(partition)
+					return openWorkbench(configured.Runtime, profile.IdempotencyLimits().Namespace)
 				},
 			}))
 		},

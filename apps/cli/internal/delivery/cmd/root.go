@@ -39,7 +39,7 @@ const (
 type Dependencies struct {
 	OpenRuntime   func(context.Context, settings.Runtime) (Runtime, RuntimeProfile, error)
 	StartTerminal func(context.Context, TerminalRequest) error
-	OpenWorkbench func(string) (*workbench.Store, error)
+	OpenWorkbench func(target settings.Runtime, namespace string) (*workbench.Store, error)
 }
 
 type TerminalRequest struct {
@@ -52,7 +52,7 @@ type TerminalRequest struct {
 
 type runtimeProvider struct {
 	open          func(context.Context) (Runtime, RuntimeProfile, error)
-	openWorkbench func(string) (*workbench.Store, error)
+	openWorkbench func(settings.Runtime, string) (*workbench.Store, error)
 	configuration *viper.Viper
 	prepare       func(*cobra.Command) error
 }
@@ -264,16 +264,12 @@ func (r runtimeProvider) workspacePath(path string) (string, error) {
 	return canonicalWorkspacePath(path)
 }
 
-func (r runtimeProvider) workbench() (*workbench.Store, error) {
+func (r runtimeProvider) workbench(namespace string) (*workbench.Store, error) {
 	configured, err := readSettings(r.configuration)
 	if err != nil {
 		return nil, err
 	}
-	partition, err := configured.Runtime.AuthoringPartition()
-	if err != nil {
-		return nil, err
-	}
-	authoring, err := r.openWorkbench(partition)
+	authoring, err := r.openWorkbench(configured.Runtime, namespace)
 	if err != nil {
 		return nil, fmt.Errorf("open CLI workbench: %w", err)
 	}

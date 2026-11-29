@@ -4,30 +4,36 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path/filepath"
-	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
+	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 )
 
-func workbenchFactory(base string) func(string) (*workbench.Store, error) {
-	return func(endpoint string) (*workbench.Store, error) {
-		directory := targetStateDirectory(base, endpoint)
-		if strings.TrimSpace(directory) == "" {
-			return workbench.OpenMemory(), nil
+func workbenchFactory(base string) func(settings.Runtime, string) (*workbench.Store, error) {
+	return func(target settings.Runtime, storeNamespace string) (*workbench.Store, error) {
+		storeDigest := directoryDigest(storeNamespace)
+		if target.Mode == settings.RuntimeEmbedded {
+			return openWorkbenchDirectory(filepath.Join(base, "stores", storeDigest))
 		}
-		persistence, err := workbenchdb.Open(directory)
+		endpoint, err := httporigin.ParseEndpoint(target.Endpoint)
 		if err != nil {
 			return nil, err
 		}
-		return workbench.Open(persistence)
+		return openWorkbenchDirectory(filepath.Join(base, "targets", directoryDigest(endpoint.CanonicalBase()), storeDigest))
 	}
 }
 
-func targetStateDirectory(base, endpoint string) string {
-	if base == "" || endpoint == "" {
-		return base
+func openWorkbenchDirectory(directory string) (*workbench.Store, error) {
+	persistence, err := workbenchdb.Open(directory)
+	if err != nil {
+		return nil, err
 	}
-	identity := sha256.Sum256([]byte(endpoint))
-	return filepath.Join(base, "targets", hex.EncodeToString(identity[:]))
+	return workbench.Open(persistence)
+}
+
+func directoryDigest(identity string) string {
+	digest := sha256.Sum256([]byte(identity))
+	return hex.EncodeToString(digest[:])
 }

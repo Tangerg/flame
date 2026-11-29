@@ -29,10 +29,9 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	const source = "ses_transfer_source"
 	const destination = "ses_transfer_destination"
 	directory := t.TempDir()
-	open := workbenchFactory(directory)
 	openStore := func() *workbench.Store {
 		t.Helper()
-		store, err := open("")
+		store, err := openWorkbenchDirectory(directory)
 		if err != nil {
 			t.Fatal(err)
 		}
