@@ -200,6 +200,7 @@ func buildAssemblyCore(
 				recovery: ownershipRecovery,
 			},
 			idempotencyStore:           cfg.stores.Idempotency,
+			modelInvocations:           cfg.stores.ModelInvocations,
 			callbacks:                  execution.models.callbacks,
 			modelCallbacks:             execution.tools.modelCallbacks,
 			recoverUncertainExecutions: recoverUncertain,

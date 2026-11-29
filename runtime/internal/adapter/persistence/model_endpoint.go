@@ -303,13 +303,16 @@ func scanEndpointObservation(row scanRow) (modelref.EndpointObservation, error) 
 	return modelref.RestoreEndpointObservation(value)
 }
 
-func (m *ModelInvocationStore) ReconcileEndpointInvocations(ctx context.Context, settledAt time.Time) error {
+func (m *ModelInvocationStore) RecoverInterruptedEndpoints(ctx context.Context, settledAt time.Time) error {
 	return m.db.write(ctx, func(ctx context.Context) error {
 		if err := instant.Validate(settledAt); err != nil {
 			return err
 		}
 		_, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE model_invocations SET state=?,finished_at=MAX(started_at,?),endpoint_failure='process stopped before endpoint completion was recorded' WHERE endpoint_json IS NOT NULL AND state=?`, modelref.InvocationUnknown, settledAt.UTC().UnixNano(), modelref.InvocationStarted)
-		return err
+		if err != nil {
+			return fmt.Errorf("sqlite: recover interrupted model endpoints: %w", err)
+		}
+		return nil
 	})
 }
 

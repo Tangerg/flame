@@ -1753,10 +1753,11 @@ catalog. Domain construction and database constraints own individual records and
 active-root uniqueness; Recovery owns tree topology, cross-Session consistency
 and waiting-barrier coherence.
 
-An abandoned logical model attempt can reach startup before physical endpoint
-admission. Recovery settles the original attempt as `unknown` and marks its Run
-`lost` in the same transaction. The missing endpoint remains absent. The
-Session can then admit a new Run.
+Runtime settles interrupted physical model calls before publishing callbacks
+that can admit calls from the new process. If an abandoned logical attempt
+predates physical endpoint admission, recovery settles the original attempt
+as `unknown` and marks its Run `lost` in the same transaction. The missing
+endpoint remains absent. The Session can then admit a new Run.
 
 Recovery probes only validate persisted state; they never activate a writer. Waiting checkpoints retain product bindings, while the committed execution-tree head is authoritative for restoration. A checkpoint holds no copy of the root Run's model selection, capabilities, or Goal incarnation, nor of the Session's workspace or isolation; restoration reads each from its owner. This integration requires the current Scope snapshots and the current execution-tree schema. Older waiting snapshots and databases are not converted or replayed. Schema installation rejects the former execution-tree table without modifying existing data; use a fresh data directory and retain the old one separately.
 

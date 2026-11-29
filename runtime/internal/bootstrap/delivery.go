@@ -9,6 +9,7 @@ import (
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
@@ -26,6 +27,7 @@ type runtimeApplication struct {
 	admissions       *ownership.Gate
 	workers          runtimeWorkers
 	idempotencyStore operation.ReplayStore
+	modelInvocations *persistence.ModelInvocationStore
 	callbacks        *pluginmcp.Callbacks
 	modelCallbacks   []pluginmcp.Callback
 	// recoverUncertainExecutions queries live plugin sessions, which cannot be served until publishCallbacks,
@@ -51,7 +53,11 @@ func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
 	if err := h.delivery.WorkspaceSkills.RecoverPendingMove(ctx); err != nil {
 		return err
 	}
-	return h.sessions.RecoverWorkspaceMutations(ctx)
+	if err := h.sessions.RecoverWorkspaceMutations(ctx); err != nil {
+		return err
+	}
+	// Published callbacks can admit endpoint calls from the current process.
+	return h.modelInvocations.RecoverInterruptedEndpoints(ctx, time.Now().UTC())
 }
 
 func (h *runtimeApplication) newDeliveryHandler(

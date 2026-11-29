@@ -206,9 +206,6 @@ func startupRunRecovery(stores *persistence.Bundle, pluginCoordinator *plugins.C
 			if err := pluginCoordinator.Reclaim(ctx); err != nil {
 				return fmt.Errorf("runtime: reclaim plugin content: %w", err)
 			}
-			if err := stores.ModelInvocations.ReconcileEndpointInvocations(ctx, time.Now().UTC()); err != nil {
-				return err
-			}
 			phase = startupRunRevival
 		}
 		acceptedPending, err := runCoordinator.ReviveAcceptedContinuations(ctx)

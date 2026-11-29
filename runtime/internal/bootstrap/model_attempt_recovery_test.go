@@ -22,9 +22,13 @@ import (
 	modernsqlite "modernc.org/sqlite"
 )
 
+type modelCrashPoint string
+
 const (
-	modelAttemptCrashPathEnv = "FLAME_TEST_MODEL_ATTEMPT_CRASH_PATH"
-	modelAttemptCrashPrompt  = "Exit before obtaining a physical model endpoint."
+	modelAttemptCrashPathEnv                  = "FLAME_TEST_MODEL_ATTEMPT_CRASH_PATH"
+	modelAttemptCrashPointEnv                 = "FLAME_TEST_MODEL_ATTEMPT_CRASH_POINT"
+	beforeModelEndpoint       modelCrashPoint = "before_endpoint"
+	duringModelEndpoint       modelCrashPoint = "during_endpoint"
 )
 
 func TestOpenModelAttemptCrashHelper(t *testing.T) {
@@ -32,19 +36,30 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 	if target == "" {
 		return
 	}
-	if err := modernsqlite.RegisterScalarFunction("test_exit_before_model_endpoint", 0,
-		func(_ *modernsqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
-			os.Exit(commandCrashExit)
-			return nil, nil
-		}); err != nil {
-		t.Fatal(err)
+	point := modelCrashPoint(os.Getenv(modelAttemptCrashPointEnv))
+	if point == beforeModelEndpoint {
+		if err := modernsqlite.RegisterScalarFunction("test_exit_before_model_endpoint", 0,
+			func(_ *modernsqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
+				os.Exit(commandCrashExit)
+				return nil, nil
+			}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	home := os.Getenv("FLAME_HOME")
-	host, api := openProtocolRuntime(t, newReplyStub("dispatch must not be reached"))
+	model := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+		if point == duringModelEndpoint {
+			os.Exit(commandCrashExit)
+		}
+		return nil, errors.New("the endpoint was reached before the crash")
+	})}
+	host, api := openProtocolRuntime(t, model)
 	defer host.Close()
-	questionCrashDatabase(t, home, `CREATE TRIGGER crash_before_model_endpoint BEFORE INSERT ON model_invocations
-		WHEN NEW.endpoint_json IS NOT NULL AND NEW.run_id IS NOT NULL
-		BEGIN SELECT test_exit_before_model_endpoint(); END`)
+	if point == beforeModelEndpoint {
+		questionCrashDatabase(t, home, `CREATE TRIGGER crash_before_model_endpoint BEFORE INSERT ON model_invocations
+			WHEN NEW.endpoint_json IS NOT NULL AND NEW.run_id IS NOT NULL
+			BEGIN SELECT test_exit_before_model_endpoint(); END`)
+	}
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "logical model attempt",
@@ -56,7 +71,7 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: modelAttemptCrashPrompt}},
+		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Start a model invocation."}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -70,13 +85,22 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 }
 
 func TestModelAttemptWithoutEndpointRecoversAfterProcessExit(t *testing.T) {
+	testModelAttemptRecoversAfterProcessExit(t, beforeModelEndpoint)
+}
+
+func TestModelAttemptWithEndpointRecoversAfterProcessExit(t *testing.T) {
+	testModelAttemptRecoversAfterProcessExit(t, duringModelEndpoint)
+}
+
+func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoint) {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	cutPath := filepath.Join(t.TempDir(), "session")
 	crashCtx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestOpenModelAttemptCrashHelper$")
-	child.Env = append(os.Environ(), modelAttemptCrashPathEnv+"="+cutPath)
+	child.Env = append(os.Environ(), modelAttemptCrashPathEnv+"="+cutPath, modelAttemptCrashPointEnv+"="+string(point))
 	out, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("the model did not reach the intended hard exit: %v\n%s", err, out)
@@ -87,8 +111,17 @@ func TestModelAttemptWithoutEndpointRecoversAfterProcessExit(t *testing.T) {
 	}
 	sessionID := string(recordedSession)
 	ctx := protocolLifecycleContext(t.Context())
-	questionCrashDatabase(t, home, "DROP TRIGGER crash_before_model_endpoint")
-	runID, attempt := readAbandonedModelAttempt(t, ctx, home, sessionID)
+	if point == beforeModelEndpoint {
+		questionCrashDatabase(t, home, "DROP TRIGGER crash_before_model_endpoint")
+	}
+	attempt := readAbandonedModelAttempt(t, ctx, home, sessionID)
+	if (attempt.Endpoint != nil) != (point == duringModelEndpoint) {
+		t.Fatalf("crash at %s retained physical endpoint = %t", point, attempt.Endpoint != nil)
+	}
+	if attempt.Endpoint != nil && attempt.Endpoint.Snapshot().State != modelref.InvocationStarted {
+		t.Fatal("the physical endpoint settled before the process exit")
+	}
+	runID := attempt.RunID.String()
 
 	var modelCalls atomic.Int32
 	reply := newReplyStub("only a new Run may generate")
@@ -96,7 +129,7 @@ func TestModelAttemptWithoutEndpointRecoversAfterProcessExit(t *testing.T) {
 		modelCalls.Add(1)
 		return reply.Call(ctx, request)
 	})
-	host, api, stores := openProtocolRuntimeWithStores(t, model)
+	host, api := openProtocolRuntime(t, model)
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)
@@ -119,9 +152,20 @@ func TestModelAttemptWithoutEndpointRecoversAfterProcessExit(t *testing.T) {
 		closed.State != protocol.ModelInvocationUnknown || closed.SettledAt.Before(closed.StartedAt) || closed.Usage != nil {
 		t.Fatalf("original logical attempt was not closed as unknown: %+v", closed)
 	}
-	endpoints, err := stores.ModelInvocations.ListSessionEndpoints(ctx, testsupport.MustSessionID(sessionID))
-	if err != nil || len(endpoints) != 0 {
-		t.Fatalf("recovery invented a physical endpoint: count=%d, %v", len(endpoints), err)
+	endpoints, err := api.ListModelEndpoints(ctx, protocol.ListModelEndpointsRequest{ParentCallID: attempt.CallID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if attempt.Endpoint == nil {
+		if len(endpoints.Data) != 0 {
+			t.Fatalf("recovery invented a physical endpoint: count=%d", len(endpoints.Data))
+		}
+	} else {
+		original := attempt.Endpoint.Snapshot().Invocation
+		if len(endpoints.Data) != 1 || endpoints.Data[0].ID != original.ID || endpoints.Data[0].State != protocol.ModelInvocationUnknown ||
+			!endpoints.Data[0].StartedAt.Equal(original.StartedAt) || endpoints.Data[0].Response != "" {
+			t.Fatal("recovery did not settle the original interrupted physical endpoint as unknown")
+		}
 	}
 	if issued := modelCalls.Load(); issued != 0 {
 		t.Fatalf("recovery dispatched %d model calls, want zero", issued)
@@ -142,7 +186,7 @@ func TestModelAttemptWithoutEndpointRecoversAfterProcessExit(t *testing.T) {
 	}
 }
 
-func readAbandonedModelAttempt(t *testing.T, ctx context.Context, home, sessionID string) (string, runs.ModelInvocationCommit) {
+func readAbandonedModelAttempt(t *testing.T, ctx context.Context, home, sessionID string) runs.OpenModelInvocation {
 	t.Helper()
 	stores, err := persistence.Open(ctx, persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
@@ -157,13 +201,9 @@ func readAbandonedModelAttempt(t *testing.T, ctx context.Context, home, sessionI
 	if err != nil || len(tree) != 1 || tree[0].State().IsTerminal() {
 		t.Fatalf("pre-recovery Run: %+v, %v", tree, err)
 	}
-	attempts, err := stores.ModelInvocations.PageModelInvocations(ctx, tree[0].ID(), 0, "", 2)
-	if err != nil || len(attempts) != 1 || attempts[0].State != modelref.InvocationStarted {
-		t.Fatalf("pre-recovery logical invocation: %+v, %v", attempts, err)
+	attempts, err := stores.ModelInvocations.ListOpenModelInvocations(ctx)
+	if err != nil || len(attempts) != 1 || attempts[0].RunID != tree[0].ID() {
+		t.Fatalf("the crashed Run retained %d open logical invocations, read error = %v", len(attempts), err)
 	}
-	attempt := attempts[0]
-	if _, found, err := stores.ModelInvocations.EndpointForCaller(ctx, attempt.CallID); err != nil || found {
-		t.Fatalf("crash cut already has a physical endpoint: found=%t, %v", found, err)
-	}
-	return tree[0].ID().String(), attempt
+	return attempts[0]
 }
