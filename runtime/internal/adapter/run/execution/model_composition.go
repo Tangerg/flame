@@ -139,7 +139,7 @@ func (i *interactionSession) bindCompositionActivations(activations []plugin.Act
 	var selected []plugin.Activation
 	for _, binding := range i.compositionBindings() {
 		if !slices.ContainsFunc(selected, binding.Activation.Equal) {
-			selected = append(selected, binding.Activation.Clone())
+			selected = append(selected, binding.Activation)
 		}
 	}
 	i.state.mu.Lock()

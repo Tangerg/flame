@@ -157,7 +157,7 @@ func (c *CommandCalls) openCommand(ctx context.Context, record plugin.CommandBin
 		return fail(err)
 	}
 	ctx = borrowed.Context()
-	binding.Activation = &record.Activation
+	binding.Activation = record.Activation
 	command.binding, command.session, command.release = binding, borrowed.Session(), func() { _ = borrowed.Close() }
 	contract, err := plugincontract.ParseCapability(record.Contract.Bytes())
 	if err != nil {
@@ -218,11 +218,7 @@ func (c *CommandCalls) admitDispatch(ctx context.Context, record plugin.CommandB
 	if _, err := c.original(ctx, record); err != nil {
 		return err
 	}
-	binding, err := plugins.DecodeActivation(record.Activation)
-	if err != nil {
-		return err
-	}
-	return c.framework.ValidateBindingUnder(ctx, binding)
+	return c.framework.ValidateBindingUnder(ctx, record.Activation.Binding())
 }
 
 func (c *CommandCalls) NotifyChange(ctx context.Context, contribution plugin.ContributionID) error {
@@ -323,10 +319,6 @@ func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route co
 	if err != nil {
 		return nil, err
 	}
-	originalBinding, err := plugins.DecodeActivation(activation)
-	if err != nil {
-		return nil, err
-	}
 	return c.routing.Bind(ctx, id, route.method, route.input, func(ctx context.Context) (plugins.CommandAdmission, error) {
 		current, err := route.resolve(ctx)
 		if err != nil {
@@ -338,7 +330,7 @@ func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route co
 		if _, err := c.original(ctx, plugin.CommandBinding{Provider: plugin.Dependency{InstallationID: candidate.InstallationID, Digest: candidate.Digest}, Server: candidate.ServerName, Contribution: candidate.ContributionID, Export: candidate.Export, Contract: candidate.Contract}); err != nil {
 			return plugins.CommandAdmission{}, err
 		}
-		if err := c.framework.ValidateBindingUnder(ctx, originalBinding); err != nil {
+		if err := c.framework.ValidateBindingUnder(ctx, activation.Binding()); err != nil {
 			return plugins.CommandAdmission{}, plugins.FrameworkError(err)
 		}
 		return plugins.CommandAdmission{Binding: current, Activation: activation}, nil

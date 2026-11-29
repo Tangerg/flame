@@ -34,7 +34,7 @@ func (i *interactionSession) installationDependencies() []plugin.Dependency {
 	deployments := i.state.deployments
 	var dependencies []plugin.Dependency
 	for _, activation := range i.compositionActivations {
-		dependencies = append(dependencies, activation.Dependencies...)
+		dependencies = append(dependencies, activation.Dependencies()...)
 	}
 	i.state.mu.Unlock()
 	if deployments != nil {
@@ -48,17 +48,14 @@ func (i *interactionSession) installationDependencies() []plugin.Dependency {
 func (i *interactionSession) checkpointPluginReferences() ([]plugin.Activation, []plugin.Dependency) {
 	i.state.mu.Lock()
 	deployments := i.state.deployments
-	var bindings []plugin.Activation
-	for _, activation := range i.compositionActivations {
-		bindings = append(bindings, activation.Clone())
-	}
+	bindings := slices.Clone(i.compositionActivations)
 	i.state.mu.Unlock()
 	var resources []plugin.Dependency
 	if deployments != nil {
 		for _, group := range deployments.toolGroups {
 			for _, activation := range group.manifest.Bindings {
 				if !slices.ContainsFunc(bindings, activation.Equal) {
-					bindings = append(bindings, activation.Clone())
+					bindings = append(bindings, activation)
 				}
 			}
 			resources = append(resources, group.manifest.Resources...)

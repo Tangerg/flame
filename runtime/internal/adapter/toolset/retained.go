@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	framevalue "github.com/Tangerg/frame/value"
@@ -65,7 +64,7 @@ func (r *Retained) validate() error {
 		return nil
 	}
 	for _, binding := range r.Bindings {
-		if _, err := plugins.DecodeActivation(binding); err != nil {
+		if err := binding.Validate(); err != nil {
 			return err
 		}
 	}

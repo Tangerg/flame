@@ -97,25 +97,21 @@ func (o *CallComposition) activationsUnder(ctx context.Context, bindings []plugi
 	for _, binding := range bindings {
 		var activation plugin.Activation
 		var err error
-		if binding.Activation != nil {
-			activation, err = plugins.OriginalActivation([]plugin.Activation{*binding.Activation}, binding.InstallationID, binding.Digest, binding.ServerName)
+		if binding.Activation.Valid() {
+			activation, err = plugins.OriginalActivation([]plugin.Activation{binding.Activation}, binding.InstallationID, binding.Digest, binding.ServerName)
 		} else {
 			activation, err = o.calls.pool.InstallationActivation(ctx, binding.ServerID)
 		}
 		if err != nil {
 			return nil, err
 		}
-		if !slices.Contains(activation.Dependencies, plugin.Dependency{InstallationID: binding.InstallationID, Digest: binding.Digest}) {
+		if !activation.DependsOn(plugin.Dependency{InstallationID: binding.InstallationID, Digest: binding.Digest}) {
 			return nil, plugin.ErrStale
 		}
 		if slices.ContainsFunc(activations, activation.Equal) {
 			continue
 		}
-		original, err := plugins.DecodeActivation(activation)
-		if err != nil {
-			return nil, err
-		}
-		if err := o.calls.framework.ValidateBindingUnder(ctx, original); err != nil {
+		if err := o.calls.framework.ValidateBindingUnder(ctx, activation.Binding()); err != nil {
 			return nil, plugins.FrameworkError(err)
 		}
 		activations = append(activations, activation)
@@ -138,7 +134,7 @@ func (o *CallComposition) HeldDependencies() []plugin.Dependency {
 	var values []plugin.Dependency
 	for capture := range o.captures {
 		for _, activation := range capture.activations {
-			values = append(values, activation.Dependencies...)
+			values = append(values, activation.Dependencies()...)
 		}
 	}
 	return plugin.CompactDependencies(values)

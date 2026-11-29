@@ -45,6 +45,12 @@ the runner resumed and answered again. The Runtime and Frame instance
 retirements stayed in `WaitReleased` (reproduced 2026-11-30 with real runner and
 managed processes).
 
+An ordinary CLI quit reproduced the same pending release on 2026-11-30.
+The terminal loop returned after opening a new Session. While the CLI awaited
+Runtime shutdown, the Frame owner and a Unit remained in `WaitReleased` for
+30 seconds. Several backend starts had reported `runner: control request failed`,
+and the original runner process was still alive when the diagnostic ended.
+
 The process driver can return an unconfirmed resource after its close
 deadline. `Driver.Reconcile` can settle a specific live attempt after local
 cleanup. The Host close path has no continuation that advances these original
@@ -53,7 +59,10 @@ earlier authority epochs.
 
 Have the driver retain ownership of the original close and continue acquiring
 its exact exit proof after an observer's deadline. Publish that proof through
-the original resource handle so dependent retirements can finish.
+the original resource handle so dependent retirements can finish. When the
+runner conclusively refuses a launch before creating a child, return a terminal
+proof for that attempt in the same authority. `ProveAbsent` depends on a later
+creation fence and belongs to recovery of earlier epochs.
 
 ## Frame validation before content publication (Frame v0.5.0)
 

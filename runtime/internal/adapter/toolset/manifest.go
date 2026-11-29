@@ -30,7 +30,7 @@ type Manifest struct {
 
 func (m Manifest) Clone() Manifest {
 	m.Installations = slices.Clone(m.Installations)
-	m.Bindings = cloneManifestBindings(m.Bindings)
+	m.Bindings = slices.Clone(m.Bindings)
 	m.Resources = slices.Clone(m.Resources)
 	m.Visible = slices.Clone(m.Visible)
 	m.Deferred = slices.Clone(m.Deferred)
@@ -86,9 +86,9 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 	}
 	installations := slices.Clone(m.installations)
 	var bindings []plugin.Activation
-	if !m.skillDiscovery.Activation.Identity().IsZero() {
+	if m.skillDiscovery.Activation.Valid() {
 		bindings = append(bindings, m.skillDiscovery.Activation)
-		installations = append(installations, m.skillDiscovery.Activation.Dependencies...)
+		installations = append(installations, m.skillDiscovery.Activation.Dependencies()...)
 	}
 	freeze := func(tools []toolcontract.Tool) ([]toolcontract.Tool, error) {
 		frozen := make([]toolcontract.Tool, len(tools))
@@ -97,12 +97,12 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 			if err != nil {
 				return nil, err
 			}
-			installations = append(installations, activation.Dependencies...)
-			if !activation.Identity().IsZero() {
+			if activation.Valid() {
+				installations = append(installations, activation.Dependencies()...)
 				if !slices.ContainsFunc(bindings, activation.Equal) {
-					bindings = append(bindings, activation.Clone())
+					bindings = append(bindings, activation)
 				}
-				executable = frozenInstallationTool{Tool: executable, activation: activation.Clone()}
+				executable = frozenInstallationTool{Tool: executable, activation: activation}
 			}
 			frozen[index] = toolcontract.Wrap(executable, telemetry.Call)
 		}
@@ -129,14 +129,6 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 		discovery:      m.discovery,
 		close:          m.close,
 	}, nil
-}
-
-func cloneManifestBindings(values []plugin.Activation) []plugin.Activation {
-	result := slices.Clone(values)
-	for index := range result {
-		result[index] = result[index].Clone()
-	}
-	return result
 }
 
 func (m *manifestBuilder) builtIn(executable toolcontract.Tool) toolcontract.Tool {

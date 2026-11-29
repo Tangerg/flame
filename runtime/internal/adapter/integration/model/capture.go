@@ -29,10 +29,10 @@ func (c ProviderCapture) Validate() error {
 	if err != nil {
 		return err
 	}
-	if c.Binding.Contract != identity || c.Binding.Activation == nil {
+	if c.Binding.Contract != identity || !c.Binding.Activation.Valid() {
 		return errors.New("model: exact installed provider binding is required")
 	}
-	_, err = plugins.OriginalActivation([]plugin.Activation{*c.Binding.Activation}, c.Binding.InstallationID, c.Binding.Digest, c.Binding.ServerName)
+	_, err = plugins.OriginalActivation([]plugin.Activation{c.Binding.Activation}, c.Binding.InstallationID, c.Binding.Digest, c.Binding.ServerName)
 	return err
 }
 
@@ -61,10 +61,6 @@ func (c ProviderCapture) Clone() ProviderCapture {
 	if c.Chat.Metadata != nil {
 		cloned := c.Chat.Metadata.Clone()
 		c.Chat.Metadata = &cloned
-	}
-	if c.Binding.Activation != nil {
-		activation := c.Binding.Activation.Clone()
-		c.Binding.Activation = &activation
 	}
 	return c
 }

@@ -69,7 +69,7 @@ func (p *ModelProviders) Held(_ context.Context, installation framehost.Installa
 	defer p.mu.Unlock()
 	var releases []framevalue.Digest
 	for use := range p.uses {
-		for _, dependency := range use.binding.Activation.Dependencies {
+		for _, dependency := range use.binding.Activation.Dependencies() {
 			if dependency.InstallationID.Host() == installation {
 				releases = append(releases, dependency.Digest)
 			}
@@ -107,7 +107,7 @@ func (p *ModelProviders) acquireSelected(ctx context.Context, provider string) (
 }
 
 func (p *ModelProviders) acquire(ctx context.Context, binding plugins.ContributionBinding) (*providerUse, error) {
-	if binding.Activation == nil {
+	if !binding.Activation.Valid() {
 		activation, err := p.config.Connections.AwaitInstallationActivation(ctx, binding.ServerID)
 		if err != nil {
 			if errors.Is(err, mcp.ErrUnavailable) {
@@ -119,18 +119,14 @@ func (p *ModelProviders) acquire(ctx context.Context, binding plugins.Contributi
 		if err != nil {
 			return nil, err
 		}
-		binding.Activation = &activation
+		binding.Activation = activation
 	}
 	var use *providerUse
 	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
-		if binding.Activation == nil || binding.Contract != p.contract.Identity() {
+		if binding.Contract != p.contract.Identity() {
 			return plugin.ErrInvalid
 		}
-		captured, err := plugins.DecodeActivation(*binding.Activation)
-		if err != nil {
-			return err
-		}
-		if err := p.config.Framework.ValidateBindingUnder(ctx, captured); err != nil {
+		if err := p.config.Framework.ValidateBindingUnder(ctx, binding.Activation.Binding()); err != nil {
 			return plugins.FrameworkError(err)
 		}
 		lifetime, cancel := context.WithCancelCause(p.config.Lifetime)

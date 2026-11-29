@@ -3,7 +3,6 @@ package toolset
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -128,10 +127,10 @@ func InstallationActivation(executable toolcontract.Tool) (plugin.Activation, er
 	if err := activation.Validate(); err != nil {
 		return plugin.Activation{}, err
 	}
-	if !slices.Contains(activation.Dependencies, root) {
+	if !activation.DependsOn(root) {
 		return plugin.Activation{}, fmt.Errorf("toolset: activation omits its source release")
 	}
-	return activation.Clone(), nil
+	return activation, nil
 }
 
 type frozenInstallationTool struct {
@@ -140,7 +139,7 @@ type frozenInstallationTool struct {
 }
 
 func (t frozenInstallationTool) InstallationActivation() (plugin.Activation, error) {
-	return t.activation.Clone(), nil
+	return t.activation, nil
 }
 
 func (t frozenInstallationTool) Unwrap() toolcontract.Tool { return t.Tool }
@@ -150,7 +149,7 @@ func (t frozenInstallationTool) Call(ctx context.Context, invocation toolcontrac
 	if !found {
 		return toolcontract.Result{}, fmt.Errorf("toolset: installed Tool does not support its retained binding")
 	}
-	return original.CallActivation(ctx, t.activation.Clone(), invocation)
+	return original.CallActivation(ctx, t.activation, invocation)
 }
 
 type activationCaller interface {

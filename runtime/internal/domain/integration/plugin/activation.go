@@ -1,27 +1,87 @@
 package plugin
 
 import (
+	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	framehost "github.com/Tangerg/frame/host"
 	framevalue "github.com/Tangerg/frame/value"
 )
 
-type Activation struct {
-	Binding      framevalue.JSON
-	Dependencies []Dependency
+// Activation keeps the original Frame graph immutable across checkpoint and
+// command copies. Its projections cannot change that retained identity.
+type Activation struct{ evidence *activationEvidence }
+
+type activationEvidence struct {
+	binding      framehost.BindingSnapshot
+	canonical    framevalue.JSON
+	dependencies []Dependency
 }
 
-func (a Activation) Identity() framevalue.Digest { return a.Binding.Digest() }
+func NewActivation(binding framehost.BindingSnapshot) (Activation, error) {
+	canonical, err := binding.Canonical()
+	if err != nil {
+		return Activation{}, err
+	}
+	releases := binding.Dependencies()
+	dependencies := make([]Dependency, 0, len(releases))
+	for _, release := range releases {
+		installation, err := identity.ParseHostInstallation(release.InstallationID)
+		if err != nil {
+			return Activation{}, err
+		}
+		dependencies = append(dependencies, Dependency{InstallationID: installation, Digest: release.Release})
+	}
+	return Activation{evidence: &activationEvidence{binding: binding.Clone(), canonical: canonical, dependencies: dependencies}}, nil
+}
 
-func (a Activation) Clone() Activation { a.Dependencies = slices.Clone(a.Dependencies); return a }
+func (a Activation) Valid() bool { return a.evidence != nil }
 
 func (a Activation) Validate() error {
-	if err := a.Binding.Validate(); err != nil {
-		return err
+	if !a.Valid() {
+		return fmt.Errorf("%w: original activation is required", ErrInvalid)
 	}
-	return ValidateDependencies(a.Dependencies)
+	return nil
+}
+
+func (a Activation) Binding() framehost.BindingSnapshot {
+	if !a.Valid() {
+		return framehost.BindingSnapshot{}
+	}
+	return a.evidence.binding.Clone()
+}
+
+func (a Activation) Canonical() framevalue.JSON {
+	if !a.Valid() {
+		return framevalue.JSON{}
+	}
+	return a.evidence.canonical
+}
+
+func (a Activation) Identity() framevalue.Digest { return a.Canonical().Digest() }
+
+func (a Activation) Dependencies() []Dependency {
+	if !a.Valid() {
+		return nil
+	}
+	return slices.Clone(a.evidence.dependencies)
+}
+
+func (a Activation) DependsOn(dependency Dependency) bool {
+	return a.Valid() && slices.Contains(a.evidence.dependencies, dependency)
+}
+
+func (a Activation) HasRoot(source framehost.UnitRef) bool {
+	if !a.Valid() {
+		return false
+	}
+	binding := a.evidence.binding
+	return slices.Contains(binding.UnitRoots, source) || slices.ContainsFunc(binding.Roots, func(root framehost.ExportRef) bool {
+		return root.UnitRef == source
+	})
 }
 
 func (a Activation) Equal(b Activation) bool {
-	return a.Binding == b.Binding && slices.Equal(a.Dependencies, b.Dependencies)
+	return a.Canonical() == b.Canonical()
 }

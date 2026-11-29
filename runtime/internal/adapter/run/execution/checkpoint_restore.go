@@ -20,11 +20,11 @@ func decodeExecutorCheckpoint(checkpoint runs.ExecutorCheckpoint) (interactionCh
 	}
 	state.resources = slices.Clone(checkpoint.Resources)
 	for _, activation := range checkpoint.Bindings {
-		if _, err := plugins.DecodeActivation(activation); err != nil {
+		if err := activation.Validate(); err != nil {
 			return interactionCheckpointState{}, err
 		}
-		state.bindings = append(state.bindings, activation.Clone())
 	}
+	state.bindings = slices.Clone(checkpoint.Bindings)
 	if state.modelProvider != nil {
 		values, err := plugins.BindActivations([]plugins.ContributionBinding{state.modelProvider.Binding}, state.bindings)
 		if err != nil {

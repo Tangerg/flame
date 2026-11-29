@@ -39,7 +39,7 @@ func (c *CommandCalls) AcquireHooks(ctx context.Context) (adapterhooks.Use, erro
 	if err != nil {
 		return nil, err
 	}
-	binding.Activation = &activation
+	binding.Activation = activation
 	borrowed, err := borrowContribution(ctx, c.pool, binding)
 	if err != nil {
 		return nil, err

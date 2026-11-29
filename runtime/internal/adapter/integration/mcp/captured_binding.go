@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/host"
@@ -14,7 +13,7 @@ func (p *Pool) ValidateCapturedBindingUnder(ctx context.Context, activation plug
 	if err := host.Admission().CheckAdmitted(ctx); err != nil {
 		return err
 	}
-	if _, err := plugins.DecodeActivation(activation); err != nil {
+	if err := activation.Validate(); err != nil {
 		return err
 	}
 	if captured := p.capturedObservation(activation); captured != nil && captured.plan.Valid() {
@@ -41,8 +40,7 @@ func (p *Pool) capturedObservation(activation plugin.Activation) *installedObser
 		if candidate.managed == nil || candidate.close != nil {
 			continue
 		}
-		binding, err := candidate.managed.activation()
-		if err == nil && binding.Equal(activation) {
+		if candidate.managed.activation.Equal(activation) {
 			return candidate.managed
 		}
 	}
@@ -54,11 +52,11 @@ func validateObservedPlan(ctx context.Context, host framehost.Host, captured *in
 	if err != nil {
 		return err
 	}
-	original, err := plugins.ProjectActivation(binding)
+	original, err := binding.Canonical()
 	if err != nil {
 		return err
 	}
-	if !original.Equal(activation) {
+	if original != activation.Canonical() {
 		return framehost.ErrStaleBinding
 	}
 	for _, instance := range host.Observations() {

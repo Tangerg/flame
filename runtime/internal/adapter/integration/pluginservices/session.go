@@ -64,7 +64,7 @@ func awaitContributionSession(ctx context.Context, pool *mcp.Pool, binding plugi
 	if err != nil {
 		return binding, nil, errors.Join(plugin.ErrUnavailable, err)
 	}
-	binding.Activation = &original
+	binding.Activation = original
 	borrow, err := borrowContribution(ctx, pool, binding)
 	if err != nil {
 		return binding, nil, err
@@ -149,8 +149,8 @@ func callContribution[P, R any](ctx context.Context, pool *mcp.Pool, binding plu
 }
 
 func borrowContribution(ctx context.Context, pool *mcp.Pool, binding plugins.ContributionBinding) (*mcp.BorrowedSession, error) {
-	if binding.Activation != nil {
-		return pool.BorrowActivation(ctx, binding.ServerID, *binding.Activation)
+	if binding.Activation.Valid() {
+		return pool.BorrowActivation(ctx, binding.ServerID, binding.Activation)
 	}
 	return pool.BorrowSession(ctx, binding.ServerID)
 }

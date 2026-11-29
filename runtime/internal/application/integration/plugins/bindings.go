@@ -23,12 +23,12 @@ type ContributionBinding struct {
 	ServerName     mcpserver.ServerName
 	Export         string
 	Contract       framevalue.JSON
-	Activation     *plugin.Activation
+	Activation     plugin.Activation
 }
 
 func (b ContributionBinding) SameContribution(other ContributionBinding) bool {
-	b.Activation = nil
-	other.Activation = nil
+	b.Activation = plugin.Activation{}
+	other.Activation = plugin.Activation{}
 	return b == other
 }
 

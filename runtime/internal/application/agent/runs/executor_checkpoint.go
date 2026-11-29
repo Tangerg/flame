@@ -35,9 +35,6 @@ type ExecutorCheckpoint struct {
 
 func (e ExecutorCheckpoint) Clone() ExecutorCheckpoint {
 	e.Bindings = slices.Clone(e.Bindings)
-	for index := range e.Bindings {
-		e.Bindings[index] = e.Bindings[index].Clone()
-	}
 	e.Resources = slices.Clone(e.Resources)
 	e.Payload = append([]byte(nil), e.Payload...)
 	return e
@@ -70,7 +67,7 @@ func (e ExecutorCheckpoint) Validate() error {
 func (e ExecutorCheckpoint) Dependencies() []plugin.Dependency {
 	result := slices.Clone(e.Resources)
 	for _, binding := range e.Bindings {
-		result = append(result, binding.Dependencies...)
+		result = append(result, binding.Dependencies()...)
 	}
 	return plugin.CompactDependencies(result)
 }

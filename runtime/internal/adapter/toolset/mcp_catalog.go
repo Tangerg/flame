@@ -61,7 +61,7 @@ func (r *Resolver) resolveMCPTools(ctx context.Context, retained *Retained) ([]t
 	if len(installed) == 0 {
 		return current, pending, nil, nil
 	}
-	original, release, err := r.restoreMCP(ctx, installed, cloneManifestBindings(retained.Bindings))
+	original, release, err := r.restoreMCP(ctx, installed, slices.Clone(retained.Bindings))
 	if err != nil {
 		if release != nil {
 			err = errors.Join(err, release())

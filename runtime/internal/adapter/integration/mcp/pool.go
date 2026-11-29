@@ -244,22 +244,6 @@ func (p *Pool) AwaitInstallationActivation(ctx context.Context, id mcpserver.ID)
 	return p.inner.activation(session)
 }
 
-func (p *Pool) BorrowBoundSession(ctx context.Context, id mcpserver.ID, authority framevalue.Digest) (_ *BorrowedSession, err error) {
-	defer func() { err = connectionError(id, err) }()
-	descriptor, err := available(p.registry.Dispatchable(ctx, id))
-	if err != nil {
-		return nil, err
-	}
-	if descriptor.AuthorityFingerprint() != authority {
-		return nil, ErrUnavailable
-	}
-	session, err := p.inner.waitSession(ctx, descriptor)
-	if err != nil {
-		return nil, err
-	}
-	return p.inner.borrowSession(ctx, session)
-}
-
 func (p *Pool) SessionActor(ctx context.Context, id mcpserver.ID, expected *sdk.ClientSession) (_ operation.Actor, err error) {
 	defer func() { err = connectionError(id, err) }()
 	borrowed, _ := ctx.Value(borrowContextKey{}).(*BorrowedSession)

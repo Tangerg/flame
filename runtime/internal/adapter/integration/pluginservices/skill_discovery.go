@@ -56,7 +56,7 @@ func (s *SkillGovernance) Discover(ctx context.Context, candidates skilllearning
 		return zero, err
 	}
 	capture.Command = operation.Identity(ctx)
-	capture.Activation = *reply.binding.Activation
+	capture.Activation = reply.binding.Activation
 	return reply.value, nil
 }
 

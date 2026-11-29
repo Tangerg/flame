@@ -7,10 +7,10 @@ import (
 
 func (o *CallComposition) RestorationFailure(bindings []plugins.ContributionBinding) (bool, error) {
 	for _, binding := range bindings {
-		if binding.Activation == nil {
+		if !binding.Activation.Valid() {
 			return false, plugin.ErrInvalid
 		}
-		if definite, err := o.calls.pool.RestorationFailure(binding.ServerID, *binding.Activation); err != nil {
+		if definite, err := o.calls.pool.RestorationFailure(binding.ServerID, binding.Activation); err != nil {
 			return definite, err
 		}
 	}

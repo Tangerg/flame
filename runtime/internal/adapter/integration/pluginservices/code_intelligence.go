@@ -35,7 +35,7 @@ func (c *CommandCalls) AcquireCodeIntelligence(ctx context.Context) (toolset.Cod
 	if err != nil {
 		return nil, false, errors.Join(err, borrowed.Close())
 	}
-	binding.Activation = &activation
+	binding.Activation = activation
 	return &codeIntelligenceUse{binding: binding, session: borrowed}, true, nil
 }
 

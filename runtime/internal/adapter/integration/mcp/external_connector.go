@@ -127,11 +127,7 @@ func (c *ExternalConnector) acquireBinding(ctx context.Context, b plugins.Contri
 	fail := func(err error) (*connectorUse, error) {
 		return nil, errors.Join(err, session.release(context.WithoutCancel(ctx)))
 	}
-	activation, err := session.activation()
-	if err != nil {
-		return fail(err)
-	}
-	if _, err := plugins.OriginalActivation([]plugin.Activation{activation}, b.InstallationID, b.Digest, b.ServerName); err != nil {
+	if _, err := plugins.OriginalActivation([]plugin.Activation{session.activation}, b.InstallationID, b.Digest, b.ServerName); err != nil {
 		return fail(err)
 	}
 	capability, err := pluginmcp.ResolveCapability(ctx, session.session, b.Export, c.methods.Contract)

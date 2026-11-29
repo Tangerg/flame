@@ -211,7 +211,7 @@ func (c *connections) activation(session *sdk.ClientSession) (plugin.Activation,
 	if c.closed || owned == nil || owned.close != nil || owned.managed == nil {
 		return plugin.Activation{}, ErrUnavailable
 	}
-	return owned.managed.activation()
+	return owned.managed.activation, nil
 }
 
 func (c *connections) serviceSession(ctx context.Context, current mcpserver.Server) (*sdk.ClientSession, error) {

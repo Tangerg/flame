@@ -95,7 +95,6 @@ func RestoreCommand(record CommandBinding) (*Command, error) {
 		return nil, err
 	}
 	record.Contract = contract
-	record.Activation = record.Activation.Clone()
 	return &Command{record: record}, nil
 }
 
@@ -130,7 +129,7 @@ func (record CommandBinding) validateProvenance() error {
 	if err := record.Activation.Validate(); err != nil {
 		return err
 	}
-	if !slices.Contains(record.Activation.Dependencies, record.Provider) {
+	if !record.Activation.DependsOn(record.Provider) {
 		return fmt.Errorf("%w: command dependencies omit the original provider", ErrInvalid)
 	}
 	if record.Invocation.Target.Scope == extension.ScopeInstallation && record.Invocation.Target.Reference != record.Provider.InstallationID.String() {
@@ -140,9 +139,7 @@ func (record CommandBinding) validateProvenance() error {
 }
 
 func (c *Command) Snapshot() CommandBinding {
-	record := c.record
-	record.Activation = record.Activation.Clone()
-	return record
+	return c.record
 }
 
 func (c *Command) HasBinding() bool { return c.record.Method != "" }

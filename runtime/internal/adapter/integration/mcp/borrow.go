@@ -5,7 +5,6 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
@@ -80,15 +79,14 @@ func (p *Pool) BorrowActivation(ctx context.Context, id mcpserver.ID, activation
 	if closed {
 		return nil, ErrUnavailable
 	}
-	if _, err := plugins.DecodeActivation(activation); err != nil {
+	if err := activation.Validate(); err != nil {
 		return nil, err
 	}
 	var observation *installedObservation
 	p.inner.mu.Lock()
 	for _, current := range p.inner.sessions {
 		if current.managed != nil && current.managed.id == id && current.close == nil {
-			original, projectErr := current.managed.activation()
-			if projectErr == nil && original.Equal(activation) {
+			if current.managed.activation.Equal(activation) {
 				observation = current.managed
 				break
 			}
@@ -133,7 +131,7 @@ func (b *BorrowedSession) Activation() (plugin.Activation, error) {
 	if b.managed == nil || b.ctx.Err() != nil {
 		return plugin.Activation{}, ErrUnavailable
 	}
-	return b.managed.activation()
+	return b.managed.activation, nil
 }
 
 func (b *BorrowedSession) SourceFingerprint() (framevalue.Digest, error) {

@@ -108,6 +108,7 @@ type installedSession struct {
 	owner      *Installed
 	id         mcpserver.ID
 	use        framehost.Use
+	activation plugin.Activation
 	plan       framehost.BindingPlan
 	recordID   string
 	instanceID string
@@ -118,7 +119,7 @@ type installedSession struct {
 type installedObservation struct {
 	owner      *Installed
 	id         mcpserver.ID
-	binding    framehost.BindingSnapshot
+	activation plugin.Activation
 	plan       framehost.BindingPlan
 	recordID   string
 	instanceID string
@@ -233,7 +234,8 @@ func (s *Installed) projectUse(ctx context.Context, id mcpserver.ID, use frameho
 		return nil, plugin.ErrInvalid
 	}
 	var root framehost.UnitRef
-	for _, candidate := range use.Binding().UnitRoots {
+	binding := use.Binding()
+	for _, candidate := range binding.UnitRoots {
 		if candidate.InstallationID == installation.Host() && candidate.UnitID == plugins.BackendUnit(id.Name()) {
 			root = candidate
 			break
@@ -250,7 +252,11 @@ func (s *Installed) projectUse(ctx context.Context, id mcpserver.ID, use frameho
 	if err := s.host.ValidateUse(work.Context(), use); err != nil {
 		return nil, err
 	}
-	value := &installedSession{owner: s, id: id, use: use}
+	activation, err := plugin.NewActivation(binding)
+	if err != nil {
+		return nil, err
+	}
+	value := &installedSession{owner: s, id: id, use: use, activation: activation}
 	s.source.mu.Lock()
 	for instanceID, projection := range s.source.projections {
 		if projection.source == root {
@@ -272,19 +278,11 @@ func (s *installedSession) close() error {
 	return errors.Join(s.release(context.Background()), s.owner.retire(s.instanceID))
 }
 
-func (s *installedSession) activation() (plugin.Activation, error) {
-	return plugins.ProjectActivation(s.use.Binding())
-}
-
 func (s *installedSession) release(ctx context.Context) error { _, err := s.use.Close(ctx); return err }
 func (s *installedSession) actor() operation.Actor            { return s.projection.actor }
 
 func (s *installedSession) observe() *installedObservation {
-	return &installedObservation{owner: s.owner, id: s.id, binding: s.use.Binding(), plan: s.plan, recordID: s.recordID, instanceID: s.instanceID, session: s.session}
-}
-
-func (s *installedObservation) activation() (plugin.Activation, error) {
-	return plugins.ProjectActivation(s.binding)
+	return &installedObservation{owner: s.owner, id: s.id, activation: s.activation, plan: s.plan, recordID: s.recordID, instanceID: s.instanceID, session: s.session}
 }
 
 func (s *installedObservation) retire() error { return s.owner.retire(s.instanceID) }

@@ -953,7 +953,9 @@ of each pending execution checkpoint, and the original Frame Units retained by
 checkpoints and unresolved commands. Each captured binding is stored once by digest
 with its exact Unit references. Checkpoints and commands retain it in their own
 transactions. Installation admission queries releases for the addressed installation.
-Recovery decodes the original binding when it restores execution. This schema
+Activation retains an immutable Frame graph in memory. Its release dependencies
+and canonical encoding are derived when the graph is admitted, and recovery
+decodes the stored original before constructing the same value. This schema
 requires a fresh Runtime data directory.
 Installation changes, including the capacity check of a new install, and the
 publication of an assembled execution and command binding/dispatch share one short serialization point. Run

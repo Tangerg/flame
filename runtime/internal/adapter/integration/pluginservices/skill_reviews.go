@@ -155,7 +155,7 @@ func (s *SkillGovernance) document(ctx context.Context, root, id string) (review
 	if doc.draft.Library != library {
 		return doc, skills.ErrProposalChanged
 	}
-	doc.source.Activation = &record.Activation
+	doc.source.Activation = record.Activation
 	doc.record = record
 	return doc, nil
 }

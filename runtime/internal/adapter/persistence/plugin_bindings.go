@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 
 	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/frame/sqlite"
@@ -67,14 +66,10 @@ func validateReferenceWrite(ctx context.Context, checkpoint runs.ExecutorCheckpo
 
 func validateAddedReferences(ctx context.Context, host framehost.Host, previous, checkpoint runs.ExecutorCheckpoint) error {
 	for _, activation := range checkpoint.Bindings {
-		binding, err := plugins.DecodeActivation(activation)
-		if err != nil {
-			return err
-		}
 		if slices.ContainsFunc(previous.Bindings, activation.Equal) {
 			continue
 		}
-		if err := host.ValidateBindingUnder(ctx, binding); err != nil {
+		if err := host.ValidateBindingUnder(ctx, activation.Binding()); err != nil {
 			return err
 		}
 	}
@@ -97,7 +92,7 @@ func encodeCheckpointIdentity(checkpoint runs.ExecutorCheckpoint) ([]byte, error
 	}
 	bindings := make([]string, len(checkpoint.Bindings))
 	for index, activation := range checkpoint.Bindings {
-		bindings[index] = activation.Binding.String()
+		bindings[index] = activation.Canonical().String()
 	}
 	resources := make([]contentSource, len(checkpoint.Resources))
 	for index, dependency := range checkpoint.Resources {

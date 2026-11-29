@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/frame/sqlite"
@@ -15,13 +14,12 @@ import (
 )
 
 func recordPluginBinding(ctx context.Context, db sqlite.Executor, activation plugin.Activation) (framevalue.Digest, error) {
-	binding, err := plugins.DecodeActivation(activation)
-	if err != nil {
+	if err := activation.Validate(); err != nil {
 		return framevalue.Digest{}, err
 	}
 	digest := activation.Identity()
 	result, err := db.ExecContext(ctx, `INSERT INTO plugin_binding_records(digest,canonical) VALUES(?,?)
-		ON CONFLICT(digest) DO NOTHING`, digest.String(), activation.Binding.String())
+		ON CONFLICT(digest) DO NOTHING`, digest.String(), activation.Canonical().String())
 	if err != nil {
 		return framevalue.Digest{}, err
 	}
@@ -29,7 +27,7 @@ func recordPluginBinding(ctx context.Context, db sqlite.Executor, activation plu
 	if err != nil || inserted == 0 {
 		return digest, err
 	}
-	for _, unit := range binding.Units {
+	for _, unit := range activation.Binding().Units {
 		source := unit.Source
 		if _, err := db.ExecContext(ctx, `INSERT INTO plugin_binding_units(binding_digest,installation_id,release_digest,unit_id)
 			VALUES(?,?,?,?)`, digest.String(), source.InstallationID.String(), source.Release.String(), source.UnitID.String()); err != nil {
@@ -52,7 +50,7 @@ func readPluginActivation(digest, canonical string) (plugin.Activation, error) {
 	if err != nil {
 		return plugin.Activation{}, err
 	}
-	return plugins.ProjectActivation(binding)
+	return plugin.NewActivation(binding)
 }
 
 func (b *Bundle) RetainedBinding(ctx context.Context, digest framevalue.Digest) (framehost.BindingSnapshot, bool, error) {
