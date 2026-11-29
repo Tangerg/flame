@@ -74,21 +74,18 @@ func TestUnfinishedOAuthAuthorizationPreservesTheCommittedGrant(t *testing.T) {
 		t.Fatal("empty replacement was accepted")
 	}
 	assertGrant(original, refreshed)
-	first, err := authorizations.CommitOAuthGrant(ctx, target.ID(), currentClaim, replacement)
-	if err != nil || first == original {
+	current, err := authorizations.CommitOAuthGrant(ctx, target.ID(), currentClaim, replacement)
+	if err != nil || current == original {
 		t.Fatalf("replacement did not get a fresh binding: %v", err)
 	}
-	assertGrant(first, replacement)
-	upgraded := []byte(`{"grant":"additional-scope-fixture"}`)
-	current, err := authorizations.CommitOAuthGrant(ctx, target.ID(), currentClaim, upgraded)
-	if err != nil || current == first {
-		t.Fatalf("scope upgrade did not get a fresh binding: %v", err)
+	if _, err := authorizations.CommitOAuthGrant(ctx, target.ID(), currentClaim, grant); !errors.Is(err, mcpserver.ErrOAuthSessionSuperseded) {
+		t.Fatalf("a consumed exchange could publish another grant: %v", err)
 	}
-	if err := authorizations.RefreshOAuthSession(ctx, target.ID(), first, replacement); !errors.Is(err, mcpserver.ErrOAuthSessionSuperseded) {
+	if err := authorizations.RefreshOAuthSession(ctx, target.ID(), original, refreshed); !errors.Is(err, mcpserver.ErrOAuthSessionSuperseded) {
 		t.Fatalf("old grant could still refresh: %v", err)
 	}
-	if err := authorizations.RemoveOAuthSession(ctx, target.ID(), first); !errors.Is(err, mcpserver.ErrOAuthSessionSuperseded) {
+	if err := authorizations.RemoveOAuthSession(ctx, target.ID(), original); !errors.Is(err, mcpserver.ErrOAuthSessionSuperseded) {
 		t.Fatalf("old grant could remove the replacement: %v", err)
 	}
-	assertGrant(current, upgraded)
+	assertGrant(current, replacement)
 }

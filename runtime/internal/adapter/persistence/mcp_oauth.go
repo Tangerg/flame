@@ -16,7 +16,7 @@ func newMCPAuthorizationStore(db *database) *mcpAuthorizationStore {
 }
 
 func (m *mcpAuthorizationStore) BeginOAuthExchange(ctx context.Context, target mcpserver.OAuthTarget) (string, error) {
-	return scopedValue(ctx, m.db.write, func(ctx context.Context) (string, error) {
+	return scopedValue(ctx, m.db.independent, func(ctx context.Context) (string, error) {
 		var claim string
 		args := append([]any{target.Fingerprint().String()}, mcpSourceArgs(target.ID())...)
 		err := m.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO mcp_oauth_exchange_claims(source_id, target_fingerprint, claim)
@@ -35,7 +35,7 @@ func (m *mcpAuthorizationStore) BeginOAuthExchange(ctx context.Context, target m
 }
 
 func (m *mcpAuthorizationStore) CommitOAuthGrant(ctx context.Context, server mcpserver.ID, claim string, payload []byte) (string, error) {
-	return scopedValue(ctx, m.db.write, func(ctx context.Context) (string, error) {
+	return scopedValue(ctx, m.db.independent, func(ctx context.Context) (string, error) {
 		var binding string
 		args := append(append([]any{payload}, mcpSourceArgs(server)...), claim)
 		err := m.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO mcp_oauth_sessions(source_id, target_fingerprint, binding, payload)
@@ -49,6 +49,11 @@ func (m *mcpAuthorizationStore) CommitOAuthGrant(ctx context.Context, server mcp
 		}
 		if err != nil {
 			return "", fmt.Errorf("sqlite: commit mcp oauth grant: %w", err)
+		}
+		if _, err := m.db.connection(ctx).ExecContext(ctx,
+			`DELETE FROM mcp_oauth_exchange_claims WHERE source_id = `+mcpSourceIDQuery+` AND claim = ?`,
+			append(mcpSourceArgs(server), claim)...); err != nil {
+			return "", fmt.Errorf("sqlite: consume mcp oauth exchange: %w", err)
 		}
 		return binding, nil
 	})

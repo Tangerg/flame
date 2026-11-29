@@ -174,9 +174,11 @@ type oauthAuthorization interface {
 }
 
 type authorizationAttemptHandler struct {
-	handler *auth.AuthorizationCodeHandler
-	attempt context.Context
-	mu      sync.Mutex
+	handler  *auth.AuthorizationCodeHandler
+	attempt  context.Context
+	finish   context.CancelFunc
+	exchange oauthExchange
+	mu       sync.Mutex
 }
 
 func (h *authorizationAttemptHandler) token(ctx context.Context) (*oauth2.Token, error) {
@@ -188,20 +190,32 @@ func (h *authorizationAttemptHandler) token(ctx context.Context) (*oauth2.Token,
 }
 
 func (h *authorizationAttemptHandler) authorize(ctx context.Context, request *http.Request, response *http.Response) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	stop := context.AfterFunc(h.attempt, cancel)
-	defer stop()
-	// A connected session keeps its token source after the explicit sign-in ends.
-	if h.attempt.Err() != nil {
-		return rejectAuthorizationChallenge(response)
-	}
-	// A simultaneous challenge could replace the browser callback or publish an older token source.
+	// A simultaneous challenge could replace the browser callback or the SDK's selected token.
 	if !h.mu.TryLock() {
 		return rejectAuthorizationChallenge(response)
 	}
 	defer h.mu.Unlock()
+	if h.attempt.Err() != nil {
+		return rejectAuthorizationChallenge(response)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(h.attempt, cancel)
+	defer stop()
 	return h.handler.Authorize(ctx, request, response)
+}
+
+func (h *authorizationAttemptHandler) admit(ctx context.Context) error {
+	// A challenge still using the browser cannot hold the connection owner.
+	if !h.mu.TryLock() {
+		return errors.New("mcp oauth: a challenge is still in progress")
+	}
+	defer h.mu.Unlock()
+	source, err := h.handler.TokenSource(ctx)
+	if err != nil || source == nil {
+		return err
+	}
+	return source.(*sessionTokenSource).admit(ctx, h.exchange)
 }
 
 func newOAuthHandler(
@@ -210,7 +224,7 @@ func newOAuthHandler(
 	fetch auth.AuthorizationCodeFetcher,
 	store oauthSessionStore,
 	target mcpserver.OAuthTarget,
-) (oauthAuthorization, error) {
+) (*authorizationAttemptHandler, error) {
 	if lifetime == nil {
 		return nil, errors.New("mcp oauth: lifetime is required")
 	}
@@ -233,27 +247,20 @@ func newOAuthHandler(
 		AuthorizationCodeFetcher: fetch,
 		RequestRefreshToken:      true,
 		NewTokenSource: func(tokenCtx context.Context, cfg *oauth2.Config, token *oauth2.Token) (oauth2.TokenSource, error) {
-			payload, err := encodeOAuthSession(cfg, token)
-			if err != nil {
-				return nil, err
-			}
-			binding, err := store.CommitOAuthGrant(ctx, target.ID(), claim, payload)
-			if err != nil {
-				return nil, fmt.Errorf("mcp oauth: commit grant for %q: %w", target.ID(), err)
-			}
-			session := &oauthSession{store: store, server: target.ID(), binding: binding}
 			refreshCtx := lifetime
 			if client := tokenCtx.Value(oauth2.HTTPClient); client != nil {
 				refreshCtx = context.WithValue(refreshCtx, oauth2.HTTPClient, client)
 			}
-			return session.tokenSource(refreshCtx, cfg, token), nil
+			return &sessionTokenSource{lifetime: refreshCtx, config: cfg, current: token}, nil
 		},
 	}
 	handler, err := auth.NewAuthorizationCodeHandler(config)
 	if err != nil {
 		return nil, err
 	}
-	return &authorizationAttemptHandler{handler: handler, attempt: ctx}, nil
+	attempt, finish := context.WithCancel(ctx)
+	exchange := oauthExchange{store: store, server: target.ID(), claim: claim}
+	return &authorizationAttemptHandler{handler: handler, attempt: attempt, finish: finish, exchange: exchange}, nil
 }
 
 // The issuer can differ from the MCP resource; form credentials must not follow a

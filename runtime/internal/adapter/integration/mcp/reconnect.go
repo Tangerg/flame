@@ -42,7 +42,7 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 		c.mu.Unlock()
 		cfg.oauth = oauth
 	}
-	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeTimeout)
+	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeTimeout, nil)
 }
 
 func reusableOAuth(current, candidate mcpserver.Server, handler oauthAuthorization) oauthAuthorization {
@@ -88,8 +88,7 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)
 		return err
 	}
-	cfg.oauth = handler
-	return c.dialAndSwap(ctx, attempt, prepared, mcpserver.HandshakeTimeout{})
+	return c.dialAndSwap(ctx, attempt, prepared, mcpserver.HandshakeTimeout{}, handler)
 }
 
 func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, handshake mcpserver.HandshakeTimeout) (*sdk.ClientSession, *ownedSession, uint64, error) {
@@ -119,13 +118,19 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, 
 	return session, owned, toolVersion, err
 }
 
-func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, handshake mcpserver.HandshakeTimeout) error {
+func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, handshake mcpserver.HandshakeTimeout, signIn *authorizationAttemptHandler) error {
+	if signIn != nil {
+		prepared.config.oauth = signIn
+	}
 	cfg := prepared.config
 	session, owned, toolVersion, err := c.adoptLaunchSession(ctx, prepared, handshake)
 	step := mcpserver.FailureConnection
 	var verifiedTools []Executable
 	if err == nil {
 		verifiedTools, step, err = c.proveSession(ctx, cfg, session, prepared.admission.Run, handshake)
+	}
+	if signIn != nil {
+		signIn.finish()
 	}
 	if prepared.managed != nil {
 		err = errors.Join(err, prepared.close())
@@ -152,6 +157,11 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 			return errors.Join(errConnectionsClosed, c.cancellationErr(attempt.ctx), err, closeErr)
 		}
 		return errors.Join(errConnectionSuperseded, c.cancellationErr(attempt.ctx), err, closeErr)
+	}
+	if err == nil && signIn != nil {
+		// The current attempt must own the recipient through credential publication.
+		err = signIn.admit(ctx)
+		step = mcpserver.FailureAuthorization
 	}
 	target := attempt.target
 	target.attempt = nil

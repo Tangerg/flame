@@ -2270,18 +2270,19 @@ Stored sessions admit only the OAuth SDK's automatic, form-body or HTTP-header
 client authentication modes. An unsupported stored mode fails restoration before
 token refresh; it cannot silently become an unauthenticated token request.
 
-MCP OAuth stores one issued grant per source, bound to its credential recipient.
-The latest exchange claim allows the issuer's new grant to replace the stored
-grant when issuance commits. Refresh and issuer rejection update only their own
-issued binding. A superseded exchange fails. Changing a user server's endpoint
+MCP OAuth stores one admitted grant per source, bound to its credential recipient.
+The candidate uses its issued token to prove the connection. Admission consumes
+the latest exchange claim and replaces the stored grant in one transaction.
+Refresh and issuer rejection update only their own issued binding.
+A superseded exchange fails. Changing a user server's endpoint
 or headers, or an installed server's recipient, produces a different binding
 target. Descriptive metadata and Tool policy changes preserve the target.
 Removing the source cascades to its credentials. Use a fresh development data
 directory for the exchange claims and issued grants schema.
 
 An explicit sign-in for the same recipient prepares a candidate transport while
-the admitted connection continues serving. The candidate replaces the prior
-session after its handshake and Tool discovery succeed. The attempt's status is
+the admitted connection continues serving. Successful handshake and Tool
+discovery allow Runtime to publish the candidate and its grant together. The attempt's status is
 available from `mcp.authorizationAttempts.get`. Connection status describes
 the serving session and reports a pending connection when no session is active.
 

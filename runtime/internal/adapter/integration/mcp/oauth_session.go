@@ -164,6 +164,24 @@ type oauthSession struct {
 	binding string
 }
 
+type oauthExchange struct {
+	store  oauthSessionStore
+	server mcpserver.ID
+	claim  string
+}
+
+func (e oauthExchange) commit(ctx context.Context, cfg *oauth2.Config, token *oauth2.Token) (*oauthSession, error) {
+	payload, err := encodeOAuthSession(cfg, token)
+	if err != nil {
+		return nil, err
+	}
+	binding, err := e.store.CommitOAuthGrant(ctx, e.server, e.claim, payload)
+	if err != nil {
+		return nil, fmt.Errorf("mcp oauth: commit grant for %q: %w", e.server, err)
+	}
+	return &oauthSession{store: e.store, server: e.server, binding: binding}, nil
+}
+
 func (s *oauthSession) saveRotation(ctx context.Context, cfg *oauth2.Config, token *oauth2.Token) error {
 	payload, err := encodeOAuthSession(cfg, token)
 	if err != nil {
@@ -181,10 +199,10 @@ func (s *oauthSession) remove(ctx context.Context) error {
 
 type sessionTokenSource struct {
 	lifetime context.Context
-	session  *oauthSession
 	config   *oauth2.Config
 
 	mu          sync.Mutex
+	session     *oauthSession
 	current     *oauth2.Token
 	pendingSave bool
 	rejection   error
@@ -205,6 +223,17 @@ func (s *sessionTokenSource) Token() (*oauth2.Token, error) {
 	return s.token(s.lifetime)
 }
 
+func (s *sessionTokenSource) admit(ctx context.Context, exchange oauthExchange) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	session, err := exchange.commit(ctx, s.config, s.current)
+	if err != nil {
+		return err
+	}
+	s.session = session
+	return nil
+}
+
 func (s *sessionTokenSource) token(ctx context.Context) (*oauth2.Token, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -215,7 +244,8 @@ func (s *sessionTokenSource) token(ctx context.Context) (*oauth2.Token, error) {
 		s.mu.Unlock()
 		return nil, err
 	}
-	if !s.pendingSave && s.current.Valid() {
+	// Before admission the issued token only proves the candidate connection.
+	if s.session == nil || (!s.pendingSave && s.current.Valid()) {
 		token := s.current
 		s.mu.Unlock()
 		return token, nil
