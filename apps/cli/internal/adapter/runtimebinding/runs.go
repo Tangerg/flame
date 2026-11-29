@@ -46,9 +46,17 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	request := protocol.StartRunRequest{
-		SessionID: input.SessionID, Input: content,
+		Input:    content,
 		Provider: input.Options.Provider, Model: input.Options.Model,
 		ReasoningEffort: input.Options.ReasoningEffort,
+	}
+	if opening := input.Opening; opening != nil {
+		request.NewSession = &protocol.RunSessionOpening{SessionID: input.SessionID, RunID: opening.RunID.String()}
+		if opening.Workspace != "" {
+			request.NewSession.Workspace = &protocol.WorkspaceRef{Path: opening.Workspace}
+		}
+	} else {
+		request.SessionID = input.SessionID
 	}
 	if generationParamsPresent(input.Options.Generation) {
 		params := input.Options.Clone().Generation
@@ -60,6 +68,9 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 	}
 	if ack == nil || events == nil {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("start run returned an incomplete stream"))
+	}
+	if !input.MatchesRunID(ack.RunID) {
+		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("start run returned a different Run for the new Session"))
 	}
 	return conversation.SegmentStream{
 		RunID: ack.RunID, SegmentID: ack.SegmentID, UserItemID: ack.UserItemID,

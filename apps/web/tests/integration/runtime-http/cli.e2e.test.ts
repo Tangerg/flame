@@ -1,4 +1,4 @@
-import { lstat } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RpcError, asRunId, asSegmentId, asSessionId } from "@flame/runtime-client";
@@ -19,6 +19,70 @@ const unconfirmedModelOutcome = {
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
   const fixture = useRuntimeFixture("cli");
+  const sessionIDs = async () =>
+    (await fixture.client.sessions.list().autoPagingToArray()).map(({ id }) => id).sort();
+
+  it("leaves the Session catalog unchanged when the first Run is refused", async () => {
+    const before = await sessionIDs();
+    const command = fixture.startCLI([
+      "--provider",
+      "unavailable-provider",
+      "--model",
+      "unavailable-model",
+      "run",
+      "E2E_RUN use the selected provider.",
+    ]);
+    try {
+      const result = await within(command.done, "refusal of the first CLI Run");
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("provider is unsupported");
+      await expect(sessionIDs()).resolves.toEqual(before);
+    } finally {
+      if (command.child.exitCode === null) command.child.kill("SIGKILL");
+      await command.done;
+    }
+  }, 30_000);
+
+  it.each([
+    { workspace: "the Runtime default workspace", useWorkspaceFlag: false },
+    { workspace: "the requested workspace", useWorkspaceFlag: true },
+  ])(
+    "returns the committed Session and first Run in $workspace",
+    async ({ useWorkspaceFlag }) => {
+      const before = await sessionIDs();
+      const expectedWorkspace = useWorkspaceFlag
+        ? fixture.root
+        : (await fixture.client.runtime.discover()).serverInfo.defaultWorkspace.path;
+      const command = fixture.startCLI([
+        "run",
+        "--json",
+        ...(useWorkspaceFlag ? ["--workspace", fixture.root] : []),
+        "E2E_RUN complete the first Run in this Session.",
+      ]);
+      try {
+        const result = await within(command.done, "completion of the first CLI Run");
+        expect(result, result.stderr).toMatchObject({ code: 0 });
+        const { runId, sessionId } = JSON.parse(result.stdout) as {
+          runId: string;
+          sessionId: string;
+        };
+        const session = await fixture.client.sessions.get(asSessionId(sessionId));
+        expect(await realpath(session.workspace.ref.path)).toEqual(
+          await realpath(expectedWorkspace),
+        );
+        await expect(sessionIDs()).resolves.toEqual([...before, sessionId].sort());
+        await expect(
+          fixture.client.runs.list({ sessionId: asSessionId(sessionId) }),
+        ).resolves.toMatchObject({
+          data: [{ id: runId, sessionId, status: "finished", outcome: { type: "completed" } }],
+        });
+      } finally {
+        if (command.child.exitCode === null) command.child.kill("SIGKILL");
+        await command.done;
+      }
+    },
+    30_000,
+  );
 
   it("completes an older Session by ID even when it is outside the first page", async () => {
     const title = "A Session older than the first catalog page";

@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -81,54 +80,51 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 		return err
 	}
 
-	runtime, profile, opened, message, err := r.openTarget(cmd, provider, config, messageText)
+	runtime, profile, start, err := r.prepareStart(cmd, provider, config, messageText)
 	if err != nil {
 		return err
 	}
+	start.Options = runOptions
 	replayPolicy, err := mutation.NewReplayPolicy(profile.IdempotencyLimits(), time.Now)
 	if err != nil {
 		return fmt.Errorf("runtime command replay policy: %w", err)
 	}
 	return runworkflow.Execute(cmd.Context(), runworkflow.Invocation{
-		Runtime:  runtime,
-		Renderer: newRunRenderer(cmd, format),
-		Start: authoring.StartRun{
-			SessionID: opened.Session.ID,
-			Message:   message,
-			Options:   runOptions,
-		},
-		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll, opened.Session.ID),
+		Runtime:          runtime,
+		Renderer:         newRunRenderer(cmd, format),
+		Start:            start,
+		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll, start.SessionID),
 		ReplayPolicy:     replayPolicy,
 	})
 }
 
-func (r *runFlags) openTarget(cmd *cobra.Command, provider runtimeProvider, config settings.Config, messageText string) (Runtime, RuntimeProfile, conversation.SessionSnapshot, authoring.Message, error) {
+func (r *runFlags) prepareStart(cmd *cobra.Command, provider runtimeProvider, config settings.Config, messageText string) (Runtime, RuntimeProfile, authoring.StartRun, error) {
 	if r.sessionID == "" {
 		workspacePath, err := resolveWorkspace(cmd, config)
 		if err != nil {
-			return nil, nil, conversation.SessionSnapshot{}, authoring.Message{}, err
+			return nil, nil, authoring.StartRun{}, err
 		}
 		message, err := r.messageFrom(cmd, config, messageText, workspacePath)
 		if err != nil {
-			return nil, nil, conversation.SessionSnapshot{}, authoring.Message{}, err
+			return nil, nil, authoring.StartRun{}, err
+		}
+		start, err := authoring.NewSessionStart(workspacePath, message)
+		if err != nil {
+			return nil, nil, authoring.StartRun{}, fmt.Errorf("prepare new session: %w", err)
 		}
 		runtime, profile, err := provider.Open(cmd)
-		if err != nil {
-			return nil, nil, conversation.SessionSnapshot{}, authoring.Message{}, err
-		}
-		opened, err := session.Open(cmd.Context(), runtime, "", workspacePath)
-		return runtime, profile, opened, message, err
+		return runtime, profile, start, err
 	}
 	runtime, profile, err := provider.Open(cmd)
 	if err != nil {
-		return nil, nil, conversation.SessionSnapshot{}, authoring.Message{}, err
+		return nil, nil, authoring.StartRun{}, err
 	}
 	opened, err := session.Open(cmd.Context(), runtime, r.sessionID, "")
 	if err != nil {
-		return nil, nil, conversation.SessionSnapshot{}, authoring.Message{}, err
+		return nil, nil, authoring.StartRun{}, err
 	}
 	message, err := r.messageFrom(cmd, config, messageText, opened.Session.Workspace.Path)
-	return runtime, profile, opened, message, err
+	return runtime, profile, authoring.StartRun{SessionID: opened.Session.ID, Message: message}, err
 }
 
 func (r *runFlags) messageFrom(cmd *cobra.Command, config settings.Config, messageText, workspacePath string) (authoring.Message, error) {

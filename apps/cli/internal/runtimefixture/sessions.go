@@ -204,16 +204,18 @@ func (r *Runtime) CreateSession(ctx context.Context, in conversation.CreateSessi
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	id := r.identities.next(sessionIdentity)
-	title := "Untitled session"
+	session := r.newSessionState(r.identities.next(sessionIdentity), workspace)
+	r.sessions[session.meta.ID] = session
+	return session.meta, nil
+}
+
+func (r *Runtime) newSessionState(id, directory string) *sessionState {
 	now := r.now()
-	session := conversation.Session{
-		ID: id, Title: title, Status: protocol.SessionStatusIdle,
+	return &sessionState{meta: conversation.Session{
+		ID: id, Title: "Untitled session", Status: protocol.SessionStatusIdle,
 		Provider: defaultProvider, Model: defaultModel,
-		Workspace: availableWorkspace(workspace), CreatedAt: now, UpdatedAt: now, Revision: 1,
-	}
-	r.sessions[session.ID] = &sessionState{meta: session}
-	return session, nil
+		Workspace: availableWorkspace(directory), CreatedAt: now, UpdatedAt: now, Revision: 1,
+	}}
 }
 
 func (r *Runtime) UpdateSession(ctx context.Context, in conversation.UpdateSession) (conversation.Session, error) {

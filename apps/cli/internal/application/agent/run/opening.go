@@ -55,7 +55,7 @@ func openStartCommand(ctx context.Context, source OpeningSource, command authori
 	return openCommand(ctx, source, protocol.GetRunAcceptanceRequest{
 		Namespace: guard.Namespace(), Key: string(command.CommandID), Operation: protocol.RunCommandStart,
 	}, guard, policy, func(receipt protocol.RunAcceptance) error {
-		if receipt.SessionID != command.SessionID || receipt.UserItemID == "" {
+		if receipt.SessionID != command.SessionID || !command.MatchesRunID(receipt.RunID) || receipt.UserItemID == "" {
 			return fmt.Errorf("start receipt does not match the submitted session and opening input")
 		}
 		return nil

@@ -153,6 +153,10 @@ attachments, prompt editing, imports, and exports throughout Session switches.
 Remote workspace references retain their exact spelling and are interpreted and
 validated by the executing Runtime, including when it uses another operating system.
 
+Without `--session`, `flame run` commits the Session, first Run and acceptance
+receipt together. A refusal during Run preparation leaves the Session catalog
+unchanged.
+
 Session export reports the selected file path even if durability confirmation or
 staging cleanup fails after publication. An unconfirmed notice means the file is
 visible but its crash durability was not established; it is not an instruction

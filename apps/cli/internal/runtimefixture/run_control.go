@@ -30,7 +30,14 @@ func (r *Runtime) StartRun(ctx context.Context, in authoring.StartRun) (conversa
 
 	r.mu.Lock()
 	session := r.sessions[in.SessionID]
-	if session == nil {
+	opening := in.Opening
+	if opening != nil {
+		if session != nil {
+			r.mu.Unlock()
+			return conversation.SegmentStream{}, fmt.Errorf("mock: opening session %s already exists", in.SessionID)
+		}
+		session = r.newSessionState(in.SessionID, opening.Workspace)
+	} else if session == nil {
 		r.mu.Unlock()
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %s", conversation.ErrSessionNotFound, in.SessionID)
 	}
@@ -42,7 +49,13 @@ func (r *Runtime) StartRun(ctx context.Context, in authoring.StartRun) (conversa
 		r.mu.Unlock()
 		return conversation.SegmentStream{}, err
 	}
-	runID := r.identities.next(runIdentity)
+	var runID string
+	if opening != nil {
+		runID = opening.RunID.String()
+		r.sessions[in.SessionID] = session
+	} else {
+		runID = r.identities.next(runIdentity)
+	}
 	run := &runState{
 		id: runID, sessionID: in.SessionID,
 		lineage:  conversation.RootRunLineage(),

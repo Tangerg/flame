@@ -1,10 +1,12 @@
 package authoring
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -19,9 +21,34 @@ type SteerRun struct {
 type StartRun struct {
 	CommandID CommandID               `json:"commandId"`
 	SessionID string                  `json:"sessionId"`
+	Opening   *SessionOpening         `json:"opening,omitzero"`
 	Message   Message                 `json:"message"`
 	Options   RunOptions              `json:"options"`
 	Input     []protocol.ContentBlock `json:"-"`
+}
+
+type SessionOpening struct {
+	RunID     identity.RunID `json:"runId"`
+	Workspace string         `json:"workspace,omitzero"`
+}
+
+func NewSessionStart(workspace string, message Message) (StartRun, error) {
+	sessionID, err := identity.NewSession(rand.Text())
+	if err != nil {
+		return StartRun{}, err
+	}
+	runID, err := identity.NewRun(rand.Text())
+	if err != nil {
+		return StartRun{}, err
+	}
+	return StartRun{
+		SessionID: sessionID.String(), Message: message,
+		Opening: &SessionOpening{RunID: runID, Workspace: workspace},
+	}, nil
+}
+
+func (s StartRun) MatchesRunID(runID string) bool {
+	return s.Opening == nil || s.Opening.RunID.String() == runID
 }
 
 func (s StartRun) Validate() error {
@@ -33,6 +60,11 @@ func (s StartRun) Validate() error {
 	}
 	if err := protocol.ValidateSessionID(s.SessionID); err != nil {
 		problems = append(problems, err)
+	}
+	if s.Opening != nil {
+		if err := s.Opening.RunID.Validate(); err != nil {
+			problems = append(problems, err)
+		}
 	}
 	if err := s.Message.Validate(); err != nil {
 		problems = append(problems, err)
@@ -80,6 +112,9 @@ func (s SteerRun) Equal(other SteerRun) bool {
 }
 
 func (s StartRun) Clone() StartRun {
+	if s.Opening != nil {
+		s.Opening = new(*s.Opening)
+	}
 	s.Message = s.Message.Clone()
 	s.Options = s.Options.Clone()
 	s.Input = slices.Clone(s.Input)
@@ -87,6 +122,12 @@ func (s StartRun) Clone() StartRun {
 }
 
 func (s StartRun) Equal(other StartRun) bool {
-	return s.CommandID == other.CommandID && s.SessionID == other.SessionID &&
-		s.Message.Equal(other.Message) && s.Options.Equal(other.Options) && slices.Equal(s.Input, other.Input)
+	if s.CommandID != other.CommandID || s.SessionID != other.SessionID ||
+		!s.Message.Equal(other.Message) || !s.Options.Equal(other.Options) || !slices.Equal(s.Input, other.Input) {
+		return false
+	}
+	if s.Opening == nil || other.Opening == nil {
+		return s.Opening == other.Opening
+	}
+	return *s.Opening == *other.Opening
 }
