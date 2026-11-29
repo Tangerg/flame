@@ -75,9 +75,6 @@ func (p *CatalogPermission) Read(ctx context.Context, recordID string, grant fra
 	if !found {
 		return framehost.BindingSnapshot{}, errBindingNotRetained
 	}
-	if evidence, ok := ctx.Value(restorationEvidenceKey{}).(*restorationEvidence); ok {
-		evidence.observe(recordID, binding)
-	}
 	return binding, nil
 }
 

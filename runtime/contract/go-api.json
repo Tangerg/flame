@@ -5737,6 +5737,10 @@
       ],
       "variables": [
         {
+          "name": "ErrBackendContractMismatch",
+          "type": "error"
+        },
+        {
           "name": "ErrCallbackCapacity",
           "type": "error"
         },

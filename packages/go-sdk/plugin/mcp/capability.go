@@ -18,6 +18,10 @@ type CapabilityExport struct {
 	Contract plugincontract.CapabilityDescriptor `json:"contract"`
 }
 
+// ErrBackendContractMismatch reports an incompatible description from a backend
+// that answered the contract inquiry.
+var ErrBackendContractMismatch = errors.New("plugin: incompatible backend contract")
+
 func (b *Backend) BindCapability(name string, contract *plugincontract.Capability) error {
 	if b == nil || contract == nil || contract.Identity().Validate() != nil || !plugincontract.ValidExportName(name) {
 		return errors.New("plugin: backend, capability and valid export name are required")
@@ -87,50 +91,65 @@ func ResolveCapability(ctx context.Context, session *sdk.ClientSession, name str
 	if err != nil {
 		return nil, err
 	}
-	description, err := Describe(ctx, session)
+	published, err := readCapabilityExports(ctx, session)
 	if err != nil {
 		return nil, err
 	}
-	published, err := admitDescription(description)
-	if err != nil {
+	if err := published.require(name, binding.contract); err != nil {
 		return nil, err
-	}
-	if actual := published[name]; actual == nil || actual.Identity() != binding.contract.Identity() {
-		return nil, errors.New("plugin: capability export contract mismatch")
 	}
 	return binding, nil
 }
 
 func VerifyCapabilities(ctx context.Context, session *sdk.ClientSession, required []CapabilityExport) error {
-	description, err := Describe(ctx, session)
-	if err != nil {
-		return err
-	}
-	published, err := admitDescription(description)
-	if err != nil {
-		return err
-	}
-	if len(published) != len(required) {
-		return errors.New("plugin: declared and published capability exports differ")
-	}
-	seen := make(map[string]bool, len(required))
+	expected := make(capabilityExports, len(required))
 	for _, exported := range required {
-		if !plugincontract.ValidExportName(exported.Name) || seen[exported.Name] {
+		if !plugincontract.ValidExportName(exported.Name) || expected[exported.Name] != nil {
 			return errors.New("plugin: invalid or duplicate declared capability export")
 		}
-		seen[exported.Name] = true
 		contract, err := plugincontract.AdmitCapability(exported.Contract)
 		if err != nil {
 			return err
 		}
-		if actual := published[exported.Name]; actual == nil || actual.Identity() != contract.Identity() {
-			return fmt.Errorf("plugin: capability export %s contract mismatch", exported.Name)
+		expected[exported.Name] = contract
+	}
+	published, err := readCapabilityExports(ctx, session)
+	if err != nil {
+		return err
+	}
+	if len(published) != len(expected) {
+		return fmt.Errorf("%w: expected %d capability exports, backend published %d", ErrBackendContractMismatch, len(expected), len(published))
+	}
+	for _, exported := range required {
+		if err := published.require(exported.Name, expected[exported.Name]); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-func admitDescription(description Description) (map[string]*plugincontract.Capability, error) {
+type capabilityExports map[string]*plugincontract.Capability
+
+func (exports capabilityExports) require(name string, expected *plugincontract.Capability) error {
+	if actual := exports[name]; actual == nil || actual.Identity() != expected.Identity() {
+		return fmt.Errorf("%w: capability export %q differs from its declaration", ErrBackendContractMismatch, name)
+	}
+	return nil
+}
+
+func readCapabilityExports(ctx context.Context, session *sdk.ClientSession) (capabilityExports, error) {
+	description, err := Describe(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	exports, err := admitDescription(description)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBackendContractMismatch, err)
+	}
+	return exports, nil
+}
+
+func admitDescription(description Description) (capabilityExports, error) {
 	methods := make(map[string]framevalue.JSON, len(description.Methods))
 	for _, descriptor := range description.Methods {
 		if _, exists := methods[descriptor.Name]; exists {
@@ -142,7 +161,7 @@ func admitDescription(description Description) (map[string]*plugincontract.Capab
 		}
 		methods[descriptor.Name] = method.Identity()
 	}
-	exports := make(map[string]*plugincontract.Capability, len(description.Capabilities))
+	exports := make(capabilityExports, len(description.Capabilities))
 	for _, published := range description.Capabilities {
 		if !plugincontract.ValidExportName(published.Name) || exports[published.Name] != nil {
 			return nil, errors.New("plugin: invalid or duplicate published capability export")

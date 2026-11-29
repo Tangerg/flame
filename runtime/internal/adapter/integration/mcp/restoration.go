@@ -3,8 +3,8 @@ package mcp
 import (
 	"context"
 	"errors"
-	"sync"
 
+	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -16,47 +16,29 @@ import (
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-type restorationEvidenceKey struct{}
-
-type restorationEvidence struct {
-	mu       sync.Mutex
-	recordID string
-	binding  framehost.BindingSnapshot
-}
-
-func (e *restorationEvidence) observe(recordID string, binding framehost.BindingSnapshot) {
-	if e.recordID != recordID {
-		return
-	}
-	e.mu.Lock()
-	e.binding = binding.Clone()
-	e.mu.Unlock()
-}
-
-func (e *restorationEvidence) snapshot() framehost.BindingSnapshot {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.binding.Clone()
-}
-
 func (s *Installed) restoreRetained(ctx context.Context, original framevalue.Digest, grant framehost.ScopeGrant) error {
-	evidence := &restorationEvidence{recordID: original.String()}
-	attempt := context.WithValue(ctx, restorationEvidenceKey{}, evidence)
-	use, err := s.host.AcquireRecord(attempt, evidence.recordID, framehost.UseConfig{Owner: s.owner, Scope: grant})
+	use, err := s.host.AcquireRecord(ctx, original.String(), framehost.UseConfig{Owner: s.owner, Scope: grant})
 	if errors.Is(err, errBindingNotRetained) {
 		return nil
 	}
 	if err != nil {
-		return s.failedRestoration(ctx, original, evidence.snapshot(), errors.Join(err, s.host.Admission().RecoveryError()))
+		// Cleanup can report cancellation while the original wait and owner are live.
+		interrupted := errors.Join(frame.ContextError(ctx), frame.ContextError(s.owner.Context()), s.host.Admission().RecoveryError())
+		cause := plugins.FrameworkError(err)
+		return &restorationFailure{
+			binding: original,
+			refused: interrupted == nil && restorationRefused(cause),
+			cause:   errors.Join(cause, interrupted),
+		}
 	}
 	_, err = use.Close(context.WithoutCancel(ctx))
 	return err
 }
 
 type restorationFailure struct {
-	binding   framevalue.Digest
-	completed bool
-	cause     error
+	binding framevalue.Digest
+	refused bool
+	cause   error
 }
 
 func (e *restorationFailure) Error() string {
@@ -65,16 +47,14 @@ func (e *restorationFailure) Error() string {
 
 func (e *restorationFailure) Unwrap() error { return e.cause }
 
-func (s *Installed) failedRestoration(ctx context.Context, original framevalue.Digest, attempted framehost.BindingSnapshot, cause error) error {
-	identity, err := attempted.Identity()
-	lifetime := s.owner.Context()
-	waitErr, lifetimeErr := frame.ContextError(ctx), frame.ContextError(lifetime)
-	return &restorationFailure{
-		binding: original,
-		// SDK cleanup can report cancellation without ending the admitted wait
-		// or its Host. Only those original lifetimes may cancel this conclusion.
-		completed: waitErr == nil && lifetimeErr == nil && err == nil && identity == original,
-		cause:     plugins.FrameworkError(errors.Join(cause, waitErr, lifetimeErr)),
+func restorationRefused(cause error) bool {
+	switch {
+	case errors.Is(cause, framehost.ErrFenced), errors.Is(cause, framehost.ErrRecoveryRequired),
+		errors.Is(cause, runner.ErrUnknown), errors.Is(cause, frame.ErrUnconfirmedRelease):
+		return false
+	default:
+		return errors.Is(cause, pluginmcp.ErrBackendContractMismatch) || errors.Is(cause, sdk.ErrConnectionClosed) ||
+			errors.Is(cause, plugin.ErrUnavailable) || errors.Is(cause, plugin.ErrStale)
 	}
 }
 
@@ -89,9 +69,5 @@ func (p *Pool) RestorationFailure(id mcpserver.ID, activation plugin.Activation)
 	if !found || failure.binding != activation.Identity() {
 		return false, nil
 	}
-	cause := current.cause
-	if !failure.completed || errors.Is(cause, framehost.ErrRecoveryRequired) || errors.Is(cause, runner.ErrUnknown) || errors.Is(cause, frame.ErrUnconfirmedRelease) {
-		return false, cause
-	}
-	return errors.Is(cause, sdk.ErrConnectionClosed) || errors.Is(cause, plugin.ErrUnavailable) || errors.Is(cause, plugin.ErrStale), cause
+	return failure.refused, current.cause
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"slices"
@@ -249,7 +250,7 @@ func Describe(ctx context.Context, session *sdk.ClientSession) (Description, err
 		return zero, err
 	}
 	if value.Protocol != plugincontract.Protocol {
-		return zero, errors.New("plugin: incompatible backend protocol")
+		return zero, fmt.Errorf("%w: protocol differs from the requested version", ErrBackendContractMismatch)
 	}
 	return value, nil
 }

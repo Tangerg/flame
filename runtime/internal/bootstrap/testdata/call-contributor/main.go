@@ -67,12 +67,21 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer backend.Close()
-	contract, err := register(ctx, backend, selected, trace)
+	publishCapability := true
+	if selected == gatedProposal {
+		publishCapability, err = advertisedCapability(ctx, trace)
+		if err != nil {
+			return err
+		}
+	}
+	contract, err := register(backend, selected, trace)
 	if err != nil {
 		return err
 	}
-	if err := backend.BindCapability("contributor", contract); err != nil {
-		return err
+	if publishCapability {
+		if err := backend.BindCapability("contributor", contract); err != nil {
+			return err
+		}
 	}
 	if err := backend.Publish(); err != nil {
 		return err
@@ -80,42 +89,39 @@ func run(ctx context.Context) error {
 	return server.Run(ctx, &sdk.StdioTransport{})
 }
 
-func register(ctx context.Context, backend *pluginmcp.Backend, selected mode, trace string) (*plugincontract.Capability, error) {
+func register(backend *pluginmcp.Backend, selected mode, trace string) (*plugincontract.Capability, error) {
 	switch selected {
 	case outerObserver, innerObserver:
 		return registerObserver(backend, selected, trace)
 	case droppingStream:
 		return registerDroppingStream(backend, trace)
-	case gatedProposal:
-		if err := awaitSource(ctx, trace); err != nil {
-			return nil, err
-		}
-		return registerProposal(backend, selected, trace)
-	case rewritingProposal, invalidProposal:
+	case gatedProposal, rewritingProposal, invalidProposal:
 		return registerProposal(backend, selected, trace)
 	default:
 		return nil, fmt.Errorf("contributor: unsupported mode %q", selected)
 	}
 }
 
-// awaitSource makes startup depend on the test's trace server, so the test
-// can fail the contributor's launch on demand.
-func awaitSource(ctx context.Context, trace string) error {
+func advertisedCapability(ctx context.Context, trace string) (bool, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, trace+"/startup", nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := response.Body.Close(); err != nil {
-		return err
+		return false, err
 	}
-	if response.StatusCode != http.StatusOK {
-		return errors.New("contributor: source is unavailable")
+	switch response.StatusCode {
+	case http.StatusOK:
+		return true, nil
+	case http.StatusNoContent:
+		return false, nil
+	default:
+		return false, errors.New("contributor: source is unavailable")
 	}
-	return nil
 }
 
 func registerProposal(backend *pluginmcp.Backend, selected mode, trace string) (*plugincontract.Capability, error) {

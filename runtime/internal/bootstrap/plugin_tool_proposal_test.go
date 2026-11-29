@@ -99,6 +99,7 @@ const (
 	keptContributor contributorLoss = iota
 	withdrawnContributor
 	failedContributor
+	mismatchedContributor
 )
 
 type proposalCase struct {
@@ -115,6 +116,7 @@ var proposalCases = []proposalCase{
 	{name: "invalid-proposal", contributor: "invalid-proposal"},
 	{name: "withdrawn-proposal", contributor: "proposal", approvable: true, loss: withdrawnContributor},
 	{name: "failed-proposal", contributor: "gated-proposal", approvable: true, loss: failedContributor},
+	{name: "mismatched-proposal", contributor: "gated-proposal", approvable: true, loss: mismatchedContributor},
 }
 
 // executes reports whether the approved proposal runs against the owner.
@@ -128,7 +130,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 	for _, test := range proposalCases {
 		t.Run(test.name, func(t *testing.T) {
 			source := &proposalTraceSource{}
-			source.available.Store(true)
+			source.startupStatus.Store(http.StatusOK)
 			trace := httptest.NewServer(source)
 			defer trace.Close()
 			cfg := poMCPConfig(t)
@@ -181,15 +183,18 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 					t.Fatalf("approval retained original or unrelated arguments: %s", encoded)
 				}
 				approvedArguments = payload.Tool.Arguments
-				if test.loss == withdrawnContributor {
+				switch test.loss {
+				case withdrawnContributor:
 					r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: contributor.ID, Enabled: false}, "withdraw-captured-contributor")
-				}
-				if test.loss == failedContributor {
-					source.available.Store(false)
+				case failedContributor:
+					source.startupStatus.Store(http.StatusServiceUnavailable)
+				case mismatchedContributor:
+					source.startupStatus.Store(http.StatusNoContent)
+				case keptContributor:
 				}
 				r = reopenPluginRuntime(t, r, &cfg)
 				r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-				if test.loss == failedContributor {
+				if test.loss == failedContributor || test.loss == mismatchedContributor {
 					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerFailed)
 					if err := r.host.application.workers.recovery.ReconcileStartup(t.Context()); err != nil {
 						t.Fatal(err)
@@ -198,7 +203,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				if test.loss != keptContributor {
 					lost := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
 					if lost.Status != protocol.RunStatusFinished || lost.Outcome == nil || lost.Outcome.Type != protocol.OutcomeLost {
-						t.Fatalf("withdrawn captured contributor blocked or silently changed waiting recovery: %+v", lost)
+						t.Fatalf("unavailable captured contributor blocked or silently changed waiting recovery: %+v", lost)
 					}
 				} else {
 					waitCallContributor(t, r, contributor.ID)
@@ -263,19 +268,14 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 	}
 }
 
-// proposalTraceSource is the call contributor's trace server: GET reports
-// whether the contributor's source is available, and every POST records one
-// proposal transformation.
 type proposalTraceSource struct {
-	available       atomic.Bool
+	startupStatus   atomic.Int32
 	transformations atomic.Int32
 }
 
 func (s *proposalTraceSource) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	if request.Method == http.MethodGet {
-		if !s.available.Load() {
-			w.WriteHeader(http.StatusServiceUnavailable)
-		}
+		w.WriteHeader(int(s.startupStatus.Load()))
 		return
 	}
 	s.transformations.Add(1)
