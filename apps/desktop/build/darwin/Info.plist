@@ -24,6 +24,8 @@
     <key>CFBundleURLTypes</key>
     <array>
       <dict>
+        <key>CFBundleTypeRole</key>
+        <string>Editor</string>
         <key>CFBundleURLName</key>
         <string>com.tangerg.flame</string>
         <key>CFBundleURLSchemes</key>

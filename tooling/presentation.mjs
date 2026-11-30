@@ -177,6 +177,8 @@ ${pair("CFBundleVersion", product.version)}
     <key>CFBundleURLTypes</key>
     <array>
       <dict>
+        <key>CFBundleTypeRole</key>
+        <string>Editor</string>
         <key>CFBundleURLName</key>
         <string>${escapeXML(product.identifier)}</string>
         <key>CFBundleURLSchemes</key>

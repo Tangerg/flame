@@ -71,7 +71,8 @@ the same setting again. Wails owns the request, delivery and opened callbacks.
 The macOS app registers the installed-view URL scheme. It hands the latest
 incoming view address to the shared Workbench when its navigation is ready.
 The Workbench opens the installed view, which resolves the target through its
-ordinary Runtime calls.
+ordinary calls to the attached Runtime. Open report links with the Runtime
+that owns the original Project and installed view.
 
 From `apps/desktop`, regenerate the bridge with:
 
