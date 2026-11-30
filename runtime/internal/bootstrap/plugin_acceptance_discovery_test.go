@@ -48,6 +48,9 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 
 	cfg := runtimeConfigWithRequiredDeps(t)
 	cfg.approvalMode = approval.ModeYolo
+	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "AGENTS.md"), []byte("Preserve the workspace review instructions.\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		_ = filepath.WalkDir(filepath.Join(cfg.stores.DataDirectory, "plugins"), func(path string, entry os.DirEntry, err error) error {
 			if err == nil && entry.IsDir() {

@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"bytes"
 	json "encoding/json/v2"
-	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -24,14 +23,14 @@ type lostOpeningWriter struct {
 func (w lostOpeningWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w lostOpeningWriter) Write(body []byte) (int, error) {
-	start := bytes.Index(body, []byte("data:"))
-	if start < 0 {
-		return 0, errors.New("opening acknowledgement has no SSE data")
+	payload, stream := bytes.CutPrefix(body, []byte("data:"))
+	if !stream {
+		return w.ResponseWriter.Write(body)
 	}
 	var response struct {
 		Result protocol.StartRunResponse `json:"result"`
 	}
-	if err := json.Unmarshal(bytes.TrimSpace(body[start+5:]), &response); err != nil {
+	if err := json.Unmarshal(bytes.TrimSpace(payload), &response); err != nil {
 		return 0, err
 	}
 	w.opening <- response.Result
