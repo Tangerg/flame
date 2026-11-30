@@ -22,6 +22,50 @@ import { openWebSession } from "./webSessionFixture";
 describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
   const fixture = useRuntimeFixture("plugin-catalog");
 
+  it("installs the background panel separately from the Project policy", async () => {
+    const panel = (await fixture.client.plugins.list()).data.find(
+      ({ selected }) => selected.name === "flame.project-background",
+    );
+    if (!panel?.enabled) throw new Error("Background work was not installed and enabled");
+    const component = panel.selected.components.find(
+      ({ id, placement, scope }) =>
+        id === "background" && placement === "projectView" && scope === "client",
+    );
+    if (!component) throw new Error("Background work was not declared for Project Home");
+    const resource = {
+      installationId: panel.id,
+      digest: panel.selected.digest,
+      componentId: component.id,
+      path: component.entry,
+    };
+    await expect(fixture.client.plugins.readResource(resource)).resolves.toMatchObject({
+      body: expect.any(String),
+    });
+
+    const { id } = await fixture.client.projects.create({ name: "Independent background policy" });
+    const { policy } = await fixture.client.projects.background.get(id);
+    const paused = { ...policy, paused: true };
+    const saved = await fixture.client.projects.background.setPolicy({
+      projectId: id,
+      policy: paused,
+    });
+    expect(saved).toMatchObject({ paused: true, revision: policy.revision + 1 });
+    await fixture.client.plugins.setEnablement({ installationId: panel.id, enabled: false });
+    try {
+      expect(
+        (await fixture.client.plugins.list()).data.find(({ id }) => id === panel.id)?.enabled,
+      ).toBe(false);
+      await expect(fixture.client.plugins.readResource(resource)).rejects.toMatchObject({
+        code: -32042,
+      });
+      await expect(fixture.client.projects.background.get(id)).resolves.toMatchObject({
+        policy: saved,
+      });
+    } finally {
+      await fixture.client.plugins.setEnablement({ installationId: panel.id, enabled: true });
+    }
+  });
+
   it("checks one original provider selection and refreshes only after confirmation", async () => {
     const provider = (await fixture.client.plugins.listProviders()).data.find(
       ({ role }) => role === "memory",

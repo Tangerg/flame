@@ -44,6 +44,10 @@ Task worktrees (`task-worktrees`) provides the Workspace dock panel for creating
 reviewing and handing off tasks. Runtime retains the worktree record and Git
 mutation receipts. See [`task-worktrees/README.md`](task-worktrees/README.md).
 
+Background work (`project-background`) presents a Project's admission settings
+and recent Runs. Runtime owns policy and receipts. See
+[`project-background/README.md`](project-background/README.md).
+
 Skill learning (`skills`) owns discovery choices, proposals, review decisions,
 learning cadence and archive advice. Runtime grants bounded call-scoped history,
 source-document and model access. It authorizes paths and publishes the approved
@@ -338,6 +342,10 @@ selected by its package declaration. The same builder runs in exported author
 projects. Compilation and export validation finish before publishing the ESM
 module and its graph. `--check` verifies both files byte for byte.
 The graphical loader supplies the actual shared host modules.
+
+An installed `projectView` is offered from Project Home. It receives the
+opened Project ID through the captured view target. Background work,
+GitHub, Knowledgebase and Methods use this placement.
 
 The retired HTML view and renderer sources, resources, channels and build paths are removed. Reinstall changed packages and
 explicitly select their new digests.

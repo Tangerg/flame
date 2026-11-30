@@ -23,6 +23,7 @@ import type {
   MethodInputs,
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import { researchTarget } from "./researchTarget";
 
 const listWork = "flame.knowledgebase/list-work.v1";
 const readWork = "flame.knowledgebase/read-work.v1";
@@ -270,7 +271,8 @@ export function WorkReview({
                   onClick={(event) =>
                     context.views?.open(
                       "project-research",
-                      project + "/" + JSON.stringify({
+                      researchTarget({
+                        project,
                         material: item.documentId,
                         revision: projectNumber(item.revision),
                         page: projectNumber(item.page),

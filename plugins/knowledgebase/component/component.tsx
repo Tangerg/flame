@@ -30,6 +30,7 @@ import {
   type MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { WorkReview } from "./work";
+import { readResearchTarget, researchTarget, type ResearchTarget } from "./researchTarget";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -48,43 +49,11 @@ const claims = "flame.knowledgebase/list-claims.v1";
 const readClaim = "flame.knowledgebase/read-claim.v1";
 const accept = "flame.knowledgebase/accept-claim.v1";
 type Citation = MethodInputs[typeof accept]["citations"][number];
-type Target = {
-  project: string;
-  material?: NonNullable<MethodInputs[typeof read]>["id"];
-  claim?: string;
-  revision?: number;
-  page?: number;
-  firstLine?: number;
-  lastLine?: number;
-};
 type Messages = ReturnType<typeof useTranslator>;
-
-function navigationTarget(value: string): Target | undefined {
-  const separator = value.indexOf("/");
-  if (separator < 0) return value ? { project: value } : undefined;
-  const project = value.slice(0, separator);
-  try {
-    const item = JSON.parse(value.slice(separator + 1));
-    if (!project || !item || typeof item !== "object") return;
-    const number = (n: unknown) =>
-      typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : undefined;
-    return {
-      project,
-      material: typeof item.material === "string" ? item.material : undefined,
-      claim: typeof item.claim === "string" ? item.claim : undefined,
-      revision: number(item.revision),
-      page: number(item.page),
-      firstLine: number(item.firstLine),
-      lastLine: number(item.lastLine),
-    };
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-  }
-}
 
 export function ProjectResearch({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
-  const [target, setTarget] = useState<Target>();
+  const [target, setTarget] = useState<ResearchTarget>();
   const projectId = target?.project;
   const [read, setRead] = useState<{
     id: string;
@@ -94,8 +63,7 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
   useEffect(
     () =>
       context.views?.subscribeTarget((value) => {
-        const next = navigationTarget(value);
-        setTarget(next);
+        setTarget(readResearchTarget(value));
       }),
     [context.views],
   );
@@ -152,7 +120,7 @@ function Research({
   context: ComponentContext;
   locale: string;
   project: Project;
-  target?: Target;
+  target?: ResearchTarget;
   t: Messages;
 }) {
   const operations = useMemo(() => {
@@ -365,8 +333,8 @@ function Research({
     end >= start &&
     end <= lines.length;
   const mutable = busy || !!retry || project.archived === true;
-  const exactLink = (value: Target) =>
-    context.views?.href(context.component.componentId, JSON.stringify(value));
+  const exactLink = (value: ResearchTarget) =>
+    context.views?.href(context.component.componentId, researchTarget(value));
 
   return (
     <>

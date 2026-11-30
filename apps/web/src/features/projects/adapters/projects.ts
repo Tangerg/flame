@@ -16,10 +16,6 @@ export function createProjects(
   return {
     access: {
       commands: createRuntimeProjectCommands(runtimeClient),
-      background: {
-        get: (id, signal) => runtimeClient().projects.background.get(id, signal),
-        setPolicy: (params) => runtimeClient().projects.background.setPolicy(params),
-      },
       home,
       openHome(projectId) {
         home.show(projectId);

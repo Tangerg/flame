@@ -156,15 +156,16 @@ even if the source changes. Completed receipts remain available without Git.
 Use a fresh Runtime data directory for development checkouts whose old fork
 catalog entries still contain the former approval and checkout digests.
 
-Project Home shows recent accepted background Runs and links to their original
-Sessions and PR reviews. A schedule or file watcher can capture a Project ID when
+The [Background work plugin](../plugins/project-background/README.md) displays
+recent accepted background Runs and links to their original Sessions from
+Project Home. A schedule or file watcher can capture a Project ID when
 configured. Claimed events freeze their source version and keep their original
 Run command identity across retries. Project settings pause new admissions and
 set simultaneous and UTC daily Run limits. Waiting Runs occupy an active slot
 until terminal settlement. An accepted Run counts for the day even if its
-Session is retired. PR reviews open the original GitHub work at the configured
-repository, number and optional revision. The GitHub contribution continues to
-own follow settings, decisions and publication receipts.
+Session is retired. The GitHub review view opens the original work by
+repository, number and optional revision. The GitHub contribution owns follow
+settings, decisions and publication receipts.
 
 Core `2026-11-30.1` accepts named events from authenticated background
 backends. Runtime records the backend's installation and release with each
