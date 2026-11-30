@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-11-29.2";
+export const PROTOCOL_VERSION = "2026-11-30.1";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 32;
@@ -393,10 +393,30 @@ export interface ArtifactToolResult {
   modelOnly: boolean;
 }
 
-export interface BackgroundSource {
+export interface BackgroundEvent {
   id: string;
-  kind: SourceKind;
+  name: string;
   projectId: string;
+  title: string;
+  version: string;
+}
+
+export interface BackgroundSource {
+  backend: string;
+  id: string;
+  installationId: string;
+  name: string;
+  projectId: string;
+  releaseDigest: string;
+  title: string;
+  version: string;
+}
+
+export interface BackgroundTrigger {
+  id: string;
+  name: string;
+  projectId: string;
+  restrictions?: Restrictions;
   title: string;
   version: string;
 }
@@ -1942,6 +1962,12 @@ export interface ResolveWorkspaceRequest {
 
 export type RestoreType = "history" | "files" | "both";
 
+export interface Restrictions {
+  directChildren?: boolean;
+  exactModel?: boolean;
+  tools: ToolAccess[];
+}
+
 export type ResultShape = "search" | "patch" | "command";
 
 export interface ResumeRunRequest {
@@ -2400,8 +2426,6 @@ export type SkillProposalScope = "repository" | "user";
 
 export type SkillScope = "repository" | "user" | "installation";
 
-export type SourceKind = "schedules" | "filewatch" | "github" | "method-change" | "method-review";
-
 export interface StagePluginRequest {
   installationId: string;
   source: string;
@@ -2417,7 +2441,7 @@ export interface StartGoalRequest {
 }
 
 export interface StartRunRequest {
-  background?: BackgroundSource;
+  background?: BackgroundTrigger;
   input: ContentBlock[];
   model?: string;
   newSession?: RunSessionOpening;
@@ -2511,6 +2535,8 @@ export type TerminalFormKind = "text" | "integer" | "number" | "boolean" | "choi
 export interface TestProviderRequest {
   provider: string;
 }
+
+export type ToolAccess = "editWorkspace" | "askUser" | "plan";
 
 export interface ToolAttempt {
   callId: string;
@@ -2817,12 +2843,12 @@ export const WIRE_ENUMS = {
   SkillProposalOrigin: ["requested", "mined"],
   SkillProposalScope: ["repository", "user"],
   SkillScope: ["repository", "user", "installation"],
-  SourceKind: ["schedules", "filewatch", "github", "method-change", "method-review"],
   SuppressibleRunEventType: ["segment.progress", "item.delta"],
   TerminalActionTarget: ["view", "row"],
   TerminalBindingSource: ["value", "row", "context", "form"],
   TerminalContext: ["workspace", "timeZone"],
   TerminalFormKind: ["text", "integer", "number", "boolean", "choice"],
+  ToolAccess: ["editWorkspace", "askUser", "plan"],
   ToolAttemptState: ["started", "completed", "incomplete"],
   ToolCategory: ["shell", "edit", "read", "search", "task"],
   ToolRefType: ["builtIn", "mcp"],

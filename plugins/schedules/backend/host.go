@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/background"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
@@ -54,10 +53,10 @@ func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) erro
 		if title == "" {
 			title = request.ScheduleID()
 		}
-		start.Background = &protocol.BackgroundSource{
-			ProjectID: execution.ProjectID(), Kind: background.Schedule, ID: request.ScheduleID(),
+		start.Background = &protocol.BackgroundTrigger{BackgroundEvent: protocol.BackgroundEvent{
+			ProjectID: execution.ProjectID(), Name: "schedule", ID: request.ScheduleID(),
 			Version: request.EventVersion(), Title: title,
-		}
+		}}
 	}
 	if execution.CWD() != "" {
 		start.NewSession.Workspace = &protocol.WorkspaceRef{Path: execution.CWD()}

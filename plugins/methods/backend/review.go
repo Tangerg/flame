@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/background"
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -59,7 +58,7 @@ func advanceReview(ctx context.Context, host *runtimeclient.Client, work *record
 		return refuse("the worktree or handoff target changed during review")
 	}
 	if work.Review == nil {
-		started, err := startMethodRun(ctx, host, *work, background.MethodReview)
+		started, err := startMethodRun(ctx, host, *work, reviewStage)
 		if err != nil {
 			return err
 		}

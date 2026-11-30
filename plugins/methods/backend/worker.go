@@ -118,7 +118,7 @@ func (c *connector) advanceAll(ctx context.Context, host *runtimeclient.Client) 
 func (c *connector) advance(ctx context.Context, host *runtimeclient.Client, work *record) error {
 	switch work.State {
 	case wire.Queued:
-		run, err := startMethodRun(ctx, host, *work, background.MethodChange)
+		run, err := startMethodRun(ctx, host, *work, changeStage)
 		if err != nil {
 			return err
 		}
@@ -144,13 +144,23 @@ func (c *connector) advance(ctx context.Context, host *runtimeclient.Client, wor
 	return nil
 }
 
-func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record, stage background.SourceKind) (*wire.Run, error) {
+type runStage string
+
+const (
+	changeStage runStage = "method-change"
+	reviewStage runStage = "method-review"
+)
+
+func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record, stage runStage) (*wire.Run, error) {
 	stageName := string(stage)
-	review := stage == background.MethodReview
+	review := stage == reviewStage
 	body := "Make the requested changes in this managed worktree. Apply edits in this workspace and report the results.\n\n" + work.Version.Change + "\n\nOriginal worktree handoff: " + work.Before
 	meta := protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
 		InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},
 	}}
+	restrictions := &background.Restrictions{
+		Tools: []background.ToolAccess{background.AskUser}, ExactModel: true, DirectChildren: review,
+	}
 	if review {
 		assignments, err := json.Marshal(methodAssignments(work))
 		if err != nil {
@@ -158,6 +168,8 @@ func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record
 		}
 		body = "Delegate both checks in the same turn. Pass through each summary and instructions exactly. Wait for both original results, then summarize.\n\n" + string(assignments)
 		meta.ClientCapabilities.Features = map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}
+	} else {
+		restrictions.Tools = append(restrictions.Tools, background.EditWorkspace, background.Plan)
 	}
 	entropy, err := methodDigest([2]string{work.ID, stageName})
 	if err != nil {
@@ -174,8 +186,11 @@ func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record
 			ProjectID: work.ProjectID, Workspace: &protocol.WorkspaceRef{Path: work.Workspace},
 		},
 		Provider: work.Version.Provider, Model: work.Version.Model,
-		Background: &protocol.BackgroundSource{ProjectID: work.ProjectID, Kind: stage, ID: work.ID, Version: work.Version.ID, Title: work.Version.Title},
-		Input:      []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: body}},
+		Background: &protocol.BackgroundTrigger{
+			BackgroundEvent: protocol.BackgroundEvent{ProjectID: work.ProjectID, Name: stageName, ID: work.ID, Version: work.Version.ID, Title: work.Version.Title},
+			Restrictions:    restrictions,
+		},
+		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: body}},
 	}
 	expected := &wire.Run{ID: run.String(), SessionID: session.String()}
 	key := stageName + ":" + work.ID

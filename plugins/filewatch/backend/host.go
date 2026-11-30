@@ -5,7 +5,6 @@ import (
 	"errors"
 	"iter"
 
-	"github.com/Tangerg/flame/packages/go-sdk/background"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -106,10 +105,10 @@ func (h *runHost) Admit(ctx context.Context, namespace string, observation filew
 	}
 	key := "filewatch:observation:" + capture.Invocation.ID
 	if capture.Trigger.ProjectID != "" {
-		start.Background = &protocol.BackgroundSource{
-			ProjectID: capture.Trigger.ProjectID, Kind: background.FileWatch, ID: capture.Generation,
+		start.Background = &protocol.BackgroundTrigger{BackgroundEvent: protocol.BackgroundEvent{
+			ProjectID: capture.Trigger.ProjectID, Name: "filewatch", ID: capture.Generation,
 			Version: capture.Invocation.ID, Title: capture.Trigger.Title,
-		}
+		}}
 	}
 	if capture.RunID.IsZero() {
 		start.SessionID = capture.SessionID.String()

@@ -9,7 +9,9 @@ The execution keeps its version, Runtime store, worktree, base commit and origin
 handoff. The change Run uses workspace tools and can use the Runtime Plan tools
 when Plans is selected. The review Run delegates two read-only checks. Each check
 keeps its original Run and the final evidence. Methods reads the parent and
-both child statuses in one Runtime snapshot. A report becomes available for
+both child statuses in one Runtime snapshot. Methods requests exact model
+selection and phase-specific execution limits through the public background
+Run contract. A report becomes available for
 human approval once the parent completes and both checks pass. Open either
 phase's conversation to answer its pending questions.
 

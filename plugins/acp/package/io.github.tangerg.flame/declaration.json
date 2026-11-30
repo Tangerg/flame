@@ -1,0 +1,41 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "inputs": [
+    {
+      "id": "executable",
+      "server": "acp",
+      "target": "env",
+      "key": "OPENCODE_EXECUTABLE",
+      "secret": false,
+      "required": false
+    },
+    {
+      "id": "agents",
+      "server": "acp",
+      "target": "env",
+      "key": "FLAME_ACP_AGENTS",
+      "secret": false,
+      "required": false
+    }
+  ],
+  "contributions": [
+    {
+      "id": "native-sessions",
+      "server": "acp",
+      "export": "native-sessions",
+      "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    }
+  ],
+  "components": [
+    {
+      "id": "acp-sessions",
+      "title": "ACP sessions",
+      "localizedTitles": {"zh": "ACP 会话", "zh-TW": "ACP 工作階段"},
+      "scope": "client",
+      "placement": "workspaceView",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "ACPSessions",
+      "contribution": "native-sessions"
+    }
+  ]
+}

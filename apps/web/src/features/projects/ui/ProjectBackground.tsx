@@ -234,7 +234,7 @@ export function ProjectBackground({
                     {entry.source.title}
                   </Button>
                   <Metadata>
-                    {entry.source.kind} · {entry.source.version} · {entry.outcome || entry.status}
+                    {entry.source.name} · {entry.source.version} · {entry.outcome || entry.status}
                   </Metadata>
                 </li>
               ))}

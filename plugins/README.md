@@ -2,7 +2,7 @@
 
 Memory, Schedules, Knowledge base, GitHub, Model router, Guardrails, Web research,
 Saved usage reports, Generated interfaces, Deliverables, Computer use, Native sandbox,
-File watch, Code intelligence, Remote agents, Skill learning, Model providers and Hooks have optional
+File watch, Code intelligence, Remote agents, ACP sessions, Skill learning, Model providers and Hooks have optional
 backends. Memory, Schedules, Saved usage reports, Generated interfaces, Deliverables,
 Computer use, Skills, Model providers and Hooks expose ordinary public components.
 Brand, icon gallery, MCP settings, Notifications and the presentation packages are client-only.
@@ -34,6 +34,10 @@ owns final event decisions and Tool authorization. See
 Remote agents (`a2a`) owns A2A discovery, remote requests and durable task
 bindings. Runtime retains Tool admission and internal delegation. See
 [`a2a/README.md`](a2a/README.md).
+
+ACP sessions (`acp`) owns connections to approved ACP agents and the evidence of
+their native sessions, prompt turns, permissions and cancellation. Each agent
+owns its native history. See [`acp/README.md`](acp/README.md).
 
 Skill learning (`skills`) owns optional mining prompts, learning cadence and
 archive advice. Runtime grants bounded call-scoped history, source-document and
