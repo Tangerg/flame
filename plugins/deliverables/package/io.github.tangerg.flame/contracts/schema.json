@@ -1301,6 +1301,63 @@
           "maxLength": 2097152,
           "minLength": 2,
           "type": "string"
+        },
+        "provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "assumptions": {
+              "items": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            "reproduction": {
+              "maxLength": 12000,
+              "type": "string"
+            },
+            "sources": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "note": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 300,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "uri": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "uri",
+                  "note"
+                ],
+                "type": "object"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            "units": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "required": [
+            "sources",
+            "assumptions",
+            "units",
+            "reproduction"
+          ],
+          "type": "object"
         }
       },
       "required": [

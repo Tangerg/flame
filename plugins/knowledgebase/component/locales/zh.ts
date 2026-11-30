@@ -65,4 +65,12 @@ export const zh = {
   quoteUse: "将比较结果加入论断依据",
   quoteBasisLine:
     "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}，税率 {{tax}} 基点（{{taxIncluded}}）→ {{unitPrice}} {{currency}}/{{unit}}",
+  inboxTitle: "研究收件箱",
+  inboxPaused: "已暂停后台任务的后续触发。",
+  inboxGap: "无法读取 PDF 第 {{page}} 页",
+  inboxWaiting: "等待输入",
+  inboxFailed: "运行失败",
+  inboxTimedOut: "运行超时",
+  inboxLost: "运行结果已丢失",
+  inboxSessionMissing: "无法打开原会话。",
 } as const;

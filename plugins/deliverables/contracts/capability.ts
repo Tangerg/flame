@@ -209,7 +209,10 @@ export const schemas = Object.freeze({
     project: project.optional(),
   }),
   publishSales,
-  edit: expected.extend({ operationsJSON: json }),
+  edit: expected.extend({
+    operationsJSON: json,
+    provenance: provenance.optional(),
+  }),
   restore: expected.extend({ revision: id }),
   copy: selected.extend({ title, project: project.optional() }),
   upload: z.strictObject({

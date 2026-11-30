@@ -65,4 +65,12 @@ export const zhTW = {
   quoteUse: "將比較結果加入論點依據",
   quoteBasisLine:
     "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}，稅率 {{tax}} 基點（{{taxIncluded}}）→ {{unitPrice}} {{currency}}/{{unit}}",
+  inboxTitle: "研究收件匣",
+  inboxPaused: "已暫停背景工作的後續觸發。",
+  inboxGap: "無法讀取 PDF 第 {{page}} 頁",
+  inboxWaiting: "等待輸入",
+  inboxFailed: "執行失敗",
+  inboxTimedOut: "執行逾時",
+  inboxLost: "執行結果遺失",
+  inboxSessionMissing: "無法開啟原工作階段。",
 } as const;

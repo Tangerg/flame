@@ -415,7 +415,7 @@ export class Application {
                 value.operationsJSON,
                 context.signal,
               )
-              .then((bytes) => ({ bytes })),
+              .then((bytes) => ({ bytes, provenance: value.provenance })),
         );
       }
       case "recalculate":

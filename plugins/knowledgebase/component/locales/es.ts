@@ -70,4 +70,12 @@ export const es = {
   quoteUse: "Añadir la comparación al fundamento",
   quoteBasisLine:
     "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, {{tax}} pb ({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
+  inboxTitle: "Bandeja de investigación",
+  inboxPaused: "Las próximas ejecuciones en segundo plano están en pausa.",
+  inboxGap: "No se puede leer la página {{page}} del PDF",
+  inboxWaiting: "En espera de datos",
+  inboxFailed: "Falló la ejecución",
+  inboxTimedOut: "Se agotó el tiempo de ejecución",
+  inboxLost: "Se perdió el resultado de la ejecución",
+  inboxSessionMissing: "La sesión original no está disponible.",
 } as const;

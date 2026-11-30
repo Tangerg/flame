@@ -68,4 +68,12 @@ export const ko = {
   quoteUse: "채택 이유에 비교 추가",
   quoteBasisLine:
     "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, 세율 {{tax}} bp({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
+  inboxTitle: "조사 받은편지함",
+  inboxPaused: "향후 백그라운드 실행이 일시 중지되었습니다.",
+  inboxGap: "PDF {{page}}페이지를 읽을 수 없음",
+  inboxWaiting: "입력 대기 중",
+  inboxFailed: "실행 실패",
+  inboxTimedOut: "실행 시간 초과",
+  inboxLost: "실행 결과 유실",
+  inboxSessionMissing: "원래 세션을 열 수 없습니다.",
 } as const;

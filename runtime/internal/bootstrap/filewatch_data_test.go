@@ -54,10 +54,15 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 	waitCallContributorState(t, r, watch.ID, protocol.MCPServerConnected)
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: artifact.ID}, Name: "deliverables"}
 	for _, tool := range r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "create" })
+		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "edit" })
 	}) {
-		if tool.Name == "create" {
+		switch tool.Name {
+		case "create":
 			model.create = tool.ModelName
+		case "edit":
+			model.edit = tool.ModelName
+		case "slides":
+			model.slides = tool.ModelName
 		}
 	}
 	call := func(installation *protocol.PluginInstallation, contribution, method string, input any, key string, output any) {
@@ -155,7 +160,7 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 	}
 	write(east, "P1,0\nP2,80")
 	write(west, "P1,6\nP2,90")
-	const instructions = "M1. Filter P1 and generate a new editable chart for these inputs. Include exact source hashes and the read/required denominator. Ask before proceeding with partial data."
+	const instructions = "M1. Filter P1 and maintain the original editable chart. Include exact source hashes and the read/required denominator. Ask before proceeding with partial data."
 	meta := protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{
 		InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},
 	}}
@@ -272,7 +277,8 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 		}
 	}
 	if run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: d2.RunId}, "").(*protocol.RunRef); run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
-		t.Fatalf("retained D2 Run did not complete: %+v", run)
+		outcome, _ := json.Marshal(run.Outcome)
+		t.Fatalf("retained D2 Run did not complete: %s", outcome)
 	}
 	if state := projectActivity(); state.Active != 0 {
 		t.Fatalf("resuming the original interrupt did not free the Project slot: %+v", state)
@@ -340,32 +346,40 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 		} `json:"entries"`
 	}
 	artifactCall("list", map[string]any{"limit": 10}, &list)
-	if len(list.Entries) != 2 {
-		t.Fatalf("expected exactly the two original chart outputs, got %+v", list.Entries)
+	if len(list.Entries) != 1 || list.Entries[0].Title != "D1 P1" {
+		t.Fatalf("changes were required to update the original chart once: %+v", list.Entries)
 	}
-	for _, entry := range list.Entries {
+	entry := list.Entries[0]
+	var history struct {
+		Entries []struct {
+			ID         string `json:"id"`
+			Parent     string `json:"parent"`
+			Provenance struct {
+				Sources []struct {
+					URI  string `json:"uri"`
+					Note string `json:"note"`
+				} `json:"sources"`
+			} `json:"provenance"`
+		} `json:"entries"`
+	}
+	artifactCall("history", map[string]any{"id": entry.ID, "limit": 10}, &history)
+	if len(history.Entries) != 2 || history.Entries[0].ID != entry.Head || history.Entries[0].Parent != history.Entries[1].ID ||
+		len(history.Entries[1].Provenance.Sources) != 2 || len(history.Entries[0].Provenance.Sources) != 1 ||
+		history.Entries[0].Provenance.Sources[0].URI != "east.csv" || history.Entries[0].Provenance.Sources[0].Note != *selected[0].Sha256 {
+		t.Fatalf("the original Native head or revision-specific evidence was lost: %+v", history)
+	}
+	readChart := func(revision string) ([]*int, string) {
+		t.Helper()
 		var chart struct {
 			LayoutJSON string `json:"layoutJSON"`
 		}
-		artifactCall("slides", map[string]string{"id": entry.ID, "revision": entry.Head}, &chart)
+		artifactCall("slides", map[string]string{"id": entry.ID, "revision": revision}, &chart)
 		var layout struct {
-			Slides []struct {
-				Notes []struct {
-					Text string `json:"text"`
-				} `json:"notes"`
-				Elements []struct {
-					Chart struct {
-						Data struct {
-							Series []struct {
-								Values []int `json:"values"`
-							} `json:"series"`
-						} `json:"data"`
-					} `json:"chart"`
-				} `json:"elements"`
-			} `json:"slides"`
+			Slides []filewatchSlide `json:"slides"`
 		}
-		if err := json.Unmarshal([]byte(chart.LayoutJSON), &layout); err != nil || len(layout.Slides) != 1 || len(layout.Slides[0].Elements) != 1 || len(layout.Slides[0].Elements[0].Chart.Data.Series) != 1 {
-			t.Fatalf("native chart missing for %s: %s %v", entry.Title, chart.LayoutJSON, err)
+		if err := json.Unmarshal([]byte(chart.LayoutJSON), &layout); err != nil || len(layout.Slides) != 1 ||
+			len(layout.Slides[0].Elements) != 1 || len(layout.Slides[0].Elements[0].Chart.Data.Series) != 1 {
+			t.Fatalf("native chart missing at %s: %s %v", revision, chart.LayoutJSON, err)
 		}
 		page := layout.Slides[0]
 		values := page.Elements[0].Chart.Data.Series[0].Values
@@ -373,23 +387,39 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 		for _, part := range page.Notes {
 			notes.WriteString(part.Text)
 		}
-		switch entry.Title {
-		case "D1 P1":
-			if !slices.Equal(values, []int{2, 6}) || !strings.Contains(notes.String(), "2/2") {
-				t.Fatalf("D1 values and evidence %v %s", values, notes.String())
-			}
-		case "D2 P1 (partial)":
-			if !slices.Equal(values, []int{2}) || !strings.Contains(notes.String(), "1/2") ||
-				!strings.Contains(notes.String(), "missing west.csv") || !strings.Contains(notes.String(), *selected[0].Sha256) {
-				t.Fatalf("D2 lost its missing partition or reused the wrong data: %v %s", values, notes.String())
-			}
-		default:
-			t.Fatalf("unexpected chart %q", entry.Title)
-		}
+		return values, notes.String()
+	}
+	if values, notes := readChart(history.Entries[1].ID); len(values) != 2 || values[0] == nil || *values[0] != 2 ||
+		values[1] == nil || *values[1] != 6 || !strings.Contains(notes, "2/2") {
+		t.Fatalf("D1 values and evidence %v %s", values, notes)
+	}
+	if values, notes := readChart(entry.Head); len(values) != 2 || values[0] == nil || *values[0] != 2 || values[1] != nil ||
+		!strings.Contains(notes, "1/2") ||
+		!strings.Contains(notes, "missing west.csv") || !strings.Contains(notes, *selected[0].Sha256) {
+		t.Fatalf("D2 lost its missing partition or reused the wrong data: %v %s", values, notes)
 	}
 }
 
-type filewatchDataModel struct{ create string }
+type filewatchDataModel struct{ create, edit, slides string }
+
+type filewatchSlide struct {
+	Notes []struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	} `json:"notes"`
+	Elements []struct {
+		ID    string `json:"id"`
+		Chart struct {
+			Data struct {
+				Categories []string `json:"categories"`
+				Series     []struct {
+					Name   string `json:"name"`
+					Values []*int `json:"values"`
+				} `json:"series"`
+			} `json:"data"`
+		} `json:"chart"`
+	} `json:"elements"`
+}
 
 func (m *filewatchDataModel) call(_ context.Context, request *chat.Request) (*chat.Response, error) {
 	if len(request.Tools) == 0 {
@@ -443,7 +473,11 @@ func (m *filewatchDataModel) call(_ context.Context, request *chat.Request) (*ch
 			return filewatchToolCall(chat.ToolCall{ID: "partial-confirmation", Name: "ask_user", Arguments: `{"questions":[{"question":"Use available partitions?"}]}`})
 		}
 	}
-	if result := results["create-"+period]; result != nil {
+	settled := "create-d1"
+	if period == "d2" {
+		settled = "edit-d2"
+	}
+	if result := results[settled]; result != nil {
 		text, _ := result.Output.Text()
 		if result.IsError || strings.Contains(text, `"failure"`) {
 			return nil, fmt.Errorf("native chart was refused: %s", text)
@@ -473,17 +507,95 @@ func (m *filewatchDataModel) call(_ context.Context, request *chat.Request) (*ch
 		notes += "; " + partition.Path + " " + partition.SHA256
 		sources = append(sources, map[string]string{"title": partition.Path, "uri": partition.Path, "note": partition.SHA256})
 	}
+	provenance := map[string]any{"sources": sources, "assumptions": []string{}, "units": "count", "reproduction": notes}
+	if period == "d2" {
+		return m.updateChart(request, results, labels, values, notes, provenance)
+	}
 	chart := map[string]any{"type": "chart", "chart": "bar", "title": title, "x": 1, "y": 2, "width": 8, "height": 4,
 		"series": []any{map[string]any{"name": "P1", "labels": labels, "values": values}}}
 	content, err := json.Marshal(map[string]any{"title": title, "slides": []any{map[string]any{"title": title, "notes": notes, "elements": []any{chart}}}})
 	if err != nil {
 		return nil, err
 	}
-	args, err := json.Marshal(map[string]any{"title": title, "format": "pptx", "contentJSON": string(content), "provenance": map[string]any{"sources": sources, "assumptions": []string{}, "units": "count", "reproduction": notes}})
+	args, err := json.Marshal(map[string]any{"title": title, "format": "pptx", "contentJSON": string(content), "provenance": provenance})
 	if err != nil {
 		return nil, err
 	}
 	return filewatchToolCall(deferredToolCall(request, "discover-"+period, chat.ToolCall{ID: "create-" + period, Name: m.create, Arguments: string(args)}))
+}
+
+func (m *filewatchDataModel) updateChart(request *chat.Request, results map[string]*chat.ToolResult, labels []string, values []int, notes string, provenance map[string]any) (*chat.Response, error) {
+	created := results["create-d1"]
+	if created == nil || created.IsError {
+		return nil, errors.New("the original chart receipt is missing from this Session")
+	}
+	var original struct {
+		Value struct {
+			ID         string `json:"id"`
+			DocumentID string `json:"documentId"`
+			SHA256     string `json:"sha256"`
+		} `json:"value"`
+	}
+	text, _ := created.Output.Text()
+	if err := json.Unmarshal([]byte(text), &original); err != nil || original.Value.ID == "" ||
+		original.Value.DocumentID == "" || original.Value.SHA256 == "" {
+		return nil, fmt.Errorf("the original chart receipt cannot be read: %s, %v", text, err)
+	}
+	target := original.Value
+	inspected := results["inspect-d1"]
+	if inspected == nil {
+		args, err := json.Marshal(map[string]any{"id": target.DocumentID, "revision": target.ID, "sourceSha256": target.SHA256, "path": []string{"slides", "0"}})
+		if err != nil {
+			return nil, err
+		}
+		return filewatchToolCall(deferredToolCall(request, "discover-slides", chat.ToolCall{ID: "inspect-d1", Name: m.slides, Arguments: string(args)}))
+	}
+	var inspection struct {
+		Value struct {
+			View struct {
+				Value filewatchSlide `json:"value"`
+			} `json:"view"`
+		} `json:"value"`
+	}
+	text, _ = inspected.Output.Text()
+	slide := &inspection.Value.View.Value
+	if err := json.Unmarshal([]byte(text), &inspection); err != nil || inspected.IsError || len(slide.Elements) != 1 {
+		return nil, fmt.Errorf("the original slide could not be inspected: %s, %v", text, err)
+	}
+	chart := slide.Elements[0]
+	originalNote := slices.IndexFunc(slide.Notes, func(note struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	}) bool {
+		return strings.HasPrefix(note.Text, "M1 v")
+	})
+	if originalNote < 0 || chart.ID == "" {
+		return nil, errors.New("the original chart and coverage note are required")
+	}
+	note := slide.Notes[originalNote]
+	observed := make(map[string]*int, len(labels))
+	for index, label := range labels {
+		observed[label] = &values[index]
+	}
+	categories := chart.Chart.Data.Categories
+	update := make([]*int, len(categories))
+	for index, category := range categories {
+		update[index] = observed[category]
+	}
+	ops, err := json.Marshal(map[string]any{"operations": []any{
+		map[string]any{"type": "setChartData", "id": chart.ID, "expect": chart.Chart.Data, "data": map[string]any{
+			"categories": categories, "series": []any{map[string]any{"name": "P1", "values": update}},
+		}},
+		map[string]any{"type": "replaceText", "id": note.ID, "expect": note.Text, "text": notes},
+	}})
+	if err != nil {
+		return nil, err
+	}
+	args, err := json.Marshal(map[string]any{"id": target.DocumentID, "expectedRevision": target.ID, "operationsJSON": string(ops), "provenance": provenance})
+	if err != nil {
+		return nil, err
+	}
+	return filewatchToolCall(deferredToolCall(request, "discover-edit", chat.ToolCall{ID: "edit-d2", Name: m.edit, Arguments: string(args)}))
 }
 
 func filewatchToolCall(call chat.ToolCall) (*chat.Response, error) {

@@ -39,6 +39,7 @@ import {
 } from "./researchTarget";
 import { MaterialTable } from "./materialTable";
 import { QuoteReview } from "./quoteReview";
+import { ResearchInbox } from "./researchInbox";
 import {
   PDFImport,
   PDFPageActions,
@@ -358,6 +359,13 @@ function Research({
   return (
     <>
       {error && <p role="alert">{error}</p>}
+      <ResearchInbox
+        context={context}
+        project={project.id}
+        claims={results}
+        materials={sources}
+        t={t}
+      />
       <PanelSection title={project.name}>
         <FormActions label={t("title")}>
           <Button

@@ -72,4 +72,12 @@ export const de = {
   quoteUse: "Vergleich zur Begründung hinzufügen",
   quoteBasisLine:
     "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, {{tax}} Bp ({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
+  inboxTitle: "Recherche-Posteingang",
+  inboxPaused: "Künftige Hintergrundläufe sind pausiert.",
+  inboxGap: "PDF-Seite {{page}} ist unlesbar",
+  inboxWaiting: "Wartet auf Eingabe",
+  inboxFailed: "Lauf fehlgeschlagen",
+  inboxTimedOut: "Zeitlimit des Laufs erreicht",
+  inboxLost: "Laufergebnis verloren",
+  inboxSessionMissing: "Die ursprüngliche Sitzung ist nicht verfügbar.",
 } as const;

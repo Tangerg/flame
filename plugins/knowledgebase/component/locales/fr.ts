@@ -70,4 +70,12 @@ export const fr = {
   quoteUse: "Ajouter la comparaison à la justification",
   quoteBasisLine:
     "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, {{tax}} pb ({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
+  inboxTitle: "Boîte de réception de recherche",
+  inboxPaused: "Les prochaines exécutions en arrière-plan sont suspendues.",
+  inboxGap: "Page PDF {{page}} illisible",
+  inboxWaiting: "En attente de réponse",
+  inboxFailed: "Échec de l’exécution",
+  inboxTimedOut: "Délai d’exécution dépassé",
+  inboxLost: "Résultat de l’exécution perdu",
+  inboxSessionMissing: "La session d’origine est indisponible.",
 } as const;

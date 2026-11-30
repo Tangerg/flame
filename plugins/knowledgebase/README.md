@@ -10,6 +10,12 @@ Build this package with the ordinary first-party builder documented in
 its executable. Enable it and configure Runtime's embedding role before importing
 documents. Open **Project research** from a project home or the workspace view catalog.
 
+The research inbox projects decisions that need recheck, unreadable PDF pages,
+and recent background Runs waiting for input or requiring review. It also reads
+the current Project background pause policy. Selecting a decision or source
+opens the retained revision. Selecting a Run opens its original Session, where
+the Runtime owns the pending reply or cancellation.
+
 ## Operations and tools
 
 The `knowledgebase-operations` contribution exports the Go-owned

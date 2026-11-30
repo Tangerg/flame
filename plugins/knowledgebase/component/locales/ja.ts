@@ -69,4 +69,12 @@ export const ja = {
   quoteUse: "比較を採用理由に追加",
   quoteBasisLine:
     "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}、税率 {{tax}} bp（{{taxIncluded}}）→ {{unitPrice}} {{currency}}/{{unit}}",
+  inboxTitle: "調査の受信トレイ",
+  inboxPaused: "今後のバックグラウンド実行は一時停止中です。",
+  inboxGap: "PDF の {{page}} ページを読み取れません",
+  inboxWaiting: "入力待ち",
+  inboxFailed: "実行に失敗",
+  inboxTimedOut: "実行がタイムアウト",
+  inboxLost: "実行結果が失われました",
+  inboxSessionMissing: "元のセッションを開けません。",
 } as const;

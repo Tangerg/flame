@@ -69,4 +69,12 @@ export const en = {
   quoteUse: "Add comparison to claim reason",
   quoteBasisLine:
     "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, {{tax}} bp ({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
+  inboxTitle: "Research inbox",
+  inboxPaused: "Future background Runs are paused.",
+  inboxGap: "Unreadable PDF page {{page}}",
+  inboxWaiting: "Waiting for input",
+  inboxFailed: "Run failed",
+  inboxTimedOut: "Run timed out",
+  inboxLost: "Run outcome lost",
+  inboxSessionMissing: "The original Session is unavailable.",
 } as const;

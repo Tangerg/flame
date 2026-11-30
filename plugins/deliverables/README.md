@@ -114,6 +114,12 @@ update replaces its generated body text in place and retains the title, styling,
 and unrelated edits. A changed or moved generated field requires review in the
 native editor. Excel updates require the inspected generated workbook revision.
 Earlier revisions and their sources remain available in the history.
+
+An `edit` command can replace the provenance of its new revision along with the
+targeted changes. A Filewatch workflow can use the retained document's exact
+head, update a chart and its coverage note, and record the sources used for the
+new values in one command.
+
 Changing Analysis enablement withdraws the old dependency binding. Reconnect
 the Deliverables backend in MCP settings to read its archive under the new
 binding. Reading a saved Office revision does not require Analysis to run.

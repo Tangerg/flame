@@ -327,7 +327,10 @@ export class RevisionPreparation {
     });
     const sales = salesProcessing.safeParse(source.processing).data;
     const carriedProcessing =
-      header.format === "docx" && origin.operation === "edit" && sales
+      header.format === "docx" &&
+      origin.operation === "edit" &&
+      provenance === undefined &&
+      sales
         ? {
             salesAnalysis: sales.salesAnalysis,
             salesTextBase: sales.salesTextBase ?? source.metadata.id,
