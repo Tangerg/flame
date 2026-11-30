@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"database/sql"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +11,7 @@ import (
 	connectormcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcpconnector/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 )
 
 func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {
@@ -30,7 +30,7 @@ func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {
 	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, request, "begin-finish-without-observer").(*protocol.MCPAuthorizationAttemptRef)
 
 	path := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "external-servers.db")
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	db, err := persistencefixture.OpenExistingSQL(path)
 	if err != nil {
 		t.Fatal(err)
 	}

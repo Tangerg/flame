@@ -19,6 +19,10 @@ const (
 	nodeExecutable              = "node"
 )
 
+func OwnsFirstPartyPackages(deployment localruntime.Distribution) bool {
+	return os.Getenv(firstPartyDirectoryVariable) != deployment.PluginDirectory()
+}
+
 func RunWithFirstPartyPackages(tests *testing.M) int {
 	deployment, _, err := localruntime.CurrentDistribution()
 	if err != nil {
@@ -26,7 +30,7 @@ func RunWithFirstPartyPackages(tests *testing.M) int {
 		return 1
 	}
 	directory := deployment.PluginDirectory()
-	if os.Getenv(firstPartyDirectoryVariable) == directory {
+	if !OwnsFirstPartyPackages(deployment) {
 		return tests.Run()
 	}
 	if err := PrepareRuntimeCompanions(deployment); err != nil {

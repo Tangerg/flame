@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"fmt"
@@ -15,7 +14,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -340,11 +338,7 @@ func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint, environment ...
 		t.Fatalf("crash: %v\n%s", err, output)
 	}
 	if phase.treePredicate() != "" {
-		directory, err := localruntime.DataDirectoryAt(home)
-		if err != nil {
-			t.Fatal(err)
-		}
-		db, err := sql.Open("sqlite", directory.DatabasePath())
+		db, err := persistencefixture.OpenRawSQL(home)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -439,11 +433,7 @@ func installAcceptedCrash(stores *persistence.Bundle, phase acceptedCrashPoint, 
 // the crash function registered with SQLite.
 func installAcceptedTreeCrashTrigger(t *testing.T, home, predicate string) {
 	t.Helper()
-	directory, err := localruntime.DataDirectoryAt(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", directory.DatabasePath())
+	db, err := persistencefixture.OpenRawSQL(home)
 	if err != nil {
 		t.Fatal(err)
 	}

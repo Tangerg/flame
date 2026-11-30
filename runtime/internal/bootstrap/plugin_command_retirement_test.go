@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"database/sql"
 	json "encoding/json/v2"
 	"errors"
 	"os"
@@ -12,11 +11,11 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
 	framecall "github.com/Tangerg/frame/call"
 )
@@ -94,11 +93,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	directory, err := localruntime.DataDirectoryAt(cfg.stores.DataDirectory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", directory.DatabasePath())
+	db, err := persistencefixture.OpenRawSQL(cfg.stores.DataDirectory)
 	if err != nil {
 		t.Fatal(err)
 	}

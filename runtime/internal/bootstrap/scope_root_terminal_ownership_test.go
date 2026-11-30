@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"database/sql"
 	"database/sql/driver"
 	json "encoding/json/v2"
 	"errors"
@@ -16,7 +15,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -95,11 +93,7 @@ func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T
 		t.Fatalf("the Scope Exit escaped the rolled-back Run transaction, with %d accepted controls", controls)
 	}
 
-	directory, err := localruntime.DataDirectoryAt(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", directory.DatabasePath())
+	db, err := persistencefixture.OpenRawSQL(home)
 	if err != nil {
 		t.Fatal(err)
 	}

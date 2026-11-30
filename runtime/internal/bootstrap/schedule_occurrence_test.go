@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"database/sql"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -11,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 )
 
 func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
@@ -19,7 +19,6 @@ func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
 }
 
 func testAutomaticScheduleDispatch(t *testing.T, restart bool) {
-	t.Helper()
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
@@ -43,7 +42,7 @@ func testAutomaticScheduleDispatch(t *testing.T, restart bool) {
 		TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath,
 	}), "create-schedule")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID}, "stop-before-due")
-	db, err := sql.Open("sqlite", filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
+	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

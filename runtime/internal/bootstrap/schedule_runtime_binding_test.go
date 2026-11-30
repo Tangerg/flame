@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"bytes"
-	"database/sql"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 )
 
 func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
@@ -69,7 +69,7 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 		t.Fatalf("manual dispatch accepted without Runtime discovery: calls=%d result=%+v", withheld.Load(), command)
 	}
 
-	db, err := sql.Open("sqlite", filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
+	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

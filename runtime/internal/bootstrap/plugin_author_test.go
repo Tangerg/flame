@@ -16,11 +16,14 @@ import (
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-const fixturePluginCommand = "./bin/mcp-fixture"
+const (
+	fixturePluginName    = "mcp-fixture"
+	fixturePluginCommand = "./bin/" + fixturePluginName
+)
 
-func preparePluginFixture(executable string) error {
+func preparePluginFixture(destination string) error {
 	_, file, _, _ := goruntime.Caller(0)
-	command := exec.Command(filepath.Join(goruntime.GOROOT(), "bin", "go"), "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(filepath.Dir(executable), "mcp-fixture"), "./testdata/mcp-fixture")
+	command := exec.Command(filepath.Join(goruntime.GOROOT(), "bin", "go"), "build", "-trimpath", "-ldflags=-s -w", "-o", destination, "./testdata/"+fixturePluginName)
 	command.Dir = filepath.Join(filepath.Dir(file), "../..")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
@@ -58,18 +61,14 @@ func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(declaration), fixturePluginCommand) {
-		executable, err := os.Executable()
-		if err != nil {
-			t.Fatal(err)
-		}
-		binary, err := os.ReadFile(filepath.Join(filepath.Dir(executable), "mcp-fixture"))
+		binary, err := os.ReadFile(filepath.Join(filepath.Dir(firstPartyPackages), fixturePluginName))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := os.MkdirAll(filepath.Join(source, "bin"), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(source, "bin", "mcp-fixture"), binary, 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, "bin", fixturePluginName), binary, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}

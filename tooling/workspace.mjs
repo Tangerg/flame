@@ -388,15 +388,24 @@ async function goMembers(native) {
           // retains its original process deadlines and isolated Runtime fixture.
           const installedWorkflows =
             "^Test(Plugin|ACPRegistry|Filewatch|GitHub|KnowledgeBase|Methods|OpenCode|Projects|Research|Schedule|TaskWorktree|UsageReports|WebInstalled)";
+          const runLifecycle =
+            "^Test(Accepted|Active|Cancel|Child|Cold|Delegate|Live|Recovered|Restart|Resume|Run|Scope|Steer|Subtree|Waiting)";
+          for (const selection of [installedWorkflows, runLifecycle]) {
+            run(
+              "go",
+              [...args, "-run", selection, bootstrap],
+              directory,
+              memberEnv,
+            );
+          }
           run(
             "go",
-            [...args, "-run", installedWorkflows, bootstrap],
-            directory,
-            memberEnv,
-          );
-          run(
-            "go",
-            [...args, "-skip", installedWorkflows, bootstrap],
+            [
+              ...args,
+              "-skip",
+              `${installedWorkflows}|${runLifecycle}`,
+              bootstrap,
+            ],
             directory,
             memberEnv,
           );
