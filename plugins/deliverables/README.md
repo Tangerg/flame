@@ -72,7 +72,7 @@ there is no claim of arbitrary Office feature support.
 
 The catalog is the executable schema and limitation reference. Imported PDF object
 streams, encryption, signatures, attachments and active content are refused. PDF
-text-body rewriting, OCR, redaction and arbitrary Office object restructuring are
+text-body rewriting, redaction and arbitrary Office object restructuring are
 outside the declared edit vocabulary. Unsupported form glyphs fail rather than
 producing a falsely successful appearance update.
 
@@ -81,6 +81,20 @@ be represented faithfully are refused at authoring boundaries. Imported workbook
 numbers outside that projection remain native decimal text in inspection; CSV
 retains their original numeric lexemes. Formula-like string values are escaped
 for spreadsheet consumers, and missing or error formula caches prevent CSV export.
+
+### PDF scan evidence
+
+For imported PDF revisions, the render report retains embedded text in page
+order. When Tesseract is configured, it also reads pages where Poppler found
+no embedded text. Each such page carries an OCR, empty or failure observation
+beside the original preview. The extracted text uses a form-feed separator
+between pages, including empty pages. Use the original preview to verify text
+and placement before citing it. Rendering leaves the native revision intact.
+
+Configure Poppler text extraction, an absolute Tesseract executable and the
+read-only directory that contains `eng.traineddata`. Admit the binary, library and trained-data roots
+through the existing installation settings. OCR shares the renderer's
+confinement, limits, cancellation and scratch cleanup.
 
 ## Interaction
 
@@ -452,6 +466,8 @@ projection of those inputs, not an alternative configuration owner.
 | `pdfinfo-executable`      | `FLAME_DELIVERABLES_PDFINFO`    | Absolute Poppler `pdfinfo` path                                                              |
 | `pdftoppm-executable`     | `FLAME_DELIVERABLES_PDFTOPPM`   | Absolute Poppler `pdftoppm` path                                                             |
 | `pdftotext-executable`    | `FLAME_DELIVERABLES_PDFTOTEXT`  | Absolute Poppler `pdftotext` path; optional text extraction                                  |
+| `tesseract-executable`      | `FLAME_DELIVERABLES_TESSERACT` | Absolute Tesseract executable for PDF scan recognition                                        |
+| `tesseract-data-directory`  | `FLAME_DELIVERABLES_TESSDATA`   | Absolute admitted directory containing `eng.traineddata`                                      |
 | `tool-installation-roots` | `FLAME_DELIVERABLES_TOOL_ROOTS` | JSON array of specific read-only installation directories when system roots are insufficient |
 
 Creation, inspection, native editing and native export do not require Office or
@@ -526,10 +542,10 @@ For explicit host qualification, configure those environment projections and run
 `FLAME_DELIVERABLES_NATIVE_TESTS=1` with the backend test runner. The native tests
 exercise the production confinement, actual DOCX/XLSX/PPTX rendering and observed
 workbook formula results. Ordinary tests remain independent of host renderer
-installation. The workspace CI jobs install LibreOffice and Poppler and run
-this qualification on Linux and both macOS architectures before the complete workspace checks, so
-host prerequisites fail at the native boundary. The native save panel requires
-qualification on macOS; a Linux pass cannot establish those properties.
+installation. For the mixed-PDF qualification, configure the Poppler and
+Tesseract settings and set `FLAME_DELIVERABLES_OCR_TESTS=1` when running
+`engine.native.test.ts`. The workspace CI jobs install LibreOffice and Poppler for
+native rendering checks. The native save panel requires qualification on macOS.
 
 The public component SDK now requires binary `saveFile`; `saveTextFile` has been
 removed from the host contract. Rebuild the host and external SDK consumers

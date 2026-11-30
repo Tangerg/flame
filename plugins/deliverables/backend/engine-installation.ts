@@ -5,14 +5,18 @@ import { DARWIN_SHELL } from "./confinement";
 import { Office } from "./office";
 import { refusal } from "./refusal";
 
-export type Tool = "office" | "pdfinfo" | "pdftoppm" | "pdftotext";
+export type Tool =
+  "office" | "pdfinfo" | "pdftoppm" | "pdftotext" | "tesseract";
+export const TESSDATA = "FLAME_DELIVERABLES_TESSDATA";
 
 export type InstalledTools = Omit<Record<Tool, string>, "office"> & {
   office?: Office;
+  tessdata: string;
 };
 
 export interface Configuration {
   tools: Record<Tool, string>;
+  tessdata: string;
   roots: string[];
   issues: string[];
 }
@@ -22,6 +26,7 @@ export const SETTINGS: Record<Tool, string> = {
   pdfinfo: "FLAME_DELIVERABLES_PDFINFO",
   pdftoppm: "FLAME_DELIVERABLES_PDFTOPPM",
   pdftotext: "FLAME_DELIVERABLES_PDFTOTEXT",
+  tesseract: "FLAME_DELIVERABLES_TESSERACT",
 };
 
 const GENERAL_ROOTS = new Set([
@@ -69,6 +74,15 @@ export function configuration(environment: NodeJS.ProcessEnv): Configuration {
     if (value && !absolute(value))
       issues.push(`${setting} must be an absolute normalized executable path.`);
   }
+  const tessdata = environment[TESSDATA] ?? "";
+  if (tessdata && !absolute(tessdata))
+    issues.push(`${TESSDATA} must be an absolute normalized directory.`);
+  if (Boolean(tessdata) !== Boolean(tools.tesseract))
+    issues.push(
+      `${TESSDATA} and ${SETTINGS.tesseract} must be configured together.`,
+    );
+  if (tools.tesseract && !tools.pdftotext)
+    issues.push(`${SETTINGS.tesseract} requires ${SETTINGS.pdftotext}.`);
   let roots: string[] = [];
   if (environment.FLAME_DELIVERABLES_TOOL_ROOTS) {
     try {
@@ -93,7 +107,7 @@ export function configuration(environment: NodeJS.ProcessEnv): Configuration {
       );
     }
   }
-  return { tools, roots, issues };
+  return { tools, tessdata, roots, issues };
 }
 
 export function hasErrorCode(cause: unknown, ...codes: string[]): boolean {

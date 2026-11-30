@@ -1,3 +1,4 @@
+import { Refusal } from "@flame/backend-sdk/mcp";
 import { ASSET_MIME } from "../contracts/media";
 import { lstat, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -21,6 +22,7 @@ import {
   type Configuration,
   type InstalledTools,
   SETTINGS,
+  TESSDATA,
   type Tool,
   absolute,
   configuration,
@@ -73,6 +75,7 @@ export class Engine {
           name,
           config.tools[tool as Tool],
         ]),
+        [TESSDATA, config.tessdata],
         ["FLAME_DELIVERABLES_TOOL_ROOTS", JSON.stringify(config.roots)],
       ]),
       limitations: [
@@ -83,8 +86,11 @@ export class Engine {
         "Only explicitly mounted system fonts and installation assets are readable; user font directories are not exposed.",
         "macOS requires actual binaries that work with process-fork denied. Launchers or tools requiring helper processes are refused.",
         ...(!config.tools.pdftotext
+          ? ["Embedded PDF text requires FLAME_DELIVERABLES_PDFTOTEXT."]
+          : []),
+        ...(!config.tools.tesseract
           ? [
-              "PDF text extraction is unavailable until FLAME_DELIVERABLES_PDFTOTEXT is configured.",
+              "PDF scan recognition requires a confined Tesseract installation and English trained data.",
             ]
           : []),
       ],
@@ -180,12 +186,12 @@ export class Engine {
               "Page appearance, clipping, font substitution and semantic correctness require explicit review of these exact previews.",
           },
         ];
-        let extractedText = "";
+        let extraction = { text: "", truncated: false };
         if (tools.pdftotext) {
           engines.push(
             await this.#version("pdftotext", tools, directory, owned),
           );
-          const extraction = await this.#extractText(
+          extraction = await this.#extractText(
             directory,
             tools.pdftotext,
             inputPDF,
@@ -193,22 +199,34 @@ export class Engine {
             LIMITS.renderBytes - size,
             owned,
           );
-          extractedText = extraction.text;
-          checks.push(...textChecks(extraction.text, extraction.truncated));
-        } else
+        }
+        if (format === "pdf" && tools.pdftotext && !extraction.truncated) {
+          extraction = await this.#extractScans(
+            directory,
+            tools,
+            files.slice(1),
+            extraction.text,
+            engines,
+            checks,
+            owned,
+          );
+        } else if (!tools.pdftotext) {
           checks.push({
             code: "text_unavailable",
             severity: "warning",
             message:
               "Text extraction was not performed because its tool is not configured.",
           });
+        }
+        if (tools.pdftotext)
+          checks.push(...textChecks(extraction.text, extraction.truncated));
         return {
           report: {
             platform: process.platform,
             engines,
             pages,
             checks,
-            extractedText,
+            extractedText: extraction.text,
             fontStatus: "unverified",
           },
           files,
@@ -403,9 +421,29 @@ export class Engine {
         );
       tools[key] = path;
     }
+    const tessdata = config.tessdata;
+    if (tessdata) {
+      const trained = join(tessdata, "eng.traineddata");
+      let admitted = false;
+      if (roots.some((root) => within(root, tessdata))) {
+        try {
+          admitted =
+            (await realpath(tessdata)) === tessdata &&
+            (await lstat(trained)).isFile();
+        } catch (cause) {
+          if (!hasErrorCode(cause, "ENOENT", "ENOTDIR")) throw cause;
+        }
+      }
+      if (!admitted)
+        throw refusal(
+          "engine_configuration",
+          `${TESSDATA} must identify an admitted directory containing eng.traineddata.`,
+        );
+    }
     await requireConfinement();
     return {
       ...tools,
+      tessdata,
       office: tools.office
         ? await Office.load(tools.office, roots, signal)
         : undefined,
@@ -543,7 +581,7 @@ export class Engine {
     const output = await this.#command(
       directory,
       executable,
-      tool === "office" ? ["--version"] : ["-v"],
+      tool === "office" || tool === "tesseract" ? ["--version"] : ["-v"],
       signal,
     );
     const version = `${output.stdout}\n${output.stderr}`
@@ -556,7 +594,12 @@ export class Engine {
         "The confined tool did not report a bounded version identity.",
       );
     return {
-      name: tool === "office" ? "LibreOffice" : `Poppler ${tool}`,
+      name:
+        tool === "office"
+          ? "LibreOffice"
+          : tool === "tesseract"
+            ? "Tesseract"
+            : `Poppler ${tool}`,
       version,
     };
   }
@@ -595,6 +638,80 @@ export class Engine {
     png(bytes);
     await rm(`${prefix}.png`);
     return { filename: `${name}.png`, bytes };
+  }
+
+  async #extractScans(
+    directory: PrivateDirectory,
+    tools: InstalledTools,
+    previews: readonly RenderFile[],
+    embeddedText: string,
+    engines: EngineRenderReport["engines"],
+    checks: Check[],
+    signal: AbortSignal,
+  ): Promise<{ text: string; truncated: boolean }> {
+    const source = embeddedText.split("\f");
+    const pages = previews.map((_, index) => source[index] ?? "");
+    const hasScans = pages.some((page) => !page.trim());
+    if (hasScans && tools.tesseract)
+      engines.push(await this.#version("tesseract", tools, directory, signal));
+    for (const [index, preview] of previews.entries()) {
+      if (pages[index]?.trim()) continue;
+      const location = `page:${index + 1}`;
+      if (!tools.tesseract) {
+        checks.push({
+          code: "ocr_unavailable",
+          severity: "warning",
+          message:
+            "No embedded text was observed on this page. OCR is not configured.",
+          location,
+        });
+        continue;
+      }
+      const path = join(directory.input, preview.filename);
+      await writeFile(path, preview.bytes, { flag: "wx", mode: 0o600 });
+      try {
+        const result = await this.#command(
+          directory,
+          tools.tesseract,
+          [path, "stdout", "--tessdata-dir", tools.tessdata, "-l", "eng"],
+          signal,
+        );
+        const text = result.stdout.trim();
+        pages[index] = text;
+        checks.push(
+          text
+            ? {
+                code: "ocr_text",
+                severity: "info",
+                message:
+                  "OCR text requires verification against this page image.",
+                location,
+              }
+            : {
+                code: "ocr_empty",
+                severity: "warning",
+                message: "OCR found no readable text on this page.",
+                location,
+              },
+        );
+      } catch (cause) {
+        if (!(cause instanceof Refusal) || cause.code !== "process_failed")
+          throw cause;
+        checks.push({
+          code: "ocr_failed",
+          severity: "error",
+          message: cause.message,
+          location,
+        });
+      }
+    }
+    const bytes = Buffer.from(`${pages.join("\f")}\f`);
+    const truncated = bytes.length > LIMITS.renderTextBytes;
+    const text = new TextDecoder().decode(
+      bytes.subarray(0, LIMITS.renderTextBytes),
+      { stream: truncated },
+    );
+    return { text, truncated };
   }
 
   async #extractText(
