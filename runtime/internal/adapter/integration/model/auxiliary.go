@@ -84,7 +84,6 @@ func (m SelectedChat) InputTokenCounter() (InputTokenCounter, bool) {
 type AuxiliaryOperation string
 
 const (
-	AuxiliaryTitle      AuxiliaryOperation = "title"
 	AuxiliaryCompaction AuxiliaryOperation = "compaction"
 )
 
@@ -101,7 +100,7 @@ func (p AuxiliaryPrompt) inputBytes() int { return len(p.SystemPrompt) + len(p.U
 
 func (p AuxiliaryPrompt) validate() error {
 	switch p.Operation {
-	case AuxiliaryTitle, AuxiliaryCompaction:
+	case AuxiliaryCompaction:
 	default:
 		return fmt.Errorf("auxiliary model: unknown operation %q", p.Operation)
 	}

@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -48,7 +47,7 @@ type lifecycleNotifier interface {
 
 type TitleMaintenance struct {
 	Sessions sessionTitles
-	Model    modeladapter.AuxiliaryResolver
+	Generate func(context.Context, identity.SessionID, string) (string, error)
 }
 
 type FinalizerConfig struct {
@@ -61,7 +60,7 @@ type FinalizerConfig struct {
 type Finalizer struct {
 	checkpoints   checkpoints
 	sessionTitles sessionTitles
-	titles        titleGenerator
+	generateTitle func(context.Context, identity.SessionID, string) (string, error)
 	notifications lifecycleNotifier
 	tasks         taskLauncher
 }
@@ -75,7 +74,7 @@ func NewFinalizer(cfg FinalizerConfig) (*Finalizer, error) {
 	}{
 		{"checkpoints", cfg.Checkpoints},
 		{"session titles", cfg.Titles.Sessions},
-		{"title model", cfg.Titles.Model},
+		{"title provider", cfg.Titles.Generate},
 		{"lifecycle notifier", cfg.Notifications},
 		{"task launcher", cfg.Tasks},
 	} {
@@ -86,7 +85,7 @@ func NewFinalizer(cfg FinalizerConfig) (*Finalizer, error) {
 	return &Finalizer{
 		checkpoints:   cfg.Checkpoints,
 		sessionTitles: cfg.Titles.Sessions,
-		titles:        titleGenerator{model: cfg.Titles.Model},
+		generateTitle: cfg.Titles.Generate,
 		notifications: cfg.Notifications,
 		tasks:         cfg.Tasks,
 	}, nil
@@ -185,15 +184,12 @@ func (f *Finalizer) snapshot(ctx context.Context, sessionID identity.SessionID, 
 }
 
 func (f *Finalizer) title(ctx context.Context, claim *sessions.GeneratedTitle, sessionID identity.SessionID, prompt string) error {
-	title, generationErr := f.titles.Generate(ctx, strings.TrimSpace(prompt))
+	title, generationErr := f.generateTitle(ctx, sessionID, strings.TrimSpace(prompt))
 	title = strings.TrimSpace(title)
 	if generationErr != nil {
 		generationErr = fmt.Errorf("segment: generate title for session %q: %w", sessionID, generationErr)
 	}
 	if title == "" {
-		if generationErr == nil {
-			return fmt.Errorf("segment: generated title for session %q is empty", sessionID)
-		}
 		return generationErr
 	}
 	if err := claim.Apply(ctx, title); err != nil {

@@ -3,6 +3,7 @@
   { "package": "flame.plans", "contribution": "plan-workflow" },
   { "package": "flame.feedback", "contribution": "feedback" },
   { "package": "flame.trajectory", "contribution": "markdown-export" },
+  { "package": "flame.trajectory", "contribution": "session-title" },
   { "package": "flame.providers", "contribution": "model-provider" },
   { "package": "flame.mcp", "contribution": "external-servers" },
   { "package": "flame.hooks", "contribution": "hook-provider" },

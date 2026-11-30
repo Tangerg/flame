@@ -1,0 +1,10 @@
+[
+  {
+    "name": "flame.session-title/generate.v1",
+    "kind": "query",
+    "target": "session",
+    "description": "Propose a title for the captured opening text using the bounded utility model grant.",
+    "input": "schema.json#/$defs/GenerateV1Input",
+    "output": "schema.json#/$defs/GenerateV1Output"
+  }
+]

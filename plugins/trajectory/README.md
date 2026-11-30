@@ -4,7 +4,11 @@ This optional package supplies a public Session trajectory view, a contextual
 `sessionAction` component for naming an investigation, and a `clientEffect` for
 session import and export commands. The first two declare Session scope; the effect declares client
 scope and remains mounted across Session navigation. All share one namespace-local
-prebuilt ESM module. The Go backend owns the Markdown conversion selected for this distribution.
+prebuilt ESM module. The Go backend provides Markdown export and the automatic Session title policy.
+The `session-title` contribution proposes a title from the original opening text.
+Its scoped grant admits one bounded text exchange with Runtime's utility model.
+Runtime owns model selection, usage and the conditional title commit. If the
+provider is absent, Sessions can be named explicitly.
 
 When the host is asked for Markdown, it captures one idle Session archive and offers
 a per-call callback for bounded ranges of those immutable bytes. Only the captured

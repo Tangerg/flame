@@ -221,8 +221,9 @@ Runtime data directory; incompatible directories are refused without conversion
 and must be retained separately.
 
 Run and Session scopes carry their own model publication authority. Post-segment
-maintenance enters the finishing Session's scope. Title generation keeps the
-triggering caller's provenance and records its usage against that Session.
+maintenance enters the finishing Session's scope. A selected session-title provider proposes the name through a bounded
+utility model grant. Title generation keeps the triggering caller's provenance
+and records its usage against that Session.
 The originating Run reserves title maintenance before releasing its Session
 admission. A committed Session restore or deletion revokes the reservation
 even if a later import reuses its ID. A committed history rollback revokes it

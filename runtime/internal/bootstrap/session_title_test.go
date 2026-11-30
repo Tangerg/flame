@@ -2,12 +2,21 @@ package bootstrap
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
+	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+func activateSessionTitles(runtime *poMCPRuntime) {
+	runtime.t.Helper()
+	installed := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "session-title", pluginsdk.SessionTitleReference, "session-title")
+	waitCallContributorState(runtime.t, runtime, installed.ID, protocol.MCPServerConnected)
+}
 
 func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 	const generatedTitle = "Title From Original History"
@@ -96,7 +105,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			home := t.TempDir()
+			home := testsupport.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
 			titleEntered := make(chan struct{}, 1)
 			releaseTitle := make(chan struct{})
@@ -117,6 +126,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 				}
 			})}
 			host, api := openProtocolRuntime(t, model)
+			activateSessionTitles(&poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()})
 			t.Cleanup(func() {
 				if err := host.Close(); err != nil {
 					t.Error(err)

@@ -31,10 +31,24 @@ func run(ctx context.Context, _ string) (err error) {
 	if err = backend.BindCapability("markdown", contract); err != nil {
 		return err
 	}
+	title, err := plugin.SessionTitleMethod()
+	if err != nil {
+		return err
+	}
+	if err := title.RegisterServer(backend, nil, generateTitle); err != nil {
+		return err
+	}
+	titleContract, err := plugin.SessionTitleContract()
+	if err != nil {
+		return err
+	}
+	if err := backend.BindCapability("session-title", titleContract); err != nil {
+		return err
+	}
 	if err = backend.Publish(); err != nil {
 		return err
 	}
 	return server.Run(ctx, &sdk.StdioTransport{})
 }
 
-func main() { backend.Main("session export", run) }
+func main() { backend.Main("trajectory", run) }

@@ -49,6 +49,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	} else {
 		r = poMCPOpen(t, cfg)
 	}
+	activateSessionTitles(r)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	tools := r.poMCPTools(server, scheduleToolsReady)

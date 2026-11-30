@@ -1,0 +1,22 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.session-title.v1",
+  "composition": "selection",
+  "scope": "session",
+  "methods": [
+    {
+      "name": "flame.session-title/generate.v1",
+      "kind": "query",
+      "target": "session",
+      "description": "Propose a title for the captured opening text using the bounded utility model grant.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string"
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string"
+      }
+    }
+  ]
+}

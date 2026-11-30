@@ -73,6 +73,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 	cfg.defaultSelection = testsupport.MustModelSelection(provider, model)
 	runtime := poMCPOpen(t, cfg)
 	activateModelProviders(runtime)
+	activateSessionTitles(runtime)
 	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
 		Provider: provider,
 		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("test-key")},

@@ -1,0 +1,11 @@
+# Feature operations
+
+Generated from the feature's Go-owned method contracts.
+
+| Method | Kind | Target | Description |
+| --- | --- | --- | --- |
+| `flame.session-title/generate.v1` | query | session | Propose a title for the captured opening text using the bounded utility model grant. |
+
+Capability `flame.session-title.v1` exposes the declared methods. Required backend protocol: `io.github.tangerg.frame/portable/1`.
+
+`capability.generated.json` preserves the canonical callable contract; `schema.json` and the method references are presentation projections.

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/segment"
@@ -72,7 +73,9 @@ func assembleRuns(
 		Tasks:         runEffectTasks,
 		Titles: segment.TitleMaintenance{
 			Sessions: foundation.sessions,
-			Model:    execution.models.utilityModel,
+			Generate: func(ctx context.Context, sessionID identity.SessionID, opening string) (string, error) {
+				return execution.tools.pluginCalls.GenerateSessionTitle(ctx, sessionID, opening, execution.models.utilityModel)
+			},
 		},
 	})
 	if err != nil {

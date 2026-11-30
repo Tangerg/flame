@@ -4272,6 +4272,26 @@
           "value": "\"flame.session-markdown.v1\""
         },
         {
+          "name": "SessionTitleModelBytes",
+          "type": "untyped int",
+          "value": "20480"
+        },
+        {
+          "name": "SessionTitleModelTokens",
+          "type": "int64",
+          "value": "64"
+        },
+        {
+          "name": "SessionTitleOpeningRunes",
+          "type": "untyped int",
+          "value": "4000"
+        },
+        {
+          "name": "SessionTitleReference",
+          "type": "untyped string",
+          "value": "\"flame.session-title.v1\""
+        },
+        {
           "name": "ToolCommandPrefix",
           "type": "untyped string",
           "value": "\"tool:\""
@@ -4422,6 +4442,14 @@
         {
           "name": "SessionMarkdownContract",
           "signature": "func() (*contract.Capability, error)"
+        },
+        {
+          "name": "SessionTitleContract",
+          "signature": "func() (*contract.Capability, error)"
+        },
+        {
+          "name": "SessionTitleMethod",
+          "signature": "func() (*mcp.Method[string, string], error)"
         },
         {
           "name": "StreamModel",
