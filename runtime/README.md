@@ -2740,9 +2740,10 @@ Installed context contributors also append role-free reference material at this 
 with explicit untrusted-data framing and the original caller's model use. They cannot
 insert System messages. Their data stays outside authored conversation and Scope's
 retained working context; the complete dispatched request remains physical evidence.
-Pinned memory is ordered by stable identity, not update time. A failed pinned-memory
-read refuses prompt construction instead of dispatching a prefix with one partition
-silently missing. Unpinned relevance recall remains separate optional enrichment.
+The selected Memory provider prepares pinned and recalled material from one
+visible snapshot. Runtime owns its placement, exact release provenance and the
+final request capacity check. A failed Memory context read refuses preparation.
+With no selected Memory provider the Run proceeds without that reference data.
 Waiting checkpoints written by an earlier build carry the former context shape and are
 not resumed, under the existing build-identity rule.
 

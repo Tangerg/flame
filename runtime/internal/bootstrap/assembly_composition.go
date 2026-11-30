@@ -193,7 +193,6 @@ func buildExecutionComposition(
 		UserHome:                 cfg.userHome,
 		Projects:                 cfg.stores.Projects,
 		AgentMemory:              toolRuntime.memory,
-		AgentMemorySearch:        toolRuntime.memory,
 		Plan:                     cfg.stores.Plan,
 		Goal:                     policy.goalReader,
 		Hooks:                    hookResolver,

@@ -202,18 +202,6 @@ func restoreItem(snapshot agentmemory.ItemSnapshot) (agentmemory.Item, error) {
 	return item, nil
 }
 
-func (a *AgentMemoryStore) Items(ctx context.Context, scope agentmemory.Scope, project string) ([]agentmemory.Item, error) {
-	token, err := memoryPartition(scope, project)
-	if err != nil {
-		return nil, err
-	}
-	return a.listItems(ctx,
-		`SELECT `+agentMemoryItemColumns+`
-		 FROM agent_memory_items
-		 WHERE scope = ? AND project = ? AND status = 'active'
-		 LIMIT ?`, "agent memory items", agentmemory.MaxVisiblePerTarget, token, project)
-}
-
 func (a *AgentMemoryStore) SearchCorpus(ctx context.Context, project string) ([]agentmemory.Item, error) {
 	var result []agentmemory.Item
 	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {

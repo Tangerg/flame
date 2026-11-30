@@ -14,8 +14,7 @@ const (
 	Update   = "flame.memory/update.v3"
 	Delete   = "flame.memory/delete.v3"
 	Review   = "flame.memory/review.v3"
-	Items    = "flame.memory/items.v3"
-	Search   = "flame.memory/search.v3"
+	Context  = "flame.memory/context.v1"
 	Maintain = "flame.memory/maintain.v2"
 )
 
@@ -113,10 +112,6 @@ type ReviewInput struct {
 	ExpectedRevision uint64                     `json:"expectedRevision" jsonschema:"minimum=1"`
 	Decision         agentmemory.ReviewDecision `json:"decision"`
 }
-type ItemsInput struct {
-	Scope   agentmemory.Scope `json:"scope"`
-	Project string            `json:"project"`
-}
 
 func (UpdateInput) JSONSchemaConstraints() jsonschema.Constraints { return revisionBounds() }
 func (ItemInput) JSONSchemaConstraints() jsonschema.Constraints   { return revisionBounds() }
@@ -128,11 +123,20 @@ func revisionBounds() jsonschema.Constraints {
 	}}
 }
 
-type SearchInput struct {
+type ContextInput struct {
 	Project        string `json:"project"`
 	Query          string `json:"query"`
-	TopK           int    `json:"topK"`
 	EmbeddingSpace string `json:"embeddingSpace"`
+}
+
+type ContextResult struct {
+	Pinned   *ContextSection `json:"pinned,omitzero"`
+	Recalled *ContextSection `json:"recalled,omitzero"`
+}
+
+type ContextSection struct {
+	Text  string               `json:"text" jsonschema:"minLength=1"`
+	Items []agentmemory.ItemID `json:"items" jsonschema:"minItems=1"`
 }
 type Conversation struct {
 	MessageCount int    `json:"messageCount"`

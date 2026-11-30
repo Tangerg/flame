@@ -34,11 +34,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	contracts.Items, err = pluginmcp.NewMethod[rpc.ItemsInput, []rpc.Item](frame.MethodConfig{Name: rpc.Items, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read active memory items that can inform a Run."})
-	if err != nil {
-		return nil, err
-	}
-	contracts.Search, err = pluginmcp.NewMethod[rpc.SearchInput, []rpc.Item](frame.MethodConfig{Name: rpc.Search, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Rank active memories for the supplied project and query."})
+	contracts.Context, err = pluginmcp.NewMethod[rpc.ContextInput, rpc.ContextResult](frame.MethodConfig{Name: rpc.Context, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prepare pinned and recalled reference data from one visible memory snapshot."})
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +42,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	contracts.Capability, err = plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "memory", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, contracts.List.Descriptor(), contracts.Add.Descriptor(), contracts.Update.Descriptor(), contracts.Delete.Descriptor(), contracts.Review.Descriptor(), contracts.Items.Descriptor(), contracts.Search.Descriptor(), contracts.Maintain.Descriptor())
+	contracts.Capability, err = plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "memory", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, contracts.List.Descriptor(), contracts.Add.Descriptor(), contracts.Update.Descriptor(), contracts.Delete.Descriptor(), contracts.Review.Descriptor(), contracts.Context.Descriptor(), contracts.Maintain.Descriptor())
 	if err != nil {
 		return nil, err
 	}

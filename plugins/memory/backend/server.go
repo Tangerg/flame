@@ -41,10 +41,6 @@ func registerServer(server *sdk.Server, db framesqlite.Database, store store, ro
 	if err != nil {
 		return err
 	}
-	read, err := coordination.NewReadModel(store, nil)
-	if err != nil {
-		return err
-	}
 	searchTool, err := newAgentMemorySearch(toolSearch{store: store, roots: roots})
 	if err != nil {
 		return err
@@ -60,7 +56,7 @@ func registerServer(server *sdk.Server, db framesqlite.Database, store store, ro
 	if err != nil {
 		return err
 	}
-	handlers := memoryServer{db: db, store: store, review: review, read: read}
+	handlers := memoryServer{db: db, store: store, review: review}
 	if err := errors.Join(
 		pluginstorage.RegisterReceipts(backend, db),
 		toolReceipts.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginsdk.ToolReceipt, error) {
@@ -68,8 +64,7 @@ func registerServer(server *sdk.Server, db framesqlite.Database, store store, ro
 		}),
 		contracts.List.RegisterServer(backend, classify, handlers.list),
 		registerManagementCommands(backend, db, contracts, review),
-		contracts.Items.RegisterServer(backend, classify, handlers.items),
-		contracts.Search.RegisterServer(backend, classify, handlers.search),
+		contracts.Context.RegisterServer(backend, classify, handlers.context),
 		contracts.Maintain.RegisterServer(backend, classify, handlers.maintain),
 	); err != nil {
 		return err
@@ -84,7 +79,6 @@ type memoryServer struct {
 	db     framesqlite.Database
 	store  store
 	review *coordination.Coordinator
-	read   *coordination.ReadModel
 }
 
 func (m memoryServer) list(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[rpc.ListInput]) (rpc.Page, error) {
@@ -95,31 +89,6 @@ func (m memoryServer) list(ctx context.Context, _ *sdk.ServerSession, command pl
 	}
 	page, err := m.review.List(ctx, coordination.ListInput{Scope: input.Scope, Location: coordination.Location{CWD: input.CWD, Project: input.Project}, Cursor: input.Cursor, Limit: limit})
 	return rpc.Page{Rows: rpc.NewItems(page.Rows), NextCursor: page.NextCursor, Capacity: agentmemory.MaxVisiblePerTarget}, err
-}
-
-func (m memoryServer) items(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[rpc.ItemsInput]) ([]rpc.Item, error) {
-	items, err := m.read.Items(ctx, command.Input.Scope, command.Input.Project)
-	return rpc.NewItems(items), err
-}
-
-func (m memoryServer) search(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[rpc.SearchInput]) ([]rpc.Item, error) {
-	input := command.Input
-	var resolve func(context.Context) (coordination.Embedder, error)
-	if input.EmbeddingSpace != "" {
-		grant, err := pluginmcp.CallbackFromContext(ctx)
-		if err != nil {
-			return nil, err
-		}
-		resolve = func(context.Context) (coordination.Embedder, error) {
-			return remoteModels{grant: grant, space: input.EmbeddingSpace}, nil
-		}
-	}
-	read, err := coordination.NewReadModel(m.store, resolve)
-	if err != nil {
-		return nil, err
-	}
-	items, err := read.Search(ctx, input.Project, input.Query, input.TopK)
-	return rpc.NewItems(items), err
 }
 
 func (m memoryServer) maintain(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[rpc.MaintenanceInput]) (rpc.MaintenanceResult, error) {

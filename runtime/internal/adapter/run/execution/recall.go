@@ -8,11 +8,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 )
 
-const recalledMemoryTopK = 5
-
 const instrumentationName = "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
-
-var recallTracer = otel.Tracer(instrumentationName)
 
 var recalledMemoryCounter = sync.OnceValue(func() metric.Int64Counter {
 	counter, _ := otel.Meter(instrumentationName).Int64Counter(string(telemetry.MemoryRecalledKey),

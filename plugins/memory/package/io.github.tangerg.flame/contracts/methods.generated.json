@@ -8,20 +8,20 @@
     "output": "schema.json#/$defs/AddV3Output"
   },
   {
+    "name": "flame.memory/context.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Prepare pinned and recalled reference data from one visible memory snapshot.",
+    "input": "schema.json#/$defs/ContextV1Input",
+    "output": "schema.json#/$defs/ContextV1Output"
+  },
+  {
     "name": "flame.memory/delete.v3",
     "kind": "command",
     "target": "installation",
     "description": "Delete one memory item through its private owner.",
     "input": "schema.json#/$defs/DeleteV3Input",
     "output": "schema.json#/$defs/DeleteV3Output"
-  },
-  {
-    "name": "flame.memory/items.v3",
-    "kind": "query",
-    "target": "installation",
-    "description": "Read active memory items that can inform a Run.",
-    "input": "schema.json#/$defs/ItemsV3Input",
-    "output": "schema.json#/$defs/ItemsV3Output"
   },
   {
     "name": "flame.memory/list.v3",
@@ -46,14 +46,6 @@
     "description": "Apply a human review decision to a pending memory item.",
     "input": "schema.json#/$defs/ReviewV3Input",
     "output": "schema.json#/$defs/ReviewV3Output"
-  },
-  {
-    "name": "flame.memory/search.v3",
-    "kind": "query",
-    "target": "installation",
-    "description": "Rank active memories for the supplied project and query.",
-    "input": "schema.json#/$defs/SearchV3Input",
-    "output": "schema.json#/$defs/SearchV3Output"
   },
   {
     "name": "flame.memory/update.v3",

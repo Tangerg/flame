@@ -6666,62 +6666,17 @@
         {
           "name": "CapabilityJSON",
           "type": "untyped string",
-          "value": "\"{\\\"composition\\\":\\\"selection\\\",\\\"methods\\\":[{\\\"description\\\":\\\"Add a human-authored memory item in the requested scope.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWRkSW5wdXQ\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"content\\\":{\\\"type\\\":\\\"string\\\"},\\\"cwd\\\":{\\\"type\\\":\\\"string\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"cwd\\\",\\\"content\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"content\\\":{\\\"type\\\":\\\"string\\\"},\\\"cwd\\\":{\\\"type\\\":\\\"string\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"cwd\\\",\\\"content\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/add.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\":{\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWRkUmVzdWx0\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"changed\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"item\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"}},\\\"required\\\":[\\\"item\\\",\\\"changed\\\"],\\\"type\\\":\\\"object\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"changed\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"item\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"}},\\\"required\\\":[\\\"item\\\",\\\"changed\\\"],\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Delete one memory item through its private owner.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbUlucHV0\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/delete.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{},\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{},\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Read active memory items that can inform a Run.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbXNJbnB1dA\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"project\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"project\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"query\\\",\\\"name\\\":\\\"flame.memory/items.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\":{\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"items\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"},\\\"type\\\":\\\"array\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"List memory items visible in the requested scope.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TGlzdElucHV0\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"limit\\\":{\\\"maximum\\\":100,\\\"minimum\\\":1}}}],\\\"properties\\\":{\\\"cursor\\\":{\\\"type\\\":\\\"string\\\"},\\\"cwd\\\":{\\\"type\\\":\\\"string\\\"},\\\"limit\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"cwd\\\",\\\"cursor\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"limit\\\":{\\\"maximum\\\":100,\\\"minimum\\\":1}}}],\\\"properties\\\":{\\\"cursor\\\":{\\\"type\\\":\\\"string\\\"},\\\"cwd\\\":{\\\"type\\\":\\\"string\\\"},\\\"limit\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"cwd\\\",\\\"cursor\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"query\\\",\\\"name\\\":\\\"flame.memory/list.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\":{\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.UGFnZQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"capacity\\\":{\\\"maximum\\\":512,\\\"minimum\\\":512},\\\"rows\\\":{\\\"maxItems\\\":100}}}],\\\"properties\\\":{\\\"capacity\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"nextCursor\\\":{\\\"type\\\":\\\"string\\\"},\\\"rows\\\":{\\\"items\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"},\\\"type\\\":\\\"array\\\"}},\\\"required\\\":[\\\"rows\\\",\\\"nextCursor\\\",\\\"capacity\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"capacity\\\":{\\\"maximum\\\":512,\\\"minimum\\\":512},\\\"rows\\\":{\\\"maxItems\\\":100}}}],\\\"properties\\\":{\\\"capacity\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"nextCursor\\\":{\\\"type\\\":\\\"string\\\"},\\\"rows\\\":{\\\"items\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"},\\\"type\\\":\\\"array\\\"}},\\\"required\\\":[\\\"rows\\\",\\\"nextCursor\\\",\\\"capacity\\\"],\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Extract and curate captured conversation under the private ledger and watermark.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"messageCount\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"transcript\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"messageCount\\\",\\\"transcript\\\"],\\\"type\\\":\\\"object\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VJbnB1dA\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"compacted\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"conversation\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"sessionId\\\",\\\"project\\\",\\\"compacted\\\",\\\"conversation\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"compacted\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"conversation\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"sessionId\\\",\\\"project\\\",\\\"compacted\\\",\\\"conversation\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/maintain.v2\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VSZXN1bHQ\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"published\\\":{\\\"type\\\":\\\"boolean\\\"}},\\\"required\\\":[\\\"published\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"published\\\":{\\\"type\\\":\\\"boolean\\\"}},\\\"required\\\":[\\\"published\\\"],\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Apply a human review decision to a pending memory item.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.UmV2aWV3SW5wdXQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"decision\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"approve\\\",\\\"reject\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\",\\\"decision\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"decision\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"approve\\\",\\\"reject\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\",\\\"decision\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/review.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{},\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{},\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Rank active memories for the supplied project and query.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.U2VhcmNoSW5wdXQ\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"embeddingSpace\\\":{\\\"type\\\":\\\"string\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"query\\\":{\\\"type\\\":\\\"string\\\"},\\\"topK\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"}},\\\"required\\\":[\\\"project\\\",\\\"query\\\",\\\"topK\\\",\\\"embeddingSpace\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"embeddingSpace\\\":{\\\"type\\\":\\\"string\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"query\\\":{\\\"type\\\":\\\"string\\\"},\\\"topK\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"}},\\\"required\\\":[\\\"project\\\",\\\"query\\\",\\\"topK\\\",\\\"embeddingSpace\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"query\\\",\\\"name\\\":\\\"flame.memory/search.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\":{\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"items\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"},\\\"type\\\":\\\"array\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Edit the current content or pin state of a memory item.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.VXBkYXRlSW5wdXQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"type\\\":\\\"string\\\"},\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"type\\\":\\\"string\\\"},\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/update.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\":{\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"}],\\\"protocol\\\":\\\"io.github.tangerg.flame/plugin/1\\\",\\\"reference\\\":\\\"memory\\\",\\\"scope\\\":\\\"installation\\\"}\""
+          "value": "\"{\\\"composition\\\":\\\"selection\\\",\\\"methods\\\":[{\\\"description\\\":\\\"Add a human-authored memory item in the requested scope.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWRkSW5wdXQ\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"content\\\":{\\\"type\\\":\\\"string\\\"},\\\"cwd\\\":{\\\"type\\\":\\\"string\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"cwd\\\",\\\"content\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"content\\\":{\\\"type\\\":\\\"string\\\"},\\\"cwd\\\":{\\\"type\\\":\\\"string\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"cwd\\\",\\\"content\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/add.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\":{\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWRkUmVzdWx0\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"changed\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"item\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"}},\\\"required\\\":[\\\"item\\\",\\\"changed\\\"],\\\"type\\\":\\\"object\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"changed\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"item\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"}},\\\"required\\\":[\\\"item\\\",\\\"changed\\\"],\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Prepare pinned and recalled reference data from one visible memory snapshot.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dElucHV0\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"embeddingSpace\\\":{\\\"type\\\":\\\"string\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"query\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"project\\\",\\\"query\\\",\\\"embeddingSpace\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"embeddingSpace\\\":{\\\"type\\\":\\\"string\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"query\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"project\\\",\\\"query\\\",\\\"embeddingSpace\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"query\\\",\\\"name\\\":\\\"flame.memory/context.v1\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFJlc3VsdA\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"pinned\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\\\"},\\\"recalled\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\\\"}},\\\"type\\\":\\\"object\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"items\\\":{\\\"items\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"minItems\\\":1,\\\"type\\\":\\\"array\\\"},\\\"text\\\":{\\\"minLength\\\":1,\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"text\\\",\\\"items\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"pinned\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\\\"},\\\"recalled\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\\\"}},\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Delete one memory item through its private owner.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbUlucHV0\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/delete.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{},\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{},\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"List memory items visible in the requested scope.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TGlzdElucHV0\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"limit\\\":{\\\"maximum\\\":100,\\\"minimum\\\":1}}}],\\\"properties\\\":{\\\"cursor\\\":{\\\"type\\\":\\\"string\\\"},\\\"cwd\\\":{\\\"type\\\":\\\"string\\\"},\\\"limit\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"cwd\\\",\\\"cursor\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"limit\\\":{\\\"maximum\\\":100,\\\"minimum\\\":1}}}],\\\"properties\\\":{\\\"cursor\\\":{\\\"type\\\":\\\"string\\\"},\\\"cwd\\\":{\\\"type\\\":\\\"string\\\"},\\\"limit\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"scope\\\",\\\"cwd\\\",\\\"cursor\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"query\\\",\\\"name\\\":\\\"flame.memory/list.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\":{\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.UGFnZQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"capacity\\\":{\\\"maximum\\\":512,\\\"minimum\\\":512},\\\"rows\\\":{\\\"maxItems\\\":100}}}],\\\"properties\\\":{\\\"capacity\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"nextCursor\\\":{\\\"type\\\":\\\"string\\\"},\\\"rows\\\":{\\\"items\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"},\\\"type\\\":\\\"array\\\"}},\\\"required\\\":[\\\"rows\\\",\\\"nextCursor\\\",\\\"capacity\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"capacity\\\":{\\\"maximum\\\":512,\\\"minimum\\\":512},\\\"rows\\\":{\\\"maxItems\\\":100}}}],\\\"properties\\\":{\\\"capacity\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"nextCursor\\\":{\\\"type\\\":\\\"string\\\"},\\\"rows\\\":{\\\"items\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\"},\\\"type\\\":\\\"array\\\"}},\\\"required\\\":[\\\"rows\\\",\\\"nextCursor\\\",\\\"capacity\\\"],\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Extract and curate captured conversation under the private ledger and watermark.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"messageCount\\\":{\\\"allOf\\\":[{\\\"maximum\\\":9223372036854775807,\\\"minimum\\\":-9223372036854775808}],\\\"type\\\":\\\"integer\\\"},\\\"transcript\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"messageCount\\\",\\\"transcript\\\"],\\\"type\\\":\\\"object\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VJbnB1dA\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"compacted\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"conversation\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"sessionId\\\",\\\"project\\\",\\\"compacted\\\",\\\"conversation\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"compacted\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"conversation\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"sessionId\\\",\\\"project\\\",\\\"compacted\\\",\\\"conversation\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/maintain.v2\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VSZXN1bHQ\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"published\\\":{\\\"type\\\":\\\"boolean\\\"}},\\\"required\\\":[\\\"published\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{\\\"published\\\":{\\\"type\\\":\\\"boolean\\\"}},\\\"required\\\":[\\\"published\\\"],\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Apply a human review decision to a pending memory item.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.UmV2aWV3SW5wdXQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"decision\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"approve\\\",\\\"reject\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\",\\\"decision\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"decision\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"approve\\\",\\\"reject\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\",\\\"decision\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/review.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr\\\":{\\\"additionalProperties\\\":false,\\\"properties\\\":{},\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"properties\\\":{},\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"},{\\\"description\\\":\\\"Edit the current content or pin state of a memory item.\\\",\\\"input\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.VXBkYXRlSW5wdXQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"type\\\":\\\"string\\\"},\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"expectedRevision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"type\\\":\\\"string\\\"},\\\"expectedRevision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"id\\\":{\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"}},\\\"required\\\":[\\\"id\\\",\\\"expectedRevision\\\"],\\\"type\\\":\\\"object\\\"},\\\"kind\\\":\\\"command\\\",\\\"name\\\":\\\"flame.memory/update.v3\\\",\\\"output\\\":{\\\"$defs\\\":{\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\":{\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\":{\\\"allOf\\\":[{\\\"pattern\\\":\\\"^mem_[0-9a-f]{32}$\\\"}],\\\"type\\\":\\\"string\\\"},\\\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\\\":{\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"}},\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"additionalProperties\\\":false,\\\"allOf\\\":[{\\\"properties\\\":{\\\"content\\\":{\\\"maxLength\\\":4096},\\\"revision\\\":{\\\"maximum\\\":9.007199254740991e+15}}}],\\\"properties\\\":{\\\"content\\\":{\\\"pattern\\\":\\\"\\\\\\\\S\\\",\\\"type\\\":\\\"string\\\"},\\\"createdAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"},\\\"day\\\":{\\\"type\\\":\\\"string\\\"},\\\"id\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\\\"},\\\"origin\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"auto\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"pinned\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"project\\\":{\\\"type\\\":\\\"string\\\"},\\\"revision\\\":{\\\"allOf\\\":[{\\\"maximum\\\":18446744073709551615,\\\"minimum\\\":0}],\\\"minimum\\\":1,\\\"type\\\":\\\"integer\\\"},\\\"scope\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"project\\\",\\\"user\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"sessionId\\\":{\\\"type\\\":\\\"string\\\"},\\\"status\\\":{\\\"allOf\\\":[{\\\"enum\\\":[\\\"active\\\",\\\"pending\\\",\\\"rejected\\\"]}],\\\"type\\\":\\\"string\\\"},\\\"updatedAt\\\":{\\\"$ref\\\":\\\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w\\\"}},\\\"required\\\":[\\\"id\\\",\\\"revision\\\",\\\"scope\\\",\\\"project\\\",\\\"content\\\",\\\"origin\\\",\\\"status\\\",\\\"pinned\\\",\\\"sessionId\\\",\\\"day\\\",\\\"createdAt\\\",\\\"updatedAt\\\"],\\\"type\\\":\\\"object\\\"},\\\"target\\\":\\\"installation\\\"}],\\\"protocol\\\":\\\"io.github.tangerg.flame/plugin/1\\\",\\\"reference\\\":\\\"memory\\\",\\\"scope\\\":\\\"installation\\\"}\""
+        },
+        {
+          "name": "ContextV1Method",
+          "type": "untyped string",
+          "value": "\"flame.memory/context.v1\""
         },
         {
           "name": "DeleteV3Method",
           "type": "untyped string",
           "value": "\"flame.memory/delete.v3\""
-        },
-        {
-          "name": "ItemsInputScopeProject",
-          "type": "ItemsInputScope",
-          "value": "\"project\""
-        },
-        {
-          "name": "ItemsInputScopeUser",
-          "type": "ItemsInputScope",
-          "value": "\"user\""
-        },
-        {
-          "name": "ItemsV3Method",
-          "type": "untyped string",
-          "value": "\"flame.memory/items.v3\""
-        },
-        {
-          "name": "ItemsV3OutputContractItemOriginAuto",
-          "type": "ItemsV3OutputContractItemOrigin",
-          "value": "\"auto\""
-        },
-        {
-          "name": "ItemsV3OutputContractItemOriginUser",
-          "type": "ItemsV3OutputContractItemOrigin",
-          "value": "\"user\""
-        },
-        {
-          "name": "ItemsV3OutputContractItemScopeProject",
-          "type": "ItemsV3OutputContractItemScope",
-          "value": "\"project\""
-        },
-        {
-          "name": "ItemsV3OutputContractItemScopeUser",
-          "type": "ItemsV3OutputContractItemScope",
-          "value": "\"user\""
-        },
-        {
-          "name": "ItemsV3OutputContractItemStatusActive",
-          "type": "ItemsV3OutputContractItemStatus",
-          "value": "\"active\""
-        },
-        {
-          "name": "ItemsV3OutputContractItemStatusPending",
-          "type": "ItemsV3OutputContractItemStatus",
-          "value": "\"pending\""
-        },
-        {
-          "name": "ItemsV3OutputContractItemStatusRejected",
-          "type": "ItemsV3OutputContractItemStatus",
-          "value": "\"rejected\""
         },
         {
           "name": "ListInputScopeProject",
@@ -6832,46 +6787,6 @@
           "name": "SearchToolName",
           "type": "untyped string",
           "value": "\"search_memory\""
-        },
-        {
-          "name": "SearchV3Method",
-          "type": "untyped string",
-          "value": "\"flame.memory/search.v3\""
-        },
-        {
-          "name": "SearchV3OutputContractItemOriginAuto",
-          "type": "SearchV3OutputContractItemOrigin",
-          "value": "\"auto\""
-        },
-        {
-          "name": "SearchV3OutputContractItemOriginUser",
-          "type": "SearchV3OutputContractItemOrigin",
-          "value": "\"user\""
-        },
-        {
-          "name": "SearchV3OutputContractItemScopeProject",
-          "type": "SearchV3OutputContractItemScope",
-          "value": "\"project\""
-        },
-        {
-          "name": "SearchV3OutputContractItemScopeUser",
-          "type": "SearchV3OutputContractItemScope",
-          "value": "\"user\""
-        },
-        {
-          "name": "SearchV3OutputContractItemStatusActive",
-          "type": "SearchV3OutputContractItemStatus",
-          "value": "\"active\""
-        },
-        {
-          "name": "SearchV3OutputContractItemStatusPending",
-          "type": "SearchV3OutputContractItemStatus",
-          "value": "\"pending\""
-        },
-        {
-          "name": "SearchV3OutputContractItemStatusRejected",
-          "type": "SearchV3OutputContractItemStatus",
-          "value": "\"rejected\""
         },
         {
           "name": "UpdateV3Method",
@@ -7078,6 +6993,64 @@
           "underlying": "string"
         },
         {
+          "name": "ContextInput",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "EmbeddingSpace",
+              "type": "string",
+              "tag": "json:\"embeddingSpace\""
+            },
+            {
+              "name": "Project",
+              "type": "string",
+              "tag": "json:\"project\""
+            },
+            {
+              "name": "Query",
+              "type": "string",
+              "tag": "json:\"query\""
+            }
+          ]
+        },
+        {
+          "name": "ContextResult",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Pinned",
+              "type": "*ContextSection",
+              "tag": "json:\"pinned,omitzero\""
+            },
+            {
+              "name": "Recalled",
+              "type": "*ContextSection",
+              "tag": "json:\"recalled,omitzero\""
+            }
+          ]
+        },
+        {
+          "name": "ContextSection",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Items",
+              "type": "[]ContextV1OutputAgentmemoryItemID",
+              "tag": "json:\"items\""
+            },
+            {
+              "name": "Text",
+              "type": "string",
+              "tag": "json:\"text\""
+            }
+          ]
+        },
+        {
+          "name": "ContextV1OutputAgentmemoryItemID",
+          "kind": "defined",
+          "underlying": "string"
+        },
+        {
           "name": "Conversation",
           "kind": "struct",
           "fields": [
@@ -7112,147 +7085,6 @@
               "tag": "json:\"id\""
             }
           ]
-        },
-        {
-          "name": "ItemsInput",
-          "kind": "struct",
-          "fields": [
-            {
-              "name": "Project",
-              "type": "string",
-              "tag": "json:\"project\""
-            },
-            {
-              "name": "Scope",
-              "type": "ItemsInputScope",
-              "tag": "json:\"scope\""
-            }
-          ]
-        },
-        {
-          "name": "ItemsInputScope",
-          "kind": "defined",
-          "underlying": "string",
-          "methods": [
-            {
-              "name": "JSONSchemaEnum",
-              "signature": "func() []string"
-            }
-          ]
-        },
-        {
-          "name": "ItemsV3Output",
-          "kind": "defined",
-          "underlying": "[]*ItemsV3OutputContractItem"
-        },
-        {
-          "name": "ItemsV3OutputAgentmemoryItemID",
-          "kind": "defined",
-          "underlying": "string"
-        },
-        {
-          "name": "ItemsV3OutputContractItem",
-          "kind": "struct",
-          "fields": [
-            {
-              "name": "Content",
-              "type": "string",
-              "tag": "json:\"content\""
-            },
-            {
-              "name": "CreatedAt",
-              "type": "ItemsV3OutputInstantTimestamp",
-              "tag": "json:\"createdAt\""
-            },
-            {
-              "name": "Day",
-              "type": "string",
-              "tag": "json:\"day\""
-            },
-            {
-              "name": "Id",
-              "type": "ItemsV3OutputAgentmemoryItemID",
-              "tag": "json:\"id\""
-            },
-            {
-              "name": "Origin",
-              "type": "ItemsV3OutputContractItemOrigin",
-              "tag": "json:\"origin\""
-            },
-            {
-              "name": "Pinned",
-              "type": "bool",
-              "tag": "json:\"pinned\""
-            },
-            {
-              "name": "Project",
-              "type": "string",
-              "tag": "json:\"project\""
-            },
-            {
-              "name": "Revision",
-              "type": "value.Number",
-              "tag": "json:\"revision\""
-            },
-            {
-              "name": "Scope",
-              "type": "ItemsV3OutputContractItemScope",
-              "tag": "json:\"scope\""
-            },
-            {
-              "name": "SessionId",
-              "type": "string",
-              "tag": "json:\"sessionId\""
-            },
-            {
-              "name": "Status",
-              "type": "ItemsV3OutputContractItemStatus",
-              "tag": "json:\"status\""
-            },
-            {
-              "name": "UpdatedAt",
-              "type": "ItemsV3OutputInstantTimestamp",
-              "tag": "json:\"updatedAt\""
-            }
-          ]
-        },
-        {
-          "name": "ItemsV3OutputContractItemOrigin",
-          "kind": "defined",
-          "underlying": "string",
-          "methods": [
-            {
-              "name": "JSONSchemaEnum",
-              "signature": "func() []string"
-            }
-          ]
-        },
-        {
-          "name": "ItemsV3OutputContractItemScope",
-          "kind": "defined",
-          "underlying": "string",
-          "methods": [
-            {
-              "name": "JSONSchemaEnum",
-              "signature": "func() []string"
-            }
-          ]
-        },
-        {
-          "name": "ItemsV3OutputContractItemStatus",
-          "kind": "defined",
-          "underlying": "string",
-          "methods": [
-            {
-              "name": "JSONSchemaEnum",
-              "signature": "func() []string"
-            }
-          ]
-        },
-        {
-          "name": "ItemsV3OutputInstantTimestamp",
-          "kind": "defined",
-          "underlying": "string"
         },
         {
           "name": "ListInput",
@@ -7498,146 +7330,6 @@
         {
           "name": "ReviewV3OutputContractAck",
           "kind": "struct"
-        },
-        {
-          "name": "SearchInput",
-          "kind": "struct",
-          "fields": [
-            {
-              "name": "EmbeddingSpace",
-              "type": "string",
-              "tag": "json:\"embeddingSpace\""
-            },
-            {
-              "name": "Project",
-              "type": "string",
-              "tag": "json:\"project\""
-            },
-            {
-              "name": "Query",
-              "type": "string",
-              "tag": "json:\"query\""
-            },
-            {
-              "name": "TopK",
-              "type": "value.Number",
-              "tag": "json:\"topK\""
-            }
-          ]
-        },
-        {
-          "name": "SearchV3Output",
-          "kind": "defined",
-          "underlying": "[]*SearchV3OutputContractItem"
-        },
-        {
-          "name": "SearchV3OutputAgentmemoryItemID",
-          "kind": "defined",
-          "underlying": "string"
-        },
-        {
-          "name": "SearchV3OutputContractItem",
-          "kind": "struct",
-          "fields": [
-            {
-              "name": "Content",
-              "type": "string",
-              "tag": "json:\"content\""
-            },
-            {
-              "name": "CreatedAt",
-              "type": "SearchV3OutputInstantTimestamp",
-              "tag": "json:\"createdAt\""
-            },
-            {
-              "name": "Day",
-              "type": "string",
-              "tag": "json:\"day\""
-            },
-            {
-              "name": "Id",
-              "type": "SearchV3OutputAgentmemoryItemID",
-              "tag": "json:\"id\""
-            },
-            {
-              "name": "Origin",
-              "type": "SearchV3OutputContractItemOrigin",
-              "tag": "json:\"origin\""
-            },
-            {
-              "name": "Pinned",
-              "type": "bool",
-              "tag": "json:\"pinned\""
-            },
-            {
-              "name": "Project",
-              "type": "string",
-              "tag": "json:\"project\""
-            },
-            {
-              "name": "Revision",
-              "type": "value.Number",
-              "tag": "json:\"revision\""
-            },
-            {
-              "name": "Scope",
-              "type": "SearchV3OutputContractItemScope",
-              "tag": "json:\"scope\""
-            },
-            {
-              "name": "SessionId",
-              "type": "string",
-              "tag": "json:\"sessionId\""
-            },
-            {
-              "name": "Status",
-              "type": "SearchV3OutputContractItemStatus",
-              "tag": "json:\"status\""
-            },
-            {
-              "name": "UpdatedAt",
-              "type": "SearchV3OutputInstantTimestamp",
-              "tag": "json:\"updatedAt\""
-            }
-          ]
-        },
-        {
-          "name": "SearchV3OutputContractItemOrigin",
-          "kind": "defined",
-          "underlying": "string",
-          "methods": [
-            {
-              "name": "JSONSchemaEnum",
-              "signature": "func() []string"
-            }
-          ]
-        },
-        {
-          "name": "SearchV3OutputContractItemScope",
-          "kind": "defined",
-          "underlying": "string",
-          "methods": [
-            {
-              "name": "JSONSchemaEnum",
-              "signature": "func() []string"
-            }
-          ]
-        },
-        {
-          "name": "SearchV3OutputContractItemStatus",
-          "kind": "defined",
-          "underlying": "string",
-          "methods": [
-            {
-              "name": "JSONSchemaEnum",
-              "signature": "func() []string"
-            }
-          ]
-        },
-        {
-          "name": "SearchV3OutputInstantTimestamp",
-          "kind": "defined",
-          "underlying": "string"
         },
         {
           "name": "UpdateInput",

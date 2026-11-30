@@ -10,14 +10,11 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
-	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
-
-const agentMemoryInjectBudget = 4096
 
 // MemoryTarget is the Memory project target of a Run: its Project when the
 // Session has one, otherwise its workspace directory, so directory memories never
@@ -34,8 +31,9 @@ func MemoryTarget(project identity.ProjectID, workspaceCWD string) string {
 
 func (w *WorkingContextComposer) composeSystemMessage(
 	ctx context.Context,
-	executionCWD, workspaceCWD string,
+	executionCWD string,
 	projectID identity.ProjectID,
+	pinned MemorySection,
 ) (*corechat.Message, error) {
 	var prompt promptComposition
 	if instructions := strings.TrimSpace(w.config.DistributionInstructions); instructions != "" {
@@ -55,20 +53,9 @@ func (w *WorkingContextComposer) composeSystemMessage(
 		}
 	}
 
-	var pinned []MemoryPromptItem
-	if target := MemoryTarget(projectID, workspaceCWD); target != "" {
-		items, err := w.config.AgentMemory.Items(ctx, memorycontract.ItemsInputScopeProject, target)
-		if err != nil {
-			return nil, fmt.Errorf("execution: load project pinned memory: %w", err)
-		}
-		pinned = append(pinned, items...)
+	if sources := pinned.sources(contextSourcePinnedMemory); len(sources) > 0 {
+		prompt.append(pinned.Text, sources[0], sources[1:]...)
 	}
-	userItems, err := w.config.AgentMemory.Items(ctx, memorycontract.ItemsInputScopeUser, "")
-	if err != nil {
-		return nil, fmt.Errorf("execution: load user pinned memory: %w", err)
-	}
-	pinned = append(pinned, userItems...)
-	newPinnedMemoryPrompt(pinned, agentMemoryInjectBudget).appendTo(&prompt)
 
 	if dir := strings.TrimSpace(executionCWD); dir != "" {
 		files, err := promptsource.AgentDocs{}.Find(ctx, dir, w.config.UserHome)
