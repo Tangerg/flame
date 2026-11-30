@@ -185,9 +185,13 @@ shape submit immediately and need an empty draft; the editor then selects what
 was added. A new slide takes its layout's title and body placeholders, each
 with one empty run, so the same text editing fills them.
 
-**Workbooks.** A sheet is a cell grid with spreadsheet keyboard behaviour: arrows
-and Tab move, Shift extends the range, Enter, F2 or typing edits, Delete clears
-the range in one undo step. Entries become typed `setCell` values; a number that
+**Workbooks.** A sheet is a cell grid with windowed rows and fixed-width,
+windowed columns. Its active cell stays mounted and is announced through the
+grid's active descendant. Arrows move, Shift extends the range, Enter, F2 or
+typing edits, and Delete clears the range in one undo step. Tab leaves the grid
+in navigation mode; Enter or Tab commits an entry and moves to the next cell.
+Composition keys belong to the active input, not to the grid's commands.
+Entries become typed `setCell` values; a number that
 the exact numeric codec cannot hold stays text. Cells in merges, tables and
 shared-formula regions are locked with their reason, except a merge's anchor. A
 formula shows its formula until the workbook is recalculated, because cached

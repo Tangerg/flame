@@ -14,6 +14,8 @@ Desktop supplies its embedded subtree. Private manifest paths are never served.
 HTML is `no-store` with a fresh 200 response, so revalidation cannot pair a new
 nonce header with an old body. Trusted preview documents retain same-origin embedding. Arbitrary program
 documents and their separate inline-script policy have been removed.
+Artifact policy version 2 requires referrer and permissions policies for HTML
+responses. Rebuild the Web distribution together with its Runtime or Desktop host.
 Policy admission rejects unknown or duplicate JSON members, contradictory document
 roles and noncanonical digests. Artifact identities own validation and byte matching;
 document delivery owns each nonce and its paired headers and body. Unavailable

@@ -35,10 +35,17 @@ export function useScrollReach(
         measure();
       };
       const observer = new ResizeObserver(update);
+      observer.observe(node);
+      let observed = new Set<Element>();
       const observe = () => {
-        observer.disconnect();
-        observer.observe(node);
-        for (const child of node.children) observer.observe(child);
+        const next = new Set(node.children);
+        for (const child of observed) {
+          if (!next.has(child)) observer.unobserve(child);
+        }
+        for (const child of next) {
+          if (!observed.has(child)) observer.observe(child);
+        }
+        observed = next;
         update();
       };
       const content = new MutationObserver(observe);

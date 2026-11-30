@@ -6,6 +6,8 @@ import {
   DOCUMENT_POLICY,
   EMBEDDED_DOCUMENT_POLICY,
   NONCE_PLACEHOLDER,
+  REFERRER_POLICY,
+  PERMISSIONS_POLICY,
   WEB_POLICY_FILE,
   documentResponse,
 } from "./webPolicy.mjs";
@@ -23,10 +25,12 @@ export function webArtifacts() {
   let config;
   const addressed = new Map();
   const policy = {
-    version: 1,
+    version: 2,
     noncePlaceholder: NONCE_PLACEHOLDER,
     documentPolicy: DOCUMENT_POLICY,
     embeddedPolicy: EMBEDDED_DOCUMENT_POLICY,
+    referrerPolicy: REFERRER_POLICY,
+    permissionsPolicy: PERMISSIONS_POLICY,
   };
   return {
     name: "flame-web-artifact-policy",

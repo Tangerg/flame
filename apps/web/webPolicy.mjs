@@ -1,5 +1,7 @@
 export const WEB_POLICY_FILE = ".vite/flame-web-policy.json";
 export const NONCE_PLACEHOLDER = "__FLAME_RESPONSE_NONCE__";
+export const REFERRER_POLICY = "strict-origin-when-cross-origin";
+export const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=()";
 const DOCUMENT_DIRECTIVES = [
   "default-src 'self'",
   `script-src 'nonce-${NONCE_PLACEHOLDER}' 'strict-dynamic'`,
@@ -36,6 +38,8 @@ export function documentResponse(policy, html, nonce, kind) {
       ).replaceAll(policy.noncePlaceholder, nonce),
       "X-Frame-Options": kind === "main" ? "DENY" : "SAMEORIGIN",
       "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": policy.referrerPolicy,
+      "Permissions-Policy": policy.permissionsPolicy,
     },
   };
 }

@@ -164,7 +164,7 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
   const failureId = useId();
   const open = gallery !== null;
   const active = gallery?.items[gallery.index] ?? item;
-  const activeLabel = active?.alt || t("message.image.previewTitle");
+  const activeLabel = active?.alt || active?.title || t("message.image.previewTitle");
   const hasGallery = (gallery?.items.length ?? 0) > 1;
   const failure = gallery?.downloadFailure;
   useLayoutEffect(() => {

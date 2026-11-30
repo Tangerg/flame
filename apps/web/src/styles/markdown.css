@@ -114,12 +114,22 @@
 [data-slot="mermaid-stage"] {
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
-.md-table-scroller::-webkit-scrollbar-thumb,
-.md .katex-display::-webkit-scrollbar-thumb,
-[data-slot="code-body"]::-webkit-scrollbar-thumb,
-[data-slot="mermaid-stage"]::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  background-clip: content-box;
+@supports not (scrollbar-color: auto) {
+  .md-table-scroller::-webkit-scrollbar-thumb,
+  .md .katex-display::-webkit-scrollbar-thumb,
+  [data-slot="code-body"]::-webkit-scrollbar-thumb,
+  [data-slot="mermaid-stage"]::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    background-clip: content-box;
+  }
+}
+@media (forced-colors: active) {
+  .md-table-scroller,
+  .md .katex-display,
+  [data-slot="code-body"],
+  [data-slot="mermaid-stage"] {
+    scrollbar-color: auto;
+  }
 }
 
 /* Only outer message text can borrow pane width; nested content has its own boundary. */

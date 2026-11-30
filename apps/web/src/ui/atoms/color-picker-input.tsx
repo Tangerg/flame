@@ -1,6 +1,5 @@
-import { useId, useRef } from "react";
+import { useId } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { ButtonPrimitive } from "@flame/ui";
 
 interface ColorPickerInputProps {
   id?: string;
@@ -20,7 +19,6 @@ const styles = stylex.create({
     cursor: "pointer",
     opacity: 0,
   },
-  native: { pointerEvents: "none" },
 });
 
 export function ColorPickerInput({
@@ -29,28 +27,19 @@ export function ColorPickerInput({
   "aria-describedby": description,
   ...props
 }: ColorPickerInputProps) {
-  const native = useRef<HTMLInputElement>(null);
   const valueId = useId();
   return (
     <>
-      <ButtonPrimitive
-        {...props}
-        aria-describedby={[valueId, description].filter(Boolean).join(" ")}
-        onClick={() => native.current?.showPicker()}
-        {...stylex.props(styles.overlay)}
-      />
       <span id={valueId} className="sr-only">
         {value.toUpperCase()}
       </span>
       <input
-        ref={native}
+        {...props}
+        aria-describedby={[valueId, description].filter(Boolean).join(" ")}
         type="color"
         value={value}
-        disabled={props.disabled}
-        tabIndex={-1}
-        aria-hidden="true"
         onChange={(event) => onValueChange(event.currentTarget.value)}
-        {...stylex.props(styles.overlay, styles.native)}
+        {...stylex.props(styles.overlay)}
       />
     </>
   );

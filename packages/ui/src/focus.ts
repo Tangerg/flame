@@ -13,17 +13,7 @@ function availableFocusTarget(
     target.matches(":disabled")
   )
     return false;
-  const window = target.ownerDocument.defaultView!;
-  for (let node: HTMLElement | null = target; node; node = node.parentElement) {
-    const style = window.getComputedStyle(node);
-    if (
-      style.display === "none" ||
-      style.visibility === "hidden" ||
-      style.visibility === "collapse"
-    )
-      return false;
-  }
-  return true;
+  return target.checkVisibility({ visibilityProperty: true });
 }
 
 export function handoffFocus(

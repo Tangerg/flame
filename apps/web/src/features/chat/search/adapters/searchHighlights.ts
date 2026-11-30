@@ -1,5 +1,6 @@
 import { isMermaidDiagramText } from "@/features/chat/public/message/rendering";
-const HIGHLIGHTS_AVAILABLE = typeof CSS !== "undefined" && "highlights" in CSS;
+const HIGHLIGHTS_AVAILABLE =
+  typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight === "function";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const diagramMarkers = new WeakSet<Node>();
 let activeDiagramMarker: SVGPathElement | null = null;

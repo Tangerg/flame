@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
-import { Button, Metadata, PanelSection } from "@flame/ui";
+import { Button, isImeKey, Metadata, PanelSection } from "@flame/ui";
 import {
   documentLayoutSchema,
   type BlockView,
@@ -277,6 +277,8 @@ export function DocumentStudio({
         <div
           onKeyDown={(event) => {
             if (
+              !event.defaultPrevented &&
+              !isImeKey(event.nativeEvent) &&
               (event.metaKey || event.ctrlKey) &&
               event.key.toLowerCase() === "z" &&
               !editableTarget(event)

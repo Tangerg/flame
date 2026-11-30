@@ -3,9 +3,9 @@ import * as stylex from "@stylexjs/stylex";
 import { useId, useMemo, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { useT } from "@/lib/i18n/index";
-import { Button, IconButton } from "@flame/ui";
+import { Button, IconButton, selectionTransition } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { copyMermaidSvg } from "./mermaid";
+import { copyMermaidSvg, type RenderedMermaidSvg } from "./mermaid";
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -40,7 +40,7 @@ const styles = stylex.create({
   },
   handCursor: { cursor: { default: "grab", ":active": "grabbing" } },
 });
-export function MermaidViewer({ svg, onClose }: { svg: string; onClose(): void }) {
+export function MermaidViewer({ svg, onClose }: { svg: RenderedMermaidSvg; onClose(): void }) {
   const t = useT();
   const id = useId().replace(/[^A-Za-z0-9_-]/g, "_");
   const displayed = useMemo(() => copyMermaidSvg(svg, `viewer-${id}`), [svg, id]);
@@ -72,25 +72,25 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose(): void }
         {(controls) => (
           <>
             <div {...stylex.props(styles.bar, typeStep.uiSm)}>
-              <Button onClick={() => void controls.fitToView({ maxScale: 1 })}>
+              <Button onClick={() => void controls.fitToView(selectionTransition.duration === 0 ? { maxScale: 1, animationTime: 0 } : { maxScale: 1 })}>
                 {t("message.mermaid.fit")}
               </Button>
               <Button
                 aria-label={`${scaleLabel}, ${centerLabel}`}
                 title={centerLabel}
-                onClick={() => void controls.centerView(1)}
+                onClick={() => void controls.centerView(1, selectionTransition.duration === 0 ? 0 : undefined)}
               >
                 {scaleLabel}
               </Button>
               <IconButton
                 icon={iconGlyph("zoom-out")}
                 aria-label={t("message.mermaid.zoomOut")}
-                onClick={() => void controls.zoomOut()}
+                onClick={() => void controls.zoomOut(undefined, selectionTransition.duration === 0 ? 0 : undefined)}
               />
               <IconButton
                 icon={iconGlyph("zoom-in")}
                 aria-label={t("message.mermaid.zoomIn")}
-                onClick={() => void controls.zoomIn()}
+                onClick={() => void controls.zoomIn(undefined, selectionTransition.duration === 0 ? 0 : undefined)}
               />
               <Button active={hand} aria-pressed={hand} onClick={() => setHand((value) => !value)}>
                 {t("message.mermaid.pan")}

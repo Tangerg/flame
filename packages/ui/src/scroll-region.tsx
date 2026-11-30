@@ -11,6 +11,7 @@ import {
   type Ref,
 } from "react";
 import { useContentVisible } from "./content-visibility";
+import { isImeKey } from "./keyboard";
 import { scrollReaderWithForeignSelection } from "./reader-selection";
 import { space } from "./tokens.stylex";
 
@@ -81,7 +82,7 @@ export function scrollWithHorizontalArrow(
     event.ctrlKey ||
     event.metaKey ||
     event.shiftKey ||
-    event.nativeEvent.isComposing ||
+    isImeKey(event.nativeEvent) ||
     (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
   )
     return;

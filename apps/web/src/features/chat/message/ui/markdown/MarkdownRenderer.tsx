@@ -1,10 +1,10 @@
-import { useEffect, useId, useMemo, useRef } from "react";
+import { memo, useId, useMemo } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import /* @flame-lazy:math-styles */ "katex/dist/katex.min.css";
 import { remarkSyntax } from "./remarkSyntax";
 import { MarkdownBlockSource, markdownComponents } from "./markdownComponents";
-import { handleMarkdownCopy } from "./markdownSelectionCopy";
+import { MARKDOWN_COPY_ROOT } from "./markdownSelectionCopy";
 import { rehypeFileRefs } from "./rehypeFileRefs";
 import { isInlineImage } from "@/foundation/imageExport";
 import { isMarkdownFragment, rehypeFootnoteLabels, remarkCallouts } from "@flame/ui";
@@ -25,9 +25,8 @@ const markdownUrlTransform: NonNullable<
     ? value
     : defaultUrlTransform(value);
 
-export function MarkdownRenderer({ text }: MarkdownMessageProps) {
+export const MarkdownRenderer = memo(function MarkdownRenderer({ text }: MarkdownMessageProps) {
   const t = useT();
-  const rootRef = useRef<HTMLDivElement>(null);
   const footnotePrefix = `user-content-${useId()}-`;
   useVisibleTextMaterial(true);
   const rehypePlugins = useMemo(() => {
@@ -35,17 +34,8 @@ export function MarkdownRenderer({ text }: MarkdownMessageProps) {
     return [labels, rehypeFileRefs, rehypeKatex];
   }, [footnotePrefix]);
 
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const ownerDocument = root.ownerDocument;
-    const onCopy = (event: ClipboardEvent) => handleMarkdownCopy(root, event);
-    ownerDocument.addEventListener("copy", onCopy, true);
-    return () => ownerDocument.removeEventListener("copy", onCopy, true);
-  }, []);
-
   return (
-    <div ref={rootRef} className="md" data-prose="" dir="auto">
+    <div {...MARKDOWN_COPY_ROOT} className="md" data-prose="" dir="auto">
       <MarkdownBlockSource value={text}>
         <ReactMarkdown
           remarkPlugins={remarkPlugins}
@@ -66,4 +56,4 @@ export function MarkdownRenderer({ text }: MarkdownMessageProps) {
       </MarkdownBlockSource>
     </div>
   );
-}
+});

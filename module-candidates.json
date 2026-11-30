@@ -49,6 +49,10 @@
     "v0.1.15-dev.20261129.tbadfbc80b207": {
       "tree": "badfbc80b20729db4618a97935eeecae51a29ab4",
       "time": "2026-11-29T15:50:55Z"
+    },
+    "v0.1.16-dev.20261130.ta0f7b3ac459f": {
+      "tree": "a0f7b3ac459f71c50be96842100b269ab199f64f",
+      "time": "2026-11-30T07:18:42Z"
     }
   },
   "github.com/Tangerg/flame/packages/go-sdk": {
@@ -1602,6 +1606,10 @@
     "v0.1.279-dev.20261130.t5a06e0e0cb43": {
       "tree": "5a06e0e0cb43ce1ef486c4af752b59a0a543febe",
       "time": "2026-11-30T03:17:32Z"
+    },
+    "v0.1.280-dev.20261130.tf6680fda1801": {
+      "tree": "f6680fda1801223fa665eb86c6e8c7b09ef94bf7",
+      "time": "2026-11-30T07:19:50Z"
     }
   },
   "github.com/Tangerg/flame/apps/cli": {

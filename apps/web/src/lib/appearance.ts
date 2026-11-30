@@ -86,3 +86,8 @@ export function useUiFontSize(): number {
   const appearance = useAppearanceProjection();
   return useSyncExternalStore(appearance.subscribe, () => appearance.read().uiFontSize);
 }
+
+export function useMotionScale(): number {
+  const appearance = useAppearanceProjection();
+  return useSyncExternalStore(appearance.subscribe, () => appearance.read().motionScale);
+}

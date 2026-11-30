@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import {
   Button,
+  isImeKey,
   Metadata,
   PanelSection,
   Segmented,
@@ -270,8 +271,7 @@ export function WorkbookStudio({
   const [sheetId, setSheetId] = useState<string>();
   const [anchor, setAnchor] = useState<Point>({ row: 1, column: 1 });
   const [focus, setFocus] = useState<Point>({ row: 1, column: 1 });
-  const entry = useRef(editing);
-  entry.current = editing;
+  const entry = useRef<Entry | undefined>(undefined);
   const editor = useRef<HTMLDivElement>(null);
   const sheet =
     layout?.sheets.find((entry) => entry.id === sheetId) ?? layout?.sheets[0];
@@ -311,18 +311,17 @@ export function WorkbookStudio({
     if (!extend) setAnchor(next);
     handoff.clear();
   };
+  const edit = (next: Entry | undefined) => {
+    entry.current = next;
+    setEditing(next);
+  };
   // Enter, Tab and blur can all end one entry; the first ends it.
   const commit = (next?: Point) => {
     const active = entry.current;
     if (!active) return;
-    entry.current = undefined;
-    setEditing(undefined);
+    edit(undefined);
     set([active.ref], parseEntry(active.text));
     if (next) select(next, false);
-  };
-  const edit = (next: Entry | undefined) => {
-    entry.current = next;
-    setEditing(next);
   };
   // A cell identity names its sheet before the last "!".
   const locate = (object: string) => {
@@ -426,6 +425,7 @@ export function WorkbookStudio({
             }
             onBlur={() => commit()}
             onKeyDown={(event) => {
+              if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
               if (event.key === "Enter") {
                 event.preventDefault();
                 commit();

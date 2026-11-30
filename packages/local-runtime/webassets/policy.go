@@ -12,7 +12,7 @@ import (
 
 const (
 	policyFile        = ".vite/flame-web-policy.json"
-	policyVersion     = 1
+	policyVersion     = 2
 	entryDocument     = "index.html"
 	documentExtension = ".html"
 )
@@ -71,11 +71,13 @@ func (a artifact) matches(data []byte) bool {
 }
 
 type policy struct {
-	Version          int                 `json:"version"`
-	NoncePlaceholder string              `json:"noncePlaceholder"`
-	DocumentPolicy   string              `json:"documentPolicy"`
-	EmbeddedPolicy   string              `json:"embeddedPolicy"`
-	Files            map[string]artifact `json:"files"`
+	Version           int                 `json:"version"`
+	NoncePlaceholder  string              `json:"noncePlaceholder"`
+	DocumentPolicy    string              `json:"documentPolicy"`
+	EmbeddedPolicy    string              `json:"embeddedPolicy"`
+	ReferrerPolicy    string              `json:"referrerPolicy"`
+	PermissionsPolicy string              `json:"permissionsPolicy"`
+	Files             map[string]artifact `json:"files"`
 }
 
 func parsePolicy(data []byte) (policy, error) {
@@ -96,6 +98,11 @@ func (p policy) validate() error {
 	for _, csp := range []string{p.DocumentPolicy, p.EmbeddedPolicy} {
 		if !strings.Contains(csp, "'nonce-"+p.NoncePlaceholder+"'") || strings.ContainsAny(csp, "\r\n") {
 			return errors.New("webassets: invalid document policy")
+		}
+	}
+	for _, value := range []string{p.ReferrerPolicy, p.PermissionsPolicy} {
+		if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n") {
+			return errors.New("webassets: invalid response header policy")
 		}
 	}
 	for name, file := range p.Files {

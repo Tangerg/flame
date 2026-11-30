@@ -32,8 +32,8 @@ function createMotion(appearance: AppearanceProjection) {
   const glyphSwapTransition: Transition = scaledSpring("slowMs");
 
   const enterUp = {
-    initial: { top: 6 },
-    animate: { top: 0 },
+    initial: { y: 6 },
+    animate: { y: 0 },
     transition: disclosureTransition,
   };
 

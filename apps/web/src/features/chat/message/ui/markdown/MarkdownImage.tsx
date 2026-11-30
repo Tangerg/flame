@@ -1,12 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { clsx } from "clsx";
 import { useT } from "@/lib/i18n/index";
 
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
 import { ImageNotice, ButtonPrimitive } from "@flame/ui";
 import { radius, space } from "@flame/ui/tokens.stylex";
-import { isInlineImage } from "@/foundation/imageExport";
+import { inlineImageSize, isInlineImage } from "@/foundation/imageExport";
 const mi = stylex.create({
   trigger: {
     marginBlock: space.s3,
@@ -23,6 +23,7 @@ const mi = stylex.create({
   measured: { maxWidth: "min(100%, 44rem)" },
   image: {
     display: "block",
+    height: "auto",
     maxHeight: "calc(var(--spacing) * 50)",
     maxWidth: "100%",
     borderRadius: radius.card,
@@ -46,6 +47,7 @@ export function MarkdownImage({
   linked = false,
 }: Props) {
   const t = useT();
+  const size = useMemo(() => inlineImageSize(src), [src]);
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const unavailable = !isInlineImage(src) || failedSource === src;
   const paragraphStyles = layout === "paragraph" && mi.paragraph;
@@ -67,6 +69,9 @@ export function MarkdownImage({
         src={src}
         alt={alt}
         title={title}
+        width={size?.width}
+        height={size?.height}
+        decoding="async"
         onError={() => setFailedSource(src)}
         className={clsx(
           "media-edge",
@@ -76,10 +81,10 @@ export function MarkdownImage({
     );
   }
 
-  const previewLabel = alt || t("message.image.preview");
+  const previewLabel = alt || title || t("message.image.preview");
   return (
     <ImagePreviewGallery
-      item={{ src, alt, title }}
+      item={{ src, alt, title, width: size?.width, height: size?.height }}
       trigger={(previewProps) => (
         <ButtonPrimitive
           type="button"
@@ -97,6 +102,9 @@ export function MarkdownImage({
             src={src}
             alt={alt}
             title={title}
+            width={size?.width}
+            height={size?.height}
+            decoding="async"
             onError={() => setFailedSource(src)}
             className={clsx("media-edge", stylex.props(mi.image).className)}
           />

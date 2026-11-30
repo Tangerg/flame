@@ -8,7 +8,7 @@ import {
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
-import { useUiFontSize } from "@/lib/appearance";
+import { useMotionScale, useUiFontSize } from "@/lib/appearance";
 import { queryClient } from "@/lib/queryClient";
 import { ApplicationCalloutLabels } from "./calloutLabels";
 
@@ -22,6 +22,7 @@ export function ApplicationSurface({
   onCopyReceipt?(receipt: CopyReceipt): void;
 }) {
   const fontSize = useUiFontSize();
+  const motionScale = useMotionScale();
   const content = onCopyReceipt ? (
     <ClipboardReceiptProvider onReceipt={onCopyReceipt}>{children}</ClipboardReceiptProvider>
   ) : (
@@ -29,7 +30,7 @@ export function ApplicationSurface({
   );
   return (
     <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion="user">
+      <MotionConfig reducedMotion={motionScale === 0 ? "always" : "user"}>
         <FontScaleProvider fontSize={fontSize}>
           <CodeHighlighting>
             <ApplicationCalloutLabels>

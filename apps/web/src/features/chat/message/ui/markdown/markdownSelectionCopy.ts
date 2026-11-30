@@ -1,5 +1,9 @@
 import { clipboardCodeElement } from "@/lib/clipboard";
 
+const ROOT_ATTR = "data-markdown-copy-root";
+export const MARKDOWN_COPY_ROOT = { [ROOT_ATTR]: "" } as const;
+const ROOT_SELECTOR = `[${ROOT_ATTR}]`;
+
 const COPY_ATTR = "data-markdown-copy";
 
 const COPY_TEXT_ATTR = "data-markdown-copy-text";
@@ -65,9 +69,8 @@ function sanitizeFragment(fragment: DocumentFragment): DocumentFragment {
 
 function markdownSelectionPayload(
   root: HTMLElement,
-  selection: Selection | null = root.ownerDocument.getSelection(),
+  selection: Selection,
 ): MarkdownClipboardPayload | null {
-  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
   const range = selection.getRangeAt(0);
   if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
 
@@ -91,12 +94,21 @@ function markdownSelectionPayload(
   return { plainText, htmlText: wrapper.innerHTML };
 }
 
-export function handleMarkdownCopy(root: HTMLElement, event: ClipboardEvent): boolean {
-  if (event.defaultPrevented || !event.clipboardData) return false;
-  const payload = markdownSelectionPayload(root);
-  if (!payload) return false;
-  event.clipboardData.setData("text/html", payload.htmlText);
-  event.clipboardData.setData("text/plain", payload.plainText);
-  event.preventDefault();
-  return true;
+export function installMarkdownCopy(document: Document): () => void {
+  const onCopy = (event: ClipboardEvent) => {
+    if (event.defaultPrevented || !event.clipboardData) return;
+    const selection = document.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+    const start = selection.getRangeAt(0).startContainer;
+    const element = start instanceof Element ? start : start.parentElement;
+    const root = element?.closest<HTMLElement>(ROOT_SELECTOR);
+    if (!root) return;
+    const payload = markdownSelectionPayload(root, selection);
+    if (!payload) return;
+    event.clipboardData.setData("text/html", payload.htmlText);
+    event.clipboardData.setData("text/plain", payload.plainText);
+    event.preventDefault();
+  };
+  document.addEventListener("copy", onCopy, true);
+  return () => document.removeEventListener("copy", onCopy, true);
 }

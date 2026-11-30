@@ -1,9 +1,20 @@
-export function bindClientPageLifecycle(view: Window, retire: () => void): () => void {
+export function bindClientPageLifecycle(
+  view: Window,
+  retire: () => void,
+  resume?: () => void,
+): () => void {
   const pagehide = (event: PageTransitionEvent) => {
     if (!event.persisted) retire();
   };
+  const pageshow = (event: PageTransitionEvent) => {
+    if (event.persisted) resume?.();
+  };
   view.addEventListener("pagehide", pagehide);
-  return () => view.removeEventListener("pagehide", pagehide);
+  view.addEventListener("pageshow", pageshow);
+  return () => {
+    view.removeEventListener("pagehide", pagehide);
+    view.removeEventListener("pageshow", pageshow);
+  };
 }
 
 export function bindDraftExitWarning(

@@ -1,5 +1,6 @@
 import * as token from "@flame/ui/tokens.stylex";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { isImeKey } from "@flame/ui";
 import { type Translate } from "@flame/component-sdk";
 import { type Frame } from "../contracts/content";
 import {
@@ -10,6 +11,30 @@ import {
 import { EMU_PER_INCH, label } from "./slides-presentation";
 
 const NUDGE = EMU_PER_INCH / 10;
+
+interface Gesture {
+  id: string;
+  mode: "move" | "resize";
+  pointer: number;
+  x: number;
+  y: number;
+  scale: number;
+  start: Frame;
+  frame: Frame;
+}
+
+function frameAt(gesture: Gesture, event: PointerEvent<HTMLElement>): Frame {
+  const dx = Math.round((event.clientX - gesture.x) * gesture.scale);
+  const dy = Math.round((event.clientY - gesture.y) * gesture.scale);
+  const { start } = gesture;
+  return gesture.mode === "move"
+    ? { ...start, x: start.x + dx, y: start.y + dy }
+    : {
+        ...start,
+        width: Math.max(0, start.width + dx),
+        height: Math.max(0, start.height + dy),
+      };
+}
 
 // Data-bearing and picture elements are tinted so their frames read apart from text.
 const ELEMENT_FILL: Partial<Record<ElementView["kind"], string>> = {
@@ -50,15 +75,7 @@ export function Canvas({
   t: Translate;
 }) {
   const surface = useRef<HTMLDivElement>(null);
-  const [gesture, setGesture] = useState<{
-    id: string;
-    mode: "move" | "resize";
-    pointer: number;
-    x: number;
-    y: number;
-    start: Frame;
-    frame: Frame;
-  }>();
+  const [gesture, setGesture] = useState<Gesture>();
   const begin = (
     event: PointerEvent<HTMLElement>,
     element: ElementView,
@@ -66,7 +83,9 @@ export function Canvas({
   ) => {
     event.stopPropagation();
     onSelect(element.id);
-    if (!editable || !element.frame || event.button !== 0) return;
+    if (!editable || !element.frame || event.button !== 0 || gesture) return;
+    const width = surface.current?.getBoundingClientRect().width;
+    if (!width) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setGesture({
       id: element.id,
@@ -74,41 +93,32 @@ export function Canvas({
       pointer: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      scale: layout.width / width,
       start: element.frame,
       frame: element.frame,
     });
   };
   const move = (event: PointerEvent<HTMLElement>) => {
-    if (!gesture || event.pointerId !== gesture.pointer || !surface.current)
-      return;
-    const scale = layout.width / surface.current.getBoundingClientRect().width;
-    const dx = Math.round((event.clientX - gesture.x) * scale);
-    const dy = Math.round((event.clientY - gesture.y) * scale);
-    const { start } = gesture;
-    setGesture({
-      ...gesture,
-      frame:
-        gesture.mode === "move"
-          ? { ...start, x: start.x + dx, y: start.y + dy }
-          : {
-              ...start,
-              width: Math.max(0, start.width + dx),
-              height: Math.max(0, start.height + dy),
-            },
-    });
+    if (!gesture || event.pointerId !== gesture.pointer) return;
+    setGesture({ ...gesture, frame: frameAt(gesture, event) });
   };
   const end = (event: PointerEvent<HTMLElement>, element: ElementView) => {
     if (!gesture || event.pointerId !== gesture.pointer) return;
+    const frame = frameAt(gesture, event);
     setGesture(undefined);
     if (
-      gesture.frame.x !== gesture.start.x ||
-      gesture.frame.y !== gesture.start.y ||
-      gesture.frame.width !== gesture.start.width ||
-      gesture.frame.height !== gesture.start.height
+      frame.x !== gesture.start.x ||
+      frame.y !== gesture.start.y ||
+      frame.width !== gesture.start.width ||
+      frame.height !== gesture.start.height
     )
-      onFrame(element, gesture.frame);
+      onFrame(element, frame);
+  };
+  const cancel = (event: PointerEvent<HTMLElement>) => {
+    if (gesture?.pointer === event.pointerId) setGesture(undefined);
   };
   const keys = (event: KeyboardEvent<HTMLElement>, element: ElementView) => {
+    if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
     if (event.key === "Escape") {
       onSelect(undefined);
       return;
@@ -150,7 +160,6 @@ export function Canvas({
         background: token.surface.surface,
         border: `1px solid ${token.surface.field}`,
         borderRadius: token.radius.sm,
-        touchAction: "none",
       }}
     >
       {slide.elements.map((element) => {
@@ -167,7 +176,8 @@ export function Canvas({
             onPointerDown={(event) => begin(event, element, "move")}
             onPointerMove={move}
             onPointerUp={(event) => end(event, element)}
-            onPointerCancel={() => setGesture(undefined)}
+            onPointerCancel={cancel}
+            onLostPointerCapture={cancel}
             onKeyDown={(event) => keys(event, element)}
             onFocus={() => onSelect(element.id)}
             style={{
@@ -190,6 +200,7 @@ export function Canvas({
               lineHeight: 1.25,
               color: token.color.fgSoft,
               cursor: editable && element.frame ? "move" : "pointer",
+              touchAction: editable ? "none" : undefined,
               background: ELEMENT_FILL[element.kind] ?? token.surface.surface2,
               ...selectionChrome(active),
             }}

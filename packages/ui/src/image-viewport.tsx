@@ -10,6 +10,7 @@ import {
 import { ZoomIn, ZoomOut, Maximize } from "@flame/icons/react";
 import { IconButton } from "./icon-button";
 import { Button } from "./button";
+import { selectionTransition } from "./selection-motion";
 import {
   color,
   radius,
@@ -77,22 +78,22 @@ function Controls({ labels }: { labels: ImageViewportLabels }) {
       <IconButton
         icon={ZoomOut}
         aria-label={labels.zoomOut}
-        onClick={() => void controls.zoomOut()}
+        onClick={() => void controls.zoomOut(undefined, selectionTransition.duration === 0 ? 0 : undefined)}
         variant="mediaTray"
         size="xl"
       />
-      <Button onClick={() => void controls.centerView(1)}>{percentage}%</Button>
+      <Button onClick={() => void controls.centerView(1, selectionTransition.duration === 0 ? 0 : undefined)}>{percentage}%</Button>
       <IconButton
         icon={ZoomIn}
         aria-label={labels.zoomIn}
-        onClick={() => void controls.zoomIn()}
+        onClick={() => void controls.zoomIn(undefined, selectionTransition.duration === 0 ? 0 : undefined)}
         variant="mediaTray"
         size="xl"
       />
       <IconButton
         icon={Maximize}
         aria-label={labels.fit}
-        onClick={() => void controls.fitToView({ maxScale: 1 })}
+        onClick={() => void controls.fitToView(selectionTransition.duration === 0 ? { maxScale: 1, animationTime: 0 } : { maxScale: 1 })}
         variant="mediaTray"
         size="xl"
       />

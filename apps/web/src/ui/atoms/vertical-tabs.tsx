@@ -165,6 +165,7 @@ export function VerticalTabs({
     : groups;
   const frameRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const reveal = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const list = listRef.current;
@@ -174,7 +175,8 @@ export function VerticalTabs({
     const revealSelected = () => {
       if (!liveState.value || !list.isConnected) return;
       // The stacked cap must fit the actual header and one complete category.
-      const headerHeight = `${list.getBoundingClientRect().top - rail.getBoundingClientRect().top}px`;
+      const listBox = list.getBoundingClientRect();
+      const headerHeight = `${listBox.top - rail.getBoundingClientRect().top}px`;
       if (frame.style.getPropertyValue("--vertical-tabs-header-height") !== headerHeight)
         frame.style.setProperty("--vertical-tabs-header-height", headerHeight);
       if (list.clientHeight === 0) return;
@@ -182,7 +184,7 @@ export function VerticalTabs({
       if (!tab?.isConnected) return;
       const target = tab.getBoundingClientRect();
       if (target.height === 0) return;
-      const top = list.getBoundingClientRect().top + list.clientTop;
+      const top = listBox.top + list.clientTop;
       const bottom = top + list.clientHeight;
       if (target.top < top) {
         list.scrollTop -= top - target.top;
@@ -190,19 +192,37 @@ export function VerticalTabs({
         list.scrollTop += Math.min(target.bottom - bottom, target.top - top);
       }
     };
-    revealSelected();
+    reveal.current = revealSelected;
     const observer = new ResizeObserver(revealSelected);
     observer.observe(list);
     observer.observe(rail);
     // Groups sit inside HoverTrack's boxless wrapper, so find them through their tabs.
-    for (const tab of list.querySelectorAll('[role="tab"]')) {
-      if (tab.parentElement) observer.observe(tab.parentElement);
-    }
+    let observedGroups = new Set<Element>();
+    const observeGroups = () => {
+      const next = new Set<Element>();
+      for (const tab of list.querySelectorAll('[role="tab"]')) {
+        if (tab.parentElement) next.add(tab.parentElement);
+      }
+      for (const group of observedGroups) {
+        if (!next.has(group)) observer.unobserve(group);
+      }
+      for (const group of next) {
+        if (!observedGroups.has(group)) observer.observe(group);
+      }
+      observedGroups = next;
+      revealSelected();
+    };
+    observeGroups();
+    const children = new MutationObserver(observeGroups);
+    children.observe(list, { childList: true, subtree: true });
     return () => {
       liveState.value = false;
+      reveal.current = null;
+      children.disconnect();
       observer.disconnect();
     };
-  }, [value, railGroups]);
+  }, []);
+  useLayoutEffect(() => { reveal.current?.(); }, [value]);
   const rail = stylex.props(styles.rail);
   return (
     <div {...stylex.props(styles.container)}>

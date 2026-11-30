@@ -51,10 +51,13 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 		identities[name] = identity
 	}
 	policy, err := json.Marshal(map[string]any{
-		"version": 1, "noncePlaceholder": "TEST_NONCE",
-		"documentPolicy": "script-src 'nonce-TEST_NONCE' 'strict-dynamic'; frame-ancestors 'none'",
-		"embeddedPolicy": "script-src 'nonce-TEST_NONCE' 'strict-dynamic'; frame-ancestors 'self'",
-		"files":          identities,
+		"version":           2,
+		"noncePlaceholder":  "TEST_NONCE",
+		"documentPolicy":    "script-src 'nonce-TEST_NONCE' 'strict-dynamic'; frame-ancestors 'none'",
+		"embeddedPolicy":    "script-src 'nonce-TEST_NONCE' 'strict-dynamic'; frame-ancestors 'self'",
+		"referrerPolicy":    "strict-origin-when-cross-origin",
+		"permissionsPolicy": "camera=(), microphone=()",
+		"files":             identities,
 	})
 	if err != nil {
 		t.Fatal(err)

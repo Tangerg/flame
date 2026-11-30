@@ -1,6 +1,7 @@
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { WindowNotifications } from "@/features/notifications/toaster/window";
 import { bindClientPageLifecycle } from "@/app/pageLifecycle";
+import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { createVisualClient } from "./client";
 import { disposeOnHmr } from "@/lib/hmr";
 import { createFlameClient, type FlameClient } from "@flame/runtime-client";
@@ -569,8 +570,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
 }
 
 root.render(<WindowNotifications start={startFixture} />);
-const unbindPage = bindClientPageLifecycle(window, () => root.unmount());
+const disposeMarkdownCopy = installMarkdownCopy(document);
+const unmount = () => {
+  disposeMarkdownCopy();
+  root.unmount();
+};
+const unbindPage = bindClientPageLifecycle(window, unmount);
 disposeOnHmr(() => {
   unbindPage();
-  root.unmount();
+  unmount();
 });

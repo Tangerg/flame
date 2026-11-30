@@ -22,7 +22,7 @@ import { clsx } from "clsx";
 import { motion, radius, space, surface } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { MermaidViewer } from "@/features/chat/message/ui/markdown/MermaidViewer";
-import { renderMermaid } from "@/features/chat/message/ui/markdown/mermaid";
+import { renderMermaid, type RenderedMermaidSvg } from "@/features/chat/message/ui/markdown/mermaid";
 const mb = stylex.create({
   frame: {
     position: "relative",
@@ -73,7 +73,7 @@ interface Props {
   code: string;
 }
 
-type MermaidRenderResult = { status: "error" } | { status: "rendered"; svg: string };
+type MermaidRenderResult = { status: "error" } | { status: "rendered"; svg: RenderedMermaidSvg };
 
 // Diagram text is SVG, positioned by coordinates rather than text flow.
 export function isMermaidDiagramText(element: Element): element is SVGTextElement {

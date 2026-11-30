@@ -1,3 +1,8 @@
+import DOMPurify from "dompurify";
+
+declare const renderedMermaid: unique symbol;
+export type RenderedMermaidSvg = string & { readonly [renderedMermaid]: true };
+
 const THEME = new Map([
   ["--pele-bg", "--color-surface-2"],
   ["--pele-fg", "--color-text"],
@@ -17,7 +22,7 @@ function svgRoot(svg: string): Element {
   return root;
 }
 
-export async function renderMermaid(code: string, idPrefix: string): Promise<string> {
+export async function renderMermaid(code: string, idPrefix: string): Promise<RenderedMermaidSvg> {
   const { renderAsync } = await import(/* @flame-lazy:diagram-rendering */ "pele/lazy");
   const { svg } = await renderAsync(code, {
     idPrefix,
@@ -26,14 +31,20 @@ export async function renderMermaid(code: string, idPrefix: string): Promise<str
     links: false,
     images: false,
   });
-  const root = svgRoot(svg);
+  // Pele disables authored links/images and filters diagram styles. The DOM
+  // boundary also strips executable markup before the SVG enters the live DOM.
+  const root = svgRoot(DOMPurify.sanitize(svg, {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: ["a", "image", "feImage", "foreignObject", "script"],
+    ALLOWED_URI_REGEXP: /^#[A-Za-z0-9_.:-]+$/u,
+  }));
   const theme = Array.from(THEME, ([name, value]) => `${name}:var(${value})`).join(";");
   root.setAttribute("style", `${root.getAttribute("style") ?? ""};${theme};background:transparent`);
-  return new XMLSerializer().serializeToString(root);
+  return new XMLSerializer().serializeToString(root) as RenderedMermaidSvg;
 }
 
 // The lightbox and transcript coexist, so each copy needs its own SVG fragment IDs.
-export function copyMermaidSvg(svg: string, prefix: string): string {
+export function copyMermaidSvg(svg: RenderedMermaidSvg, prefix: string): RenderedMermaidSvg {
   const root = svgRoot(svg);
   const ids = new Map<string, string>();
   for (const node of [root, ...root.querySelectorAll("[id]")]) {
@@ -59,5 +70,5 @@ export function copyMermaidSvg(svg: string, prefix: string): string {
       }
     }
   }
-  return new XMLSerializer().serializeToString(root);
+  return new XMLSerializer().serializeToString(root) as RenderedMermaidSvg;
 }

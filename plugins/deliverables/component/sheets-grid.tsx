@@ -1,12 +1,14 @@
 import {
+  useCallback,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
-  type UIEvent,
 } from "react";
 import type { Translate } from "@flame/component-sdk";
+import { isImeKey } from "@flame/ui";
 import { type CellValue } from "../contracts/content";
 import {
   type SheetCellView,
@@ -17,7 +19,43 @@ import { entryText } from "./sheets-draft";
 
 const ROW_HEIGHT = 28;
 const VIEW_ROWS = 18;
+const ROW_HEADER_WIDTH = 80;
+const COLUMN_WIDTH = 144;
 const OVERSCAN = 8;
+const MAX_ROWS = 1_048_576;
+const MAX_COLUMNS = 16_384;
+
+type WindowSlot =
+  | { kind: "item"; index: number }
+  | { kind: "gap"; index: number; count: number };
+
+// The active cell must remain mounted even when the reader scrolls away from it.
+function windowSlots(
+  total: number,
+  visibleStart: number,
+  visibleCount: number,
+  active: number,
+): WindowSlot[] {
+  const first = Math.max(1, visibleStart - OVERSCAN);
+  const last = Math.min(total, visibleStart + visibleCount + OVERSCAN);
+  const indices = Array.from(
+    { length: Math.max(0, last - first + 1) },
+    (_, offset) => first + offset,
+  );
+  if (active < first || active > last) indices.push(active);
+  indices.sort((a, b) => a - b);
+  const slots: WindowSlot[] = [];
+  let next = 1;
+  for (const index of indices) {
+    if (index > next)
+      slots.push({ kind: "gap", index: next, count: index - next });
+    slots.push({ kind: "item", index });
+    next = index + 1;
+  }
+  if (next <= total)
+    slots.push({ kind: "gap", index: next, count: total - next + 1 });
+  return slots;
+}
 
 export interface Point {
   row: number;
@@ -132,19 +170,12 @@ type GridIntent =
   | { type: "clear" }
   | { type: "undo" };
 
-// Arrows move (Shift extends), Tab moves across, Enter or F2 edits the cell
-// and a printable key replaces it.
+// Arrows move (Shift extends); Tab leaves the grid unless a cell is being edited.
+// Enter or F2 edits the cell and a printable key replaces it.
 function gridIntent(event: KeyboardEvent<HTMLElement>): GridIntent | undefined {
   const command = event.metaKey || event.ctrlKey;
   if (command && event.key.toLowerCase() === "z") return { type: "undo" };
   if (command || event.altKey) return undefined;
-  if (event.key === "Tab")
-    return {
-      type: "move",
-      row: 0,
-      column: event.shiftKey ? -1 : 1,
-      extend: false,
-    };
   const step = STEPS[event.key];
   if (step)
     return {
@@ -187,20 +218,58 @@ export function Grid({
   onUndo(): void;
   t: Translate;
 }) {
-  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportWindow, setViewportWindow] = useState({
+    row: 1,
+    column: 1,
+    columns: 1,
+  });
   const saved = useMemo(
     () => new Map(sheet.cells.map((cell) => [cell.ref, cell])),
     [sheet.cells],
   );
-  const rows = Math.max(sheet.rows + 20, 40, focus.row + 1);
-  const columns = Math.max(sheet.columns + 3, 8, focus.column + 1);
-  const first = Math.max(1, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const last = Math.min(rows, first + VIEW_ROWS + OVERSCAN * 2);
+  const rows = Math.min(MAX_ROWS, Math.max(sheet.rows + 20, 40, focus.row + 1));
+  const columns = Math.min(
+    MAX_COLUMNS,
+    Math.max(sheet.columns + 3, 8, focus.column + 1),
+  );
   const range = bounds(anchor, focus);
-  const columnList = Array.from({ length: columns }, (_, index) => index + 1);
+  const rowSlots = windowSlots(rows, viewportWindow.row, VIEW_ROWS, focus.row);
+  const columnSlots = windowSlots(
+    columns,
+    viewportWindow.column,
+    viewportWindow.columns,
+    focus.column,
+  );
   const grid = useRef<HTMLDivElement>(null);
-  // Rows are windowed, so the focused row may not be rendered yet; its
-  // position is computed, and its column is measured from the header row.
+  const gridId = useId();
+  const cellId = (point: Point) => `${gridId}-${refOf(point)}`;
+  const readWindow = useCallback(() => {
+    const viewport = grid.current;
+    if (!viewport) return;
+    const next = {
+      row: Math.max(1, Math.floor(viewport.scrollTop / ROW_HEIGHT) + 1),
+      column: Math.max(1, Math.floor(viewport.scrollLeft / COLUMN_WIDTH) + 1),
+      columns: Math.max(
+        1,
+        Math.ceil((viewport.clientWidth - ROW_HEADER_WIDTH) / COLUMN_WIDTH) + 1,
+      ),
+    };
+    setViewportWindow((current) =>
+      current.row === next.row &&
+      current.column === next.column &&
+      current.columns === next.columns
+        ? current
+        : next,
+    );
+  }, []);
+  useLayoutEffect(() => {
+    const viewport = grid.current;
+    if (!viewport) return;
+    readWindow();
+    const observer = new ResizeObserver(readWindow);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [readWindow]);
   useLayoutEffect(() => {
     const viewport = grid.current;
     if (!viewport) return;
@@ -208,35 +277,29 @@ export function Grid({
     if (top < viewport.scrollTop) viewport.scrollTop = top;
     else if (top + ROW_HEIGHT * 2 > viewport.scrollTop + viewport.clientHeight)
       viewport.scrollTop = top + ROW_HEIGHT * 2 - viewport.clientHeight;
-    const headers = viewport.querySelectorAll<HTMLElement>("thead th");
-    const corner = headers[0]?.offsetWidth ?? 0;
-    const column = headers[focus.column];
-    if (!column) return;
-    if (column.offsetLeft - corner < viewport.scrollLeft)
-      viewport.scrollLeft = column.offsetLeft - corner;
+    const left = (focus.column - 1) * COLUMN_WIDTH;
+    if (left < viewport.scrollLeft) viewport.scrollLeft = left;
     else if (
-      column.offsetLeft + column.offsetWidth >
+      left + COLUMN_WIDTH + ROW_HEADER_WIDTH >
       viewport.scrollLeft + viewport.clientWidth
     )
       viewport.scrollLeft =
-        column.offsetLeft + column.offsetWidth - viewport.clientWidth;
-  }, [focus.row, focus.column, sheet.id]);
+        left + COLUMN_WIDTH + ROW_HEADER_WIDTH - viewport.clientWidth;
+    readWindow();
+  }, [focus.row, focus.column, sheet.id, readWindow]);
   const writable = (point: Point) => editable && !lockOf(sheet, point);
 
-  const move = (point: Point, extend = false) =>
-    onSelect(
-      {
-        row: Math.min(Math.max(point.row, 1), 1048576),
-        column: Math.min(Math.max(point.column, 1), 16384),
-      },
-      extend,
-    );
+  const boundedPoint = (point: Point): Point => ({
+    row: Math.min(Math.max(point.row, 1), MAX_ROWS),
+    column: Math.min(Math.max(point.column, 1), MAX_COLUMNS),
+  });
+  const move = (point: Point, extend = false) => onSelect(boundedPoint(point), extend);
   const begin = (text: string) => {
     if (!writable(focus)) return;
     onEdit({ ref: refOf(focus), text, source: "cell" });
   };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (editing) return;
+    if (editing || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
     const intent = gridIntent(event);
     if (!intent) return;
     event.preventDefault();
@@ -260,7 +323,7 @@ export function Grid({
     }
   };
   const editorKeys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!editing) return;
+    if (!editing || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       onEdit(undefined);
@@ -274,7 +337,7 @@ export function Grid({
               row: focus.row,
               column: focus.column + (event.shiftKey ? -1 : 1),
             };
-      onCommit(next);
+      onCommit(boundedPoint(next));
       grid.current?.focus({ preventScroll: true });
     }
   };
@@ -287,8 +350,9 @@ export function Grid({
     whiteSpace: "nowrap" as const,
     overflow: "hidden",
     textOverflow: "ellipsis",
-    maxWidth: "16rem",
-    minWidth: "5.5rem",
+    width: COLUMN_WIDTH,
+    minWidth: COLUMN_WIDTH,
+    maxWidth: COLUMN_WIDTH,
   };
   const headerStyle = {
     ...cellStyle,
@@ -297,20 +361,31 @@ export function Grid({
     color: "var(--color-text-soft)",
     fontWeight: 500,
     textAlign: "center" as const,
-    minWidth: "2.75rem",
   };
+  const rowHeaderStyle = {
+    ...headerStyle,
+    width: ROW_HEADER_WIDTH,
+    minWidth: ROW_HEADER_WIDTH,
+    maxWidth: ROW_HEADER_WIDTH,
+  };
+  const gapStyle = (count: number) => ({
+    width: count * COLUMN_WIDTH,
+    padding: 0,
+    border: 0,
+  });
   return (
     <div
       ref={grid}
       role="grid"
       aria-label={t("sheets.grid", { name: sheet.name })}
-      aria-rowcount={rows}
-      aria-colcount={columns}
+      aria-rowcount={rows + 1}
+      aria-colcount={columns + 1}
+      aria-activedescendant={cellId(focus)}
+      aria-multiselectable="true"
       tabIndex={0}
+      dir="ltr"
       onKeyDown={keys}
-      onScroll={(event: UIEvent<HTMLDivElement>) =>
-        setScrollTop(event.currentTarget.scrollTop)
-      }
+      onScroll={readWindow}
       style={{
         // Makes the grid the offset parent of its sticky headers, so their
         // offsets are positions in its scrolled content.
@@ -325,134 +400,161 @@ export function Grid({
       }}
     >
       <table
+        role="presentation"
         style={{
           borderCollapse: "separate",
           borderSpacing: 0,
-          tableLayout: "auto",
+          tableLayout: "fixed",
+          width: ROW_HEADER_WIDTH + columns * COLUMN_WIDTH,
         }}
       >
         <thead>
-          <tr role="row">
+          <tr role="row" aria-rowindex={1}>
             <th
-              style={{ ...headerStyle, top: 0, left: 0, zIndex: 3 }}
+              style={{ ...rowHeaderStyle, top: 0, left: 0, zIndex: 3 }}
               aria-hidden
             />
-            {columnList.map((column) => (
-              <th
-                key={column}
-                role="columnheader"
-                style={{ ...headerStyle, top: 0, zIndex: 2 }}
-              >
-                {columnName(column)}
-              </th>
-            ))}
+            {columnSlots.map((slot) =>
+              slot.kind === "gap" ? (
+                <th key={slot.index} aria-hidden style={gapStyle(slot.count)} />
+              ) : (
+                <th
+                  key={slot.index}
+                  role="columnheader"
+                  aria-colindex={slot.index + 1}
+                  style={{ ...headerStyle, top: 0, zIndex: 2 }}
+                >
+                  {columnName(slot.index)}
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>
-          {first > 1 && (
-            <tr aria-hidden style={{ height: (first - 1) * ROW_HEIGHT }} />
-          )}
-          {Array.from(
-            { length: last - first + 1 },
-            (_, index) => first + index,
-          ).map((row) => (
-            <tr key={row} role="row" aria-rowindex={row + 1}>
-              <th
-                role="rowheader"
-                style={{ ...headerStyle, left: 0, zIndex: 1 }}
-              >
-                {row}
-              </th>
-              {columnList.map((column) => {
-                const point = { row, column };
-                const ref = refOf(point);
-                const edited = edits.get(ref);
-                const shown = display(saved.get(ref), edited);
-                const lock = lockOf(sheet, point);
-                const focused = row === focus.row && column === focus.column;
-                const selected = within(range, point);
-                return (
+          {rowSlots.map((rowSlot) => {
+            if (rowSlot.kind === "gap")
+              return (
+                <tr key={rowSlot.index} aria-hidden>
                   <td
-                    key={column}
-                    role="gridcell"
-                    aria-selected={selected}
-                    aria-readonly={lock ? true : undefined}
-                    title={lock ? t(`sheets.locked.${lock}`) : undefined}
-                    onPointerDown={(event) => {
-                      if (editing?.ref === ref && editing.source === "cell")
-                        return;
-                      move(point, event.shiftKey);
-                    }}
-                    onDoubleClick={() => {
-                      if (writable(point))
-                        onEdit({
-                          ref,
-                          text: entryText(edited ?? saved.get(ref)?.input),
-                          source: "cell",
-                        });
-                    }}
+                    colSpan={columnSlots.length + 1}
                     style={{
-                      ...cellStyle,
-                      textAlign: shown.numeric ? "end" : "start",
-                      color: shown.pending
-                        ? "var(--color-text-soft)"
-                        : undefined,
-                      background: edited
-                        ? "var(--color-info-wash)"
-                        : lock
-                          ? "var(--color-sunken)"
-                          : selected && !focused
-                            ? "var(--color-surface-2)"
-                            : undefined,
-                      outline: focused
-                        ? "2px solid var(--color-accent)"
-                        : undefined,
-                      outlineOffset: -2,
+                      height: rowSlot.count * ROW_HEIGHT,
+                      padding: 0,
+                      border: 0,
                     }}
-                  >
-                    {editing?.ref === ref && editing.source === "cell" ? (
-                      <input
-                        autoFocus
-                        aria-label={t("sheets.formula", { ref })}
-                        value={editing.text}
-                        onFocus={(event) =>
-                          event.currentTarget.setSelectionRange(
-                            editing.text.length,
-                            editing.text.length,
-                          )
-                        }
-                        onChange={(event) =>
+                  />
+                </tr>
+              );
+            const row = rowSlot.index;
+            return (
+              <tr key={row} role="row" aria-rowindex={row + 1}>
+                <th
+                  role="rowheader"
+                  aria-colindex={1}
+                  style={{ ...rowHeaderStyle, left: 0, zIndex: 1 }}
+                >
+                  {row}
+                </th>
+                {columnSlots.map((columnSlot) => {
+                  if (columnSlot.kind === "gap")
+                    return (
+                      <td
+                        key={columnSlot.index}
+                        aria-hidden
+                        style={gapStyle(columnSlot.count)}
+                      />
+                    );
+                  const column = columnSlot.index;
+                  const point = { row, column };
+                  const ref = refOf(point);
+                  const edited = edits.get(ref);
+                  const shown = display(saved.get(ref), edited);
+                  const lock = lockOf(sheet, point);
+                  const focused = row === focus.row && column === focus.column;
+                  const selected = within(range, point);
+                  return (
+                    <td
+                      key={column}
+                      id={cellId(point)}
+                      role="gridcell"
+                      aria-colindex={column + 1}
+                      aria-selected={selected}
+                      aria-readonly={!editable || !!lock}
+                      title={lock ? t(`sheets.locked.${lock}`) : undefined}
+                      onPointerDown={(event) => {
+                        if (editing?.ref === ref && editing.source === "cell")
+                          return;
+                        grid.current?.focus({ preventScroll: true });
+                        move(point, event.shiftKey);
+                      }}
+                      onDoubleClick={() => {
+                        if (writable(point))
                           onEdit({
                             ref,
-                            text: event.target.value,
+                            text: entryText(edited ?? saved.get(ref)?.input),
                             source: "cell",
-                          })
-                        }
-                        onKeyDown={editorKeys}
-                        onBlur={() => onCommit()}
-                        style={{
-                          width: "100%",
-                          border: 0,
-                          outline: "none",
-                          background: "transparent",
-                          font: "inherit",
-                          color: "inherit",
-                          padding: 0,
-                        }}
-                      />
-                    ) : editing?.ref === ref ? (
-                      editing.text
-                    ) : (
-                      shown.text
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-          {last < rows && (
-            <tr aria-hidden style={{ height: (rows - last) * ROW_HEIGHT }} />
-          )}
+                          });
+                      }}
+                      style={{
+                        ...cellStyle,
+                        textAlign: shown.numeric ? "end" : "start",
+                        color: shown.pending
+                          ? "var(--color-text-soft)"
+                          : undefined,
+                        background: edited
+                          ? "var(--color-info-wash)"
+                          : lock
+                            ? "var(--color-sunken)"
+                            : selected && !focused
+                              ? "var(--color-surface-2)"
+                              : undefined,
+                        outline: focused
+                          ? "2px solid var(--color-accent)"
+                          : undefined,
+                        outlineOffset: -2,
+                      }}
+                    >
+                      {editing?.ref === ref && editing.source === "cell" ? (
+                        <input
+                          autoFocus
+                          aria-label={t("sheets.formula", { ref })}
+                          value={editing.text}
+                          onFocus={(event) =>
+                            event.currentTarget.setSelectionRange(
+                              editing.text.length,
+                              editing.text.length,
+                            )
+                          }
+                          onChange={(event) =>
+                            onEdit({
+                              ref,
+                              text: event.target.value,
+                              source: "cell",
+                            })
+                          }
+                          onKeyDown={editorKeys}
+                          onBlur={() => onCommit()}
+                          style={{
+                            width: "100%",
+                            border: 0,
+                            outline: "none",
+                            background: "transparent",
+                            font: "inherit",
+                            color: "inherit",
+                            padding: 0,
+                          }}
+                        />
+                      ) : editing?.ref === ref ? (
+                        editing.text
+                      ) : (
+                        shown.text
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

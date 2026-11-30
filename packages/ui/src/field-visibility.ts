@@ -64,10 +64,18 @@ export function useFieldVisibility(viewportRef: RefObject<HTMLElement | null>) {
       if (delta) viewport.scrollBy({ top: delta, behavior: "instant" });
     };
     const observer = new ResizeObserver(reveal);
+    observer.observe(viewport);
+    let observed = new Set<Element>();
     const observe = () => {
-      observer.disconnect();
-      observer.observe(viewport);
-      for (const child of viewport.children) observer.observe(child);
+      const next = new Set(viewport.children);
+      for (const child of observed) {
+        if (!next.has(child)) observer.unobserve(child);
+      }
+      for (const child of next) {
+        if (!observed.has(child)) observer.observe(child);
+      }
+      observed = next;
+      reveal();
     };
     observe();
     const children = new MutationObserver(observe);

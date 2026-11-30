@@ -110,7 +110,7 @@ export function renderBlock(
       );
 
     case "image":
-      return <ImageBlock key={key} mime={block.mime} data={block.data} />;
+      return <ImageBlock key={key} mime={block.mime} data={block.data} blockNumber={key + 1} />;
 
     case "reference":
       return <ReferenceBlock key={key} label={block.label} text={block.text} />;

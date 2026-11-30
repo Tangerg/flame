@@ -751,10 +751,9 @@ CTA colors in that state. Settings category changes retain the unfinished previe
 while closing Settings or choosing another theme ends it. Applying, discarding and
 restoring retain the active action's focus. Other appearance preferences and
 persisted color formats retain their existing owners.
-Shared color entries use the existing button keyboard contract and describe their
-selected hexadecimal value. Activation opens the actual browser-native color
-picker through `showPicker()` within that user gesture. The native carrier is not
-a second keyboard or accessibility target; the visible swatch or row owns the
+Shared color entries use a native, focusable color input over the swatch or row.
+The control describes its selected hexadecimal value and owns pointer and keyboard
+activation without an intermediary button. The swatch or row owns the visible
 focus perimeter. Both custom theme colors and custom accent use this boundary.
 Accent presets match the current hexadecimal value regardless of letter case,
 while the accepted, stored and contributed color text stays exactly as written.

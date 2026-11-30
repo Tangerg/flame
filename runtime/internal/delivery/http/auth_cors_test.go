@@ -141,6 +141,33 @@ func TestCORSDisallowedOrigin(t *testing.T) {
 	}
 }
 
+func TestWildcardCORSDoesNotAuthorizeAmbientCredentials(t *testing.T) {
+	ts := newGatedServerWithOrigins(t, []string{"*"})
+	defer ts.Close()
+
+	req, err := netHTTP.NewRequest(netHTTP.MethodOptions, ts.URL+"/v2/rpc", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", "https://client.example")
+	req.Header.Set("Access-Control-Request-Method", netHTTP.MethodPost)
+	req.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type")
+	resp, err := netHTTP.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Fatalf("Allow-Origin = %q, want wildcard", got)
+	}
+	if got := resp.Header.Get("Access-Control-Allow-Credentials"); got != "" {
+		t.Fatalf("Allow-Credentials = %q, want no ambient credential authorization", got)
+	}
+	if !strings.Contains(strings.ToLower(resp.Header.Get("Access-Control-Allow-Headers")), "authorization") {
+		t.Fatal("explicit bearer authorization must remain available")
+	}
+}
+
 func TestNewServerRefusesAnUngatedNonLoopbackListener(t *testing.T) {
 	endpoint := newTestEndpoint(t, &fakeRuntime{}, delivery.EndpointConfig{})
 	info := protocol.ServerInfo{Name: "flame-test", Version: "0.0.0", InstanceID: testRuntimeInstanceID}

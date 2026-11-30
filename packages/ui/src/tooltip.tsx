@@ -60,6 +60,38 @@ interface RichTooltipProps extends TooltipOpenBehavior {
   styles?: StyleXStyles;
 }
 
+type TextAppearanceObservation = {
+  listeners: Set<() => void>;
+  dispose(): void;
+};
+const textAppearanceObservations = new WeakMap<Document, TextAppearanceObservation>();
+
+function observeTextAppearance(document: Document, measure: () => void): () => void {
+  let observation = textAppearanceObservations.get(document);
+  if (!observation) {
+    const listeners = new Set<() => void>();
+    const notify = () => listeners.forEach((listener) => listener());
+    const appearance = new MutationObserver(notify);
+    appearance.observe(document.documentElement, { attributeFilter: ["style"] });
+    document.fonts?.addEventListener("loadingdone", notify);
+    observation = {
+      listeners,
+      dispose() {
+        appearance.disconnect();
+        document.fonts?.removeEventListener("loadingdone", notify);
+        textAppearanceObservations.delete(document);
+      },
+    };
+    textAppearanceObservations.set(document, observation);
+  }
+  const owner = observation;
+  owner.listeners.add(measure);
+  return () => {
+    owner.listeners.delete(measure);
+    if (owner.listeners.size === 0) owner.dispose();
+  };
+}
+
 export function useClampedText(
   ref: RefObject<HTMLElement | null>,
   text: string,
@@ -69,7 +101,6 @@ export function useClampedText(
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const { documentElement, fonts } = node.ownerDocument;
     const measure = () => {
       const { clientHeight, clientWidth, scrollHeight, scrollWidth } = node;
       setClamped(
@@ -80,14 +111,11 @@ export function useClampedText(
     const resize = new ResizeObserver(measure);
     resize.observe(node);
     // A font switch can change text overflow without resizing the box.
-    const appearance = new MutationObserver(measure);
-    appearance.observe(documentElement, { attributeFilter: ["style"] });
-    fonts?.addEventListener("loadingdone", measure);
+    const stopAppearance = observeTextAppearance(node.ownerDocument, measure);
     measure();
     return () => {
       resize.disconnect();
-      appearance.disconnect();
-      fonts?.removeEventListener("loadingdone", measure);
+      stopAppearance();
     };
   }, [ref, text, tag]);
   return clamped;

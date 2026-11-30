@@ -123,6 +123,9 @@ test("the built document and import-map tags use the response nonce placeholder"
   assert(!first.headers["Content-Security-Policy"].includes("'unsafe-eval'"));
   assert.equal(first.headers["X-Frame-Options"], "DENY");
   assert.equal(first.headers["Cache-Control"], "no-store");
+  assert.equal(first.headers["Referrer-Policy"], "strict-origin-when-cross-origin");
+  assert.equal(first.headers["Permissions-Policy"], policy.permissionsPolicy);
+  assert.match(policy.permissionsPolicy, /camera=\(\)/);
   assert.notEqual(first.body, second.body);
   for (const role of ["component", "fixture"]) {
     const kind = policy.files[`${role}.html`].document;
@@ -134,6 +137,8 @@ test("the built document and import-map tags use the response nonce placeholder"
       kind,
     );
     assert.equal(embedded.headers["X-Frame-Options"], "SAMEORIGIN");
+    assert.equal(embedded.headers["Referrer-Policy"], policy.referrerPolicy);
+    assert.equal(embedded.headers["Permissions-Policy"], policy.permissionsPolicy);
     assert(embedded.headers["Content-Security-Policy"].includes("frame-ancestors 'self'"));
     assert(embedded.headers["Content-Security-Policy"].includes("'strict-dynamic'"));
   }
@@ -141,7 +146,7 @@ test("the built document and import-map tags use the response nonce placeholder"
 
 test("fingerprints come from emitted asset bytes or actual bundler hash placeholders", async (t) => {
   const { files, policy } = await fixture(t);
-  assert.equal(policy.version, 1);
+  assert.equal(policy.version, 2);
   assert.equal(policy.files["appearance.js"], undefined);
   for (const [name, identity] of Object.entries(policy.files)) {
     const file = files[name];

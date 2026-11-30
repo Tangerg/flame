@@ -41,11 +41,13 @@ func distribution(t *testing.T) fstest.MapFS {
 		".private":         {Data: []byte("not public")},
 	}
 	p := policy{
-		Version:          1,
-		NoncePlaceholder: "RESPONSE_NONCE",
-		DocumentPolicy:   "script-src 'nonce-RESPONSE_NONCE' 'strict-dynamic'; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'",
-		EmbeddedPolicy:   "script-src 'nonce-RESPONSE_NONCE' 'strict-dynamic'; frame-ancestors 'self'",
-		Files:            make(map[string]artifact),
+		Version:           policyVersion,
+		NoncePlaceholder:  "RESPONSE_NONCE",
+		DocumentPolicy:    "script-src 'nonce-RESPONSE_NONCE' 'strict-dynamic'; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'",
+		EmbeddedPolicy:    "script-src 'nonce-RESPONSE_NONCE' 'strict-dynamic'; frame-ancestors 'self'",
+		ReferrerPolicy:    "strict-origin-when-cross-origin",
+		PermissionsPolicy: "camera=(), microphone=()",
+		Files:             make(map[string]artifact),
 	}
 	for name, file := range files {
 		if !publicPath(name) {
@@ -97,6 +99,9 @@ func TestDocumentPairsFreshNonceWithUnconditionalBody(t *testing.T) {
 		}
 		if response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("X-Frame-Options") != "DENY" {
 			t.Fatal("main document lacks its delivery policy")
+		}
+		if response.Header().Get("Referrer-Policy") != "strict-origin-when-cross-origin" || response.Header().Get("Permissions-Policy") != "camera=(), microphone=()" {
+			t.Fatal("main document lacks its privacy policy")
 		}
 		_, rest, found := strings.Cut(response.Header().Get("Content-Security-Policy"), "'nonce-")
 		nonce, _, ended := strings.Cut(rest, "'")

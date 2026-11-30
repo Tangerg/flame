@@ -1,7 +1,8 @@
 import { type ReactNode } from "react";
+import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { MotionConfig } from "motion/react";
 import { FontScaleProvider, TooltipProvider } from "@flame/ui";
-import { useUiFontSize } from "@/lib/appearance";
+import { useMotionScale, useUiFontSize } from "@/lib/appearance";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { createAppearancePlugins } from "@/features/theme/index";
 import { ThemeProvider } from "@/features/theme/public/theme";
@@ -47,6 +48,7 @@ export async function createLabEnvironment(initial: LabAppearance) {
   }
 
   await update(initial);
+  const disposeMarkdownCopy = installMarkdownCopy(document);
 
   return {
     update,
@@ -60,6 +62,7 @@ export async function createLabEnvironment(initial: LabAppearance) {
     async dispose() {
       if (disposed) return;
       disposed = true;
+      disposeMarkdownCopy();
       theme.dispose();
       await resetKernelForTest();
     },
@@ -70,8 +73,9 @@ export type LabEnvironment = Awaited<ReturnType<typeof createLabEnvironment>>;
 
 function LabPresentation({ children }: { children: ReactNode }) {
   const fontSize = useUiFontSize();
+  const motionScale = useMotionScale();
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={motionScale === 0 ? "always" : "user"}>
       <FontScaleProvider fontSize={fontSize}>
         <CodeHighlighting>
           <TooltipProvider>

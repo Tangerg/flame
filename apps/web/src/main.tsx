@@ -1,4 +1,5 @@
 import { createImageExport } from "@/foundation/imageExport";
+import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { createGoals } from "@/features/goal/application/goals";
 import { GoalProvider } from "@/features/goal/public/goals";
 import { ApplicationCalloutLabels } from "@/app/calloutLabels";
@@ -62,6 +63,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
       lifetime: "persistent",
     });
   });
+  const disposeMarkdownCopy = installMarkdownCopy(document);
   const theme = createTheme(document, window);
 
   const connection = createRuntimeConnection(
@@ -209,6 +211,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
       for (const dispose of [
         () => messages.dispose(),
         disposeExternalLinks,
+        disposeMarkdownCopy,
         goals.dispose,
         notifications.dispose,
         composer.dispose,
@@ -241,7 +244,11 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     });
   };
 
-  const unbindPageLifecycle = bindClientPageLifecycle(window, teardown);
+  const unbindPageLifecycle = bindClientPageLifecycle(window, teardown, () => {
+    void connection.access.status.refresh().catch((error: unknown) => {
+      console.error("[desktop] runtime refresh failed:", error);
+    });
+  });
   const stopDraftWarning = bindDraftExitWarning(window, composer);
 
   void renderer.start().catch((error: unknown) => {

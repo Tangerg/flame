@@ -32,6 +32,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
   appearance: AppearancePublisher,
 ): () => void {
   documentPainters.get(document)?.();
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   function replaceTokens(previous: string[], tokens: Record<string, string>): string[] {
     const root = document.documentElement;
     for (const property of previous) root.style.removeProperty(property);
@@ -123,6 +124,12 @@ export function installDocumentAppearance<T extends AppearancePreference>(
       root.style.setProperty(property, value);
     }
     root.style.setProperty("--radius-scale", String(radiusScale));
+    applyMotion(motionScale);
+  }
+
+  function applyMotion(preferredScale: number): void {
+    const root = document.documentElement;
+    const motionScale = reducedMotion.matches ? 0 : preferredScale;
     root.style.setProperty("--motion-scale", String(motionScale));
     appearance.publishMotionScale(motionScale);
     if (motionScale === 0) root.setAttribute("data-motion", "off");
@@ -193,10 +200,14 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     applyPaperTexture(current);
   });
 
+  const onReducedMotionChange = () => applyMotion(store.getState().motionScale);
+  reducedMotion.addEventListener("change", onReducedMotionChange);
+
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    reducedMotion.removeEventListener("change", onReducedMotionChange);
     unsubscribeScheme();
     unsubscribePlugins();
     unsubscribeUi();
