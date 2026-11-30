@@ -203,6 +203,7 @@ const SURFACELESS_PLACEMENTS = new Set<ComponentEntry["placement"]>([
   "sharedClientEffect",
   "messageAction",
   "workspaceChangesAction",
+  "composerStatus",
 ]);
 
 function contributePlacedComponent(
@@ -244,6 +245,9 @@ function contributePlacedComponent(
     </ComponentBoundary>
   );
   switch (placement) {
+    case "composerStatus":
+      contributeLayout(lifetime, "composer.overlay.top", { id, component: PlacedComponent });
+      return;
     case "messageAction":
       contributeLayout(lifetime, "message.actions", { id, order: 15, component: PlacedComponent });
       return;

@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
@@ -18,17 +17,14 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
 	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/google/uuid"
 	"github.com/samber/lo"
 )
-
-const automaticOperationNamespace = "plugins.automatic"
 
 type Memory struct {
 	contract      *plugincontract.Capability
@@ -131,16 +127,7 @@ func memorySection(owner string, section *memorycontract.ContextSection) executi
 	return execution.MemorySection{Text: section.Text, References: references}
 }
 
-func (m *Memory) MaintainMemory(ctx context.Context, input execution.RunMaintenanceInput, compacted bool) (returned error) {
-	binding, borrowed, err := contributionSession(ctx, m.commands.framework, m.installations, m.commands.selections, m.pool, m.contract)
-	if errors.Is(err, errInactive) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	ctx = borrowed.Context()
+func (m *Memory) maintain(ctx context.Context, binding plugins.ContributionBinding, input execution.RunMaintenanceInput, work run.CompletedWork) error {
 	messages, err := m.history.Read(ctx, input.SessionID)
 	if err != nil {
 		return fmt.Errorf("memory: capture committed conversation: %w", err)
@@ -150,10 +137,10 @@ func (m *Memory) MaintainMemory(ctx context.Context, input execution.RunMaintena
 		return err
 	}
 	request := memorycontract.MaintenanceInput{
-		SessionId: input.SessionID.String(), Project: input.MemoryTarget, Compacted: compacted,
+		SessionId: input.SessionID.String(), Project: input.MemoryTarget, Compacted: work.Compacted,
 		Conversation: &memorycontract.Conversation{MessageCount: count, Transcript: modeladapter.RenderTranscript(messages)},
 	}
-	_, err = invokeResolvedCommand[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](operation.Start(ctx, extension.Automatic, automaticOperationNamespace, uuid.NewString()), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, original *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
+	_, err = invokeResolvedCommand[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, input, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, original *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
 		model, releaseModel, err := m.utility(ctx, modeladapter.AuxiliaryBudget{MaxInputBytes: memorycontract.MaxModelInputBytes, MaxOutputTokens: memorycontract.MaxModelOutputTokens})
 		if err != nil {
 			return sdk.ParamsBase{}, nil, err

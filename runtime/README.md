@@ -178,6 +178,12 @@ child Runs when negotiated. Rebuild Runtime, protocol clients and trigger
 packages together. The original Run store and checkpoints require the original
 build. Use a fresh Runtime data directory for the new schema.
 
+Protocol `2026-11-30.2` projects installed `afterRun` contributions and
+`composerStatus` components. After a root Run completes, Runtime reads its committed work
+and dispatches original commands to the enabled [maintainers](../plugins/README.md#completed-run-maintenance).
+The selected Memory and Skills releases declare participation. Install and
+select their current releases and rebuild Runtime protocol consumers together.
+
 The optional [Code Mode plugin](../plugins/code-mode/README.md) evaluates
 JavaScript for `run_script`. Runtime captures the selected engine with each Run
 and owns the per-call grant to admitted read-only Tools, command cancellation

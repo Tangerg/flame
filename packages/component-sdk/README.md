@@ -195,6 +195,10 @@ is admitted and supplies the opened Project ID through
 `context.views.subscribeTarget`. Views can use their own target syntax for
 links to details. The initial Project is the one opened from Project Home.
 
+A `composerStatus` has Session scope and renders above that Session's
+composer. The host withdraws the component with its installation and retires
+its captured context when the displayed Session changes.
+
 File-scoped renderers receive `context.file`, a frozen `CapturedFile` containing
 one accepted Runtime read and its workspace, path and bounds. It is recorded data;
 navigation does not retarget it. Loading, failure and retirement retain the existing

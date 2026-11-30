@@ -508,6 +508,10 @@
     "v0.1.116-dev.20261130.t52de1f50f8cc": {
       "tree": "52de1f50f8cc2ff0ec0154c2c9bc331b1b552c2c",
       "time": "2026-11-30T09:33:15Z"
+    },
+    "v0.1.117-dev.20261130.tdb1feba33722": {
+      "tree": "db1feba337222e61a3d6c06e66e67f2047b5ae93",
+      "time": "2026-11-30T09:55:18Z"
     }
   },
   "github.com/Tangerg/flame/plugins": {
@@ -1658,6 +1662,10 @@
     "v0.1.289-dev.20261130.t0a866ebdca8b": {
       "tree": "0a866ebdca8b4991db58081cafd9622330b6dac5",
       "time": "2026-11-30T09:38:34Z"
+    },
+    "v0.1.290-dev.20261130.tebdddf4fac6d": {
+      "tree": "ebdddf4fac6d8a06b499cd4ad0fc3c71b8e04c29",
+      "time": "2026-11-30T09:56:48Z"
     }
   },
   "github.com/Tangerg/flame/apps/cli": {

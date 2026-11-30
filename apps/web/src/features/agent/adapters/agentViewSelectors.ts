@@ -1,11 +1,7 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { type Navigator } from "@/lib/navigation";
-import {
-  type AgentPlan,
-  type AgentSessionView,
-  type Message,
-} from "@/features/agent/public/sessionView";
+import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
 import { EMPTY_AGENT_SESSION_VIEW } from "@/features/agent/public/sessionView";
 import {
   selectCurrentRootRun,
@@ -118,19 +114,6 @@ export function createAgentViewSelectors(
     );
   }
 
-  function useAgentPlan(): AgentProjectionMaterial<AgentPlan> {
-    const sessionId = navigation.use((location) => location.session);
-    return useAgentStore(
-      useShallow((state) => {
-        const entry = state.sessions[sessionId];
-        return {
-          generation: entry?.viewEpoch ?? 0n,
-          value: entry?.view.plan ?? undefined,
-        };
-      }),
-    );
-  }
-
   function useAgentSharedMaterial<T = unknown>(path?: string): AgentProjectionMaterial<T> {
     const sessionId = navigation.use((location) => location.session);
     return useAgentStore(
@@ -171,7 +154,6 @@ export function createAgentViewSelectors(
     useRootNarrativeMessages,
     useTranscriptRows,
     useAgentProblem,
-    useAgentPlan,
     useAgentSharedMaterial,
     getCurrentSessionView,
   };

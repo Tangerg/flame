@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
@@ -16,12 +15,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 
 	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	skillspec "github.com/Tangerg/scope/skills"
-	"github.com/google/uuid"
 	"github.com/samber/lo"
 )
 
@@ -73,31 +72,21 @@ func NewSkillLearning(config SkillLearningConfig) (*SkillLearning, error) {
 	return &SkillLearning{contract: contract, commands: config.Commands, callbacks: config.Callbacks, utility: config.Utility, history: config.Conversation, source: config.Source, proposals: config.Proposals, archives: config.Archives}, nil
 }
 
-func (s *SkillLearning) MaintainSkills(ctx context.Context, input execution.RunMaintenanceInput, completedToolCalls int64) (returned error) {
-	c := s.commands
-	binding, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.pool, s.contract)
-	if errors.Is(err, errInactive) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	ctx = borrowed.Context()
-	mineErr := s.mine(ctx, binding, input, completedToolCalls)
-	archiveErr := s.archive(ctx, binding, time.Now())
+func (s *SkillLearning) maintain(ctx context.Context, binding plugins.ContributionBinding, input execution.RunMaintenanceInput, work run.CompletedWork) error {
+	mineErr := s.mine(ctx, binding, input, work.ToolCalls)
+	archiveErr := s.archive(ctx, binding, input, work.FinishedAt)
 	return errors.Join(mineErr, archiveErr)
 }
 
 func (s *SkillLearning) mine(ctx context.Context, binding plugins.ContributionBinding, input execution.RunMaintenanceInput, completedToolCalls int64) error {
-	if input.SessionID.IsZero() || input.WorkspaceCWD == "" || input.RootMemberID == "" {
+	if input.WorkspaceCWD == "" {
 		return nil
 	}
 	method, err := skilllearning.MineMethod()
 	if err != nil {
 		return err
 	}
-	mining := operation.Start(ctx, extension.Automatic, method.Name(), input.RootMemberID)
+	mining := maintenanceInvocation(ctx, method.Name(), input, binding)
 	binding, err = s.miningBinding(ctx, mining, binding)
 	if err != nil {
 		return err
@@ -151,12 +140,12 @@ func (s *SkillLearning) grantMetadata(ctx context.Context, session *sdk.ClientSe
 	return metadata, func() error { release(); return nil }, nil
 }
 
-func (s *SkillLearning) archive(ctx context.Context, binding plugins.ContributionBinding, now time.Time) error {
+func (s *SkillLearning) archive(ctx context.Context, binding plugins.ContributionBinding, input execution.RunMaintenanceInput, now time.Time) error {
 	method, err := skilllearning.ArchiveMethod()
 	if err != nil {
 		return err
 	}
-	reply, err := invokeResolvedCommand[skilllearning.ArchiveRequest, skilllearning.ArchiveAdvice](operation.Start(ctx, extension.Automatic, automaticOperationNamespace, uuid.NewString()), s.commands, method.Name(), skilllearning.ArchiveRequest{Now: now}, func(advice skilllearning.ArchiveAdvice) error { return advice.Validate(now) }, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, nil)
+	reply, err := invokeResolvedCommand[skilllearning.ArchiveRequest, skilllearning.ArchiveAdvice](maintenanceInvocation(ctx, method.Name(), input, binding), s.commands, method.Name(), skilllearning.ArchiveRequest{Now: now}, func(advice skilllearning.ArchiveAdvice) error { return advice.Validate(now) }, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, nil)
 	if err != nil {
 		return fmt.Errorf("skill learning: archive advice: %w", err)
 	}

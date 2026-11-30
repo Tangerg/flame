@@ -4,7 +4,6 @@ import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
 import { type AgentInput } from "@/features/agent/domain/input";
 import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
 import {
-  type AgentPlan,
   type AgentRunView,
   type AgentSessionView,
   type Message,
@@ -104,7 +103,6 @@ export interface AgentSessionViewPort {
   useTranscriptRows(): readonly TranscriptRow[];
   useProblem(): DisplayedSessionProblem | null;
   useOpeningCommands(): readonly AgentOpeningCommand[];
-  usePlan(): AgentProjectionMaterial<AgentPlan>;
   useSharedMaterial<T = unknown>(path?: string): AgentProjectionMaterial<T>;
   useAction(kind: "stop"): StopCurrentRootRunAction | null;
   useAction(kind: "send"): SendAgentInputAction | null;

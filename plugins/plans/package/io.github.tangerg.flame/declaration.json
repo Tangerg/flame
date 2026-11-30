@@ -7,5 +7,24 @@
       "export": "plans",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
+  ],
+  "components": [
+    {
+      "id": "plan-progress",
+      "title": "Plan progress",
+      "localizedTitles": {
+        "de": "Planfortschritt",
+        "es": "Progreso del plan",
+        "fr": "Progression du plan",
+        "ja": "計画の進捗",
+        "ko": "계획 진행 상태",
+        "zh": "计划进度",
+        "zh-TW": "計畫進度"
+      },
+      "scope": "session",
+      "placement": "composerStatus",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "PlanProgress"
+    }
   ]
 }

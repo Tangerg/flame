@@ -1,0 +1,8 @@
+export const de = {
+  complete: "{{done}} von {{total}} erledigt",
+  progress: "Schritt {{current}} / {{total}}",
+  completed: "Abgeschlossen",
+  in_progress: "In Bearbeitung",
+  pending: "Ausstehend",
+  title: "Plan",
+};

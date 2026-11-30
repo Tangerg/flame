@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
@@ -182,17 +183,17 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 	})
 }
 
-func (r *RunStore) CompletedRunWork(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID) (completedToolCalls int64, compacted bool, err error) {
+func (r *RunStore) CompletedRunWork(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID) (rundomain.CompletedWork, error) {
 	const operation = "read completed Run work"
 	if err := validateResource(operation, sessionID); err != nil {
-		return 0, false, err
+		return rundomain.CompletedWork{}, err
 	}
 	if err := validateResource(operation, rootRunID); err != nil {
-		return 0, false, err
+		return rundomain.CompletedWork{}, err
 	}
-	return scopedPair(ctx, r.db.read, func(ctx context.Context) (int64, bool, error) {
-		var calls int64
-		var compacted bool
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) (rundomain.CompletedWork, error) {
+		var work rundomain.CompletedWork
+		var finished int64
 		err := r.db.connection(ctx).QueryRowContext(ctx, `
 		SELECT (
 		    SELECT COUNT(DISTINCT attempt.call_id)
@@ -207,15 +208,16 @@ func (r *RunStore) CompletedRunWork(ctx context.Context, sessionID identity.Sess
 		    SELECT 1 FROM history_items AS item
 		     WHERE item.session_id = root.session_id AND item.run_id = root.run_id
 		       AND json_extract(item.payload, '$.kind') = ?
-		)
+		), root.finished_at
 		FROM runs AS root
 		WHERE root.session_id = ? AND root.run_id = ? AND root.root_run_id = '' AND root.state = ? AND root.outcome = ?`,
 			string(runs.ToolInvocationCompleted), string(transcript.Compaction), sessionID, rootRunID, string(rundomain.Finished), string(rundomain.OutcomeCompleted),
-		).Scan(&calls, &compacted)
+		).Scan(&work.ToolCalls, &work.Compacted, &finished)
 		if err != nil {
-			return 0, false, fmt.Errorf("sqlite: %s %q: %w", operation, rootRunID, err)
+			return rundomain.CompletedWork{}, fmt.Errorf("sqlite: %s %q: %w", operation, rootRunID, err)
 		}
-		return calls, compacted, nil
+		work.FinishedAt = time.Unix(0, finished).UTC()
+		return work, nil
 	})
 }
 

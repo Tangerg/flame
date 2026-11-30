@@ -5,47 +5,35 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
-
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/samber/lo"
 )
 
-type MemoryMaintenance interface {
-	MaintainMemory(ctx context.Context, input executionadapter.RunMaintenanceInput, compacted bool) error
-}
-
-type SkillsMaintenance interface {
-	MaintainSkills(ctx context.Context, input executionadapter.RunMaintenanceInput, completedToolCalls int64) error
-}
-
 type runWorkReader interface {
-	CompletedRunWork(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID) (completedToolCalls int64, compacted bool, err error)
+	CompletedRunWork(context.Context, identity.SessionID, identity.RunID) (run.CompletedWork, error)
+}
+
+type Maintainers interface {
+	MaintainRun(context.Context, execution.RunMaintenanceInput, run.CompletedWork) []error
 }
 
 type Pipeline struct {
-	work   runWorkReader
-	memory MemoryMaintenance
-	skills SkillsMaintenance
+	work        runWorkReader
+	maintainers Maintainers
 }
 
-func NewPipeline(work runWorkReader, memory MemoryMaintenance, skills SkillsMaintenance) (*Pipeline, error) {
-	if lo.IsNil(work) || lo.IsNil(memory) || lo.IsNil(skills) {
-		return nil, errors.New("maintenance: committed Run work and both providers are required")
+func NewPipeline(work runWorkReader, maintainers Maintainers) (*Pipeline, error) {
+	if lo.IsNil(work) || lo.IsNil(maintainers) {
+		return nil, errors.New("maintenance: committed Run work and maintainers are required")
 	}
-	return &Pipeline{work: work, memory: memory, skills: skills}, nil
+	return &Pipeline{work: work, maintainers: maintainers}, nil
 }
 
-func (p *Pipeline) Maintain(ctx context.Context, input executionadapter.RunMaintenanceInput) executionadapter.RunMaintenanceResult {
-	completedTools, compacted, err := p.work.CompletedRunWork(ctx, input.SessionID, input.RootRunID)
+func (p *Pipeline) Maintain(ctx context.Context, input execution.RunMaintenanceInput) execution.RunMaintenanceResult {
+	work, err := p.work.CompletedRunWork(ctx, input.SessionID, input.RootRunID)
 	if err != nil {
-		return executionadapter.RunMaintenanceResult{Errors: []error{err}}
+		return execution.RunMaintenanceResult{Errors: []error{err}}
 	}
-	result := executionadapter.RunMaintenanceResult{}
-	if err := p.skills.MaintainSkills(ctx, input, completedTools); err != nil {
-		result.Errors = append(result.Errors, err)
-	}
-	if err := p.memory.MaintainMemory(ctx, input, compacted); err != nil {
-		result.Errors = append(result.Errors, err)
-	}
-	return result
+	return execution.RunMaintenanceResult{Errors: p.maintainers.MaintainRun(ctx, input, work)}
 }

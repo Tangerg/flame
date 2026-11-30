@@ -1,3 +1,8 @@
+import { createElement } from "react";
+import { type PluginComponent } from "@flame/component-sdk";
+import { contributeLayout } from "@/extensions/contributeHelpers";
+import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
+import { visualComponentProps } from "./installedComponentProps";
 import { visualFilePage } from "./filePage";
 import { GOAL_WORKFLOW } from "@/features/plugins/public/workflows";
 import { mutationResult } from "@/test/runtimeClient";
@@ -45,7 +50,6 @@ import flameLight from "@/features/theme/themes/flame-light";
 import { defaultAccents } from "@/features/theme/defaultAccents";
 import { createGoalPlugin } from "@/features/goal/index";
 import { GOAL_MATERIAL, type GoalMaterial } from "@/features/goal/application/goalReadModel";
-import planProgress from "@/features/chat/plan-progress/index";
 import { workbenchChat, workbenchSettings } from "@/features/shell/workbench/index";
 import shortcutsSettings from "@/features/command/shortcuts/index";
 import { workspaceKeymap } from "@/features/workspace/keymap";
@@ -79,6 +83,60 @@ import {
 } from "./agentSessionSnapshots";
 import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeServiceStatusPort";
 import { VISUAL_MODELS } from "./runtimeSnapshots";
+const PlanProgress = Object.values(
+  import.meta.glob<{ PlanProgress: PluginComponent }>(
+    "../../../../plugins/plans/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.PlanProgress;
+
+function visualPlanProgress(
+  client: FlameClient,
+  snapshot: RuntimeAgentSessionSnapshot,
+  time: string,
+) {
+  const status = { done: "completed", active: "in_progress", pending: "pending" } as const;
+  const runtime: FlameClient = {
+    ...client,
+    plan: {
+      get: async (sessionId) => ({
+        sessionId,
+        state: snapshot.plan
+          ? {
+              revision: snapshot.plan.revision,
+              updatedAt: time,
+              steps: snapshot.plan.steps.map(({ id, text, status: step }) => ({
+                id,
+                description: text,
+                status: status[step],
+              })),
+            }
+          : undefined,
+      }),
+    },
+    runtimeEvents: {
+      ...client.runtimeEvents,
+      subscribe: async () => ({ result: {}, events: { async *[Symbol.asyncIterator]() {} } }),
+    },
+  };
+  return definePlugin({
+    name: "flame.visual.plan-progress",
+    setup(ctx) {
+      const sources = visualComponentProps(runtime, ctx.contributions, "plan-progress");
+      contributeLayout(ctx.contributions, "composer.overlay.top", {
+        id: "plan-progress",
+        component: () =>
+          createElement(InstalledComponent, {
+            ...sources,
+            entry: PlanProgress,
+            scope: "session",
+            placement: "composerStatus",
+          }),
+      });
+    },
+  });
+}
+
 function visualSession(
   state: VisualAgentState,
   snapshot: RuntimeAgentSessionSnapshot,
@@ -419,7 +477,7 @@ export async function installVisualAgentFixture(
       visual.installedPlugins.access.workflows,
       visual.messages,
     ),
-    planProgress,
+    visualPlanProgress(runtimeClient(), snapshot, initial.time),
     subagentsView,
     ...createToolRenderingPlugins(visual.workspace.access, visual.messages),
     await visualToolResults(runtimeClient, state === "genui-report"),

@@ -5,6 +5,7 @@
       "id": "memory-provider",
       "server": "memory",
       "export": "memory",
+      "afterRun": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

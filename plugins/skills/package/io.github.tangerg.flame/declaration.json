@@ -25,6 +25,7 @@
       "id": "skill-learning",
       "server": "skills",
       "export": "skill-learning",
+      "afterRun": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

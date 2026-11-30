@@ -250,7 +250,7 @@ func (r declarationResources) contribution(ctx context.Context, w wireContributi
 	if err != nil {
 		return plugin.Contribution{}, err
 	}
-	value := plugin.Contribution{Background: w.Background, ID: w.ID, Server: w.Server, Export: w.Export, Contract: contract.Identity()}
+	value := plugin.Contribution{Background: w.Background, AfterRun: w.AfterRun, ID: w.ID, Server: w.Server, Export: w.Export, Contract: contract.Identity()}
 	if w.ModelProviders != "" {
 		body, err := r.read(ctx, w.ModelProviders)
 		if err != nil {
