@@ -8,7 +8,7 @@ import { crashAfterGit, gitIn } from "./gitCrash";
 import { collectRunEvents, originalOpeningEvents } from "./observation";
 
 describe("independent Session fork commit", () => {
-  const fixture = useRuntimeFixture("fork-crash");
+  const fixture = useRuntimeFixture("fork-crash", { packages: ["providers"] });
 
   it("publishes the admitted history and checkout after Runtime exits during the fork", async () => {
     const source = join(fixture.root, "source");
@@ -112,7 +112,7 @@ describe("independent Session fork commit", () => {
 });
 
 describe("independent Session fork admission", () => {
-  const fixture = useRuntimeFixture("fork-launch");
+  const fixture = useRuntimeFixture("fork-launch", { packages: ["providers"] });
 
   it("finishes the original fork on restart when the admitted writer could not start", async () => {
     const source = join(fixture.root, "source");
