@@ -1,0 +1,16 @@
+export const zh: Record<string, string> = {
+  title: "任务工作树",
+  create: "创建工作树",
+  base: "基线分支或提交",
+  setup: "可选初始化命令",
+  failed: "工作树操作失败。",
+  recover: "恢复原命令",
+  open: "打开任务",
+  preview: "预览交接",
+  detachedHead: "分离的 HEAD",
+  release: "回收工作树",
+  apply: "在本地暂存改动",
+  applied: "改动已暂存到原检出目录。",
+  source: "Runtime 工作区目录",
+  cancel: "取消",
+};

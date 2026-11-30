@@ -1,0 +1,16 @@
+export const ko: Record<string, string> = {
+  title: "작업용 워크트리",
+  create: "워크트리 만들기",
+  base: "기준 브랜치 또는 커밋",
+  setup: "선택적 초기화 명령",
+  failed: "워크트리 작업에 실패했습니다.",
+  recover: "원래 명령 복구",
+  open: "작업 열기",
+  preview: "인계 미리보기",
+  detachedHead: "분리된 HEAD",
+  release: "워크트리 해제",
+  apply: "로컬에 변경 사항 스테이징",
+  applied: "원래 체크아웃에 변경 사항을 스테이징했습니다.",
+  source: "Runtime 작업 디렉터리",
+  cancel: "취소",
+};

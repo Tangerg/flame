@@ -1,0 +1,16 @@
+export const en: Record<string, string> = {
+  title: "Task worktrees",
+  create: "Create worktree",
+  base: "Base branch or commit",
+  setup: "Optional setup command",
+  failed: "The worktree operation failed.",
+  recover: "Recover original command",
+  open: "Open task",
+  preview: "Preview handoff",
+  detachedHead: "Detached HEAD",
+  release: "Release worktree",
+  apply: "Stage changes locally",
+  applied: "Changes staged in the original checkout.",
+  source: "Runtime workspace directory",
+  cancel: "Cancel",
+};

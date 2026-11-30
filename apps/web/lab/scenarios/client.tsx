@@ -103,12 +103,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     },
     stream,
   );
-  const workspace = createWorkspace(
-    runtimeClient,
-    navigation,
-    host,
-    () => false,
-  );
+  const workspace = createWorkspace(navigation, host, () => false);
   workspace.dock.activate(VISUAL_RUNTIME_GENERATION.storeNamespace);
   const directory = createWorkingDirectoryPicker(
     async () => "/Users/visual/selected-project",

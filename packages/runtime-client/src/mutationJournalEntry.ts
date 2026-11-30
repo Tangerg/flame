@@ -24,6 +24,7 @@ const FINGERPRINT_HEX_LENGTH = 32;
 
 const FINGERPRINT_PATTERN = new RegExp(`^[0-9a-f]{${FINGERPRINT_HEX_LENGTH}}$`);
 
+export const CREATE_TASK_WORKTREE = "workspaces.tasks.create";
 export const APPLY_WORKTREE_HANDOFF = "workspaces.tasks.handoff.apply";
 export const RELEASE_TASK_WORKTREE = "workspaces.tasks.release";
 
@@ -68,6 +69,10 @@ const runCommand = z.discriminatedUnion("operation", [
 export type RunCommand = z.infer<typeof runCommand>;
 
 const worktreeCommand = z.discriminatedUnion("method", [
+  z.strictObject({
+    method: z.literal(CREATE_TASK_WORKTREE),
+    params: commandParams(CREATE_TASK_WORKTREE),
+  }),
   z.strictObject({
     method: z.literal(APPLY_WORKTREE_HANDOFF),
     params: commandParams(APPLY_WORKTREE_HANDOFF),
@@ -227,6 +232,11 @@ export function captureJournalCommand(
       return {
         kind: "run",
         request: { operation: "steer", params: checkRequest(method, cloneJSON(params)) },
+      };
+    case CREATE_TASK_WORKTREE:
+      return {
+        kind: "worktree",
+        request: { method, params: checkRequest(method, cloneJSON(params)) },
       };
     case APPLY_WORKTREE_HANDOFF:
       return {

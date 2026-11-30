@@ -221,8 +221,8 @@ retry, including stable-intent plugin commands. Replacing client defaults cannot
 change an unresolved command. A replay refusal at the HTTP boundary does not
 prove whether an earlier dispatch was accepted, so it retains the original
 identity for receipt reconciliation. The current journal requires captured
-metadata, the delivery phase and one tagged command. Run, worktree handoff and
-worktree release records contain their original request. Plugin records contain
+metadata, the delivery phase and one tagged command. Run and task worktree
+records contain their original request. Plugin records contain
 the admitted route. Other Runtime commands name their protocol method. An invalid
 record stops recovery with a storage error and remains available for inspection.
 Settle outstanding commands

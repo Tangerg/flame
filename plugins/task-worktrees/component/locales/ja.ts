@@ -1,0 +1,16 @@
+export const ja: Record<string, string> = {
+  title: "タスクの作業ツリー",
+  create: "作業ツリーを作成",
+  base: "基準ブランチまたはコミット",
+  setup: "任意の初期化コマンド",
+  failed: "作業ツリーの操作に失敗しました。",
+  recover: "元のコマンドを復元",
+  open: "タスクを開く",
+  preview: "引き継ぎをプレビュー",
+  detachedHead: "切り離された HEAD",
+  release: "作業ツリーを解放",
+  apply: "ローカルに変更をステージ",
+  applied: "元のチェックアウトに変更をステージしました。",
+  source: "Runtime の作業ディレクトリ",
+  cancel: "キャンセル",
+};

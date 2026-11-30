@@ -1,0 +1,16 @@
+export const de: Record<string, string> = {
+  title: "Aufgaben-Worktrees",
+  create: "Worktree erstellen",
+  base: "Basis-Branch oder Commit",
+  setup: "Optionaler Einrichtungsbefehl",
+  failed: "Der Worktree-Vorgang ist fehlgeschlagen.",
+  recover: "Ursprünglichen Befehl wiederherstellen",
+  open: "Aufgabe öffnen",
+  preview: "Übergabevorschau",
+  detachedHead: "Losgelöster HEAD",
+  release: "Worktree freigeben",
+  apply: "Änderungen lokal vormerken",
+  applied: "Die Änderungen wurden im ursprünglichen Checkout vorgemerkt.",
+  source: "Runtime-Arbeitsverzeichnis",
+  cancel: "Abbrechen",
+};

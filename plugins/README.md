@@ -40,6 +40,10 @@ ACP sessions (`acp`) owns connections to approved ACP agents and the evidence of
 their native sessions, prompt turns, permissions and cancellation. Each agent
 owns its native history. See [`acp/README.md`](acp/README.md).
 
+Task worktrees (`task-worktrees`) provides the Workspace dock panel for creating,
+reviewing and handing off tasks. Runtime retains the worktree record and Git
+mutation receipts. See [`task-worktrees/README.md`](task-worktrees/README.md).
+
 Skill learning (`skills`) owns discovery choices, proposals, review decisions,
 learning cadence and archive advice. Runtime grants bounded call-scoped history,
 source-document and model access. It authorizes paths and publishes the approved

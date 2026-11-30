@@ -92,7 +92,6 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     connection.stream,
   );
   const workspace = createWorkspace(
-    connection.client,
     navigation.navigator,
     host,
     connection.localWorkspaceAvailable,

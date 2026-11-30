@@ -1,0 +1,16 @@
+export const zhTW: Record<string, string> = {
+  title: "任務工作樹",
+  create: "建立工作樹",
+  base: "基準分支或提交",
+  setup: "選用的初始化命令",
+  failed: "工作樹操作失敗。",
+  recover: "恢復原命令",
+  open: "開啟任務",
+  preview: "預覽交接",
+  detachedHead: "分離的 HEAD",
+  release: "回收工作樹",
+  apply: "在本機暫存變更",
+  applied: "變更已暫存至原始檢出目錄。",
+  source: "Runtime 工作區目錄",
+  cancel: "取消",
+};

@@ -1,0 +1,16 @@
+export const fr: Record<string, string> = {
+  title: "Arbres de travail des tâches",
+  create: "Créer un arbre de travail",
+  base: "Branche ou commit de base",
+  setup: "Commande d’initialisation facultative",
+  failed: "L’opération de l’arbre de travail a échoué.",
+  recover: "Récupérer la commande d’origine",
+  open: "Ouvrir la tâche",
+  preview: "Prévisualiser le transfert",
+  detachedHead: "HEAD détachée",
+  release: "Libérer l’arbre de travail",
+  apply: "Indexer les changements localement",
+  applied: "Les changements sont indexés dans la copie d’origine.",
+  source: "Répertoire du Runtime",
+  cancel: "Annuler",
+};

@@ -12,8 +12,7 @@ export type WorkspaceInvalidationTarget =
   | "projects"
   | "providers"
   | "sessionUsage"
-  | "sessions"
-  | "taskWorktrees";
+  | "sessions";
 
 export interface WorkspaceInvalidationEvent {
   type: RuntimeEventType;
@@ -129,13 +128,12 @@ const TOPIC_INVALIDATIONS = {
   "approvals.changed": ["approvalMode", "approvalRules"],
   "plugins.dataChanged": [],
   "projects.changed": ["projects"],
-  "taskWorktrees.changed": ["taskWorktrees"],
-} as const satisfies Record<
-  RuntimeTopic,
-  readonly WorkspaceInvalidationTarget[]
->;
+  "taskWorktrees.changed": [],
+} as const satisfies Record<RuntimeTopic, readonly WorkspaceInvalidationTarget[]>;
 
-export function workspaceInvalidations(ev: WorkspaceInvalidationEvent): WorkspaceInvalidationTarget[] {
+export function workspaceInvalidations(
+  ev: WorkspaceInvalidationEvent,
+): WorkspaceInvalidationTarget[] {
   if (ev.type !== "resync") return [...TOPIC_INVALIDATIONS[ev.type]];
   if (!ev.topics?.length) return ["all"];
   const targets = new Set<WorkspaceInvalidationTarget>();

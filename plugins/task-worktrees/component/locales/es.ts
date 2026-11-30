@@ -1,0 +1,16 @@
+export const es: Record<string, string> = {
+  title: "Árboles de trabajo de tareas",
+  create: "Crear árbol de trabajo",
+  base: "Rama o commit de base",
+  setup: "Comando de configuración opcional",
+  failed: "Falló la operación del árbol de trabajo.",
+  recover: "Recuperar el comando original",
+  open: "Abrir tarea",
+  preview: "Previsualizar traspaso",
+  detachedHead: "HEAD separado",
+  release: "Liberar árbol de trabajo",
+  apply: "Preparar cambios localmente",
+  applied: "Los cambios se prepararon en la copia original.",
+  source: "Directorio del Runtime",
+  cancel: "Cancelar",
+};

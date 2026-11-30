@@ -5,10 +5,11 @@ import {
   asSessionId,
   createFlameClient,
   createHttpTransport,
+  type FlameClient,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, RPC_HTTP, type TaskWorktree } from "@flame/runtime-client/wire";
 import type { WireMethodName } from "@flame/runtime-client/methods";
-import { TaskWorktreeCommands } from "@/features/workspace/application/taskWorktreeCommands";
+import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
 import { parseVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
 import {
   addInstalledMemory,
@@ -34,6 +35,13 @@ import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 
 const execFileAsync = promisify(execFile);
+
+function worktreePanel(runtime: FlameClient) {
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  const commands = new TaskWorktreeCommands({ runtime, signal, track: (start) => start(signal) });
+  return { commands, retire: () => lifetime.abort() };
+}
 
 function workspaceGit(cwd: string) {
   return (...args: string[]) =>
@@ -190,7 +198,7 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
   const fixture = useRuntimeFixture("workspace");
 
-  it("recovers the original worktree command through the Workspace owner", async () => {
+  it("recovers the original create receipt after reopening the installed worktree panel", async () => {
     const source = join(fixture.root, "task-worktree-command");
     await mkdir(source);
     const git = workspaceGit(source);
@@ -204,37 +212,56 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await git("switch", "--quiet", "--detach");
 
     const originalKeys: string[] = [];
+    const storage = new MemoryMutationStorage();
     let deliverReceipts = false;
-    const client = fixture.createRuntimeClient(async (url, init) => {
-      const headers = new Headers(init?.headers);
-      const response = await fetch(url, init);
-      if (headers.get(HTTP_HEADERS.method) === "workspaces.tasks.create") {
-        const key = headers.get(HTTP_HEADERS.idempotencyKey);
-        if (!key) throw new Error("the worktree command omitted its key");
-        originalKeys.push(key);
-        if (!deliverReceipts && response.ok) {
-          await response.arrayBuffer();
-          throw new Error("the worktree commit receipt was lost");
-        }
-      }
-      return response;
-    });
+    const openClient = () =>
+      createFlameClient(
+        createHttpTransport({
+          baseUrl: fixture.baseUrl,
+          fetch: async (url, init) => {
+            const headers = new Headers(init?.headers);
+            const response = await fetch(url, init);
+            if (headers.get(HTTP_HEADERS.method) === "workspaces.tasks.create") {
+              const key = headers.get(HTTP_HEADERS.idempotencyKey);
+              if (!key) throw new Error("the worktree command omitted its key");
+              originalKeys.push(key);
+              if (!deliverReceipts && response.ok) {
+                await response.arrayBuffer();
+                throw new Error("the worktree commit receipt was lost");
+              }
+            }
+            return response;
+          },
+        }),
+        { capabilities: () => fixture.negotiated, mutationStorage: storage },
+      );
     const catalog = () => fixture.client.workspaces.tasks.list();
     const { events } = await watchRuntimeTopic(fixture.client, "taskWorktrees.changed");
-    const commands = new TaskWorktreeCommands(() => client.workspaces.tasks);
-    commands.replaceTarget();
+    const disconnected = openClient();
+    const first = worktreePanel(disconnected);
+    const connected = openClient();
+    const restored = worktreePanel(connected);
     let recoveredPath: string | undefined;
     try {
       const request = { source: { path: source }, base: "HEAD" };
-      await expect(commands.create(request)).resolves.toBe(false);
-      expect(commands.snapshot()).toMatchObject({ phase: "unconfirmed", operation: "create" });
+      await expect(first.commands.create(request)).resolves.toBe(false);
+      expect(first.commands.snapshot()).toMatchObject({
+        phase: "unconfirmed",
+        operation: "create",
+      });
       await nextRuntimeEvent(events, "taskWorktrees.changed");
       const original = (await catalog()).data;
       expect(original).toHaveLength(1);
       const [worktree] = original;
       if (!worktree) throw new Error("the Runtime did not commit the original worktree");
       recoveredPath = join(worktree.workspace.path, file);
+      expect(storage.size).toBe(1);
+      first.retire();
+      await disconnected.close();
 
+      const { commands } = restored;
+      commands.restorePending();
+      expect(commands.snapshot()).toMatchObject({ phase: "unconfirmed", operation: "create" });
       const sent = originalKeys.length;
       await expect(commands.create(request)).resolves.toBe(false);
       expect(originalKeys).toHaveLength(sent);
@@ -244,9 +271,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       expect(originalKeys).toHaveLength(sent + 1);
       expect(new Set(originalKeys).size).toBe(1);
       expect((await catalog()).data.map(({ id }) => id)).toEqual([worktree.id]);
+      expect(storage.size).toBe(0);
 
       await writeFile(recoveredPath, change);
-      const handoff = await client.workspaces.tasks.preview(worktree.id);
+      const handoff = await connected.workspaces.tasks.preview(worktree.id);
       expect(handoff.branch).toBeUndefined();
       expect(handoff.head).toBe(worktree.base);
       await expect(commands.apply({ id: worktree.id, digest: handoff.digest })).resolves.toBe(true);
@@ -258,8 +286,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       await nextRuntimeEvent(events, "taskWorktrees.changed");
       expect((await catalog()).data).toEqual([]);
     } finally {
-      commands.retireTarget();
-      await client.close();
+      first.retire();
+      restored.retire();
+      await Promise.all([disconnected.close(), connected.close()]);
       for (const worktree of (await catalog()).data) {
         if (recoveredPath && worktree.workspace.path === dirname(recoveredPath))
           await writeFile(recoveredPath, baseline);
@@ -269,7 +298,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
   }, 30_000);
 
   it.each(["apply", "release"] as const)(
-    "recovers the original %s receipt after replacing the Workspace owner",
+    "recovers the original %s receipt after reopening the installed worktree panel",
     async (operation) => {
       const source = join(fixture.root, `task-recovery-${operation}`);
       await mkdir(source);
@@ -311,8 +340,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
           { capabilities: () => fixture.negotiated, mutationStorage: storage },
         );
       const disconnected = openClient(true);
-      const commands = new TaskWorktreeCommands(() => disconnected.workspaces.tasks);
-      commands.replaceTarget();
+      const { commands, retire } = worktreePanel(disconnected);
       try {
         if (operation === "apply") {
           await writeFile(taskFile, change);
@@ -330,12 +358,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         if (!original) throw new Error("the original Git receipt was not captured");
         const originalAttempts = receipts.length;
         expect(storage.size).toBe(1);
-        commands.retireTarget();
+        retire();
         await disconnected.close();
 
         const connected = openClient(false);
-        const restored = new TaskWorktreeCommands(() => connected.workspaces.tasks);
-        restored.replaceTarget();
+        const { commands: restored, retire: retireRestored } = worktreePanel(connected);
         try {
           restored.restorePending();
           expect(restored.snapshot()).toMatchObject({ phase: "unconfirmed", operation });
@@ -345,11 +372,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
           expect(receipts.at(-1)).toEqual(original);
           expect(storage.size).toBe(0);
         } finally {
-          restored.retireTarget();
+          retireRestored();
           await connected.close();
         }
       } finally {
-        commands.retireTarget();
+        retire();
         await disconnected.close();
         if ((await tasks.list()).data.some(({ id }) => id === task.id)) {
           await writeFile(taskFile, baseline);

@@ -1,0 +1,22 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "components": [
+    {
+      "id": "tasks",
+      "title": "Task worktrees",
+      "localizedTitles": {
+        "zh": "任务工作树",
+        "zh-TW": "任務工作樹",
+        "ja": "タスクの作業ツリー",
+        "ko": "작업용 워크트리",
+        "es": "Árboles de trabajo de tareas",
+        "fr": "Arbres de travail des tâches",
+        "de": "Aufgaben-Worktrees"
+      },
+      "scope": "workspace",
+      "placement": "workspaceView",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "TaskWorktrees"
+    }
+  ]
+}

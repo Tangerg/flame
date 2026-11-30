@@ -72,12 +72,6 @@ export const WORKSPACE_LIST_FILES_KEY = "list-files";
 
 export const WORKSPACE_READ_FILE_KEY = "read-file";
 
-export const WORKSPACE_TASK_WORKTREES_KEY = "task-worktrees";
-
-export function taskWorktreesQueryKey(endpoint: string, processGeneration: string | undefined) {
-  return [WORKSPACE_TASK_WORKTREES_KEY, endpoint, processGeneration] as const;
-}
-
 export const useWorkspaceFolders = createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
 
 export const useWorkspaceFileChanges = createParameterizedDataQuery<

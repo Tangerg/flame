@@ -106,7 +106,6 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const endpoint = () => fixture.baseUrl;
     const web = openWebSession(client, endpoint(), "");
     const workspace = createWorkspace(
-      () => client,
       createMemoryNavigator(),
       { openPath: async () => false, revealPath: async () => false },
       () => false,

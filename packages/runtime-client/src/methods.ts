@@ -151,6 +151,7 @@ import type {
 } from "./mutationJournal";
 import {
   APPLY_WORKTREE_HANDOFF,
+  CREATE_TASK_WORKTREE,
   RELEASE_TASK_WORKTREE,
   type PendingRuntimeCommand,
 } from "./mutationJournalEntry";
@@ -194,8 +195,9 @@ interface WorkspaceMethods {
 }
 
 type WorktreeCommandRecovery =
-  | { readonly operation: "apply"; retry(): MutationPromise<WorktreeHandoff> }
-  | { readonly operation: "release"; retry(): MutationPromise<void> };
+  | { readonly operation: "create"; retry(signal?: AbortSignal): MutationPromise<TaskWorktree> }
+  | { readonly operation: "apply"; retry(signal?: AbortSignal): MutationPromise<WorktreeHandoff> }
+  | { readonly operation: "release"; retry(signal?: AbortSignal): MutationPromise<void> };
 
 export interface Methods {
   runtime: {
@@ -233,7 +235,10 @@ export interface Methods {
       params: ExportTrajectoryRequest,
       signal?: AbortSignal,
     ) => Promise<ExportTrajectoryResponse>;
-    import: (artifact: SessionArtifact, signal?: AbortSignal) => MutationPromise<ImportSessionResponse>;
+    import: (
+      artifact: SessionArtifact,
+      signal?: AbortSignal,
+    ) => MutationPromise<ImportSessionResponse>;
   };
   projects: {
     background: {
@@ -309,10 +314,16 @@ export interface Methods {
     open: (ref?: WorkspaceRef, signal?: AbortSignal) => Promise<WorkspaceMethods>;
     tasks: {
       list: (signal?: AbortSignal) => Promise<Page<TaskWorktree>>;
-      create: (request: CreateTaskWorktreeRequest) => MutationPromise<TaskWorktree>;
+      create: (
+        request: CreateTaskWorktreeRequest,
+        signal?: AbortSignal,
+      ) => MutationPromise<TaskWorktree>;
       preview: (id: string, signal?: AbortSignal) => Promise<WorktreeHandoff>;
-      apply: (request: ApplyWorktreeHandoffRequest) => MutationPromise<WorktreeHandoff>;
-      release: (id: string) => MutationPromise<void>;
+      apply: (
+        request: ApplyWorktreeHandoffRequest,
+        signal?: AbortSignal,
+      ) => MutationPromise<WorktreeHandoff>;
+      release: (id: string, signal?: AbortSignal) => MutationPromise<void>;
       pendingCommands: () => readonly WorktreeCommandRecovery[];
     };
   };
@@ -607,22 +618,32 @@ export function createMethods(
       open: openWorkspace,
       tasks: {
         list: (signal) => call("workspaces.tasks.list", {}, { signal }),
-        create: (request) => call("workspaces.tasks.create", request),
+        create: (request, signal) => call(CREATE_TASK_WORKTREE, request, { signal }),
         preview: (id, signal) => call("workspaces.tasks.handoff.preview", { id }, { signal }),
-        apply: (request) => call(APPLY_WORKTREE_HANDOFF, request),
-        release: (id) => call(RELEASE_TASK_WORKTREE, { id }),
+        apply: (request, signal) => call(APPLY_WORKTREE_HANDOFF, request, { signal }),
+        release: (id, signal) => call(RELEASE_TASK_WORKTREE, { id }, { signal }),
         pendingCommands: () =>
           mutationJournal.pendingWorktreeCommands().map(({ request, ...identity }) => {
-            if (request.method === APPLY_WORKTREE_HANDOFF) {
-              return {
-                operation: "apply",
-                retry: () => wire.retryCommand(request.method, identity, request.params),
-              };
+            switch (request.method) {
+              case CREATE_TASK_WORKTREE:
+                return {
+                  operation: "create",
+                  retry: (signal) =>
+                    wire.retryCommand(request.method, identity, request.params, signal),
+                };
+              case APPLY_WORKTREE_HANDOFF:
+                return {
+                  operation: "apply",
+                  retry: (signal) =>
+                    wire.retryCommand(request.method, identity, request.params, signal),
+                };
+              case RELEASE_TASK_WORKTREE:
+                return {
+                  operation: "release",
+                  retry: (signal) =>
+                    wire.retryCommand(request.method, identity, request.params, signal),
+                };
             }
-            return {
-              operation: "release",
-              retry: () => wire.retryCommand(request.method, identity, request.params),
-            };
           }),
       },
     },
