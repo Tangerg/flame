@@ -181,6 +181,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		})
 	}
 	t.Run("unary title uses the captured response", func(t *testing.T) {
+		activateSessionTitles(runtime)
 		active.Store(new(scenario))
 		ctx := protocolLifecycleContext(t.Context())
 		if _, err := runtime.api.SetUtilityRole(ctx, protocol.UtilityRole{Provider: providerID, Model: modelID}); err != nil {
