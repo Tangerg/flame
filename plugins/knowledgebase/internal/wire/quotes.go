@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/flame/plugins/analysis/contracts/quotes"
+import "github.com/Tangerg/flame/plugins/knowledgebase/contracts/quotes"
 
 const CompareQuotes = "flame.knowledgebase/compare-quotes.v1"
 

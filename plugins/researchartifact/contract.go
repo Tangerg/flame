@@ -1,14 +1,14 @@
 package researchartifact
 
-//go:generate sh -c "go run ./cmd/descriptor > ../deliverables/contracts/research-artifact.json"
-//go:generate sh -c "go run ./cmd/descriptor > ../knowledgebase/package/io.github.tangerg.flame/contracts/research-artifact.generated.json"
-
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	_ "embed"
+
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/frame"
 )
+
+//go:embed descriptor.generated.json
+var descriptor string
 
 const Reference = "flame.research-artifact.v1"
 const Read = "flame.research-artifact/read.v1"
@@ -53,22 +53,14 @@ type Methods struct {
 }
 
 func Contract() (*plugincontract.Capability, Methods, error) {
-	read, err := pluginmcp.NewMethod[Request, Evidence](frame.MethodConfig{
-		Name: Read, Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Check Project access, exact native revision and optional chart identity at the original revision and current head.",
-	})
+	capability, err := plugincontract.ParseCapability([]byte(descriptor))
 	if err != nil {
 		return nil, Methods{}, err
 	}
-	extract, err := pluginmcp.NewMethod[PDFRequest, PDFExtraction](frame.MethodConfig{
-		Name: ExtractPDF, Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Read extraction and page coverage from an exact retained render of a Project PDF without starting a new render.",
-	})
-	if err != nil {
-		return nil, Methods{}, err
+	methods := pluginmcp.NewMethodSet(capability)
+	result := Methods{
+		Read:       pluginmcp.Implement[Request, Evidence](methods, Read),
+		ExtractPDF: pluginmcp.Implement[PDFRequest, PDFExtraction](methods, ExtractPDF),
 	}
-	capability, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{
-		Reference: Reference, Scope: extension.ScopeInstallation, Composition: plugincontract.Collection,
-	}, read.Descriptor(), extract.Descriptor())
-	return capability, Methods{Read: read, ExtractPDF: extract}, err
+	return capability, result, methods.Err()
 }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/plugins/analysis/contracts/quotes"
+	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/quotes"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 )

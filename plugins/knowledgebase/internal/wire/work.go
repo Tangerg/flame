@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/flame/plugins/researchartifact"
+import "github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 
 const (
 	AcceptWork = "flame.knowledgebase/accept-work.v1"
