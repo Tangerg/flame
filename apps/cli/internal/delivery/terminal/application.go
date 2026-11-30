@@ -250,7 +250,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.extensions = &localExtensions{
 		host: cfg.pluginHost, issues: cfg.pluginIssues, running: newCommandOperationRegistry(), tasks: a.tasks,
 		session: &a.lifecycle.state, localDirectory: cfg.localDirectory, status: a.status,
-		notify: a.message, appendNote: a.appendNote, closed: func() bool { return a.closed }, commandsChanged: a.registerCommands,
+		notify: a.message, closed: func() bool { return a.closed }, commandsChanged: a.registerCommands,
 	}
 	a.configureMarkdown(a.transcript)
 	a.configureComposer(appearance, cfg.keyBindings.editor, cfg.initialDraft)

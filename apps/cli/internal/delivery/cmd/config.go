@@ -45,7 +45,7 @@ func configureRoot(v *viper.Viper, root *cobra.Command) {
 	preference(v, flags, flags.Bool, "ui.notifications", "notifications", defaults.UI.Notifications, "Enable terminal completion notifications")
 	preference(v, flags, flags.Bool, "ui.tool-details", "tool-details", defaults.UI.ToolDetails, "Expand tool output and diffs by default")
 	preference(v, flags, flags.Int, "ui.transcript-retain", "transcript-retain", defaults.UI.TranscriptRetain, "Finished blocks retained in the live terminal viewport")
-	preference(v, flags, flags.StringSlice, pluginDirectoriesKey, "plugin-dir", defaults.Plugins.Directories, "Directory containing sideloaded plugins (repeatable)")
+	preference(v, flags, flags.StringSlice, pluginDirectoriesKey, "plugin-dir", defaults.Plugins.Directories, "Trusted directory containing local command packages (repeatable)")
 	v.SetDefault("approval.remember", defaults.Approval.Remember)
 	for _, action := range slices.Sorted(maps.Keys(defaults.Keys)) {
 		v.SetDefault("keys."+string(action), defaults.Keys[action])

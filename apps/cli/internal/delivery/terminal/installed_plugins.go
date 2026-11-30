@@ -5,29 +5,58 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-func (p *pluginScreens) ShowPlugins() {
-	p.reader.show(p.pluginsReaderQuery())
-}
-
-func (p *pluginScreens) pluginsReaderQuery() *readerQuery {
-	return &readerQuery{
-		status: "loading installed plugins", follows: followsTopic(protocol.TopicPluginsChanged),
+func (p *pluginScreens) ShowPlugins(local *localExtensions, runtimeAvailable bool) {
+	p.reader.show(&readerQuery{
+		status: "loading plugins", follows: followsTopic(protocol.TopicPluginsChanged),
 		read: func(ctx context.Context) (readerDocument, error) {
+			sections := localPluginSections(local)
+			if !runtimeAvailable {
+				sections = append(sections, toolSection{Title: "Runtime packages", Text: "Plugin management is unavailable on this Runtime."})
+				return readerDocument{Title: "Plugins", Sections: sections}, nil
+			}
 			installations, err := p.service.ListPlugins(ctx)
 			if err != nil {
-				return readerDocument{}, err
+				sections = append(sections, toolSection{Title: "Runtime packages unavailable", Text: err.Error()})
+			} else {
+				sections = append(sections, runtimePluginSections(installations)...)
 			}
-			return installedPluginsDocument(installations), nil
+			return readerDocument{Title: "Plugins", Sections: sections}, nil
 		},
-	}
+	})
 }
 
-func installedPluginsDocument(installations []protocol.PluginInstallation) readerDocument {
+func localPluginSections(local *localExtensions) []toolSection {
+	statuses := local.host.Statuses()
+	var lines []string
+	for _, status := range statuses {
+		line := fmt.Sprintf("%-8s %s", status.Phase, status.ID)
+		if status.Version != "" {
+			line += "@" + status.Version
+		}
+		if len(status.Requires) != 0 {
+			line += " · requires " + strings.Join(status.Requires, ", ")
+		}
+		if status.Detail != "" {
+			line += format.Separator + status.Detail
+		}
+		lines = append(lines, line, "  "+status.Source)
+	}
+	for _, issue := range local.issues {
+		lines = append(lines, fmt.Sprintf("failed   source:%s · %v", issue.Source, issue.Err))
+	}
+	if len(lines) == 0 {
+		lines = append(lines, "No local command packages.")
+	}
+	return []toolSection{{Title: "Local CLI packages", Style: toolSectionCode, Text: strings.Join(lines, "\n")}}
+}
+
+func runtimePluginSections(installations []protocol.PluginInstallation) []toolSection {
 	if len(installations) == 0 {
-		return paragraphDocument("Installed plugins", "none installed", []string{"No Runtime plugins installed."})
+		return []toolSection{{Title: "Runtime packages", Text: "No packages installed on Runtime."}}
 	}
 	sections := make([]toolSection, 0, len(installations))
 	for _, installation := range installations {
@@ -57,7 +86,7 @@ func installedPluginsDocument(installations []protocol.PluginInstallation) reade
 			}
 			lines = append(lines, fmt.Sprintf("diagnostic    %s · %s", component, diagnostic.Code))
 		}
-		sections = append(sections, toolSection{Title: title, Style: toolSectionCode, Text: strings.Join(lines, "\n")})
+		sections = append(sections, toolSection{Title: "Runtime · " + title, Style: toolSectionCode, Text: strings.Join(lines, "\n")})
 	}
-	return readerDocument{Title: "Installed plugins", Detail: fmt.Sprintf("%d installed", len(installations)), Sections: sections}
+	return sections
 }

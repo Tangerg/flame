@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 )
 
@@ -30,7 +31,7 @@ func TestReleaseRequiresExactCompiledComponentRuntimeProfile(t *testing.T) {
 				t.Fatal(err)
 			}
 			source := writePackage(t, map[string]string{
-				"plugin.json":                          `{"$schema":"` + manifestSchema + `","name":"test.component","extensions":{"` + plugin.Namespace + `":{"declaration":"` + plugin.Namespace + `/declaration.json"}}}`,
+				"plugin.json":                          `{"$schema":"` + packagefile.ManifestSchema + `","name":"test.component","extensions":{"` + plugin.Namespace + `":{"declaration":"` + plugin.Namespace + `/declaration.json"}}}`,
 				plugin.Namespace + "/declaration.json": `{"protocol":"` + plugincontract.Protocol + `","components":[{"id":"view","title":"View","scope":"client","placement":"export","entry":"` + entry + `","export":"View"}]}`,
 				entry:                                  "export const View = () => null;",
 				directory + moduleGraphFilename:        string(graph),

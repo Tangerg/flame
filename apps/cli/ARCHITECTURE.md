@@ -172,29 +172,27 @@ Optional terminal state is asked about once, where the choice is made. A dialog,
 
 Runtime workspace references and local authoring directories have separate owners. In remote mode, the Runtime validates and canonicalizes its filesystem paths, while a fixed client-local directory anchors attachment resolution, external editors, imports, and exports. Session switching never turns a remote workspace reference into a local file capability. Embedded composition may resolve the local working directory before sending it as a workspace. Recent Runtime workspace references are persisted unchanged, including foreign path syntax.
 
-Sideloaded command protocol 2 carries both the Runtime workspace reference and the local authoring directory. The executable remains rooted in its discovered plugin directory. Manifest schema version 3 declares these semantics so an older executable is rejected before invocation; responses must also declare command protocol 2. Extension-host API version 1 is unchanged.
+Local command packages and Runtime packages share the Agent Plugins manifest
+identity. `io.github.tangerg.flame.cli` declares protocol 2 and the CLI-side
+executable and slash commands. Its command request carries the Runtime workspace
+reference and the local authoring directory separately.
 
-`application/extensions` owns contributed command identity, argument cardinality,
-availability, request snapshots, results, dependency ordering, and plugin lifetimes.
-Each Host creates its private command registry. A setup scope can register only
-slash commands and requires the declared `terminal.commands` capability. The Host
-retains command and alias ownership, preserves registration order, and releases
-registrations during rollback, unload, reload, and final close. Terminal cancels
+`application/extensions` owns local command identity, argument cardinality,
+availability, request snapshots, results, dependency ordering and lifetime.
+Each Host creates its private command registry. The Host retains command and
+alias ownership, preserves registration order, and releases registrations
+during rollback, unload, reload, and final close. Terminal cancels
 provider-owned executions before changing that provider's lifecycle.
 
-`adapter/sideload` translates executable manifests and bounded process I/O into
-this command contract without importing terminal delivery. Built-in transcript
-and tool rendering belong directly to terminal delivery; presentation does not
-participate in plugin discovery or activation.
+`adapter/sideload` reads trusted local packages and translates bounded process
+I/O into this command contract without importing terminal delivery. Built-in
+transcript and Tool rendering belong directly to terminal delivery.
 
-The terminal's `/plugins` consumes the public Runtime installation catalog through
-a read-only port, including exact release identity, enablement, admission and
-observed realization. Runtime change events refresh the open reader. It shares
-the command-line `plugins list` authority and never discovers another business
-plugin directory. `/extensions`, `/reload` and `/unload` address the local command
-extension host. Generic installed operations remain available through
-`flame plugins call`. Package management screens are the terminal views installed
-releases declare; their mutations keep the Workbench command-intent lifetime.
+The terminal's `/plugins` combines a projection of the CLI command host with
+Runtime's public installation catalog. Each entry shows its execution host.
+`/reload` and `/unload` act on local command packages. `flame plugins list`
+and `flame plugins call` address the Runtime catalog and installed contributions.
+Runtime terminal views keep the Workbench command-intent lifetime.
 
 The terminal, Session fork and Session deletion select their Workbench using the
 connected Runtime's durable idempotency namespace. Remote endpoints also scope

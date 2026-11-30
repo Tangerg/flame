@@ -26,8 +26,7 @@ const maxPackageBytes int64 = 128 << 20
 const maxManifestBytes int64 = 4 << 20
 
 const (
-	pluginManifestFile = "plugin.json"
-	mcpManifestFile    = "mcp.json"
+	mcpManifestFile = "mcp.json"
 )
 
 var errResourceLimit = errors.New("pluginpackage: resource limit exceeded")

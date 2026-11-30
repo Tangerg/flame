@@ -214,14 +214,6 @@ Dynamic value completion loads the effective configuration before opening Runtim
 so it cannot silently query another target. Completion-script generation and help
 remain independent of Runtime startup.
 
-Sideloaded command executables now use command protocol **2**. Requests carry
-`workspace` as the Runtime's opaque reference and `localDirectory` as the client's
-local authoring root. A command still executes from its discovered plugin directory;
-it must choose the appropriate reference explicitly instead of assuming the Runtime
-workspace exists on the client. Executables must respond with `protocol: 2` and
-declare manifest `schemaVersion: 3`, which rejects older command semantics before
-execution. The extension-host `apiVersion` remains `1`.
-
 Terminal slash commands consume command text only after the command entrance accepts
 the invocation. Unknown, unavailable and argument-cardinality failures preserve the
 editor, attachments and cursor. Contributed commands accept after their cancellable
@@ -371,14 +363,11 @@ may change the final route. The former `/utility inherit` command is removed.
 
 ## Runtime plugin commands
 
-The terminal's `/plugins` reads the same Runtime installation catalog as
-`flame plugins list`: exact installation and selected digest, desired enablement,
-admitted presentation, observed realization and admission diagnostics. An open
-reader refreshes after `plugins.changed` and Runtime resynchronization. Runtime
-owns each installation ID, selected digest and backend execution on the machine
-that runs Runtime. A local command extension executes on the CLI machine and
-uses its local manifest identity. The CLI extension host owns its discovery and
-lifetime through `/extensions`, `/reload` and `/unload`.
+The terminal's `/plugins` shows package name, version, source and status on both
+execution hosts. Its Runtime rows use the same installation catalog as
+`flame plugins list` and refresh on Runtime changes. Its local rows use the
+CLI's discovered command packages. `/reload <name>` and `/unload <name>` control
+those local commands and their dependents for the current CLI process.
 
 `flame plugins call --request '<JSON>'` takes a `route` with the exact installation,
 digest, contribution, contract, method and target, plus an `input` string containing
@@ -462,7 +451,7 @@ kind. Each view becomes a `/<view-id>` command: the bare command lists rows, and
 the argument or its unique prefix. `application/pluginview` binds the declared
 literals, row fields, workspace/time-zone context and form values into one input
 and validates it against the contract before the call. The CLI compiles in no
-package type; first-party memory and schedules use this same path.
+package type; Memory, Schedules and Saved usage reports use this same path.
 
 A query action calls directly. A mutation stages its complete request, command ID
 and replay guard in the workbench before dispatch under the intent
@@ -472,15 +461,44 @@ preparing a new one; only an owner acknowledgement or business refusal retires i
 An open view re-reads its rows on `plugins.dataChanged`, and the view commands are
 rebuilt on `plugins.changed`.
 
-An automatically discovered workspace configuration cannot grant native command
-execution through `plugins.directories`. Declare executable roots in user
-configuration, an explicitly selected `--config`, or trusted `--plugin-dir`
-flags. Discovery captures each entry's content digest. Execution verifies a
-private copy before starting it, with the original plugin directory as its
-working directory. Scripts locate sibling resources through that working
-directory; their executable path names the private copy.
-
 An admitted terminal view is always addressable as
 `/view:<installation-id>:<view-id>`. An unambiguous local view name remains a
 short command when no native command claims it. Paginated row actions require a
 complete, non-cyclic result set so a truncated prefix cannot select the wrong row.
+
+
+## Local CLI packages
+
+A local command package uses the same Agent Plugins `plugin.json` identity and
+metadata as a Runtime package. Place the package directory in a trusted
+`plugins.directories` root from user configuration or an explicitly selected
+`--config`, or pass its directory with `--plugin-dir`. Workspace configuration
+cannot select executable package roots.
+
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "example.local-notes",
+  "version": "1.0.0",
+  "extensions": {
+    "io.github.tangerg.flame.cli": {
+      "protocol": 2,
+      "entry": "bin/local-notes",
+      "commands": [{"name": "local-notes", "title": "Read local notes"}]
+    }
+  }
+}
+```
+
+The CLI loads this namespace only from its trusted local roots. Runtime admits
+its own namespace and manages server execution on the Runtime host. A package
+may carry both declarations under one name and version. The CLI declaration
+can list other local package names in `requires`. A command can declare
+`aliases`, `arguments` and `timeoutSeconds`.
+
+The CLI captures the executable's digest at discovery and verifies a private
+copy before launching it with the package directory as its working directory.
+The executable reads one JSON request from stdin and writes one response with
+`protocol: 2` and a `message`. The request carries `workspace`, an opaque
+Runtime-side reference, and `localDirectory`, the client-side authoring root.
+Use the latter to access local workspace files when Runtime is remote.

@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/process"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
@@ -19,16 +20,9 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-var namePattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$`)
 var themeColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func ThemeColorPattern() string { return themeColor.String() }
-
-const maxNameBytes = 64
-
-func validName(name string) bool {
-	return len(name) <= maxNameBytes && namePattern.MatchString(name) && !strings.Contains(name, "--") && !strings.Contains(name, "..")
-}
 
 const (
 	maxServers     = 64
@@ -269,7 +263,7 @@ type Builder struct {
 }
 
 func NewBuilder(name, version, description string) (*Builder, error) {
-	if !validName(name) {
+	if !packagefile.ValidName(name) {
 		return nil, fmt.Errorf("%w: package name", ErrInvalid)
 	}
 	return &Builder{declaration: Declaration{Name: name, Version: version, Description: description}, bindings: map[inputSlot]bool{}}, nil

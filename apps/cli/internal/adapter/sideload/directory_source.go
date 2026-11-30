@@ -2,6 +2,7 @@ package sideload
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -16,12 +17,12 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/spf13/pathologize"
 )
 
 const (
-	manifestName              = "flame-plugin.json"
-	manifestSchemaVersion     = 3
+	commandNamespace          = "io.github.tangerg.flame.cli"
 	maxManifestBytes          = 1 << 20
 	defaultCommandTimeout     = 10 * time.Second
 	maxCommandTimeout         = 60 * time.Second
@@ -171,18 +172,10 @@ func pathKey(path string) string {
 	return path
 }
 
-type pluginManifest struct {
-	SchemaVersion int                   `json:"schemaVersion"`
-	ID            string                `json:"id"`
-	Version       string                `json:"version"`
-	APIVersion    int                   `json:"apiVersion"`
-	Requires      []string              `json:"requires"`
-	Capabilities  []string              `json:"capabilities"`
-	Entry         string                `json:"entry"`
-	Contributes   manifestContributions `json:"contributes"`
-}
-
-type manifestContributions struct {
+type commandDeclaration struct {
+	Protocol int               `json:"protocol"`
+	Requires []string          `json:"requires"`
+	Entry    string            `json:"entry"`
 	Commands []commandManifest `json:"commands"`
 }
 
@@ -231,7 +224,7 @@ func (d commandTimeoutDeclaration) resolve(name string) (time.Duration, error) {
 }
 
 func readPlugin(directory string) (extensions.Plugin, bool, error) {
-	path := filepath.Join(directory, manifestName)
+	path := filepath.Join(directory, packagefile.ManifestName)
 	source, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return extensions.Plugin{}, false, nil
@@ -272,13 +265,27 @@ func readPlugin(directory string) (extensions.Plugin, bool, error) {
 		}
 		return extensions.Plugin{}, false, fmt.Errorf("verify plugin manifest %q after reading: %w", path, err)
 	}
-	var declared pluginManifest
-	if decodeErr := json.Unmarshal(encoded, &declared, json.RejectUnknownMembers(true)); decodeErr != nil {
-		return extensions.Plugin{}, false, fmt.Errorf("decode plugin manifest %q: %w", path, decodeErr)
-	}
-	plugin, err := compilePlugin(directory, declared)
+	manifest, err := packagefile.ParseManifest(encoded)
 	if err != nil {
-		return extensions.Plugin{}, false, fmt.Errorf("validate plugin manifest %q: %w", path, err)
+		return extensions.Plugin{}, false, fmt.Errorf("decode plugin manifest %q: %w", path, err)
+	}
+	var namespaces map[string]jsontext.Value
+	if len(manifest.Extensions) != 0 {
+		if err := json.Unmarshal(manifest.Extensions, &namespaces); err != nil || namespaces == nil {
+			return extensions.Plugin{}, false, fmt.Errorf("plugin manifest %q extensions must be an object", path)
+		}
+	}
+	raw, found := namespaces[commandNamespace]
+	if !found {
+		return extensions.Plugin{}, false, nil
+	}
+	var declared commandDeclaration
+	if err := json.Unmarshal(raw, &declared, json.RejectUnknownMembers(true)); err != nil {
+		return extensions.Plugin{}, false, fmt.Errorf("decode CLI extension in %q: %w", path, err)
+	}
+	plugin, err := compilePlugin(directory, path, manifest, declared)
+	if err != nil {
+		return extensions.Plugin{}, false, fmt.Errorf("validate CLI extension in %q: %w", path, err)
 	}
 	return plugin, true, nil
 }
@@ -293,46 +300,25 @@ func validateManifestSource(path string, info os.FileInfo) error {
 	return nil
 }
 
-func compilePlugin(directory string, declared pluginManifest) (extensions.Plugin, error) {
-	plugin, err := compilePluginMetadata(declared)
-	if err != nil {
-		return extensions.Plugin{}, err
+func compilePlugin(directory, manifestPath string, manifest packagefile.Manifest, declared commandDeclaration) (extensions.Plugin, error) {
+	if declared.Protocol != commandProtocolVersion {
+		return extensions.Plugin{}, fmt.Errorf("CLI command protocol %d, want %d", declared.Protocol, commandProtocolVersion)
+	}
+	if len(declared.Commands) == 0 {
+		return extensions.Plugin{}, errors.New("commands must contain at least one command")
 	}
 	executable, workingDirectory, err := resolveEntry(directory, declared.Entry)
 	if err != nil {
 		return extensions.Plugin{}, err
 	}
-	commands, err := compileCommands(declared.ID, executable, workingDirectory, declared.Contributes.Commands)
+	commands, err := compileCommands(manifest.Name, executable, workingDirectory, declared.Commands)
 	if err != nil {
 		return extensions.Plugin{}, err
 	}
-	plugin.Setup = contributeCommands(commands)
-	return plugin, nil
-}
-
-func compilePluginMetadata(declared pluginManifest) (extensions.Plugin, error) {
-	if declared.SchemaVersion != manifestSchemaVersion {
-		return extensions.Plugin{}, fmt.Errorf("schemaVersion is %d, want %d", declared.SchemaVersion, manifestSchemaVersion)
-	}
-	if extensions.ReservedPluginID(declared.ID) {
-		return extensions.Plugin{}, fmt.Errorf("plugin id %q uses the reserved terminal namespace", declared.ID)
-	}
-	if len(declared.Contributes.Commands) == 0 {
-		return extensions.Plugin{}, errors.New("contributes.commands must contain at least one command")
-	}
-	capabilities := make([]extensions.Capability, len(declared.Capabilities))
-	for i, capability := range declared.Capabilities {
-		capabilities[i] = extensions.Capability(capability)
-	}
-	plugin := extensions.Plugin{
-		ID: declared.ID, Version: declared.Version, APIVersion: declared.APIVersion,
-		Requires: slices.Clone(declared.Requires), Capabilities: capabilities,
-		Setup: func(*extensions.Scope) error { return nil },
-	}
-	if err := extensions.ValidateManifest(plugin); err != nil {
-		return extensions.Plugin{}, err
-	}
-	return plugin, nil
+	return extensions.Plugin{
+		ID: manifest.Name, Version: manifest.Version, Source: manifestPath,
+		Requires: declared.Requires, Setup: contributeCommands(commands),
+	}, nil
 }
 
 func contributeCommands(commands []extensions.SlashCommand) func(*extensions.Scope) error {
@@ -400,7 +386,7 @@ func compileCommands(
 	manifests []commandManifest,
 ) ([]extensions.SlashCommand, error) {
 	if len(manifests) > maxManifestCommands {
-		return nil, fmt.Errorf("contributes.commands exceeds %d entries", maxManifestCommands)
+		return nil, fmt.Errorf("commands exceeds %d entries", maxManifestCommands)
 	}
 	seen := make(map[string]struct{}, len(manifests))
 	commands := make([]extensions.SlashCommand, 0, len(manifests))

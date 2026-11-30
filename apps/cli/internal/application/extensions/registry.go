@@ -24,11 +24,7 @@ func (s registrationSequence) successor() (registrationSequence, bool) {
 	return s + 1, true
 }
 
-type Capability string
-
 const HostNamespace = "terminal"
-
-const CommandsCapability Capability = HostNamespace + ".commands"
 
 func ReservedPluginID(id string) bool {
 	return id == HostNamespace || strings.HasPrefix(id, HostNamespace+".")
@@ -59,12 +55,11 @@ func (d *disposal) dispose() error {
 }
 
 type Scope struct {
-	mu              sync.Mutex
-	plugin          string
-	registry        *commandRegistry
-	commandsAllowed bool
-	disposables     []disposable
-	open            bool
+	mu          sync.Mutex
+	plugin      string
+	registry    *commandRegistry
+	disposables []disposable
+	open        bool
 }
 
 func (s *Scope) seal() []disposable {
@@ -75,12 +70,11 @@ func (s *Scope) seal() []disposable {
 }
 
 type Plugin struct {
-	ID           string
-	Version      string
-	APIVersion   int
-	Requires     []string
-	Capabilities []Capability
-	Setup        func(*Scope) error
+	ID       string
+	Version  string
+	Source   string
+	Requires []string
+	Setup    func(*Scope) error
 }
 
 type loadedPlugin struct {
@@ -124,9 +118,8 @@ func load(registry *commandRegistry, plugin Plugin) (*loadedPlugin, error) {
 	}
 	scope := &Scope{
 		plugin: plugin.ID, registry: registry,
-		commandsAllowed: slices.Contains(plugin.Capabilities, CommandsCapability),
-		disposables:     []disposable{release},
-		open:            true,
+		disposables: []disposable{release},
+		open:        true,
 	}
 	setupErr := setupSafely(plugin.Setup, scope)
 	disposables := scope.seal()
@@ -183,9 +176,6 @@ func (s *Scope) ContributeCommand(command SlashCommand) error {
 	defer s.mu.Unlock()
 	if !s.open {
 		return errScopeClosed
-	}
-	if !s.commandsAllowed {
-		return fmt.Errorf("extensions: plugin %q needs capability %q", s.plugin, CommandsCapability)
 	}
 	if err := command.Validate(); err != nil {
 		return err

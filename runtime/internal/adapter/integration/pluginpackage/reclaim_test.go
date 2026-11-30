@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/frame/distribution"
@@ -59,7 +60,7 @@ func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {
 	names := []string{"test.reclaim-one", "test.reclaim-two", "test.reclaim-three"}
 	for _, name := range names {
 		source := writePackage(t, map[string]string{
-			"plugin.json": `{"$schema":"` + manifestSchema + `","name":"` + name + `"}`,
+			"plugin.json": `{"$schema":"` + packagefile.ManifestSchema + `","name":"` + name + `"}`,
 		})
 		if _, err := materializePackage(t.Context(), releases, source); err != nil {
 			t.Fatal(err)

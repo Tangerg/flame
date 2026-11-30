@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 )
 
 type localExtensions struct {
@@ -18,7 +17,6 @@ type localExtensions struct {
 	status         *statusView
 
 	notify          func(string)
-	appendNote      func(label, body string)
 	closed          func() bool
 	commandsChanged func()
 }
@@ -45,21 +43,6 @@ func (e *localExtensions) registerCommands(add func(owner string, descriptor ext
 	}
 }
 
-func (e *localExtensions) ShowExtensions() {
-	statuses := e.host.Statuses()
-	lines := make([]string, 0, len(statuses)+len(e.issues))
-	for _, status := range statuses {
-		lines = append(lines, formatPluginStatus(status))
-	}
-	for _, issue := range e.issues {
-		lines = append(lines, fmt.Sprintf("failed   source:%s · %v", issue.Source, issue.Err))
-	}
-	if len(lines) == 0 {
-		lines = append(lines, "No local command extensions installed")
-	}
-	e.appendNote("local command extensions", strings.Join(lines, "\n"))
-}
-
 func unloadedPluginsNotice(results []extensions.LifecycleResult, issues []extensions.SourceIssue) string {
 	unloaded := len(issues)
 	for _, result := range results {
@@ -71,34 +54,9 @@ func unloadedPluginsNotice(results []extensions.LifecycleResult, issues []extens
 	case 0:
 		return ""
 	case 1:
-		return "1 plugin did not load · /extensions for details"
+		return "1 plugin did not load · /plugins for details"
 	default:
-		return fmt.Sprintf("%d plugins did not load · /extensions for details", unloaded)
-	}
-}
-
-func formatPluginStatus(status extensions.Status) string {
-	line := fmt.Sprintf("%-8s %s@%s", status.Phase, status.ID, status.Version)
-	line += " · capabilities " + formatCapabilities(status)
-	if len(status.Requires) > 0 {
-		line += " · requires " + strings.Join(status.Requires, ", ")
-	}
-	if status.Detail != "" {
-		line += format.Separator + status.Detail
-	}
-	return line
-}
-
-func formatCapabilities(status extensions.Status) string {
-	switch {
-	case len(status.Capabilities) == 0:
-		return noneLabel
-	default:
-		capabilities := make([]string, len(status.Capabilities))
-		for i, capability := range status.Capabilities {
-			capabilities[i] = string(capability)
-		}
-		return strings.Join(capabilities, ", ")
+		return fmt.Sprintf("%d plugins did not load · /plugins for details", unloaded)
 	}
 }
 
@@ -128,7 +86,7 @@ func (e *localExtensions) ReloadPlugin(id string) {
 	case 1:
 		e.notify(fmt.Sprintf("plugin %s · %s · %v", failed[0].PluginID, failed[0].Phase, failed[0].Err))
 	default:
-		e.notify(fmt.Sprintf("%d plugins did not reload · /extensions for details", len(failed)))
+		e.notify(fmt.Sprintf("%d plugins did not reload · /plugins for details", len(failed)))
 	}
 }
 

@@ -4,9 +4,9 @@ go 1.27.4
 
 require (
 	github.com/Tangerg/acp v0.4.0
-	github.com/Tangerg/flame/packages/go-sdk v0.1.117-dev.20261130.tdb1feba33722
+	github.com/Tangerg/flame/packages/go-sdk v0.1.118-dev.20261130.t67eb80ab6a3f
 	github.com/Tangerg/flame/packages/local-runtime v0.1.16-dev.20261130.ta0f7b3ac459f
-	github.com/Tangerg/flame/runtime v0.1.293-dev.20261130.t0759e89c3fc0
+	github.com/Tangerg/flame/runtime v0.1.294-dev.20261130.tb3ceebbd6325
 	github.com/Tangerg/frame v0.5.0
 	github.com/Tangerg/oolong/extensions/highlight v0.27.2
 	github.com/Tangerg/oolong/extensions/latex v0.30.0
@@ -21,7 +21,6 @@ require (
 	github.com/spf13/pathologize v1.1.0
 	github.com/spf13/pflag v1.1.0
 	github.com/spf13/viper v1.21.0
-	golang.org/x/mod v0.43.0
 	modernc.org/sqlite v1.62.0
 )
 

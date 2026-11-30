@@ -29,12 +29,12 @@ type LifecycleResult struct {
 }
 
 type Status struct {
-	ID           string
-	Version      string
-	Requires     []string
-	Capabilities []Capability
-	Phase        LifecyclePhase
-	Detail       string
+	ID       string
+	Version  string
+	Requires []string
+	Source   string
+	Phase    LifecyclePhase
+	Detail   string
 }
 
 type Host struct {
@@ -132,7 +132,7 @@ func (h *Host) statusLocked(id string) Status {
 		detail = state.Err.Error()
 	}
 	return Status{
-		ID: plugin.ID, Version: plugin.Version, Requires: slices.Clone(plugin.Requires), Capabilities: slices.Clone(plugin.Capabilities),
+		ID: plugin.ID, Version: plugin.Version, Requires: slices.Clone(plugin.Requires), Source: plugin.Source,
 		Phase: state.Phase, Detail: detail,
 	}
 }
