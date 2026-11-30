@@ -1678,6 +1678,10 @@
     "v0.1.292-dev.20261130.t697bb39fd53a": {
       "tree": "697bb39fd53a57c97f19069300206f3c899bca24",
       "time": "2026-11-30T10:45:30Z"
+    },
+    "v0.1.293-dev.20261130.t0759e89c3fc0": {
+      "tree": "0759e89c3fc08024854869d624fbae7daa85ec16",
+      "time": "2026-11-30T10:53:07Z"
     }
   },
   "github.com/Tangerg/flame/apps/cli": {
