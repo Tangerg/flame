@@ -126,6 +126,11 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (s
 	case wire.ClaimRecheck:
 		return empty, knowledge.ErrRevisionConflict
 	}
+	for _, citation := range view.Evidence {
+		if strings.TrimSpace(citation.Excerpt) == "" {
+			return empty, errClaimInvalid
+		}
+	}
 	encoded, err := json.Marshal(newVersion)
 	if err != nil {
 		return empty, err

@@ -372,7 +372,8 @@ function Research({
     Number.isSafeInteger(end) &&
     start >= 1 &&
     end >= start &&
-    end <= lines.length;
+    end <= lines.length &&
+    lines.slice(start - 1, end).some((line) => line.trim() !== "");
   const mutable = busy || !!retry || project.archived === true;
   const projectDocument =
     document?.document.project === project.id ? document.document : undefined;

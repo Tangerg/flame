@@ -406,6 +406,14 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		if blank := readPage(1, 3); blank.Text != "" {
 			t.Fatalf("blank original page was not preserved: %+v", blank)
 		}
+		blankCitation := call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+			"project": first.ID, "id": "empty-quote", "expectedRevision": 0,
+			"statement": "Unsubstantiated observation", "reason": "The selected page was blank",
+			"citations": []map[string]any{{"documentId": "quote", "revision": 1, "page": 3, "firstLine": 1, "lastLine": 1}},
+		}, "blank-page-citation")
+		if blankCitation.Failure == nil || blankCitation.Failure.Code != "invalid_claim" {
+			t.Fatalf("a blank OCR page became accepted evidence: %+v", blankCitation)
+		}
 		lines := strings.Split(original.Text, "\n")
 		line := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, "420.00") })
 		if line < 0 {
