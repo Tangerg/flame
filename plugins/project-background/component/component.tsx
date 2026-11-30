@@ -24,7 +24,6 @@ import {
   Panel,
   PanelSection,
   PanelTitle,
-  TextArea,
   TextField,
 } from "@flame/ui";
 
@@ -40,9 +39,6 @@ import { ko } from "./locales/ko";
 const catalogs = { en, zh, "zh-TW": zhTW, de, es, fr, ja, ko };
 
 type Translation = ReturnType<typeof useTranslator>;
-type Draft = Omit<ProjectBackgroundPolicy, "pullRequests"> & {
-  pullRequestsText: string;
-};
 type SaveState =
   | { phase: "saving" }
   | { phase: "failed"; error: unknown }
@@ -90,7 +86,7 @@ function BackgroundWork({
     error?: unknown;
   }>(context);
   const [refresh, setRefresh] = useState(0);
-  const [draft, setDraft] = useState<Draft>();
+  const [draft, setDraft] = useState<ProjectBackgroundPolicy>();
   const [saveState, setSaveState] = useContextState<SaveState>(context);
   const [openError, setOpenError] = useContextState<string>(context);
   const saving = saveState?.phase === "saving";
@@ -181,20 +177,10 @@ function BackgroundWork({
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (disabled) return;
-                  const { pullRequestsText, ...policy } = draft;
                   void save(() =>
                     track((savingSignal) =>
                       runtime.projects.background.setPolicy(
-                        {
-                          projectId,
-                          policy: {
-                            ...policy,
-                            pullRequests: pullRequestsText
-                              .split("\n")
-                              .map((ref) => ref.trim())
-                              .filter(Boolean),
-                          },
-                        },
+                        { projectId, policy: draft },
                         savingSignal,
                       ),
                     ),
@@ -241,19 +227,6 @@ function BackgroundWork({
                     />
                   </FormField>
                 </FormRow>
-                <FormField label={t("pullRequests")}>
-                  <TextArea
-                    value={draft.pullRequestsText}
-                    onChange={(event) =>
-                      setDraft({
-                        ...draft,
-                        pullRequestsText: event.target.value,
-                      })
-                    }
-                    placeholder="owner/repo#42"
-                    disabled={disabled}
-                  />
-                </FormField>
                 <FormActions label={t("settings")}>
                   {unconfirmed ? (
                     <Button
@@ -287,13 +260,7 @@ function BackgroundWork({
             ) : (
               <Button
                 size="sm"
-                onClick={() => {
-                  const { pullRequests, ...policy } = data.policy;
-                  setDraft({
-                    ...policy,
-                    pullRequestsText: pullRequests.join("\n"),
-                  });
-                }}
+                onClick={() => setDraft(data.policy)}
               >
                 {t("settings")}
               </Button>
@@ -310,15 +277,6 @@ function BackgroundWork({
           {t("refresh")}
         </Button>
       </PanelSection>
-      {data && data.policy.pullRequests.length > 0 && (
-        <PanelSection title={t("pullRequests")}>
-          <ul>
-            {data.policy.pullRequests.map((ref) => (
-              <li key={ref}>{ref}</li>
-            ))}
-          </ul>
-        </PanelSection>
-      )}
       {data && data.recent.length > 0 && (
         <PanelSection title={t("recent")}>
           {openError && <p role="alert">{openError}</p>}

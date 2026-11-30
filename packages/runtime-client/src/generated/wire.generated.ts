@@ -481,7 +481,7 @@ export interface CommandResult {
   page?: CommandOutputPage;
 }
 
-export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "export" | "workspaceView" | "settingsPane" | "clientEffect" | "messageAction" | "sessionAction" | "fileRenderer" | "toolResultRenderer";
+export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "export" | "workspaceView" | "projectView" | "settingsPane" | "clientEffect" | "messageAction" | "sessionAction" | "fileRenderer" | "toolResultRenderer";
 
 export type ComponentScope = "installation" | "workspace" | "session" | "client" | "file" | "toolResult";
 
@@ -1818,7 +1818,6 @@ export interface ProjectBackgroundPolicy {
   maxActive: number;
   maxDailyRuns: number;
   paused: boolean;
-  pullRequests: string[];
   revision: number;
 }
 
@@ -2764,7 +2763,7 @@ export const WIRE_ENUMS = {
   CancelRunResponseType: ["root", "child"],
   CapabilityRequirementType: ["feature", "interruptType", "runtimeTopic"],
   ChangeStatus: ["added", "deleted", "modified", "moved"],
-  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "export", "workspaceView", "settingsPane", "clientEffect", "messageAction", "sessionAction", "fileRenderer", "toolResultRenderer"],
+  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "export", "workspaceView", "projectView", "settingsPane", "clientEffect", "messageAction", "sessionAction", "fileRenderer", "toolResultRenderer"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
   ContentBlockType: ["text", "image", "reference"],
   DiffBaselineType: ["head", "mergeBase", "emptyTree"],

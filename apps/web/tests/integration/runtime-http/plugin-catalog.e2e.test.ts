@@ -28,7 +28,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     );
     if (!panel?.enabled) throw new Error("Background work was not installed and enabled");
     const component = panel.selected.components.find(
-      ({ material, placement }) => material === "project" && placement === "workspaceView",
+      ({ placement }) => placement === "projectView",
     );
     if (!component) throw new Error("Background work was not declared for Project Home");
     const resource = {

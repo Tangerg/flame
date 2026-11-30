@@ -10,7 +10,6 @@ export const ko = {
   pause: "새 백그라운드 실행 일시 중지",
   maxActive: "동시 실행 수",
   maxDaily: "일일 실행 한도",
-  pullRequests: "풀 리퀘스트 링크, 한 줄에 하나",
   cancel: "취소",
   save: "저장",
   project: "프로젝트 ID {{id}}",

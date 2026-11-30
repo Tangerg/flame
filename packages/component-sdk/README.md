@@ -179,11 +179,6 @@ retires the captured context. Calls honor its signal and track boundary. A
 component may publish an optional generic material key for a navigation consumer;
 the loader projects it without a business-specific branch.
 
-A `workspaceView` with `material: "project"` contributes an action to Project
-Home. The host passes the displayed Project ID as the view target. The
-component can observe that target through `context.views.subscribeTarget` and
-defines the addresses for any more specific links within its own view.
-
 Within one workspace, a `workspaceChangesAction` keeps its mounted source
 control across file-focus revisions so the Host can restore focus when the user
 returns from inspection. The action receives a new captured context for each
@@ -194,6 +189,11 @@ render when either is absent. They do not receive file-focus changes; workspace-
 components retain their required focus projection. Memory uses this scope to keep user
 memory available without a workspace while capturing project targets explicitly.
 `WorkspaceContext.focus` is optional for client scope; focus consumers require it.
+
+A `projectView` has client scope. Project Home adds the view when its package
+is admitted and supplies the opened Project ID through
+`context.views.subscribeTarget`. Views can use their own target syntax for
+links to details. The initial Project is the one opened from Project Home.
 
 File-scoped renderers receive `context.file`, a frozen `CapturedFile` containing
 one accepted Runtime read and its workspace, path and bounds. It is recorded data;

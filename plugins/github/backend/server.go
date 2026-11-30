@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
@@ -85,6 +86,14 @@ func newServer(connector *connector) (*sdk.Server, *pluginmcp.Backend, error) {
 		registerTeamGrant(backend, connector, contracts.TeamGrant),
 		registerTeamRevoke(backend, connector, contracts.TeamRevoke),
 		registerRead(backend, &tools, contracts.ReviewWork, "review_work", connector.readReviewWork),
+		contracts.ProjectReviewLinks.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ProjectReviewTarget]) (wire.ProjectReviewLinks, error) {
+			project, err := identity.ParseProject(command.Input.ProjectID)
+			if err != nil {
+				return wire.ProjectReviewLinks{}, refused(refusalInvalidRequest, "select a project")
+			}
+			return connector.store.reviewLinks(ctx, project)
+		}),
+		pluginstorage.RegisterCommand(backend, connector.store.db, contracts.SetProjectReviewLinks, classify, connector.store.prepareReviewLinks),
 		contracts.UpdateReviewWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ReviewWorkChange]) (wire.ReviewWork, error) {
 			return connector.changeReviewWork(ctx, command, contracts.UpdateReviewWork.Name())
 		}),

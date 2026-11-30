@@ -10,7 +10,6 @@ export const zh = {
   pause: "暂停新的后台运行",
   maxActive: "并发运行数",
   maxDaily: "每日接单上限",
-  pullRequests: "PR 链接，每行一个",
   cancel: "取消",
   save: "保存",
   project: "项目 ID {{id}}",

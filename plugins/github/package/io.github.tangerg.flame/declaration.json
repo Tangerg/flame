@@ -105,14 +105,13 @@
         "ko": "풀 리퀘스트 검토"
       },
       "scope": "client",
-      "placement": "workspaceView",
+      "placement": "projectView",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "GitHubReviews",
       "contribution": "github-operations"
     },
     {
       "id": "github-issue-deliveries",
-      "material": "project",
       "title": "Issue deliveries",
       "localizedTitles": {
         "zh": "Issue 交付",
@@ -124,21 +123,20 @@
         "ko": "이슈 인도"
       },
       "scope": "client",
-      "placement": "workspaceView",
+      "placement": "projectView",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "GitHubIssueDeliveries",
       "contribution": "github-operations"
     },
     {
       "id": "github-project-team",
-      "material": "project",
       "title": "Team and work intake",
       "localizedTitles": {
         "zh": "团队与工作收件箱",
         "zh-TW": "團隊與工作收件匣"
       },
       "scope": "client",
-      "placement": "workspaceView",
+      "placement": "projectView",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "GitHubProjectTeam",
       "contribution": "github-operations"

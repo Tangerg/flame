@@ -10,7 +10,6 @@ export const es = {
   pause: "Pausar nuevas ejecuciones",
   maxActive: "Ejecuciones simultáneas",
   maxDaily: "Límite diario",
-  pullRequests: "Enlaces a solicitudes de incorporación, uno por línea",
   cancel: "Cancelar",
   save: "Guardar",
   project: "ID del proyecto {{id}}",

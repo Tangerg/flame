@@ -2786,6 +2786,111 @@
       ],
       "type": "object"
     },
+    "ProjectReviewChange": {
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "items": {
+            "$ref": "#/$defs/SetProjectReviewLinksV1InputWireReviewWorkInput"
+          },
+          "maxItems": 16,
+          "type": "array"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "projectId",
+        "revision",
+        "links"
+      ],
+      "type": "object"
+    },
+    "ProjectReviewLinksV1Input": {
+      "$ref": "#/$defs/ProjectReviewTarget"
+    },
+    "ProjectReviewLinksV1Output": {
+      "$ref": "#/$defs/ProjectReviewLinksV1OutputWireProjectReviewLinks"
+    },
+    "ProjectReviewLinksV1OutputWireProjectReviewLinks": {
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "items": {
+            "$ref": "#/$defs/ProjectReviewLinksV1OutputWireReviewWorkInput"
+          },
+          "maxItems": 16,
+          "type": "array"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "links"
+      ],
+      "type": "object"
+    },
+    "ProjectReviewLinksV1OutputWireReviewWorkInput": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "repository": {
+          "maxLength": 256,
+          "minLength": 3,
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 129,
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "number"
+      ],
+      "type": "object"
+    },
+    "ProjectReviewTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "type": "object"
+    },
     "PublishIssueDeliveryInput": {
       "additionalProperties": false,
       "properties": {
@@ -3267,7 +3372,10 @@
       ],
       "type": "object"
     },
-    "ReviewWorkInput": {
+    "ReviewWorkV1Input": {
+      "$ref": "#/$defs/ReviewWorkV1InputWireReviewWorkInput"
+    },
+    "ReviewWorkV1InputWireReviewWorkInput": {
       "additionalProperties": false,
       "properties": {
         "number": {
@@ -3295,9 +3403,6 @@
         "number"
       ],
       "type": "object"
-    },
-    "ReviewWorkV1Input": {
-      "$ref": "#/$defs/ReviewWorkInput"
     },
     "ReviewWorkV1Output": {
       "$ref": "#/$defs/ReviewWorkV1OutputWireReviewWork"
@@ -3771,6 +3876,97 @@
         "findings",
         "needsRecheck",
         "discussion"
+      ],
+      "type": "object"
+    },
+    "SetProjectReviewLinksV1Input": {
+      "$ref": "#/$defs/ProjectReviewChange"
+    },
+    "SetProjectReviewLinksV1InputWireReviewWorkInput": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "repository": {
+          "maxLength": 256,
+          "minLength": 3,
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 129,
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "number"
+      ],
+      "type": "object"
+    },
+    "SetProjectReviewLinksV1Output": {
+      "$ref": "#/$defs/SetProjectReviewLinksV1OutputWireProjectReviewLinks"
+    },
+    "SetProjectReviewLinksV1OutputWireProjectReviewLinks": {
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "items": {
+            "$ref": "#/$defs/SetProjectReviewLinksV1OutputWireReviewWorkInput"
+          },
+          "maxItems": 16,
+          "type": "array"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "links"
+      ],
+      "type": "object"
+    },
+    "SetProjectReviewLinksV1OutputWireReviewWorkInput": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "repository": {
+          "maxLength": 256,
+          "minLength": 3,
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 129,
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "number"
       ],
       "type": "object"
     },

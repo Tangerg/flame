@@ -60,4 +60,11 @@ export const en = {
   continue: "Continue from this comment",
   composerUnavailable: "Open a conversation to add this reference.",
   loading: "Reading review…",
+  links: "Saved pull requests",
+  linksProject: "Open a Project to manage its pull requests.",
+  linksEdit: "Edit links",
+  linksLabel: "Pull request references, one per line",
+  linksInvalid: "Enter a pull request reference such as owner/repo#42.",
+  linksSave: "Save",
+  linksCancel: "Cancel",
 } as const;

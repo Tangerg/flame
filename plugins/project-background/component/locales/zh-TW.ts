@@ -10,7 +10,6 @@ export const zhTW = {
   pause: "暫停新的背景執行",
   maxActive: "同時執行數",
   maxDaily: "每日執行上限",
-  pullRequests: "PR 連結，每行一個",
   cancel: "取消",
   save: "儲存",
   project: "專案 ID {{id}}",

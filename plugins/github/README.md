@@ -4,14 +4,20 @@ The optional `flame.github` backend reads GitHub.com issues, pull requests,
 discussion, reviews, changed files, CI checks and UTF-8 repository files. It also
 creates and edits issues, manages discussion and inline comments, creates PRs,
 submits reviews and performs guarded direct merges. Typed operations and MCP tools
-enter the same use cases. GitHub owns every upstream business fact; this backend
+enter the same use cases. GitHub owns the upstream business facts. This backend
 owns original command admission, confirmed response receipts and read projections.
-It does not start Runs, construct models or compute accounting.
+It requests background work from Runtime, which owns Run admission, execution
+and accounting.
 
 Build/install this package through the ordinary
 [`first-party distribution`](../README.md). Its `github-operations` contribution
 exports `flame.github.v1`; generated contracts and TypeScript bindings live in
 `io.github.tangerg.flame/contracts`.
+
+Open Pull request reviews from Project Home to manage the Project's saved
+references. The GitHub plugin owns the links, their revision and their original
+command receipts. Saving a reference does not access GitHub or enable follow-up
+work. Opening a review uses the backend's existing access check.
 
 ## Credentials and private data
 

@@ -56,7 +56,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const access = useProjectsAccess();
   const agent = useAgent();
   const workspace = useWorkspace();
-  const extensions = useWorkspaceViews().filter((view) => view.material === "project");
+  const projectViews = useWorkspaceViews().filter((view) => view.projectView);
   const startSession = useStartProjectSession();
   const { data: sessions = EMPTY_SESSIONS } = useAgentSessions();
   const members = sessions
@@ -97,7 +97,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
               <Button variant="primary" size="sm" onClick={() => startSession(project.id)}>
                 {t("projects.home.newSession")}
               </Button>
-              {extensions.map((view) => (
+              {projectViews.map((view) => (
                 <Button
                   key={view.id}
                   variant="ghost"

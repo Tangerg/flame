@@ -63,8 +63,7 @@ func currentSchema() []string {
 			revision INTEGER NOT NULL CHECK (revision > 0),
 			paused INTEGER NOT NULL CHECK (paused IN (0, 1)),
 			max_active INTEGER NOT NULL CHECK (max_active BETWEEN 1 AND 32),
-			max_daily_runs INTEGER NOT NULL CHECK (max_daily_runs BETWEEN 1 AND 1000),
-			pull_requests TEXT NOT NULL CHECK (json_valid(pull_requests))
+			max_daily_runs INTEGER NOT NULL CHECK (max_daily_runs BETWEEN 1 AND 1000)
 		)`,
 		`CREATE TABLE IF NOT EXISTS project_background_runs (
 			run_id TEXT PRIMARY KEY,

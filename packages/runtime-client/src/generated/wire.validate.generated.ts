@@ -1026,7 +1026,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     output: text(),
     page: ref(() => CHECKS.CommandOutputPage),
   }, ["output"]),
-  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "export", "workspaceView", "settingsPane", "clientEffect", "messageAction", "sessionAction", "fileRenderer", "toolResultRenderer"]),
+  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "export", "workspaceView", "projectView", "settingsPane", "clientEffect", "messageAction", "sessionAction", "fileRenderer", "toolResultRenderer"]),
   ComponentScope: enumOf(["installation", "workspace", "session", "client", "file", "toolResult"]),
   ConfigurePluginRequest: object({
     digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
@@ -3708,9 +3708,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     maxActive: integer(),
     maxDailyRuns: integer(),
     paused: flag(),
-    pullRequests: array(text()),
     revision: integer(),
-  }, ["maxActive", "maxDailyRuns", "paused", "pullRequests", "revision"]),
+  }, ["maxActive", "maxDailyRuns", "paused", "revision"]),
   ProjectBackgroundRun: object({
     admittedAt: text(),
     outcome: text(),

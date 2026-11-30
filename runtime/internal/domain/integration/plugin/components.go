@@ -54,6 +54,10 @@ var componentPlacements = map[extension.ComponentPlacement]componentPlacement{
 		material: true,
 		refusal:  "workspace component has a renderer target",
 	},
+	extension.ComponentPlacementProjectView: {
+		scopes:  []extension.ComponentScope{extension.ComponentScopeClient},
+		refusal: "project view requires client context without renderer metadata",
+	},
 	extension.ComponentPlacementSettingsPane: {
 		scopes: []extension.ComponentScope{
 			extension.ComponentScopeClient, extension.ComponentScopeWorkspace, extension.ComponentScopeInstallation,

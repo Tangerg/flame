@@ -14,8 +14,7 @@
         "zh-TW": "背景工作"
       },
       "scope": "client",
-      "placement": "workspaceView",
-      "material": "project",
+      "placement": "projectView",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "ProjectBackground"
     }

@@ -10,7 +10,6 @@ export const ja = {
   pause: "新しい実行を一時停止",
   maxActive: "同時実行数",
   maxDaily: "1 日の受付上限",
-  pullRequests: "プルリクエストのリンク（1 行に 1 件）",
   cancel: "キャンセル",
   save: "保存",
   project: "プロジェクト ID {{id}}",

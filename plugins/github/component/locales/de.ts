@@ -62,4 +62,12 @@ export const de = {
   composerUnavailable:
     "Öffnen Sie eine Unterhaltung, um die Referenz hinzuzufügen.",
   loading: "Prüfung wird geladen…",
+  links: "Gespeicherte Pull Requests",
+  linksProject: "Öffnen Sie ein Projekt, um seine Pull Requests zu verwalten.",
+  linksEdit: "Links bearbeiten",
+  linksLabel: "Pull-Request-Referenzen, eine pro Zeile",
+  linksInvalid:
+    "Geben Sie eine Pull-Request-Referenz ein, z. B. owner/repo#42.",
+  linksSave: "Speichern",
+  linksCancel: "Abbrechen",
 } as const;

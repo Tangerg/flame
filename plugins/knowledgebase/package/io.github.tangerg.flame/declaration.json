@@ -35,10 +35,9 @@
         "ko": "프로젝트 조사"
       },
       "scope": "client",
-      "placement": "workspaceView",
+      "placement": "projectView",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "ProjectResearch",
-      "material": "project",
       "contribution": "knowledgebase-operations"
     }
   ]

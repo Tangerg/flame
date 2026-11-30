@@ -26,6 +26,7 @@ const (
 	ComponentPlacementSharedClientEffect     ComponentPlacement = "sharedClientEffect"
 	ComponentPlacementExport                 ComponentPlacement = "export"
 	ComponentPlacementWorkspaceView          ComponentPlacement = "workspaceView"
+	ComponentPlacementProjectView            ComponentPlacement = "projectView"
 	ComponentPlacementSettingsPane           ComponentPlacement = "settingsPane"
 	ComponentPlacementClientEffect           ComponentPlacement = "clientEffect"
 	ComponentPlacementMessageAction          ComponentPlacement = "messageAction"
@@ -35,7 +36,7 @@ const (
 )
 
 func (ComponentPlacement) Values() []string {
-	return []string{string(ComponentPlacementWorkspaceChangesAction), string(ComponentPlacementSharedClientEffect), string(ComponentPlacementExport), string(ComponentPlacementWorkspaceView), string(ComponentPlacementSettingsPane), string(ComponentPlacementClientEffect), string(ComponentPlacementMessageAction), string(ComponentPlacementSessionAction), string(ComponentPlacementFileRenderer), string(ComponentPlacementToolResultRenderer)}
+	return []string{string(ComponentPlacementWorkspaceChangesAction), string(ComponentPlacementSharedClientEffect), string(ComponentPlacementExport), string(ComponentPlacementWorkspaceView), string(ComponentPlacementProjectView), string(ComponentPlacementSettingsPane), string(ComponentPlacementClientEffect), string(ComponentPlacementMessageAction), string(ComponentPlacementSessionAction), string(ComponentPlacementFileRenderer), string(ComponentPlacementToolResultRenderer)}
 }
 
 type RendererSelectorKind string

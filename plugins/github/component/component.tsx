@@ -44,6 +44,11 @@ import { fr } from "./locales/fr";
 import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
 import { ProjectCheckEvidence, ReviewPatch } from "./reviewEvidence";
+import {
+  parseReviewReference,
+  ProjectReviewLinks,
+  reviewReference,
+} from "./reviewLinks";
 
 export { GitHubIssueDeliveries } from "./issueDelivery";
 
@@ -64,36 +69,51 @@ function newerWork(current: Work | undefined, observed: Work): Work {
     : observed;
 }
 
-function locate(target: string): Target | undefined {
-  const match =
-    /^([\w.-]+\/[\w.-]+)#([1-9][0-9]*)(?:@([a-f0-9]+:[a-f0-9]+))?$/iu.exec(
-      target,
-    );
-  if (!match) return;
-  const number = Number(match[2]);
-  if (Number.isSafeInteger(number))
-    return { repository: match[1]!, number, revision: match[3] };
-}
-
 export function GitHubReviews({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
-  const [address, setAddress] = useState("");
-  const [target, setTarget] = useState<Target>();
-  useEffect(
-    () =>
-      context.views?.subscribeTarget((value) => {
-        const selected = locate(value);
-        if (selected) {
-          setAddress(value);
-          setTarget(selected);
-        }
-      }),
-    [context.views],
-  );
-  const selected = locate(address.trim());
+  const [project, setProject] = useState("");
+  useEffect(() => context.views?.subscribeTarget(setProject), [context.views]);
 
   return (
     <Panel label={t("title")} header={<PanelTitle>{t("title")}</PanelTitle>}>
+      {project ? (
+        <ProjectReviews
+          key={project}
+          project={project}
+          context={context}
+          t={t}
+        />
+      ) : (
+        <p role="status">{t("linksProject")}</p>
+      )}
+    </Panel>
+  );
+}
+
+function ProjectReviews({
+  project,
+  context,
+  t,
+}: {
+  project: string;
+  context: ComponentContext;
+  t: Translation;
+}) {
+  const [address, setAddress] = useState("");
+  const [target, setTarget] = useState<Target>();
+  const selected = parseReviewReference(address.trim());
+
+  return (
+    <>
+      <ProjectReviewLinks
+        projectId={project}
+        context={context}
+        t={t}
+        openReview={(reference) => {
+          setAddress(reviewReference(reference));
+          setTarget(reference);
+        }}
+      />
       <PanelSection title={t("open")}>
         <form
           onSubmit={(event) => {
@@ -117,13 +137,13 @@ export function GitHubReviews({ context, locale }: PluginComponentProps) {
       </PanelSection>
       {target && (
         <Review
-          key={JSON.stringify(target)}
+          key={reviewReference(target)}
           target={target}
           context={context}
           t={t}
         />
       )}
-    </Panel>
+    </>
   );
 }
 

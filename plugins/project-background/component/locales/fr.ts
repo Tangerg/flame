@@ -10,7 +10,6 @@ export const fr = {
   pause: "Suspendre les nouvelles exécutions",
   maxActive: "Exécutions simultanées",
   maxDaily: "Limite quotidienne",
-  pullRequests: "Liens de pull request, un par ligne",
   cancel: "Annuler",
   save: "Enregistrer",
   project: "Identifiant du projet {{id}}",

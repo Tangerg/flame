@@ -10,7 +10,6 @@ export const en = {
   pause: "Pause new background runs",
   maxActive: "Concurrent runs",
   maxDaily: "Daily run limit",
-  pullRequests: "Pull request links, one per line",
   cancel: "Cancel",
   save: "Save",
   recover: "Recover original save",

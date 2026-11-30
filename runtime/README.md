@@ -164,8 +164,10 @@ Run command identity across retries. Project settings pause new admissions and
 set simultaneous and UTC daily Run limits. Waiting Runs occupy an active slot
 until terminal settlement. An accepted Run counts for the day even if its
 Session is retired. The GitHub review view opens the original work by
-repository, number and optional revision. The GitHub contribution owns follow
-settings, decisions and publication receipts.
+repository, number and optional revision. The GitHub contribution owns saved
+Project review references, follow settings, decisions and publication receipts.
+Use a fresh Runtime data directory after removing review references from the
+Project policy schema. Re-enter any saved references in the installed GitHub view.
 
 Core `2026-11-30.1` accepts named events from authenticated background
 backends. Runtime records the backend's installation and release with each

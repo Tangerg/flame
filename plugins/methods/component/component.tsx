@@ -114,7 +114,7 @@ export function ProjectMethods({ context, locale }: PluginComponentProps) {
   const [target, setTarget] = useState("");
   useEffect(() => context.views?.subscribeTarget(setTarget), [context.views]);
   const [project, execution] = target.split("/");
-  const projectID = project || context.project?.id;
+  const projectID = project;
   return (
     <Panel
       label={labels.title}

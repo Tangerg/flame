@@ -74,11 +74,10 @@ type BackgroundSource struct {
 }
 
 type ProjectBackgroundPolicy struct {
-	Revision     int64    `json:"revision"`
-	Paused       bool     `json:"paused"`
-	MaxActive    int      `json:"maxActive"`
-	MaxDailyRuns int      `json:"maxDailyRuns"`
-	PullRequests []string `json:"pullRequests"`
+	Revision     int64 `json:"revision"`
+	Paused       bool  `json:"paused"`
+	MaxActive    int   `json:"maxActive"`
+	MaxDailyRuns int   `json:"maxDailyRuns"`
 }
 
 type SetProjectBackgroundPolicyRequest struct {

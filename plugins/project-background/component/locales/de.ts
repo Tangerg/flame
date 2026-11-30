@@ -10,7 +10,6 @@ export const de = {
   pause: "Neue Hintergrundläufe pausieren",
   maxActive: "Parallele Läufe",
   maxDaily: "Tageslimit",
-  pullRequests: "Pull-Request-Links, einer pro Zeile",
   cancel: "Abbrechen",
   save: "Speichern",
   project: "Projekt-ID {{id}}",

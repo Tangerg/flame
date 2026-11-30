@@ -60,4 +60,11 @@ export const ja = {
   continue: "このコメントから続ける",
   composerUnavailable: "参照を追加するには会話を開いてください。",
   loading: "レビューを読み込み中…",
+  links: "保存済みプルリクエスト",
+  linksProject: "プルリクエストを管理するプロジェクトを開いてください。",
+  linksEdit: "リンクを編集",
+  linksLabel: "プルリクエストの参照を 1 行に 1 件入力",
+  linksInvalid: "owner/repo#42 形式のプルリクエスト参照を入力してください。",
+  linksSave: "保存",
+  linksCancel: "キャンセル",
 } as const;

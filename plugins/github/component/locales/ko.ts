@@ -60,4 +60,11 @@ export const ko = {
   continue: "이 댓글에서 계속",
   composerUnavailable: "대화를 열어 참조를 추가하세요.",
   loading: "검토를 불러오는 중…",
+  links: "저장된 풀 리퀘스트",
+  linksProject: "풀 리퀘스트를 관리할 프로젝트를 여세요.",
+  linksEdit: "링크 편집",
+  linksLabel: "풀 리퀘스트 참조를 한 줄에 하나씩 입력",
+  linksInvalid: "owner/repo#42 형식의 풀 리퀘스트 참조를 입력하세요.",
+  linksSave: "저장",
+  linksCancel: "취소",
 } as const;

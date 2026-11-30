@@ -307,6 +307,7 @@ function contributePlacedComponent(
       localizedTitles: entry.localizedTitles,
       material: entry.material,
       dock: entry.scope === "workspace" || entry.scope === "session" ? entry.scope : undefined,
+      projectView: placement === "projectView",
       component: PlacedComponent,
     },
     { key: id },

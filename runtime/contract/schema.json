@@ -1670,6 +1670,7 @@
         "sharedClientEffect",
         "export",
         "workspaceView",
+        "projectView",
         "settingsPane",
         "clientEffect",
         "messageAction",
@@ -10009,12 +10010,6 @@
         "paused": {
           "type": "boolean"
         },
-        "pullRequests": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "revision": {
           "type": "integer"
         }
@@ -10023,7 +10018,6 @@
         "maxActive",
         "maxDailyRuns",
         "paused",
-        "pullRequests",
         "revision"
       ]
     },

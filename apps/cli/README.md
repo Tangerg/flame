@@ -374,18 +374,20 @@ may change the final route. The former `/utility inherit` command is removed.
 The terminal's `/plugins` reads the same Runtime installation catalog as
 `flame plugins list`: exact installation and selected digest, desired enablement,
 admitted presentation, observed realization and admission diagnostics. An open
-reader refreshes after `plugins.changed` and Runtime resynchronization. Local
-sideloaded command extensions use `/extensions`; `/reload` and `/unload` operate
-on that local extension host. They do not change Runtime installations.
+reader refreshes after `plugins.changed` and Runtime resynchronization. Runtime
+owns each installation ID, selected digest and backend execution on the machine
+that runs Runtime. A local command extension executes on the CLI machine and
+uses its local manifest identity. The CLI extension host owns its discovery and
+lifetime through `/extensions`, `/reload` and `/unload`.
 
 `flame plugins call --request '<JSON>'` takes a `route` with the exact installation,
 digest, contribution, contract, method and target, plus an `input` string containing
-feature JSON. Memory and Schedules terminal forms use those same installed business
-contracts. The pending-command file uses the nested route and retains the original
-input bytes.
+feature JSON. Memory, Schedules and Saved usage reports publish terminal forms on
+their installed business contracts. The pending-command file uses the nested
+route and retains the original input bytes.
 
 `flame plugins providers` reads explicit provider choices. Use
-`flame plugins select-provider --request '{"role":"memory","installationId":"…","contribution":"memory"}'`
+`flame plugins select-provider --request '{"role":"memory","installationId":"…","contribution":"memory-provider"}'`
 to select a declared installation/contribution for future calls. Enablement does
 not select a provider; several candidates may be enabled. Disabling or removing
 the selected provider leaves the choice unavailable rather than selecting another
