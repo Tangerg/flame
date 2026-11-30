@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import type { FlameClient } from "@flame/runtime-client";
+import type { IconGlyph, QuoteSource } from "@flame/ui";
 import type {
   AppliedChange,
   FileEntry,
@@ -243,6 +244,22 @@ export interface ComposerSlashHint {
   readonly description: string;
 }
 
+export interface TextSelectionInvocation {
+  readonly text: string;
+  readonly source:
+    | Exclude<QuoteSource, { kind: "file" }>
+    | { readonly kind: "file"; readonly reference: string };
+  readonly composer: CapturedComposer;
+}
+
+export interface TextSelectionAction {
+  readonly id: string;
+  readonly label: string;
+  readonly glyph: IconGlyph;
+  readonly combo?: string;
+  run(invocation: TextSelectionInvocation): void;
+}
+
 export interface TranscriptRailMessage {
   readonly id: string;
   readonly role: string | null;
@@ -320,6 +337,7 @@ export interface ComponentContext {
   // Session before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
   registerComposerSlashHint(hint: ComposerSlashHint): () => void;
+  registerTextSelectionAction(action: TextSelectionAction): () => void;
   // Client effects observe the Host's settled root-run facts. The captured
   // lifetime joins callbacks and refuses new observations after withdrawal.
   subscribeRootRunSettlements(

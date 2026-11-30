@@ -1,21 +1,26 @@
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
 import { quotedLineOf, quotedReaderOf, isConcealed } from "@flame/ui";
+import type { TextSelectionAction, TextSelectionInvocation } from "@flame/component-sdk";
+import { defineExtensionPoint } from "@/extensions/contracts";
+import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import { formatFileRef } from "@/features/agent/public/fileRefs";
 import type { ComposerAccess } from "./composer";
-import { type ComposerReference } from "@/features/composer/domain/draft";
-import { quoteReference } from "../quote-selection/quoteReference";
 import { fileContentRows } from "@/lib/highlight/pierreMarkup";
 
-export function captureComposerSelectionQuote(
-  composer: ComposerAccess,
-  trigger?: Node,
-): (() => boolean) | null {
-  const reference = captureQuote(trigger);
-  if (!reference) return null;
-  const add = composer.captureAddReference();
-  return () => add(reference);
+export const TEXT_SELECTION_ACTION = defineExtensionPoint<TextSelectionAction>({
+  id: "flame.composer.textSelectionAction",
+  keying: "single",
+  keyOf: (action) => action.id,
+});
+
+export function useTextSelectionActions() {
+  return useExtensionPoint(TEXT_SELECTION_ACTION);
 }
 
-function captureQuote(trigger?: Node): ComposerReference | null {
+export function captureTextSelection(
+  captureAddReference: ComposerAccess["captureAddReference"],
+  trigger?: Node,
+): TextSelectionInvocation | null {
   const selection = document.getSelection();
   if (!selection) return null;
   // WebKit can report a collapsed document selection for selected shadow text.
@@ -34,16 +39,17 @@ function captureQuote(trigger?: Node): ComposerReference | null {
     isConcealed(reader.host)
   )
     return null;
-  if (reader.source.kind !== "file") return quoteReference(reader.source, text);
+  const composer = { addReference: captureAddReference() };
+  if (reader.source.kind !== "file") return { source: reader.source, text, composer };
   const first = quotedLineOf(range.startContainer);
   const last = quotedLineOf(range.endContainer);
-  return quoteReference(
-    reader.source,
-    text,
+  const lines: [number, number] | null =
     first !== null && last !== null
       ? [Math.min(first, last), Math.max(first, last)]
-      : wholeSourceLineRange(range),
-  );
+      : wholeSourceLineRange(range);
+  const path = reader.source.path;
+  const reference = lines ? formatFileRef({ path, line: lines[0], column: 0 }, lines[1]) : path;
+  return { source: { kind: "file", reference }, text, composer };
 }
 
 function wholeSourceLineRange(range: StaticRange): [number, number] | null {

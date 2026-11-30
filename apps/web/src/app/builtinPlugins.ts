@@ -14,7 +14,6 @@ import { type AnyPlugin } from "dougong";
 import appearance from "@/features/settings/appearance";
 import approvalsPane from "@/features/approvals/index";
 import chatSearch from "@/features/chat/search/index";
-import quoteSelection from "@/features/composer/quote-selection/index";
 import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
 import { composerRunOptions } from "@/features/composer/index";
@@ -150,7 +149,6 @@ export function createBuiltinPlugins(
   const overlays: AnyPlugin[] = [
     toaster,
     chatSearch,
-    quoteSelection(composerAccess),
     defaultCommands(
       agentAccess,
       composerAccess,

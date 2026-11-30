@@ -855,7 +855,6 @@
   "file.loadLater_one": "Afficher {{count}} ligne de plus",
   "file.loadLater_many": "Afficher {{count}} de lignes de plus",
   "file.loadLater_other": "Afficher {{count}} lignes de plus",
-  "quote.selection": "Citer dans le message",
   "session.row.more": "Autres actions pour {{title}}",
   "workIndex.row.waiting_one": "{{count}} en attente",
   "workIndex.row.waiting_many": "{{count}} en attente",

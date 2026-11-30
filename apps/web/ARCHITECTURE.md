@@ -122,9 +122,10 @@ context. Workspace owns navigation and export commands; the generic loader owns
 module/resources and lifetime rather than trajectory business data.
 
 Small features keep cohesive files directly under their feature directory,
-including `chat/context-usage` and `composer/quote-selection`.
-Coding prompts and turn navigation are installed packages. The Composer owns
-draft insertion, and the transcript reader owns message positioning and reveal.
+including `chat/context-usage`.
+Coding prompts, selection quote and turn navigation are installed packages.
+The Composer owns captured draft edits and serves marked reader selections to
+installed selection actions. The transcript reader owns positioning and reveal.
 `workspace/toolViewOpener.ts` is a single contribution; it needs no wrapper folder.
 Layer checks apply to these flat features as well as larger layered ones.
 

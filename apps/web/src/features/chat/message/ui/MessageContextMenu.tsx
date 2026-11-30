@@ -2,7 +2,11 @@ import { iconGlyph } from "@/ui/icons/index";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useAgent } from "@/features/agent/public/agent";
 import { useComposer } from "@/features/composer/public/composer";
-import { captureComposerSelectionQuote } from "@/features/composer/public/selectionQuote";
+import type { TextSelectionInvocation } from "@flame/component-sdk";
+import {
+  captureTextSelection,
+  useTextSelectionActions,
+} from "@/features/composer/public/textSelection";
 import { useRuntime } from "@/features/connection/public/runtime";
 import * as stylex from "@stylexjs/stylex";
 import { type Message } from "@/features/agent/public/sessionView";
@@ -112,7 +116,8 @@ export function MessageContextMenu({ msg, label, children }: Props) {
 
   const t = useT();
   const afterClose = useRef<{ run: (() => void) | undefined } | null>(null);
-  const [appendQuote, setAppendQuote] = useState<(() => boolean) | null>(null);
+  const selectionActions = useTextSelectionActions();
+  const [selection, setSelection] = useState<TextSelectionInvocation | null>(null);
   const copy = messageCopyPayloads(msg);
   const canRestoreFilesBeforeRun =
     useHasPrecedingRootRun(msg.runId) && runtimeCapability(runtimeAccess, "checkpoints");
@@ -125,13 +130,15 @@ export function MessageContextMenu({ msg, label, children }: Props) {
         if (!open) return;
         afterClose.current = null;
         const target = event.target;
-        const quote =
-          target instanceof Node ? captureComposerSelectionQuote(composerAccess, target) : null;
-        setAppendQuote(() => quote);
+        setSelection(
+          selectionActions.length > 0 && target instanceof Node
+            ? captureTextSelection(composerAccess.captureAddReference, target)
+            : null,
+        );
       }}
       onOpenChangeComplete={(open) => {
         if (open) return;
-        setAppendQuote(null);
+        setSelection(null);
         // Keep the action marker until the menu has settled final focus.
         const run = afterClose.current?.run;
         if (afterClose.current) afterClose.current.run = undefined;
@@ -140,16 +147,18 @@ export function MessageContextMenu({ msg, label, children }: Props) {
     >
       <ContextMenu.Trigger render={children as ReactElement} />
       <ContextMenu.Content aria-label={label} finalFocus={() => afterClose.current === null}>
-        {appendQuote && (
-          <ContextMenu.IconItem
-            glyph={iconGlyph("quote")}
-            onSelect={() => {
-              afterClose.current = { run: appendQuote };
-            }}
-          >
-            {t("quote.selection")}
-          </ContextMenu.IconItem>
-        )}
+        {selection &&
+          selectionActions.map((action) => (
+            <ContextMenu.IconItem
+              key={action.id}
+              glyph={action.glyph}
+              onSelect={() => {
+                afterClose.current = { run: () => action.run(selection) };
+              }}
+            >
+              {action.label}
+            </ContextMenu.IconItem>
+          ))}
         {menu.copyMarkdown && (
           <ContextMenu.IconItem
             glyph={iconGlyph("copy")}

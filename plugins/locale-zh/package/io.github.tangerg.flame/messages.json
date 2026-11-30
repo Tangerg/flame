@@ -813,7 +813,6 @@
   "file.mode.source": "源码",
   "file.loadEarlier_other": "显示前面 {{count}} 行",
   "file.loadLater_other": "再显示 {{count}} 行",
-  "quote.selection": "引用到消息",
   "session.row.more": "“{{title}}”的更多操作",
   "workIndex.row.waiting_other": "{{count}} 个待处理",
   "settings.font.codeSize": "代码字号",

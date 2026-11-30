@@ -2,17 +2,88 @@ import {
   type ClientCommand,
   type ComponentContext,
   type ComponentReference,
+  type TextSelectionAction,
 } from "@flame/component-sdk";
 import { disposeSymbol } from "dougong";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { trackContributionIO } from "@/extensions/contributionIO";
 import { reportPluginError } from "@/extensions/errors";
+import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { COMMAND } from "@/features/command/public/extensionPoints";
+import type { ComposerAccess } from "@/features/composer/public/composer";
 import { SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
+import {
+  captureTextSelection,
+  TEXT_SELECTION_ACTION,
+} from "@/features/composer/public/textSelection";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { failureMessage } from "@/lib/diagnostics";
 import { packageId } from "@/features/plugins/adapters/packages";
 import { pickTextFile } from "@/platform/pickTextFile";
+
+export function createTextSelectionActionRegistration(
+  lifetime: ContributionScope,
+  signal: AbortSignal,
+  component: ComponentReference,
+  captureAddReference: ComposerAccess["captureAddReference"],
+  notifications: NotificationFeed,
+): ComponentContext["registerTextSelectionAction"] {
+  const source = packageId(component.installationId);
+  return (action) => {
+    signal.throwIfAborted();
+    if (!action.id.trim() || !action.label.trim())
+      throw new Error("Text selection actions need an ID and label.");
+    const id = JSON.stringify([
+      "package",
+      component.installationId,
+      component.componentId,
+      "selection",
+      action.id,
+    ]);
+    if (lookupExtensionByKey(TEXT_SELECTION_ACTION, id))
+      throw new Error(`Text selection action "${action.id}" is already registered.`);
+
+    const available = () =>
+      !signal.aborted && lookupExtensionByKey(TEXT_SELECTION_ACTION, id) === entry;
+    const entry: TextSelectionAction = {
+      ...action,
+      id,
+      run(invocation) {
+        if (!available()) return;
+        try {
+          action.run({
+            ...invocation,
+            composer: {
+              addReference: (reference) =>
+                available() && invocation.composer.addReference(reference),
+            },
+          });
+        } catch (error) {
+          notifyCommandFailure(notifications, source, action.label, error);
+        }
+      },
+    };
+    const prepare = () => {
+      const selection = captureTextSelection(captureAddReference);
+      return selection ? () => entry.run(selection) : null;
+    };
+    const menu = lifetime.add(TEXT_SELECTION_ACTION, entry);
+    const command = lifetime.add(COMMAND, {
+      id,
+      label: { text: action.label },
+      combo: action.combo,
+      run: () => prepare()?.(),
+      prepareForMenu: prepare,
+    });
+    const stop = () => {
+      signal.removeEventListener("abort", stop);
+      menu[disposeSymbol]();
+      command[disposeSymbol]();
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    return stop;
+  };
+}
 
 export function createComposerSlashHintRegistration(
   lifetime: ContributionScope,
@@ -77,8 +148,7 @@ export function createClientCommandRegistration(
         const work = execute();
         void work.catch((error: unknown) => {
           if (signal.aborted) return;
-          reportPluginError(source, "command", error);
-          notifications.notify("error", `${label}: ${failureMessage(error)}`, { source });
+          notifyCommandFailure(notifications, source, label, error);
         });
         return work;
       },
@@ -92,4 +162,14 @@ export function createClientCommandRegistration(
     signal.addEventListener("abort", stop, { once: true });
     return stop;
   };
+}
+
+function notifyCommandFailure(
+  notifications: NotificationFeed,
+  source: ReturnType<typeof packageId>,
+  label: string,
+  error: unknown,
+) {
+  reportPluginError(source, "command", error);
+  notifications.notify("error", `${label}: ${failureMessage(error)}`, { source });
 }
