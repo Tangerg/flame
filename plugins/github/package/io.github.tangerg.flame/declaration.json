@@ -94,7 +94,6 @@
   "components": [
     {
       "id": "github-reviews",
-      "material": "project-pr-reviews",
       "title": "Pull request reviews",
       "localizedTitles": {
         "zh": "PR 复审",
@@ -113,7 +112,7 @@
     },
     {
       "id": "github-issue-deliveries",
-      "material": "project-issue-deliveries",
+      "material": "project",
       "title": "Issue deliveries",
       "localizedTitles": {
         "zh": "Issue 交付",
@@ -132,7 +131,7 @@
     },
     {
       "id": "github-project-team",
-      "material": "project-team",
+      "material": "project",
       "title": "Team and work intake",
       "localizedTitles": {
         "zh": "团队与工作收件箱",

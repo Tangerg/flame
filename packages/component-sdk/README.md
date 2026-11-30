@@ -179,6 +179,11 @@ retires the captured context. Calls honor its signal and track boundary. A
 component may publish an optional generic material key for a navigation consumer;
 the loader projects it without a business-specific branch.
 
+A `workspaceView` with `material: "project"` contributes an action to Project
+Home. The host passes the displayed Project ID as the view target. The
+component can observe that target through `context.views.subscribeTarget` and
+defines the addresses for any more specific links within its own view.
+
 Within one workspace, a `workspaceChangesAction` keeps its mounted source
 control across file-focus revisions so the Host can restore focus when the user
 returns from inspection. The action receives a new captured context for each

@@ -60,15 +60,20 @@ type Target = {
 type Messages = ReturnType<typeof useTranslator>;
 
 function navigationTarget(value: string): Target | undefined {
+  if (!value) return;
+  if (value[0] !== "{") return { project: value };
   try {
     const item = JSON.parse(value);
     if (typeof item?.project !== "string" || !item.project) return;
+    const material = typeof item.material === "string" ? item.material : undefined;
+    const claim = typeof item.claim === "string" ? item.claim : undefined;
+    if (!material && !claim) return;
     const number = (n: unknown) =>
       typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : undefined;
     return {
       project: item.project,
-      material: typeof item.material === "string" ? item.material : undefined,
-      claim: typeof item.claim === "string" ? item.claim : undefined,
+      material,
+      claim,
       revision: number(item.revision),
       page: number(item.page),
       firstLine: number(item.firstLine),

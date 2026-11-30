@@ -245,6 +245,7 @@ export interface Methods {
       get: (projectId: string, signal?: AbortSignal) => Promise<ProjectBackgroundActivity>;
       setPolicy: (
         params: SetProjectBackgroundPolicyRequest,
+        signal?: AbortSignal,
       ) => MutationPromise<ProjectBackgroundPolicy>;
     };
     list: (query?: ListProjectsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Project>>;
@@ -563,7 +564,7 @@ export function createMethods(
     projects: {
       background: {
         get: (projectId, signal) => call("projects.background.get", { projectId }, { signal }),
-        setPolicy: (params) => call("projects.background.setPolicy", params),
+        setPolicy: (params, signal) => call("projects.background.setPolicy", params, { signal }),
       },
       list: (query, signal) => call("projects.list", query ?? {}, { signal }),
       get: (projectId, signal) => call("projects.get", { projectId }, { signal }),

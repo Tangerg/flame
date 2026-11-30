@@ -1,7 +1,7 @@
 # Project Methods
 
-Install and enable Methods on a Runtime. Open a project, expand its Background
-section, and choose Methods. Save the change instruction, two independent review
+Install and enable Methods on a Runtime, then choose Methods from Project Home.
+Save the change instruction, two independent review
 instructions, and the exact model. Choose a managed worktree to run the saved
 version. Create worktrees from the Worktrees view.
 

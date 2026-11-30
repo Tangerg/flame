@@ -38,7 +38,7 @@
       "placement": "workspaceView",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "ProjectResearch",
-      "material": "project-research",
+      "material": "project",
       "contribution": "knowledgebase-operations"
     }
   ]

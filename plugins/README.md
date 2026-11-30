@@ -44,6 +44,10 @@ Task worktrees (`task-worktrees`) provides the Workspace dock panel for creating
 reviewing and handing off tasks. Runtime retains the worktree record and Git
 mutation receipts. See [`task-worktrees/README.md`](task-worktrees/README.md).
 
+Background work (`project-background`) presents a Project's admission settings
+and recent Runs. Runtime owns policy and receipts. See
+[`project-background/README.md`](project-background/README.md).
+
 Skill learning (`skills`) owns discovery choices, proposals, review decisions,
 learning cadence and archive advice. Runtime grants bounded call-scoped history,
 source-document and model access. It authorizes paths and publishes the approved

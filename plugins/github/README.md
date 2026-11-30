@@ -346,7 +346,7 @@ from relocated Go types.
 
 ## Team access and work intake
 
-Open **Team and work intake** from a Project's Background panel. A grant covers a
+Open **Team and work intake** from Project Home. A grant covers a
 specific original Issue delivery in the configured Project. The member name is
 retained in the access audit. GitHub's current eligibility is checked before a
 new grant and receipt are committed. The owner can grant task access, add verification
