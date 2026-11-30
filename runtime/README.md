@@ -188,10 +188,9 @@ Protocol `2026-11-30.3` projects installed terminal views that read registered
 Runtime queries. Rebuild Protocol clients and use the current Providers, MCP,
 Hooks and Skills packages for their terminal lists.
 
-Protocol `2026-12-01.2` admits the installed custom theme editor as well as
-Session-scoped `transcriptRail` and `transcriptSearch` components. Component
-runtime profile 16 includes text selection actions and external links to
-installed views. Rebuild the graphical Host and component packages together.
+Protocol `2026-12-01.3` admits the installed `goalEditor` component for a Goal's
+original workflow author. Rebuild the graphical Host and component packages
+with component runtime profile 17.
 
 The optional [Code Mode plugin](../plugins/code-mode/README.md) evaluates
 JavaScript for `run_script`. Runtime captures the selected engine with each Run

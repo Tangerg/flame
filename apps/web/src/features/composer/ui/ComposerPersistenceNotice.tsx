@@ -1,10 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCopy } from "@flame/ui";
+import { useCopy, SystemMessage } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { type ComposerAccess } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
-import { SystemMessage, TextButton } from "@/ui/index";
+import { TextButton } from "@/ui/index";
 
 const styles = stylex.create({
   actions: { display: "flex", flexWrap: "wrap", gap: space.s3, marginTop: space.s1 },

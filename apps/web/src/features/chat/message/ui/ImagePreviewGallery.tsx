@@ -13,7 +13,6 @@ import {
 } from "react";
 import { useT } from "@/lib/i18n/index";
 import { useCommandAction } from "@/features/command/public/commandAction";
-import { SystemMessage } from "@/ui/index";
 import {
   IconButton,
   ScrollRegion,
@@ -21,6 +20,7 @@ import {
   ImageViewport,
   type ImageSource,
   isImageCameraTarget,
+  SystemMessage,
 } from "@flame/ui";
 import { useImageSave } from "@/features/chat/public/imageSave";
 import { MESSAGE_CONTENT_SELECTOR } from "@/features/chat/message/ui/messageContent";

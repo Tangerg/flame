@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
-import { Button, HeadingLevel, Panel, PanelSection, PanelTitle, TextArea, vocab } from "@flame/ui";
+import { Button, HeadingLevel, Panel, PanelSection, PanelTitle, TextArea, vocab, SystemMessage } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
-import { SystemMessage } from "@/ui/atoms/system-message";
 import { labelText, useT } from "@/lib/i18n/index";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
 import { formatRelative } from "@/lib/i18n/relativeTime";

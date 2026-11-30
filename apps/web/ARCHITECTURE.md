@@ -131,6 +131,9 @@ order and owns positioning and reveal. Conversation search owns literal matches
 and the highlights it creates within that reader.
 The installed custom theme editor stages proposed colors. The appearance store
 owns contrast validation and the committed palette.
+The Goal row retains status and recovery and mounts the editor contributed by
+the Goal's captured author. The editor owns its draft and uses the existing Goal
+command owner to change the captured incarnation.
 `workspace/toolViewOpener.ts` is a single contribution; it needs no wrapper folder.
 Layer checks apply to these flat features as well as larger layered ones.
 

@@ -25,8 +25,6 @@ export { SelectTrigger } from "@/ui/atoms/select-trigger";
 export { CodeArtifact } from "@/ui/atoms/code-artifact";
 export { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 export { SkeletonList, SkeletonText } from "@/ui/atoms/skeleton";
-export { SystemMessage } from "@/ui/atoms/system-message";
-export { TextEditorDialog } from "@/ui/atoms/text-editor-dialog";
 export { TextButton } from "@/ui/atoms/text-button";
 
 export { StatusDot } from "@/ui/atoms/status-dot";

@@ -14,8 +14,6 @@ import {
 import { useT, type MessageKey, type Translate } from "@/lib/i18n/index";
 import { useCodeActionLabels } from "@/ui/index";
 import { DataError, DataView, SkeletonList } from "@/ui/index";
-import { SystemMessage } from "@/ui/index";
-import { TextEditorDialog } from "@/ui/index";
 import {
   ActionMenu,
   Badge,
@@ -29,6 +27,8 @@ import {
   RecordSummary,
   TextField,
   Toolbar,
+  SystemMessage,
+  TextEditorDialog,
 } from "@flame/ui";
 import { layout, rowInset, space } from "@flame/ui/tokens.stylex";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";

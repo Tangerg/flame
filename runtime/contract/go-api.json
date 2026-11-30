@@ -1494,6 +1494,11 @@
           "value": "\"fileRenderer\""
         },
         {
+          "name": "ComponentPlacementGoalEditor",
+          "type": "ComponentPlacement",
+          "value": "\"goalEditor\""
+        },
+        {
           "name": "ComponentPlacementMessageAction",
           "type": "ComponentPlacement",
           "value": "\"messageAction\""
@@ -10879,7 +10884,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.2\""
+          "value": "\"2026-12-01.3\""
         },
         {
           "name": "WorkspaceAvailable",

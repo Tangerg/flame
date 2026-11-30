@@ -448,15 +448,17 @@ receipt lexemes. Rebuild Runtime and CLI together; inline payloads are refused.
 Private receipts and local pending input records retain their original JSON and
 owner.
 
-Package management screens are plugin terminal views. An installed release
-declares each view's list method, row key, columns and actions; Runtime admits the
-declaration against the contribution's contract and resolves every form field's
-kind. Each view becomes a `/<view-id>` command: the bare command lists rows, and
-`/<view-id> <action> [key]` runs an action on the view or on the row whose key is
-the argument or its unique prefix. `application/pluginview` binds the declared
-literals, row fields, workspace/time-zone context and form values into one input
-and validates it against the contract before the call. The CLI compiles in no
-package type; Memory, Schedules and Saved usage reports use this same path.
+An installed release can declare a terminal list with a row key and columns.
+The bare `/<view-id>` command lists rows. Providers, MCP, Hooks and the Skill
+library declare read-only Runtime queries, and Runtime validates their methods
+and refresh topics against the public registry.
+
+Memory, Schedules and Saved usage reports declare views backed by a callable
+contribution. Runtime admits the declaration against its contract and resolves
+the form field kinds. `/<view-id> <action> [key]` runs a view action or an action
+on the row identified by its key or unique prefix. `application/pluginview`
+binds the declared literals, row fields, captured workspace or time zone and
+form values into one validated input.
 
 A query action calls directly. A mutation stages its complete request, command ID
 and replay guard in the workbench before dispatch under the intent

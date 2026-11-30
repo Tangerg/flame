@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 2,
+  "runtimeProfile": "io.github.tangerg.flame/component-runtime@17",
+  "entry": "component.js",
+  "modules": [
+    {
+      "path": "component.js",
+      "imports": [
+        "@flame/component-sdk",
+        "@flame/ui",
+        "@flame/ui/tokens.stylex",
+        "react",
+        "react/jsx-runtime"
+      ],
+      "dynamicImports": [],
+      "exports": [
+        "GoalEditor"
+      ]
+    }
+  ],
+  "sharedSpecifiers": [
+    "@flame/component-sdk",
+    "@flame/ui",
+    "@flame/ui/tokens.stylex",
+    "react",
+    "react/jsx-runtime"
+  ]
+}

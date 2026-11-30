@@ -7,9 +7,13 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { Button, FormField, isImeKey, ModalDialog, TextArea } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
-import { SystemMessage } from "@/ui/atoms/system-message";
+import { Button } from "./button";
+import { FormField } from "./form";
+import { isImeKey } from "./keyboard";
+import { ModalDialog } from "./modal-dialog";
+import { TextArea } from "./text-field";
+import { SystemMessage } from "./system-message";
 const styles = stylex.create({
   editor: { maxHeight: "40dvh" },
 });
@@ -77,7 +81,11 @@ export function TextEditorDialog({
     if (!busy && !saveDisabled) onSave();
   };
   const submitShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !isImeKey(event.nativeEvent)) {
+    if (
+      event.key === "Enter" &&
+      (event.metaKey || event.ctrlKey) &&
+      !isImeKey(event.nativeEvent)
+    ) {
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
     }
@@ -97,17 +105,32 @@ export function TextEditorDialog({
       backdropSlot="text-editor-backdrop"
       auxiliaryAction={
         secondaryAction && (
-          <Button type="button" variant="ghost" pending={busy} onClick={secondaryAction.onClick}>
+          <Button
+            type="button"
+            variant="ghost"
+            pending={busy}
+            onClick={secondaryAction.onClick}
+          >
             {secondaryAction.label}
           </Button>
         )
       }
       footer={
         <>
-          <Button type="button" variant="ghost" pending={busy} onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="ghost"
+            pending={busy}
+            onClick={() => onOpenChange(false)}
+          >
             {cancelLabel}
           </Button>
-          <Button type="submit" variant="primary" disabled={saveDisabled} pending={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={saveDisabled}
+            pending={busy}
+          >
             {busy ? savingLabel : saveLabel}
           </Button>
         </>

@@ -15,9 +15,9 @@ import {
   Metadata,
   PanelSection,
   TextField,
+  SystemMessage,
 } from "@flame/ui";
 import { TextArea } from "@flame/ui/text-field";
-import { SystemMessage } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { useCodeActionLabels } from "@/ui/index";
 import { type PackageOperations } from "@/features/plugins/adapters/packages";

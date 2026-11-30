@@ -8,8 +8,8 @@ import {
   PanelSection,
   RecordGroup,
   Toolbar,
+  SystemMessage,
 } from "@flame/ui";
-import { SystemMessage } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { useCodeActionLabels } from "@/ui/index";
 import { failureText } from "@/lib/rpcErrors";

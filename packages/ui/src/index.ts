@@ -80,6 +80,8 @@ export {
   FormGroup,
 } from "./form";
 export { ModalDialog } from "./modal-dialog";
+export { SystemMessage } from "./system-message";
+export { TextEditorDialog } from "./text-editor-dialog";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {
   ImageViewport,

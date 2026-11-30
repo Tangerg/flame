@@ -1,8 +1,9 @@
-import { handoffFocus } from "@flame/ui";
+import { Alert } from "@flame/icons/react";
+import { handoffFocus, SystemMessage } from "@flame/ui";
 import { Trans, useT } from "@/lib/i18n/index";
 import { type ErrorInfo, type ReactNode } from "react";
 import { Component, useRef } from "react";
-import { FailureDetails, SystemMessage } from "@/ui/index";
+import { FailureDetails } from "@/ui/index";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import { reportPluginError } from "@/extensions/errors";
 interface Props {
@@ -68,7 +69,7 @@ function PluginFailure({
       ref={root}
       variant="error"
       shape="form"
-      icon="alert"
+      icon={Alert}
       action={{ label: t("common.retry"), onClick: retry }}
     >
       <div className="plugin-boundary-error">

@@ -315,6 +315,16 @@ export interface CustomThemeEditorInput {
   apply(colors: CustomThemeColors): boolean;
 }
 
+export interface GoalEditorInput {
+  readonly incarnationId: string;
+  readonly objective: string;
+  readonly disabled: boolean;
+  readonly closeLabel: string;
+  readonly cancelLabel: string;
+  registerOpen(open: () => void): () => void;
+  save(objective: string): Promise<void>;
+}
+
 export interface RootRunSettlement {
   readonly sessionId: string;
   readonly status: "needsInput" | "finished" | "error" | "canceled";

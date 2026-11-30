@@ -75,6 +75,10 @@ var componentPlacements = map[extension.ComponentPlacement]componentPlacement{
 		scopes:  []extension.ComponentScope{extension.ComponentScopeSession},
 		refusal: "composer status requires session context",
 	},
+	extension.ComponentPlacementGoalEditor: {
+		scopes:  []extension.ComponentScope{extension.ComponentScopeSession},
+		refusal: "goal editor requires session context",
+	},
 	extension.ComponentPlacementTranscriptRail: {
 		scopes:  []extension.ComponentScope{extension.ComponentScopeSession},
 		refusal: "transcript rail requires session context",

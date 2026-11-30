@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { DataView } from "@/ui/atoms/data-view";
 import { FilePath } from "@/ui/atoms/file-path";
-import { SystemMessage } from "@/ui/atoms/system-message";
+import { SystemMessage } from "@flame/ui";
 import { businessMessages as messages } from "./businessMessages";
 import { businessStyles as styles } from "./businessStyles";
 import { businessVariant, dataVariants, messageVariants } from "./businessVariants";

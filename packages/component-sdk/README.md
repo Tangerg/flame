@@ -43,7 +43,7 @@ Ordinary stateless exports remain React components.
 The Host passes `locale` as a React prop while the captured `context` and its
 signal stay stable for the same target. `useContextState(context)` associates
 reads and notices with that signal and ignores updates from a retired capture.
-Component runtime profile 16 requires rebuilding the graphical Host and packages
+Component runtime profile 17 requires rebuilding the graphical Host and packages
 together. The compiled module graph declares the target runtime profile even for
 components with zero shared imports. Pass `locale` to `useTranslator` and
 locale-sensitive formatters.
@@ -233,6 +233,11 @@ A `customThemeEditor` has installation scope and appears in Appearance for
 the selected Custom theme. It receives the current color pair and defaults,
 can preview the effective contrast and requests one atomic palette edit.
 The Host checks contrast and saves the accepted colors in its preferences.
+
+A `goalEditor` has Session scope and declares its Goal workflow contribution.
+It receives a `GoalEditorInput` only on a Goal authored by that installation,
+release and contribution. The component can open its editor from the Host's
+Goal summary and submit the objective using the captured Goal incarnation.
 
 File-scoped renderers receive `context.file`, a frozen `CapturedFile` containing
 one accepted Runtime read and its workspace, path and bounds. It is recorded data;
