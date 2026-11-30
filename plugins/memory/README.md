@@ -183,11 +183,12 @@ The published snapshot owns its identity pattern, closed scope/origin/status
 vocabularies and Unicode content boundary. These derive from the private Go model
 and its existing constants, with canonical JSON and Go/TS consumers regenerated
 together. ItemID publishes its actual patterned string contract. Core has no
-Memory business record or business enum; its prompt adapter retains only the
-consumed ID, content, pinned flag and ordering time. Private lifecycle admission
-stays with the backend. The read adapter validates the published method/output,
-active requested target and search bound before projecting prompt values; clients own their visible read projections and
-reject hidden/unknown states before presentation. A schema change requires rebuilding
+Memory business record or business enum. The `context.v1` query prepares the
+pinned prefix and relevant recall from one active user and Project snapshot.
+Memory owns stable pinned order, relevance ranking, budgets and section text.
+Runtime binds each referenced item to the selected release, frames recall as
+reference data and checks capacity for the complete request. Private lifecycle
+admission stays with the backend. A schema change requires rebuilding
 the ordinary ESM component against the exact generated capability.
 
 Management pages publish Capacity as a projection of MaxVisiblePerTarget, enforced

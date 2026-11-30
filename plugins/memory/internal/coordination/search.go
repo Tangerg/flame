@@ -5,13 +5,13 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/samber/lo"
 )
 
 type ReadStore interface {
-	Items(ctx context.Context, scope agentmemory.Scope, project string) ([]agentmemory.Item, error)
 	SearchCorpus(ctx context.Context, project string) ([]agentmemory.Item, error)
 	SetEmbeddings(ctx context.Context, updates []agentmemory.EmbeddingUpdate) error
 }
@@ -34,16 +34,27 @@ func NewReadModel(store ReadStore, resolveEmbedder func(context.Context) (Embedd
 	return &ReadModel{store: store, resolveEmbedder: resolveEmbedder}, nil
 }
 
-func (r *ReadModel) Items(ctx context.Context, scope agentmemory.Scope, project string) ([]agentmemory.Item, error) {
-	if err := agentmemory.ValidateTarget(scope, project); err != nil {
-		return nil, err
-	}
-	items, err := r.store.Items(ctx, scope, project)
+const recallTopK = 5
+
+func (r *ReadModel) ContextItems(ctx context.Context, project, query string) (pinned, recalled []agentmemory.Item, err error) {
+	items, err := r.store.SearchCorpus(ctx, project)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	slices.SortFunc(items, compareActiveItems)
-	return items, nil
+	var recallCorpus []agentmemory.Item
+	for _, item := range items {
+		if item.Pinned() {
+			pinned = append(pinned, item)
+		} else {
+			recallCorpus = append(recallCorpus, item)
+		}
+	}
+	// The prefix stays stable when a note's edit time changes.
+	slices.SortFunc(pinned, func(a, b agentmemory.Item) int { return strings.Compare(a.ID().String(), b.ID().String()) })
+	if query != "" {
+		recalled = r.rank(ctx, query, recallCorpus, recallTopK)
+	}
+	return pinned, recalled, nil
 }
 
 func (r *ReadModel) Search(ctx context.Context, project, query string, topK int) ([]agentmemory.Item, error) {
@@ -54,15 +65,22 @@ func (r *ReadModel) Search(ctx context.Context, project, query string, topK int)
 		return nil, err
 	}
 	items, err := r.store.SearchCorpus(ctx, project)
-	if err != nil || len(items) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	return r.rank(ctx, query, items, topK), nil
+}
+
+func (r *ReadModel) rank(ctx context.Context, query string, items []agentmemory.Item, topK int) []agentmemory.Item {
+	if len(items) == 0 {
+		return nil
 	}
 	semantic, ok := r.resolveSemanticQuery(ctx, query)
 	if !ok {
-		return agentmemory.Rank(query, nil, items, topK), nil
+		return agentmemory.Rank(query, nil, items, topK)
 	}
 	r.refreshEmbeddings(ctx, semantic, items)
-	return agentmemory.Rank(query, semantic.queryVector, items, topK), nil
+	return agentmemory.Rank(query, semantic.queryVector, items, topK)
 }
 
 type semanticQuery struct {

@@ -16,8 +16,7 @@ type Contracts struct {
 	Update     *pluginmcp.Method[UpdateInput, Item]
 	Delete     *pluginmcp.Method[ItemInput, Ack]
 	Review     *pluginmcp.Method[ReviewInput, Ack]
-	Items      *pluginmcp.Method[ItemsInput, []Item]
-	Search     *pluginmcp.Method[SearchInput, []Item]
+	Context    *pluginmcp.Method[ContextInput, ContextResult]
 	Maintain   *pluginmcp.Method[MaintenanceInput, MaintenanceResult]
 }
 
@@ -34,8 +33,7 @@ func NewContracts() (Contracts, error) {
 		Update:     pluginmcp.Implement[UpdateInput, Item](methods, Update),
 		Delete:     pluginmcp.Implement[ItemInput, Ack](methods, Delete),
 		Review:     pluginmcp.Implement[ReviewInput, Ack](methods, Review),
-		Items:      pluginmcp.Implement[ItemsInput, []Item](methods, Items),
-		Search:     pluginmcp.Implement[SearchInput, []Item](methods, Search),
+		Context:    pluginmcp.Implement[ContextInput, ContextResult](methods, Context),
 		Maintain:   pluginmcp.Implement[MaintenanceInput, MaintenanceResult](methods, Maintain),
 	}
 	if err := methods.Err(); err != nil {

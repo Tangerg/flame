@@ -166,6 +166,73 @@
     "AddV3OutputInstantTimestamp": {
       "type": "string"
     },
+    "ContextInput": {
+      "additionalProperties": false,
+      "properties": {
+        "embeddingSpace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "query",
+        "embeddingSpace"
+      ],
+      "type": "object"
+    },
+    "ContextResult": {
+      "additionalProperties": false,
+      "properties": {
+        "pinned": {
+          "$ref": "#/$defs/ContextSection"
+        },
+        "recalled": {
+          "$ref": "#/$defs/ContextSection"
+        }
+      },
+      "type": "object"
+    },
+    "ContextSection": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ContextV1OutputAgentmemoryItemID"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "items"
+      ],
+      "type": "object"
+    },
+    "ContextV1Input": {
+      "$ref": "#/$defs/ContextInput"
+    },
+    "ContextV1Output": {
+      "$ref": "#/$defs/ContextResult"
+    },
+    "ContextV1OutputAgentmemoryItemID": {
+      "allOf": [
+        {
+          "pattern": "^mem_[0-9a-f]{32}$"
+        }
+      ],
+      "type": "string"
+    },
     "Conversation": {
       "additionalProperties": false,
       "properties": {
@@ -230,151 +297,6 @@
         "expectedRevision"
       ],
       "type": "object"
-    },
-    "ItemsInput": {
-      "additionalProperties": false,
-      "properties": {
-        "project": {
-          "type": "string"
-        },
-        "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "project",
-                "user"
-              ]
-            }
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "scope",
-        "project"
-      ],
-      "type": "object"
-    },
-    "ItemsV3Input": {
-      "$ref": "#/$defs/ItemsInput"
-    },
-    "ItemsV3Output": {
-      "items": {
-        "$ref": "#/$defs/ItemsV3OutputContractItem"
-      },
-      "type": "array"
-    },
-    "ItemsV3OutputAgentmemoryItemID": {
-      "allOf": [
-        {
-          "pattern": "^mem_[0-9a-f]{32}$"
-        }
-      ],
-      "type": "string"
-    },
-    "ItemsV3OutputContractItem": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "content": {
-              "maxLength": 4096
-            },
-            "revision": {
-              "maximum": 9.007199254740991e+15
-            }
-          }
-        }
-      ],
-      "properties": {
-        "content": {
-          "pattern": "\\S",
-          "type": "string"
-        },
-        "createdAt": {
-          "$ref": "#/$defs/ItemsV3OutputInstantTimestamp"
-        },
-        "day": {
-          "type": "string"
-        },
-        "id": {
-          "$ref": "#/$defs/ItemsV3OutputAgentmemoryItemID"
-        },
-        "origin": {
-          "allOf": [
-            {
-              "enum": [
-                "auto",
-                "user"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "pinned": {
-          "type": "boolean"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "project",
-                "user"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "status": {
-          "allOf": [
-            {
-              "enum": [
-                "active",
-                "pending",
-                "rejected"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "updatedAt": {
-          "$ref": "#/$defs/ItemsV3OutputInstantTimestamp"
-        }
-      },
-      "required": [
-        "id",
-        "revision",
-        "scope",
-        "project",
-        "content",
-        "origin",
-        "status",
-        "pinned",
-        "sessionId",
-        "day",
-        "createdAt",
-        "updatedAt"
-      ],
-      "type": "object"
-    },
-    "ItemsV3OutputInstantTimestamp": {
-      "type": "string"
     },
     "ListInput": {
       "additionalProperties": false,
@@ -682,157 +604,6 @@
       "additionalProperties": false,
       "properties": {},
       "type": "object"
-    },
-    "SearchInput": {
-      "additionalProperties": false,
-      "properties": {
-        "embeddingSpace": {
-          "type": "string"
-        },
-        "project": {
-          "type": "string"
-        },
-        "query": {
-          "type": "string"
-        },
-        "topK": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "required": [
-        "project",
-        "query",
-        "topK",
-        "embeddingSpace"
-      ],
-      "type": "object"
-    },
-    "SearchV3Input": {
-      "$ref": "#/$defs/SearchInput"
-    },
-    "SearchV3Output": {
-      "items": {
-        "$ref": "#/$defs/SearchV3OutputContractItem"
-      },
-      "type": "array"
-    },
-    "SearchV3OutputAgentmemoryItemID": {
-      "allOf": [
-        {
-          "pattern": "^mem_[0-9a-f]{32}$"
-        }
-      ],
-      "type": "string"
-    },
-    "SearchV3OutputContractItem": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "content": {
-              "maxLength": 4096
-            },
-            "revision": {
-              "maximum": 9.007199254740991e+15
-            }
-          }
-        }
-      ],
-      "properties": {
-        "content": {
-          "pattern": "\\S",
-          "type": "string"
-        },
-        "createdAt": {
-          "$ref": "#/$defs/SearchV3OutputInstantTimestamp"
-        },
-        "day": {
-          "type": "string"
-        },
-        "id": {
-          "$ref": "#/$defs/SearchV3OutputAgentmemoryItemID"
-        },
-        "origin": {
-          "allOf": [
-            {
-              "enum": [
-                "auto",
-                "user"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "pinned": {
-          "type": "boolean"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "project",
-                "user"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "status": {
-          "allOf": [
-            {
-              "enum": [
-                "active",
-                "pending",
-                "rejected"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "updatedAt": {
-          "$ref": "#/$defs/SearchV3OutputInstantTimestamp"
-        }
-      },
-      "required": [
-        "id",
-        "revision",
-        "scope",
-        "project",
-        "content",
-        "origin",
-        "status",
-        "pinned",
-        "sessionId",
-        "day",
-        "createdAt",
-        "updatedAt"
-      ],
-      "type": "object"
-    },
-    "SearchV3OutputInstantTimestamp": {
-      "type": "string"
     },
     "UpdateInput": {
       "additionalProperties": false,

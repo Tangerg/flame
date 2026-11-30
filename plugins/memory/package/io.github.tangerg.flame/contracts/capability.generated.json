@@ -223,6 +223,111 @@
       }
     },
     {
+      "name": "flame.memory/context.v1",
+      "kind": "query",
+      "target": "installation",
+      "description": "Prepare pinned and recalled reference data from one visible memory snapshot.",
+      "input": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dElucHV0": {
+            "additionalProperties": false,
+            "properties": {
+              "embeddingSpace": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "query": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "query",
+              "embeddingSpace"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "embeddingSpace": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "query",
+          "embeddingSpace"
+        ],
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE": {
+            "allOf": [
+              {
+                "pattern": "^mem_[0-9a-f]{32}$"
+              }
+            ],
+            "type": "string"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFJlc3VsdA": {
+            "additionalProperties": false,
+            "properties": {
+              "pinned": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24"
+              },
+              "recalled": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24"
+              }
+            },
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24": {
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "text": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "items"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "pinned": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24"
+          },
+          "recalled": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
       "name": "flame.memory/delete.v3",
       "kind": "command",
       "target": "installation",
@@ -306,184 +411,6 @@
         "additionalProperties": false,
         "properties": {},
         "type": "object"
-      }
-    },
-    {
-      "name": "flame.memory/items.v3",
-      "kind": "query",
-      "target": "installation",
-      "description": "Read active memory items that can inform a Run.",
-      "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbXNJbnB1dA": {
-            "additionalProperties": false,
-            "properties": {
-              "project": {
-                "type": "string"
-              },
-              "scope": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "project",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "scope",
-              "project"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "project": {
-            "type": "string"
-          },
-          "scope": {
-            "allOf": [
-              {
-                "enum": [
-                  "project",
-                  "user"
-                ]
-              }
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "scope",
-          "project"
-        ],
-        "type": "object"
-      },
-      "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE": {
-            "allOf": [
-              {
-                "pattern": "^mem_[0-9a-f]{32}$"
-              }
-            ],
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "content": {
-                    "maxLength": 4096
-                  },
-                  "revision": {
-                    "maximum": 9.007199254740991e+15
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "content": {
-                "pattern": "\\S",
-                "type": "string"
-              },
-              "createdAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w"
-              },
-              "day": {
-                "type": "string"
-              },
-              "id": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE"
-              },
-              "origin": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "auto",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "pinned": {
-                "type": "boolean"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "scope": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "project",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "active",
-                      "pending",
-                      "rejected"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "updatedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "scope",
-              "project",
-              "content",
-              "origin",
-              "status",
-              "pinned",
-              "sessionId",
-              "day",
-              "createdAt",
-              "updatedAt"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ"
-        },
-        "type": "array"
       }
     },
     {
@@ -1008,196 +935,6 @@
         "additionalProperties": false,
         "properties": {},
         "type": "object"
-      }
-    },
-    {
-      "name": "flame.memory/search.v3",
-      "kind": "query",
-      "target": "installation",
-      "description": "Rank active memories for the supplied project and query.",
-      "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.U2VhcmNoSW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "embeddingSpace": {
-                "type": "string"
-              },
-              "project": {
-                "type": "string"
-              },
-              "query": {
-                "type": "string"
-              },
-              "topK": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              }
-            },
-            "required": [
-              "project",
-              "query",
-              "topK",
-              "embeddingSpace"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "embeddingSpace": {
-            "type": "string"
-          },
-          "project": {
-            "type": "string"
-          },
-          "query": {
-            "type": "string"
-          },
-          "topK": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
-            "type": "integer"
-          }
-        },
-        "required": [
-          "project",
-          "query",
-          "topK",
-          "embeddingSpace"
-        ],
-        "type": "object"
-      },
-      "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE": {
-            "allOf": [
-              {
-                "pattern": "^mem_[0-9a-f]{32}$"
-              }
-            ],
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "content": {
-                    "maxLength": 4096
-                  },
-                  "revision": {
-                    "maximum": 9.007199254740991e+15
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "content": {
-                "pattern": "\\S",
-                "type": "string"
-              },
-              "createdAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w"
-              },
-              "day": {
-                "type": "string"
-              },
-              "id": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE"
-              },
-              "origin": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "auto",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "pinned": {
-                "type": "boolean"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "scope": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "project",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "active",
-                      "pending",
-                      "rejected"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "updatedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "scope",
-              "project",
-              "content",
-              "origin",
-              "status",
-              "pinned",
-              "sessionId",
-              "day",
-              "createdAt",
-              "updatedAt"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ"
-        },
-        "type": "array"
       }
     },
     {

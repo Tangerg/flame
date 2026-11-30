@@ -5,7 +5,6 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
-	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -23,16 +22,24 @@ type interactionModelContextState interface {
 	CurrentSessionState(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error)
 }
 
-type MemoryPromptItem struct {
-	ID      string
-	Content string
-	Pinned  bool
+type MemoryContext struct {
+	Pinned   MemorySection
+	Recalled MemorySection
+}
+
+type MemorySection struct {
+	Text       string
+	References []string
+}
+
+func (m MemorySection) sources(kind contextSourceKind) contextSources {
+	sources := make(contextSources, len(m.References))
+	for index, reference := range m.References {
+		sources[index] = kind.source(reference)
+	}
+	return sources
 }
 
 type agentMemoryReader interface {
-	Items(ctx context.Context, scope memorycontract.ItemsInputScope, project string) ([]MemoryPromptItem, error)
-}
-
-type agentMemorySearcher interface {
-	Search(ctx context.Context, project, query string, topK int) ([]MemoryPromptItem, error)
+	Context(ctx context.Context, project, query string) (MemoryContext, error)
 }

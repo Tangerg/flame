@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
+	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
 	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -70,92 +73,62 @@ func NewMemory(config MemoryConfig) (*Memory, error) {
 	return &Memory{contract: contract, installations: config.Installations, pool: config.Connections, callbacks: config.Callbacks, utility: config.Utility, embedder: config.Embeddings, history: config.Conversation, commands: config.Commands}, nil
 }
 
-func (m *Memory) Items(ctx context.Context, scope memorycontract.ItemsInputScope, project string) (_ []execution.MemoryPromptItem, returned error) {
-	ctx = operation.Start(ctx, extension.Automatic, "memory.context", uuid.NewString())
+func (m *Memory) Context(ctx context.Context, project, text string) (_ execution.MemoryContext, returned error) {
 	location, borrowed, err := contributionSession(ctx, m.commands.framework, m.installations, m.commands.selections, m.pool, m.contract)
 	if errors.Is(err, errInactive) {
-		return nil, nil
+		return execution.MemoryContext{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return execution.MemoryContext{}, err
 	}
 	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
 	ctx = borrowed.Context()
 	session := borrowed.Session()
-	values, err := query[memorycontract.ItemsInput, memorycontract.ItemsV3Output](ctx, location, session, memorycontract.ItemsV3Method, memorycontract.ItemsInput{Scope: scope, Project: project}, sdk.ParamsBase{})
-	if err != nil {
-		return nil, err
-	}
-	items := make([]execution.MemoryPromptItem, len(values))
-	for index, item := range values {
-		if item == nil || item.Status != memorycontract.ItemsV3OutputContractItemStatusActive || item.Scope != memorycontract.ItemsV3OutputContractItemScope(scope) || item.Project != project {
-			return nil, errors.New("memory: backend returned items outside the requested active target")
+	input := memorycontract.ContextInput{Project: project, Query: strings.TrimSpace(text)}
+	var metadata sdk.ParamsBase
+	if input.Query != "" {
+		embedder, enabled, err := m.embedder(ctx)
+		if err != nil {
+			slog.WarnContext(ctx, "memory: lexical recall without embeddings", telemetry.Error(err))
 		}
-		items[index] = execution.MemoryPromptItem{ID: string(item.Id), Content: item.Content, Pinned: item.Pinned}
+		if enabled {
+			defer func() { returned = errors.Join(returned, embedder.Close(ctx)) }()
+			ctx, err = queryContext(ctx, location)
+			if err != nil {
+				return execution.MemoryContext{}, err
+			}
+			grant, release, err := GrantMemoryModels(ctx, m.callbacks, session, nil, embedder)
+			if err != nil {
+				return execution.MemoryContext{}, err
+			}
+			defer release()
+			metadata, err = pluginmcp.CallbackMetadata(grant)
+			if err != nil {
+				return execution.MemoryContext{}, err
+			}
+			input.EmbeddingSpace = embedder.ID()
+		}
 	}
-	return items, nil
+	result, err := query[memorycontract.ContextInput, memorycontract.ContextResult](ctx, location, session, memorycontract.ContextV1Method, input, metadata)
+	if err != nil {
+		return execution.MemoryContext{}, err
+	}
+	owner := location.InstallationID.String() + "/" + location.Digest.String() + "/" + location.ContributionID.String() + "/"
+	return execution.MemoryContext{
+		Pinned:   memorySection(owner, result.Pinned),
+		Recalled: memorySection(owner, result.Recalled),
+	}, nil
 }
 
-func (m *Memory) Search(ctx context.Context, project, text string, topK int) (_ []execution.MemoryPromptItem, returned error) {
-	location, borrowed, err := contributionSession(ctx, m.commands.framework, m.installations, m.commands.selections, m.pool, m.contract)
-	if errors.Is(err, errInactive) {
-		return nil, nil
+func memorySection(owner string, section *memorycontract.ContextSection) execution.MemorySection {
+	if section == nil {
+		return execution.MemorySection{}
 	}
-	if err != nil {
-		return nil, err
+	references := make([]string, len(section.Items))
+	for index, item := range section.Items {
+		references[index] = owner + string(item)
 	}
-	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	ctx = borrowed.Context()
-	session := borrowed.Session()
-	ctx, err = queryContext(ctx, location)
-	if err != nil {
-		return nil, err
-	}
-	embedder, embeds, err := m.embedder(ctx)
-	if err != nil {
-		return nil, err
-	}
-	space := ""
-	if embeds {
-		defer func() { returned = errors.Join(returned, embedder.Close(ctx)) }()
-		space = embedder.ID()
-	}
-	grant, release, err := GrantMemoryModels(ctx, m.callbacks, session, nil, embedder)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
-	metadata, err := pluginmcp.CallbackMetadata(grant)
-	if err != nil {
-		return nil, err
-	}
-	limit, err := framevalue.ParseNumber([]byte(strconv.Itoa(topK)))
-	if err != nil {
-		return nil, err
-	}
-	values, err := query[memorycontract.SearchInput, memorycontract.SearchV3Output](ctx, location, session, memorycontract.SearchV3Method, memorycontract.SearchInput{Project: project, Query: text, TopK: limit, EmbeddingSpace: space}, metadata)
-	if err != nil {
-		return nil, err
-	}
-	if len(values) > max(topK, 0) {
-		return nil, errors.New("memory: backend exceeded requested search bound")
-	}
-	return searchPromptItems(values, project)
-}
-
-func searchPromptItems(values []*memorycontract.SearchV3OutputContractItem, project string) ([]execution.MemoryPromptItem, error) {
-	items := make([]execution.MemoryPromptItem, len(values))
-	for index, item := range values {
-		if item == nil {
-			return nil, errors.New("memory: backend returned an absent search item")
-		}
-		visibleTarget := item.Scope == memorycontract.SearchV3OutputContractItemScopeUser && item.Project == "" || item.Scope == memorycontract.SearchV3OutputContractItemScopeProject && item.Project == project
-		if item.Status != memorycontract.SearchV3OutputContractItemStatusActive || !visibleTarget {
-			return nil, errors.New("memory: backend returned search outside the active target")
-		}
-		items[index] = execution.MemoryPromptItem{ID: string(item.Id), Content: item.Content, Pinned: item.Pinned}
-	}
-	return items, nil
+	return execution.MemorySection{Text: section.Text, References: references}
 }
 
 func (m *Memory) MaintainMemory(ctx context.Context, input execution.RunMaintenanceInput, compacted bool) (returned error) {
