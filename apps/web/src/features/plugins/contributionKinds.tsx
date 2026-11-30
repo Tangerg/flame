@@ -1,4 +1,5 @@
 import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAction";
+import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { SHARED_CLIENT_EFFECT } from "./ui/SharedEffects";
 import { tupleKey } from "@/lib/tupleKey";
 import { WorkspaceChangesAction } from "./ui/WorkspaceChangesAction";
@@ -204,6 +205,7 @@ const SURFACELESS_PLACEMENTS = new Set<ComponentEntry["placement"]>([
   "messageAction",
   "workspaceChangesAction",
   "composerStatus",
+  "transcriptRail",
 ]);
 
 function contributePlacedComponent(
@@ -216,6 +218,8 @@ function contributePlacedComponent(
     switch (placement) {
       case "messageAction":
         return { default: () => <InstalledMessageAction {...rendering} /> };
+      case "transcriptRail":
+        return { default: () => <InstalledTranscriptRail {...rendering} /> };
       case "workspaceChangesAction":
         return {
           default: () => (
@@ -247,6 +251,9 @@ function contributePlacedComponent(
   switch (placement) {
     case "composerStatus":
       contributeLayout(lifetime, "composer.overlay.top", { id, component: PlacedComponent });
+      return;
+    case "transcriptRail":
+      contributeLayout(lifetime, "chat.rail.start", { id, component: PlacedComponent });
       return;
     case "messageAction":
       contributeLayout(lifetime, "message.actions", { id, order: 15, component: PlacedComponent });

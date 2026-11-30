@@ -44,7 +44,10 @@ import { FLOATING_PANEL } from "@flame/ui/floating-surface";
 import { useComposer } from "@/features/composer/public/composer";
 import { resolvedWorkspaceCwd, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
-import { useSlashCommandSuggestions, COMPOSER_KEY_BINDING } from "@/features/composer/public/extensionPoints";
+import {
+  useSlashCommandSuggestions,
+  COMPOSER_KEY_BINDING,
+} from "@/features/composer/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { useSubmitComposer } from "@/features/composer/application/submitComposer";
 import {
@@ -52,7 +55,7 @@ import {
   composerPasteIntent,
 } from "@/features/composer/application/composerInputEvents";
 import { imageFiles } from "@/features/composer/public/input";
-import { useT, type MessageKey } from "@/lib/i18n/index";
+import { labelText, useT, type Label } from "@/lib/i18n/index";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import * as stylex from "@stylexjs/stylex";
 import { splitFilePath } from "@/lib/path";
@@ -168,7 +171,7 @@ class Candidate extends MenuOption {
   constructor(
     readonly kind: "file" | "slash",
     readonly label: string,
-    readonly description?: MessageKey,
+    readonly description?: Label,
   ) {
     super(kind + ":" + label);
   }
@@ -277,7 +280,7 @@ function Suggestions() {
                           <span>{option.label}</span>
                           {option.description && (
                             <span {...stylex.props(styles.optionDescription)}>
-                              {t(option.description)}
+                              {labelText(option.description, t)}
                             </span>
                           )}
                         </>

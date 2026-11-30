@@ -48,7 +48,6 @@ import { messageCopy } from "@/features/chat/message-actions/index";
 import { messageEdit } from "@/features/chat/message-actions/index";
 import { messageRegenerate } from "@/features/chat/message-actions/index";
 import { createGoalPlugin } from "@/features/goal/index";
-import narrativeRails from "@/features/chat/narrative-rails/index";
 import { createInstalledPluginLoader, pluginManagementPane } from "@/features/plugins/index";
 import { createProviderCatalogPlugin } from "@/features/providers/index";
 import contextUsage from "@/features/chat/context-usage/index";
@@ -59,7 +58,6 @@ import { sidebarFolders } from "@/features/sidebar/index";
 import { sidebarProjects } from "@/features/sidebar/index";
 import { createProjectsPlugin } from "@/features/projects/index";
 import { sidebarRecents } from "@/features/sidebar/index";
-import slashHints from "@/features/composer/slash-hints/index";
 import { createSystemNotificationsPlugin } from "@/features/notifications/index";
 import { statusNotifications } from "@/features/notifications/index";
 import { windowTitle } from "@/features/shell/windowTitle";
@@ -118,7 +116,6 @@ export function createBuiltinPlugins(
 
   const composer: AnyPlugin[] = [
     createComposerBootstrap(composerOwner),
-    slashHints,
     composerToolbar,
     composerRunOptions(composerAccess),
     composerKeymap(agentAccess, composerAccess, runtimeAccess),
@@ -169,7 +166,6 @@ export function createBuiltinPlugins(
     windowTitle(agentAccess),
     shortcuts(workspaceAccess),
     commandMenu,
-    narrativeRails,
     createGoalPlugin(
       agentAccess,
       composerAccess,

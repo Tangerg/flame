@@ -1026,7 +1026,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     output: text(),
     page: ref(() => CHECKS.CommandOutputPage),
   }, ["output"]),
-  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "export", "workspaceView", "projectView", "settingsPane", "clientEffect", "messageAction", "composerStatus", "sessionAction", "fileRenderer", "toolResultRenderer"]),
+  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "export", "workspaceView", "projectView", "settingsPane", "clientEffect", "messageAction", "composerStatus", "transcriptRail", "sessionAction", "fileRenderer", "toolResultRenderer"]),
   ComponentScope: enumOf(["installation", "workspace", "session", "client", "file", "toolResult"]),
   ConfigurePluginRequest: object({
     digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),

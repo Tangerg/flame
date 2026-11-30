@@ -43,7 +43,7 @@ Ordinary stateless exports remain React components.
 The Host passes `locale` as a React prop while the captured `context` and its
 signal stay stable for the same target. `useContextState(context)` associates
 reads and notices with that signal and ignores updates from a retired capture.
-Component runtime profile 11 requires rebuilding the graphical Host and packages
+Component runtime profile 12 requires rebuilding the graphical Host and packages
 together. The compiled module graph declares the target runtime profile even for
 components with zero shared imports. Pass `locale` to `useTranslator` and
 locale-sensitive formatters.
@@ -69,6 +69,11 @@ ends the captured signal. Failures retain their cause and appear in the command'
 notification and plugin diagnostics while its source remains current.
 The `searchSessions` intent offers the command in the Work Index when exactly
 one installed command claims it.
+
+Client effects can register a `ComposerSlashHint` with the command text and
+its description. The hint contributes to Composer completion for the lifetime
+of the installation. The Composer inserts the selected text and owns the draft
+and its submission.
 
 A `sharedClientEffect` runs once per package and local contribution in one
 workbench, even when that package is installed twice. When multiple admitted
@@ -201,6 +206,11 @@ links to details. The initial Project is the one opened from Project Home.
 A `composerStatus` has Session scope and renders above that Session's
 composer. The host withdraws the component with its installation and retires
 its captured context when the displayed Session changes.
+
+A `transcriptRail` has Session scope and receives a `TranscriptRailInput`.
+It contains the rendered Session's message identities, text and navigation.
+The Host measures the transcript and applies reveal requests to that captured
+reader. Turn navigation uses those facts to group turns and present previews.
 
 File-scoped renderers receive `context.file`, a frozen `CapturedFile` containing
 one accepted Runtime read and its workspace, path and bounds. It is recorded data;

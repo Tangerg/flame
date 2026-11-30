@@ -121,9 +121,10 @@ Runtime release. It consumes public Session/evidence operations and captured tar
 context. Workspace owns navigation and export commands; the generic loader owns
 module/resources and lifetime rather than trajectory business data.
 
-Small features keep cohesive files directly under their feature directory:
-`chat/context-usage`, `chat/narrative-rails`,
-`navigation/session-search`, `composer/quote-selection`, and `composer/slash-hints`.
+Small features keep cohesive files directly under their feature directory,
+including `chat/context-usage` and `composer/quote-selection`.
+Coding prompts and turn navigation are installed packages. The Composer owns
+draft insertion, and the transcript reader owns message positioning and reveal.
 `workspace/toolViewOpener.ts` is a single contribution; it needs no wrapper folder.
 Layer checks apply to these flat features as well as larger layered ones.
 

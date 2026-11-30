@@ -80,6 +80,9 @@ function Document() {
       registerCommand() {
         throw new Error("unexpected command registration");
       },
+      registerComposerSlashHint() {
+        throw new Error("unexpected composer hint registration");
+      },
       compose: () => null,
     }),
     [owner],

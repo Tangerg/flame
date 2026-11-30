@@ -238,6 +238,35 @@ export interface ClientCommand {
   ): void | string | Promise<void | string>;
 }
 
+export interface ComposerSlashHint {
+  readonly command: string;
+  readonly description: string;
+}
+
+export interface TranscriptRailMessage {
+  readonly id: string;
+  readonly role: string | null;
+  readonly createdAt?: string;
+  readonly text: readonly string[];
+}
+
+export interface TranscriptRailLayout {
+  readonly positions: readonly { readonly id: string; readonly top: number }[];
+  readonly scroll: number;
+  readonly viewportLength: number;
+  readonly contentLength: number;
+}
+
+export interface TranscriptRailInput {
+  readonly messages: readonly TranscriptRailMessage[];
+  readonly userLabel: string;
+  readonly navigation: {
+    readLayout(itemIds: readonly string[]): TranscriptRailLayout;
+    subscribeLayout(listener: () => void): () => void;
+    reveal(itemId: string): void;
+  };
+}
+
 export interface RootRunSettlement {
   readonly sessionId: string;
   readonly status: "needsInput" | "finished" | "error" | "canceled";
@@ -290,6 +319,7 @@ export interface ComponentContext {
   // installed component. Dispatch captures the current
   // Session before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
+  registerComposerSlashHint(hint: ComposerSlashHint): () => void;
   // Client effects observe the Host's settled root-run facts. The captured
   // lifetime joins callbacks and refuses new observations after withdrawal.
   subscribeRootRunSettlements(

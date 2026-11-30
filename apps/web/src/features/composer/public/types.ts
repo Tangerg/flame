@@ -1,4 +1,4 @@
-import { type MessageKey } from "@/lib/i18n/index";
+import { type Label } from "@/lib/i18n/index";
 interface ComposerKeyContext {
   submit: () => void;
   event: KeyboardEvent;
@@ -18,4 +18,4 @@ export interface SlashCommandContext {
 
 export type SlashCommandHandler = (context: SlashCommandContext) => void | Promise<void>;
 export type SlashCommandSpec =
-  { description: MessageKey; run?: never } | { description?: MessageKey; run: SlashCommandHandler };
+  { description: Label; run?: never } | { description?: Label; run: SlashCommandHandler };
