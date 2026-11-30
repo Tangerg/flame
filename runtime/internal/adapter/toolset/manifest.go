@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -21,6 +22,7 @@ type Manifest struct {
 	Visible        []toolcontract.Tool
 	Deferred       []toolcontract.Tool
 	skillDiscovery string
+	scriptEngine   extension.ContributionSource
 	workflows      workflowOffers
 	discovery      *Discovery
 	close          func() error
@@ -51,6 +53,7 @@ func (m Manifest) Close() error {
 
 type manifestBuilder struct {
 	skillDiscovery promptsource.SkillCapture
+	script         ScriptTool
 	workflows      workflowOffers
 	installations  []plugin.Dependency
 	visible        []toolcontract.Tool
@@ -82,6 +85,10 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 	}
 	installations := slices.Clone(m.installations)
 	var bindings []plugin.Activation
+	if m.script.Activation.Valid() {
+		bindings = append(bindings, m.script.Activation)
+		installations = append(installations, m.script.Activation.Dependencies()...)
+	}
 	if m.skillDiscovery.Activation.Valid() {
 		bindings = append(bindings, m.skillDiscovery.Activation)
 		installations = append(installations, m.skillDiscovery.Activation.Dependencies()...)
@@ -120,6 +127,7 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 		Visible:        visible,
 		Deferred:       deferred,
 		skillDiscovery: m.skillDiscovery.Command,
+		scriptEngine:   m.script.Source,
 		workflows:      m.workflows,
 		discovery:      m.discovery,
 		close:          m.close,

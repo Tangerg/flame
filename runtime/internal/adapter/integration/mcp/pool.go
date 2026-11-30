@@ -23,9 +23,9 @@ import (
 	"github.com/samber/lo"
 )
 
-const callbackPayloadBytes = 4 << 20
+const CallbackPayloadBytes = 4 << 20
 
-var callbackPayloadLimits = pluginmcp.CallbackLimits{MaxRequestBytes: callbackPayloadBytes, MaxResponseBytes: callbackPayloadBytes}
+var callbackPayloadLimits = pluginmcp.CallbackLimits{MaxRequestBytes: CallbackPayloadBytes, MaxResponseBytes: CallbackPayloadBytes}
 
 type Pool struct {
 	externalDirectoryReady atomic.Bool
@@ -309,11 +309,12 @@ type ToolHost func(context.Context) (sdk.ParamsBase, func() error, error)
 // dispatch; on failure preparation releases what it acquired.
 type InstalledToolPreparation func(context.Context, Executable, ToolHost) (ToolCall, func() error, error)
 
-func (p *Pool) OpenCallbacks(ctx context.Context, id mcpserver.ID, session *sdk.ClientSession, callbacks ...pluginmcp.Callback) (sdk.ParamsBase, func(), error) {
+func (p *Pool) OpenCallbacks(ctx context.Context, id mcpserver.ID, session *sdk.ClientSession, responseBytes int64, callbacks ...pluginmcp.Callback) (sdk.ParamsBase, func(), error) {
 	if _, err := p.SessionActor(ctx, id, session); err != nil {
 		return sdk.ParamsBase{}, nil, err
 	}
-	ref, closeGrant, err := p.callbacks.Open(ctx, session, callbackPayloadLimits, callbacks...)
+	limits := pluginmcp.CallbackLimits{MaxRequestBytes: CallbackPayloadBytes, MaxResponseBytes: responseBytes}
+	ref, closeGrant, err := p.callbacks.Open(ctx, session, limits, callbacks...)
 	if err != nil {
 		return sdk.ParamsBase{}, nil, err
 	}

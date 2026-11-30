@@ -202,6 +202,22 @@
       "required": false
     },
     {
+      "id": "tesseract-executable",
+      "server": "deliverables",
+      "target": "env",
+      "key": "FLAME_DELIVERABLES_TESSERACT",
+      "secret": false,
+      "required": false
+    },
+    {
+      "id": "tesseract-data-directory",
+      "server": "deliverables",
+      "target": "env",
+      "key": "FLAME_DELIVERABLES_TESSDATA",
+      "secret": false,
+      "required": false
+    },
+    {
       "id": "tool-installation-roots",
       "server": "deliverables",
       "target": "env",

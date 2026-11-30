@@ -2,38 +2,30 @@ package toolset
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/codemode"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/infra/script"
 	"github.com/Tangerg/frame"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-var scriptLimits = script.Limits{
-	Deadline:        3 * time.Minute,
-	MemoryBytes:     64 << 20,
-	Calls:           256,
-	ConcurrentCalls: 8,
-	OutputBytes:     256 << 10,
-	ResultBytes:     16 << 20,
-}
+var scriptDescription = fmt.Sprintf(`Run a JavaScript program that calls this Run's read-only tools, then return only what you need. Use it to page through, filter, join or count tool results without reading every intermediate result yourself; call a tool directly for a single lookup.
 
-const scriptDescription = `Run a JavaScript program that calls this Run's read-only tools, then return only what you need. Use it to page through, filter, join or count tool results without reading every intermediate result yourself; call a tool directly for a single lookup.
+List in `+"`tools`"+` the exact names of the read-only tools the script calls; it can call only those. When any of them would need the user's approval, the user approves the script once, seeing its source and tools, before it runs.
 
-List in ` + "`tools`" + ` the exact names of the read-only tools the script calls; it can call only those. When any of them would need the user's approval, the user approves the script once, seeing its source and tools, before it runs.
+The script is the body of an async function: use await and return. `+"`tools`"+` maps each listed tool's name to an async function taking its arguments object, for example `+"`await tools.read({ path: \"go.mod\" })`"+` or `+"`await tools[\"name-with-dash\"]({})`"+`. A call resolves to the tool's structured result, or to its text when it has none, and rejects with an Error whose status is "failed" or "rejected". A number that a JavaScript number cannot hold exactly arrives as its decimal string. `+"`describeTool(name)`"+` returns a listed tool's description, input schema and source. `+"`console.log`"+` lines and the returned value form the output.
 
-The script is the body of an async function: use await and return. ` + "`tools`" + ` maps each listed tool's name to an async function taking its arguments object, for example ` + "`await tools.read({ path: \"go.mod\" })`" + ` or ` + "`await tools[\"name-with-dash\"]({})`" + `. A call resolves to the tool's structured result, or to its text when it has none, and rejects with an Error whose status is "failed" or "rejected". A number that a JavaScript number cannot hold exactly arrives as its decimal string. ` + "`describeTool(name)`" + ` returns a listed tool's description, input schema and source. ` + "`console.log`" + ` lines and the returned value form the output.
-
-Each call passes the same hooks, approval rules and argument checks as a direct call. There is no filesystem, network, environment, timer or module access. A script ends after 3 minutes, 256 tool calls, 64 MiB of memory, 16 MiB of received tool results or 256 KiB of output, and at most 8 calls run at once.`
+Each call passes the same hooks, approval rules and argument checks as a direct call. There is no filesystem, network, environment, timer or module access. A script ends after %s, %d tool calls, %d MiB of memory, %d MiB of received tool results or %d KiB of output, and at most %d calls run at once.`,
+	codemode.Deadline, codemode.Calls, codemode.MemoryBytes>>20, codemode.ResultBytes>>20, codemode.OutputBytes>>10, codemode.ConcurrentCalls)
 
 // ScriptToolNames returns the distinct Tools a run_script call declares, sorted
 // so that one set has one approval subject.
@@ -51,18 +43,14 @@ func ScriptToolNames(arguments tool.Arguments) ([]string, error) {
 // ScriptTools is the read-only Tools one run_script call declared. Each Call
 // passes the Run's admission for that Tool before executing it.
 type ScriptTools interface {
-	Names() []string
-	Describe(name string) (jsontext.Value, bool)
-	Call(ctx context.Context, index int, call script.Call) (ScriptToolCall, error)
+	Descriptions() []codemode.Tool
+	Call(ctx context.Context, index int, call codemode.Call) (ScriptToolCall, error)
 }
 
-// ScriptToolCall is what Runtime knows about one script call it settled. Source
-// is zero when the script named no callable Tool, and Arguments is nil until the
-// call's arguments were admitted.
+// Arguments is nil until Runtime admits the effective call.
 type ScriptToolCall struct {
-	Source     tool.Ref
 	Arguments  *tool.Arguments
-	Settlement script.Settlement
+	Settlement codemode.Settlement
 }
 
 type scriptToolsKey struct{}
@@ -80,101 +68,178 @@ func readAuthorityWithheld(ctx context.Context) bool {
 	return withheld
 }
 
-func newScriptTool() (toolcontract.Tool, error) {
-	return toolcontract.NewFunc(toolcontract.FuncConfig{
-		Name: string(builtincontract.RunScript), Description: scriptDescription, Effect: toolcontract.EffectSafe,
-	}, runScript)
+type ScriptTool struct {
+	Tool       toolcontract.Tool
+	Source     extension.ContributionSource
+	Activation plugin.Activation
 }
 
-func runScript(ctx context.Context, input builtincontract.ScriptArguments) (toolcontract.Output, error) {
+type ScriptResolver func(context.Context, extension.ContributionSource, []plugin.Activation) (ScriptTool, error)
+
+type ScriptRunner func(context.Context, codemode.Request, func(context.Context, codemode.ToolRequest) (codemode.Settlement, error)) (codemode.Outcome, error)
+
+func NewScriptTool(run ScriptRunner) (toolcontract.Tool, error) {
+	return toolcontract.NewFunc(toolcontract.FuncConfig{
+		Name: string(builtincontract.RunScript), Description: scriptDescription, Effect: toolcontract.EffectSafe,
+	}, func(ctx context.Context, input builtincontract.ScriptArguments) (toolcontract.Output, error) {
+		return runScript(ctx, run, input)
+	})
+}
+
+var errScriptDeadline = errors.New("toolset: script deadline exceeded")
+
+func runScript(ctx context.Context, run ScriptRunner, input builtincontract.ScriptArguments) (toolcontract.Output, error) {
 	tools, ok := ctx.Value(scriptToolsKey{}).(ScriptTools)
 	if !ok {
 		return toolcontract.Output{}, errors.New("toolset: run_script has no Run Tool catalog")
 	}
-	host := &scriptHost{tools: tools, calls: make(map[int]ScriptToolCall)}
-	outcome, err := script.Run(context.WithValue(ctx, readAuthorityWithheldKey{}, true), input.Script, host, scriptLimits)
-	if err != nil {
-		return toolcontract.Output{}, fmt.Errorf("toolset: run script: %w", err)
+	calling, cancel := context.WithTimeoutCause(ctx, codemode.Deadline, errScriptDeadline)
+	defer cancel()
+	descriptions := tools.Descriptions()
+	sources := make(map[string]string, len(descriptions))
+	for _, description := range descriptions {
+		sources[description.Name] = description.Source
 	}
-	result := host.result(outcome)
+	host := &scriptHost{tools: tools, sources: sources, calls: make(map[int]*scriptCall)}
+	outcome, runErr := run(calling, codemode.Request{Script: input.Script, Tools: descriptions}, host.call)
+	cause := frame.ContextError(calling)
+	switch {
+	case errors.Is(cause, errScriptDeadline):
+		outcome = codemode.Outcome{Status: builtincontract.ScriptTimedOut}
+	case cause != nil:
+		outcome = codemode.Outcome{Status: builtincontract.ScriptCanceled}
+	case runErr != nil:
+		outcome = codemode.Outcome{Status: builtincontract.ScriptFailed, Error: runErr.Error()}
+	}
+	result, err := host.result(outcome)
+	if err != nil {
+		return toolcontract.Output{}, fmt.Errorf("toolset: verify script record: %w", err)
+	}
 	details, err := json.Marshal(result)
 	if err != nil {
 		return toolcontract.Output{}, fmt.Errorf("toolset: encode script result: %w", err)
 	}
 	output := toolcontract.Output{Content: toolcontract.NewTextOutput(scriptReport(result)).Content, Details: details}
-	switch outcome.Status {
-	case builtincontract.ScriptCompleted:
+	if outcome.Status == builtincontract.ScriptCompleted {
 		return output, nil
-	case builtincontract.ScriptCanceled:
-		cause := frame.ContextError(ctx)
-		if cause == nil {
-			cause = errors.New("toolset: script canceled")
-		}
-		callErr, err := toolcontract.NewCallError(toolcontract.CallErrorConfig{Cause: cause, Evidence: output})
-		if err != nil {
-			return toolcontract.Output{}, errors.Join(cause, err)
-		}
-		return toolcontract.Output{}, callErr
-	default:
-		failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{
-			Kind: toolcontract.FailureKindFailed, Output: output, Cause: fmt.Errorf("toolset: script %s", outcome.Status),
-		})
-		if err != nil {
-			return toolcontract.Output{}, err
-		}
-		return toolcontract.Output{}, failure
 	}
-}
-
-type scriptHost struct {
-	tools ScriptTools
-	mu    sync.Mutex
-	calls map[int]ScriptToolCall
-}
-
-func (h *scriptHost) Tools() []string { return h.tools.Names() }
-
-func (h *scriptHost) Describe(name string) (jsontext.Value, bool) { return h.tools.Describe(name) }
-
-func (h *scriptHost) Call(ctx context.Context, index int, call script.Call) (script.Settlement, error) {
-	settled, err := h.tools.Call(ctx, index, call)
+	// Revocation joins the granted reads before returning. The script has a
+	// definite ending even if an individual read had no acknowledged result.
+	failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{
+		Kind: toolcontract.FailureKindFailed, Output: output,
+		Cause: errors.Join(fmt.Errorf("toolset: script %s", outcome.Status), cause, runErr),
+	})
 	if err != nil {
-		return script.Settlement{}, err
+		return toolcontract.Output{}, err
 	}
+	return toolcontract.Output{}, failure
+}
+
+type scriptCall struct {
+	request codemode.Call
+	settled *ScriptToolCall
+}
+
+// The engine observes what reached JavaScript. Only the Run can confirm a Tool
+// call and name its effective arguments, source and results.
+type scriptHost struct {
+	tools   ScriptTools
+	sources map[string]string
+	mu      sync.Mutex
+	calls   map[int]*scriptCall
+	active  int
+}
+
+func (h *scriptHost) call(ctx context.Context, input codemode.ToolRequest) (codemode.Settlement, error) {
 	h.mu.Lock()
-	h.calls[index] = settled
+	if input.Index < 0 || input.Index >= codemode.Calls || h.calls[input.Index] != nil || h.active >= codemode.ConcurrentCalls {
+		h.mu.Unlock()
+		return codemode.Settlement{}, errors.New("script: tool request exceeds the granted call budget")
+	}
+	call := &scriptCall{request: input.Call}
+	h.calls[input.Index] = call
+	h.active++
 	h.mu.Unlock()
+
+	settled, err := h.tools.Call(context.WithValue(ctx, readAuthorityWithheldKey{}, true), input.Index, input.Call)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.active--
+	if err != nil {
+		return codemode.Settlement{}, err
+	}
+	if err := frame.ContextError(ctx); err != nil {
+		return codemode.Settlement{}, err
+	}
+	if size := len(settled.Settlement.Value); size > codemode.ResultBytes {
+		settled.Settlement.OmittedBytes = size
+		settled.Settlement.Value = nil
+	}
+	call.settled = &settled
 	return settled.Settlement, nil
 }
 
-func (h *scriptHost) result(outcome script.Outcome) builtincontract.ScriptResult {
+func (h *scriptHost) result(outcome codemode.Outcome) (builtincontract.ScriptResult, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	result := builtincontract.ScriptResult{
-		Status: outcome.Status, Error: outcome.Error, Output: outcome.Output,
-		Calls: make([]builtincontract.ScriptCall, len(outcome.Calls)),
+	if len(outcome.Calls) > codemode.Calls+1 || len(outcome.Output) > codemode.OutputBytes {
+		return builtincontract.ScriptResult{}, errors.New("script: engine exceeded the output budget")
 	}
-	for index, record := range outcome.Calls {
-		call := builtincontract.ScriptCall{Tool: record.Call.Tool, Status: record.Status, Error: record.Message}
-		if requested, err := tool.ParseArguments(record.Call.Arguments); err == nil {
+	result := builtincontract.ScriptResult{Status: outcome.Status, Error: outcome.Error, Output: outcome.Output}
+	size := len(outcome.Calls)
+	for index := range h.calls {
+		size = max(size, index+1)
+	}
+	received := 0
+	for index := range size {
+		var observed codemode.Observation
+		if index < len(outcome.Calls) {
+			observed = outcome.Calls[index]
+		}
+		request := observed.Call
+		attempt := h.calls[index]
+		if attempt != nil {
+			if index < len(outcome.Calls) && request != attempt.request {
+				return builtincontract.ScriptResult{}, errors.New("script: engine reported a different tool request")
+			}
+			request = attempt.request
+		}
+		if request.Tool == "" {
+			continue
+		}
+		call := builtincontract.ScriptCall{Tool: request.Tool, Status: builtincontract.ScriptCallNotDispatched}
+		if requested, err := tool.ParseArguments(request.Arguments); err == nil {
 			call.Arguments = requested.Map()
 		}
-		settled, found := h.calls[index]
-		if found && settled.Source != (tool.Ref{}) {
-			call.Source = settled.Source.String()
+		if attempt != nil {
+			call.Status = builtincontract.ScriptCallUnconfirmed
+			call.Source = h.sources[request.Tool]
+			if settled := attempt.settled; settled != nil {
+				call.Status = settled.Settlement.Status
+				call.Error = settled.Settlement.Message
+				if settled.Arguments != nil {
+					call.Arguments = settled.Arguments.Map()
+				}
+				if call.Status == builtincontract.ScriptCallSucceeded {
+					value := settled.Settlement.Value
+					if observed.Received {
+						call.Result = value
+						received += len(value)
+					} else {
+						call.OmittedBytes = len(value) + settled.Settlement.OmittedBytes
+					}
+				}
+			}
 		}
-		if found && settled.Arguments != nil {
-			call.Arguments = settled.Arguments.Map()
+		if observed.Received && call.Result == nil {
+			return builtincontract.ScriptResult{}, errors.New("script: engine reported an unconfirmed result")
 		}
-		switch {
-		case record.Result != nil:
-			call.Result = record.Result
-		case found && record.Status == builtincontract.ScriptCallSucceeded:
-			call.OmittedBytes = len(settled.Settlement.Value)
-		}
-		result.Calls[index] = call
+		result.Calls = append(result.Calls, call)
 	}
-	return result
+	if received > codemode.ResultBytes {
+		return builtincontract.ScriptResult{}, errors.New("script: engine exceeded the received result budget")
+	}
+	return result, nil
 }
 
 func scriptReport(result builtincontract.ScriptResult) string {
@@ -184,13 +249,13 @@ func scriptReport(result builtincontract.ScriptResult) string {
 	case builtincontract.ScriptFailed:
 		fmt.Fprintf(&report, "The script failed: %s\n", result.Error)
 	case builtincontract.ScriptTimedOut:
-		fmt.Fprintf(&report, "The script exceeded its %s deadline and was stopped.\n", scriptLimits.Deadline)
+		fmt.Fprintf(&report, "The script exceeded its %s deadline and was stopped.\n", codemode.Deadline)
 	case builtincontract.ScriptCallLimitExceeded:
-		fmt.Fprintf(&report, "The script requested more than %d tool calls and was stopped.\n", scriptLimits.Calls)
+		fmt.Fprintf(&report, "The script requested more than %d tool calls and was stopped.\n", codemode.Calls)
 	case builtincontract.ScriptOutputLimitExceeded:
-		fmt.Fprintf(&report, "The script produced more than %d bytes of output and was stopped.\n", scriptLimits.OutputBytes)
+		fmt.Fprintf(&report, "The script produced more than %d bytes of output and was stopped.\n", codemode.OutputBytes)
 	case builtincontract.ScriptResultLimitExceeded:
-		fmt.Fprintf(&report, "The script received more than %d bytes of tool results and was stopped.\n", scriptLimits.ResultBytes)
+		fmt.Fprintf(&report, "The script received more than %d bytes of tool results and was stopped.\n", codemode.ResultBytes)
 	case builtincontract.ScriptCanceled:
 		report.WriteString("The script was canceled.\n")
 	}

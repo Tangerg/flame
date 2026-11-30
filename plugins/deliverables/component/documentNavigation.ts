@@ -1,5 +1,5 @@
 import { failureText } from "@flame/component-sdk";
-import { parseTarget } from "./targets";
+import { parseTarget, type RenderTarget } from "./targets";
 
 export interface Selection {
   readonly id: string;
@@ -8,6 +8,7 @@ export interface Selection {
 
 interface DocumentSelection extends Selection {
   readonly object?: string;
+  readonly render?: RenderTarget;
 }
 
 interface NavigationSnapshot {
@@ -27,7 +28,10 @@ export class DocumentNavigation {
 
   constructor(
     private readonly signal: AbortSignal,
-    private readonly readHead: (id: string, signal: AbortSignal) => Promise<string>,
+    private readonly readHead: (
+      id: string,
+      signal: AbortSignal,
+    ) => Promise<string>,
     private readonly changed: (previous?: Selection, next?: Selection) => void,
   ) {}
 
@@ -71,9 +75,15 @@ export class DocumentNavigation {
     this.#pendingLink = request;
     const signal = AbortSignal.any([this.signal, request.signal]);
     try {
-      const revision = target.revision ?? (await this.readHead(target.document, signal));
+      const revision =
+        target.revision ?? (await this.readHead(target.document, signal));
       if (!signal.aborted)
-        this.#select({ id: target.document, revision, object: target.object });
+        this.#select({
+          id: target.document,
+          revision,
+          object: target.object,
+          render: target.render,
+        });
     } catch (error) {
       if (!signal.aborted)
         this.#publish({ ...this.#view, linkError: failureText(error) });

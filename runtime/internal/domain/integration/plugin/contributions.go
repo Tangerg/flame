@@ -32,6 +32,7 @@ func (id ContributionID) Validate() error {
 type Contribution struct {
 	ModelProviders []string
 	Background     bool
+	AfterRun       bool
 	ID             ContributionID
 	Server         mcpserver.ServerName
 	Export         string

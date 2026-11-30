@@ -1,0 +1,10 @@
+[
+  {
+    "name": "flame.code-mode/run.v1",
+    "kind": "query",
+    "target": "session",
+    "description": "Run JavaScript with the tools captured for the original Run call.",
+    "input": "schema.json#/$defs/RunV1Input",
+    "output": "schema.json#/$defs/RunV1Output"
+  }
+]

@@ -1,4 +1,4 @@
-package script
+package main
 
 import (
 	"context"
@@ -9,11 +9,10 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/codemode"
 
 	"modernc.org/quickjs"
 )
-
-var errDeadline = errors.New("script: deadline exceeded")
 
 // The prelude captures the host functions and removes their global names, so a
 // script reaches the host only through the frozen objects defined here.
@@ -52,7 +51,7 @@ const prelude = `(() => {
 
 type completion struct {
 	index      int
-	settlement Settlement
+	settlement codemode.Settlement
 	err        error
 }
 
@@ -60,13 +59,12 @@ type completion struct {
 // elsewhere and report back through completions.
 type machine struct {
 	ctx    context.Context
-	host   Host
-	limits Limits
+	host   *scriptHost
 	tools  string
 	vm     *quickjs.VM
 	format quickjs.Value
 
-	records     []CallRecord
+	records     []codemode.Observation
 	promises    map[int]*quickjs.PromiseCapability
 	queue       []int
 	running     int
@@ -83,8 +81,8 @@ type machine struct {
 	hostErr  error
 }
 
-func start(ctx context.Context, tools []string, host Host, limits Limits) (_ *machine, err error) {
-	names, err := json.Marshal(tools)
+func start(ctx context.Context, host *scriptHost) (_ *machine, err error) {
+	names, err := json.Marshal(host.names)
 	if err != nil {
 		return nil, fmt.Errorf("script: encode tool names: %w", err)
 	}
@@ -92,11 +90,11 @@ func start(ctx context.Context, tools []string, host Host, limits Limits) (_ *ma
 	if err != nil {
 		return nil, fmt.Errorf("script: start engine: %w", err)
 	}
-	vm.SetMemoryLimit(limits.MemoryBytes)
+	vm.SetMemoryLimit(codemode.MemoryBytes)
 	m := &machine{
-		ctx: ctx, host: host, limits: limits, tools: string(names), vm: vm,
+		ctx: ctx, host: host, tools: string(names), vm: vm,
 		promises:    make(map[int]*quickjs.PromiseCapability),
-		completions: make(chan completion, limits.Calls),
+		completions: make(chan completion, codemode.Calls),
 	}
 	m.unwatch = context.AfterFunc(ctx, vm.Interrupt)
 	defer func() {
@@ -119,7 +117,7 @@ func start(ctx context.Context, tools []string, host Host, limits Limits) (_ *ma
 	return m, nil
 }
 
-func (m *machine) run(source string) (Outcome, error) {
+func (m *machine) run(source string) (codemode.Outcome, error) {
 	promise, err := m.vm.EvalValue("(async () => {"+source+"\n})()", quickjs.EvalGlobal)
 	if err != nil {
 		m.fail(errorText(err))
@@ -137,7 +135,7 @@ func (m *machine) run(source string) (Outcome, error) {
 			m.fail(errorText(err))
 		}
 		if m.hostErr != nil {
-			return Outcome{}, m.hostErr
+			return codemode.Outcome{}, m.hostErr
 		}
 		if m.finished || m.status != "" {
 			break
@@ -150,25 +148,13 @@ func (m *machine) run(source string) (Outcome, error) {
 		case done := <-m.completions:
 			m.settle(done)
 		case <-m.ctx.Done():
-			m.halt(m.ended())
+			m.halt(builtin.ScriptCanceled)
 		}
 	}
-	// Outcomes that arrived before the script ended are definite even though
-	// the script never observed them.
-	for {
-		select {
-		case done := <-m.completions:
-			if done.err != nil {
-				return Outcome{}, done.err
-			}
-			m.record(done)
-		default:
-			return m.outcome(), nil
-		}
-	}
+	return m.outcome(), nil
 }
 
-func (m *machine) outcome() Outcome {
+func (m *machine) outcome() codemode.Outcome {
 	status := m.status
 	if status == "" {
 		status = builtin.ScriptCompleted
@@ -177,7 +163,7 @@ func (m *machine) outcome() Outcome {
 	if m.result != "" {
 		output = strings.TrimPrefix(output+"\n"+m.result, "\n")
 	}
-	return Outcome{Status: status, Error: m.failure, Output: output, Calls: append([]CallRecord(nil), m.records...)}
+	return codemode.Outcome{Status: status, Error: m.failure, Output: output, Calls: m.records}
 }
 
 func (m *machine) close() {
@@ -233,18 +219,11 @@ func (m *machine) fail(text string) {
 		return
 	}
 	if m.ctx.Err() != nil {
-		m.status = m.ended()
+		m.status = builtin.ScriptCanceled
 		return
 	}
 	m.status = builtin.ScriptFailed
 	m.failure = text
-}
-
-func (m *machine) ended() builtin.ScriptStatus {
-	if errors.Is(context.Cause(m.ctx), errDeadline) {
-		return builtin.ScriptTimedOut
-	}
-	return builtin.ScriptCanceled
 }
 
 func (m *machine) fits(text string) bool {
@@ -252,7 +231,7 @@ func (m *machine) fits(text string) bool {
 	if m.output.Len() > 0 {
 		size++
 	}
-	return size <= m.limits.OutputBytes
+	return size <= codemode.OutputBytes
 }
 
 func (m *machine) print(text string) {
@@ -272,23 +251,19 @@ func (m *machine) print(text string) {
 func (m *machine) toolNames() string { return m.tools }
 
 func (m *machine) describe(name string) string {
-	description, found := m.host.Describe(name)
-	if !found {
-		return ""
-	}
-	return string(description)
+	return m.host.descriptions[name]
 }
 
 func (m *machine) call(name, arguments string) quickjs.Value {
 	index := len(m.records)
-	m.records = append(m.records, CallRecord{Call: Call{Tool: name, Arguments: arguments}, Status: builtin.ScriptCallNotDispatched})
+	m.records = append(m.records, codemode.Observation{Call: codemode.Call{Tool: name, Arguments: arguments}})
 	promise, err := m.vm.NewPromiseCapability()
 	if err != nil {
 		m.fail(errorText(err))
 		m.vm.Interrupt()
 		return quickjs.UndefinedValue
 	}
-	if index >= m.limits.Calls {
+	if index >= codemode.Calls {
 		m.halt(builtin.ScriptCallLimitExceeded)
 	}
 	if m.status != "" {
@@ -303,14 +278,13 @@ func (m *machine) call(name, arguments string) quickjs.Value {
 }
 
 func (m *machine) dispatch() {
-	for m.status == "" && m.running < m.limits.ConcurrentCalls && len(m.queue) > 0 {
+	for m.status == "" && m.running < codemode.ConcurrentCalls && len(m.queue) > 0 {
 		index := m.queue[0]
 		m.queue = m.queue[1:]
-		m.records[index].Status = builtin.ScriptCallUnconfirmed
 		m.running++
 		call := m.records[index].Call
 		m.calls.Go(func() {
-			settlement, err := m.host.Call(m.ctx, index, call)
+			settlement, err := m.host.call(m.ctx, codemode.ToolRequest{Index: index, Call: call})
 			m.completions <- completion{index: index, settlement: settlement, err: err}
 		})
 	}
@@ -322,15 +296,12 @@ func (m *machine) settle(done completion) {
 		m.hostErr = done.err
 		return
 	}
-	if !m.record(done) {
-		return
-	}
 	promise := m.promises[done.index]
 	delete(m.promises, done.index)
 	defer promise.Free()
 	var err error
 	if value := done.settlement.Value; done.settlement.Status == builtin.ScriptCallSucceeded {
-		if m.received+len(value) > m.limits.ResultBytes {
+		if done.settlement.OmittedBytes != 0 || m.received+len(value) > codemode.ResultBytes {
 			m.halt(builtin.ScriptResultLimitExceeded)
 			return
 		}
@@ -340,8 +311,8 @@ func (m *machine) settle(done completion) {
 			return
 		}
 		m.received += len(value)
-		m.records[done.index].Result = value
 		_, err = promise.Resolve.Call(quickjs.UndefinedValue, delivered)
+		m.records[done.index].Received = err == nil
 	} else {
 		var rejection []byte
 		rejection, err = json.Marshal(map[string]string{"status": string(done.settlement.Status), "message": done.settlement.Message})
@@ -353,16 +324,6 @@ func (m *machine) settle(done completion) {
 		m.fail(errorText(err))
 	}
 	m.dispatch()
-}
-
-func (m *machine) record(done completion) bool {
-	if err := done.settlement.validate(); err != nil {
-		m.hostErr = err
-		return false
-	}
-	m.records[done.index].Status = done.settlement.Status
-	m.records[done.index].Message = done.settlement.Message
-	return true
 }
 
 func errorText(err error) string {

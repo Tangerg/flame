@@ -24,11 +24,11 @@ import type {
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { researchTarget } from "./researchTarget";
+import { researchArtifacts } from "./pdfMaterial";
 
 const listWork = "flame.knowledgebase/list-work.v1";
 const readWork = "flame.knowledgebase/read-work.v1";
 const acceptWork = "flame.knowledgebase/accept-work.v1";
-const dependency = "research-artifacts";
 type Work = MethodOutputs[typeof readWork];
 type Receipt = MethodOutputs[typeof acceptWork];
 type Operations = ReturnType<
@@ -135,7 +135,7 @@ export function WorkReview({
           if (!reader.signal.aborted)
             setProviders(
               result.data
-                .find((entry) => entry.id === dependency)
+                .find((entry) => entry.id === researchArtifacts)
                 ?.bindings.map((binding) => binding.installationId) ?? [],
             );
         },
@@ -201,7 +201,7 @@ export function WorkReview({
     });
     void context.views
       ?.openRelated?.(
-        dependency,
+        researchArtifacts,
         installationId,
         "deliverables",
         target,

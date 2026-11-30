@@ -122,7 +122,7 @@ context. Workspace owns navigation and export commands; the generic loader owns
 module/resources and lifetime rather than trajectory business data.
 
 Small features keep cohesive files directly under their feature directory:
-`chat/context-usage`, `chat/plan-progress`, `chat/narrative-rails`,
+`chat/context-usage`, `chat/narrative-rails`,
 `navigation/session-search`, `composer/quote-selection`, and `composer/slash-hints`.
 `workspace/toolViewOpener.ts` is a single contribution; it needs no wrapper folder.
 Layer checks apply to these flat features as well as larger layered ones.

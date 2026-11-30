@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Tangerg/flame/packages/go-sdk/background"
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
@@ -34,6 +35,7 @@ type Resolver struct {
 	shell         []toolcontract.Tool
 	planAvailable func(context.Context) (bool, error)
 	staticSpecs   []staticSpec
+	resolveScript ScriptResolver
 
 	lateMu     sync.RWMutex
 	createGoal toolcontract.Tool
@@ -104,7 +106,7 @@ type resolverDeps struct {
 	ExitPlan            toolcontract.Tool
 	Plan                toolcontract.Tool
 	ToolResult          toolcontract.Tool
-	Script              toolcontract.Tool
+	ResolveScript       ScriptResolver
 	GoalGet             toolcontract.Tool
 	GoalReport          toolcontract.Tool
 	ProposeSkill        toolcontract.Tool
@@ -123,7 +125,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable},
 		{"MCP exposure policy", d.ListMCPExposure}, {"installed MCP restoration", d.RestoreInstalledMCP},
 		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"set_plan", d.Plan},
-		{"read_tool_result", d.ToolResult}, {"run_script", d.Script}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
+		{"read_tool_result", d.ToolResult}, {"script engine resolver", d.ResolveScript}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
 	} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("toolset: resolver %s is required", required.name)
@@ -142,6 +144,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		skillUsage:    d.SkillUsage,
 		shell:         slices.Clone(d.Shell),
 		goalAvailable: d.GoalAvailable,
+		resolveScript: d.ResolveScript,
 		planAvailable: d.PlanAvailable,
 		staticSpecs: []staticSpec{
 			{tool: d.AskUser, audience: audienceBoth, placement: interactionTail, restrictedAccess: background.AskUser},
@@ -149,7 +152,6 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 			{tool: d.ExitPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
 			{tool: d.Plan, audience: audienceRoot, placement: afterSkill, availability: whenPlanAvailable, restrictedAccess: background.Plan},
 			{tool: d.ToolResult, audience: audienceBoth, placement: afterSkill},
-			{tool: d.Script, audience: audienceBoth, placement: afterSkill},
 			{tool: d.ProposeSkill, audience: audienceRoot, placement: afterSkill, deferred: true},
 			{tool: d.GoalGet, audience: audienceRoot, placement: rootTail},
 			{tool: d.GoalReport, audience: audienceRoot, placement: rootTail, availability: goalRunsOnly},
@@ -300,7 +302,21 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	if err := r.resolveSkillTools(ctx, cwd, retained, &tools); err != nil {
 		return manifestBuilder{}, err
 	}
+	var scriptSource extension.ContributionSource
+	var activations []plugin.Activation
+	if retained != nil {
+		scriptSource = retained.ScriptEngine
+		activations = retained.Bindings
+	}
+	if retained == nil || scriptSource != (extension.ContributionSource{}) {
+		engine, err := r.resolveScript(ctx, scriptSource, activations)
+		if err != nil {
+			return manifestBuilder{}, err
+		}
+		tools.script = engine
+	}
 	r.appendStatic(ctx, &tools, afterSkill, group)
+	tools.direct(tools.script.Tool)
 	r.appendStatic(ctx, &tools, interactionTail, group)
 	if group == domaintool.GroupRoot {
 		if tools.workflows.CreateGoal {

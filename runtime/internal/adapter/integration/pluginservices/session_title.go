@@ -9,6 +9,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	framecall "github.com/Tangerg/frame/call"
@@ -67,7 +68,7 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 		return "", err
 	}
 	session := borrowed.Session()
-	metadata, revoke, err := c.pool.OpenCallbacks(ctx, location.ServerID, session, callback)
+	metadata, revoke, err := c.pool.OpenCallbacks(ctx, location.ServerID, session, mcp.CallbackPayloadBytes, callback)
 	if err != nil {
 		return "", err
 	}

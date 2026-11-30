@@ -1469,6 +1469,11 @@
           "value": "\"clientEffect\""
         },
         {
+          "name": "ComponentPlacementComposerStatus",
+          "type": "ComponentPlacement",
+          "value": "\"composerStatus\""
+        },
+        {
           "name": "ComponentPlacementExport",
           "type": "ComponentPlacement",
           "value": "\"export\""
@@ -5140,6 +5145,214 @@
       ]
     },
     {
+      "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/codemode",
+      "imports": [
+        "encoding/json/jsontext",
+        "github.com/Tangerg/flame/packages/go-sdk/builtin",
+        "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
+        "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp",
+        "time"
+      ],
+      "constants": [
+        {
+          "name": "Calls",
+          "type": "untyped int",
+          "value": "256"
+        },
+        {
+          "name": "ConcurrentCalls",
+          "type": "untyped int",
+          "value": "8"
+        },
+        {
+          "name": "Deadline",
+          "type": "time.Duration",
+          "value": "180000000000"
+        },
+        {
+          "name": "MemoryBytes",
+          "type": "untyped int",
+          "value": "67108864"
+        },
+        {
+          "name": "OutputBytes",
+          "type": "untyped int",
+          "value": "262144"
+        },
+        {
+          "name": "Reference",
+          "type": "untyped string",
+          "value": "\"flame.code-mode.v1\""
+        },
+        {
+          "name": "ResultBytes",
+          "type": "untyped int",
+          "value": "16777216"
+        }
+      ],
+      "functions": [
+        {
+          "name": "Contract",
+          "signature": "func() (*contract.Capability, error)"
+        },
+        {
+          "name": "RunMethod",
+          "signature": "func() (*mcp.Method[Request, Outcome], error)"
+        },
+        {
+          "name": "ToolMethod",
+          "signature": "func() (*mcp.Method[ToolRequest, Settlement], error)"
+        }
+      ],
+      "types": [
+        {
+          "name": "Call",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Tool",
+              "type": "string",
+              "tag": "json:\"tool\""
+            },
+            {
+              "name": "Arguments",
+              "type": "string",
+              "tag": "json:\"arguments\""
+            }
+          ]
+        },
+        {
+          "name": "Observation",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Call",
+              "type": "Call"
+            },
+            {
+              "name": "Received",
+              "type": "bool",
+              "tag": "json:\"received,omitempty\""
+            }
+          ]
+        },
+        {
+          "name": "Outcome",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Status",
+              "type": "builtin.ScriptStatus",
+              "tag": "json:\"status\""
+            },
+            {
+              "name": "Error",
+              "type": "string",
+              "tag": "json:\"error,omitempty\""
+            },
+            {
+              "name": "Output",
+              "type": "string",
+              "tag": "json:\"output,omitempty\""
+            },
+            {
+              "name": "Calls",
+              "type": "[]Observation",
+              "tag": "json:\"calls\""
+            }
+          ]
+        },
+        {
+          "name": "Request",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Script",
+              "type": "string",
+              "tag": "json:\"script\" jsonschema:\"minLength=1,maxLength=65536\""
+            },
+            {
+              "name": "Tools",
+              "type": "[]Tool",
+              "tag": "json:\"tools\" jsonschema:\"minItems=1\""
+            }
+          ]
+        },
+        {
+          "name": "Settlement",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Status",
+              "type": "builtin.ScriptCallStatus",
+              "tag": "json:\"status\""
+            },
+            {
+              "name": "Value",
+              "type": "jsontext.Value",
+              "tag": "json:\"value,omitzero\""
+            },
+            {
+              "name": "Message",
+              "type": "string",
+              "tag": "json:\"message,omitempty\""
+            },
+            {
+              "name": "OmittedBytes",
+              "type": "int",
+              "tag": "json:\"omittedBytes,omitzero\""
+            }
+          ]
+        },
+        {
+          "name": "Tool",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Name",
+              "type": "string",
+              "tag": "json:\"name\""
+            },
+            {
+              "name": "Description",
+              "type": "string",
+              "tag": "json:\"description,omitempty\""
+            },
+            {
+              "name": "InputSchema",
+              "type": "jsontext.Value",
+              "tag": "json:\"inputSchema\""
+            },
+            {
+              "name": "OutputSchema",
+              "type": "jsontext.Value",
+              "tag": "json:\"outputSchema,omitzero\""
+            },
+            {
+              "name": "Source",
+              "type": "string",
+              "tag": "json:\"source\""
+            }
+          ]
+        },
+        {
+          "name": "ToolRequest",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Index",
+              "type": "int",
+              "tag": "json:\"index\" jsonschema:\"minimum=0\""
+            },
+            {
+              "name": "Call",
+              "type": "Call"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
       "imports": [
         "encoding/json/jsontext",
@@ -8139,6 +8352,58 @@
       ]
     },
     {
+      "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance",
+      "imports": [
+        "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
+        "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+      ],
+      "constants": [
+        {
+          "name": "Reference",
+          "type": "untyped string",
+          "value": "\"flame.run-maintenance.v1\""
+        }
+      ],
+      "functions": [
+        {
+          "name": "CompleteMethod",
+          "signature": "func() (*mcp.Method[CompletedRun, struct{}], error)"
+        },
+        {
+          "name": "Contract",
+          "signature": "func() (*contract.Capability, error)"
+        }
+      ],
+      "types": [
+        {
+          "name": "CompletedRun",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "RunID",
+              "type": "string",
+              "tag": "json:\"runId\""
+            },
+            {
+              "name": "SessionID",
+              "type": "string",
+              "tag": "json:\"sessionId\""
+            },
+            {
+              "name": "ToolCalls",
+              "type": "int64",
+              "tag": "json:\"toolCalls\" jsonschema:\"minimum=0\""
+            },
+            {
+              "name": "Compacted",
+              "type": "bool",
+              "tag": "json:\"compacted\""
+            }
+          ]
+        }
+      ]
+    },
+    {
       "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning",
       "imports": [
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
@@ -10538,7 +10803,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-11-30.1\""
+          "value": "\"2026-11-30.2\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -15283,6 +15548,11 @@
               "name": "Background",
               "type": "bool",
               "tag": "json:\"background,omitzero\""
+            },
+            {
+              "name": "AfterRun",
+              "type": "bool",
+              "tag": "json:\"afterRun,omitzero\""
             },
             {
               "name": "ID",

@@ -12,6 +12,7 @@ import (
 
 const Reference = "flame.research-artifact.v1"
 const Read = "flame.research-artifact/read.v1"
+const ExtractPDF = "flame.research-artifact/extract-pdf.v1"
 
 type Request struct {
 	Project  string `json:"project" jsonschema:"minLength=1,maxLength=256"`
@@ -30,16 +31,44 @@ type Evidence struct {
 	ObjectAtHead   bool   `json:"objectAtHead"`
 }
 
-func Contract() (*plugincontract.Capability, *pluginmcp.Method[Request, Evidence], error) {
-	method, err := pluginmcp.NewMethod[Request, Evidence](frame.MethodConfig{
+type PDFRequest struct {
+	Project  string `json:"project" jsonschema:"minLength=1,maxLength=256"`
+	ID       string `json:"id" jsonschema:"pattern=^[a-f0-9]{64}$"`
+	Revision string `json:"revision" jsonschema:"pattern=^[a-f0-9]{64}$"`
+	Render   string `json:"render" jsonschema:"pattern=^[a-f0-9]{64}$"`
+}
+
+type PDFExtraction struct {
+	Available bool     `json:"available"`
+	Title     string   `json:"title,omitempty"`
+	Text      string   `json:"text,omitempty"`
+	Pages     uint16   `json:"pages,omitempty"`
+	Gaps      []uint16 `json:"gaps,omitempty"`
+	Truncated bool     `json:"truncated,omitempty"`
+}
+
+type Methods struct {
+	Read       *pluginmcp.Method[Request, Evidence]
+	ExtractPDF *pluginmcp.Method[PDFRequest, PDFExtraction]
+}
+
+func Contract() (*plugincontract.Capability, Methods, error) {
+	read, err := pluginmcp.NewMethod[Request, Evidence](frame.MethodConfig{
 		Name: Read, Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Check Project access, exact native revision and optional chart identity at the original revision and current head.",
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, Methods{}, err
+	}
+	extract, err := pluginmcp.NewMethod[PDFRequest, PDFExtraction](frame.MethodConfig{
+		Name: ExtractPDF, Kind: frame.Query, Target: extension.ScopeInstallation,
+		Description: "Read extraction and page coverage from an exact retained render of a Project PDF without starting a new render.",
+	})
+	if err != nil {
+		return nil, Methods{}, err
 	}
 	capability, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{
 		Reference: Reference, Scope: extension.ScopeInstallation, Composition: plugincontract.Collection,
-	}, method.Descriptor())
-	return capability, method, err
+	}, read.Descriptor(), extract.Descriptor())
+	return capability, Methods{Read: read, ExtractPDF: extract}, err
 }

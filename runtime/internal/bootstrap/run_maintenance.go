@@ -13,8 +13,7 @@ func buildRunMaintenance(
 	cfg assemblyConfig,
 	conversationServices conversationEnvironment,
 	shells *exec.Shells,
-	skills maintenance.SkillsMaintenance,
-	memory maintenance.MemoryMaintenance,
+	maintainers maintenance.Maintainers,
 	resolveUtility modeladapter.AuxiliaryResolver,
 ) (executionadapter.RunMaintenance, executionadapter.ModelContextCompactor, error) {
 	compactor, err := maintenance.NewCompactor(
@@ -29,7 +28,7 @@ func buildRunMaintenance(
 	if cfg.maintenance != nil {
 		return cfg.maintenance, compactor, nil
 	}
-	pipeline, err := maintenance.NewPipeline(cfg.stores.Runs, memory, skills)
+	pipeline, err := maintenance.NewPipeline(cfg.stores.Runs, maintainers)
 	if err != nil {
 		return nil, nil, fmt.Errorf("runtime: build maintenance pipeline: %w", err)
 	}

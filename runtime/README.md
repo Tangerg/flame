@@ -164,8 +164,10 @@ Run command identity across retries. Project settings pause new admissions and
 set simultaneous and UTC daily Run limits. Waiting Runs occupy an active slot
 until terminal settlement. An accepted Run counts for the day even if its
 Session is retired. The GitHub review view opens the original work by
-repository, number and optional revision. The GitHub contribution owns follow
-settings, decisions and publication receipts.
+repository, number and optional revision. The GitHub contribution owns saved
+Project review references, follow settings, decisions and publication receipts.
+Use a fresh Runtime data directory after removing review references from the
+Project policy schema. Re-enter any saved references in the installed GitHub view.
 
 Core `2026-11-30.1` accepts named events from authenticated background
 backends. Runtime records the backend's installation and release with each
@@ -175,6 +177,17 @@ local read/search and approved additional tools, an exact model, and direct
 child Runs when negotiated. Rebuild Runtime, protocol clients and trigger
 packages together. The original Run store and checkpoints require the original
 build. Use a fresh Runtime data directory for the new schema.
+
+Protocol `2026-11-30.2` projects installed `afterRun` contributions and
+`composerStatus` components. After a root Run completes, Runtime reads its committed work
+and dispatches original commands to the enabled [maintainers](../plugins/README.md#completed-run-maintenance).
+The selected Memory and Skills releases declare participation. Install and
+select their current releases and rebuild Runtime protocol consumers together.
+
+The optional [Code Mode plugin](../plugins/code-mode/README.md) evaluates
+JavaScript for `run_script`. Runtime captures the selected engine with each Run
+and owns the per-call grant to admitted read-only Tools, command cancellation
+and the Run's record. Select the installed `code-mode` provider to offer this Tool.
 
 Core `2026-11-26.2` classifies `tools.invoke` as a query. Its direct `read`,
 `glob` and `grep` tools observe the current workspace on every call. Go callers

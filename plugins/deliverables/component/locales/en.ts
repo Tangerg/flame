@@ -463,4 +463,6 @@ export const en = {
   "handoff.handed": "Added to your message. Describe the change, then send it.",
   "handoff.stale":
     "The conversation changed, so the reference was not added. Try again.",
+  "research.copySource": "Copy research reference",
+  "research.sourceCopied": "Reference copied. Paste it in Project Research.",
 } as const;

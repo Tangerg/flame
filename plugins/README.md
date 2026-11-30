@@ -1,8 +1,12 @@
 # First-party portable packages
 
 Memory, Schedules, Knowledge base, GitHub, Model router, Guardrails, Web research,
-Saved usage reports, Generated interfaces, Deliverables, Computer use, Native sandbox,
-File watch, Code intelligence, Remote agents, ACP sessions, Skill learning,
+Saved usage reports, Plans (`plans`) authors Session Plan revisions and contributes the Plan progress
+view to the composer. Runtime records accepted revisions. See
+[`plans/README.md`](plans/README.md).
+
+Generated interfaces, Deliverables, Computer use, Native sandbox,
+File watch, Code intelligence, Code Mode, Remote agents, ACP sessions, Skill learning,
 Model providers, MCP and Hooks have optional backends. Their optional components
 use the public component SDK. Brand, icon gallery, Notifications and the
 presentation packages are client-only.
@@ -15,6 +19,10 @@ Code intelligence (`codeintel`) owns language-server queries and version-bound
 formatting and diagnostics. Runtime retains the only file mutation path; the
 provider computes against supplied snapshots and never commits those transformations.
 See [`codeintel/README.md`](codeintel/README.md).
+
+Code Mode (`code-mode`) evaluates JavaScript for the Run's read-only Tool grant.
+Runtime owns Tool admission and the recorded outcomes. See
+[`code-mode/README.md`](code-mode/README.md).
 
 Model providers (`providers`) owns Scope vendor clients, provider catalogs,
 token counting and Embedding execution. Runtime retains credentials, exact
@@ -208,6 +216,23 @@ Frame owns methods, schemas, invocations, exact JSON, instances and lifetimes.
 Flame's public MCP binding owns its setup, callback, stream and receipt vocabulary;
 Go and TypeScript consume one generated transport definition. Its model roles,
 Tool adapters and product contracts remain in their original public SDK.
+
+## Completed Run maintenance
+
+An installed contribution declares `"afterRun": true` to receive completed-Run
+work. Its backend must be enabled. Selection contracts receive work when that
+contribution is selected. Runtime captures the eligible sources and dispatches
+in installation and contribution ID order. The original Run and contributor
+identify each command. A failed contribution does not prevent delivery to other
+eligible contributors.
+
+A new maintainer implements the public `flame.run-maintenance.v1` collection in
+`packages/go-sdk/plugin/runmaintenance`. Its command receives the completed root
+Run ID, Session ID, completed Tool call count and whether that Run compacted.
+The callback grants used by the selected Memory and Skills contracts stay
+scoped to their typed operations. Runtime checks that the root Run completed
+before dispatch and retains the original backend command identity. Each backend
+owns the changes and their receipt.
 
 ## Independent author projects and release packages
 

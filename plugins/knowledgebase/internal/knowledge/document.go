@@ -58,13 +58,14 @@ func (Content) JSONSchemaConstraints() jsonschema.Constraints {
 }
 
 type Header struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	Source   string `json:"source"`
-	Project  string `json:"project,omitzero"`
-	Revision int64  `json:"revision"`
-	Chunks   int    `json:"chunks"`
-	Space    string `json:"space"`
+	ID       string     `json:"id"`
+	Title    string     `json:"title"`
+	Source   string     `json:"source"`
+	Project  string     `json:"project,omitzero"`
+	Revision int64      `json:"revision"`
+	Chunks   int        `json:"chunks"`
+	Space    string     `json:"space"`
+	PDF      *PDFSource `json:"pdf,omitzero"`
 }
 
 type Snapshot struct {
@@ -73,11 +74,13 @@ type Snapshot struct {
 	Space     string      `json:"space"`
 	ChunkEnds []int       `json:"chunkEnds"`
 	Vectors   [][]float32 `json:"vectors"`
+	PDF       *PDFSource  `json:"pdf,omitzero"`
 }
 
 type Draft struct {
 	content   Content
 	chunkEnds []int
+	pdf       *PDFSource
 }
 
 func NewDraft(content Content) (Draft, error) {
@@ -164,7 +167,10 @@ func Restore(snapshot Snapshot) (Document, error) {
 	if start != length {
 		return Document{}, ErrInvalidIndex
 	}
-	draft := Draft{content: snapshot.Content, chunkEnds: slices.Clone(snapshot.ChunkEnds)}
+	if snapshot.PDF != nil && !snapshot.PDF.valid(snapshot.Content) {
+		return Document{}, ErrInvalidDocument
+	}
+	draft := Draft{content: snapshot.Content, chunkEnds: slices.Clone(snapshot.ChunkEnds), pdf: snapshot.PDF.clone()}
 	indexed, err := draft.Index(snapshot.Space, snapshot.Vectors)
 	if err != nil {
 		return Document{}, err
@@ -179,7 +185,7 @@ func (d Document) Replace(expected int64, indexed IndexedDraft) (Document, error
 	if len(indexed.draft.chunkEnds) == 0 {
 		return Document{}, ErrInvalidDocument
 	}
-	if err := d.CheckReplacement(expected, indexed.draft.content.ID); err != nil {
+	if err := d.CheckDraftReplacement(expected, indexed.draft); err != nil {
 		return Document{}, err
 	}
 	return Document{draft: indexed.draft, revision: d.revision + 1, index: indexed.index}, nil
@@ -192,12 +198,27 @@ func (d Document) Move(expected int64, from, to string) (Document, error) {
 	if err := d.CheckReplacement(expected, d.draft.content.ID); err != nil {
 		return Document{}, err
 	}
+	if d.draft.pdf != nil {
+		return Document{}, ErrPDFProject
+	}
 	if _, err := identity.ParseOptionalProject(to); err != nil || to == "" || from == to {
 		return Document{}, ErrInvalidDocument
 	}
 	d.draft.content.Project = to
 	d.revision++
 	return d, nil
+}
+
+func (d Document) CheckDraftReplacement(expected int64, draft Draft) error {
+	if err := d.CheckReplacement(expected, draft.content.ID); err != nil {
+		return err
+	}
+	if d.revision != 0 && (d.draft.pdf != nil || draft.pdf != nil) {
+		if draft.pdf == nil || d.draft.content.Project != draft.content.Project {
+			return ErrPDFProject
+		}
+	}
+	return nil
 }
 
 func (d Document) CheckReplacement(expected int64, id string) error {
@@ -227,7 +248,9 @@ func (d Document) PrepareReindex(expected int64) (Draft, error) {
 	if err := d.CheckReplacement(expected, d.draft.content.ID); err != nil {
 		return Draft{}, err
 	}
-	return NewDraft(d.draft.content)
+	draft, err := NewDraft(d.draft.content)
+	draft.pdf = d.draft.pdf
+	return draft, err
 }
 
 func (d Document) Content() Content { return d.draft.content }
@@ -237,11 +260,11 @@ func (d Document) VisibleIn(project string) bool {
 }
 
 func (d Document) Header() Header {
-	return Header{ID: d.draft.content.ID, Title: d.draft.content.Title, Source: d.draft.content.Source, Project: d.draft.content.Project, Revision: d.revision, Chunks: len(d.draft.chunkEnds), Space: d.index.space}
+	return Header{ID: d.draft.content.ID, Title: d.draft.content.Title, Source: d.draft.content.Source, Project: d.draft.content.Project, Revision: d.revision, Chunks: len(d.draft.chunkEnds), Space: d.index.space, PDF: d.draft.pdf.clone()}
 }
 
 func (d Document) Snapshot() Snapshot {
-	return Snapshot{Content: d.draft.content, Revision: d.revision, Space: d.index.space, ChunkEnds: slices.Clone(d.draft.chunkEnds), Vectors: cloneVectors(d.index.vectors)}
+	return Snapshot{Content: d.draft.content, Revision: d.revision, Space: d.index.space, ChunkEnds: slices.Clone(d.draft.chunkEnds), Vectors: cloneVectors(d.index.vectors), PDF: d.draft.pdf.clone()}
 }
 
 type Match struct {

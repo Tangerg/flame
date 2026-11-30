@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { asRunId, asSessionId } from "@flame/runtime-client";
-import { HTTP_HEADERS, type ApprovalModeResult, type MCPServerID } from "@flame/runtime-client/wire";
+import {
+  HTTP_HEADERS,
+  type ApprovalModeResult,
+  type MCPServerID,
+} from "@flame/runtime-client/wire";
 import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGateway";
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
 import { setApprovalMode } from "@/features/agent/application/approvalPolicy";
@@ -14,6 +18,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
   const fixture = useRuntimeFixture("plans-interrupts");
 
   it("publishes the Plan on the stream and through the exact cold read", async () => {
+    const plans = (await fixture.client.plugins.list()).data.find(
+      ({ selected }) => selected.name === "flame.plans",
+    );
+    const progress = plans?.selected.components.find(
+      ({ placement }) => placement === "composerStatus",
+    );
+    if (!plans?.enabled || !progress) throw new Error("Plan progress was not installed");
+    await expect(
+      fixture.client.plugins.readResource({
+        installationId: plans.id,
+        digest: plans.selected.digest,
+        componentId: progress.id,
+        path: progress.entry,
+      }),
+    ).resolves.toMatchObject({ body: expect.any(String) });
+
     const session = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
       title: "HTTP plan lifecycle",
@@ -465,11 +485,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       await within(committed.promise, "approval mode acknowledgement");
       await expect(fixture.client.approval.getMode()).resolves.toMatchObject({ mode: submitted });
       await fixture.client.approval.setMode(newer);
-      await expect(queryClient.fetchQuery({
-        queryKey: key,
-        queryFn: ({ signal }) => client.approval.getMode(signal),
-        staleTime: 0,
-      })).resolves.toMatchObject({ mode: newer });
+      await expect(
+        queryClient.fetchQuery({
+          queryKey: key,
+          queryFn: ({ signal }) => client.approval.getMode(signal),
+          staleTime: 0,
+        }),
+      ).resolves.toMatchObject({ mode: newer });
 
       release.resolve();
       await saving;

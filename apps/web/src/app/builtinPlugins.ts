@@ -50,7 +50,6 @@ import { messageEdit } from "@/features/chat/message-actions/index";
 import { messageRegenerate } from "@/features/chat/message-actions/index";
 import { createGoalPlugin } from "@/features/goal/index";
 import narrativeRails from "@/features/chat/narrative-rails/index";
-import planProgress from "@/features/chat/plan-progress/index";
 import { createInstalledPluginLoader, pluginManagementPane } from "@/features/plugins/index";
 import { createProviderCatalogPlugin } from "@/features/providers/index";
 import contextUsage from "@/features/chat/context-usage/index";
@@ -182,7 +181,6 @@ export function createBuiltinPlugins(
       installedPlugins.access.workflows,
       messages,
     ),
-    planProgress,
     providerSetup,
     contextUsage,
   ];

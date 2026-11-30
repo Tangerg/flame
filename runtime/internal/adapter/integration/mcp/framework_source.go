@@ -164,7 +164,7 @@ func (s *ProcessSource) Configure(ctx context.Context, setup framehost.Setup, se
 	if err := s.admitProcess(setup, session, actor, server); err != nil {
 		return nil, sdk.ParamsBase{}, err
 	}
-	if !background && len(bindings.Snapshot()) == 0 {
+	if !actor.AllowsBackground() && len(bindings.Snapshot()) == 0 {
 		return contributions, sdk.ParamsBase{}, nil
 	}
 	reference, err := s.grantCallbacks(ctx, setup, session, actor)

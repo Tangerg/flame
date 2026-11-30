@@ -84,6 +84,12 @@ func newServer(library *library) (*sdk.Server, error) {
 			}
 			return library.importDocument(ctx, contracts.Import.Name(), string(command.ID), input)
 		}),
+		contracts.ImportPDF.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ImportPDFInput]) (knowledge.Header, error) {
+			return library.importPDF(ctx, command)
+		}),
+		contracts.CorrectPDF.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.CorrectPDFInput]) (knowledge.Header, error) {
+			return library.correctPDF(ctx, command)
+		}),
 		contracts.Reindex.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.DocumentInput]) (knowledge.Header, error) {
 			input, err := command.RequestInput()
 			if err != nil {

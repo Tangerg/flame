@@ -11,6 +11,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -38,6 +39,9 @@ func (c *CommandCalls) RetireCommand(ctx context.Context, id string) error {
 }
 
 func (c *CommandCalls) Prepare(_ context.Context, request plugins.CallRequest) (plugins.Call, error) {
+	if request.Contract != nil && request.Contract.Descriptor().Reference == runmaintenance.Reference {
+		return nil, fmt.Errorf("%w: completed Run work is dispatched by Runtime", plugin.ErrInvalid)
+	}
 	method, err := admitCallRequest(request, unaryCall)
 	if err != nil {
 		return nil, err

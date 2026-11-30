@@ -471,6 +471,264 @@
       }
     },
     {
+      "name": "flame.knowledgebase/correct-pdf-page.v1",
+      "kind": "command",
+      "target": "installation",
+      "description": "Correct one inspected page at its current material revision and retain the exact native PDF and render reference.",
+      "input": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q29ycmVjdFBERklucHV0": {
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "properties": {
+                  "text": {
+                    "maxLength": 16384
+                  }
+                }
+              }
+            ],
+            "properties": {
+              "expectedRevision": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "id": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "page": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "project": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "id",
+              "expectedRevision",
+              "page",
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "properties": {
+              "text": {
+                "maxLength": 16384
+              }
+            }
+          }
+        ],
+        "properties": {
+          "expectedRevision": {
+            "allOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808
+              }
+            ],
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "page": {
+            "allOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808
+              }
+            ],
+            "minimum": 1,
+            "type": "integer"
+          },
+          "project": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "id",
+          "expectedRevision",
+          "page",
+          "text"
+        ],
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
+            "additionalProperties": false,
+            "properties": {
+              "chunks": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "pdf": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+              },
+              "project": {
+                "type": "string"
+              },
+              "revision": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "type": "integer"
+              },
+              "source": {
+                "type": "string"
+              },
+              "space": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "source",
+              "revision",
+              "chunks",
+              "space"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "gaps": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 65535,
+                      "minimum": 0
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "render": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "chunks": {
+            "allOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808
+              }
+            ],
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "pdf": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+          },
+          "project": {
+            "type": "string"
+          },
+          "revision": {
+            "allOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808
+              }
+            ],
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "space": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "source",
+          "revision",
+          "chunks",
+          "space"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "flame.knowledgebase/delete.v1",
       "kind": "command",
       "target": "installation",
@@ -547,6 +805,253 @@
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "boolean"
+      }
+    },
+    {
+      "name": "flame.knowledgebase/import-pdf.v1",
+      "kind": "command",
+      "target": "installation",
+      "description": "Index a Project PDF from an exact render owned by the selected Deliverables installation.",
+      "input": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.SW1wb3J0UERGSW5wdXQ": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedRevision": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "project": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl"
+              }
+            },
+            "required": [
+              "project",
+              "id",
+              "expectedRevision",
+              "source"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "installationId": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "render": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "revision": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "allOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808
+              }
+            ],
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "project": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl"
+          }
+        },
+        "required": [
+          "project",
+          "id",
+          "expectedRevision",
+          "source"
+        ],
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
+            "additionalProperties": false,
+            "properties": {
+              "chunks": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "pdf": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+              },
+              "project": {
+                "type": "string"
+              },
+              "revision": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "type": "integer"
+              },
+              "source": {
+                "type": "string"
+              },
+              "space": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "source",
+              "revision",
+              "chunks",
+              "space"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "gaps": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 65535,
+                      "minimum": 0
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "render": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "chunks": {
+            "allOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808
+              }
+            ],
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "pdf": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+          },
+          "project": {
+            "type": "string"
+          },
+          "revision": {
+            "allOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808
+              }
+            ],
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "space": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "source",
+          "revision",
+          "chunks",
+          "space"
+        ],
+        "type": "object"
       }
     },
     {
@@ -669,6 +1174,9 @@
               "id": {
                 "type": "string"
               },
+              "pdf": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+              },
               "project": {
                 "type": "string"
               },
@@ -700,6 +1208,42 @@
               "space"
             ],
             "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "gaps": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 65535,
+                      "minimum": 0
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "render": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -716,6 +1260,9 @@
           },
           "id": {
             "type": "string"
+          },
+          "pdf": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
           },
           "project": {
             "type": "string"
@@ -929,6 +1476,9 @@
               "id": {
                 "type": "string"
               },
+              "pdf": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+              },
               "project": {
                 "type": "string"
               },
@@ -958,6 +1508,42 @@
               "revision",
               "chunks",
               "space"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "gaps": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 65535,
+                      "minimum": 0
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "render": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
             ],
             "type": "object"
           }
@@ -1064,6 +1650,9 @@
               "id": {
                 "type": "string"
               },
+              "pdf": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+              },
               "project": {
                 "type": "string"
               },
@@ -1095,6 +1684,42 @@
               "space"
             ],
             "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "gaps": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 65535,
+                      "minimum": 0
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "render": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1111,6 +1736,9 @@
           },
           "id": {
             "type": "string"
+          },
+          "pdf": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
           },
           "project": {
             "type": "string"
@@ -1920,6 +2548,9 @@
               "id": {
                 "type": "string"
               },
+              "pdf": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+              },
               "project": {
                 "type": "string"
               },
@@ -1949,6 +2580,42 @@
               "revision",
               "chunks",
               "space"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "gaps": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 65535,
+                      "minimum": 0
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "render": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
             ],
             "type": "object"
           }
@@ -2080,6 +2747,9 @@
               "id": {
                 "type": "string"
               },
+              "pdf": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+              },
               "project": {
                 "type": "string"
               },
@@ -2111,6 +2781,42 @@
               "space"
             ],
             "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "gaps": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 65535,
+                      "minimum": 0
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "render": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2127,6 +2833,9 @@
           },
           "id": {
             "type": "string"
+          },
+          "pdf": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
           },
           "project": {
             "type": "string"
@@ -2264,6 +2973,9 @@
               "id": {
                 "type": "string"
               },
+              "pdf": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+              },
               "project": {
                 "type": "string"
               },
@@ -2298,6 +3010,42 @@
           },
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TWF0Y2g": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.bWF0Y2hQcm9qZWN0aW9u"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+            "additionalProperties": false,
+            "properties": {
+              "gaps": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 65535,
+                      "minimum": 0
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "render": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision",
+              "render"
+            ],
+            "type": "object"
           },
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.bWF0Y2hQcm9qZWN0aW9u": {
             "additionalProperties": false,

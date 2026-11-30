@@ -303,6 +303,7 @@ export function Inspector({
 }) {
   const [removal, setRemoval] = useState<Removal>();
   const [csvSheet, setCSVSheet] = useState<string>();
+  const render = state.selection?.render;
   const current = document.document.head === document.revision.id;
   const provenance = document.revision.provenance;
   const sheets =
@@ -410,7 +411,13 @@ export function Inspector({
           />
         </>
       )}
-      <EvidencePanel state={state} document={document} t={t} />
+      <EvidencePanel
+        key={render ? `${render.id}/${render.page}` : "renders"}
+        state={state}
+        document={document}
+        target={render}
+        t={t}
+      />
       <ProvenanceDisclosure provenance={provenance} t={t} />
       <CopyDisclosure state={state} document={document} t={t} />
       <RemovalDisclosure

@@ -28,4 +28,14 @@ export const es = {
   tooLarge: "El archivo de texto supera 64 KiB.",
   move: "Mover material",
   targetProject: "Proyecto de destino",
+  pdfImport: "Importar un PDF renderizado",
+  pdfReference: "Pega la referencia de investigación copiada de Entregables",
+  pdfInvalidReference:
+    "Introduce una referencia de investigación válida de Entregables.",
+  pdfOriginalPage: "Abrir la página original del PDF",
+  pdfExtractionGap:
+    "La extracción original no encontró texto legible en esta página.",
+  pdfCorrectPage: "Corregir el texto extraído de la página",
+  pdfPageText: "Texto de la página",
+  pdfSaveCorrection: "Guardar corrección",
 } as const;

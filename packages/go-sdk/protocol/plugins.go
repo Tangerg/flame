@@ -329,6 +329,7 @@ type PluginValueChange struct {
 type PluginContribution struct {
 	SelectionRoles []string            `json:"selectionRoles,omitzero"`
 	Background     bool                `json:"background,omitzero"`
+	AfterRun       bool                `json:"afterRun,omitzero"`
 	ID             string              `json:"id"`
 	Server         string              `json:"server"`
 	Export         string              `json:"export"`

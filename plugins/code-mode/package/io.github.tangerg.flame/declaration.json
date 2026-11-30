@@ -1,0 +1,11 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "contributions": [
+    {
+      "id": "code-mode",
+      "server": "code-mode",
+      "export": "code-mode",
+      "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    }
+  ]
+}

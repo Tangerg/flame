@@ -72,6 +72,21 @@ withdraws the former Project's access. The original Project's research view
 then omits the affected statement, reason and passages. The accept receipt
 contains the decision identity, revision and acceptance time.
 
+For a PDF in the same Project, import its native revision in Deliverables and
+render it there. Copy the research reference from that render and paste it into
+**Import a rendered PDF**. The Knowledgebase reads the selected installation's
+exact retained extraction through its declared dependency. It keeps its own
+indexed revision and original page count. The render and native bytes remain
+owned by Deliverables. The existing text limit applies to PDF imports, and
+truncated extractions are refused.
+
+From a material page, open the original render at that page and correct the
+extracted text. A correction advances only the indexed material revision.
+Historical citations keep their inspected text. Claims whose passages changed
+need a new acceptance. Import a newer native revision or render into the same
+material to review supplier changes. A PDF material remains in the Project
+that granted access to its native source.
+
 ## Model context
 
 Add `knowledgebase-context` to the ordered `flame.model-context.v3` composition

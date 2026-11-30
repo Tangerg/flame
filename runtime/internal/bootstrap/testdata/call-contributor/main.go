@@ -16,6 +16,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance"
 	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
 
 	"github.com/Tangerg/frame"
@@ -35,6 +36,7 @@ const (
 	rewritingProposal      mode = "proposal"
 	gatedProposal          mode = "gated-proposal"
 	invalidProposal        mode = "invalid-proposal"
+	completedRun           mode = "completed-run"
 )
 
 const proposedTool = "reviews_update_review"
@@ -95,11 +97,35 @@ func register(backend *pluginmcp.Backend, selected mode, trace string) (*pluginc
 		return registerObserver(backend, selected, trace)
 	case droppingStream:
 		return registerDroppingStream(backend, trace)
+	case completedRun:
+		return registerMaintenance(backend, trace)
 	case gatedProposal, rewritingProposal, invalidProposal:
 		return registerProposal(backend, selected, trace)
 	default:
 		return nil, fmt.Errorf("contributor: unsupported mode %q", selected)
 	}
+}
+
+func registerMaintenance(backend *pluginmcp.Backend, trace string) (*plugincontract.Capability, error) {
+	contract, err := runmaintenance.Contract()
+	if err != nil {
+		return nil, err
+	}
+	method, err := runmaintenance.CompleteMethod()
+	if err != nil {
+		return nil, err
+	}
+	err = method.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[runmaintenance.CompletedRun]) (struct{}, error) {
+		caller, err := pluginmcp.InvocationFromContext(ctx)
+		if err != nil || caller.Origin != extension.Automatic || caller.ID != string(command.ID) {
+			return struct{}{}, errors.New("contributor: missing original Run command")
+		}
+		return struct{}{}, record(ctx, trace, struct {
+			ID  string                      `json:"id"`
+			Run runmaintenance.CompletedRun `json:"run"`
+		}{caller.ID, command.Input})
+	})
+	return contract, err
 }
 
 func advertisedCapability(ctx context.Context, trace string) (bool, error) {

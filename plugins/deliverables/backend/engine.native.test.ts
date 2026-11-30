@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import PptxGenJS from "pptxgenjs";
@@ -316,6 +316,47 @@ native(
         expect(text.split(value)).toHaveLength(3);
       expect(text).not.toContain("Q1");
       expect(text).not.toContain("Appendix detail");
+    } finally {
+      await engine.close();
+      await rm(data, { recursive: true, force: true });
+    }
+  },
+  LIMITS.processMs + 10_000,
+);
+
+it.runIf(process.env.FLAME_DELIVERABLES_OCR_TESTS === "1")(
+  "keeps mixed PDF pages aligned and reports scan extraction against the original previews",
+  async () => {
+    const data = await mkdtemp(join(await realpath(tmpdir()), "flame-ocr-"));
+    const engine = new Engine(process.env, data);
+    const signal = AbortSignal.timeout(LIMITS.processMs + 5_000);
+    try {
+      const original = new Uint8Array(
+        await readFile(
+          new URL("./testdata/research-quote.pdf", import.meta.url),
+        ),
+      );
+      const result = await engine.render("pdf", original, signal);
+
+      expect(
+        result.files.find((file) => file.mime === "application/pdf")?.bytes,
+      ).toEqual(original);
+      expect(result.report.pages).toHaveLength(3);
+      expect(result.report.engines.map(({ name }) => name)).toContain(
+        "Tesseract",
+      );
+      expect(result.report.extractedText.split("\f")).toEqual([
+        expect.stringContaining("Embedded specification A-108"),
+        expect.stringContaining("Supply quote A-108"),
+        "",
+        "",
+      ]);
+      expect(result.report.checks).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ code: "ocr_text", location: "page:2" }),
+          expect.objectContaining({ code: "ocr_empty", location: "page:3" }),
+        ]),
+      );
     } finally {
       await engine.close();
       await rm(data, { recursive: true, force: true });

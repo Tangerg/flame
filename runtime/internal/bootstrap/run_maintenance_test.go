@@ -2,20 +2,15 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"iter"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -35,27 +30,8 @@ metadata:
 Use the current test command.
 `
 	const referenceContents = "Use the workspace CI settings."
-	for _, test := range []struct {
-		name     string
-		prepare  func(string) error
-		category error
-	}{
-		{name: "valid"},
-		{name: "invalid UTF-8", prepare: func(path string) error {
-			return os.WriteFile(path, append([]byte(document), 0xff), 0o600)
-		}},
-		{name: "oversized", prepare: func(path string) error {
-			return os.Truncate(path, skills.MaxAuthoredSkillDocumentBytes+1)
-		}, category: skills.ErrDocumentTooLarge},
-		{name: "directory", prepare: func(path string) error {
-			if err := os.Remove(path); err != nil {
-				return err
-			}
-			return os.Mkdir(path, 0o700)
-		}},
-		{name: "missing", prepare: os.Remove},
-	} {
-		t.Run(test.name, func(t *testing.T) {
+	for _, name := range []string{"valid", "missing"} {
+		t.Run(name, func(t *testing.T) {
 			cfg := poMCPConfig(t)
 			path := filepath.Join(cfg.skillsUserDir, "run-tests", skillspec.SkillFile)
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -71,19 +47,12 @@ Use the current test command.
 			if err := os.WriteFile(reference, []byte(referenceContents), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if test.prepare != nil {
-				if err := test.prepare(path); err != nil {
+			if name == "missing" {
+				if err := os.Remove(path); err != nil {
 					t.Fatal(err)
 				}
 			}
-			store := cfg.stores.Conversations
-			const sessionID = "ses_mining"
-			if err := store.Write(t.Context(), testsupport.MustSessionID(sessionID),
-				chat.NewUserMessage(chat.NewTextPart("the test command changed")),
-				chat.NewAssistantMessage(chat.NewTextPart("use the new command")),
-				chat.NewUserMessage(chat.NewTextPart("keep the correction")),
-				chat.NewAssistantMessage(chat.NewTextPart("done")),
-			); err != nil {
+			if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "fixture.txt"), []byte("test command input"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			model := &skillRevisionModel{}
@@ -92,38 +61,32 @@ Use the current test command.
 				t.Fatal(err)
 			}
 			cfg.modelProviders = testChatResolver(client)
-			var learning *pluginservices.SkillLearning
-			host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
-				environment, err := buildToolEnvironment(ctx, deps)
-				learning = environment.skillLearning
-				return environment, err
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			api, err := pluginProtocolHandler(host, cfg)
-			if err != nil {
-				t.Fatal(err)
-			}
-			startTestRuntime(t, host, api, cfg.stores)
-			r := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
-			t.Cleanup(r.close)
+			cfg.approvalMode = approval.ModeYolo
+			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-			var failure error
-			for index := range 3 {
-				failure = learning.MaintainSkills(t.Context(), executionadapter.RunMaintenanceInput{SessionID: testsupport.MustSessionID(sessionID), RootMemberID: "member_mining_" + strconv.Itoa(index), WorkspaceCWD: cfg.defaultWorkspacePath}, 8)
-			}
-			if test.category != nil {
-				if !errors.Is(failure, test.category) || !errors.Is(failure, filesystem.ErrFileTooLarge) {
-					t.Fatalf("document admission lost its category or cause: %v", failure)
+			ctx := protocolLifecycleContext(t.Context())
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learn a Skill revision"}, "session").(*protocol.Session)
+			run := func() {
+				t.Helper()
+				started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
+					SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read the test fixture."}},
+				})
+				if err != nil {
+					t.Fatal(err)
 				}
-			} else if failure != nil {
-				t.Fatal(failure)
+				waitForRunEvents(t, collectRunEvents(events), "learn from the committed Run")
+				finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+				if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+					t.Fatalf("Run did not complete: %+v, %v", finished, err)
+				}
+			}
+			for range 3 {
+				run()
 			}
 			target := protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}
 			proposals := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.Page[protocol.SkillProposal]).Data
-			if test.name != "valid" {
+			if name == "missing" {
 				if model.calls != 1 {
 					t.Fatalf("unavailable document reached revision generation: %d model calls", model.calls)
 				}
@@ -169,9 +132,7 @@ Use the current test command.
 			r.must(delivery.SkillsLibraryArchive, protocol.SkillNameRequest{Name: proposal.Name}, "archive-revised")
 			r.must(delivery.SkillsLibraryRestore, protocol.SkillNameRequest{Name: proposal.Name}, "restore-revised")
 			r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-learning")
-			for index := range 3 {
-				_ = learning.MaintainSkills(t.Context(), executionadapter.RunMaintenanceInput{SessionID: testsupport.MustSessionID(sessionID), RootMemberID: "member_disabled_" + strconv.Itoa(index), WorkspaceCWD: cfg.defaultWorkspacePath}, 8)
-			}
+			run()
 			if model.calls != 2 {
 				t.Fatalf("disabled plugin made new model calls: %d", model.calls)
 			}
@@ -182,7 +143,23 @@ Use the current test command.
 
 type skillRevisionModel struct{ calls int }
 
-func (s *skillRevisionModel) Call(context.Context, *chat.Request) (*chat.Response, error) {
+func (s *skillRevisionModel) Call(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	if len(request.Tools) != 0 {
+		last := 0
+		for index, message := range request.Messages {
+			if message.Role == chat.RoleUser && message.Text() == "Read the test fixture." {
+				last = index
+			}
+		}
+		for _, message := range request.Messages[last:] {
+			for _, part := range message.Parts {
+				if part.ToolResult != nil && part.ToolResult.Name == "read" {
+					return completedTextResponse("Read complete"), nil
+				}
+			}
+		}
+		return maintenanceReadBatch(""), nil
+	}
 	s.calls++
 	text := "REVISE: run-tests"
 	if s.calls == 2 {

@@ -24,6 +24,7 @@ type BuildConfig struct {
 	SkillsUserDir    string
 	CodeIntelligence CodeIntelligence
 	PlanAvailable    func(context.Context) (bool, error)
+	ResolveScript    ScriptResolver
 	Plan             builtin.PlanUseCases
 	PlanMode         builtin.PlanModePolicy
 	Interrupt        runs.InterruptFunc
@@ -103,11 +104,6 @@ func Build(config BuildConfig) (_ Built, err error) {
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build propose_skill: %w", err)
 	}
-	scriptTool, err := newScriptTool()
-	if err != nil {
-		return Built{}, fmt.Errorf("toolset: build run_script: %w", err)
-	}
-
 	resolver, err := newResolver(resolverDeps{
 		SkillUsage:    config.SkillUsage,
 		SkillsUserDir: config.SkillsUserDir, SkillSources: config.SkillSources,
@@ -119,7 +115,7 @@ func Build(config BuildConfig) (_ Built, err error) {
 		ExitPlan:            planFamily.Exit,
 		Plan:                planFamily.Set,
 		ToolResult:          toolResultTool,
-		Script:              scriptTool,
+		ResolveScript:       config.ResolveScript,
 		GoalGet:             goalGetTool,
 		GoalReport:          goalReportTool,
 		ProposeSkill:        proposeSkillTool,

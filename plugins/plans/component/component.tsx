@@ -1,0 +1,149 @@
+import { Circle, CircleCheck, CircleDot } from "@flame/icons/react";
+import { useEffect } from "react";
+import {
+  failureText,
+  type PluginComponentProps,
+  useContextState,
+  useTranslator,
+  watchRuntimeTopics,
+} from "@flame/component-sdk";
+import { asSessionId } from "@flame/runtime-client";
+import type { PlanState } from "@flame/runtime-client/wire";
+import { Button, Icon, Popover, ProgressBar, ScrollRegion } from "@flame/ui";
+import { de } from "./locales/de";
+import { en } from "./locales/en";
+import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { ja } from "./locales/ja";
+import { ko } from "./locales/ko";
+import { zh } from "./locales/zh";
+import { zhTW } from "./locales/zh-TW";
+
+const catalogs = { de, en, es, fr, ja, ko, zh, "zh-TW": zhTW };
+const marks = {
+  completed: CircleCheck,
+  in_progress: CircleDot,
+  pending: Circle,
+} as const;
+
+export function PlanProgress({ context, locale }: PluginComponentProps) {
+  const t = useTranslator(catalogs, locale);
+  const { runtime, sessionId, signal, track } = context;
+  const [state, setState] = useContextState<{
+    plan?: PlanState;
+    error?: unknown;
+  }>(context);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    const lifetime = new AbortController();
+    const observing = AbortSignal.any([signal, lifetime.signal]);
+    let previousRead: AbortController | undefined;
+    const refresh = () => {
+      previousRead?.abort();
+      const request = new AbortController();
+      previousRead = request;
+      const reading = AbortSignal.any([observing, request.signal]);
+      void track(() => runtime.plan.get(asSessionId(sessionId), reading)).then(
+        ({ state: plan }) => {
+          if (!reading.aborted) setState({ plan });
+        },
+        (error: unknown) => {
+          if (!reading.aborted) setState({ error });
+        },
+      );
+    };
+    void track(() =>
+      watchRuntimeTopics(
+        runtime,
+        { topics: ["plan.changed"] },
+        observing,
+        refresh,
+      ),
+    ).catch((error: unknown) => {
+      if (!observing.aborted) setState({ error });
+    });
+    return () => lifetime.abort();
+  }, [runtime, sessionId, signal, track, setState]);
+
+  if (state?.error)
+    return <p role="alert">{failureText(state.error, t("title"))}</p>;
+  const steps = state?.plan?.steps;
+  if (!steps?.length) return null;
+  const done = steps.filter((step) => step.status === "completed").length;
+  const active = steps.findIndex((step) => step.status === "in_progress");
+  const current =
+    active < 0 ? steps.findIndex((step) => step.status === "pending") : active;
+  const complete = t("complete", { done, total: steps.length });
+  const status =
+    current < 0
+      ? complete
+      : t("progress", { current: current + 1, total: steps.length });
+
+  return (
+    <div
+      style={{ display: "flex", justifyContent: "center" }}
+      data-slot="active-plan-surface"
+    >
+      <Popover.Root>
+        <Popover.Trigger
+          render={
+            <Button variant="ghost" size="sm" data-slot="active-plan-pill" />
+          }
+        >
+          {status}
+        </Popover.Trigger>
+        <Popover.Content side="top" aria-label={t("title")}>
+          <ScrollRegion
+            label={complete}
+            data-slot="active-plan-reader"
+            style={{
+              padding: "0.75rem",
+              width: "min(24rem, var(--available-width))",
+              maxHeight: "min(20rem, var(--available-height))",
+            }}
+          >
+            <ProgressBar
+              value={done}
+              max={steps.length}
+              label={complete}
+              weight="row"
+            />
+            <ul
+              style={{
+                display: "grid",
+                gap: "0.5rem",
+                marginBlockStart: "0.75rem",
+                padding: 0,
+                listStyle: "none",
+              }}
+            >
+              {steps.map((step, index) => (
+                <li
+                  key={step.id}
+                  aria-current={index === current ? "step" : undefined}
+                  style={{
+                    display: "flex",
+                    alignItems: "start",
+                    gap: "0.5rem",
+                  }}
+                >
+                  <span
+                    role="img"
+                    aria-label={t(step.status)}
+                    style={{ flexShrink: 0 }}
+                  >
+                    <Icon glyph={marks[step.status]} size="xs" />
+                  </span>
+                  <span style={{ overflowWrap: "anywhere" }}>
+                    {step.description}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </ScrollRegion>
+        </Popover.Content>
+      </Popover.Root>
+    </div>
+  );
+}

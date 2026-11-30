@@ -17,6 +17,8 @@ type Contracts struct {
 	ListWork    *pluginmcp.Method[wire.ListInput, []wire.WorkReceipt]
 	Capability  *plugincontract.Capability
 	Import      *pluginmcp.Method[wire.ImportInput, knowledge.Header]
+	ImportPDF   *pluginmcp.Method[wire.ImportPDFInput, knowledge.Header]
+	CorrectPDF  *pluginmcp.Method[wire.CorrectPDFInput, knowledge.Header]
 	Reindex     *pluginmcp.Method[wire.DocumentInput, knowledge.Header]
 	Delete      *pluginmcp.Method[wire.DocumentInput, bool]
 	List        *pluginmcp.Method[wire.ListInput, []knowledge.Header]
@@ -44,6 +46,8 @@ func NewContracts() (Contracts, error) {
 		ReadClaim:   pluginmcp.Implement[wire.ClaimReadInput, wire.ClaimRead](methods, published.ReadClaimV1Method),
 		ListClaims:  pluginmcp.Implement[wire.ListInput, []wire.ClaimSummary](methods, published.ListClaimsV1Method),
 		Import:      pluginmcp.Implement[wire.ImportInput, knowledge.Header](methods, published.ImportV1Method),
+		ImportPDF:   pluginmcp.Implement[wire.ImportPDFInput, knowledge.Header](methods, wire.ImportPDF),
+		CorrectPDF:  pluginmcp.Implement[wire.CorrectPDFInput, knowledge.Header](methods, wire.CorrectPDF),
 		Reindex:     pluginmcp.Implement[wire.DocumentInput, knowledge.Header](methods, published.ReindexV1Method),
 		Delete:      pluginmcp.Implement[wire.DocumentInput, bool](methods, published.DeleteV1Method),
 		List:        pluginmcp.Implement[wire.ListInput, []knowledge.Header](methods, published.ListV1Method),

@@ -11,6 +11,37 @@ type ImportInput struct {
 	ExpectedRevision int64             `json:"expectedRevision" jsonschema:"minimum=0"`
 }
 
+const ImportPDF = "flame.knowledgebase/import-pdf.v1"
+const CorrectPDF = "flame.knowledgebase/correct-pdf-page.v1"
+
+type ImportPDFInput struct {
+	Project          string       `json:"project" jsonschema:"minLength=1,maxLength=256"`
+	ID               string       `json:"id" jsonschema:"minLength=1,maxLength=128"`
+	ExpectedRevision int64        `json:"expectedRevision" jsonschema:"minimum=0"`
+	Source           PDFReference `json:"source"`
+}
+
+type PDFReference struct {
+	InstallationID string `json:"installationId" jsonschema:"minLength=1,maxLength=256"`
+	ID             string `json:"id" jsonschema:"pattern=^[a-f0-9]{64}$"`
+	Revision       string `json:"revision" jsonschema:"pattern=^[a-f0-9]{64}$"`
+	Render         string `json:"render" jsonschema:"pattern=^[a-f0-9]{64}$"`
+}
+
+type CorrectPDFInput struct {
+	Project          string `json:"project" jsonschema:"minLength=1,maxLength=256"`
+	ID               string `json:"id" jsonschema:"minLength=1,maxLength=128"`
+	ExpectedRevision int64  `json:"expectedRevision" jsonschema:"minimum=1"`
+	Page             int    `json:"page" jsonschema:"minimum=1"`
+	Text             string `json:"text"`
+}
+
+func (CorrectPDFInput) JSONSchemaConstraints() jsonschema.Constraints {
+	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
+		"text": knowledge.Content{}.JSONSchemaConstraints().Properties["text"],
+	}}
+}
+
 type DocumentInput struct {
 	ID               string `json:"id" jsonschema:"minLength=1"`
 	ExpectedRevision int64  `json:"expectedRevision" jsonschema:"minimum=1"`

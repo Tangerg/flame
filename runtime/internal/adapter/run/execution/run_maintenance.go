@@ -13,7 +13,6 @@ type RunMaintenance interface {
 }
 
 type RunMaintenanceInput struct {
-	RootMemberID string
 	RootRunID    identity.RunID
 	SessionID    identity.SessionID
 	WorkspaceCWD string
@@ -33,7 +32,6 @@ func (i *interactionSession) maintainCompletedRoot() {
 		return
 	}
 	result := i.maintenance.Maintain(i.lifetime.execution, RunMaintenanceInput{
-		RootMemberID: i.rootID.String(),
 		RootRunID:    i.start.RunID,
 		SessionID:    i.start.SessionID,
 		WorkspaceCWD: i.start.WorkspaceCWD,

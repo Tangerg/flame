@@ -3,11 +3,14 @@ package bootstrap
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"io"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -40,6 +43,22 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	}, "research-embedding-endpoint")
 	r.must(delivery.ModelsSetEmbeddingRole, protocol.EmbeddingRole{Provider: "openai", Model: "text-embedding-3-small"}, "research-embedding")
 	deliverables := r.installAndInspect(filepath.Join(firstPartyPackages, "deliverables"), "install-research-deliverables")
+	if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") == "1" {
+		values := map[string]protocol.PluginValueChange{}
+		for name, key := range map[string]string{
+			"pdfinfo-executable":       "FLAME_DELIVERABLES_PDFINFO",
+			"pdftoppm-executable":      "FLAME_DELIVERABLES_PDFTOPPM",
+			"pdftotext-executable":     "FLAME_DELIVERABLES_PDFTOTEXT",
+			"tesseract-executable":     "FLAME_DELIVERABLES_TESSERACT",
+			"tesseract-data-directory": "FLAME_DELIVERABLES_TESSDATA",
+			"tool-installation-roots":  "FLAME_DELIVERABLES_TOOL_ROOTS",
+		} {
+			if value := os.Getenv(key); value != "" {
+				values[name] = protocol.PluginValueChange{Type: protocol.PluginValueSet, Value: &value}
+			}
+		}
+		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: deliverables.ID, Digest: deliverables.Selected.Digest, ValueChanges: values}, "configure-research-render")
+	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: deliverables.ID, Enabled: true}, "enable-research-deliverables")
 	waitCallContributorState(t, r, deliverables.ID, protocol.MCPServerConnected)
 	deliverables = r.pluginInstallation(deliverables.ID)
@@ -324,4 +343,186 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if oldLink.Failure == nil || oldLink.Failure.Code != "not_found" {
 		t.Fatalf("revoked historical page remained readable: %+v", oldLink)
 	}
+
+	t.Run("correct a scanned page against its original PDF", func(t *testing.T) {
+		if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") != "1" {
+			t.Skip("requires the configured confined PDF renderers and OCR")
+		}
+		source, err := os.ReadFile("../../../plugins/deliverables/backend/testdata/research-quote.pdf")
+		if err != nil {
+			t.Fatal(err)
+		}
+		digest := sha256.Sum256(source)
+		var upload struct {
+			ID string `json:"id"`
+		}
+		nativeCall("upload", map[string]any{"size": len(source), "sha256": hex.EncodeToString(digest[:])}, "quote-upload", &upload)
+		nativeCall("append", map[string]any{"uploadId": upload.ID, "offset": 0, "base64": base64.StdEncoding.EncodeToString(source)}, "quote-append", &upload)
+		var pdf struct {
+			ID         string `json:"id"`
+			DocumentID string `json:"documentId"`
+		}
+		nativeCall("import", map[string]any{
+			"title": "Supplier quote", "format": "pdf", "project": first.ID, "uploadId": upload.ID,
+			"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
+		}, "quote-native-import", &pdf)
+		var render struct {
+			ID string `json:"id"`
+		}
+		nativeCall("render", map[string]string{"id": pdf.DocumentID, "revision": pdf.ID}, "quote-render", &render)
+		basis := map[string]string{"installationId": deliverables.ID, "id": pdf.DocumentID, "revision": pdf.ID, "render": render.ID}
+		importPDF := func(project, key string) *protocol.CallPluginResponse {
+			return call(testsupport.KnowledgebaseImportPdfV1Method, map[string]any{
+				"project": project, "id": "quote", "expectedRevision": 0, "source": basis,
+			}, key)
+		}
+		if denied := importPDF(second.ID, "other-project-quote"); denied.Failure == nil || denied.Failure.Code != "not_found" {
+			t.Fatalf("another Project imported the native quote: %+v", denied)
+		}
+		accepted := importPDF(first.ID, "exact-quote")
+		if accepted.Failure != nil {
+			t.Fatal(accepted.Failure)
+		}
+		if replay := importPDF(first.ID, "exact-quote"); replay.Failure != nil || replay.Output != accepted.Output {
+			t.Fatalf("recovery did not return the original import receipt: %+v", replay)
+		}
+		readPage := func(revision, page int) testsupport.KnowledgebaseDocumentRead {
+			t.Helper()
+			reply := call(testsupport.KnowledgebaseReadV1Method, map[string]any{
+				"project": first.ID, "id": "quote", "revision": revision, "page": page,
+			}, "")
+			var output testsupport.KnowledgebaseDocumentRead
+			if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &output) != nil {
+				t.Fatalf("cannot inspect original page: %+v", reply)
+			}
+			return output
+		}
+		original := readPage(1, 2)
+		if !strings.HasPrefix(original.Text, "Supply quote A-108") || original.Pages.String() != "3" || original.Document.Pdf == nil ||
+			original.Document.Pdf.Id != pdf.DocumentID || original.Document.Pdf.Revision != pdf.ID || original.Document.Pdf.Render != render.ID ||
+			original.Document.Pdf.Gaps == nil || len(*original.Document.Pdf.Gaps) != 1 || (*original.Document.Pdf.Gaps)[0].String() != "3" {
+			t.Fatalf("retained material lost OCR text, page coverage or native basis: %+v", original)
+		}
+		if blank := readPage(1, 3); blank.Text != "" {
+			t.Fatalf("blank original page was not preserved: %+v", blank)
+		}
+		blankCitation := call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+			"project": first.ID, "id": "empty-quote", "expectedRevision": 0,
+			"statement": "Unsubstantiated observation", "reason": "The selected page was blank",
+			"citations": []map[string]any{{"documentId": "quote", "revision": 1, "page": 3, "firstLine": 1, "lastLine": 1}},
+		}, "blank-page-citation")
+		if blankCitation.Failure == nil || blankCitation.Failure.Code != "invalid_claim" {
+			t.Fatalf("a blank OCR page became accepted evidence: %+v", blankCitation)
+		}
+		lines := strings.Split(original.Text, "\n")
+		line := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, "420.00") })
+		if line < 0 {
+			t.Fatalf("OCR omitted the inspected price: %q", original.Text)
+		}
+		excerpt := lines[line]
+		acceptQuote := func(materialRevision, expectedClaim int, statement, key string) {
+			t.Helper()
+			claim := call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+				"project": first.ID, "id": "quote-check", "expectedRevision": expectedClaim,
+				"statement": statement, "reason": "Page checked against the original",
+				"citations": []map[string]any{{"documentId": "quote", "revision": materialRevision, "page": 2, "firstLine": line + 1, "lastLine": line + 1}},
+			}, key)
+			if claim.Failure != nil {
+				t.Fatal(claim.Failure)
+			}
+		}
+		const note = "Buyer note: confirm delivery before ordering."
+		const originalStatement = "The supplier quote requires a part number check."
+		acceptQuote(1, 0, originalStatement, "quote-claim")
+		var report struct {
+			ID         string `json:"id"`
+			DocumentID string `json:"documentId"`
+		}
+		content, err := json.Marshal(map[string]any{"title": "Supplier comparison", "blocks": []any{
+			map[string]any{"type": "paragraph", "runs": []map[string]string{{"text": originalStatement}}},
+			map[string]any{"type": "paragraph", "runs": []map[string]string{{"text": note}}},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		nativeCall("create", map[string]any{
+			"title": "Supplier comparison", "format": "docx", "project": first.ID, "contentJSON": string(content),
+			"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
+		}, "quote-report", &report)
+		acceptReport := func(claimRevision, expectedWork int, key string) {
+			t.Helper()
+			receipt := call(testsupport.KnowledgebaseAcceptWorkV1Method, map[string]any{
+				"project": first.ID, "id": "quote-report", "expectedRevision": expectedWork, "title": "Supplier comparison", "method": method,
+				"claims":   []map[string]any{{"id": "quote-check", "revision": claimRevision}},
+				"artifact": map[string]string{"installationId": deliverables.ID, "id": report.DocumentID, "revision": report.ID},
+			}, key)
+			if receipt.Failure != nil {
+				t.Fatal(receipt.Failure)
+			}
+		}
+		acceptReport(1, 0, "accept-quote-report")
+		lines[line] = "A1 120 420.00"
+		corrected := strings.Join(lines, "\n")
+		fixed := call(testsupport.KnowledgebaseCorrectPdfPageV1Method, map[string]any{
+			"project": first.ID, "id": "quote", "expectedRevision": 1, "page": 2, "text": corrected,
+		}, "quote-correction")
+		if fixed.Failure != nil {
+			t.Fatal(fixed.Failure)
+		}
+		if next := readPage(2, 2); next.Text != corrected || next.Document.Pdf == nil || next.Document.Pdf.Render != render.ID {
+			t.Fatalf("correction did not retain its exact original: %+v", next)
+		}
+		if before := readPage(1, 2); before.Text != original.Text {
+			t.Fatalf("correction rewrote the inspected material: %+v", before)
+		}
+		var state testsupport.KnowledgebaseReadClaimV1OutputWireClaimRead
+		recheck := call(testsupport.KnowledgebaseReadClaimV1Method, map[string]any{"id": "quote-check", "project": first.ID}, "")
+		if recheck.Failure != nil || json.Unmarshal([]byte(recheck.Output), &state) != nil || state.State != "recheck" ||
+			len(state.Evidence) != 1 || state.Evidence[0].Excerpt != excerpt {
+			t.Fatalf("accepted claim did not retain its original excerpt with recheck: %+v", recheck)
+		}
+		var retained struct {
+			Base64 string `json:"base64"`
+		}
+		nativeCall("download", map[string]any{"assetId": pdf.ID, "offset": 0, "length": len(source)}, "", &retained)
+		if retained.Base64 != base64.StdEncoding.EncodeToString(source) {
+			t.Fatal("correcting the extraction modified the original PDF")
+		}
+		const updatedStatement = "The quote identifies A1 at 420.00."
+		acceptQuote(2, 1, updatedStatement, "accept-corrected-quote")
+		var inspection struct {
+			InspectionJSON string `json:"inspectionJSON"`
+		}
+		nativeCall("read", map[string]string{"id": report.DocumentID, "revision": report.ID}, "", &inspection)
+		var blocks struct {
+			Items []struct {
+				ID   string `json:"id"`
+				Text string `json:"text"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal([]byte(inspection.InspectionJSON), &blocks); err != nil || len(blocks.Items) != 2 || blocks.Items[0].Text != originalStatement {
+			t.Fatalf("unexpected report blocks: %+v, %v", blocks, err)
+		}
+		change, err := json.Marshal(map[string]any{"operations": []map[string]string{
+			{"type": "replaceText", "id": blocks.Items[0].ID, "expect": originalStatement, "text": updatedStatement},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		priorReport := report.ID
+		nativeCall("edit", map[string]string{"id": report.DocumentID, "expectedRevision": priorReport, "operationsJSON": string(change)}, "update-quote-report", &report)
+		acceptReport(2, 1, "accept-updated-quote-report")
+		nativeCall("read", map[string]string{"id": report.DocumentID, "revision": report.ID}, "", &inspection)
+		if err := json.Unmarshal([]byte(inspection.InspectionJSON), &blocks); err != nil || report.ID == priorReport || len(blocks.Items) != 2 ||
+			blocks.Items[0].Text != updatedStatement || blocks.Items[1].Text != note {
+			t.Fatalf("updating the report lost the corrected statement or buyer note: %+v, %v", blocks, err)
+		}
+		var final testsupport.KnowledgebaseWorkView
+		output := call(testsupport.KnowledgebaseReadWorkV1Method, map[string]any{"id": "quote-report", "project": first.ID}, "")
+		if output.Failure != nil || json.Unmarshal([]byte(output.Output), &final) != nil || final.State != "current" ||
+			final.Artifact == nil || final.Artifact.Revision != report.ID || len(final.Claims) != 1 || len(final.Claims[0].Evidence) != 1 ||
+			final.Claims[0].Evidence[0].Excerpt != lines[line] {
+			t.Fatalf("the updated report lost its accepted evidence: %+v", output)
+		}
+	})
 }

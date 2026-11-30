@@ -16,7 +16,7 @@ import {
 import { LIMITS } from "../contracts/limits";
 import { slideLayoutSchema } from "../contracts/layouts";
 import { projectNumbers, type FrozenJSONValue } from "@frame/sdk/json";
-import { engineCatalogSchema } from "../contracts/evidence";
+import { engineCatalogSchema, renderReportSchema } from "../contracts/evidence";
 import { Archive, retainedJSON } from "./archive";
 import { digest } from "./document";
 import { Engine } from "./engine";
@@ -137,6 +137,54 @@ export class Application {
         head: header.head,
         headSha256: head.metadata.sha256,
         objectAtHead,
+      };
+    } catch (cause) {
+      if (
+        cause instanceof Refusal &&
+        ["document_not_found", "revision_not_found"].includes(cause.code)
+      )
+        return unavailable;
+      throw cause;
+    }
+  }
+
+  researchExtraction(input: {
+    project: string;
+    id: string;
+    revision: string;
+    render: string;
+  }) {
+    const unavailable = { available: false };
+    try {
+      const header = this.#archive.document(input.id).snapshot();
+      if (header.project !== input.project || header.format !== "pdf")
+        return unavailable;
+      this.#archive.revision(input.id, input.revision);
+      const render = this.#archive
+        .assessments(input.id, input.revision)
+        .find((entry) => entry.kind === "render" && entry.id === input.render);
+      if (!render) return unavailable;
+      const report = renderReportSchema.parse(JSON.parse(render.reportJSON));
+      const gaps = report.pages
+        .filter(({ number }) =>
+          report.checks.some(
+            (check) =>
+              check.location === `page:${number}` &&
+              ["ocr_empty", "ocr_failed", "ocr_unavailable"].includes(
+                check.code,
+              ),
+          ),
+        )
+        .map(({ number }) => number);
+      return {
+        available: true,
+        title: header.title,
+        text: report.extractedText,
+        pages: report.pages.length,
+        gaps,
+        truncated: report.checks.some(
+          (check) => check.code === "text_truncated",
+        ),
       };
     } catch (cause) {
       if (

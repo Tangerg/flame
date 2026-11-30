@@ -40,7 +40,7 @@ func checkClaimProject(project string) error {
 }
 
 func citationText(source materialSource, citation wire.MaterialCitation) (string, bool) {
-	pages := sourcePages(source.Text)
+	pages := knowledge.SourcePages(source.Text)
 	if citation.Page < 1 || citation.Page > len(pages) {
 		return "", false
 	}
@@ -125,6 +125,11 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (s
 		return empty, knowledge.ErrNotFound
 	case wire.ClaimRecheck:
 		return empty, knowledge.ErrRevisionConflict
+	}
+	for _, citation := range view.Evidence {
+		if strings.TrimSpace(citation.Excerpt) == "" {
+			return empty, errClaimInvalid
+		}
 	}
 	encoded, err := json.Marshal(newVersion)
 	if err != nil {

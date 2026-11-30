@@ -9,6 +9,7 @@ import (
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
@@ -215,12 +216,15 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Tool authorizer: %w", err)
 	}
+	maintainers, err := pluginservices.NewRunMaintenance(toolRuntime.pluginCalls, toolRuntime.memory, toolRuntime.skillLearning, cfg.stores.ReadSnapshot)
+	if err != nil {
+		return executionComposition{}, fmt.Errorf("runtime: build installed maintainers: %w", err)
+	}
 	runMaintenance, modelContextCompactor, err := buildRunMaintenance(
 		cfg,
 		conversation,
 		toolRuntime.tools.Shells,
-		toolRuntime.skillLearning,
-		toolRuntime.memory,
+		maintainers,
 		modelServices.utilityModel,
 	)
 	if err != nil {

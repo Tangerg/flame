@@ -38,7 +38,7 @@ func buildCallContributor(t *testing.T) string {
 
 func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace string, contract *plugincontract.Capability) *protocol.PluginInstallation {
 	t.Helper()
-	declaration, err := json.Marshal(map[string]any{"protocol": plugincontract.Protocol, "contributions": []any{map[string]any{"id": "contributor", "server": "contributor", "export": "contributor", "contract": "io.github.tangerg.flame/contracts/contributor.json"}}})
+	declaration, err := json.Marshal(map[string]any{"protocol": plugincontract.Protocol, "contributions": []any{map[string]any{"id": "contributor", "server": "contributor", "export": "contributor", "afterRun": mode == "completed-run", "contract": "io.github.tangerg.flame/contracts/contributor.json"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

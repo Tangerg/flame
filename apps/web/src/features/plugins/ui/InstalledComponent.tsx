@@ -619,7 +619,10 @@ function SessionComponent(props: InstalledComponentProps) {
   const t = useT();
   const composer = useComposer();
   const sessionId = useActiveSessionId();
-  if (!sessionId) return <p role="status">{t("packages.module.selectSession")}</p>;
+  if (!sessionId)
+    return props.placement === "composerStatus" ? null : (
+      <p role="status">{t("packages.module.selectSession")}</p>
+    );
   return (
     <RenderingComponent key={sessionId} {...props} sessionId={sessionId} composer={composer} />
   );

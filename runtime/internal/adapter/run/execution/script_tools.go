@@ -12,12 +12,12 @@ import (
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/codemode"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/infra/script"
 
 	corechat "github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -92,40 +92,30 @@ func (o *observedInteractionTool) declaredApproval(ctx context.Context, argument
 	return strictest, nil
 }
 
-func (s scriptTools) Names() []string { return slices.Sorted(maps.Keys(s.byName)) }
-
-type scriptToolDescription struct {
-	Name         string         `json:"name"`
-	Description  string         `json:"description,omitempty"`
-	InputSchema  jsontext.Value `json:"inputSchema"`
-	OutputSchema jsontext.Value `json:"outputSchema,omitzero"`
-	Source       string         `json:"source"`
-}
-
-func (s scriptTools) Describe(name string) (jsontext.Value, bool) {
-	target, found := s.byName[name]
-	if !found {
-		return nil, false
+func (s scriptTools) Descriptions() []codemode.Tool {
+	tools := make([]codemode.Tool, 0, len(s.byName))
+	for _, name := range slices.Sorted(maps.Keys(s.byName)) {
+		target := s.byName[name]
+		definition := target.Definition()
+		tools = append(tools, codemode.Tool{
+			Name: definition.Name, Description: definition.Description,
+			InputSchema: jsontext.Value(definition.InputSchema), OutputSchema: jsontext.Value(definition.OutputSchema),
+			Source: target.ref.String(),
+		})
 	}
-	definition := target.Definition()
-	encoded, err := json.Marshal(scriptToolDescription{
-		Name: definition.Name, Description: definition.Description,
-		InputSchema: jsontext.Value(definition.InputSchema), OutputSchema: jsontext.Value(definition.OutputSchema),
-		Source: target.ref.String(),
-	})
-	return encoded, err == nil
+	return tools
 }
 
-func (s scriptTools) Call(ctx context.Context, index int, call script.Call) (toolset.ScriptToolCall, error) {
+func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (toolset.ScriptToolCall, error) {
 	target, found := s.byName[call.Tool]
 	if !found {
-		return toolset.ScriptToolCall{Settlement: script.Settlement{Status: builtincontract.ScriptCallRejected,
+		return toolset.ScriptToolCall{Settlement: codemode.Settlement{Status: builtincontract.ScriptCallRejected,
 			Message: fmt.Sprintf("%q is not a read-only tool this script declared", call.Tool)}}, nil
 	}
-	settled := toolset.ScriptToolCall{Source: target.ref}
+	var settled toolset.ScriptToolCall
 	arguments, err := tool.ParseArguments(call.Arguments)
 	if err != nil {
-		settled.Settlement = script.Settlement{Status: builtincontract.ScriptCallFailed, Message: "invalid arguments: " + run.Diagnostic(err)}
+		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallFailed, Message: "invalid arguments: " + run.Diagnostic(err)}
 		return settled, nil
 	}
 	id, err := scriptCallID(s.callID, index)
@@ -140,7 +130,7 @@ func (s scriptTools) Call(ctx context.Context, index int, call script.Call) (too
 		input: InteractionToolHookInput{SessionID: start.SessionID, CWD: start.CWD, WorkspaceCWD: start.WorkspaceCWD, ToolName: call.Tool, Arguments: arguments},
 	}).prepare(ctx, id.String())
 	if errors.Is(err, tool.ErrInvalidArguments) {
-		settled.Settlement = script.Settlement{Status: builtincontract.ScriptCallFailed, Message: "invalid effective arguments: " + run.Diagnostic(err)}
+		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallFailed, Message: "invalid effective arguments: " + run.Diagnostic(err)}
 		return settled, nil
 	}
 	if err != nil {
@@ -152,7 +142,7 @@ func (s scriptTools) Call(ctx context.Context, index int, call script.Call) (too
 	}
 	settled.Arguments = &arguments
 	if reason, denied := decision.Denied(); denied {
-		settled.Settlement = script.Settlement{Status: builtincontract.ScriptCallRejected, Message: reason}
+		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected, Message: reason}
 		return settled, nil
 	}
 	if _, ask := decision.Approval(); ask && (request.RequireApproval || !s.approved) {
@@ -160,12 +150,12 @@ func (s scriptTools) Call(ctx context.Context, index int, call script.Call) (too
 		if request.RequireApproval {
 			message = fmt.Sprintf("a hook asks the user to approve this %s call; call it directly instead", call.Tool)
 		}
-		settled.Settlement = script.Settlement{Status: builtincontract.ScriptCallRejected, Message: message}
+		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected, Message: message}
 		return settled, nil
 	}
 	result, callErr := target.invoke(ctx, corechat.ToolCall{ID: id.String(), Name: call.Tool, Arguments: arguments.Canonical()}, arguments, toolcontract.Admission{})
 	if callErr == nil && result.InputRequest != nil {
-		settled.Settlement = script.Settlement{Status: builtincontract.ScriptCallRejected,
+		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected,
 			Message: fmt.Sprintf("%s asks for input, which a script cannot give", call.Tool)}
 		return settled, nil
 	}
@@ -174,7 +164,7 @@ func (s scriptTools) Call(ctx context.Context, index int, call script.Call) (too
 	return settled, err
 }
 
-func scriptSettlement(output toolcontract.Output, callErr error) (script.Settlement, error) {
+func scriptSettlement(output toolcontract.Output, callErr error) (codemode.Settlement, error) {
 	if callErr != nil {
 		status := builtincontract.ScriptCallFailed
 		message := run.Diagnostic(callErr)
@@ -186,7 +176,7 @@ func scriptSettlement(output toolcontract.Output, callErr error) (script.Settlem
 				message = text
 			}
 		}
-		return script.Settlement{Status: status, Message: message}, nil
+		return codemode.Settlement{Status: status, Message: message}, nil
 	}
 	var value jsontext.Value
 	var err error
@@ -199,9 +189,9 @@ func scriptSettlement(output toolcontract.Output, callErr error) (script.Settlem
 		value, err = json.Marshal(output.Content)
 	}
 	if err != nil {
-		return script.Settlement{}, fmt.Errorf("execution: encode script call result: %w", err)
+		return codemode.Settlement{}, fmt.Errorf("execution: encode script call result: %w", err)
 	}
-	return script.Settlement{Status: builtincontract.ScriptCallSucceeded, Value: value}, nil
+	return codemode.Settlement{Status: builtincontract.ScriptCallSucceeded, Value: value}, nil
 }
 
 func scriptCallID(caller runs.InvocationID, index int) (runs.InvocationID, error) {

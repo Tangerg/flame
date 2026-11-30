@@ -439,4 +439,6 @@ export const zhTW = {
   "suggestions.dismiss": "忽略",
   "handoff.handed": "已放入對話框。寫下要改什麼，然後傳送。",
   "handoff.stale": "對話已切換，引用沒有放入。請再試一次。",
+  "research.copySource": "複製研究參照",
+  "research.sourceCopied": "已複製參照，可貼到專案研究。",
 } satisfies Record<keyof typeof en, string>;

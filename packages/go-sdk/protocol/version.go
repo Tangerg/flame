@@ -1,3 +1,3 @@
 package protocol
 
-const Version = "2026-11-30.1"
+const Version = "2026-11-30.2"
