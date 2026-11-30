@@ -15,12 +15,8 @@ import { Engine } from "./engine";
 import { encodeArchive, type Format } from "./formats";
 import { Formats } from "./format-process";
 import { refusal } from "./refusal";
-import {
-  salesProcessing,
-  type SalesPublication,
-  type SalesResult,
-} from "../contracts/sales";
-import { salesPublication, salesTextChanges } from "./sales";
+import { salesProcessing, type SalesPublication } from "../contracts/sales";
+import { salesPublication, salesTextChanges, type SalesReader } from "./sales";
 
 export function asset(
   command: string,
@@ -125,10 +121,16 @@ export class RevisionPreparation {
   async prepareSalesPublication(
     context: CallContext,
     value: SalesPublication,
-    result: SalesResult,
+    readSales: SalesReader,
     command: string,
     now: string,
   ) {
+    const { current, result } = await readSales(context, value.source);
+    if (!current)
+      throw refusal(
+        "stale_analysis",
+        "publish the current sales result for this dataset",
+      );
     if ("title" in value) {
       const { contentJSON, basis, provenance } = salesPublication(
         value,
@@ -187,23 +189,35 @@ export class RevisionPreparation {
       command,
       now,
       async (source) => {
-        let bytes = await this.#formats.create(
-          value.format,
-          contentJSON,
-          context.signal,
-        );
-        if (value.format === "docx") {
-          const original = retained.data.salesTextBase
+        let bytes: Uint8Array;
+        if (value.format === "xlsx") {
+          const original = await readSales(
+            context,
+            retained.data.salesAnalysis,
+          );
+          bytes = await this.#formats.updateSalesWorkbook(
+            source.bytes,
+            salesPublication(value, original.result, header.title).contentJSON,
+            contentJSON,
+            context.signal,
+          );
+        } else {
+          const textBase = retained.data.salesTextBase
             ? this.#archive.revision(header.id, retained.data.salesTextBase)
             : previous;
+          const nextDocument = await this.#formats.create(
+            "docx",
+            contentJSON,
+            context.signal,
+          );
           const next = await this.#formats.inspect(
             "docx",
-            bytes,
+            nextDocument,
             context.signal,
           );
           const operations = salesTextChanges(
             next,
-            original.inspection,
+            textBase.inspection,
             previous.inspection,
           );
           bytes = operations.length
@@ -327,13 +341,12 @@ export class RevisionPreparation {
     });
     const sales = salesProcessing.safeParse(source.processing).data;
     const carriedProcessing =
-      header.format === "docx" &&
-      origin.operation === "edit" &&
-      provenance === undefined &&
-      sales
+      origin.operation === "edit" && provenance === undefined && sales
         ? {
             salesAnalysis: sales.salesAnalysis,
-            salesTextBase: sales.salesTextBase ?? source.metadata.id,
+            ...(header.format === "docx" && {
+              salesTextBase: sales.salesTextBase ?? source.metadata.id,
+            }),
           }
         : undefined;
     const prepared = {

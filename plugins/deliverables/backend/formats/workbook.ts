@@ -112,12 +112,14 @@ export function cellMarkup(
   row: XmlNode,
   existing: XmlNode | undefined,
   source: string,
+  newStyle?: string,
 ): string {
   const attributes: Record<string, string> = {
     ...existing?.attributes,
     r: reference,
   };
   delete attributes.t;
+  if (!existing && newStyle !== undefined) attributes.s = newStyle;
   const name = existing?.name ?? tagName(row, "c");
   const childName = (local: string) =>
     existing ? tagName(existing, local) : tagName(row, local);

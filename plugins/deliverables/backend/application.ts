@@ -351,11 +351,10 @@ export class Application {
     switch (operation) {
       case "publishSales": {
         const value = schemas.publishSales.parse(input);
-        const result = await this.#readSales(context, value.source);
         return this.#preparation.prepareSalesPublication(
           context,
           value,
-          result,
+          this.#readSales,
           command,
           now,
         );

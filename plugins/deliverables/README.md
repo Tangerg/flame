@@ -111,8 +111,10 @@ Update a selected publication with a newer result for the same dataset.
 The command requires the inspected native head and records a new revision
 of that document with the new result, input checksum and SQL evidence. A Word
 update replaces its generated body text in place and retains the title, styling,
-and unrelated edits. A changed or moved generated field requires review in the
-native editor. Excel updates require the inspected generated workbook revision.
+and unrelated edits. Excel updates keep other cells and formulas in the original
+workbook. They update the generated cells and chart after comparing them with the
+last published Analysis result. A changed generated field, or author content
+occupying a cell needed by the next calculation, requires review in the native editor.
 Earlier revisions and their sources remain available in the history.
 
 An `edit` command can replace the provenance of its new revision along with the

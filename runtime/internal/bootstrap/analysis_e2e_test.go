@@ -191,6 +191,11 @@ func TestSalesAnalysisPublishesTheSameReviewedResultInNativeFiles(t *testing.T) 
 		!strings.Contains(nativePart(workbook, "xl/worksheets/sheet1.xml"), "162.63") {
 		t.Fatal("native report and workbook diverged from the retained calculation")
 	}
+	var authoredWorkbook publication
+	read(office("edit", map[string]string{
+		"id": workbook.DocumentID, "expectedRevision": workbook.ID,
+		"operationsJSON": `{"operations":[{"type":"setCell","id":"xl/worksheets/sheet1.xml!P14","expect":"","value":{"type":"string","value":"Buyer workbook note"}},{"type":"setCell","id":"xl/worksheets/sheet1.xml!P15","expect":"","value":{"type":"formula","value":"=SUM(G2:G4)"}}]}`,
+	}, "edit-workbook-outside-sales"), &authoredWorkbook)
 	scenario := run(1, 12500, "cost-scenario")
 	if scenario.ID == baseline.ID || scenario.Totals != (totals{36010, 22809, 11701}) {
 		t.Fatalf("scenario rounding or execution identity changed: %+v", scenario)
@@ -211,17 +216,27 @@ func TestSalesAnalysisPublishesTheSameReviewedResultInNativeFiles(t *testing.T) 
 		t.Fatalf("the new month was not included: %+v", current)
 	}
 	var updated, updatedReport publication
-	read(publish("xlsx", current.ID, "updated-workbook", &workbook), &updated)
+	workbookCommand := publish("xlsx", current.ID, "updated-workbook", &authoredWorkbook)
+	read(workbookCommand, &updated)
+	if reply := publish("xlsx", current.ID, "updated-workbook", &authoredWorkbook); reply.Failure != nil || reply.Output != workbookCommand.Output {
+		t.Fatalf("workbook retry did not return the original publication: %+v", reply)
+	}
 	read(publish("docx", current.ID, "updated-report", &report), &updatedReport)
-	if updated.DocumentID != workbook.DocumentID || updated.Parent != workbook.ID ||
+	worksheet := nativePart(updated, "xl/worksheets/sheet1.xml")
+	if updated.DocumentID != workbook.DocumentID || updated.Parent != authoredWorkbook.ID ||
 		updatedReport.DocumentID != report.DocumentID || updatedReport.Parent != report.ID ||
 		len(updated.Provenance.Sources) != 1 || !strings.HasSuffix(updated.Provenance.Sources[0].URI, "/"+current.ID) ||
-		!strings.Contains(nativePart(updated, "xl/worksheets/sheet1.xml"), "153.26") ||
+		!strings.Contains(worksheet, "153.26") || !strings.Contains(worksheet, "Buyer workbook note") || !strings.Contains(worksheet, ">SUM(G2:G4)<") ||
 		!strings.Contains(nativePart(updated, "xl/charts/chart1.xml"), "G$4") ||
 		!strings.Contains(nativePart(updatedReport, "word/document.xml"), "153.26") {
 		t.Fatalf("native update lost the original file, chart or result link: %+v, %+v", updated, updatedReport)
 	}
 	refuse(publish("xlsx", current.ID, "stale-native-update", &workbook), "revision_conflict")
+	var blockedWorkbook publication
+	read(office("edit", map[string]string{
+		"id": updated.DocumentID, "expectedRevision": updated.ID,
+		"operationsJSON": `{"operations":[{"type":"setCell","id":"xl/worksheets/sheet1.xml!G6","expect":"","value":{"type":"string","value":"Keep author content"}}]}`,
+	}, "edit-next-managed-workbook-cell"), &blockedWorkbook)
 	var manuallyEdited publication
 	read(office("edit", map[string]string{
 		"id": updatedReport.DocumentID, "expectedRevision": updatedReport.ID,
@@ -231,6 +246,10 @@ func TestSalesAnalysisPublishesTheSameReviewedResultInNativeFiles(t *testing.T) 
 	april := run(3, 12500, "april-scenario")
 	if april.Totals != (totals{49010, 30309, 17201}) || len(april.Months) != 4 {
 		t.Fatalf("the new month did not reach the calculation: %+v", april)
+	}
+	refuse(publish("xlsx", april.ID, "protect-workbook-overlap", &blockedWorkbook), "publication_changed")
+	if !strings.Contains(nativePart(blockedWorkbook, "xl/worksheets/sheet1.xml"), "Keep author content") {
+		t.Fatal("the conflicting workbook revision lost the author's content")
 	}
 	var nextReport publication
 	aprilCommand := publish("docx", april.ID, "update-reviewed-report", &manuallyEdited)

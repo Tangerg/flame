@@ -3,15 +3,57 @@ import type {
   WorkbookChart,
   CellValue,
 } from "../../contracts/content";
-import { OfficePackage, CONTENT_TYPES_PART } from "./archive";
+import {
+  OfficePackage,
+  CONTENT_TYPES_PART,
+  relationshipsPath,
+  relationshipTarget,
+} from "./archive";
 import { HOUSE_STYLE } from "./style";
 import { cellAddress, cellRange, rangeAddresses } from "./workbook-cells";
-import { escapeXML, namespaces, patchXML } from "./xml";
+import { escapeXML, namespaces, patchXML, type XmlDocument } from "./xml";
 
 const chartType =
   "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
 const drawingType = "application/vnd.openxmlformats-officedocument.drawing+xml";
 const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const drawingID = "flameCharts";
+const chartID = (position: number) => `rId${position + 1}`;
+
+export function authoredWorkbookChartPart(
+  archive: OfficePackage,
+  sheet: string,
+  position: number,
+): string | undefined {
+  const related = (part: string, id: string, type: string) => {
+    const path = relationshipsPath(part);
+    if (!archive.parts.has(path)) return;
+    const node = archive
+      .xml(path)
+      .root.children.find(
+        (entry) =>
+          entry.attributes.Id === id &&
+          entry.attributes.Type === `${namespaces.officeRelationships}/${type}`,
+      );
+    if (node?.attributes.Target)
+      return relationshipTarget(part, node.attributes.Target);
+  };
+  const drawing = related(sheet, drawingID, "drawing");
+  return drawing && related(drawing, chartID(position), "chart");
+}
+
+export function withoutWorkbookChartCaches(document: XmlDocument): string {
+  return patchXML(
+    document.source,
+    document.nodes
+      .filter(
+        (node) =>
+          node.uri === namespaces.chart &&
+          (node.local === "numCache" || node.local === "strCache"),
+      )
+      .map(({ start, end }) => ({ start, end, value: "" })),
+  );
+}
 
 function formula(sheet: string, range: string): string {
   return escapeXML(
@@ -19,7 +61,7 @@ function formula(sheet: string, range: string): string {
   );
 }
 
-function chartXML(
+export function workbookChartXML(
   chart: WorkbookChart,
   sheet: string,
   cells: Map<string, CellValue>,
@@ -124,13 +166,12 @@ export function addWorkbookCharts(
       throw new Error("fresh workbook unexpectedly contains a drawing");
     const sheetXML = archive.xml(part);
     const relationPart = `xl/worksheets/_rels/sheet${index}.xml.rels`;
-    const relationID = "flameCharts";
-    const drawingRelation = `<Relationship Id="${relationID}" Type="${namespaces.officeRelationships}/drawing" Target="../drawings/drawing${index}.xml"/>`;
+    const drawingRelation = `<Relationship Id="${drawingID}" Type="${namespaces.officeRelationships}/drawing" Target="../drawings/drawing${index}.xml"/>`;
     if (archive.parts.has(relationPart)) {
       const relationships = archive.xml(relationPart);
       if (
         relationships.root.children.some(
-          (node) => node.attributes.Id === relationID,
+          (node) => node.attributes.Id === drawingID,
         )
       )
         throw new Error("duplicate worksheet drawing relationship");
@@ -149,7 +190,7 @@ export function addWorkbookCharts(
         relationPart,
         `${declaration}<Relationships xmlns="${namespaces.relationships}">${drawingRelation}</Relationships>`,
       );
-    const drawingNode = `<drawing xmlns:r="${namespaces.officeRelationships}" r:id="${relationID}"/>`;
+    const drawingNode = `<drawing xmlns:r="${namespaces.officeRelationships}" r:id="${drawingID}"/>`;
     const before = sheetXML.root.children.find((node) =>
       [
         "legacyDrawing",
@@ -177,16 +218,19 @@ export function addWorkbookCharts(
     sheet.charts.forEach((chart, chartInSheet) => {
       chartIndex++;
       const chartPart = `xl/charts/chart${chartIndex}.xml`;
-      archive.setXML(chartPart, chartXML(chart, sheet.name, cells, chartIndex));
+      archive.setXML(
+        chartPart,
+        workbookChartXML(chart, sheet.name, cells, chartIndex),
+      );
       additions.push(
         `<Override PartName="/${chartPart}" ContentType="${chartType}"/>`,
       );
       relationships.push(
-        `<Relationship Id="rId${chartInSheet + 1}" Type="${namespaces.officeRelationships}/chart" Target="../charts/chart${chartIndex}.xml"/>`,
+        `<Relationship Id="${chartID(chartInSheet)}" Type="${namespaces.officeRelationships}/chart" Target="../charts/chart${chartIndex}.xml"/>`,
       );
       const anchor = cellAddress(chart.anchor);
       frames.push(
-        `<xdr:oneCellAnchor><xdr:from><xdr:col>${anchor.column - 1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${anchor.row - 1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${Math.round((chart.width ?? 640) * 9525)}" cy="${Math.round((chart.height ?? 360) * 9525)}"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${chartInSheet + 1}" name="${escapeXML(chart.title)}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${namespaces.chart}"><c:chart xmlns:c="${namespaces.chart}" xmlns:r="${namespaces.officeRelationships}" r:id="rId${chartInSheet + 1}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>`,
+        `<xdr:oneCellAnchor><xdr:from><xdr:col>${anchor.column - 1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${anchor.row - 1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${Math.round((chart.width ?? 640) * 9525)}" cy="${Math.round((chart.height ?? 360) * 9525)}"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${chartInSheet + 1}" name="${escapeXML(chart.title)}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${namespaces.chart}"><c:chart xmlns:c="${namespaces.chart}" xmlns:r="${namespaces.officeRelationships}" r:id="${chartID(chartInSheet)}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>`,
       );
     });
     archive.setXML(

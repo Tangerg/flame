@@ -30,8 +30,9 @@ import {
   type XmlPatch,
 } from "./xml";
 import { cellMarkup, worksheetCells } from "./workbook";
+import { withoutWorkbookChartCaches } from "./workbook-charts";
 
-function clearCalculation(archive: OfficePackage): void {
+export function clearWorkbookCalculation(archive: OfficePackage): void {
   for (const sheet of workbookSheets(archive)) {
     const document = archive.xml(sheet.part);
     const patches: XmlPatch[] = [];
@@ -48,23 +49,8 @@ function clearCalculation(archive: OfficePackage): void {
   for (const part of archive.parts.keys()) {
     if (!/^xl\/charts\/.*\.xml$/u.test(part)) continue;
     const document = archive.xml(part);
-    const caches = document.nodes.filter(
-      (node) =>
-        node.uri === namespaces.chart &&
-        ["numCache", "strCache"].includes(node.local),
-    );
-    if (caches.length)
-      archive.setXML(
-        part,
-        patchXML(
-          document.source,
-          caches.map((node) => ({
-            start: node.start,
-            end: node.end,
-            value: "",
-          })),
-        ),
-      );
+    const updated = withoutWorkbookChartCaches(document);
+    if (updated !== document.source) archive.setXML(part, updated);
   }
   const workbook = archive.xml(MAIN_PARTS.xlsx);
   const calc = workbook.root.children.find((node) =>
@@ -140,11 +126,12 @@ function clearCalculation(archive: OfficePackage): void {
   }
 }
 
-interface CellEdit {
+export interface CellEdit {
   reference: string;
   position: CellAddress;
   expect: string;
   value: CellValue;
+  newStyle?: string;
 }
 
 function editsBySheet(
@@ -342,7 +329,7 @@ function rowMarkup(
   return `${openTag(row, attrs)}${joinByPosition(values)}${extras.join("")}</${row.name}>`;
 }
 
-function editWorksheet(
+export function editWorksheet(
   archive: OfficePackage,
   part: string,
   edits: CellEdit[],
@@ -358,7 +345,7 @@ function editWorksheet(
   const points = edits.map((edit) => edit.position);
   assertUnprotected(protectedRegions(archive, part, document, cells), points);
   const updated = new Map<number, Map<number, string>>();
-  for (const { reference, position, expect, value } of edits) {
+  for (const { reference, position, expect, value, newStyle } of edits) {
     const existing = cells.get(reference);
     if (cellDescription(existing, strings) !== expect)
       throw new Error("cell precondition does not match the exact revision");
@@ -377,7 +364,7 @@ function editWorksheet(
     const columns = updated.get(position.row) ?? new Map<number, string>();
     columns.set(
       position.column,
-      cellMarkup(reference, value, row, existing, document.source),
+      cellMarkup(reference, value, row, existing, document.source, newStyle),
     );
     updated.set(position.row, columns);
   }
@@ -415,6 +402,6 @@ export function editWorkbook(
   const strings = sharedStrings(archive);
   for (const [part, edits] of editsBySheet(operations, sheets))
     editWorksheet(archive, part, edits, strings);
-  clearCalculation(archive);
+  clearWorkbookCalculation(archive);
   return archive.save();
 }

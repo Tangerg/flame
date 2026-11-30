@@ -69,17 +69,13 @@ export function salesReader(setup: SetupContext) {
       );
     if (reply.output === undefined)
       throw new Error("sales analysis omitted its retained result");
-    const view = parseJSON(
+    return parseJSON(
       reply.output,
     ) as unknown as MethodOutputs[typeof readSalesResult];
-    if (!view.current)
-      throw refusal(
-        "stale_analysis",
-        "publish the current sales result for this dataset",
-      );
-    return view.result;
   };
 }
+
+export type SalesReader = ReturnType<typeof salesReader>;
 
 const columns = [
   ["Records", "rows"],
@@ -126,8 +122,12 @@ export function salesPublication(
   result: SalesResult,
   title: string,
 ): { contentJSON: string; basis: SalesBasis; provenance: Provenance } {
-  const basis = { ...selected.source, datasetId: result.dataset.datasetId };
-  const uri = salesSourceURI(selected.source);
+  const basis = {
+    ...selected.source,
+    resultId: result.id,
+    datasetId: result.dataset.datasetId,
+  };
+  const uri = salesSourceURI(basis);
   const input = `${result.dataset.filename} · v${result.dataset.revision} · SHA-256 ${result.dataset.sha256}`;
   const scenario = `Cost basis points: ${result.parameters.costBasisPoints}; excluded rows: ${result.dataset.issues.length}.`;
   const provenance: Provenance = {

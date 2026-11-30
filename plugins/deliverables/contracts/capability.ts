@@ -323,7 +323,7 @@ export const definitions = [
   method(
     "publishSales",
     "command",
-    "Publish an editable workbook or report from the current retained sales result or update an inspected publication for the same dataset. Word updates preserve unrelated edits and refuse changed generated fields.",
+    "Publish an editable workbook or report from the current retained sales result or update an inspected publication for the same dataset. Updates preserve unrelated edits and refuse changed generated fields.",
     schemas.publishSales,
     schemas.revision,
     "host",

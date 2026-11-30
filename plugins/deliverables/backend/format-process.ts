@@ -28,6 +28,7 @@ import type { Format, OfficeFormat } from "../contracts/content";
 import { confinedPlan, type PrivateDirectory } from "./confinement";
 import { runProcess, UnconfirmedProcessExit } from "./process";
 import { refusal } from "./refusal";
+import { updateSalesWorkbook } from "./formats/sales-workbook";
 
 type Request =
   | { operation: "create"; format: Exclude<Format, "pdf">; contentJSON: string }
@@ -43,13 +44,18 @@ type Request =
       operationsJSON: string;
     }
   | {
+      operation: "updateSalesWorkbook";
+      base64: string;
+      originalJSON: string;
+      replacementJSON: string;
+    }
+  | {
       operation: "validateSuggestion";
       format: OfficeFormat;
       base64: string;
       operationsJSON: string;
     };
-const packetBytes =
-  Math.ceil(LIMITS.fileBytes / 3) * 4 + LIMITS.inputBytes + LIMITS.reportBytes;
+const packetBytes = Math.ceil(LIMITS.fileBytes / 3) * 4 + 2 * LIMITS.inputBytes;
 const responseSchema = z.union([
   z.strictObject({ bytes: z.string().min(1).max(packetBytes) }),
   z.strictObject({ inspection: inspectionSchema }),
@@ -117,6 +123,16 @@ export async function serveFormatProcess(): Promise<never> {
             input.format,
             unpack(input.base64),
             input.operationsJSON,
+          ),
+        ).toString("base64"),
+      };
+    else if (input.operation === "updateSalesWorkbook")
+      response = {
+        bytes: Buffer.from(
+          updateSalesWorkbook(
+            unpack(input.base64),
+            input.originalJSON,
+            input.replacementJSON,
           ),
         ).toString("base64"),
       };
@@ -431,6 +447,28 @@ export class Formats {
       throw new Error(
         "deliverables: format process did not validate the suggestion",
       );
+  }
+
+  async updateSalesWorkbook(
+    bytes: Uint8Array,
+    originalJSON: string,
+    replacementJSON: string,
+    signal: AbortSignal,
+  ): Promise<Uint8Array> {
+    const result = await this.#call(
+      {
+        operation: "updateSalesWorkbook",
+        base64: Buffer.from(bytes).toString("base64"),
+        originalJSON,
+        replacementJSON,
+      },
+      signal,
+    );
+    if (!("bytes" in result))
+      throw new Error(
+        "deliverables: workbook update did not return native bytes",
+      );
+    return unpack(result.bytes);
   }
 
   async close(): Promise<void> {
