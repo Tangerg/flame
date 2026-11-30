@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -9,13 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
-	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
-	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -25,49 +19,55 @@ import (
 	framehost "github.com/Tangerg/frame/host"
 )
 
+const distributionProvidersFile = "providers.json"
+
 func initializeFirstPartyPlugins(ctx context.Context, stores *persistence.Bundle, host framehost.Host, packages *pluginpackage.Releases, directory string) error {
-	return plugins.Initialize(ctx, host, stores.Installations, packages, func() ([]string, error) {
-		return distributionSources(ctx, directory)
-	}, stores.ProviderSelections, []plugins.DefaultProvider{
-		{Role: goalworkflow.Reference, Package: "flame.goals", Contribution: "goal-workflow"},
-		{Role: planworkflow.Reference, Package: "flame.plans", Contribution: "plan-workflow"},
-		{Role: pluginsdk.FeedbackReference, Package: "flame.feedback", Contribution: "feedback"},
-		{Role: pluginsdk.SessionMarkdownReference, Package: "flame.trajectory", Contribution: "markdown-export"},
-		{Role: extension.ModelProviderContract, Package: "flame.providers", Contribution: "model-provider"},
-		{Role: mcpconnector.Reference, Package: "flame.mcp", Contribution: mcpconnector.Export},
-		{Role: hookprovider.Reference, Package: "flame.hooks", Contribution: "hook-provider"},
-		{Role: "memory", Package: "flame.memory", Contribution: "memory-provider"},
-		{Role: "schedules", Package: "flame.schedules", Contribution: "schedules-provider"},
-		{Role: "flame.code-intelligence.v1", Package: "flame.codeintel", Contribution: "code-intelligence"},
-		{Role: skilllearning.Reference, Package: "flame.skills", Contribution: "skill-learning"},
-	})
+	return plugins.Initialize(ctx, host, stores.Installations, packages, func() (plugins.Distribution, error) {
+		return readDistribution(ctx, directory)
+	}, stores.ProviderSelections)
 }
 
-func distributionSources(ctx context.Context, directory string) (sources []string, err error) {
+func readDistribution(ctx context.Context, directory string) (_ plugins.Distribution, err error) {
 	if err := frame.ContextError(ctx); err != nil {
-		return nil, err
+		return plugins.Distribution{}, err
 	}
 	root, err := os.Open(directory)
 	if err != nil {
-		return nil, fmt.Errorf("runtime: open plugin distribution: %w", err)
+		return plugins.Distribution{}, fmt.Errorf("runtime: open plugin distribution: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	entries, readErr := root.ReadDir(plugin.MaxInstallations + 1)
+	entries, readErr := root.ReadDir(plugin.MaxInstallations + 2)
 	if errors.Is(readErr, io.EOF) {
 		readErr = nil
 	}
 	if err := errors.Join(readErr, frame.ContextError(ctx)); err != nil {
-		return nil, fmt.Errorf("runtime: read plugin distribution: %w", err)
+		return plugins.Distribution{}, fmt.Errorf("runtime: read plugin distribution: %w", err)
 	}
-	if len(entries) == 0 || len(entries) > plugin.MaxInstallations {
-		return nil, errors.New("runtime: plugin distribution requires a bounded catalog")
-	}
+	var distribution plugins.Distribution
+	var foundProviders bool
 	for _, entry := range entries {
-		if !entry.IsDir() {
-			return nil, fmt.Errorf("runtime: plugin distribution contains non-directory %q", entry.Name())
+		switch {
+		case entry.Name() == distributionProvidersFile && entry.Type().IsRegular():
+			foundProviders = true
+		case entry.IsDir():
+			distribution.Sources = append(distribution.Sources, filepath.Join(directory, entry.Name()))
+		default:
+			return plugins.Distribution{}, fmt.Errorf("runtime: plugin distribution contains unexpected entry %q", entry.Name())
 		}
-		sources = append(sources, filepath.Join(directory, entry.Name()))
 	}
-	slices.Sort(sources)
-	return sources, nil
+	if !foundProviders {
+		return plugins.Distribution{}, errors.New("runtime: plugin distribution requires providers.json")
+	}
+	preset, err := os.ReadFile(filepath.Join(directory, distributionProvidersFile))
+	if err != nil {
+		return plugins.Distribution{}, fmt.Errorf("runtime: read distribution providers: %w", err)
+	}
+	if err := json.Unmarshal(preset, &distribution.Providers, json.RejectUnknownMembers(true)); err != nil {
+		return plugins.Distribution{}, fmt.Errorf("runtime: decode distribution providers: %w", err)
+	}
+	if distribution.Providers == nil {
+		return plugins.Distribution{}, errors.New("runtime: distribution providers must be an array")
+	}
+	slices.Sort(distribution.Sources)
+	return distribution, nil
 }

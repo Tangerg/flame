@@ -20,10 +20,16 @@ type initializationStore interface {
 }
 
 type DefaultProvider struct {
-	Role, Package, Contribution string
+	Package      string `json:"package"`
+	Contribution string `json:"contribution"`
 }
 
-func Initialize(ctx context.Context, host framehost.Host, store initializationStore, packages packages, sources func() ([]string, error), selections SelectionStore, defaults []DefaultProvider) error {
+type Distribution struct {
+	Sources   []string
+	Providers []DefaultProvider
+}
+
+func Initialize(ctx context.Context, host framehost.Host, store initializationStore, packages packages, load func() (Distribution, error), selections SelectionStore) error {
 	if !host.Valid() {
 		return plugin.ErrInvalid
 	}
@@ -31,14 +37,15 @@ func Initialize(ctx context.Context, host framehost.Host, store initializationSt
 	if err != nil || initialized {
 		return err
 	}
-	paths, err := sources()
+	distribution, err := load()
 	if err != nil {
 		return err
 	}
-	if len(paths) == 0 || len(paths) > plugin.MaxInstallations {
+	if len(distribution.Sources) == 0 || len(distribution.Sources) > plugin.MaxInstallations {
 		return errors.New("plugins: distribution requires a bounded first-party catalog")
 	}
-	if err := installDistribution(ctx, host, store, packages, paths); err != nil {
+	defaults, err := installDistribution(ctx, host, store, packages, distribution)
+	if err != nil {
 		return err
 	}
 	if err := selectInitialProviders(ctx, store, selections, defaults); err != nil {
@@ -47,11 +54,11 @@ func Initialize(ctx context.Context, host framehost.Host, store initializationSt
 	return store.MarkInitialized(ctx)
 }
 
-func installDistribution(ctx context.Context, host framehost.Host, store Store, packages packages, paths []string) (err error) {
-	distribution := make([]distributionCandidate, 0, len(paths))
+func installDistribution(ctx context.Context, host framehost.Host, store Store, packages packages, distribution Distribution) (_ []plugin.SelectionRecord, err error) {
+	candidates := make([]distributionCandidate, 0, len(distribution.Sources))
 	defer func() {
 		failed := err != nil
-		for _, source := range distribution {
+		for _, source := range candidates {
 			if failed {
 				err = errors.Join(err, source.candidate.Discard(ctx))
 			} else {
@@ -59,25 +66,30 @@ func installDistribution(ctx context.Context, host framehost.Host, store Store, 
 			}
 		}
 	}()
-	names := make(map[string]string, len(paths))
-	for _, source := range paths {
+	byName := make(map[string]distributionCandidate, len(distribution.Sources))
+	for _, source := range distribution.Sources {
 		candidate, err := packages.Materialize(ctx, source)
 		if err != nil {
-			return fmt.Errorf("plugins: preflight distribution source %q: %w", source, err)
+			return nil, fmt.Errorf("plugins: preflight distribution source %q: %w", source, err)
 		}
-		distribution = append(distribution, distributionCandidate{source: source, candidate: candidate})
+		entry := distributionCandidate{source: source, candidate: candidate}
+		candidates = append(candidates, entry)
 		name := candidate.Release().Declaration().Name
-		if previous, exists := names[name]; exists {
-			return fmt.Errorf("plugins: distribution sources %q and %q publish the same package %q", previous, source, name)
+		if previous, exists := byName[name]; exists {
+			return nil, fmt.Errorf("plugins: distribution sources %q and %q publish the same package %q", previous.source, source, name)
 		}
-		names[name] = source
+		byName[name] = entry
 	}
-	for _, source := range distribution {
+	defaults, err := distributionSelections(distribution.Providers, byName)
+	if err != nil {
+		return nil, err
+	}
+	for _, source := range candidates {
 		if err := source.install(ctx, host, store, packages); err != nil {
-			return fmt.Errorf("plugins: initialize distribution source %q: %w", source.source, err)
+			return nil, fmt.Errorf("plugins: initialize distribution source %q: %w", source.source, err)
 		}
 	}
-	return nil
+	return defaults, nil
 }
 
 type distributionCandidate struct {
@@ -120,46 +132,59 @@ func firstPartyID(name string) (identity.InstallationID, error) {
 	return identity.ParseInstallation(uuid.NewSHA1(uuid.NameSpaceURL, []byte("io.github.tangerg.flame/first-party/"+name)).String())
 }
 
-func selectInitialProviders(ctx context.Context, store Store, selections SelectionStore, defaults []DefaultProvider) error {
+func distributionSelections(defaults []DefaultProvider, byName map[string]distributionCandidate) ([]plugin.SelectionRecord, error) {
+	var records []plugin.SelectionRecord
 	seen := make(map[string]bool, len(defaults))
+	for _, initial := range defaults {
+		entry, found := byName[initial.Package]
+		if !found {
+			return nil, fmt.Errorf("plugins: distribution provider package %q is absent", initial.Package)
+		}
+		contribution, err := plugin.ParseContributionID(initial.Contribution)
+		if err != nil {
+			return nil, err
+		}
+		declared, found := entry.candidate.Release().Contribution(contribution)
+		if !found {
+			return nil, fmt.Errorf("plugins: distribution package %q does not declare contribution %q", initial.Package, contribution)
+		}
+		contract, err := plugincontract.ParseCapability(declared.Contract.Bytes())
+		if err != nil {
+			return nil, err
+		}
+		if contract.Descriptor().Composition != plugincontract.Selection {
+			return nil, fmt.Errorf("plugins: distribution contribution %q is not selectable", contribution)
+		}
+		id, err := firstPartyID(initial.Package)
+		if err != nil {
+			return nil, err
+		}
+		for _, role := range declared.SelectionRoles() {
+			if seen[role] {
+				return nil, fmt.Errorf("plugins: distribution declares multiple defaults for role %q", role)
+			}
+			seen[role] = true
+			records = append(records, plugin.SelectionRecord{Role: role, Installation: id, Contribution: contribution})
+		}
+	}
+	return records, nil
+}
+
+func selectInitialProviders(ctx context.Context, store Store, selections SelectionStore, defaults []plugin.SelectionRecord) error {
 	existing, err := selections.List(ctx)
 	if err != nil {
 		return err
 	}
-	for _, initial := range defaults {
-		if seen[initial.Role] {
-			return errors.New("plugins: duplicate distribution provider role")
-		}
-		seen[initial.Role] = true
-		id, err := firstPartyID(initial.Package)
+	for _, record := range defaults {
+		chosen, found, err := store.Get(ctx, record.Installation)
 		if err != nil {
 			return err
 		}
-		chosen, found, err := store.Get(ctx, id)
-		if err != nil {
-			return err
-		}
-		if !found || !chosen.Installation.Enabled() {
-			continue
-		}
-		contribution, err := plugin.ParseContributionID(initial.Contribution)
-		if err != nil {
-			return err
-		}
-		declared, found := chosen.Selected.Contribution(contribution)
 		if !found {
-			return errors.New("plugins: distribution contribution is not declared")
+			return fmt.Errorf("plugins: default provider installation %q is absent", record.Installation)
 		}
-		contract, err := plugincontract.ParseCapability(declared.Contract.Bytes())
-		if err != nil {
-			return err
-		}
-		descriptor := contract.Descriptor()
-		if descriptor.Reference != initial.Role || descriptor.Composition != plugincontract.Selection {
-			return errors.New("plugins: distribution provider does not declare its selected role")
-		}
-		for _, role := range declared.SelectionRoles() {
-			if err := initializeSelection(ctx, selections, existing, plugin.SelectionRecord{Role: role, Installation: chosen.Installation.ID(), Contribution: contribution}); err != nil {
+		if chosen.Installation.Enabled() {
+			if err := initializeSelection(ctx, selections, existing, record); err != nil {
 				return err
 			}
 		}

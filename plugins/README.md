@@ -2,10 +2,10 @@
 
 Memory, Schedules, Knowledge base, GitHub, Model router, Guardrails, Web research,
 Saved usage reports, Generated interfaces, Deliverables, Computer use, Native sandbox,
-File watch, Code intelligence, Remote agents, ACP sessions, Skill learning, Model providers and Hooks have optional
-backends. Memory, Schedules, Saved usage reports, Generated interfaces, Deliverables,
-Computer use, Skills, Model providers and Hooks expose ordinary public components.
-Brand, icon gallery, MCP settings, Notifications and the presentation packages are client-only.
+File watch, Code intelligence, Remote agents, ACP sessions, Skill learning,
+Model providers, MCP and Hooks have optional backends. Their optional components
+use the public component SDK. Brand, icon gallery, Notifications and the
+presentation packages are client-only.
 The `locale-*` content packages supply optional workbench translations without
 executing component or backend code. English remains the Host's base language.
 MCP model Tools and human Runtime commands
@@ -22,9 +22,10 @@ selection, call evidence, accounting and recovery. Its installed settings page
 owns graphical drafts and command observation through those public operations. See
 [`providers/README.md`](providers/README.md).
 
-MCP settings (`mcp`) owns client configuration drafts, import progress and original
-command observation. Runtime retains its server registry, connections, OAuth
-attempts and tool policy. See [`mcp/README.md`](mcp/README.md).
+The MCP connector (`mcp`) owns its server directory and OAuth attempts. Its
+settings component owns drafts, import progress and original command observation.
+Runtime retains host credentials, launch permissions, live connections and tool
+approval. See [`mcp/README.md`](mcp/README.md).
 
 Hooks (`hooks`) owns authored rule discovery and bounded command execution.
 Runtime supplies project identity and trust, retains each captured source and
@@ -39,10 +40,10 @@ ACP sessions (`acp`) owns connections to approved ACP agents and the evidence of
 their native sessions, prompt turns, permissions and cancellation. Each agent
 owns its native history. See [`acp/README.md`](acp/README.md).
 
-Skill learning (`skills`) owns optional mining prompts, learning cadence and
-archive advice. Runtime grants bounded call-scoped history, source-document and
-model access, and retains proposals, human approval, active documents and archive
-commits. The Skills component consumes those same Runtime operations. See
+Skill learning (`skills`) owns discovery choices, proposals, review decisions,
+learning cadence and archive advice. Runtime grants bounded call-scoped history,
+source-document and model access. It authorizes paths and publishes the approved
+bytes through the original operation. See
 [`skills/README.md`](skills/README.md).
 
 Generated interfaces (`genui`) accepts a bounded interactive document through
@@ -115,7 +116,11 @@ Node backend; the distribution's selected companion targets live in
 `packages/local-runtime/node-release.json`. A distribution build refuses targets
 without a selected Node artifact. The output contains the first-party catalog,
 including all workspace pages, renderers, native executables and the complete
-managed JavaScript graph.
+managed JavaScript graph. A complete distribution also carries `providers.json`.
+It selects initial providers by package and contribution. Runtime derives their
+roles from the published contracts and validates every choice before installing
+the catalog. A distribution that omits a default provider must omit that choice
+from its preset. Runtime applies the preset only on first initialization.
 The same build copies each backend's generated contracts and declared resources.
 It invokes the prebuilt `pluginpack` author command to write the neutral
 `manifest.json`, using the same Flame-to-Frame projection as Runtime. Raw source
@@ -355,7 +360,7 @@ field, a client `context` fact (`workspace` or `timeZone`) or a `form` field wit
 an optional default. Paths walk nested objects with `/`. Runtime refuses a view
 whose methods, properties, row fields or required inputs disagree with the
 contract and derives each form field's kind and choices from the bound schema.
-Memory and Schedules declare `memory` and `schedules`.
+Memory, Schedules and Usage reports declare terminal views.
 
 ## Contextual Session actions
 

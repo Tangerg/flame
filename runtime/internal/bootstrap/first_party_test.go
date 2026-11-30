@@ -38,6 +38,10 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if err := os.Mkdir(catalog, 0700); err != nil {
 		t.Fatal(err)
 	}
+	preset := filepath.Join(catalog, distributionProvidersFile)
+	if err := os.WriteFile(preset, []byte("[]"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.CopyFS(filepath.Join(catalog, "brand"), os.DirFS(filepath.Join(firstPartyPackages, "brand"))); err != nil {
 		t.Fatal(err)
 	}
@@ -68,6 +72,18 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if err := os.Remove(invalid); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(preset, []byte(`[{"package":"flame.memory","contribution":"memory-provider"}]`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := initializeFirstPartyPlugins(t.Context(), stores, fixture.Host, packages, catalog); err == nil {
+		t.Fatal("a distribution provider outside the catalog was accepted")
+	}
+	if installed, err := stores.Installations.List(t.Context()); err != nil || len(installed) != 0 {
+		t.Fatalf("invalid provider preset published installations: %d, %v", len(installed), err)
+	}
+	if err := os.WriteFile(preset, []byte("[]"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	optional := filepath.Join(catalog, "diagnostic-release")
 	if err := os.Mkdir(optional, 0700); err != nil {
 		t.Fatal(err)
@@ -84,8 +100,8 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 		t.Fatal(err)
 	}
 	rows, err := stores.Installations.List(t.Context())
-	if err != nil || len(rows) != len(sources) {
-		t.Fatalf("resumed catalog installed %d of %d packages: %v", len(rows), len(sources), err)
+	if err != nil || len(rows) != len(sources)-1 {
+		t.Fatalf("resumed catalog installed %d of %d packages: %v", len(rows), len(sources)-1, err)
 	}
 	var found bool
 	for _, item := range rows {

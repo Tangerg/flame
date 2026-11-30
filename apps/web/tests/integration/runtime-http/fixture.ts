@@ -400,7 +400,25 @@ export function useRuntimeFixture(
     await Promise.all([mkdir(root, { recursive: true }), mkdir(runtimeHome, { recursive: true })]);
     if (packages) {
       const directory = join(distribution, "plugins");
+      const source = join(environmentRoot, "plugins");
+      const names = new Set(
+        await Promise.all(
+          packages.map(async (name) =>
+            (JSON.parse(await readFile(join(source, name, "plugin.json"), "utf8")) as {
+              name: string;
+            }).name,
+          ),
+        ),
+      );
+      const providers = JSON.parse(await readFile(join(source, "providers.json"), "utf8")) as {
+        package: string;
+        contribution: string;
+      }[];
       await mkdir(directory, { recursive: true });
+      await writeFile(
+        join(directory, "providers.json"),
+        JSON.stringify(providers.filter((provider) => names.has(provider.package))),
+      );
       await Promise.all([
         ...["flame-e2e", "frame-runner", worktreeWriterName].map((name) =>
           link(join(environmentRoot, name), join(distribution, name)),

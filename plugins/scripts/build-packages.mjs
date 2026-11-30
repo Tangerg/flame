@@ -1,4 +1,11 @@
-import { access, lstat, mkdir, readdir, readFile } from "node:fs/promises";
+import {
+  access,
+  copyFile,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+} from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,6 +18,7 @@ import {
 } from "./build.mjs";
 
 const releaseManifestName = "manifest.json";
+const distributionProviders = "providers.json";
 
 async function checkReleaseInventory(directory) {
   const manifestPath = join(directory, releaseManifestName);
@@ -65,6 +73,7 @@ async function existingCatalog(output, replace) {
     throw new Error(`replacement requires completed releases at ${output}`);
   for (const entry of entries) {
     const path = join(output, entry.name);
+    if (entry.name === distributionProviders && entry.isFile()) continue;
     if (!entry.isDirectory())
       throw new Error(`cannot replace unowned path ${path}`);
     await checkReleaseInventory(path);
@@ -117,6 +126,11 @@ await existingCatalog(values.output, values.replace);
 await publishDirectory(values.output, {
   prepare: async (candidate) => {
     await mkdir(candidate);
+    if (values.plugin === undefined)
+      await copyFile(
+        join(source, distributionProviders),
+        join(candidate, distributionProviders),
+      );
     for (const name of plan) {
       await buildPlugin({
         ...values,

@@ -250,6 +250,12 @@ the history change and acknowledgement commit. Admission holds the Session
 while settling its current retirement and preserves the cleanup error if it
 fails. A Goal pauses on that error and can resume once cleanup succeeds.
 
+The plugin distribution includes a `providers.json` preset beside its release
+directories. The preset chooses initial providers by package and contribution.
+Bootstrap derives selection roles from the published declarations and validates
+choices before installing the catalog. Rebuild the distribution to supply the
+preset when starting with a fresh data directory.
+
 Runtime is not another agent framework. Scope owns process execution, strategies, tools, and provider libraries; Runtime adapts those capabilities to Flame's Session, Run, Goal, Plan, persistence, recovery, and protocol model.
 
 Scope v0.64.0 owns complete Tool failure classification. Runtime uses
