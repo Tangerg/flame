@@ -11,14 +11,16 @@ import {
   type AppearancePreference,
 } from "@/features/theme/kit/appearance";
 import { APPEARANCE_STORAGE_KEY } from "@/features/theme/kit/documentTheme";
+import { CUSTOM_THEME, previewCustomTheme } from "@/features/theme/kit/customPalette";
 
 const HEX_COLOUR = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const themeColors = z.object({ bg: HEX_COLOUR, fg: HEX_COLOUR });
 
 const appearancePersistSchema = z.object({
   theme: z.string(),
   visualStyle: z.string(),
   accent: HEX_COLOUR,
-  customTheme: z.object({ bg: HEX_COLOUR, fg: HEX_COLOUR }),
+  customTheme: themeColors,
   contrast: z.number(),
   uiFont: z.string(),
   codeFont: z.string(),
@@ -39,13 +41,20 @@ void _paired;
 export function createAppearanceStore(storage: () => Storage) {
   return createStore<AppearancePreference & AppearanceEdit>()(
     persist(
-      (set) => ({
+      (set, get) => ({
         ...defaultAppearance(),
 
         setTheme: (theme) => set({ theme }),
         setVisualStyle: (visualStyle) => set({ visualStyle }),
         setAccent: (accent) => set({ accent }),
-        setCustomTheme: (patch) => set((s) => ({ customTheme: { ...s.customTheme, ...patch } })),
+        setCustomTheme: (requested) => {
+          const colors = themeColors.parse(requested);
+          const current = get();
+          if (current.theme !== CUSTOM_THEME || !previewCustomTheme(colors, current).readable)
+            return false;
+          set({ customTheme: colors });
+          return true;
+        },
         setContrast: (contrast) => set({ contrast }),
         setUiFont: (uiFont) => set({ uiFont }),
         setCodeFont: (codeFont) => set({ codeFont }),

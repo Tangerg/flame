@@ -1,4 +1,4 @@
-import { ButtonPrimitive } from "@flame/ui";
+import { ButtonPrimitive, ColorPickerInput } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { useT } from "@/lib/i18n/index";
@@ -7,7 +7,6 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { solidInk, solidFill } from "@/features/theme/kit/scale";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { SettingRow } from "@/ui/settings/SettingRow";
-import { ColorPickerInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
 
 import { corner, motion, space, surface } from "@flame/ui/tokens.stylex";

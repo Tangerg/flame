@@ -1,6 +1,7 @@
 import { rgbColor } from "@/features/theme/kit/color";
 import { type AppearancePreference } from "@/features/theme/kit/appearance";
-import { type PaletteTheme } from "@/features/theme/kit/palette";
+import { paletteThemePreview, type PaletteTheme } from "@/features/theme/kit/palette";
+import { WCAG_AA_TEXT } from "@/features/theme/kit/legibility";
 
 export const CUSTOM_THEME = "custom";
 
@@ -14,4 +15,17 @@ export function customPalette(colors: AppearancePreference["customTheme"]): Pale
     order: 99,
     palette: { background: colors.bg, foreground: colors.fg },
   };
+}
+
+export function previewCustomTheme(
+  colors: AppearancePreference["customTheme"],
+  preference: AppearancePreference,
+) {
+  const { textContrast: ratio } = paletteThemePreview(
+    customPalette(colors),
+    preference.accent,
+    preference.contrast,
+    preference,
+  );
+  return { ratio, readable: ratio >= WCAG_AA_TEXT };
 }

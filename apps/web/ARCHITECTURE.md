@@ -129,6 +129,8 @@ The Composer owns captured draft edits and serves marked reader selections to
 installed selection actions. The transcript reader supplies the rendered message
 order and owns positioning and reveal. Conversation search owns literal matches
 and the highlights it creates within that reader.
+The installed custom theme editor stages proposed colors. The appearance store
+owns contrast validation and the committed palette.
 `workspace/toolViewOpener.ts` is a single contribution; it needs no wrapper folder.
 Layer checks apply to these flat features as well as larger layered ones.
 

@@ -43,7 +43,7 @@ Ordinary stateless exports remain React components.
 The Host passes `locale` as a React prop while the captured `context` and its
 signal stay stable for the same target. `useContextState(context)` associates
 reads and notices with that signal and ignores updates from a retired capture.
-Component runtime profile 15 requires rebuilding the graphical Host and packages
+Component runtime profile 16 requires rebuilding the graphical Host and packages
 together. The compiled module graph declares the target runtime profile even for
 components with zero shared imports. Pass `locale` to `useTranslator` and
 locale-sensitive formatters.
@@ -228,6 +228,11 @@ Search may hold the captured reader's rows rendered for its lifetime, observe
 the marked message content and request exact range navigation. It owns search
 state, controls and highlights, and releases them when it closes or retires.
 It may register its Find command while the captured reader is active.
+
+A `customThemeEditor` has installation scope and appears in Appearance for
+the selected Custom theme. It receives the current color pair and defaults,
+can preview the effective contrast and requests one atomic palette edit.
+The Host checks contrast and saves the accepted colors in its preferences.
 
 File-scoped renderers receive `context.file`, a frozen `CapturedFile` containing
 one accepted Runtime read and its workspace, path and bounds. It is recorded data;

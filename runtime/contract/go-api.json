@@ -1479,6 +1479,11 @@
           "value": "\"composerStatus\""
         },
         {
+          "name": "ComponentPlacementCustomThemeEditor",
+          "type": "ComponentPlacement",
+          "value": "\"customThemeEditor\""
+        },
+        {
           "name": "ComponentPlacementExport",
           "type": "ComponentPlacement",
           "value": "\"export\""
@@ -10874,7 +10879,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.1\""
+          "value": "\"2026-12-01.2\""
         },
         {
           "name": "WorkspaceAvailable",

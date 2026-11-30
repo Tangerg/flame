@@ -83,6 +83,10 @@ var componentPlacements = map[extension.ComponentPlacement]componentPlacement{
 		scopes:  []extension.ComponentScope{extension.ComponentScopeSession},
 		refusal: "transcript search requires session context",
 	},
+	extension.ComponentPlacementCustomThemeEditor: {
+		scopes:  []extension.ComponentScope{extension.ComponentScopeInstallation},
+		refusal: "custom theme editor requires installation context",
+	},
 	extension.ComponentPlacementMessageAction: {scopes: []extension.ComponentScope{extension.ComponentScopeSession}, refusal: "message action requires captured session context"},
 	extension.ComponentPlacementSessionAction: {
 		scopes:  []extension.ComponentScope{extension.ComponentScopeSession},

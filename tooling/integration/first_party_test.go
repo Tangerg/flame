@@ -77,6 +77,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	for name, placement := range map[string]extension.ComponentPlacement{
 		"flame.coding-prompts":      extension.ComponentPlacementSharedClientEffect,
 		"flame.conversation-search": extension.ComponentPlacementTranscriptSearch,
+		"flame.custom-theme-editor": extension.ComponentPlacementCustomThemeEditor,
 		"flame.selection-quote":     extension.ComponentPlacementSharedClientEffect,
 		"flame.turn-navigation":     extension.ComponentPlacementTranscriptRail,
 	} {

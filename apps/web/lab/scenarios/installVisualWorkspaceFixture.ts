@@ -6,6 +6,7 @@ import { queryClient } from "@/lib/queryClient";
 import webPackageContent from "../../package.json?raw";
 import { type NotificationLevel } from "@/features/notifications/public/types";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
+import { InstalledCustomThemeEditor } from "@/features/plugins/ui/InstalledCustomThemeEditor";
 import { FileBrowser } from "../../../../plugins/file-browser/component/component";
 import fileBrowserDeclaration from "../../../../plugins/file-browser/package/io.github.tangerg.flame/declaration.json";
 import { WorkspaceChangesAction } from "@/features/plugins/ui/WorkspaceChangesAction";
@@ -111,6 +112,12 @@ const Brand = Object.values(
     { eager: true },
   ),
 )[0]!.Brand;
+const CustomThemeEditor = Object.values(
+  import.meta.glob<{ CustomThemeEditor: PluginComponent }>(
+    "../../../../plugins/custom-theme-editor/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.CustomThemeEditor;
 const Providers = Object.values(
   import.meta.glob<{ Providers: ComponentDefinition }>(
     "../../../../plugins/providers/package/io.github.tangerg.flame/components/component.js",
@@ -314,6 +321,16 @@ function workspaceDataPlugin(
   return definePlugin({
     name: "flame.visual.workspace-data",
     setup(ctx) {
+      const editor = visualComponentProps(runtimeClient(), ctx.contributions, "custom-theme-editor");
+      contributeLayout(ctx.contributions, "settings.appearance.customColors", {
+        id: "custom-theme-editor",
+        component: () =>
+          createElement(InstalledCustomThemeEditor, {
+            ...editor,
+            entry: CustomThemeEditor,
+            placement: "customThemeEditor",
+          }),
+      });
       const brandLifetime = ctx.contributions.child("visual-brand");
       const brandSources = visualComponentProps(runtimeClient(), brandLifetime, "brand");
       const saveBrandFile = createBrowserHost().saveFile;

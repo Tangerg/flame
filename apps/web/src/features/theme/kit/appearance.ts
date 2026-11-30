@@ -48,7 +48,7 @@ export interface AppearanceEdit {
   setTheme: (theme: ColorThemeId) => void;
   setVisualStyle: (visualStyle: VisualStyleId) => void;
   setAccent: (accent: string) => void;
-  setCustomTheme: (patch: Partial<CustomTheme>) => void;
+  setCustomTheme: (colors: Readonly<CustomTheme>) => boolean;
   setContrast: (contrast: number) => void;
   setUiFont: (font: string) => void;
   setCodeFont: (font: string) => void;
