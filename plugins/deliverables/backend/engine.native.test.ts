@@ -1,8 +1,7 @@
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import PptxGenJS from "pptxgenjs";
-import { PDFDocument } from "pdf-lib";
 import { expect, it } from "vitest";
 import { Engine } from "./engine";
 import { OfficePackage } from "./formats/archive";
@@ -332,33 +331,11 @@ it.runIf(process.env.FLAME_DELIVERABLES_OCR_TESTS === "1")(
     const engine = new Engine(process.env, data);
     const signal = AbortSignal.timeout(LIMITS.processMs + 5_000);
     try {
-      const dimensions: [number, number] = [612, 400];
-      const scan = await PDFDocument.create();
-      scan
-        .addPage(dimensions)
-        .drawText("Supply quote A-108", { x: 60, y: 290, size: 38 });
-      const raster = await engine.render(
-        "pdf",
-        await scan.save({ useObjectStreams: false }),
-        signal,
+      const original = new Uint8Array(
+        await readFile(
+          new URL("./testdata/research-quote.pdf", import.meta.url),
+        ),
       );
-      const scanImage = raster.files.find((file) => file.mime === "image/png");
-      if (!scanImage)
-        throw new Error("the original scan image was not rendered");
-
-      const document = await PDFDocument.create();
-      document
-        .addPage(dimensions)
-        .drawText("Embedded specification A-108", { x: 60, y: 290, size: 26 });
-      const image = await document.embedPng(scanImage.bytes);
-      document.addPage(dimensions).drawImage(image, {
-        x: 0,
-        y: 0,
-        width: dimensions[0],
-        height: dimensions[1],
-      });
-      document.addPage(dimensions);
-      const original = await document.save({ useObjectStreams: false });
       const result = await engine.render("pdf", original, signal);
 
       expect(

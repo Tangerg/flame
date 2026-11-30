@@ -28,4 +28,14 @@ export const fr = {
   tooLarge: "Le fichier texte dépasse 64 Kio.",
   move: "Déplacer le document",
   targetProject: "Projet de destination",
+  pdfImport: "Importer un PDF rendu",
+  pdfReference: "Collez la référence de recherche copiée depuis les livrables",
+  pdfInvalidReference:
+    "Saisissez une référence de recherche valide provenant des livrables.",
+  pdfOriginalPage: "Ouvrir la page PDF d’origine",
+  pdfExtractionGap:
+    "L’extraction initiale n’a trouvé aucun texte lisible sur cette page.",
+  pdfCorrectPage: "Corriger le texte extrait de la page",
+  pdfPageText: "Texte de la page",
+  pdfSaveCorrection: "Enregistrer la correction",
 } as const;

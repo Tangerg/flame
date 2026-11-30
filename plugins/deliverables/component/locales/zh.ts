@@ -439,4 +439,6 @@ export const zh = {
   "suggestions.dismiss": "忽略",
   "handoff.handed": "已放入对话框。写下要改什么，然后发送。",
   "handoff.stale": "对话已切换，引用没有放入。请再试一次。",
+  "research.copySource": "复制研究引用",
+  "research.sourceCopied": "已复制引用，可粘贴到项目研究。",
 } satisfies Record<keyof typeof en, string>;

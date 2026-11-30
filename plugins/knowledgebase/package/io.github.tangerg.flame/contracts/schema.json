@@ -306,6 +306,153 @@
       ],
       "type": "object"
     },
+    "CorrectPDFInput": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "text": {
+              "maxLength": 16384
+            }
+          }
+        }
+      ],
+      "properties": {
+        "expectedRevision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "page": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "project": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "id",
+        "expectedRevision",
+        "page",
+        "text"
+      ],
+      "type": "object"
+    },
+    "CorrectPdfPageV1Input": {
+      "$ref": "#/$defs/CorrectPDFInput"
+    },
+    "CorrectPdfPageV1Output": {
+      "$ref": "#/$defs/CorrectPdfPageV1OutputKnowledgeHeader"
+    },
+    "CorrectPdfPageV1OutputKnowledgeHeader": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "pdf": {
+          "$ref": "#/$defs/CorrectPdfPageV1OutputKnowledgePDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
+    },
+    "CorrectPdfPageV1OutputKnowledgePDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
     "DeleteV1Input": {
       "$ref": "#/$defs/DeleteV1InputWireDocumentInput"
     },
@@ -434,13 +581,48 @@
       ],
       "type": "object"
     },
-    "ImportV1Input": {
-      "$ref": "#/$defs/ImportInput"
+    "ImportPDFInput": {
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/PDFReference"
+        }
+      },
+      "required": [
+        "project",
+        "id",
+        "expectedRevision",
+        "source"
+      ],
+      "type": "object"
     },
-    "ImportV1Output": {
-      "$ref": "#/$defs/ImportV1OutputKnowledgeHeader"
+    "ImportPdfV1Input": {
+      "$ref": "#/$defs/ImportPDFInput"
     },
-    "ImportV1OutputKnowledgeHeader": {
+    "ImportPdfV1Output": {
+      "$ref": "#/$defs/ImportPdfV1OutputKnowledgeHeader"
+    },
+    "ImportPdfV1OutputKnowledgeHeader": {
       "additionalProperties": false,
       "properties": {
         "chunks": {
@@ -454,6 +636,9 @@
         },
         "id": {
           "type": "string"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ImportPdfV1OutputKnowledgePDFSource"
         },
         "project": {
           "type": "string"
@@ -484,6 +669,134 @@
         "revision",
         "chunks",
         "space"
+      ],
+      "type": "object"
+    },
+    "ImportPdfV1OutputKnowledgePDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
+    "ImportV1Input": {
+      "$ref": "#/$defs/ImportInput"
+    },
+    "ImportV1Output": {
+      "$ref": "#/$defs/ImportV1OutputKnowledgeHeader"
+    },
+    "ImportV1OutputKnowledgeHeader": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ImportV1OutputKnowledgePDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
+    },
+    "ImportV1OutputKnowledgePDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
       ],
       "type": "object"
     },
@@ -538,6 +851,9 @@
         "id": {
           "type": "string"
         },
+        "pdf": {
+          "$ref": "#/$defs/ListV1OutputKnowledgePDFSource"
+        },
         "project": {
           "type": "string"
         },
@@ -567,6 +883,42 @@
         "revision",
         "chunks",
         "space"
+      ],
+      "type": "object"
+    },
+    "ListV1OutputKnowledgePDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
       ],
       "type": "object"
     },
@@ -758,6 +1110,9 @@
         "id": {
           "type": "string"
         },
+        "pdf": {
+          "$ref": "#/$defs/MoveV1OutputKnowledgePDFSource"
+        },
         "project": {
           "type": "string"
         },
@@ -790,8 +1145,73 @@
       ],
       "type": "object"
     },
+    "MoveV1OutputKnowledgePDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
     "Number": {
       "type": "number"
+    },
+    "PDFReference": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "installationId": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "render": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
     },
     "ReadClaimV1Input": {
       "$ref": "#/$defs/ClaimReadInput"
@@ -994,6 +1414,9 @@
         "id": {
           "type": "string"
         },
+        "pdf": {
+          "$ref": "#/$defs/ReadV1OutputKnowledgePDFSource"
+        },
         "project": {
           "type": "string"
         },
@@ -1023,6 +1446,42 @@
         "revision",
         "chunks",
         "space"
+      ],
+      "type": "object"
+    },
+    "ReadV1OutputKnowledgePDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
       ],
       "type": "object"
     },
@@ -1261,6 +1720,9 @@
         "id": {
           "type": "string"
         },
+        "pdf": {
+          "$ref": "#/$defs/ReindexV1OutputKnowledgePDFSource"
+        },
         "project": {
           "type": "string"
         },
@@ -1290,6 +1752,42 @@
         "revision",
         "chunks",
         "space"
+      ],
+      "type": "object"
+    },
+    "ReindexV1OutputKnowledgePDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
       ],
       "type": "object"
     },
@@ -1356,6 +1854,9 @@
         "id": {
           "type": "string"
         },
+        "pdf": {
+          "$ref": "#/$defs/SearchV1OutputKnowledgePDFSource"
+        },
         "project": {
           "type": "string"
         },
@@ -1385,6 +1886,42 @@
         "revision",
         "chunks",
         "space"
+      ],
+      "type": "object"
+    },
+    "SearchV1OutputKnowledgePDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
       ],
       "type": "object"
     },

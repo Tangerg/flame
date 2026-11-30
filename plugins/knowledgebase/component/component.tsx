@@ -30,6 +30,12 @@ import {
   type MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { WorkReview } from "./work";
+import {
+  PDFImport,
+  PDFPageActions,
+  correctPDF,
+  importPDF,
+} from "./pdfMaterial";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -65,7 +71,8 @@ function navigationTarget(value: string): Target | undefined {
   try {
     const item = JSON.parse(value);
     if (typeof item?.project !== "string" || !item.project) return;
-    const material = typeof item.material === "string" ? item.material : undefined;
+    const material =
+      typeof item.material === "string" ? item.material : undefined;
     const claim = typeof item.claim === "string" ? item.claim : undefined;
     if (!material && !claim) return;
     const number = (n: unknown) =>
@@ -367,6 +374,8 @@ function Research({
     end >= start &&
     end <= lines.length;
   const mutable = busy || !!retry || project.archived === true;
+  const projectDocument =
+    document?.document.project === project.id ? document.document : undefined;
   const exactLink = (value: Target) =>
     context.views?.href(context.component.componentId, JSON.stringify(value));
 
@@ -398,7 +407,7 @@ function Research({
                 setMaterial({ ...scope, id: source.id, page: 1 });
               }}
             >
-              {source.title} · {source.source}
+              {source.pdf ? source.title : `${source.title} · ${source.source}`}
             </Button>
           ))}
         </RecordGroup>
@@ -424,7 +433,7 @@ function Research({
           >
             {t("import")}
           </Button>
-          {document?.document.project === project.id && (
+          {projectDocument && !projectDocument.pdf && (
             <Button
               disabled={mutable || !file}
               onClick={() => void addFile(true)}
@@ -433,13 +442,39 @@ function Research({
             </Button>
           )}
         </FormActions>
+        <PDFImport
+          disabled={mutable}
+          replace={!!projectDocument?.pdf}
+          t={t}
+          onImport={(source, replace) => {
+            void settle(
+              operations.command(importPDF, {
+                ...scope,
+                id:
+                  replace && projectDocument
+                    ? projectDocument.id
+                    : crypto.randomUUID(),
+                expectedRevision:
+                  replace && projectDocument ? projectDocument.revision : 0,
+                source,
+              }),
+              (header) =>
+                setMaterial({
+                  ...scope,
+                  id: header.id,
+                  revision: header.revision,
+                  page: 1,
+                }),
+            );
+          }}
+        />
         {document && (
           <RecordGroup>
             <Metadata>
               {document.document.title} ·{" "}
               {t("page", { page, total: projectNumber(document.pages) })}
             </Metadata>
-            {document.document.project === project.id && (
+            {projectDocument && !projectDocument.pdf && (
               <MoveMaterial
                 key={document.document.id}
                 context={context}
@@ -465,6 +500,40 @@ function Research({
                     },
                   );
                 }}
+              />
+            )}
+            {projectDocument?.pdf && (
+              <PDFPageActions
+                key={JSON.stringify([
+                  projectDocument.id,
+                  projectNumber(projectDocument.revision),
+                  page,
+                ])}
+                context={context}
+                project={project.id}
+                document={document}
+                page={page}
+                disabled={mutable}
+                t={t}
+                onSave={(text) => {
+                  void settle(
+                    operations.command(correctPDF, {
+                      ...scope,
+                      id: projectDocument.id,
+                      expectedRevision: projectDocument.revision,
+                      page,
+                      text,
+                    }),
+                    (header) =>
+                      setMaterial({
+                        ...scope,
+                        id: header.id,
+                        revision: header.revision,
+                        page,
+                      }),
+                  );
+                }}
+                onError={setError}
               />
             )}
             <ol style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>

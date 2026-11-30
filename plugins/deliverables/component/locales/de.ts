@@ -471,4 +471,7 @@ export const de = {
     "Zur Nachricht hinzugefügt. Beschreibe die Änderung und sende sie.",
   "handoff.stale":
     "Die Unterhaltung hat gewechselt; der Verweis wurde nicht hinzugefügt. Bitte erneut versuchen.",
+  "research.copySource": "Rechercheverweis kopieren",
+  "research.sourceCopied":
+    "Verweis kopiert. Füge ihn in die Projektrecherche ein.",
 } satisfies Record<keyof typeof en, string>;

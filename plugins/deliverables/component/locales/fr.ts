@@ -468,4 +468,7 @@ export const fr = {
     "Ajouté à votre message. Décrivez la modification, puis envoyez-le.",
   "handoff.stale":
     "La conversation a changé ; la référence n’a pas été ajoutée. Réessayez.",
+  "research.copySource": "Copier la référence de recherche",
+  "research.sourceCopied":
+    "Référence copiée. Collez-la dans la recherche du projet.",
 } satisfies Record<keyof typeof en, string>;

@@ -1,5 +1,13 @@
 [
   {
+    "name": "flame.research-artifact/extract-pdf.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Read extraction and page coverage from an exact retained render of a Project PDF without starting a new render.",
+    "input": "schema.json#/$defs/ExtractPdfV1Input",
+    "output": "schema.json#/$defs/ExtractPdfV1Output"
+  },
+  {
     "name": "flame.research-artifact/read.v1",
     "kind": "query",
     "target": "installation",

@@ -17,6 +17,7 @@ import {
   Select,
   TextArea,
   Toolbar,
+  copyText,
   imageSizeFromBytes,
   type PixelSize,
 } from "@flame/ui";
@@ -31,7 +32,7 @@ import { Source } from "./provenance";
 // The part of the deliverables state this view reads.
 export type EvidenceState = Pick<
   DeliverablesState,
-  "blocked" | "run" | "selectRevision" | "operations" | "signal"
+  "blocked" | "context" | "run" | "selectRevision" | "operations" | "signal"
 >;
 
 export function Findings({ checks, t }: { checks: Check[]; t: Translate }) {
@@ -167,15 +168,18 @@ export function RenderedPages({
   document,
   assessment,
   report,
+  initialPage,
   t,
 }: {
   state: EvidenceState;
   document: DocumentRead;
   assessment: Assessment;
   report: RenderReport;
+  initialPage?: number;
   t: Translate;
 }) {
-  const [page, setPage] = useState(report.pages[0]?.number ?? 1);
+  const [page, setPage] = useState(initialPage ?? report.pages[0]?.number ?? 1);
+  const [copied, setCopied] = useState<boolean>();
   const [loadedPages, setLoadedPages] = useState<number[]>([]);
   const [reviewedPages, setReviewedPages] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<"accepted" | "changes_requested">(
@@ -195,6 +199,7 @@ export function RenderedPages({
     asset &&
     asset.mime === ASSET_MIME.png &&
     asset.sha256 === selected.sha256;
+  const installationId = state.context.binding?.installationId;
   return (
     <RecordGroup>
       <Metadata>{t("preview.help")}</Metadata>
@@ -246,6 +251,32 @@ export function RenderedPages({
         selected && <Callout kind="warning">{t("preview.invalid")}</Callout>
       )}
       <Findings checks={report.checks} t={t} />
+      {document.revision.format === "pdf" &&
+        document.document.project &&
+        report.extractedText.trim() &&
+        installationId && (
+          <FormActions label={t("research.copySource")}>
+            <Button
+              onClick={() =>
+                void copyText(
+                  JSON.stringify({
+                    installationId,
+                    id: document.document.id,
+                    revision: document.revision.id,
+                    render: assessment.id,
+                  }),
+                ).then(setCopied)
+              }
+            >
+              {t("research.copySource")}
+            </Button>
+            {copied !== undefined && (
+              <Metadata role="status">
+                {t(copied ? "research.sourceCopied" : "handoff.failed")}
+              </Metadata>
+            )}
+          </FormActions>
+        )}
       <Metadata>{t("preview.fonts")}</Metadata>
       <Disclosure title={t("review.title")} keepMounted>
         <Metadata>{t("review.help")}</Metadata>

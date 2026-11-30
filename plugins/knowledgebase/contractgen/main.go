@@ -18,6 +18,17 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
+	importPDF, pdfErr := pluginmcp.NewMethod[wire.ImportPDFInput, knowledge.Header](frame.MethodConfig{
+		Name: wire.ImportPDF, Kind: frame.Command, Target: extension.ScopeInstallation,
+		Description: "Index a Project PDF from an exact render owned by the selected Deliverables installation.",
+	})
+	correctPDF, correctionErr := pluginmcp.NewMethod[wire.CorrectPDFInput, knowledge.Header](frame.MethodConfig{
+		Name: wire.CorrectPDF, Kind: frame.Command, Target: extension.ScopeInstallation,
+		Description: "Correct one inspected page at its current material revision and retain the exact native PDF and render reference.",
+	})
+	if err := errors.Join(pdfErr, correctionErr); err != nil {
+		return nil, err
+	}
 	reindexMethod, err := pluginmcp.NewMethod[wire.DocumentInput, knowledge.Header](frame.MethodConfig{Name: "flame.knowledgebase/reindex.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role."})
 	if err != nil {
 		return nil, err
@@ -81,5 +92,5 @@ func define() (*plugincontract.Capability, error) {
 	if err := errors.Join(e1, e2, e3); err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Descriptor(), reindexMethod.Descriptor(), deleteMethod.Descriptor(), listMethod.Descriptor(), readMethod.Descriptor(), searchMethod.Descriptor(), claimAccept.Descriptor(), claimRead.Descriptor(), claimList.Descriptor(), moveMethod.Descriptor(), acceptWork.Descriptor(), readWork.Descriptor(), listWork.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Descriptor(), importPDF.Descriptor(), correctPDF.Descriptor(), reindexMethod.Descriptor(), deleteMethod.Descriptor(), listMethod.Descriptor(), readMethod.Descriptor(), searchMethod.Descriptor(), claimAccept.Descriptor(), claimRead.Descriptor(), claimList.Descriptor(), moveMethod.Descriptor(), acceptWork.Descriptor(), readWork.Descriptor(), listWork.Descriptor())
 }

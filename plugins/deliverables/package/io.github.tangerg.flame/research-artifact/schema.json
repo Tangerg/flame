@@ -32,6 +32,83 @@
       ],
       "type": "object"
     },
+    "ExtractPdfV1Input": {
+      "$ref": "#/$defs/PDFRequest"
+    },
+    "ExtractPdfV1Output": {
+      "$ref": "#/$defs/PDFExtraction"
+    },
+    "PDFExtraction": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "gaps": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 65535,
+                "minimum": 0
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "pages": {
+          "allOf": [
+            {
+              "maximum": 65535,
+              "minimum": 0
+            }
+          ],
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "available"
+      ],
+      "type": "object"
+    },
+    "PDFRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "project": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "render": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
     "ReadV1Input": {
       "$ref": "#/$defs/Request"
     },

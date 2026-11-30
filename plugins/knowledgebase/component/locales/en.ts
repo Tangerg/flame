@@ -28,4 +28,13 @@ export const en = {
   tooLarge: "The text file exceeds 64 KiB.",
   move: "Move material",
   targetProject: "Destination Project",
+  pdfImport: "Import a rendered PDF",
+  pdfReference: "Paste the research reference copied from Deliverables",
+  pdfInvalidReference: "Enter a valid research reference from Deliverables.",
+  pdfOriginalPage: "Open original PDF page",
+  pdfExtractionGap:
+    "The original extraction found no readable text on this page.",
+  pdfCorrectPage: "Correct extracted page text",
+  pdfPageText: "Page text",
+  pdfSaveCorrection: "Save correction",
 } as const;

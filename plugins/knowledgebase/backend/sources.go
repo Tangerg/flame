@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	json "encoding/json/v2"
 	"errors"
-	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
@@ -32,10 +31,6 @@ func (s *store) retainSource(ctx context.Context, document knowledge.Document) e
 	_, err = s.db.Executor(ctx).ExecContext(ctx,
 		`INSERT INTO document_history(id,revision,source) VALUES(?,?,?)`, source.Header.ID, source.Header.Revision, string(value))
 	return err
-}
-
-func sourcePages(text string) []string {
-	return strings.Split(strings.TrimSuffix(text, "\f"), "\f")
 }
 
 // The visible current document grants access to its retained content. A

@@ -13,6 +13,7 @@ import (
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	storage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -59,16 +60,22 @@ func researchBindings(setup pluginmcp.Setup) artifactBindings {
 	return bindings
 }
 
-func (l *library) readArtifact(ctx context.Context, project string, selected wire.ArtifactRef) (result researchartifact.Evidence, resultErr error) {
+func (l *library) readArtifact(ctx context.Context, project string, selected wire.ArtifactRef) (researchartifact.Evidence, error) {
+	published, methods, err := researchartifact.Contract()
+	if err != nil {
+		return researchartifact.Evidence{}, err
+	}
+	return callArtifact(ctx, l, selected.InstallationID, published, methods.Read, researchartifact.Request{
+		Project: project, ID: selected.ID, Revision: selected.Revision, Object: selected.Object,
+	})
+}
+
+func callArtifact[Input, Output any](ctx context.Context, l *library, installation string, published *plugincontract.Capability, method *pluginmcp.Method[Input, Output], input Input) (result Output, resultErr error) {
 	l.bindingsMu.RLock()
-	binding, present := l.artifacts[selected.InstallationID]
+	binding, present := l.artifacts[installation]
 	l.bindingsMu.RUnlock()
 	if !present {
 		return result, nil
-	}
-	published, method, err := researchartifact.Contract()
-	if err != nil {
-		return result, err
 	}
 	ref, err := pluginmcp.CallbackFromContext(ctx)
 	if err != nil {
@@ -87,9 +94,7 @@ func (l *library) readArtifact(ctx context.Context, project string, selected wir
 	if err != nil {
 		return result, err
 	}
-	return read.Call(ctx, researchartifact.Request{
-		Project: project, ID: selected.ID, Revision: selected.Revision, Object: selected.Object,
-	}, protocol.PluginCallOptions{})
+	return read.Call(ctx, input, protocol.PluginCallOptions{})
 }
 
 func (l *library) acceptWork(ctx context.Context, command pluginmcp.Command[wire.WorkAccept]) (wire.WorkReceipt, error) {

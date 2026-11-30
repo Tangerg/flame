@@ -28,4 +28,13 @@ export const ja = {
   tooLarge: "テキストファイルが 64 KiB を超えています。",
   move: "資料を移動",
   targetProject: "移動先のプロジェクト",
+  pdfImport: "レンダリング済み PDF を取り込む",
+  pdfReference: "成果物からコピーした調査参照を貼り付けてください",
+  pdfInvalidReference: "成果物から取得した有効な調査参照を入力してください。",
+  pdfOriginalPage: "PDF の元ページを開く",
+  pdfExtractionGap:
+    "元の抽出では、このページに読み取れる文字が見つかりませんでした。",
+  pdfCorrectPage: "ページの抽出テキストを修正",
+  pdfPageText: "ページのテキスト",
+  pdfSaveCorrection: "修正を保存",
 } as const;
