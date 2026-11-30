@@ -4,12 +4,10 @@ import (
 	"errors"
 	"log"
 
-	"github.com/wailsapp/wails/v3/pkg/events"
-
-	"github.com/wailsapp/wails/v3/pkg/services/notifications"
-
 	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 func main() {
@@ -44,6 +42,12 @@ func main() {
 	if err := host.bind(shell); err != nil {
 		log.Fatal(err)
 	}
+	app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(event *application.ApplicationEvent) {
+		if link := host.captureViewLink(event.Context().URL()); link != nil {
+			shell.reveal()
+			app.Event.Emit(bridge.ViewLinkAvailableEvent, link)
+		}
+	})
 	discardExport := func(*application.WindowEvent) {
 		if err := host.transfer.abort(); err != nil {
 			log.Printf("desktop host: discard export: %v", err)

@@ -18,6 +18,7 @@ export const zh = {
   claims: "研究主张",
   current: "仍适用",
   recheck: "待复验",
+  copySourceLink: "复制原始来源链接",
   unavailable: "证据不可访问",
   link: "裁决链接",
   revise: "修订主张",

@@ -7,7 +7,8 @@
     "./build": "./build.mjs",
     "./browser-policy": "./src/browser-policy.generated.ts",
     "./notifications": "./src/notificationAuthorization.generated.ts",
-    "./runtime-profile": "./src/runtime-profile.generated.ts"
+    "./runtime-profile": "./src/runtime-profile.generated.ts",
+    "./view-reference": "./src/viewReference.ts"
   },
   "files": [
     "src",

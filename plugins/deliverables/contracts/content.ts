@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
+import { readInstalledViewReference } from "@flame/component-sdk/view-reference";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 import { checkSchema } from "./evidence";
 
@@ -71,21 +72,26 @@ const text = z.string().max(100_000);
 const shortText = z.string().max(4096);
 const color = z.string().regex(/^[0-9a-fA-F]{6}$/u);
 const positive = z.number().finite().positive();
+const LINK_LENGTH = 2048;
+
+export function isPassiveHyperlink(value: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  if (parsed.username || parsed.password) return false;
+  if (["https:", "http:", "mailto:"].includes(parsed.protocol)) return true;
+  return readInstalledViewReference(parsed) !== undefined;
+}
 const url = z
   .string()
-  .max(2048)
-  .refine((value) => {
-    try {
-      const parsed = new URL(value);
-      return (
-        ["https:", "http:", "mailto:"].includes(parsed.protocol) &&
-        parsed.username === "" &&
-        parsed.password === ""
-      );
-    } catch {
-      return false;
-    }
-  }, "expected an http, https or mailto URL without credentials");
+  .max(LINK_LENGTH)
+  .refine(
+    isPassiveHyperlink,
+    "expected a passive web, email or Flame view link",
+  );
 
 const imageSchema = z.strictObject({
   mime: z.enum(["image/png", "image/jpeg"]),
@@ -449,6 +455,7 @@ export const documentEditSchema = z.strictObject({
           type: z.literal("appendParagraph"),
           text,
           style: paragraphStyle.optional(),
+          url: url.optional(),
         }),
         // Without after, the paragraph opens the body.
         z
@@ -458,6 +465,7 @@ export const documentEditSchema = z.strictObject({
             expect: blockExpect.optional(),
             text,
             style: paragraphStyle.optional(),
+            url: url.optional(),
           })
           .refine(
             (operation) =>

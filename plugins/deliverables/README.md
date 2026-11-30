@@ -76,6 +76,11 @@ text-body rewriting, redaction and arbitrary Office object restructuring are
 outside the declared edit vocabulary. Unsupported form glyphs fail rather than
 producing a falsely successful appearance update.
 
+Create a DOCX run with a URL or add an optional link when appending a paragraph
+in the revision editor. A link copied from Project Research opens the exact
+inspected source selection. Native export retains both the hyperlink and its
+editable display text.
+
 Content JSON uses Frame's exact numeric codec before projection. Values that cannot
 be represented faithfully are refused at authoring boundaries. Imported workbook
 numbers outside that projection remain native decimal text in inspection; CSV

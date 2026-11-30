@@ -1,4 +1,5 @@
 import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
+import { readInstalledViewReference } from "@flame/component-sdk/view-reference";
 import { errorMessage, normalizeRuntimeEndpoint } from "@flame/runtime-client";
 import { type ClientBootstrap, type ClientHost } from "@/platform/host";
 import {
@@ -7,6 +8,7 @@ import {
   MAXIMUM_EXPORT_CHUNK_BYTES,
   NotificationOpenedEvent,
   NotificationTargetSchema,
+  ViewLinkAvailableEvent,
 } from "@/platform/desktop.generated";
 
 interface DesktopHostBinding {
@@ -171,6 +173,29 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
         if (target.success) listener(target.data);
         else console.error("[desktop] notification opened without a target:", data);
       });
+    },
+    async onViewLink(listener) {
+      let retired = false;
+      let pending = Promise.resolve();
+      const collect = () => {
+        pending = pending
+          .then(async () => {
+            if (retired) return;
+            const { url } = DesktopMethods.TakeViewLink.result.parse(
+              await callDesktop(binding, "TakeViewLink"),
+            );
+            const parsed = url ? URL.parse(url) : null;
+            const target = parsed ? readInstalledViewReference(parsed) : undefined;
+            if (target && !retired) listener(target);
+          })
+          .catch((error: unknown) => console.error("[desktop] view link read failed:", error));
+      };
+      const stop = await binding.on(ViewLinkAvailableEvent, collect);
+      collect();
+      return () => {
+        retired = true;
+        stop();
+      };
     },
     async revealWindow() {
       const host = binding;

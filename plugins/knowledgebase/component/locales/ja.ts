@@ -18,6 +18,7 @@ export const ja = {
   claims: "調査の結論",
   current: "有効",
   recheck: "要再確認",
+  copySourceLink: "出典リンクをコピー",
   unavailable: "証拠を参照できません",
   link: "決定へのリンク",
   revise: "結論を修正",

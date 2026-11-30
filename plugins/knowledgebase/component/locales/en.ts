@@ -18,6 +18,7 @@ export const en = {
   claims: "Research claims",
   current: "Current",
   recheck: "Needs recheck",
+  copySourceLink: "Copy source link",
   unavailable: "Evidence unavailable",
   link: "Link to decision",
   revise: "Revise claim",

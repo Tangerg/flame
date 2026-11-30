@@ -95,6 +95,7 @@ export const es = {
   "edit.mode": "Modo de edición",
   "edit.itemMode": "Editar elemento inspeccionado",
   "edit.append": "Añadir párrafo",
+  "edit.linkURL": "URL del enlace (opcional)",
   "edit.item": "Elemento a editar",
   "edit.selectRequired": "Selecciona primero un elemento.",
   "edit.original": "Contenido original",

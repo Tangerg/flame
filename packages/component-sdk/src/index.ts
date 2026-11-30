@@ -345,6 +345,7 @@ export interface ComponentContext {
 export interface ComponentViews {
   open(componentId: string, target?: string, origin?: HTMLElement): void;
   href(componentId: string, target?: string): string;
+  reference(componentId: string, target: string): string;
   openRelated?(
     dependency: string,
     installationId: string,

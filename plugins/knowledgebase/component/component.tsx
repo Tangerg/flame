@@ -23,6 +23,7 @@ import {
   Select,
   TextArea,
   TextField,
+  useCopy,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -64,6 +65,27 @@ const claims = "flame.knowledgebase/list-claims.v1";
 const readClaim = "flame.knowledgebase/read-claim.v1";
 const accept = "flame.knowledgebase/accept-claim.v1";
 type Messages = ReturnType<typeof useTranslator>;
+
+function CopySourceLink({
+  context,
+  target,
+  label,
+}: {
+  context: ComponentContext;
+  target: string;
+  label: string;
+}) {
+  const reference = context.views?.reference(
+    context.component.componentId,
+    target,
+  );
+  const copy = useCopy(reference ?? "", label);
+  return reference ? (
+    <Button size="sm" variant="ghost" onClick={() => void copy()}>
+      {label}
+    </Button>
+  ) : null;
+}
 
 export function ProjectResearch({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
@@ -648,26 +670,34 @@ function Research({
             </Metadata>
             {claim.statement && <RecordBody>{claim.statement}</RecordBody>}
             {claim.reason && <RecordBody>{claim.reason}</RecordBody>}
-            {claim.evidence.map((item, index) => (
-              <RecordGroup key={index}>
-                <Button
-                  onClick={(event) =>
-                    context.views?.open(
-                      context.component.componentId,
-                      researchTarget(citationTarget(project.id, item)),
-                      event.currentTarget,
-                    )
-                  }
-                >
-                  {item.title} · {item.source} · {String(item.page)}:
-                  {String(item.firstLine)}–{String(item.lastLine)}
-                  {item.firstColumn !== undefined &&
-                    ` · ${item.firstColumn}–${item.lastColumn}`}
-                </Button>
-                <RecordBody>{item.excerpt}</RecordBody>
-                {item.needsRecheck && <Metadata>{t("recheck")}</Metadata>}
-              </RecordGroup>
-            ))}
+            {claim.evidence.map((item, index) => {
+              const target = researchTarget(citationTarget(project.id, item));
+              return (
+                <RecordGroup key={index}>
+                  <Button
+                    onClick={(event) =>
+                      context.views?.open(
+                        context.component.componentId,
+                        target,
+                        event.currentTarget,
+                      )
+                    }
+                  >
+                    {item.title} · {item.source} · {String(item.page)}:
+                    {String(item.firstLine)}–{String(item.lastLine)}
+                    {item.firstColumn !== undefined &&
+                      ` · ${item.firstColumn}–${item.lastColumn}`}
+                  </Button>
+                  <RecordBody>{item.excerpt}</RecordBody>
+                  {item.needsRecheck && <Metadata>{t("recheck")}</Metadata>}
+                  <CopySourceLink
+                    context={context}
+                    target={target}
+                    label={t("copySourceLink")}
+                  />
+                </RecordGroup>
+              );
+            })}
             {context.views && (
               <a
                 href={exactLink({

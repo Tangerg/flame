@@ -43,10 +43,15 @@ Ordinary stateless exports remain React components.
 The Host passes `locale` as a React prop while the captured `context` and its
 signal stay stable for the same target. `useContextState(context)` associates
 reads and notices with that signal and ignores updates from a retired capture.
-Component runtime profile 12 requires rebuilding the graphical Host and packages
+Component runtime profile 13 requires rebuilding the graphical Host and packages
 together. The compiled module graph declares the target runtime profile even for
 components with zero shared imports. Pass `locale` to `useTranslator` and
 locale-sensitive formatters.
+
+Use `context.views.reference(componentId, target)` to share an exact installed
+view target in an external document. The host produces an absolute Web link
+or a native Desktop view link. The target remains the installed component's
+opaque address. Opening a link follows ordinary installation and access checks.
 
 `clientEffect` placement requires client scope and has no navigation material or
 renderer selector. The Host mounts it for the admitted release independently of

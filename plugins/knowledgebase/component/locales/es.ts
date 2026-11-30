@@ -18,6 +18,7 @@ export const es = {
   claims: "Afirmaciones de investigación",
   current: "Actual",
   recheck: "Volver a comprobar",
+  copySourceLink: "Copiar enlace a la fuente",
   unavailable: "Evidencia no disponible",
   link: "Enlace a la decisión",
   revise: "Revisar afirmación",

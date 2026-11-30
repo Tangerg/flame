@@ -18,6 +18,7 @@ export const ko = {
   claims: "조사 결론",
   current: "유효함",
   recheck: "다시 확인 필요",
+  copySourceLink: "출처 링크 복사",
   unavailable: "근거를 볼 수 없음",
   link: "결정 링크",
   revise: "결론 수정",

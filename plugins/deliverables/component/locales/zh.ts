@@ -90,6 +90,7 @@ export const zh = {
   "edit.mode": "编辑方式",
   "edit.itemMode": "编辑已检查项目",
   "edit.append": "追加段落",
+  "edit.linkURL": "链接地址（可选）",
   "edit.item": "待编辑项目",
   "edit.selectRequired": "请先选择已检查的项目。",
   "edit.original": "原项目内容",

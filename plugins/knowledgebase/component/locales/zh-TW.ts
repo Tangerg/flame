@@ -18,6 +18,7 @@ export const zhTW = {
   claims: "研究主張",
   current: "仍適用",
   recheck: "待複驗",
+  copySourceLink: "複製原始來源連結",
   unavailable: "無法存取證據",
   link: "裁決連結",
   revise: "修訂主張",

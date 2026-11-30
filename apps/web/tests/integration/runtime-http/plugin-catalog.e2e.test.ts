@@ -151,7 +151,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const web = openWebSession(client, endpoint(), "");
     const workspace = createWorkspace(
       createMemoryNavigator(),
-      { openPath: async () => false, revealPath: async () => false },
+      { kind: "web", openPath: async () => false, revealPath: async () => false },
       () => false,
     );
     const appearance = createAppearanceStore(() => localStorage);

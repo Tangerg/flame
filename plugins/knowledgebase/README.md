@@ -75,6 +75,11 @@ document, revision, page and range. Accept a research statement by recording a
 reason and one or more inspected citations. A decision link opens that exact
 claim revision in the owning Project.
 
+Use **Copy source link** on accepted evidence to put the inspected revision,
+page and text selection in a report. Opening the link returns to that selection
+while the original source remains available to the Project. A later extraction
+correction leaves the link's original selection intact.
+
 Use **Inspect a table** after locating the heading and row lines in the page
 reader. For example, enter `1:3` for the header and `1:4-8` and `2:2-6` on
 separate lines for the body. The projection reads up to 256 lines and 16 columns

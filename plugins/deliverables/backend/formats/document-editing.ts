@@ -2,13 +2,15 @@ import {
   DEFAULT_PARAGRAPH_STYLE,
   type DocumentOperation,
 } from "../../contracts/content";
-import { MAIN_PARTS, OfficePackage } from "./archive";
+import { MAIN_PARTS, OfficePackage, relationshipsPath } from "./archive";
 import { bodyBlocks, documentBody, type BodyBlock } from "./document-blocks";
 import { textPatches } from "./text-edits";
 import {
   attribute,
   escapeXML,
   namespaces,
+  openTag,
+  patchXML,
   tagName,
   type XmlDocument,
   type XmlNode,
@@ -49,15 +51,85 @@ function paragraphMarkup(
   body: XmlNode,
   text: string,
   style: string | undefined,
+  link: string | undefined,
 ): string {
   const p = tagName(body, "p");
   const pPr = tagName(body, "pPr");
   const pStyle = tagName(body, "pStyle");
   const r = tagName(body, "r");
+  const rPr = tagName(body, "rPr");
+  const rStyle = tagName(body, "rStyle");
+  const hyperlink = tagName(body, "hyperlink");
   const t = tagName(body, "t");
   const val = tagName(body, "val");
   // An empty run keeps the new paragraph's text editable with replaceText.
-  return `<${p}>${style ? `<${pPr}><${pStyle} ${val}="${style}"/></${pPr}>` : ""}<${r}><${t} xml:space="preserve">${escapeXML(text)}</${t}></${r}></${p}>`;
+  const run = `<${r}>${link ? `<${rPr}><${rStyle} ${val}="Hyperlink"/></${rPr}>` : ""}<${t} xml:space="preserve">${escapeXML(text)}</${t}></${r}>`;
+  const content = link
+    ? `<${hyperlink} xmlns:r="${namespaces.officeRelationships}" r:id="${escapeXML(link)}">${run}</${hyperlink}>`
+    : run;
+  return `<${p}>${style ? `<${pPr}><${pStyle} ${val}="${style}"/></${pPr}>` : ""}${content}</${p}>`;
+}
+
+function addHyperlinks(
+  archive: OfficePackage,
+  operations: DocumentOperation[],
+) {
+  const targets = new Set(
+    operations.flatMap((operation) =>
+      "url" in operation && operation.url !== undefined ? [operation.url] : [],
+    ),
+  );
+  const links = new Map<string, string>();
+  if (!targets.size) return links;
+  const part = relationshipsPath(MAIN_PARTS.docx);
+  const document = archive.parts.has(part) ? archive.xml(part) : undefined;
+  const type = `${namespaces.officeRelationships}/hyperlink`;
+  const used = new Set<string>();
+  for (const relation of document?.root.children ?? []) {
+    const { Id, Type, Target, TargetMode } = relation.attributes;
+    if (!Id) continue;
+    used.add(Id);
+    if (Type === type && TargetMode === "External" && Target)
+      links.set(Target, Id);
+  }
+  const added: string[] = [];
+  const name = document
+    ? tagName(document.root, "Relationship")
+    : "Relationship";
+  let next = 1;
+  for (const target of targets) {
+    if (links.has(target)) continue;
+    let id = `rIdFlameLink${next++}`;
+    while (used.has(id)) id = `rIdFlameLink${next++}`;
+    links.set(target, id);
+    added.push(
+      `<${name} Id="${id}" Type="${type}" Target="${escapeXML(target)}" TargetMode="External"/>`,
+    );
+  }
+  if (added.length) {
+    const entries = added.join("");
+    if (!document)
+      archive.setXML(
+        part,
+        `<Relationships xmlns="${namespaces.relationships}">${entries}</Relationships>`,
+      );
+    else {
+      const root = document.root;
+      archive.setXML(
+        part,
+        patchXML(document.source, [
+          root.selfClosing
+            ? {
+                start: root.start,
+                end: root.end,
+                value: `${openTag(root)}${entries}</${root.name}>`,
+              }
+            : { start: root.closeStart, end: root.closeStart, value: entries },
+        ]),
+      );
+    }
+  }
+  return links;
 }
 
 function stylePatch(paragraph: XmlNode, style: string): XmlPatch[] {
@@ -95,6 +167,7 @@ function stylePatch(paragraph: XmlNode, style: string): XmlPatch[] {
 function blockPatches(
   document: XmlDocument,
   operations: DocumentOperation[],
+  links: Map<string, string>,
 ): XmlPatch[] {
   const body = documentBody(document);
   const blocks = new Map(
@@ -111,10 +184,15 @@ function blockPatches(
   const section = body.children.find((node) => isWord(node, "sectPr"));
   // Paragraphs inserted at one position keep their operation order.
   const inserted = new Map<number, string[]>();
-  const insert = (position: number, text: string, style?: string) =>
+  const insert = (
+    position: number,
+    text: string,
+    style?: string,
+    url?: string,
+  ) =>
     inserted.set(position, [
       ...(inserted.get(position) ?? []),
-      paragraphMarkup(body, text, style),
+      paragraphMarkup(body, text, style, url ? links.get(url) : undefined),
     ]);
   const patches: XmlPatch[] = [];
   for (const operation of operations) {
@@ -124,6 +202,7 @@ function blockPatches(
           section?.start ?? body.closeStart,
           operation.text,
           operation.style,
+          operation.url,
         );
         break;
       case "insertParagraph":
@@ -133,6 +212,7 @@ function blockPatches(
             : target(operation.after, operation.expect!).node.end,
           operation.text,
           operation.style,
+          operation.url,
         );
         break;
       case "deleteBlock": {
@@ -180,6 +260,7 @@ export function editDocument(
     ...blockPatches(
       document,
       operations.filter((operation) => operation.type !== "replaceText"),
+      addHyperlinks(archive, operations),
     ),
   ]);
   for (const [part, patches] of edits) archive.patch(part, patches);

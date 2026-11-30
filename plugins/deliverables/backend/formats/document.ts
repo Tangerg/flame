@@ -59,6 +59,7 @@ function paragraph(block: BlockOf<"paragraph">): Paragraph {
         underline: run.underline ? {} : undefined,
         color: run.color,
         size: run.size ? run.size * 2 : undefined,
+        style: run.url ? "Hyperlink" : undefined,
       });
       return run.url
         ? new ExternalHyperlink({ children: [text], link: run.url })

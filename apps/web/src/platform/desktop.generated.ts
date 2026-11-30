@@ -26,6 +26,10 @@ interface LocalRuntimeConnection {
 
 type NotificationTarget = string;
 
+interface ViewLink {
+  url?: string;
+}
+
 interface WindowChrome {
   controlsCentreY: number;
   controlsInlineEnd: number;
@@ -54,6 +58,10 @@ const NotificationAuthorizationSchema: z.ZodType<NotificationAuthorization> = z.
 
 export const NotificationTargetSchema: z.ZodType<NotificationTarget> = z.string().min(1);
 
+export const ViewLinkSchema: z.ZodType<ViewLink> = z.object({
+  url: z.string().optional(),
+});
+
 const WindowChromeSchema: z.ZodType<WindowChrome> = z.object({
   controlsCentreY: z.number().min(0),
   controlsInlineEnd: z.number().min(0),
@@ -61,6 +69,7 @@ const WindowChromeSchema: z.ZodType<WindowChrome> = z.object({
 });
 
 export const NotificationOpenedEvent = "desktop:notification-opened";
+export const ViewLinkAvailableEvent = "desktop:view-link-available";
 
 interface DesktopHostMethods {
   AppendFileSave: { args: [id: string, offset: number, encoded: string]; result: void };
@@ -75,6 +84,7 @@ interface DesktopHostMethods {
   RevealPath: { args: [path: string]; result: void };
   RevealWindow: { args: []; result: void };
   SendNotification: { args: [notification: DesktopNotification]; result: void };
+  TakeViewLink: { args: []; result: ViewLink };
   WindowChrome: { args: []; result: WindowChrome };
 }
 
@@ -138,6 +148,11 @@ export const DesktopMethods = {
     name: "main.DesktopHost.SendNotification",
     args: z.tuple([z.lazy(() => DesktopNotificationSchema)]),
     result: z.void(),
+  },
+  TakeViewLink: {
+    name: "main.DesktopHost.TakeViewLink",
+    args: z.tuple([]),
+    result: z.lazy(() => ViewLinkSchema),
   },
   WindowChrome: {
     name: "main.DesktopHost.WindowChrome",

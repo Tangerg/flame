@@ -95,6 +95,7 @@ export const ja = {
   "edit.mode": "編集方法",
   "edit.itemMode": "確認済み項目を編集",
   "edit.append": "段落を追加",
+  "edit.linkURL": "リンク URL（任意）",
   "edit.item": "編集する項目",
   "edit.selectRequired": "確認済み項目を選択してください。",
   "edit.original": "項目の元の内容",

@@ -94,6 +94,7 @@ export const ko = {
   "edit.mode": "편집 방식",
   "edit.itemMode": "검사된 항목 편집",
   "edit.append": "문단 추가",
+  "edit.linkURL": "링크 URL(선택 사항)",
   "edit.item": "편집할 항목",
   "edit.selectRequired": "검사된 항목을 먼저 선택하세요.",
   "edit.original": "원래 항목 내용",

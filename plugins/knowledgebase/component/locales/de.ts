@@ -19,6 +19,7 @@ export const de = {
   claims: "Forschungsaussagen",
   current: "Aktuell",
   recheck: "Erneut prüfen",
+  copySourceLink: "Quellenlink kopieren",
   unavailable: "Belege nicht verfügbar",
   link: "Link zur Entscheidung",
   revise: "Aussage überarbeiten",

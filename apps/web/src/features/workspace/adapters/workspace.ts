@@ -1,4 +1,5 @@
 import { type Navigator } from "@/lib/navigation";
+import { installedViewReference } from "@flame/component-sdk/view-reference";
 import { type ClientHost } from "@/platform/host";
 import { type AgentSessions } from "@/features/agent/public/services";
 import { type WorkspaceAccess } from "@/features/workspace/application/workspaceAccess";
@@ -9,12 +10,16 @@ import { createLocalWorkspaceActions } from "@/features/workspace/adapters/local
 import { runtimeWorkspaceErrorClassifier } from "@/features/workspace/adapters/runtimeWorkspaceErrorClassifier";
 export function createWorkspace(
   navigation: Navigator,
-  host: Pick<ClientHost, "openPath" | "revealPath">,
+  host: Pick<ClientHost, "kind" | "openPath" | "revealPath">,
   canAccessLocalWorkspace: () => boolean,
 ) {
   const dock = createContextDockStore();
   const layout = createShellLayoutStore();
-  const navigationState = createWorkspaceNavigation(navigation, dock, layout);
+  const navigationState = createWorkspaceNavigation(navigation, dock, layout, (view, target) =>
+    host.kind === "desktop"
+      ? installedViewReference(view, target)
+      : navigation.href({ session: "", view, dock: null, settings: null, subagent: null, target }),
+  );
   const access: WorkspaceAccess = {
     navigation: navigationState,
     local: createLocalWorkspaceActions(host, canAccessLocalWorkspace),

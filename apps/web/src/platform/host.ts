@@ -1,4 +1,5 @@
 import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
+import { type InstalledViewTarget } from "@flame/component-sdk/view-reference";
 import { type FileSaveResult, type SaveFileRequest } from "@flame/component-sdk";
 interface RuntimeTarget {
   endpoint: string;
@@ -32,4 +33,5 @@ export interface ClientHost {
   requestNotificationAuthorization(): Promise<NotificationAuthorization>;
   sendNotification(notification: ClientNotification): Promise<boolean>;
   onNotificationOpened(listener: (target: string) => void): Promise<() => void>;
+  onViewLink?(listener: (link: InstalledViewTarget) => void): Promise<() => void>;
 }

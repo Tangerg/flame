@@ -2,12 +2,15 @@
 package main
 
 const (
-	productName         = "Flame"
-	productDescription  = "Agent client for the Flame Runtime"
-	bootstrapLightRed   = 245
-	bootstrapLightGreen = 245
-	bootstrapLightBlue  = 245
-	bootstrapDarkRed    = 15
-	bootstrapDarkGreen  = 15
-	bootstrapDarkBlue   = 15
+	productName                = "Flame"
+	productDescription         = "Agent client for the Flame Runtime"
+	viewReferenceScheme        = "flame"
+	viewReferenceAuthority     = "view"
+	viewReferenceMaximumLength = 2048
+	bootstrapLightRed          = 245
+	bootstrapLightGreen        = 245
+	bootstrapLightBlue         = 245
+	bootstrapDarkRed           = 15
+	bootstrapDarkGreen         = 15
+	bootstrapDarkBlue          = 15
 )

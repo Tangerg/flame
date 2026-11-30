@@ -94,6 +94,7 @@ export const en = {
   "edit.mode": "Editing mode",
   "edit.itemMode": "Edit an inspected item",
   "edit.append": "Append a paragraph",
+  "edit.linkURL": "Link URL (optional)",
   "edit.item": "Item to edit",
   "edit.selectRequired": "Choose an inspected item first.",
   "edit.original": "Original item content",

@@ -8,8 +8,11 @@ import (
 	"encoding/hex"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"encoding/xml"
 	"io"
+	"io/fs"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -509,7 +512,8 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			changed.Rows[1].State != "recheck" || changed.Rows[1].Evidence == nil || changed.Rows[1].Evidence.Excerpt != "310.00" {
 			t.Fatalf("changing a price did not isolate the affected offer: %+v", changed)
 		}
-		part := table.Rows[1].Cells[0].Text
+		partCell := table.Rows[1].Cells[0]
+		part := partCell.Text
 		if len([]rune(part)) != 2 || part == "A1" {
 			t.Fatalf("original part needs an equal-width correction: %q", part)
 		}
@@ -532,7 +536,10 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			claim := call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
 				"project": first.ID, "id": "quote-check", "expectedRevision": expectedClaim,
 				"statement": statement, "reason": "Page checked against the original",
-				"citations": []map[string]any{{"documentId": "quote", "revision": materialRevision, "page": 2, "firstLine": line + 1, "lastLine": line + 1}},
+				"citations": []map[string]any{{
+					"documentId": "quote", "revision": materialRevision, "page": 2, "firstLine": scanLine, "lastLine": scanLine,
+					"firstColumn": partCell.FirstColumn, "lastColumn": partCell.LastColumn,
+				}},
 			}, key)
 			if claim.Failure != nil {
 				t.Fatal(claim.Failure)
@@ -540,6 +547,23 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		}
 		const note = "Buyer note: confirm delivery before ordering."
 		const originalStatement = "The supplier quote requires a part number check."
+		const originalLabel = "Read the originally inspected part number"
+		const updatedLabel = "Read the corrected part number"
+		sourceLink := func(revision int) string {
+			t.Helper()
+			target, err := json.Marshal(map[string]any{
+				"material": "quote", "revision": revision, "page": 2, "firstLine": scanLine, "lastLine": scanLine,
+				"firstColumn": partCell.FirstColumn, "lastColumn": partCell.LastColumn,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			link := url.URL{Scheme: "flame", Host: "view", RawQuery: url.Values{
+				"view": {"package:" + installed.ID + ":project-research"}, "target": {first.ID + "/" + string(target)},
+			}.Encode()}
+			return link.String()
+		}
+		originalLink, correctedLink := sourceLink(1), sourceLink(2)
 		acceptQuote(1, 0, originalStatement, "quote-claim")
 		var report struct {
 			ID         string `json:"id"`
@@ -548,6 +572,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		content, err := json.Marshal(map[string]any{"title": "Supplier comparison", "blocks": []any{
 			map[string]any{"type": "paragraph", "runs": []map[string]string{{"text": originalStatement}}},
 			map[string]any{"type": "paragraph", "runs": []map[string]string{{"text": note}}},
+			map[string]any{"type": "paragraph", "runs": []map[string]string{{"text": originalLabel, "url": originalLink}}},
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -585,7 +610,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		var state testsupport.KnowledgebaseReadClaimV1OutputWireClaimRead
 		recheck := call(testsupport.KnowledgebaseReadClaimV1Method, map[string]any{"id": "quote-check", "project": first.ID}, "")
 		if recheck.Failure != nil || json.Unmarshal([]byte(recheck.Output), &state) != nil || state.State != "recheck" ||
-			len(state.Evidence) != 1 || state.Evidence[0].Excerpt != excerpt {
+			len(state.Evidence) != 1 || state.Evidence[0].Excerpt != part {
 			t.Fatalf("accepted claim did not retain its original excerpt with recheck: %+v", recheck)
 		}
 		if after := readTable(2); len(after.Rows) != 2 || after.Rows[1].Cells[0].Text != "A1" ||
@@ -617,11 +642,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 				Text string `json:"text"`
 			} `json:"items"`
 		}
-		if err := json.Unmarshal([]byte(inspection.InspectionJSON), &blocks); err != nil || len(blocks.Items) != 2 || blocks.Items[0].Text != originalStatement {
+		if err := json.Unmarshal([]byte(inspection.InspectionJSON), &blocks); err != nil || len(blocks.Items) != 3 || blocks.Items[0].Text != originalStatement {
 			t.Fatalf("unexpected report blocks: %+v, %v", blocks, err)
 		}
 		change, err := json.Marshal(map[string]any{"operations": []map[string]string{
 			{"type": "replaceText", "id": blocks.Items[0].ID, "expect": originalStatement, "text": updatedStatement},
+			{"type": "appendParagraph", "text": updatedLabel, "url": correctedLink},
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -630,15 +656,65 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		nativeCall("edit", map[string]string{"id": report.DocumentID, "expectedRevision": priorReport, "operationsJSON": string(change)}, "update-quote-report", &report)
 		acceptReport(2, 1, "accept-updated-quote-report")
 		nativeCall("read", map[string]string{"id": report.DocumentID, "revision": report.ID}, "", &inspection)
-		if err := json.Unmarshal([]byte(inspection.InspectionJSON), &blocks); err != nil || report.ID == priorReport || len(blocks.Items) != 2 ||
-			blocks.Items[0].Text != updatedStatement || blocks.Items[1].Text != note {
+		if err := json.Unmarshal([]byte(inspection.InspectionJSON), &blocks); err != nil || report.ID == priorReport || len(blocks.Items) != 4 ||
+			blocks.Items[0].Text != updatedStatement || blocks.Items[1].Text != note ||
+			blocks.Items[2].Text != originalLabel || blocks.Items[3].Text != updatedLabel {
 			t.Fatalf("updating the report lost the corrected statement or buyer note: %+v, %v", blocks, err)
 		}
+		assertReportLinks := func(revision, key string, expected ...string) {
+			t.Helper()
+			var exported struct {
+				ID string `json:"id"`
+			}
+			nativeCall("export", map[string]string{"id": report.DocumentID, "revision": revision, "kind": "native"}, key, &exported)
+			var chunk struct {
+				Base64 string `json:"base64"`
+			}
+			nativeCall("download", map[string]any{"assetId": exported.ID, "offset": 0, "length": 196608}, "", &chunk)
+			native, err := base64.StdEncoding.DecodeString(chunk.Base64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			archive, err := zip.NewReader(bytes.NewReader(native), int64(len(native)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := fs.ReadFile(archive, "word/_rels/document.xml.rels")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var relations struct {
+				Links []struct {
+					ID     string `xml:"Id,attr"`
+					Target string `xml:"Target,attr"`
+					Mode   string `xml:"TargetMode,attr"`
+				} `xml:"Relationship"`
+			}
+			if err := xml.Unmarshal(data, &relations); err != nil {
+				t.Fatal(err)
+			}
+			body, err := fs.ReadFile(archive, "word/document.xml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var targets []string
+			for _, link := range relations.Links {
+				if link.Mode == "External" && strings.Contains(string(body), "<w:hyperlink") &&
+					strings.Contains(string(body), "r:id=\""+link.ID+"\"") {
+					targets = append(targets, link.Target)
+				}
+			}
+			if !slices.Equal(targets, expected) {
+				t.Fatalf("native revision %s links = %v, want %v", revision, targets, expected)
+			}
+		}
+		assertReportLinks(priorReport, "export-original-quote-report", originalLink)
+		assertReportLinks(report.ID, "export-corrected-quote-report", originalLink, correctedLink)
 		var final testsupport.KnowledgebaseWorkView
 		output := call(testsupport.KnowledgebaseReadWorkV1Method, map[string]any{"id": "quote-report", "project": first.ID}, "")
 		if output.Failure != nil || json.Unmarshal([]byte(output.Output), &final) != nil || final.State != "current" ||
 			final.Artifact == nil || final.Artifact.Revision != report.ID || len(final.Claims) != 1 || len(final.Claims[0].Evidence) != 1 ||
-			final.Claims[0].Evidence[0].Excerpt != lines[line] {
+			final.Claims[0].Evidence[0].Excerpt != "A1" {
 			t.Fatalf("the updated report lost its accepted evidence: %+v", output)
 		}
 	})

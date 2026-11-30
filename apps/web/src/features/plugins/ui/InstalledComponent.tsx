@@ -206,7 +206,7 @@ function capturedWorkspace(workspace: WorkspaceContext): WorkspaceContext {
 
 type ViewNavigation = Pick<
   WorkspaceAccess["navigation"],
-  "openViewInDock" | "viewHref" | "subscribeViewTarget"
+  "openViewInDock" | "viewHref" | "viewReference" | "subscribeViewTarget"
 >;
 
 // Related views require a currently admitted dependency of the calling component.
@@ -223,6 +223,8 @@ function captureViews(
       navigation.openViewInDock(view(componentId), origin, target);
     },
     href: (componentId: string, target?: string) => navigation.viewHref(view(componentId), target),
+    reference: (componentId: string, target: string) =>
+      navigation.viewReference(view(componentId), target),
     openRelated:
       owner &&
       (async (

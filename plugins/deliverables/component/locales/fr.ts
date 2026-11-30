@@ -97,6 +97,7 @@ export const fr = {
   "edit.mode": "Mode de modification",
   "edit.itemMode": "Modifier un élément inspecté",
   "edit.append": "Ajouter un paragraphe",
+  "edit.linkURL": "URL du lien (facultatif)",
   "edit.item": "Élément à modifier",
   "edit.selectRequired": "Choisissez d’abord un élément.",
   "edit.original": "Contenu d’origine",

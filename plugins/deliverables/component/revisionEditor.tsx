@@ -13,6 +13,7 @@ import {
   RecordGroup,
   Select,
   TextArea,
+  TextField,
 } from "@flame/ui";
 import {
   documentEditSchema,
@@ -62,6 +63,7 @@ export function RevisionEditor({
   const [mode, setMode] = useState<EditMode>("item");
   const [selected, setSelected] = useState("");
   const [text, setText] = useState("");
+  const [url, setURL] = useState("");
   const [valueType, setValueType] = useState<CellValue["type"]>("string");
   const [degrees, setDegrees] = useState("90");
   const [operationsJSON, setOperationsJSON] = useState('{"operations":[]}');
@@ -92,7 +94,11 @@ export function RevisionEditor({
   function operations(): unknown {
     if (mode === "advanced") return projectNumbers(parseJSON(operationsJSON));
     if (mode === "append")
-      return { operations: [{ type: "appendParagraph", text }] };
+      return {
+        operations: [
+          { type: "appendParagraph", text, url: url.trim() || undefined },
+        ],
+      };
     if (!target) throw new Error(t("edit.selectRequired"));
     return {
       operations: [itemOperation(target, { text, valueType, degrees })],
@@ -212,6 +218,15 @@ export function RevisionEditor({
               onDegrees={setDegrees}
               t={t}
             />
+            {mode === "append" && (
+              <FormField label={t("edit.linkURL")}>
+                <TextField
+                  value={url}
+                  disabled={disabled}
+                  onChange={(event) => setURL(event.target.value)}
+                />
+              </FormField>
+            )}
           </RecordGroup>
         )}
         <FormActions

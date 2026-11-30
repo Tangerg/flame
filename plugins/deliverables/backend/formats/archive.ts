@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { type OfficeFormat } from "../../contracts/content";
+import { isPassiveHyperlink, type OfficeFormat } from "../../contracts/content";
 import {
   attribute,
   namespaces,
@@ -328,19 +328,6 @@ function isFormula(node: XmlNode): boolean {
 }
 
 function assertHyperlink(type: string, target: string): void {
-  let parsed: URL;
-  try {
-    parsed = new URL(target);
-  } catch {
-    throw new Error("invalid external hyperlink");
-  }
-  if (
-    !type.endsWith("/hyperlink") ||
-    !["http:", "https:", "mailto:"].includes(parsed.protocol) ||
-    parsed.username ||
-    parsed.password
-  )
-    throw new Error(
-      "only explicit web and email hyperlinks may leave an Office package",
-    );
+  if (!type.endsWith("/hyperlink") || !isPassiveHyperlink(target))
+    throw new Error("only passive hyperlinks may leave an Office package");
 }

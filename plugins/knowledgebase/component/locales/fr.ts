@@ -18,6 +18,7 @@ export const fr = {
   claims: "Conclusions de recherche",
   current: "À jour",
   recheck: "À revérifier",
+  copySourceLink: "Copier le lien de la source",
   unavailable: "Preuves indisponibles",
   link: "Lien vers la décision",
   revise: "Réviser la conclusion",

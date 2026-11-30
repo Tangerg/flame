@@ -90,6 +90,7 @@ export const zhTW = {
   "edit.mode": "編輯方式",
   "edit.itemMode": "編輯已檢查項目",
   "edit.append": "新增段落",
+  "edit.linkURL": "連結網址（選填）",
   "edit.item": "待編輯項目",
   "edit.selectRequired": "請先選擇已檢查的項目。",
   "edit.original": "原項目內容",

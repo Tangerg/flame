@@ -30,6 +30,7 @@ export function createWorkspaceNavigation(
   navigation: Navigator,
   dockStore: ContextDockStore,
   useShellLayoutStore: ShellLayoutStore,
+  viewReference: WorkspaceNavigationPort["viewReference"],
 ) {
   const useContextDockStore = dockStore.store;
   let settingsFocus: { capture: () => (() => void) | undefined } | undefined;
@@ -262,6 +263,7 @@ export function createWorkspaceNavigation(
     },
     viewHref: (id, target) =>
       navigation.href({ session: "", view: id, dock: null, target: target ?? null }),
+    viewReference,
     selectDockView: (id) => {
       if (useContextDockStore.getState().dockViewIds.includes(id)) showDockView(id, "beside");
     },

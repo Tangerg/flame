@@ -45,6 +45,7 @@ type DesktopHost struct {
 	localTokenPath       string
 	shell                *nativeShell
 	notificationsReady   atomic.Bool
+	viewLink             atomic.Pointer[bridge.ViewLink]
 }
 
 var errShellUnbound = errors.New("desktop host: native shell is not bound")

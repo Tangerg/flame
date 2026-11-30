@@ -97,6 +97,7 @@ export const de = {
   "edit.mode": "Bearbeitungsmodus",
   "edit.itemMode": "Geprüftes Element bearbeiten",
   "edit.append": "Absatz anhängen",
+  "edit.linkURL": "Link-URL (optional)",
   "edit.item": "Zu bearbeitendes Element",
   "edit.selectRequired": "Zuerst ein geprüftes Element auswählen.",
   "edit.original": "Ursprünglicher Inhalt",
