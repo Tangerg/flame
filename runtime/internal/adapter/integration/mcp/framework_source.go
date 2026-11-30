@@ -158,13 +158,16 @@ func (s *ProcessSource) Configure(ctx context.Context, setup framehost.Setup, se
 		return nil, sdk.ParamsBase{}, err
 	}
 	actor = actor.WithBindings(bindings)
+	if background {
+		actor = actor.WithBackgroundGrant()
+	}
 	if err := s.admitProcess(setup, session, actor, server); err != nil {
 		return nil, sdk.ParamsBase{}, err
 	}
-	if !background && len(bindings.Snapshot()) == 0 {
+	if !actor.AllowsBackground() && len(bindings.Snapshot()) == 0 {
 		return contributions, sdk.ParamsBase{}, nil
 	}
-	reference, err := s.grantCallbacks(ctx, setup, session, actor, background)
+	reference, err := s.grantCallbacks(ctx, setup, session, actor)
 	if err != nil {
 		return nil, sdk.ParamsBase{}, err
 	}
@@ -195,18 +198,15 @@ func (s *ProcessSource) admitProcess(setup framehost.Setup, session *sdk.ClientS
 	return nil
 }
 
-func (s *ProcessSource) grantCallbacks(ctx context.Context, setup framehost.Setup, session *sdk.ClientSession, actor operation.Actor, background bool) (pluginmcp.CallbackRef, error) {
+func (s *ProcessSource) grantCallbacks(ctx context.Context, setup framehost.Setup, session *sdk.ClientSession, actor operation.Actor) (pluginmcp.CallbackRef, error) {
 	if err := s.callbacks.WaitRPC(ctx); err != nil {
 		return pluginmcp.CallbackRef{}, err
-	}
-	if background {
-		actor = actor.WithBackgroundGrant()
 	}
 	calling := operation.WithActor(setup.Lifetime().Context(), actor)
 	var reference pluginmcp.CallbackRef
 	var closeRPC func()
 	var err error
-	if background {
+	if actor.AllowsBackground() {
 		reference, closeRPC, err = s.callbacks.OpenRPCWithInvocation(calling, session, callbackPayloadLimits, func(ctx context.Context, invocation framecall.Invocation) (context.Context, error) {
 			ctx, err := s.commands.RestoreInvocation(ctx, invocation)
 			if err != nil {
