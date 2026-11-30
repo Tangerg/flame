@@ -8,7 +8,11 @@ import { createMemoryTransport } from "@flame/runtime-client/testing";
 import { type ComponentContext, type ComponentDefinition } from "@flame/component-sdk";
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
 import { Presentation, PresentationRequest } from "../../../plugins/genui/contracts/document";
-import { dataReviewRequest, interfaceRequest } from "../../../plugins/genui/contracts/fixture";
+import {
+  dataReviewRequest,
+  interfaceRequest,
+  quoteReviewRequest,
+} from "../../../plugins/genui/contracts/fixture";
 import { createLabEnvironment } from "./environment";
 import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
 import { PierreFile } from "@/lib/highlight/PierreFile";
@@ -30,10 +34,13 @@ const component = {
   componentId: "report",
 };
 const GenUI = definition.create({ runtimeIdentity: runtime, component, signal: lifetime.signal });
+const scenario = new URLSearchParams(window.location.search).get("scenario");
 const request =
-  new URLSearchParams(window.location.search).get("scenario") === "analysis"
-    ? dataReviewRequest()
-    : interfaceRequest();
+  scenario === "quotes"
+    ? quoteReviewRequest()
+    : scenario === "analysis"
+      ? dataReviewRequest()
+      : interfaceRequest();
 const result = Presentation.accept(PresentationRequest.parse(request), []).json();
 const environment = await createLabEnvironment({
   theme: "light",

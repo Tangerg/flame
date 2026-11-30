@@ -149,3 +149,67 @@ export function dataReviewRequest() {
     ],
   };
 }
+
+export function quoteReviewRequest() {
+  const rows = { "@path": "/data/quotes" };
+  return {
+    title: "Supplier quote comparison",
+    operations: [],
+    messages: [
+      {
+        version: A2UI_VERSION,
+        createSurface: {
+          surfaceId: "supplier-quotes",
+          catalogId: CATALOG_ID,
+          sendDataModel: false,
+          dataModel: {
+            data: {
+              quotes: [
+                {
+                  label: "Supplier A",
+                  state: "current",
+                  evidence: { excerpt: "420.00", revision: 1, page: 2 },
+                  calculation: { unitPrice: "35.00" },
+                },
+                {
+                  label: "Supplier B",
+                  state: "recheck",
+                  evidence: { excerpt: "310.00", revision: 1, page: 1 },
+                },
+              ],
+            },
+          },
+          components: [
+            {
+              id: "root",
+              component: "Column",
+              children: ["table", "chart"],
+            },
+            {
+              id: "table",
+              component: "DataTable",
+              label: "Supplier quote evidence",
+              columns: [
+                { field: "label", label: "Supplier" },
+                { field: "state", label: "Source state" },
+                { field: "calculation/unitPrice", label: "USD per unit" },
+                { field: "evidence/excerpt", label: "Inspected price" },
+                { field: "evidence/revision", label: "Revision" },
+                { field: "evidence/page", label: "Page" },
+              ],
+              rows,
+            },
+            {
+              id: "chart",
+              component: "BarChart",
+              label: "Comparable prices (USD per unit)",
+              categoryField: "label",
+              valueField: "calculation/unitPrice",
+              rows,
+            },
+          ],
+        },
+      },
+    ],
+  };
+}

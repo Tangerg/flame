@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { DataModel } from "@a2ui/web_core";
 import { isJSONNumber } from "@frame/sdk/json";
 import { Metadata } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
@@ -57,15 +58,18 @@ export function DataTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr key={i}>
-              {columns.map(({ field }, j) => (
-                <td key={j} style={cell}>
-                  {valueText(row[field]) ?? "—"}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((row, i) => {
+            const data = new DataModel(row);
+            return (
+              <tr key={i}>
+                {columns.map(({ field }, j) => (
+                  <td key={j} style={cell}>
+                    {valueText(data.get<unknown>(field)) ?? "—"}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {rows.length === 0 && <Metadata>{empty}</Metadata>}
@@ -87,8 +91,9 @@ export function BarChart({
   empty: string;
 }) {
   const points = rows.map((row) => {
-    const category = valueText(row[categoryField]) ?? "—";
-    const value = valueText(row[valueField]);
+    const data = new DataModel(row);
+    const category = valueText(data.get<unknown>(categoryField)) ?? "—";
+    const value = valueText(data.get<unknown>(valueField));
     const magnitude = value?.trim() ? Number(value) : NaN;
     return { category, value, magnitude };
   });

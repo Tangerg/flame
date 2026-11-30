@@ -119,6 +119,14 @@ need a new acceptance. Import a newer native revision or render into the same
 material to review supplier changes. A PDF material remains in the Project
 that granted access to its native source.
 
+In a Project Session, use the installed `review-supplier-quotes` skill to
+review a supplier comparison in the conversation. The review button calls the
+captured comparison query for the exact source cells and confirmed terms.
+Its table shows the inspected prices and the standardized unit prices from
+Analysis. A changed price needs recheck and has no current normalized value.
+Open the original selection in Project research to review evidence or accept a
+new conclusion.
+
 ## Model context
 
 Add `knowledgebase-context` to the ordered `flame.model-context.v3` composition

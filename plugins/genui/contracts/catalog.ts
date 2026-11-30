@@ -4,7 +4,14 @@ import {
   DynamicValueSchema,
   componentId,
 } from "@a2ui/web_core/v1_0";
-import { Catalog, SpecVersion, type ComponentApi } from "@a2ui/web_core";
+import {
+  A2uiDataError,
+  Catalog,
+  DataModel,
+  RELAXED_PATH_PATTERN,
+  SpecVersion,
+  type ComponentApi,
+} from "@a2ui/web_core";
 import {
   TextApi,
   RowApi,
@@ -30,6 +37,22 @@ const DialogApi = {
     .object({ label: DynamicStringSchema, child: componentId() })
     .strict(),
 };
+const emptyRow = new DataModel();
+const rowField = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(RELAXED_PATH_PATTERN)
+  .refine((field) => {
+    try {
+      emptyRow.get(field);
+      return true;
+    } catch (error) {
+      if (error instanceof A2uiDataError) return false;
+      throw error;
+    }
+  }, "The field must be a valid A2UI data path.")
+  .describe("A JSON Pointer within each row, such as calculation/unitPrice.");
 const DataTableApi = {
   name: "DataTable",
   schema: z
@@ -39,7 +62,7 @@ const DataTableApi = {
         .array(
           z
             .object({
-              field: z.string().min(1).max(128),
+              field: rowField,
               label: DynamicStringSchema,
             })
             .strict(),
@@ -57,8 +80,8 @@ const BarChartApi = {
   schema: z
     .object({
       label: DynamicStringSchema,
-      categoryField: z.string().min(1).max(128),
-      valueField: z.string().min(1).max(128),
+      categoryField: rowField,
+      valueField: rowField,
       rows: DynamicValueSchema.describe(
         "An ordered array of records or a binding to retained result rows.",
       ),
@@ -103,7 +126,8 @@ export function createCatalog<T extends ComponentApi>(
       "Flame trusted controls. Bind editable values only below /draft. " +
       `Read operation results below ${OPERATION_RESULTS_PATH}. Actions use explicit event context; ` +
       "followup requires {message, payload}; resetDraft restores the captured initial draft. " +
-      "Use strings for exact identifiers and quantities. DataTable and BarChart can bind to retained query or command result rows.",
+      "Use strings for exact identifiers and quantities. DataTable and BarChart can bind to retained query or command result rows. " +
+      "Select nested values with row-relative paths such as calculation/unitPrice.",
   });
 }
 export const catalog = createCatalog(Object.values(trustedComponentApis));

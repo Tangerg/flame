@@ -71,6 +71,13 @@ Bind a `Slider` to `/draft/costBasisPoints` and include that numeric value at
 dataset ID, and revision. Its receipt publishes rows at
 `/data/operations/<command id>/data/months`.
 
+Table columns and chart categories or values accept A2UI data paths within
+each row. For example, supplier comparison rows expose the normalized price
+at `calculation/unitPrice` and the inspected text at `evidence/excerpt`.
+Missing values have no plotted bar. The component Lab scene
+`/lab/a2ui.html?scenario=quotes` shows a comparison with a source needing
+recheck.
+
 Use `Evidence` for a title, exact revision and location, and a source excerpt from
 a material or claim query. Its optional child is a trusted component, such as a
 button invoking a captured Knowledgebase read. In the component Lab, open

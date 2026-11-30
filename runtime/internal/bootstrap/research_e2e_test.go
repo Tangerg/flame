@@ -69,6 +69,11 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	waitCallContributorState(t, r, deliverables.ID, protocol.MCPServerConnected)
 	deliverables = r.pluginInstallation(deliverables.ID)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
+	if !slices.ContainsFunc(installed.Selected.Skills, func(skill protocol.PluginSkill) bool {
+		return skill.Name == "review-supplier-quotes"
+	}) {
+		t.Fatal("the installed research package did not admit its quote review skill")
+	}
 	if !slices.ContainsFunc(installed.Selected.Components, func(component protocol.PluginClientComponent) bool {
 		return component.ID == "work-inbox" && component.Placement == extension.ComponentPlacementWorkspaceView &&
 			component.Contribution == "knowledgebase-operations"

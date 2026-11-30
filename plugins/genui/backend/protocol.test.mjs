@@ -13,7 +13,11 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import { A2UI_VERSION, CATALOG_ID } from "../contracts/catalog";
 import { limits, Presentation } from "../contracts/document";
-import { dataReviewRequest, interfaceRequest } from "../contracts/fixture";
+import {
+  dataReviewRequest,
+  interfaceRequest,
+  quoteReviewRequest,
+} from "../contracts/fixture";
 
 const presentationTool = "ui_present";
 const backendTestTimeout = 60_000;
@@ -152,6 +156,30 @@ it(
       });
       expect(invalidAnalysis.isError).toBe(true);
       expect(invalidAnalysis.content[0].text).toContain("/draft");
+
+      const quotes = quoteReviewRequest();
+      const acceptedQuotes = await client.callTool({
+        name: presentationTool,
+        arguments: quotes,
+      });
+      expect(acceptedQuotes.isError, acceptedQuotes.content[0]?.text).not.toBe(
+        true,
+      );
+      expect(
+        Presentation.read(
+          JSON.stringify(acceptedQuotes.structuredContent),
+        ).snapshot(),
+      ).toEqual({ ...quotes, contributions: [] });
+      const chart = quotes.messages[0].createSurface.components.find(
+        ({ id }) => id === "chart",
+      );
+      chart.valueField = "calculation/constructor";
+      const invalidQuotes = await client.callTool({
+        name: presentationTool,
+        arguments: quotes,
+      });
+      expect(invalidQuotes.isError).toBe(true);
+      expect(invalidQuotes.content[0].text).toMatch(/^invalid_presentation:/);
 
       const initialResult = structuredClone(request);
       initialResult.messages[0].createSurface.dataModel.data.operations = {
