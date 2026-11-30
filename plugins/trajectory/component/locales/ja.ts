@@ -117,4 +117,17 @@ export const ja: Record<string, string> = {
   "image.zoomOut": "画像を縮小",
   "image.description": "画像の説明",
   "image.unavailable": "この記録された画像を表示できませんでした。",
+  "import.json": "JSON から会話をインポート…",
+  "import.readFailed":
+    "選択したファイルを読み取れませんでした。もう一度選択するか、別の JSON ファイルを選択してください。",
+  "import.notJson":
+    "選択したファイルは有効な JSON ではありません。Flame からエクスポートした会話 JSON ファイルを選択してください。",
+  "import.failed":
+    "会話をインポートできませんでした。Flame からエクスポートした会話 JSON ファイルでもう一度お試しください。",
+  "import.success": "「{{title}}」をインポートしました。",
+  "import.refreshFailed":
+    "会話をインポートしました。もう一度開いて表示を更新してください。",
+  "import.untitled": "無題のセッション",
+  "import.unconfirmed":
+    "インポート結果は未確認です。インポートコマンドを再実行して元の操作を確認してください。",
 };

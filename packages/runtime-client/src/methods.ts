@@ -233,7 +233,7 @@ export interface Methods {
       params: ExportTrajectoryRequest,
       signal?: AbortSignal,
     ) => Promise<ExportTrajectoryResponse>;
-    import: (artifact: SessionArtifact) => MutationPromise<ImportSessionResponse>;
+    import: (artifact: SessionArtifact, signal?: AbortSignal) => MutationPromise<ImportSessionResponse>;
   };
   projects: {
     background: {
@@ -547,10 +547,7 @@ export function createMethods(
       export: (sessionId, format, signal) =>
         call("sessions.export", { sessionId, format }, { signal }),
       exportTrajectory: (params, signal) => call("sessions.exportTrajectory", params, { signal }),
-      import: (artifact) =>
-        call("sessions.import", {
-          artifact,
-        }),
+      import: (artifact, signal) => call("sessions.import", { artifact }, { signal }),
     },
     projects: {
       background: {

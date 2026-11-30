@@ -300,9 +300,9 @@ class ComponentInstance {
       workspace,
       project: this.sources.project ? Object.freeze({ ...this.sources.project }) : undefined,
       binding: this.sources.binding ? structuredClone(this.sources.binding) : undefined,
-      openSession: (sessionId: string) => {
+      openSession: (sessionId, options) => {
         signal.throwIfAborted();
-        return track((reading) => openSession(sessionId, reading));
+        return track((reading) => openSession(sessionId, reading, options));
       },
       views:
         this.sources.views &&
@@ -330,7 +330,7 @@ class ComponentInstance {
         signal.throwIfAborted();
         return this.sources.compose(context, composition);
       },
-    });
+    } satisfies ComponentContext);
     return context;
   }
   // Only client effects register commands and observe root Run settlements.

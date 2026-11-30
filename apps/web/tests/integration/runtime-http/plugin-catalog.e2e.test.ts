@@ -110,9 +110,6 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       createMemoryNavigator(),
       { openPath: async () => false, revealPath: async () => false },
       () => false,
-      web.agent.access,
-      web.runtime,
-      web.notifications,
     );
     const appearance = createAppearanceStore(() => localStorage);
     const namespace = fixture.negotiated?.limits.idempotency.namespace;

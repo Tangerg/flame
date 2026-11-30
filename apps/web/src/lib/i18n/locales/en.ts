@@ -667,16 +667,6 @@ export const en = {
   "folders.empty.title": "No folders",
   "folders.error.title": "Couldn’t load folders",
   "folders.error.sub": "Check the Runtime connection.",
-  "convExport.import": "Import conversation from JSON…",
-  "convExport.importSuccess": "Imported “{{title}}”.",
-  "convExport.unsupported": "This Runtime doesn’t support session export or import.",
-  "convExport.readFailed":
-    "Couldn’t read the selected file. Select it again or choose another JSON file.",
-  "convExport.notJson":
-    "The selected file isn’t valid JSON. Choose a conversation JSON file exported from Flame.",
-  "convExport.importFailed":
-    "Couldn’t import the conversation. Try again with a conversation JSON file exported from Flame.",
-  "convExport.importRefreshFailed": "Conversation imported. Open it again to refresh its view.",
   "connection.error.insecureBearer": "Use HTTPS to send a token to a remote Runtime.",
   "connection.error.storage": "The Runtime address couldn’t be saved.",
   "settings.connection.remoteName": "Remote Runtime name",

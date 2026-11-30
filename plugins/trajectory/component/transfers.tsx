@@ -1,8 +1,13 @@
-import { useEffect } from "react";
-import { type ComponentContext, type PluginComponentProps, useTranslator } from "@flame/component-sdk";
+import { useEffect, useState } from "react";
+import {
+  type ComponentContext,
+  type PluginComponentProps,
+  useTranslator,
+} from "@flame/component-sdk";
 import { asSessionId } from "@flame/runtime-client";
 import { stringifyJSON } from "@frame/sdk/json";
 import { catalogs } from "./catalogs";
+import { createSessionImport } from "./importSession";
 
 type Format = "md" | "json" | "trajectory";
 
@@ -46,9 +51,15 @@ async function saveSessionExport(
   });
 }
 
-export function SessionExports({ context, locale }: PluginComponentProps) {
+export function SessionTransfers({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
+  const [importSession] = useState(createSessionImport);
   useEffect(() => {
+    const stopImport = context.registerCommand({
+      id: "import-json",
+      label: t("import.json"),
+      run: (invocation) => importSession(context, invocation, t),
+    });
     const commands = [
       { id: "markdown", label: t("export.markdown"), format: "md" },
       { id: "json", label: t("export.json"), format: "json" },
@@ -65,8 +76,9 @@ export function SessionExports({ context, locale }: PluginComponentProps) {
       }),
     );
     return () => {
+      stopImport();
       for (const stop of stops) stop();
     };
-  }, [context, t]);
+  }, [context, importSession, t]);
   return null;
 }

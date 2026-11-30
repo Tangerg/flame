@@ -43,7 +43,7 @@ Ordinary stateless exports remain React components.
 The Host passes `locale` as a React prop while the captured `context` and its
 signal stay stable for the same target. `useContextState(context)` associates
 reads and notices with that signal and ignores updates from a retired capture.
-Component runtime profile 5 requires rebuilding the graphical Host and packages
+Component runtime profile 9 requires rebuilding the graphical Host and packages
 together. The compiled module graph declares the target runtime profile even for
 components with zero shared imports. Pass `locale` to `useTranslator` and
 locale-sensitive formatters.
@@ -51,7 +51,7 @@ locale-sensitive formatters.
 `clientEffect` placement requires client scope and has no navigation material or
 renderer selector. The Host mounts it for the admitted release independently of
 Session navigation. It receives no implied active Session or workspace snapshot.
-The Trajectory package uses this lifetime for its export commands.
+The Trajectory package uses this lifetime for its import and export commands.
 
 Client effects (including shared client effects) use `context.registerCommand({id, label, combo?, run})`.
 It contributes an actual command
@@ -60,7 +60,11 @@ to the installed component; the Host namespaces their persistent shortcut identi
 by installation and component, rejects duplicate local registrations, and returns
 an unregister function. Labels are already localized display text. Dispatch
 captures the current `sessionId` before asynchronous work and passes it with the
-component's signal. Accepted work is joined; withdrawal refuses new dispatches and
+component's signal. A command's `pickTextFile(accept)` opens the Host file picker
+within that invocation; cancellation returns null and retirement aborts any
+pending selection. A command may return localized text for a success notification.
+Components can request a fresh history projection when opening a rewritten
+Session with `openSession(id, { refreshHistory: true })`. Accepted work is joined; withdrawal refuses new dispatches and
 ends the captured signal. Failures retain their cause and appear in the command's
 notification and plugin diagnostics while its source remains current.
 

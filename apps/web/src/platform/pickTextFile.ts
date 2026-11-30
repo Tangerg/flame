@@ -1,5 +1,6 @@
 // Cancellation and an empty selection resolve null; a failed read of a selected file rejects.
-export function pickTextFile(accept: string): Promise<string | null> {
+export function pickTextFile(accept: string, signal: AbortSignal): Promise<string | null> {
+  signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     let pending = true;
@@ -8,9 +9,12 @@ export function pickTextFile(accept: string): Promise<string | null> {
       pending = false;
       input.onchange = null;
       input.removeEventListener("cancel", cancel);
+      signal.removeEventListener("abort", abort);
       publish();
     };
     const cancel = () => settle(() => resolve(null));
+    const abort = () => settle(() => reject(signal.reason));
+    signal.addEventListener("abort", abort, { once: true });
     input.type = "file";
     input.accept = accept;
     input.addEventListener("cancel", cancel, { once: true });

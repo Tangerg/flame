@@ -2,7 +2,7 @@
 
 This optional package supplies a public Session trajectory view, a contextual
 `sessionAction` component for naming an investigation, and a `clientEffect` for
-export commands. The first two declare Session scope; the effect declares client
+session import and export commands. The first two declare Session scope; the effect declares client
 scope and remains mounted across Session navigation. All share one namespace-local
 prebuilt ESM module. The Go backend owns the Markdown conversion selected for this distribution.
 
@@ -39,9 +39,13 @@ JSON keeps exact opaque numeric values and the complete evidence envelope.
 Pending reads cannot begin a save after withdrawal. An accepted native file
 handoff is joined until it settles; cancellation is an ordinary outcome and a
 failed save keeps its original cause. Host file transfer owns the actual destination.
-The built-in client export paths are removed; import admission remains in the Host.
-Existing `chat.export.*` shortcut overrides must be reassigned to the installed
-commands in Shortcuts settings.
+The effect also imports portable JSON through the Host file picker. Runtime
+validates the archive, commits its history and retains the original command
+receipt. The effect opens the accepted Session and requests a fresh view of its
+history. Connection replacement retires the pending picker. An unconfirmed import
+keeps its original command while the effect is active; invoking it again checks
+that command. Reassign import and export shortcuts to the installed commands in
+Shortcuts settings.
 
 The Session row menu offers the action using local admitted metadata. Opening it
 captures that row's accepted ID, revision and title as `context.sessionTarget`.

@@ -1,5 +1,5 @@
 {
-  "profile": "io.github.tangerg.flame/component-runtime@8",
+  "profile": "io.github.tangerg.flame/component-runtime@9",
   "browserTargets": [
     "chrome137",
     "safari26"

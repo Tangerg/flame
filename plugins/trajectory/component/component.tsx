@@ -45,7 +45,7 @@ import {
   TextField,
 } from "@flame/ui";
 import { catalogs } from "./catalogs";
-export { SessionExports } from "./exports";
+export { SessionTransfers } from "./transfers";
 
 type AcceptedPage = {
   page: Page<TrajectoryEntry>;

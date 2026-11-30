@@ -123,4 +123,17 @@ export const de: Record<string, string> = {
   "image.description": "Bildbeschreibung",
   "image.unavailable":
     "Dieses aufgezeichnete Bild konnte nicht angezeigt werden.",
+  "import.json": "Unterhaltung aus JSON importieren…",
+  "import.readFailed":
+    "Die ausgewählte Datei konnte nicht gelesen werden. Wähle sie erneut aus oder wähle eine andere JSON-Datei.",
+  "import.notJson":
+    "Die ausgewählte Datei ist kein gültiges JSON. Wähle eine aus Flame exportierte Unterhaltungs-JSON-Datei.",
+  "import.failed":
+    "Unterhaltung konnte nicht importiert werden. Versuche es erneut mit einer aus Flame exportierten Unterhaltungs-JSON-Datei.",
+  "import.success": "„{{title}}“ importiert.",
+  "import.refreshFailed":
+    "Unterhaltung importiert. Öffne sie erneut, um die Ansicht zu aktualisieren.",
+  "import.untitled": "Unbenannte Sitzung",
+  "import.unconfirmed":
+    "Das Importergebnis ist unbestätigt. Führe den Importbefehl erneut aus, um den ursprünglichen Vorgang zu prüfen.",
 };

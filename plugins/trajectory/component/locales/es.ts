@@ -125,4 +125,17 @@ export const es: Record<string, string> = {
   "image.zoomOut": "Reducir imagen",
   "image.description": "Descripción de la imagen",
   "image.unavailable": "No se pudo mostrar esta imagen registrada.",
+  "import.json": "Importar conversación desde JSON…",
+  "import.readFailed":
+    "No se pudo leer el archivo seleccionado. Vuelve a seleccionarlo o elige otro archivo JSON.",
+  "import.notJson":
+    "El archivo seleccionado no es un JSON válido. Elige un archivo JSON de conversación exportado desde Flame.",
+  "import.failed":
+    "No se pudo importar la conversación. Inténtalo de nuevo con un archivo JSON de conversación exportado desde Flame.",
+  "import.success": "«{{title}}» importada.",
+  "import.refreshFailed":
+    "Conversación importada. Vuelve a abrirla para actualizar la vista.",
+  "import.untitled": "Sesión sin título",
+  "import.unconfirmed":
+    "El resultado de la importación no se ha confirmado. Vuelve a ejecutar el comando para comprobar la operación original.",
 };

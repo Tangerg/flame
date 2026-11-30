@@ -14,8 +14,7 @@ import { createRuntimeConnection } from "@/features/connection/adapters/runtimeC
 import { bindGoalRuntime } from "@/features/goal/adapters/runtimeGoalCommandsGateway";
 import { createGoals } from "@/features/goal/application/goals";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
-import { bindConversationImportRuntime } from "@/features/workspace/adapters/runtimeConversationImportGateway";
-import { createConversationImport } from "@/features/workspace/application/conversationImport";
+import { createSessionImport } from "../../../../../plugins/trajectory/component/importSession";
 import { createMemoryNavigator } from "@/lib/navigation.testkit";
 import { createBrowserHost } from "@/platform/browserHost";
 import { createProviderGate } from "./fakeProvider";
@@ -74,9 +73,8 @@ it("dispatches both commands after the desktop host supplies its local credentia
     connection.scope,
     notifications,
   );
-  const imports = createConversationImport(agent.access, connection.access, notifications, {
-    pickText: async () => JSON.stringify(artifact),
-  });
+  const importOwner = new AbortController();
+  const { signal } = importOwner;
   const goals = createGoals();
   const preferences = new Map<string, unknown>();
   let kernel: Awaited<ReturnType<typeof startKernel>> | undefined;
@@ -98,9 +96,6 @@ it("dispatches both commands after the desktop host supplies its local credentia
           });
           lifetime.defer(binding.dispose);
           lifetime.defer(
-            bindConversationImportRuntime(imports, connection.client, connection.scope),
-          );
-          lifetime.defer(
             bindGoalRuntime(agent.access, connection.client, goals.commands, connection.scope),
           );
         },
@@ -118,11 +113,19 @@ it("dispatches both commands after the desktop host supplies its local credentia
     if (!goalCommands) throw new Error("the Goal command target was not bound");
     const objective = "E2E_GOAL_AFTER_CREDENTIAL verify desktop startup.";
     const [importOutcome, goalOutcome] = await Promise.allSettled([
-      imports.importConversationJson(),
+      createSessionImport()(
+        {
+          runtime: connection.client(),
+          track: (operation) => operation(signal),
+          openSession: (sessionId, options) =>
+            agent.access.openExistingAgentSession(sessionId, signal, options),
+        },
+        { signal, pickTextFile: async () => JSON.stringify(artifact) },
+        (key) => key,
+      ),
       goalCommands.start({ sessionId: goalSessionId, objective }),
     ]);
-    expect.soft(importOutcome).toEqual({ status: "fulfilled", value: undefined });
-    expect.soft(notices).toEqual(["success"]);
+    expect.soft(importOutcome).toEqual({ status: "fulfilled", value: "import.success" });
     expect.soft(agent.access.getActiveSessionId()).toBe(sourceId);
     expect.soft(goalOutcome).toEqual({ status: "fulfilled", value: undefined });
 
@@ -136,6 +139,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
       status: "active",
     });
   } finally {
+    importOwner.abort();
     credentialArrives.resolve();
     gate.release.resolve();
     fixture.providerGate = undefined;

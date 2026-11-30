@@ -116,4 +116,17 @@ export const ko: Record<string, string> = {
   "image.zoomOut": "이미지 축소",
   "image.description": "이미지 설명",
   "image.unavailable": "이 기록된 이미지를 표시할 수 없습니다.",
+  "import.json": "JSON에서 대화 가져오기…",
+  "import.readFailed":
+    "선택한 파일을 읽을 수 없습니다. 다시 선택하거나 다른 JSON 파일을 선택하세요.",
+  "import.notJson":
+    "선택한 파일이 올바른 JSON이 아닙니다. Flame에서 내보낸 대화 JSON 파일을 선택하세요.",
+  "import.failed":
+    "대화를 가져올 수 없습니다. Flame에서 내보낸 대화 JSON 파일로 다시 시도하세요.",
+  "import.success": "“{{title}}”을(를) 가져왔습니다.",
+  "import.refreshFailed":
+    "대화를 가져왔습니다. 다시 열어 화면을 새로 고치세요.",
+  "import.untitled": "제목 없는 세션",
+  "import.unconfirmed":
+    "가져오기 결과가 확인되지 않았습니다. 가져오기 명령을 다시 실행하여 원래 작업을 확인하세요.",
 };

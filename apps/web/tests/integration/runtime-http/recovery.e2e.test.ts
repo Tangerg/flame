@@ -24,9 +24,7 @@ import {
 import { createComposer } from "@/features/composer/adapters/composerStatePorts";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
-import { NotificationFeed } from "@/features/notifications/public/notifications";
-import { bindConversationImportRuntime } from "@/features/workspace/adapters/runtimeConversationImportGateway";
-import { createConversationImport } from "@/features/workspace/application/conversationImport";
+import { createSessionImport } from "../../../../../plugins/trajectory/component/importSession";
 import { queryClient } from "@/lib/queryClient";
 import {
   type ProviderGate,
@@ -296,12 +294,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     web.connection.start(
       runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
     );
-    const presentations: string[] = [];
-    const notifications = new NotificationFeed(({ level }) => presentations.push(level));
-    const imports = createConversationImport(access, web.runtime, notifications, {
-      pickText: async () => JSON.stringify(artifact),
-    });
-    const unbind = bindConversationImportRuntime(imports, () => client, web.connection.scope);
+    const importOwner = new AbortController();
+    const { signal } = importOwner;
+    const importer = createSessionImport();
+    const importContext = {
+      runtime: client,
+      track: <P extends Promise<unknown>>(operation: (signal: AbortSignal) => P) =>
+        operation(signal),
+      openSession: (sessionId: string, options?: { refreshHistory?: boolean }) =>
+        access.openExistingAgentSession(sessionId, signal, options),
+    };
+    const importSession = () => importer(
+      importContext,
+      { signal, pickTextFile: async () => JSON.stringify(artifact) },
+      (key) => key,
+    );
     const kernel = await startKernel([
       definePlugin({
         name: "flame.test.session-summary-query",
@@ -322,7 +329,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await expect(fetchAgentSessionSummary(sourceId)).resolves.toBeNull();
       const generation = web.connection.stream.connectionGeneration();
       if (!generation) throw new Error("the Runtime had no initial connection");
-      const importing = imports.importConversationJson();
+      const importing = importSession();
       await expect(within(committed.promise, "the import receipt")).resolves.toBe(200);
       web.connection.stream.reportConnectionLoss(generation);
       expect(web.connection.stream.connectionGeneration()).toBeNull();
@@ -343,7 +350,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         model: source.model,
       });
       expect(web.agent.dependencies.view.getSession(sourceId)).toBeUndefined();
-      expect(presentations).toEqual(["success"]);
       await expect(fixture.client.sessions.snapshot(sourceId)).resolves.toMatchObject({
         session: { id: sourceId, title },
         runs: [expect.objectContaining({ id: run.result.runId })],
@@ -362,8 +368,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       web.agent.projection.store.getState().ensureSession(sourceId);
       await expect(access.synchronizeRewrittenSessionView(sourceId)).resolves.toBe(true);
       expect(access.activeAgentConversation()?.messages).toEqual([]);
-      await imports.importConversationJson();
-      expect(presentations).toEqual(["success", "success"]);
+      await expect(importSession()).resolves.toBe("import.success");
       await expect
         .poll(() => access.activeAgentConversation()?.messages)
         .toContainEqual(expect.objectContaining({ role: "user", runId: run.result.runId }));
@@ -372,9 +377,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       releaseCatalog.resolve();
       unsubscribe();
       queryClient.removeQueries({ queryKey });
-      unbind();
+      importOwner.abort();
       await stopKernel(kernel);
-      notifications.dispose();
       web.dispose();
       await client.close();
       await fixture.client.sessions.delete(sourceId);

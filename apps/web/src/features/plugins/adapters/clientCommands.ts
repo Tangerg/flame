@@ -11,6 +11,7 @@ import { COMMAND } from "@/features/command/public/extensionPoints";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { failureMessage } from "@/lib/diagnostics";
 import { packageId } from "@/features/plugins/adapters/packages";
+import { pickTextFile } from "@/platform/pickTextFile";
 
 export function createClientCommandRegistration(
   lifetime: ContributionScope,
@@ -35,7 +36,14 @@ export function createClientCommandRegistration(
       if (registered.get(localId) !== registration)
         throw new Error("The client command has been withdrawn.");
       const sessionId = captureSessionId() || undefined;
-      await trackContributionIO(lifetime, async () => run({ sessionId, signal }));
+      const message = await trackContributionIO(lifetime, async () =>
+        run({
+          sessionId,
+          signal,
+          pickTextFile: (accept) => pickTextFile(accept, signal),
+        }),
+      );
+      if (message && !signal.aborted) notifications.show({ level: "success", message });
     };
     const contribution = lifetime.add(COMMAND, {
       id: JSON.stringify(["package", component.installationId, component.componentId, localId]),

@@ -113,4 +113,14 @@ export const zh: Record<string, string> = {
   "image.zoomOut": "缩小图片",
   "image.description": "图片说明",
   "image.unavailable": "无法显示这张已记录的图片。",
+  "import.json": "从 JSON 导入对话…",
+  "import.readFailed":
+    "无法读取所选文件。请重新选择该文件，或选择其他 JSON 文件。",
+  "import.notJson":
+    "所选文件不是有效的 JSON。请选择从 Flame 导出的对话 JSON 文件。",
+  "import.failed": "无法导入对话。请使用从 Flame 导出的对话 JSON 文件重试。",
+  "import.success": "已导入“{{title}}”。",
+  "import.refreshFailed": "对话已导入。请重新打开以刷新视图。",
+  "import.untitled": "未命名会话",
+  "import.unconfirmed": "导入结果待确认。再次运行导入命令可查询原操作。",
 };

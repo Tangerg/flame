@@ -18,12 +18,12 @@
   },
   "components": [
     {
-      "id": "session-exports",
-      "title": "Session exports",
+      "id": "session-transfers",
+      "title": "Session transfers",
       "scope": "client",
       "placement": "clientEffect",
       "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "SessionExports"
+      "export": "SessionTransfers"
     },
     {
       "id": "trajectory",

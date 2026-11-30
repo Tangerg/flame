@@ -120,4 +120,17 @@ export const en: Record<string, string> = {
   "image.zoomOut": "Zoom out image",
   "image.description": "Image description",
   "image.unavailable": "This recorded image couldn’t be displayed.",
+  "import.json": "Import conversation from JSON…",
+  "import.readFailed":
+    "Couldn’t read the selected file. Select it again or choose another JSON file.",
+  "import.notJson":
+    "The selected file isn’t valid JSON. Choose a conversation JSON file exported from Flame.",
+  "import.failed":
+    "Couldn’t import the conversation. Try again with a conversation JSON file exported from Flame.",
+  "import.success": "Imported “{{title}}”.",
+  "import.refreshFailed":
+    "Conversation imported. Open it again to refresh its view.",
+  "import.untitled": "Untitled session",
+  "import.unconfirmed":
+    "Import outcome is unconfirmed. Run the import command again to check the original.",
 };

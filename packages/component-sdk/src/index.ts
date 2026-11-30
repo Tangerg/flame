@@ -182,13 +182,14 @@ export type FileSaveResult = "requested" | "saved" | "canceled";
 export interface ClientCommandInvocation {
   readonly sessionId?: string;
   readonly signal: AbortSignal;
+  pickTextFile(accept: string): Promise<string | null>;
 }
 
 export interface ClientCommand {
   readonly id: string;
   readonly label: string;
   readonly combo?: string;
-  run(invocation: ClientCommandInvocation): void | Promise<void>;
+  run(invocation: ClientCommandInvocation): void | string | Promise<void | string>;
 }
 
 export interface RootRunSettlement {
@@ -234,6 +235,7 @@ export interface ComponentContext {
   readonly binding?: Readonly<PluginOperationBinding>;
   readonly openSession?: (
     sessionId: string,
+    options?: { readonly refreshHistory?: boolean },
   ) => Promise<ComponentSessionOpenOutcome>;
   readonly views?: ComponentViews;
   // Only clientEffect placements register global commands. IDs belong to the

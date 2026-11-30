@@ -96,9 +96,6 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     navigation.navigator,
     host,
     connection.localWorkspaceAvailable,
-    agent.access,
-    connection.access,
-    messages,
   );
   const projects = createProjects(connection.client, workspace.access);
   const directory = createWorkingDirectoryPicker(

@@ -108,9 +108,6 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     navigation,
     host,
     () => false,
-    agent.access,
-    runtime,
-    messages,
   );
   workspace.dock.activate(VISUAL_RUNTIME_GENERATION.storeNamespace);
   const directory = createWorkingDirectoryPicker(

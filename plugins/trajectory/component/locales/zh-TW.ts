@@ -113,4 +113,14 @@ export const zhTW: Record<string, string> = {
   "image.zoomOut": "縮小圖片",
   "image.description": "圖片說明",
   "image.unavailable": "無法顯示這張已記錄的圖片。",
+  "import.json": "從 JSON 匯入對話…",
+  "import.readFailed":
+    "無法讀取所選檔案。請重新選取該檔案，或選擇其他 JSON 檔案。",
+  "import.notJson":
+    "所選檔案不是有效的 JSON。請選擇從 Flame 匯出的對話 JSON 檔案。",
+  "import.failed": "無法匯入對話。請使用從 Flame 匯出的對話 JSON 檔案重試。",
+  "import.success": "已匯入「{{title}}」。",
+  "import.refreshFailed": "對話已匯入。請重新開啟以重新整理畫面。",
+  "import.untitled": "未命名工作階段",
+  "import.unconfirmed": "匯入結果待確認。再次執行匯入命令可查詢原操作。",
 };

@@ -9,7 +9,6 @@ export type NotifySource =
   | "composer"
   | "events"
   | "goal"
-  | "import"
   | "mcp"
   | "project"
   | "render"
