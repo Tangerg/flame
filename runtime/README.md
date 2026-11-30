@@ -2739,6 +2739,11 @@ tools withheld from the initial manifest form the Run's frozen deferred set, whi
 Run's `search_tools` owns. Its declaration is static text; plugin activation, MCP
 reconnects and catalog changes reach later Runs only through that set.
 
+A refresh can confirm a captured user Tool again if the original connection,
+declaration, and effective concurrency policy still match. The Run invokes the
+original SDK executable so any Tool input continuation keeps its original
+binding.
+
 Each model request of a layer with deferred tools ends with one Runtime-owned User
 message framed as `<flame-context kind="deferred-tools">`, the single framing Runtime
 uses for the context it authors (recalled memory and retained shells use the same frame

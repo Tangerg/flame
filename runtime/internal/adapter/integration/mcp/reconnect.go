@@ -112,11 +112,11 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, 
 		c.trackSessionLocked(session, &ownedSession{closeFn: cleanupSession, managed: observation})
 	}
 	owned := c.sessions[session]
-	var toolVersion uint64
+	var catalogVersion uint64
 	if owned != nil {
-		toolVersion = owned.toolVersion
+		catalogVersion = owned.catalogVersion
 	}
-	return session, owned, toolVersion, err
+	return session, owned, catalogVersion, err
 }
 
 func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, handshake mcpserver.HandshakeTimeout, signIn *authorizationAttemptHandler) error {
@@ -124,7 +124,7 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 		prepared.config.oauth = signIn
 	}
 	cfg := prepared.config
-	session, owned, toolVersion, err := c.adoptLaunchSession(ctx, prepared, handshake)
+	session, owned, catalogVersion, err := c.adoptLaunchSession(ctx, prepared, handshake)
 	step := mcpserver.FailureConnection
 	var verifiedTools []Executable
 	if err == nil {
@@ -168,7 +168,7 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	target.attempt = nil
 	switch {
 	case err == nil:
-		c.connectLocked(attempt, session, owned, cfg, verifiedTools, toolVersion)
+		c.connectLocked(attempt, session, owned, cfg, verifiedTools, catalogVersion)
 		c.publishToolsLocked(target.id)
 	case target.session == nil:
 		target.fail(err, step)
@@ -187,15 +187,12 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	return err
 }
 
-func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession, owned *ownedSession, cfg ServerConfig, tools []Executable, toolVersion uint64) {
+func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession, owned *ownedSession, cfg ServerConfig, tools []Executable, catalogVersion uint64) {
 	target := attempt.target
 	previous := target.session
-	for index := range tools {
-		tools[index].catalogVersion = toolVersion
-	}
-	target.markConnected(session, tools)
+	target.markConnected(session, tools, catalogVersion)
 	if owned != nil && owned.toolChanges != nil {
-		c.watchToolChangesLocked(session, owned, cfg, toolVersion)
+		c.watchToolChangesLocked(session, owned, cfg)
 	}
 	target.config = cfg.Server.Clone()
 	target.oauth = cfg.oauth

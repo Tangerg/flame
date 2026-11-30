@@ -14,7 +14,7 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func (p *Pool) RestoreInstalledTools(ctx context.Context, refs []domaintool.Ref, activations []plugin.Activation, prepare ToolPreparation) (_ []toolcontract.Tool, _ func() error, err error) {
+func (p *Pool) RestoreInstalledTools(ctx context.Context, refs []domaintool.Ref, activations []plugin.Activation, prepare InstalledToolPreparation) (_ []toolcontract.Tool, _ func() error, err error) {
 	if prepare == nil {
 		return nil, nil, errors.New("mcp: restored tools require call preparation")
 	}
@@ -97,7 +97,7 @@ func (p *Pool) borrowOriginal(ctx context.Context, source mcpserver.ID, activati
 	return use, descriptor, err
 }
 
-func (p *Pool) restoreSourceTools(use *BorrowedSession, source mcpserver.ID, descriptor mcpserver.Server, requested map[domaintool.Ref]struct{}, prepare ToolPreparation, tools map[domaintool.Ref]toolcontract.Tool) error {
+func (p *Pool) restoreSourceTools(use *BorrowedSession, source mcpserver.ID, descriptor mcpserver.Server, requested map[domaintool.Ref]struct{}, prepare InstalledToolPreparation, tools map[domaintool.Ref]toolcontract.Tool) error {
 	if _, err := p.SessionActor(use.Context(), source, use.Session()); err != nil {
 		return err
 	}
@@ -114,15 +114,12 @@ func (p *Pool) restoreSourceTools(use *BorrowedSession, source mcpserver.ID, des
 		return err
 	}
 	for _, candidate := range candidates {
-		ref, found, err := IdentifyTool(candidate)
-		if err != nil || !found {
-			return errors.Join(ErrUnavailable, err)
-		}
+		ref := candidate.reference
 		if _, wanted := requested[ref]; !wanted {
 			continue
 		}
 		candidate.held, candidate.owner = use, p.inner
-		tools[ref] = authorizedTool{source: candidate, registry: p.registry, pool: p, prepare: prepare}
+		tools[ref] = authorizedTool{source: candidate, pool: p, prepare: prepare}
 	}
 	return nil
 }

@@ -15,25 +15,25 @@ func (c *connections) toolListChanged(_ context.Context, request *sdk.ToolListCh
 	if c.closed || owned == nil || owned.close != nil || owned.toolChanges == nil {
 		return
 	}
-	owned.toolVersion++
+	owned.catalogVersion++
 	select {
 	case owned.toolChanges <- struct{}{}:
 	default:
 	}
 }
 
-func (c *connections) watchToolChangesLocked(session *sdk.ClientSession, owned *ownedSession, config ServerConfig, publishedVersion uint64) {
+func (c *connections) watchToolChangesLocked(session *sdk.ClientSession, owned *ownedSession, config ServerConfig) {
 	ctx, cancel := context.WithCancel(c.lifetime)
 	owned.cancelTools = cancel
 	c.observers.Add(1)
 	go func() {
 		defer c.observers.Done()
 		defer cancel()
-		c.watchToolChanges(ctx, session, owned, config, publishedVersion)
+		c.watchToolChanges(ctx, session, owned, config)
 	}()
 }
 
-func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientSession, owned *ownedSession, config ServerConfig, publishedVersion uint64) {
+func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientSession, owned *ownedSession, config ServerConfig) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -41,23 +41,24 @@ func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientS
 		case <-owned.toolChanges:
 		}
 		c.mu.Lock()
-		_, current := c.toolWatchTargetLocked(config.ID(), session, owned)
-		version := owned.toolVersion
+		target, current := c.toolWatchTargetLocked(config.ID(), session, owned)
+		version := owned.catalogVersion
+		refresh := current && version != target.verifiedCatalogVersion
 		c.mu.Unlock()
 		if !current {
 			return
 		}
-		if version == publishedVersion {
+		if !refresh {
 			continue
 		}
 		tools, err := sourceTools(ctx, c, config, session)
 		c.mu.Lock()
-		target, current := c.toolWatchTargetLocked(config.ID(), session, owned)
+		target, current = c.toolWatchTargetLocked(config.ID(), session, owned)
 		if !current || ctx.Err() != nil {
 			c.mu.Unlock()
 			return
 		}
-		if owned.toolVersion != version {
+		if owned.catalogVersion != version {
 			c.mu.Unlock()
 			continue
 		}
@@ -65,11 +66,7 @@ func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientS
 			target.markFailed(mcpserver.FailureToolDiscovery, err)
 			c.retireSessionLocked(session)
 		} else {
-			for index := range tools {
-				tools[index].catalogVersion = version
-			}
-			target.markConnected(session, tools)
-			publishedVersion = version
+			target.markConnected(session, tools, version)
 		}
 		c.publishToolsLocked(config.ID())
 		c.mu.Unlock()

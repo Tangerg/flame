@@ -30,7 +30,7 @@ func (b UserToolBinding) Validate() error {
 	return b.Reference.ValidateFingerprint(b.Authority)
 }
 
-func (p *Pool) RestoreUserTools(ctx context.Context, bindings []UserToolBinding, prepare ToolPreparation) (map[tool.Ref]toolcontract.Tool, error) {
+func (p *Pool) RestoreUserTools(ctx context.Context, bindings []UserToolBinding) (map[tool.Ref]toolcontract.Tool, error) {
 	if !p.externalDirectoryReady.Load() {
 		return nil, ErrOriginalCatalogPending
 	}
@@ -77,12 +77,9 @@ func (p *Pool) RestoreUserTools(ctx context.Context, bindings []UserToolBinding,
 			return nil, err
 		}
 		for _, executable := range catalog {
-			ref, found, err := IdentifyTool(executable)
-			if err != nil || !found {
-				return nil, errors.Join(ErrUnavailable, err)
-			}
+			ref := executable.reference
 			if slices.Contains(expected.refs, ref) {
-				tools[ref] = authorizedTool{source: executable, registry: p.registry, pool: p, prepare: prepare}
+				tools[ref] = authorizedTool{source: executable, pool: p}
 			}
 		}
 		for _, ref := range expected.refs {
@@ -106,9 +103,9 @@ func (c *connections) userCatalog(ctx context.Context, definition mcpserver.Serv
 	if c.closed {
 		return nil, errConnectionsClosed
 	}
-	current := c.find(definition.ID())
+	current := c.verifiedCatalogLocked(definition.ID())
 	// An admitted empty catalog proves absence. A failed attempt never observed the tools.
-	if current == nil || current.session == nil || !current.config.SameConnection(definition) {
+	if current == nil || !current.config.SameConnection(definition) {
 		return nil, fmt.Errorf("%w: %s", ErrOriginalCatalogPending, definition.ID())
 	}
 	return slices.Clone(current.tools), nil

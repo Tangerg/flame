@@ -62,17 +62,17 @@ func sourceTools(ctx context.Context, owner *connections, descriptor ServerConfi
 	for index, executable := range tools {
 		result[index] = Executable{Tool: executable, config: config, owner: owner, session: session, callKey: callKey}
 	}
-	if err := validateSourceToolMaterial(server, result); err != nil {
+	if err := admitSourceTools(server, result); err != nil {
 		return nil, err
 	}
 	return result, nil
 }
 
-func validateSourceToolMaterial(server mcpserver.ID, tools []Executable) error {
+func admitSourceTools(server mcpserver.ID, tools []Executable) error {
 	if err := mcpserver.ValidateRemoteToolCount(len(tools)); err != nil {
 		return fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
 	}
-	for _, tool := range tools {
+	for index, tool := range tools {
 		ref, found, err := IdentifyTool(tool)
 		if err != nil {
 			return fmt.Errorf("mcp: validate tool from server %q: %w", server, err)
@@ -89,6 +89,12 @@ func validateSourceToolMaterial(server mcpserver.ID, tools []Executable) error {
 		if err := mcpserver.ValidateRemoteToolDescription(definition.Description); err != nil {
 			return fmt.Errorf("mcp: validate tool %q from server %q: %w", definition.Name, server, err)
 		}
+		declaration, err := framevalue.EncodeJSON(definition)
+		if err != nil {
+			return fmt.Errorf("mcp: encode tool %q from server %q: %w", remote, server, err)
+		}
+		tools[index].reference = ref
+		tools[index].declaration = declaration
 	}
 	return nil
 }
@@ -97,6 +103,8 @@ type sourceCallMetadata struct{ _ byte }
 
 type Executable struct {
 	toolcontract.Tool
+	reference      domaintool.Ref
+	declaration    framevalue.JSON
 	config         ServerConfig
 	owner          *connections
 	session        *sdk.ClientSession
@@ -124,6 +132,19 @@ func (t Executable) Current() bool {
 		return t.held.ctx.Err() == nil
 	}
 	return t.owner != nil && t.owner.current(t.config.ID(), t.session, t.catalogVersion)
+}
+
+func (t Executable) sameDispatchContract(current Executable, invocation toolcontract.Invocation) bool {
+	if t.declaration != current.declaration {
+		return false
+	}
+	originalPolicy, currentPolicy := t.ConcurrencyPolicy(), current.ConcurrencyPolicy()
+	if originalPolicy == nil || currentPolicy == nil {
+		return originalPolicy == nil && currentPolicy == nil
+	}
+	originalKey, originalConcurrent := originalPolicy(invocation)
+	currentKey, currentConcurrent := currentPolicy(invocation)
+	return originalKey == currentKey && originalConcurrent == currentConcurrent
 }
 
 func (t Executable) WithCallMetadata(params sdk.ParamsBase) Executable {

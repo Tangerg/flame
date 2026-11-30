@@ -22,14 +22,14 @@ import (
 	"github.com/samber/lo"
 )
 
-type ToolPreparationConfig struct {
+type InstalledToolPreparationConfig struct {
 	Installations plugins.Store
 	Callbacks     *pluginmcp.Callbacks
 	Embeddings    func(context.Context) (*modeladapter.Embedder, bool, error)
 	Invalidations invalidation.Publish
 }
 
-func NewToolPreparation(config ToolPreparationConfig) (mcp.ToolPreparation, error) {
+func NewInstalledToolPreparation(config InstalledToolPreparationConfig) (mcp.InstalledToolPreparation, error) {
 	memoryContract, err := plugincontract.ParseCapability([]byte(memorycontract.CapabilityJSON))
 	if err != nil {
 		return nil, err
@@ -39,14 +39,9 @@ func NewToolPreparation(config ToolPreparationConfig) (mcp.ToolPreparation, erro
 	}
 	return func(ctx context.Context, executable mcp.Executable, host mcp.ToolHost) (mcp.ToolCall, func() error, error) {
 		source := executable.SourceConfig().Server
-		snapshot, installed, err := admitInstalledSource(ctx, config.Installations, source)
+		snapshot, err := admitInstalledSource(ctx, config.Installations, source)
 		if err != nil {
 			return nil, nil, err
-		}
-		if !installed {
-			return func(invocation toolcontract.Invocation) (toolcontract.Result, error) {
-				return executable.Call(ctx, invocation)
-			}, func() error { return nil }, nil
 		}
 		if snapshot.Selected.HasImplementation(source.Name, memoryContract) {
 			return prepareMemoryTool(ctx, executable, config.Callbacks, config.Embeddings, config.Invalidations)
@@ -55,26 +50,26 @@ func NewToolPreparation(config ToolPreparationConfig) (mcp.ToolPreparation, erro
 	}, nil
 }
 
-func admitInstalledSource(ctx context.Context, store plugins.Store, source mcpserver.Server) (plugin.Snapshot, bool, error) {
+func admitInstalledSource(ctx context.Context, store plugins.Store, source mcpserver.Server) (plugin.Snapshot, error) {
 	id, ok := source.Source.Origin().Installation()
 	if !ok {
-		return plugin.Snapshot{}, false, nil
+		return plugin.Snapshot{}, plugin.ErrInvalid
 	}
 	snapshot, found, err := store.Get(ctx, id)
 	if err != nil {
-		return plugin.Snapshot{}, false, err
+		return plugin.Snapshot{}, err
 	}
 	if !found || !snapshot.Installation.ServerEnabled(source.Name) {
-		return plugin.Snapshot{}, false, plugin.ErrUnavailable
+		return plugin.Snapshot{}, plugin.ErrUnavailable
 	}
 	current, err := snapshot.Installation.ServerSource(snapshot.Selected, source.Name)
 	if err != nil {
-		return plugin.Snapshot{}, false, err
+		return plugin.Snapshot{}, err
 	}
 	if current != source.Source {
-		return plugin.Snapshot{}, false, plugin.ErrUnavailable
+		return plugin.Snapshot{}, plugin.ErrUnavailable
 	}
-	return snapshot, true, nil
+	return snapshot, nil
 }
 
 func prepareInstalledTool(ctx context.Context, executable mcp.Executable, host mcp.ToolHost, invalidations invalidation.Publish) (mcp.ToolCall, func() error, error) {

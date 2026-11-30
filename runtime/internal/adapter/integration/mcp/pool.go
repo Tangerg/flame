@@ -166,7 +166,7 @@ func (p *Pool) Detach(name mcpserver.ID) error {
 	return p.inner.detach(name)
 }
 
-func (p *Pool) SetToolSink(sink func([]toolcontract.Tool), prepare ToolPreparation) error {
+func (p *Pool) SetToolSink(sink func([]toolcontract.Tool), prepare InstalledToolPreparation) error {
 	if sink == nil || prepare == nil {
 		return errors.New("mcp: tool sink and preparation are required")
 	}
@@ -307,7 +307,7 @@ type ToolHost func(context.Context) (sdk.ParamsBase, func() error, error)
 
 // On success the caller owns release even if final authority admission refuses
 // dispatch; on failure preparation releases what it acquired.
-type ToolPreparation func(context.Context, Executable, ToolHost) (ToolCall, func() error, error)
+type InstalledToolPreparation func(context.Context, Executable, ToolHost) (ToolCall, func() error, error)
 
 func (p *Pool) OpenCallbacks(ctx context.Context, id mcpserver.ID, session *sdk.ClientSession, callbacks ...pluginmcp.Callback) (sdk.ParamsBase, func(), error) {
 	if _, err := p.SessionActor(ctx, id, session); err != nil {

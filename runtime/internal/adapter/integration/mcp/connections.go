@@ -12,18 +12,20 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 var errConnectionsClosed = errors.New("mcp: connections closed")
 
 type server struct {
-	id          mcpserver.ID
-	config      mcpserver.Server
-	session     *sdk.ClientSession
-	tools       []Executable
-	unavailable mcpserver.ConnectionState
-	failure     mcpserver.ConnectionFailure
-	cause       error
+	id                     mcpserver.ID
+	config                 mcpserver.Server
+	session                *sdk.ClientSession
+	tools                  []Executable
+	verifiedCatalogVersion uint64
+	unavailable            mcpserver.ConnectionState
+	failure                mcpserver.ConnectionFailure
+	cause                  error
 
 	oauth oauthAuthorization
 
@@ -54,7 +56,11 @@ func (s *server) clearConnection() {
 	s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, "", "", nil
 }
 
-func (s *server) markConnected(session *sdk.ClientSession, tools []Executable) {
+func (s *server) markConnected(session *sdk.ClientSession, tools []Executable, version uint64) {
+	for index := range tools {
+		tools[index].catalogVersion = version
+	}
+	s.verifiedCatalogVersion = version
 	s.session, s.tools, s.unavailable, s.failure, s.cause = session, tools, "", "", nil
 }
 
@@ -85,13 +91,13 @@ type sessionCloseAttempt struct {
 }
 
 type ownedSession struct {
-	closeFn     func() error
-	managed     *installedObservation
-	close       *sessionCloseAttempt
-	end         *sessionEnd
-	toolChanges chan struct{}
-	toolVersion uint64
-	cancelTools context.CancelFunc
+	closeFn        func() error
+	managed        *installedObservation
+	close          *sessionCloseAttempt
+	end            *sessionEnd
+	toolChanges    chan struct{}
+	catalogVersion uint64
+	cancelTools    context.CancelFunc
 }
 
 type sessionEnd struct {
@@ -149,15 +155,41 @@ func (c *connections) find(name mcpserver.ID) *server {
 	return nil
 }
 
-func (c *connections) current(name mcpserver.ID, session *sdk.ClientSession, toolVersion uint64) bool {
-	if session == nil {
-		return false
-	}
+func (c *connections) current(name mcpserver.ID, session *sdk.ClientSession, catalogVersion uint64) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	current := c.verifiedCatalogLocked(name)
+	return current != nil && current.session == session && current.verifiedCatalogVersion == catalogVersion
+}
+
+func (c *connections) admitsUserTool(source Executable, invocation toolcontract.Invocation) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	current := c.verifiedCatalogLocked(source.config.ID())
+	if current == nil || current.session != source.session {
+		return false
+	}
+	if current.verifiedCatalogVersion == source.catalogVersion {
+		return true
+	}
+	for _, candidate := range current.tools {
+		if source.reference == candidate.reference && source.sameDispatchContract(candidate, invocation) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *connections) verifiedCatalogLocked(name mcpserver.ID) *server {
 	configuredServer := c.find(name)
-	owned := c.sessions[session]
-	return configuredServer != nil && configuredServer.session == session && owned != nil && owned.close == nil && owned.toolVersion == toolVersion
+	if c.closed || configuredServer == nil || configuredServer.session == nil {
+		return nil
+	}
+	owned := c.sessions[configuredServer.session]
+	if owned == nil || owned.close != nil || owned.catalogVersion != configuredServer.verifiedCatalogVersion {
+		return nil
+	}
+	return configuredServer
 }
 
 func (c *connections) ownSessionLocked(session *sdk.ClientSession, cleanup sessionCleanup) error {

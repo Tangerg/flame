@@ -167,13 +167,11 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err := environment.composeModels(ctx, deps, commandCalls); err != nil {
 		return environment, err
 	}
-	prepareTool, err := pluginservices.NewToolPreparation(pluginservices.ToolPreparationConfig{Installations: cfg.stores.Installations, Callbacks: deps.callbacks, Embeddings: environment.models.liveEmbedder.Resolve, Invalidations: deps.publish})
+	prepareTool, err := pluginservices.NewInstalledToolPreparation(pluginservices.InstalledToolPreparationConfig{Installations: cfg.stores.Installations, Callbacks: deps.callbacks, Embeddings: environment.models.liveEmbedder.Resolve, Invalidations: deps.publish})
 	if err != nil {
 		return environment, err
 	}
-	environment.restoreUserTools = func(ctx context.Context, bindings []mcp.UserToolBinding) (map[tool.Ref]toolcontract.Tool, error) {
-		return mcpPool.RestoreUserTools(ctx, bindings, prepareTool)
-	}
+	environment.restoreUserTools = mcpPool.RestoreUserTools
 	environment.memory, err = pluginservices.NewMemory(pluginservices.MemoryConfig{Installations: cfg.stores.Installations, Connections: mcpPool, Callbacks: deps.callbacks, Utility: environment.models.utilityModel, Embeddings: environment.models.liveEmbedder.Resolve, Conversation: deps.conversation, Commands: commandCalls})
 	if err != nil {
 		return environment, err
