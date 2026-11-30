@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { type PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
-import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
+import { InstalledComponent, RenderingComponent } from "@/features/plugins/ui/InstalledComponent";
+import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { visualComponentProps } from "./installedComponentProps";
 import { visualFilePage } from "./filePage";
 import { GOAL_WORKFLOW } from "@/features/plugins/public/workflows";
@@ -38,7 +39,6 @@ import { composerKeymap } from "@/features/composer/index";
 import { composerSend } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
 import contextUsage from "@/features/chat/context-usage/index";
-import narrativeRails from "@/features/chat/narrative-rails/index";
 import chatSearch from "@/features/chat/search/index";
 import { messageCopy } from "@/features/chat/message-actions/index";
 import { messageEdit } from "@/features/chat/message-actions/index";
@@ -89,6 +89,46 @@ const PlanProgress = Object.values(
     { eager: true },
   ),
 )[0]!.PlanProgress;
+const CodingPrompts = Object.values(
+  import.meta.glob<{ CodingPrompts: PluginComponent }>(
+    "../../../../plugins/coding-prompts/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.CodingPrompts;
+const TurnNavigation = Object.values(
+  import.meta.glob<{ TurnNavigation: PluginComponent }>(
+    "../../../../plugins/turn-navigation/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.TurnNavigation;
+
+function visualConversationExtensions(client: FlameClient) {
+  return definePlugin({
+    name: "flame.visual.conversation-extensions",
+    setup(ctx) {
+      const prompts = visualComponentProps(client, ctx.contributions, "coding-prompts");
+      contributeLayout(ctx.contributions, "app.overlay", {
+        id: "coding-prompts",
+        component: () =>
+          createElement(RenderingComponent, {
+            ...prompts,
+            entry: CodingPrompts,
+            placement: "sharedClientEffect",
+          }),
+      });
+      const turns = visualComponentProps(client, ctx.contributions, "turns");
+      contributeLayout(ctx.contributions, "chat.rail.start", {
+        id: "turns",
+        component: () =>
+          createElement(InstalledTranscriptRail, {
+            ...turns,
+            entry: TurnNavigation,
+            placement: "transcriptRail",
+          }),
+      });
+    },
+  });
+}
 
 function visualPlanProgress(
   client: FlameClient,
@@ -459,7 +499,7 @@ export async function installVisualAgentFixture(
     composerToolbar,
     contextUsage,
     composerSend,
-    narrativeRails,
+    visualConversationExtensions(runtimeClient()),
     chatSearch,
     workbenchChat,
     workbenchSettings(visual.workspace.access),

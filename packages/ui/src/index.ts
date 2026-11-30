@@ -44,6 +44,7 @@ export {
 } from "./text-field";
 export { dayKey, formatClock, formatDay, formatRelative } from "./date-time";
 export { SearchOverlay } from "./search-overlay";
+export { Toolbar as RovingToolbar } from "@base-ui/react/toolbar";
 export { floatingRow, floatingRowStyles, type RowLayout } from "./option-row";
 export { guardComboboxEnter } from "./combobox-enter";
 export { GlyphSwap } from "./glyph-swap";

@@ -74,6 +74,18 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 			t.Fatalf("required workspace page is absent: %+v", item)
 		}
 	}
+	for name, placement := range map[string]extension.ComponentPlacement{
+		"flame.coding-prompts":  extension.ComponentPlacementSharedClientEffect,
+		"flame.turn-navigation": extension.ComponentPlacementTranscriptRail,
+	} {
+		item := installed[name]
+		if item.ID == "" || len(item.Selected.Diagnostics) != 0 ||
+			!slices.ContainsFunc(item.Selected.Components, func(component protocol.PluginClientComponent) bool {
+				return component.Placement == placement
+			}) {
+			t.Fatalf("%s did not publish its optional conversation component: %+v", name, item)
+		}
+	}
 	if scheduling.ID == "" {
 		t.Fatal("default schedule backend is absent")
 	}

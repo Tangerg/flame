@@ -65,7 +65,10 @@ import {
   captureToolInteraction,
   type SubmitCapturedAgentInput,
 } from "@/features/plugins/adapters/toolInteraction";
-import { createClientCommandRegistration } from "@/features/plugins/adapters/clientCommands";
+import {
+  createClientCommandRegistration,
+  createComposerSlashHintRegistration,
+} from "@/features/plugins/adapters/clientCommands";
 import {
   createComponentNotifications,
   createComponentSettlementSubscription,
@@ -363,12 +366,18 @@ class ComponentInstance {
   private effectCapabilities(
     signal: AbortSignal,
     component: ComponentContext["component"],
-  ): Pick<ComponentContext, "registerCommand" | "subscribeRootRunSettlements"> {
+  ): Pick<
+    ComponentContext,
+    "registerCommand" | "registerComposerSlashHint" | "subscribeRootRunSettlements"
+  > {
     const placement = this.sources.placement;
     if (placement !== "clientEffect" && placement !== "sharedClientEffect")
       return {
         registerCommand: () => {
           throw new Error("Client command registration requires clientEffect placement.");
+        },
+        registerComposerSlashHint: () => {
+          throw new Error("Composer hint registration requires clientEffect placement.");
         },
         subscribeRootRunSettlements: () => {
           throw new Error("Root run observation requires clientEffect placement.");
@@ -382,6 +391,7 @@ class ComponentInstance {
         this.sources.captureSessionId,
         this.sources.notificationAccess.messages,
       ),
+      registerComposerSlashHint: createComposerSlashHintRegistration(this.sources.lifetime, signal),
       subscribeRootRunSettlements: createComponentSettlementSubscription(
         this.sources.lifetime,
         signal,

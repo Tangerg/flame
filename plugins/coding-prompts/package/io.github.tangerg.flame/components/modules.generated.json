@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "runtimeProfile": "io.github.tangerg.flame/component-runtime@12",
+  "entry": "component.js",
+  "modules": [
+    {
+      "path": "component.js",
+      "imports": [
+        "@flame/component-sdk",
+        "react"
+      ],
+      "dynamicImports": [],
+      "exports": [
+        "CodingPrompts"
+      ]
+    }
+  ],
+  "sharedSpecifiers": [
+    "@flame/component-sdk",
+    "react"
+  ]
+}

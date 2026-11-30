@@ -8,10 +8,33 @@ import { type ContributionScope } from "@/extensions/definePlugin";
 import { trackContributionIO } from "@/extensions/contributionIO";
 import { reportPluginError } from "@/extensions/errors";
 import { COMMAND } from "@/features/command/public/extensionPoints";
+import { SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { failureMessage } from "@/lib/diagnostics";
 import { packageId } from "@/features/plugins/adapters/packages";
 import { pickTextFile } from "@/platform/pickTextFile";
+
+export function createComposerSlashHintRegistration(
+  lifetime: ContributionScope,
+  signal: AbortSignal,
+): ComponentContext["registerComposerSlashHint"] {
+  return ({ command, description }) => {
+    signal.throwIfAborted();
+    if (!/^\/[a-z][a-z0-9-]*$/.test(command) || !description.trim())
+      throw new Error("A composer hint requires a slash command and description.");
+    const contribution = lifetime.add(
+      SLASH_COMMAND,
+      { description: { text: description } },
+      { key: command },
+    );
+    const stop = () => {
+      signal.removeEventListener("abort", stop);
+      contribution[disposeSymbol]();
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    return stop;
+  };
+}
 
 export function createClientCommandRegistration(
   lifetime: ContributionScope,
