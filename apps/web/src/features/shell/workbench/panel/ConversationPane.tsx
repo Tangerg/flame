@@ -48,7 +48,7 @@ function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: 
         <Slot name="chat.header.meta" />
       </AgentSurfaceHeader>
       <TranscriptReaderProvider sessionId={sessionId}>
-        <Slot name="chat.search" />
+        <Slot name="chat.search" className={stylex.props(rc.box, rc.gutter).className} />
         <ChatStream />
       </TranscriptReaderProvider>
       <RunAnnouncer />

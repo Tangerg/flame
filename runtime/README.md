@@ -188,9 +188,10 @@ Protocol `2026-11-30.3` projects installed terminal views that read registered
 Runtime queries. Rebuild Protocol clients and use the current Providers, MCP,
 Hooks and Skills packages for their terminal lists.
 
-Protocol `2026-11-30.4` admits Session-scoped `transcriptRail` components.
-Component runtime profile 13 adds installed text selection actions. Rebuild
-the graphical Host and installed component packages together.
+Protocol `2026-12-01.1` admits Session-scoped `transcriptRail` and
+`transcriptSearch` components. Component runtime profile 14 also includes
+installed text selection actions. Rebuild the graphical Host and installed
+component packages together.
 
 The optional [Code Mode plugin](../plugins/code-mode/README.md) evaluates
 JavaScript for `run_script`. Runtime captures the selected engine with each Run

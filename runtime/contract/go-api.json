@@ -1524,6 +1524,11 @@
           "value": "\"transcriptRail\""
         },
         {
+          "name": "ComponentPlacementTranscriptSearch",
+          "type": "ComponentPlacement",
+          "value": "\"transcriptSearch\""
+        },
+        {
           "name": "ComponentPlacementWorkspaceChangesAction",
           "type": "ComponentPlacement",
           "value": "\"workspaceChangesAction\""
@@ -10869,7 +10874,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-11-30.4\""
+          "value": "\"2026-12-01.1\""
         },
         {
           "name": "WorkspaceAvailable",

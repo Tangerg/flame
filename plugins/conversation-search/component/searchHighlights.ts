@@ -1,15 +1,19 @@
-import { isMermaidDiagramText } from "@/features/chat/public/message/rendering";
+import type { TranscriptSearchInput } from "@flame/component-sdk";
 const HIGHLIGHTS_AVAILABLE =
-  typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight === "function";
+  typeof CSS !== "undefined" &&
+  "highlights" in CSS &&
+  typeof Highlight === "function";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const diagramMarkers = new WeakSet<Node>();
-let activeDiagramMarker: SVGPathElement | null = null;
 
 type MatchRect = { left: number; top: number; right: number; bottom: number };
 
 function matchFragments(range: Range, label: SVGTextElement): MatchRect[] {
   const piece = range.cloneRange();
-  const texts = label.ownerDocument.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+  const texts = label.ownerDocument.createTreeWalker(
+    label,
+    NodeFilter.SHOW_TEXT,
+  );
   const fragments: MatchRect[] = [];
   for (let node = texts.nextNode(); node; node = texts.nextNode()) {
     if (!range.intersectsNode(node)) continue;
@@ -20,7 +24,10 @@ function matchFragments(range: Range, label: SVGTextElement): MatchRect[] {
 
     // WebKit gives SVG ranges the substring width but can put their top below the glyphs.
     piece.setStart(node, node === range.startContainer ? range.startOffset : 0);
-    piece.setEnd(node, node === range.endContainer ? range.endOffset : (node as Text).length);
+    piece.setEnd(
+      node,
+      node === range.endContainer ? range.endOffset : (node as Text).length,
+    );
     for (const { left, right, width } of piece.getClientRects()) {
       if (width > 0) fragments.push({ left, right, top, bottom });
     }
@@ -30,41 +37,56 @@ function matchFragments(range: Range, label: SVGTextElement): MatchRect[] {
 
 // Stroke joined runs as one outline so styling boundaries inside a match stay invisible.
 function joinedRuns(fragments: MatchRect[]): MatchRect[] {
-  fragments.sort((a, b) => a.top - b.top || a.bottom - b.bottom || a.left - b.left);
+  fragments.sort(
+    (a, b) => a.top - b.top || a.bottom - b.bottom || a.left - b.left,
+  );
   const joined: MatchRect[] = [];
   for (const fragment of fragments) {
     const last = joined.at(-1);
     const continues =
-      last?.top === fragment.top && last.bottom === fragment.bottom && fragment.left <= last.right;
+      last?.top === fragment.top &&
+      last.bottom === fragment.bottom &&
+      fragment.left <= last.right;
     if (continues) last.right = Math.max(last.right, fragment.right);
     else joined.push(fragment);
   }
   return joined;
 }
 
-function outlinePath({ left, right, top, bottom }: MatchRect, toDiagram: DOMMatrix) {
+function outlinePath(
+  { left, right, top, bottom }: MatchRect,
+  toDiagram: DOMMatrix,
+) {
   const corners = [
     { x: left, y: top },
     { x: right, y: top },
     { x: right, y: bottom },
     { x: left, y: bottom },
   ].map((point) => toDiagram.transformPoint(point));
-  if (!corners.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))) return undefined;
+  if (!corners.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y)))
+    return undefined;
   return `M ${corners.map(({ x, y }) => `${x} ${y}`).join(" L ")} Z`;
 }
 
-function diagramMatchOutlines(range: Range, label: SVGTextElement, toDiagram: DOMMatrix): string[] {
+function diagramMatchOutlines(
+  range: Range,
+  label: SVGTextElement,
+  toDiagram: DOMMatrix,
+): string[] {
   return joinedRuns(matchFragments(range, label)).flatMap((rect) => {
     const path = outlinePath(rect, toDiagram);
     return path === undefined ? [] : [path];
   });
 }
 
-function paintDiagramMatch(range: Range): SVGPathElement | null {
+function paintDiagramMatch(
+  range: Range,
+  isDiagramText: TranscriptSearchInput["isDiagramText"],
+): SVGPathElement | null {
   const label = range.startContainer.parentElement?.closest("text");
   if (
     !label ||
-    !isMermaidDiagramText(label) ||
+    !isDiagramText(label) ||
     !label.contains(range.endContainer) ||
     !(label.parentElement instanceof SVGGraphicsElement)
   ) {
@@ -98,26 +120,50 @@ export function isChatSearchHighlightMarker(node: Node): boolean {
   return diagramMarkers.has(node);
 }
 
-export function paintChatSearchHighlights(ranges: Range[], activeIndex: number): void {
-  clearChatSearchHighlights();
-  const active = ranges[activeIndex];
-  if (active) activeDiagramMarker = paintDiagramMatch(active);
-  if (!HIGHLIGHTS_AVAILABLE || ranges.length === 0) return;
+export class SearchHighlights {
+  readonly #all: string;
+  readonly #active: string;
+  #diagram: SVGPathElement | null = null;
 
-  const inactive = ranges.filter((_, index) => index !== activeIndex);
-  if (inactive.length > 0) {
-    CSS.highlights.set("search-match", new Highlight(...inactive));
+  constructor(id: string) {
+    this.#all = "flame-search-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
+    this.#active = this.#all + "-active";
   }
-  if (active) {
-    CSS.highlights.set("search-match-active", new Highlight(active));
-  }
+
+  stylesheet(): string {
+    return `::highlight(${this.#all}) {
+  background-color: var(--wash-selected);
+  color: var(--color-text);
 }
+::highlight(${this.#active}) {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  text-decoration-line: underline;
+  text-decoration-style: double;
+}`;
+  }
 
-export function clearChatSearchHighlights(): void {
-  activeDiagramMarker?.remove();
-  activeDiagramMarker = null;
-  if (!HIGHLIGHTS_AVAILABLE) return;
+  paint(
+    ranges: Range[],
+    activeIndex: number,
+    isDiagramText: TranscriptSearchInput["isDiagramText"],
+  ): void {
+    this.clear();
+    const active = ranges[activeIndex];
+    if (active) this.#diagram = paintDiagramMatch(active, isDiagramText);
+    if (!HIGHLIGHTS_AVAILABLE || ranges.length === 0) return;
 
-  CSS.highlights.delete("search-match");
-  CSS.highlights.delete("search-match-active");
+    const inactive = ranges.filter((_, index) => index !== activeIndex);
+    if (inactive.length > 0)
+      CSS.highlights.set(this.#all, new Highlight(...inactive));
+    if (active) CSS.highlights.set(this.#active, new Highlight(active));
+  }
+
+  clear(): void {
+    this.#diagram?.remove();
+    this.#diagram = null;
+    if (!HIGHLIGHTS_AVAILABLE) return;
+    CSS.highlights.delete(this.#all);
+    CSS.highlights.delete(this.#active);
+  }
 }

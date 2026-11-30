@@ -244,10 +244,6 @@ export const en = {
   "msgActions.restoreBoth": "Conversation & files",
   "msgActions.regenerate": "Regenerate response",
   "msgActions.regenerateRestore": "Regenerate, restore files",
-  "chatSearch.label": "Search in conversation",
-  "chatSearch.placeholder": "Search message text…",
-  "chatSearch.prev": "Previous match",
-  "chatSearch.next": "Next match",
   "goal.summary.active": "In progress",
   "goal.summary.paused": "Paused",
   "goal.summary.blocked": "Stalled",
@@ -646,7 +642,6 @@ export const en = {
   "session.forkWorktree.error": "Could not fork the conversation into a worktree.",
   "connection.error.token": "Enter a valid access token without spaces or control characters.",
   "connection.error.urlScheme": "Must start with http:// or https://",
-  "command.chatSearch": "Find in conversation",
   "composer.key.sendDesc": "Send message",
 
   "composer.key.declineDesc": "Decline a pending request",

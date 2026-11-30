@@ -375,11 +375,24 @@ class ComponentInstance {
     | "subscribeRootRunSettlements"
   > {
     const placement = this.sources.placement;
+    const commandRegistration = () =>
+      createClientCommandRegistration(
+        this.sources.lifetime,
+        signal,
+        component,
+        this.sources.captureSessionId,
+        this.sources.notificationAccess.messages,
+      );
     if (placement !== "clientEffect" && placement !== "sharedClientEffect")
       return {
-        registerCommand: () => {
-          throw new Error("Client command registration requires clientEffect placement.");
-        },
+        registerCommand:
+          placement === "transcriptSearch"
+            ? commandRegistration()
+            : () => {
+                throw new Error(
+                  "Client command registration requires an effect or transcript search.",
+                );
+              },
         registerComposerSlashHint: () => {
           throw new Error("Composer hint registration requires clientEffect placement.");
         },
@@ -392,13 +405,7 @@ class ComponentInstance {
       };
     const captureAddReference = this.sources.captureAddReference;
     return {
-      registerCommand: createClientCommandRegistration(
-        this.sources.lifetime,
-        signal,
-        component,
-        this.sources.captureSessionId,
-        this.sources.notificationAccess.messages,
-      ),
+      registerCommand: commandRegistration(),
       registerComposerSlashHint: createComposerSlashHintRegistration(this.sources.lifetime, signal),
       registerTextSelectionAction: captureAddReference
         ? createTextSelectionActionRegistration(
