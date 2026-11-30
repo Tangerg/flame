@@ -60,6 +60,9 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 	if err := os.CopyFS(filepath.Join(deployment.PluginDirectory(), plugin), os.DirFS(filepath.Join(packaged, plugin))); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(deployment.PluginDirectory(), "preset.json"), []byte(`{"providers":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	runner := deployment.RunnerExecutable()
 	daemon := filepath.Join(root, "frame-runner-daemon")
 	if err := os.Rename(runner, daemon); err != nil {

@@ -83,6 +83,9 @@ export function useRuntimeFixture(
   const worktreeWriterExecutable = join(distribution, worktreeWriterName);
   const cliExecutable = join(environmentRoot, "flame-cli-e2e");
   const managedOwners = new Map<"memory" | "schedules", PluginInstallation>();
+  const managedPackages = (["memory", "schedules"] as const).filter(
+    (feature) => !packages || packages.includes(feature),
+  );
 
   const getInstallation = async (id: string) => {
     if (!client) throw new Error("runtime client was not initialized");
@@ -448,13 +451,13 @@ export function useRuntimeFixture(
     await startRuntimeProcess({ readyBefore });
     client = createRuntimeClient();
     negotiated = (await client.runtime.discover()).capabilities;
-    for (const feature of ["memory", "schedules"] as const)
+    for (const feature of managedPackages)
       await activateManagedOwner(feature, readyBefore);
   }, runtimeFixtureStartupMilliseconds);
 
   beforeEach(async () => {
     if (client) negotiated = (await client.runtime.discover()).capabilities;
-    for (const feature of ["memory", "schedules"] as const)
+    for (const feature of managedPackages)
       if (!managedOwners.has(feature)) await activateManagedOwner(feature);
     await awaitManagedOwners();
   });

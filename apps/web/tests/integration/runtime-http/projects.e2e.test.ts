@@ -182,3 +182,17 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     }
   }, 30_000);
 });
+
+describe("Go Runtime with an empty plugin distribution", () => {
+  const fixture = useRuntimeFixture("empty-distribution", { packages: [], instructions: "" });
+
+  it("opens a fresh core store and refuses new Sessions that need a model provider", async () => {
+    expect((await fixture.client.plugins.list()).data).toEqual([]);
+    const project = await fixture.client.projects.create({ name: "Core Project" });
+    await expect(fixture.client.projects.get(project.id)).resolves.toEqual(project);
+    await expect(
+      fixture.client.sessions.create({ workspace: { path: fixture.root }, projectId: project.id }),
+    ).rejects.toMatchObject({ data: { type: "plugin_unavailable" } });
+    expect((await fixture.client.sessions.list()).data).toEqual([]);
+  });
+});
