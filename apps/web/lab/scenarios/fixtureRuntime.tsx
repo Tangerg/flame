@@ -10,7 +10,7 @@ import {
   VISUAL_FILE_MENTION_DRAFT,
   type VisualFileListState,
 } from "./agentFixtureFacts";
-import { type ServerCapabilities, type Diff } from "@flame/runtime-client/wire";
+import { type ServerCapabilities, type Diff, type Session } from "@flame/runtime-client/wire";
 import {
   VISUAL_REMOVE_SCHEDULE_EVENT,
   createVisualRuntimeTransport,
@@ -239,9 +239,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       capabilities: ServerCapabilities,
       readDiff: (signal?: AbortSignal) => Promise<Diff>,
       acceptSkillProposals = false,
+      sessionCatalog?: readonly Session[],
     ): Promise<FlameClient> {
       const transport = createVisualRuntimeTransport(snapshot, capabilities, readDiff, {
         acceptSkillProposals,
+        sessionCatalog,
         modelFacts:
           workspaceState === "dock-schedules-models"
             ? SCROLLING_MODEL_FACTS
@@ -404,16 +406,19 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         return <VisualWorkspaceFixture state={workspaceState} directoryState={directoryState} />;
       }
       if (fixture === "shell") {
-        const [{ VisualShellFixture }, { installVisualShellFixture }] = await Promise.all([
-          import("./VisualShellFixture"),
-          import("./installVisualShellFixture"),
-        ]);
+        const [{ VisualShellFixture }, { installVisualShellFixture, visualShellSessionCatalog }] =
+          await Promise.all([
+            import("./VisualShellFixture"),
+            import("./installVisualShellFixture"),
+          ]);
         const runtimeClient = await installVisualRuntimeClient(
           structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.idle),
           VISUAL_CAPABILITIES,
           async () => {
             throw new Error("The shell fixture has no workspace diff read");
           },
+          false,
+          visualShellSessionCatalog(workIndexState),
         );
         await installVisualShellFixture(
           visualClient,

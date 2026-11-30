@@ -8315,6 +8315,62 @@
       ]
     },
     {
+      "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile",
+      "imports": [
+        "encoding/json/jsontext"
+      ],
+      "constants": [
+        {
+          "name": "ManifestName",
+          "type": "untyped string",
+          "value": "\"plugin.json\""
+        },
+        {
+          "name": "ManifestSchema",
+          "type": "untyped string",
+          "value": "\"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json\""
+        }
+      ],
+      "functions": [
+        {
+          "name": "ParseManifest",
+          "signature": "func(body []byte) (Manifest, error)"
+        },
+        {
+          "name": "ValidName",
+          "signature": "func(name string) bool"
+        }
+      ],
+      "types": [
+        {
+          "name": "Manifest",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Name",
+              "type": "string"
+            },
+            {
+              "name": "Version",
+              "type": "string"
+            },
+            {
+              "name": "Description",
+              "type": "string"
+            },
+            {
+              "name": "Extensions",
+              "type": "jsontext.Value"
+            },
+            {
+              "name": "UnknownFields",
+              "type": "[]string"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/planworkflow/mcp",
       "imports": [
         "github.com/Tangerg/flame/packages/go-sdk/planworkflow",

@@ -12,6 +12,8 @@ import {
   type GetDiffRequest,
   type CallPluginRequest,
   type ListModelsRequest,
+  type Session,
+  type GetSessionRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
   type SkillDetail,
@@ -104,6 +106,7 @@ interface VisualRuntimeFacts {
   mcpServers: MCPServer[];
   skillDocuments: SkillDetail[];
   memoryPages: VisualMemoryPages;
+  sessionCatalog: readonly Session[];
   readDiff: (signal?: AbortSignal, request?: GetDiffRequest) => Promise<Diff>;
 }
 
@@ -139,6 +142,13 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "workspace.diff.get": (params, { readDiff }, signal) =>
     readDiff(signal, params as GetDiffRequest),
   "runtime.discover": (_, { capabilities }) => ({ ...discovery, capabilities }),
+  "sessions.list": (_, { sessionCatalog }) => ({ data: sessionCatalog }),
+  "sessions.get": (params, { sessionCatalog }) => {
+    const id = (params as GetSessionRequest).sessionId;
+    const session = sessionCatalog.find((candidate) => candidate.id === id);
+    if (!session) throw new Error(`Visual Runtime has no Session named "${id}"`);
+    return session;
+  },
   "sessions.trajectory": (_, { snapshot }) => ({ data: visualTrajectory(snapshot) }),
   "usage.summary": () => VISUAL_USAGE,
   "skills.discovered.list": (_, { skillDocuments }) => visualSkillDiscovery(skillDocuments),
@@ -206,6 +216,7 @@ export function createVisualRuntimeTransport(
     mcpServers?: MCPServer[];
     skillDocuments?: readonly SkillDetail[];
     memoryPages?: VisualMemoryPages;
+    sessionCatalog?: readonly Session[];
   } = {},
 ): Transport & { removeSchedule(id: string): void; notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
@@ -322,6 +333,7 @@ export function createVisualRuntimeTransport(
             mcpServers,
             skillDocuments,
             memoryPages,
+            sessionCatalog: configuration.sessionCatalog ?? [],
             readDiff,
           },
           signal,

@@ -9,7 +9,7 @@ import { type ProductIconSize } from "@/lib/productIconScale";
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { FLOATING_LAYER, FLOATING_PANEL } from "@flame/ui/floating-surface";
-import { floatingRow, floatingRowStyles, type RowLayout } from "@/ui/atoms/option-row";
+import { floatingRow, floatingRowStyles, type RowLayout } from "@flame/ui";
 const menuStyles = stylex.create({
   rows: { display: "grid", alignContent: "start", rowGap: space.s0_5 },
   item: { position: "relative" },

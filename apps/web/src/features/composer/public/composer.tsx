@@ -11,8 +11,11 @@ export function ComposerProvider({
 }) {
   return <ComposerContext value={value}>{children}</ComposerContext>;
 }
+export function useOptionalComposer(): ComposerStatePort | null {
+  return useContext(ComposerContext);
+}
 export function useComposer(): ComposerStatePort {
-  const value = useContext(ComposerContext);
+  const value = useOptionalComposer();
   if (!value) throw new Error("ComposerProvider is missing");
   return value;
 }
