@@ -162,20 +162,25 @@ func (e *Effects) applyState(ctx context.Context, commit runs.EventCommit) error
 	case runs.StateSuspend:
 		return e.runState.Suspend(ctx, *commit.Run, commit.SegmentID, commit.CommitID)
 	case runs.StateTerminalize:
-		run, err := e.finishedRun(ctx, *commit.Run)
+		finished, err := e.finishedRun(ctx, *commit.Run)
 		if err != nil {
 			return err
 		}
-		if err := e.runState.TerminalizeEvent(ctx, run, commit.SegmentID, commit.CommitID, commit.WinningCancellationKey()); err != nil {
+		if err := e.runState.TerminalizeEvent(ctx, finished, commit.SegmentID, commit.CommitID, commit.WinningCancellationKey()); err != nil {
 			return err
 		}
-		if err := commit.RecordRootCancellation(ctx, run); err != nil {
+		if err := commit.RecordRootCancellation(ctx, finished); err != nil {
 			return fmt.Errorf("segment: record confirmed root cancellation: %w", err)
 		}
-		if run.Lineage().IsChild() {
+		if finished.Lineage().IsChild() {
 			return nil
 		}
-		if err := e.acceptedContinuations.Delete(ctx, run.ID()); err != nil {
+		if ending, ok := finished.Ending(); ok && ending.Outcome() == run.OutcomeCompleted {
+			if err := e.captureMaintenance(ctx, finished.SessionID(), finished.ID()); err != nil {
+				return fmt.Errorf("segment: capture completed Run maintenance: %w", err)
+			}
+		}
+		if err := e.acceptedContinuations.Delete(ctx, finished.ID()); err != nil {
 			return err
 		}
 		if commit.ObsoleteCheckpointRootID == "" {

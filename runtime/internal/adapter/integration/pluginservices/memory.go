@@ -8,21 +8,19 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
 	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
-	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
 
@@ -33,20 +31,15 @@ type Memory struct {
 	callbacks     *pluginmcp.Callbacks
 	utility       modeladapter.AuxiliaryResolver
 	embedder      func(context.Context) (*modeladapter.Embedder, bool, error)
-	history       conversationReader
 	commands      *CommandCalls
 }
 
-type conversationReader interface {
-	Read(context.Context, identity.SessionID) ([]chat.Message, error)
-}
 type MemoryConfig struct {
 	Installations plugins.Store
 	Connections   *mcp.Pool
 	Callbacks     *pluginmcp.Callbacks
 	Utility       modeladapter.AuxiliaryResolver
 	Embeddings    func(context.Context) (*modeladapter.Embedder, bool, error)
-	Conversation  conversationReader
 	Commands      *CommandCalls
 }
 
@@ -54,7 +47,7 @@ func NewMemory(config MemoryConfig) (*Memory, error) {
 	for _, required := range []struct {
 		name  string
 		value any
-	}{{"installation store", config.Installations}, {"connections", config.Connections}, {"callbacks", config.Callbacks}, {"utility resolver", config.Utility}, {"embedding resolver", config.Embeddings}, {"conversation reader", config.Conversation}} {
+	}{{"installation store", config.Installations}, {"connections", config.Connections}, {"callbacks", config.Callbacks}, {"utility resolver", config.Utility}, {"embedding resolver", config.Embeddings}} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("memory: %s is required", required.name)
 		}
@@ -66,7 +59,7 @@ func NewMemory(config MemoryConfig) (*Memory, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Memory{contract: contract, installations: config.Installations, pool: config.Connections, callbacks: config.Callbacks, utility: config.Utility, embedder: config.Embeddings, history: config.Conversation, commands: config.Commands}, nil
+	return &Memory{contract: contract, installations: config.Installations, pool: config.Connections, callbacks: config.Callbacks, utility: config.Utility, embedder: config.Embeddings, commands: config.Commands}, nil
 }
 
 func (m *Memory) Context(ctx context.Context, project, text string) (_ execution.MemoryContext, returned error) {
@@ -127,20 +120,16 @@ func memorySection(owner string, section *memorycontract.ContextSection) executi
 	return execution.MemorySection{Text: section.Text, References: references}
 }
 
-func (m *Memory) maintain(ctx context.Context, binding plugins.ContributionBinding, input execution.RunMaintenanceInput, work run.CompletedWork) error {
-	messages, err := m.history.Read(ctx, input.SessionID)
-	if err != nil {
-		return fmt.Errorf("memory: capture committed conversation: %w", err)
-	}
-	count, err := framevalue.ParseNumber([]byte(strconv.Itoa(len(messages))))
+func (m *Memory) maintain(ctx context.Context, binding plugins.ContributionBinding, plan runs.MaintenancePlan, work run.CompletedWork) error {
+	count, err := framevalue.ParseNumber([]byte(strconv.Itoa(plan.MessageCount)))
 	if err != nil {
 		return err
 	}
 	request := memorycontract.MaintenanceInput{
-		SessionId: input.SessionID.String(), Project: input.MemoryTarget, Compacted: work.Compacted,
-		Conversation: &memorycontract.Conversation{MessageCount: count, Transcript: modeladapter.RenderTranscript(messages)},
+		SessionId: plan.SessionID.String(), Project: execution.MemoryTarget(plan.Project, plan.Workspace), Compacted: work.Compacted,
+		Conversation: &memorycontract.Conversation{MessageCount: count, Transcript: plan.Transcript},
 	}
-	_, err = invokeResolvedCommand[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, input, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, original *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
+	_, err = invokeResolvedCommand[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, plan, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, original *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
 		model, releaseModel, err := m.utility(ctx, modeladapter.AuxiliaryBudget{MaxInputBytes: memorycontract.MaxModelInputBytes, MaxOutputTokens: memorycontract.MaxModelOutputTokens})
 		if err != nil {
 			return sdk.ParamsBase{}, nil, err

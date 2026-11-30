@@ -152,6 +152,10 @@ func buildAssemblyCore(
 	worktreeForks := sessions.NewWorktreeForks(sessionCoordinator, taskWorktrees, sessionStores,
 		taskWorktreeBackend, delivery.EncodeWorktreeForkReceipt)
 	recoverUncertain := startupRunRecovery(cfg.stores, policy.packages.Sweep, runCoordinator, recoveryPersistence, execution.executor, ownershipRecovery)
+	resumeMaintenance, err := execution.maintainers.Recovery(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("runtime: read pending Run maintenance: %w", err)
+	}
 	host := &Instance{
 		application: &runtimeApplication{
 			pluginControl: policy.framework.control,
@@ -197,7 +201,8 @@ func buildAssemblyCore(
 			retirer:    retirer,
 			admissions: admissionGate,
 			workers: runtimeWorkers{
-				recovery: ownershipRecovery,
+				recovery:          ownershipRecovery,
+				resumeMaintenance: resumeMaintenance,
 			},
 			idempotencyStore:           cfg.stores.Idempotency,
 			modelInvocations:           cfg.stores.ModelInvocations,

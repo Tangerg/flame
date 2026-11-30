@@ -5,6 +5,8 @@ import (
 	"database/sql/driver"
 	json "encoding/json/v2"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,17 +15,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	modernsqlite "modernc.org/sqlite"
@@ -32,6 +35,7 @@ import (
 const (
 	rootCompletionCrashPath = "FLAME_TEST_ROOT_COMPLETION_CRASH_PATH"
 	rootCompletionCrashCut  = "FLAME_TEST_ROOT_COMPLETION_CRASH_CUT"
+	rootCompletionTrace     = "FLAME_TEST_ROOT_COMPLETION_TRACE"
 	rootCompletionTx        = "transaction"
 	rootCompletionMaintain  = "maintenance"
 	rootCompletionCancel    = "cancellation-reserved"
@@ -41,9 +45,9 @@ const (
 
 type crashAtRootMaintenance struct{}
 
-func (crashAtRootMaintenance) Maintain(context.Context, executionadapter.RunMaintenanceInput) executionadapter.RunMaintenanceResult {
+func (crashAtRootMaintenance) Maintain(context.Context, identity.RunID) []error {
 	os.Exit(commandCrashExit)
-	return executionadapter.RunMaintenanceResult{}
+	return nil
 }
 
 type crashAfterLateCancellationClaim struct {
@@ -60,6 +64,15 @@ func (g crashAfterLateCancellationClaim) Claim(ctx context.Context, claim operat
 		os.Exit(commandCrashExit)
 	}
 	return record, claimed, err
+}
+
+func rootCompletionConfig(t *testing.T, stores *persistence.Bundle, model chat.Model, cut string) assemblyConfig {
+	t.Helper()
+	cfg := protocolRuntimeConfig(t, stores, model)
+	if cut == rootCompletionMaintain {
+		cfg.processRunner = externalMCPRunner(t, filepath.Join(stores.DataDirectory, "runner"))
+	}
+	return cfg
 }
 
 func TestScopeRootCompletionCrashHelper(t *testing.T) {
@@ -83,7 +96,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	release := make(chan struct{})
 	reply := newReplyStub(rootCompletionReply)
 	model := delegateRestartModel{chat.ModelFunc(releasedReply{release: release, reply: reply}.Call)}
-	cfg := protocolRuntimeConfig(t, stores, model)
+	cfg := rootCompletionConfig(t, stores, model, cut)
 	if cut == rootCompletionMaintain || cut == rootCompletionCancel {
 		cfg.maintenance = crashAtRootMaintenance{}
 	}
@@ -105,6 +118,14 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	}
 	if err := startTestRuntimeWithReplayStore(t, host, api, stores, replayStore); err != nil {
 		t.Fatal(err)
+	}
+	if trace := os.Getenv(rootCompletionTrace); cut == rootCompletionMaintain && trace != "" {
+		contract, err := runmaintenance.Contract()
+		if err != nil {
+			t.Fatal(err)
+		}
+		runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+		installCallContributor(t, runtime, buildCallContributor(t), "completed-run", trace, contract)
 	}
 	if cut == rootCompletionTx {
 		questionCrashDatabase(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF outcome ON runs
@@ -160,10 +181,34 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 }
 
 func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
+	type maintenanceEvent struct {
+		ID  string                      `json:"id"`
+		Run runmaintenance.CompletedRun `json:"run"`
+	}
 	for _, cut := range []string{rootCompletionTx, rootCompletionMaintain, rootCompletionCancel, rootCompletionLateClaim} {
 		t.Run(cut, func(t *testing.T) {
-			home := t.TempDir()
+			home := testsupport.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
+			maintenance := make(chan maintenanceEvent, 1)
+			var maintenanceCalls atomic.Int32
+			if cut == rootCompletionMaintain {
+				sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+					var event maintenanceEvent
+					if err := json.UnmarshalRead(request.Body, &event); err != nil {
+						t.Error(err)
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					if maintenanceCalls.Add(1) == 1 {
+						maintenance <- event
+					} else {
+						t.Error("maintenance dispatched more than once")
+					}
+					w.WriteHeader(http.StatusNoContent)
+				}))
+				t.Cleanup(sink.Close)
+				t.Setenv(rootCompletionTrace, sink.URL)
+			}
 			path := filepath.Join(t.TempDir(), "original-run.json")
 			crashCtx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 			defer cancel()
@@ -192,7 +237,12 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				dispatched.Add(1)
 				return nil, errors.New("recovery must not dispatch a new model call")
 			})}
-			host, api := openProtocolRuntime(t, model)
+			stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := rootCompletionConfig(t, stores, model, cut)
+			host, api := buildProtocolRuntime(t, cfg, home)
 			defer host.Close()
 			ctx := protocolLifecycleContext(t.Context())
 			run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: original.RunID})
@@ -227,6 +277,23 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			if answers != 1 || dispatched.Load() != 0 {
 				t.Fatalf("recovery left %d assistant answers and dispatched %d model calls", answers, dispatched.Load())
 			}
+			if cut == rootCompletionMaintain {
+				if maintenanceCalls.Load() != 0 {
+					t.Fatal("maintenance was dispatched before the original Runtime exited")
+				}
+				workerCtx, stop := context.WithCancel(t.Context())
+				defer stop()
+				host.lifetime.recoveryDone = host.application.startWorkers(workerCtx).recovery
+				select {
+				case event := <-maintenance:
+					if event.Run.RunID != original.RunID || event.Run.SessionID != run.SessionID {
+						t.Fatalf("recovered maintenance changed the original target: %+v", event.Run)
+					}
+					assertMaintenanceObserved(t, stores, event.ID, testsupport.MustRunID(original.RunID))
+				case <-time.After(lifecycleWaitBudget(t)):
+					t.Fatal("restart did not dispatch the captured maintainer")
+				}
+			}
 			if cut == rootCompletionCancel || cut == rootCompletionLateClaim {
 				history := readWaitingChildScopeLog(t, home)
 				if controls := waitingChildHostControls(history, history.Root.String()); controls != 0 {
@@ -243,6 +310,26 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			}
 		})
 	}
+}
+
+func assertMaintenanceObserved(t *testing.T, stores *persistence.Bundle, commandID string, runID identity.RunID) {
+	t.Helper()
+	deadline := time.Now().Add(lifecycleWaitBudget(t))
+	for time.Now().Before(deadline) {
+		_, pending, err := stores.Runs.PendingMaintenance(t.Context(), runID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !pending {
+			command, found, err := stores.PluginCommands.Get(t.Context(), commandID)
+			if err != nil || !found || command.Snapshot().Phase != plugin.CommandObserved {
+				t.Fatalf("original maintenance command was not observed: %v, %v, %v", command, found, err)
+			}
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("recovered maintenance remained pending")
 }
 
 func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.StartRunResponse, cut string) runs.ModelInvocationCommit {

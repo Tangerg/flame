@@ -2239,15 +2239,22 @@ their local policy writes.
 Provider endpoint constraints apply to the configuration about to be saved.
 The resulting configuration and its masked acknowledgement commit together.
 
-## Automatic Skill learning
+## Completed Run maintenance
 
-Scope's root Exit and the original Run's terminal outcome commit together.
-After a successful commit, Runtime reads maintenance input from the original
-Run's committed work. Each settled Tool call in the Run tree counts once across
-Segments. The root's Compaction Item records its committed
-conversation rewrite for Memory. Both inputs survive a waiting Run's restart.
-Best-effort maintenance runs before the Segment stream closes. Restart preserves
-the committed outcome and does not rerun that maintenance pass.
+The root Exit, terminal Run outcome, and pending maintenance plan commit
+together. Runtime captures each eligible installation, release, and contribution
+in that plan. Memory and Skill learning use a bounded projection of the
+conversation at that commit. The settled Tool calls and Compaction Item stay
+with the original Run and supply its maintenance measurements.
+
+The live executor processes its plan before closing the Segment stream. After a
+process exit, Runtime opens only outstanding plans and keeps their original
+targets. A dispatched command is resolved through its original provider receipt.
+A missing receipt remains unconfirmed. A withdrawn target or a maintainer
+failure produces a diagnostic, and other pending contributors can proceed. Use
+a fresh pre-release Runtime data directory for the maintenance schema.
+
+## Automatic Skill learning
 
 The selected `flame.skill-learning.v2` provider owns learning cadence, mining prompts, source precedence, proposal slots and human review decisions. Runtime grants access to one committed conversation, an admitted current Skill and the configured utility model. A revision binds the exact bytes supplied by that read.
 

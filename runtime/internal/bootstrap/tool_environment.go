@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
@@ -24,7 +22,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -47,11 +44,8 @@ type toolEnvironment struct {
 }
 
 type toolEnvironmentDependencies struct {
-	framework    *frameworkComposition
-	callbacks    *pluginmcp.Callbacks
-	conversation interface {
-		Read(context.Context, identity.SessionID) ([]chat.Message, error)
-	}
+	framework      *frameworkComposition
+	callbacks      *pluginmcp.Callbacks
 	publish        invalidation.Publish
 	packageSkills  promptsource.PackageSkills
 	registry       *plugins.Registry
@@ -127,7 +121,7 @@ func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependenci
 	}
 	environment.skillLearning, err = pluginservices.NewSkillLearning(pluginservices.SkillLearningConfig{
 		Commands: commandCalls, Callbacks: deps.callbacks, Utility: environment.models.utilityModel,
-		Conversation: deps.conversation, Source: skillSource, Proposals: reviews, Archives: personalLibrary,
+		Source: skillSource, Proposals: reviews, Archives: personalLibrary,
 	})
 	if err != nil {
 		return promptsource.SkillSources{}, err
@@ -172,7 +166,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		return environment, err
 	}
 	environment.restoreUserTools = mcpPool.RestoreUserTools
-	environment.memory, err = pluginservices.NewMemory(pluginservices.MemoryConfig{Installations: cfg.stores.Installations, Connections: mcpPool, Callbacks: deps.callbacks, Utility: environment.models.utilityModel, Embeddings: environment.models.liveEmbedder.Resolve, Conversation: deps.conversation, Commands: commandCalls})
+	environment.memory, err = pluginservices.NewMemory(pluginservices.MemoryConfig{Installations: cfg.stores.Installations, Connections: mcpPool, Callbacks: deps.callbacks, Utility: environment.models.utilityModel, Embeddings: environment.models.liveEmbedder.Resolve, Commands: commandCalls})
 	if err != nil {
 		return environment, err
 	}

@@ -85,8 +85,8 @@ func (withoutHooks) BeforeCompaction(context.Context, identity.SessionID, string
 
 type withoutMaintenance struct{}
 
-func (withoutMaintenance) Maintain(context.Context, RunMaintenanceInput) RunMaintenanceResult {
-	return RunMaintenanceResult{}
+func (withoutMaintenance) Maintain(context.Context, identity.RunID) []error {
+	return nil
 }
 
 type uncompactedContext struct{}

@@ -388,6 +388,14 @@ func currentSchema() []string {
         )`,
 		pluginBindingRecordsSchema(),
 		pluginBindingUnitsSchema(),
+		`CREATE TABLE IF NOT EXISTS run_maintenance (
+			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,
+			workspace TEXT NOT NULL CHECK (workspace <> ''),
+			project_id TEXT NOT NULL,
+			message_count INTEGER NOT NULL CHECK (message_count >= 0),
+			transcript TEXT NOT NULL,
+			maintainers TEXT NOT NULL CHECK (json_type(maintainers) IS 'array' AND json_array_length(maintainers) > 0)
+		)`,
 		`CREATE INDEX IF NOT EXISTS idx_plugin_binding_units_source
 			ON plugin_binding_units(installation_id,release_digest,unit_id)`,
 		`CREATE TABLE IF NOT EXISTS plugin_commands (

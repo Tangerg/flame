@@ -132,6 +132,7 @@ type Config struct {
 	ToolInvocations       toolInvocationJournal
 	Conversation          conversationStore
 	State                 RunStore
+	CaptureMaintenance    func(context.Context, identity.SessionID, identity.RunID) error
 	RunProgress           RunProgressWriter
 	ExecutorCheckpoints   executorCheckpointStore
 	ChildRunStarts        childRunStartReservationStore
@@ -155,6 +156,7 @@ type Effects struct {
 	toolInvocations       toolInvocationJournal
 	conversation          conversationStore
 	runState              RunStore
+	captureMaintenance    func(context.Context, identity.SessionID, identity.RunID) error
 	runProgress           RunProgressWriter
 	executorCheckpoints   executorCheckpointStore
 	childRunStarts        childRunStartReservationStore
@@ -192,6 +194,7 @@ func New(cfg Config) (*Effects, error) {
 		{"compaction store", cfg.Compactions},
 		{"Session context invalidator", cfg.ContextState},
 		{"run store", cfg.State},
+		{"Run maintenance capture", cfg.CaptureMaintenance},
 		{"run progress writer", cfg.RunProgress},
 		{"executor checkpoint store", cfg.ExecutorCheckpoints},
 		{"execution tree store", cfg.ExecutionTrees},
@@ -218,6 +221,7 @@ func New(cfg Config) (*Effects, error) {
 		toolInvocations:       cfg.ToolInvocations,
 		conversation:          cfg.Conversation,
 		runState:              cfg.State,
+		captureMaintenance:    cfg.CaptureMaintenance,
 		runProgress:           cfg.RunProgress,
 		executorCheckpoints:   cfg.ExecutorCheckpoints,
 		executionTrees:        cfg.ExecutionTrees,

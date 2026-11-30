@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -22,9 +22,9 @@ type noMaintenance struct{}
 
 func (noMaintenance) Maintain(
 	context.Context,
-	executionadapter.RunMaintenanceInput,
-) executionadapter.RunMaintenanceResult {
-	return executionadapter.RunMaintenanceResult{}
+	identity.RunID,
+) []error {
+	return nil
 }
 
 func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.Handler) {

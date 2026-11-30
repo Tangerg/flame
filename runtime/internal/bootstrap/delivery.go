@@ -36,7 +36,8 @@ type runtimeApplication struct {
 }
 
 type runtimeWorkers struct {
-	recovery *ownership.RecoveryCoordinator
+	recovery          *ownership.RecoveryCoordinator
+	resumeMaintenance func(context.Context)
 }
 
 type workerJoins struct {
@@ -131,6 +132,7 @@ func (h *runtimeApplication) startWorkers(ctx context.Context) workerJoins {
 			case <-ticker.C:
 			}
 		}
+		h.workers.resumeMaintenance(ctx)
 		h.workers.recovery.RunWorker(ctx)
 	}()
 	return workerJoins{recovery: recoveryDone}
