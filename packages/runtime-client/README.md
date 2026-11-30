@@ -223,7 +223,9 @@ prove whether an earlier dispatch was accepted, so it retains the original
 identity for receipt reconciliation. The current journal requires captured
 metadata, the delivery phase and one tagged command. Run and task worktree
 records contain their original request. Plugin records contain
-the admitted route. Other Runtime commands name their protocol method. An invalid
+the admitted route. Other Runtime commands name their protocol method. Session
+import reuses an unresolved identity when the caller supplies an archive matching
+its captured fingerprint in the same Runtime store. An invalid
 record stops recovery with a storage error and remains available for inspection.
 Settle outstanding commands
 with the previous client before upgrading, or preserve that client and its

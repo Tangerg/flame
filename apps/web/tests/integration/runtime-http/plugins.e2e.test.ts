@@ -44,7 +44,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       const effect = installed.selected.components.find(
         (value) => value.placement === "clientEffect",
       )!;
-      expect(effect).toMatchObject({ scope: "client", export: "SessionTransfers" });
+      expect(effect).toMatchObject({
+        id: "session-transfers",
+        scope: "client",
+        export: "SessionTransfers",
+      });
       const resourceRequest = { ...target, componentId: component.id, path: component.entry };
       const resource = await fixture.client.plugins.readResource(resourceRequest);
       expect(Buffer.from(resource.body, "base64")).toEqual(

@@ -46,10 +46,11 @@ failed save keeps its original cause. Host file transfer owns the actual destina
 The effect also imports portable JSON through the Host file picker. Runtime
 validates the archive, commits its history and retains the original command
 receipt. The effect opens the accepted Session and requests a fresh view of its
-history. Connection replacement retires the pending picker. An unconfirmed import
-keeps its original command while the effect is active; invoking it again checks
-that command. Reassign import and export shortcuts to the installed commands in
-Shortcuts settings.
+history. Connection replacement retires the pending picker. Invoking an unconfirmed
+import checks its original command. After a component reload, selecting the same
+archive in the same Runtime store recovers the retained identity. The picker
+supplies the archive contents. Reassign import and export shortcuts to the
+installed commands in Shortcuts settings.
 
 The Session row menu offers the action using local admitted metadata. Opening it
 captures that row's accepted ID, revision and title as `context.sessionTarget`.
