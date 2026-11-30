@@ -12,11 +12,12 @@ import (
 )
 
 type wireTerminalView struct {
-	ID           string                `json:"id"`
-	Title        string                `json:"title"`
-	Contribution plugin.ContributionID `json:"contribution,omitempty"`
-	List         wireTerminalList      `json:"list"`
-	Actions      []wireTerminalAction  `json:"actions,omitempty"`
+	ID           string                       `json:"id"`
+	Title        string                       `json:"title"`
+	Contribution plugin.ContributionID        `json:"contribution,omitempty"`
+	HostAction   extension.TerminalHostAction `json:"hostAction,omitzero"`
+	List         *wireTerminalList            `json:"list,omitzero"`
+	Actions      []wireTerminalAction         `json:"actions,omitempty"`
 }
 
 type wireTerminalList struct {
@@ -62,22 +63,22 @@ type wireFormField struct {
 }
 
 func (w wireTerminalView) domain() (plugin.TerminalView, error) {
-	listInput, err := domainBindings(w.List.Input)
-	if err != nil {
-		return plugin.TerminalView{}, err
-	}
-	view := plugin.TerminalView{
-		ID: w.ID, Title: w.Title, Contribution: w.Contribution,
-		List: plugin.TerminalList{Method: w.List.Method, Input: listInput, Rows: w.List.Rows, Key: w.List.Key, Refresh: w.List.Refresh},
-	}
-	if w.List.Paging != nil {
-		view.List.Paging = &plugin.TerminalPaging{Input: w.List.Paging.Input, Output: w.List.Paging.Output}
-	}
-	for _, column := range w.List.Columns {
-		view.List.Columns = append(view.List.Columns, plugin.TerminalColumn{Title: column.Title, Field: column.Field})
-	}
-	for _, column := range w.List.Summary {
-		view.List.Summary = append(view.List.Summary, plugin.TerminalColumn{Title: column.Title, Field: column.Field})
+	view := plugin.TerminalView{ID: w.ID, Title: w.Title, Contribution: w.Contribution, HostAction: w.HostAction}
+	if w.List != nil {
+		input, err := domainBindings(w.List.Input)
+		if err != nil {
+			return plugin.TerminalView{}, err
+		}
+		view.List = &plugin.TerminalList{Method: w.List.Method, Input: input, Rows: w.List.Rows, Key: w.List.Key, Refresh: w.List.Refresh}
+		if w.List.Paging != nil {
+			view.List.Paging = &plugin.TerminalPaging{Input: w.List.Paging.Input, Output: w.List.Paging.Output}
+		}
+		for _, column := range w.List.Columns {
+			view.List.Columns = append(view.List.Columns, plugin.TerminalColumn(column))
+		}
+		for _, column := range w.List.Summary {
+			view.List.Summary = append(view.List.Summary, plugin.TerminalColumn(column))
+		}
 	}
 	for _, action := range w.Actions {
 		input, err := domainBindings(action.Input)

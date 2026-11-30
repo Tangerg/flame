@@ -420,6 +420,14 @@ Package admission checks the query against the Runtime registry. The query
 uses normal Runtime permissions and wire validation over embedded and remote
 connections. Providers, MCP, Hooks and Skills use this shape for their lists.
 
+A view may declare `hostAction` in place of its list. The package supplies the
+command ID and title and the terminal supplies the native interaction. Available
+actions are `recordFeedback`, `importSession` and `exportSession`.
+`recordFeedback` must name a local contribution with the canonical Feedback
+contract. It submits through `feedback.create` with the captured contribution
+source. Session transfer actions use the canonical Session commands and the
+terminal's local file interaction. A host action has no list or list actions.
+
 ## Contextual Session actions
 
 A public component may declare Session scope and `sessionAction` placement. It is

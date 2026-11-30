@@ -141,11 +141,12 @@ type storedDiagnosticComponent struct {
 }
 
 type storedTerminalView struct {
-	ID           string                 `json:"id"`
-	Title        string                 `json:"title"`
-	Contribution plugin.ContributionID  `json:"contribution"`
-	List         storedTerminalList     `json:"list"`
-	Actions      []storedTerminalAction `json:"actions"`
+	ID           string                       `json:"id"`
+	Title        string                       `json:"title"`
+	Contribution plugin.ContributionID        `json:"contribution"`
+	HostAction   extension.TerminalHostAction `json:"hostAction,omitzero"`
+	List         *storedTerminalList          `json:"list,omitzero"`
+	Actions      []storedTerminalAction       `json:"actions"`
 }
 
 type storedTerminalList struct {
@@ -337,17 +338,19 @@ func (s storedComponent) component() plugin.ClientComponent {
 }
 
 func storeTerminalView(view plugin.TerminalView) storedTerminalView {
-	list := storedTerminalList{
-		Method: view.List.Method, Input: convertEach(view.List.Input, storeInputBinding), Rows: view.List.Rows, Key: view.List.Key, Refresh: view.List.Refresh,
-		Summary: convertEach(view.List.Summary, func(value plugin.TerminalColumn) storedTerminalColumn { return storedTerminalColumn(value) }),
-		Columns: convertEach(view.List.Columns, func(value plugin.TerminalColumn) storedTerminalColumn { return storedTerminalColumn(value) }),
-	}
-	if view.List.Paging != nil {
-		paging := storedTerminalPaging(*view.List.Paging)
-		list.Paging = &paging
+	var list *storedTerminalList
+	if view.List != nil {
+		list = &storedTerminalList{
+			Method: view.List.Method, Input: convertEach(view.List.Input, storeInputBinding), Rows: view.List.Rows, Key: view.List.Key, Refresh: view.List.Refresh,
+			Summary: convertEach(view.List.Summary, func(value plugin.TerminalColumn) storedTerminalColumn { return storedTerminalColumn(value) }),
+			Columns: convertEach(view.List.Columns, func(value plugin.TerminalColumn) storedTerminalColumn { return storedTerminalColumn(value) }),
+		}
+		if view.List.Paging != nil {
+			list.Paging = new(storedTerminalPaging(*view.List.Paging))
+		}
 	}
 	return storedTerminalView{
-		ID: view.ID, Title: view.Title, Contribution: view.Contribution, List: list,
+		ID: view.ID, Title: view.Title, Contribution: view.Contribution, HostAction: view.HostAction, List: list,
 		Actions: convertEach(view.Actions, func(action plugin.TerminalAction) storedTerminalAction {
 			return storedTerminalAction{ID: action.ID, Title: action.Title, Method: action.Method, Target: action.Target, Confirm: action.Confirm, Input: convertEach(action.Input, storeInputBinding)}
 		}),
@@ -355,17 +358,19 @@ func storeTerminalView(view plugin.TerminalView) storedTerminalView {
 }
 
 func (s storedTerminalView) view() plugin.TerminalView {
-	list := plugin.TerminalList{
-		Method: s.List.Method, Input: convertEach(s.List.Input, storedInputBinding.binding), Rows: s.List.Rows, Key: s.List.Key, Refresh: s.List.Refresh,
-		Summary: convertEach(s.List.Summary, func(value storedTerminalColumn) plugin.TerminalColumn { return plugin.TerminalColumn(value) }),
-		Columns: convertEach(s.List.Columns, func(value storedTerminalColumn) plugin.TerminalColumn { return plugin.TerminalColumn(value) }),
-	}
-	if s.List.Paging != nil {
-		paging := plugin.TerminalPaging(*s.List.Paging)
-		list.Paging = &paging
+	var list *plugin.TerminalList
+	if s.List != nil {
+		list = &plugin.TerminalList{
+			Method: s.List.Method, Input: convertEach(s.List.Input, storedInputBinding.binding), Rows: s.List.Rows, Key: s.List.Key, Refresh: s.List.Refresh,
+			Summary: convertEach(s.List.Summary, func(value storedTerminalColumn) plugin.TerminalColumn { return plugin.TerminalColumn(value) }),
+			Columns: convertEach(s.List.Columns, func(value storedTerminalColumn) plugin.TerminalColumn { return plugin.TerminalColumn(value) }),
+		}
+		if s.List.Paging != nil {
+			list.Paging = new(plugin.TerminalPaging(*s.List.Paging))
+		}
 	}
 	return plugin.TerminalView{
-		ID: s.ID, Title: s.Title, Contribution: s.Contribution, List: list,
+		ID: s.ID, Title: s.Title, Contribution: s.Contribution, HostAction: s.HostAction, List: list,
 		Actions: convertEach(s.Actions, func(action storedTerminalAction) plugin.TerminalAction {
 			return plugin.TerminalAction{ID: action.ID, Title: action.Title, Method: action.Method, Target: action.Target, Confirm: action.Confirm, Input: convertEach(action.Input, storedInputBinding.binding)}
 		}),

@@ -136,7 +136,7 @@ func (a *app) registerCommands() {
 		}
 		return a.commands.add(owner, descriptor, run, evaluate)
 	})
-	a.screens.plugins.registerViewCommands(&a.commands)
+	a.screens.plugins.registerViewCommands(a)
 }
 
 type commandOperation struct {

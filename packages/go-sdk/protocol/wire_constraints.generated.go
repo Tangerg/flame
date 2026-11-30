@@ -2960,6 +2960,31 @@ func (h HookInfo) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (p PluginTerminalView) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("id", p.ID, "^[a-z][a-z0-9._-]{0,63}$"),
+	)
+	if object.present("contribution") {
+		violations.add(
+			textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
+		)
+	}
+	violations.add(
+		nonEmptyText("title", p.Title),
+		maxLength("title", p.Title, 128),
+		requiredAny([]string{"list", "hostAction"}, object),
+		requiredWhen(object.present("list"), "actions", object),
+		forbiddenWhen(object.present("list"), "hostAction", object),
+		forbiddenWhen(object.present("hostAction"), "list", object),
+		forbiddenWhen(object.present("hostAction"), "actions", object),
+		requiredWhen(object.equals("hostAction", "recordFeedback"), "contribution", object),
+		forbiddenWhen(object.equals("hostAction", "importSession"), "contribution", object),
+		forbiddenWhen(object.equals("hostAction", "exportSession"), "contribution", object),
+	)
+	return violations
+}
+
 func (p PluginTerminalBinding) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3948,23 +3973,6 @@ func (p PluginClientComponent) validateWire(object wireObject) []FieldError {
 			textPattern("settingsIntent", p.SettingsIntent, "^[a-z][a-z0-9._-]{0,63}$"),
 		)
 	}
-	return violations
-}
-
-func (p PluginTerminalView) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("id", p.ID, "^[a-z][a-z0-9._-]{0,63}$"),
-	)
-	if object.present("contribution") {
-		violations.add(
-			textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
-		)
-	}
-	violations.add(
-		nonEmptyText("title", p.Title),
-		maxLength("title", p.Title, 128),
-	)
 	return violations
 }
 

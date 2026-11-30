@@ -73,5 +73,17 @@
       "export": "session-title",
       "contract": "io.github.tangerg.flame/title-contract/capability.generated.json"
     }
+  ],
+  "terminalViews": [
+    {
+      "id": "import",
+      "title": "Import and open a portable JSON session",
+      "hostAction": "importSession"
+    },
+    {
+      "id": "export",
+      "title": "Export a session to Markdown or portable JSON",
+      "hostAction": "exportSession"
+    }
   ]
 }

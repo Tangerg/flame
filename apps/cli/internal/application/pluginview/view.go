@@ -37,7 +37,7 @@ func Views(installations []protocol.PluginInstallation) ([]View, []error) {
 		release := installation.Selected
 		for _, declared := range release.TerminalViews {
 			view := View{PluginTerminalView: declared, InstallationID: installation.ID, Digest: release.Digest}
-			if declared.Contribution == "" {
+			if declared.HostAction != "" || declared.Contribution == "" {
 				views = append(views, view)
 				continue
 			}

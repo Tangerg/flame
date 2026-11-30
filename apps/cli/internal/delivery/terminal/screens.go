@@ -68,6 +68,7 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.hooks = &hookScreens{screenHost: host, service: cfg.hooks}
 	a.screens.diagnosticTools = &diagnosticScreens{screenHost: host, service: cfg.diagnosticTools}
 	a.screens.plugins = &pluginScreens{screenHost: host, service: cfg.plugins, workbench: a.workbench, views: cfg.pluginViews.views, viewsChanged: func() {
+		a.confirm.withdrawUnavailable()
 		a.registerCommands()
 		a.completion.refreshCompletion()
 	}}

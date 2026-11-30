@@ -3,10 +3,12 @@ package terminal
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -16,19 +18,19 @@ type feedbackScreens struct {
 	runs    *runs
 }
 
-func (f *feedbackScreens) RecordFeedback(argument string) error {
+func (f *feedbackScreens) recordLatest(source extension.ContributionSource, argument string) error {
 	ratingText, note, _ := strings.Cut(strings.TrimSpace(argument), " ")
-	rating, err := parseFeedbackRating(ratingText)
-	if err != nil {
-		return errors.New("usage: /feedback <positive|negative> [note]")
+	rating := protocol.FeedbackRating(ratingText)
+	if err := protocol.ValidateWireTree(protocol.FeedbackRequest{Rating: rating}); err != nil {
+		return fmt.Errorf("rating must be %s or %s, optionally followed by a note", protocol.FeedbackPositive, protocol.FeedbackNegative)
 	}
 	runID, itemID := latestAssistantTarget(f.runs.conversation().Blocks())
-	request := protocol.FeedbackRequest{
-		SessionID: f.session.current.ID, RunID: runID, ItemID: itemID,
-		Rating: rating, Text: strings.TrimSpace(note),
+	if itemID == "" {
+		return errors.New("there is no finished assistant response to rate")
 	}
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return err
+	request := protocol.FeedbackRequest{
+		Source: &source, SessionID: f.session.current.ID, RunID: runID, ItemID: itemID,
+		Rating: rating, Text: strings.TrimSpace(note),
 	}
 	f.status.note("recording feedback")
 	if !f.tasks.application(feedbackOperation,
@@ -40,26 +42,12 @@ func (f *feedbackScreens) RecordFeedback(argument string) error {
 				f.message("record feedback failed: " + err.Error())
 				return
 			}
-			target := "session"
-			if recorded.ItemID != "" {
-				target = "assistant item " + shortIdentity(recorded.ItemID)
-			} else if recorded.RunID != "" {
-				target = "run " + shortIdentity(recorded.RunID)
-			}
-			f.message("feedback recorded · " + string(recorded.Rating) + format.Separator + target)
+			f.message("feedback recorded · " + string(recorded.Rating) + format.Separator + "assistant item " + shortIdentity(recorded.ItemID))
 		},
 	) {
 		return feedbackOperation.busy()
 	}
 	return nil
-}
-
-func parseFeedbackRating(value string) (protocol.FeedbackRating, error) {
-	rating := protocol.FeedbackRating(strings.TrimSpace(value))
-	if err := protocol.ValidateWireTree((protocol.FeedbackRequest{Rating: rating})); err != nil {
-		return "", err
-	}
-	return rating, nil
 }
 
 func latestAssistantTarget(blocks []conversation.Block) (string, string) {

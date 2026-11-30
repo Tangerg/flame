@@ -192,6 +192,13 @@ Protocol `2026-12-01.3` admits the installed `goalEditor` component for a Goal's
 original workflow author. Rebuild the graphical Host and component packages
 with component runtime profile 17.
 
+Protocol `2026-12-01.4` adds native terminal actions to installed terminal
+views. Rebuild Runtime protocol clients and install and select the current
+Feedback and Trajectory releases to enable their terminal commands. Feedback
+captures the exact source and Session transfers keep local file interaction in
+the terminal. Session persistence and annotation receipts use the existing
+Runtime commands.
+
 The optional [Code Mode plugin](../plugins/code-mode/README.md) evaluates
 JavaScript for `run_script`. Runtime captures the selected engine with each Run
 and owns the per-call grant to admitted read-only Tools, command cancellation

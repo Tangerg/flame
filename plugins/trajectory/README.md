@@ -52,6 +52,12 @@ archive in the same Runtime store recovers the retained identity. The picker
 supplies the archive contents. Reassign import and export shortcuts to the
 installed commands in Shortcuts settings.
 
+The package also contributes `/export <markdown|json> [filename]` and
+`/import <path>` to the terminal. The terminal owns the local directory,
+publication and import confirmation. The terminal captures the Session before
+reading an export and cancels a pending import confirmation when the
+contributing release is withdrawn.
+
 The Session row menu offers the action using local admitted metadata. Opening it
 captures that row's accepted ID, revision and title as `context.sessionTarget`.
 Navigation and refreshed row data cannot replace the open target. The action does

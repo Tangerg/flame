@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-01.3",
+  "protocolVersion": "2026-12-01.4",
   "features": [
     "reasoning",
     "multimodal",
@@ -6396,6 +6396,79 @@
           ],
           "forbidden": [
             "matcher"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "PluginTerminalView",
+      "rules": [
+        {
+          "requiredAny": [
+            "list",
+            "hostAction"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "list",
+              "operator": "present"
+            }
+          ],
+          "required": [
+            "actions"
+          ],
+          "forbidden": [
+            "hostAction"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "hostAction",
+              "operator": "present"
+            }
+          ],
+          "forbidden": [
+            "list",
+            "actions"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "hostAction",
+              "operator": "equals",
+              "value": "recordFeedback"
+            }
+          ],
+          "required": [
+            "contribution"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "hostAction",
+              "operator": "equals",
+              "value": "importSession"
+            }
+          ],
+          "forbidden": [
+            "contribution"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "hostAction",
+              "operator": "equals",
+              "value": "exportSession"
+            }
+          ],
+          "forbidden": [
+            "contribution"
           ]
         }
       ]

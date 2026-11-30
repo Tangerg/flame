@@ -246,27 +246,27 @@ func presentPluginPresentation(presentation plugins.Presentation) (protocol.Plug
 
 func presentTerminalView(view plugin.TerminalView) protocol.PluginTerminalView {
 	presented := protocol.PluginTerminalView{
-		ID: view.ID, Title: view.Title, Contribution: view.Contribution.String(),
-		List: protocol.PluginTerminalList{
+		ID: view.ID, Title: view.Title, Contribution: view.Contribution.String(), HostAction: view.HostAction,
+	}
+	if view.List != nil {
+		presented.List = &protocol.PluginTerminalList{
 			Method: view.List.Method, Input: presentTerminalInputs(view.List.Input),
 			Rows: view.List.Rows, Key: view.List.Key, Refresh: protocol.RuntimeTopic(view.List.Refresh),
-			Columns: make([]protocol.PluginTerminalColumn, 0, len(view.List.Columns)),
-			Summary: presentAll(view.List.Summary, func(column plugin.TerminalColumn) protocol.PluginTerminalColumn {
-				return protocol.PluginTerminalColumn{Title: column.Title, Field: column.Field}
+			Columns: presentAll(view.List.Columns, func(column plugin.TerminalColumn) protocol.PluginTerminalColumn {
+				return protocol.PluginTerminalColumn(column)
 			}),
-		},
-		Actions: make([]protocol.PluginTerminalAction, 0, len(view.Actions)),
-	}
-	if view.List.Paging != nil {
-		presented.List.Paging = &protocol.PluginTerminalPaging{Input: view.List.Paging.Input, Output: view.List.Paging.Output}
-	}
-	for _, column := range view.List.Columns {
-		presented.List.Columns = append(presented.List.Columns, protocol.PluginTerminalColumn{Title: column.Title, Field: column.Field})
-	}
-	for _, action := range view.Actions {
-		presented.Actions = append(presented.Actions, protocol.PluginTerminalAction{
-			ID: action.ID, Title: action.Title, Method: action.Method, Target: action.Target,
-			Confirm: action.Confirm, Input: presentTerminalInputs(action.Input),
+			Summary: presentAll(view.List.Summary, func(column plugin.TerminalColumn) protocol.PluginTerminalColumn {
+				return protocol.PluginTerminalColumn(column)
+			}),
+		}
+		if view.List.Paging != nil {
+			presented.List.Paging = new(protocol.PluginTerminalPaging(*view.List.Paging))
+		}
+		presented.Actions = presentAll(view.Actions, func(action plugin.TerminalAction) protocol.PluginTerminalAction {
+			return protocol.PluginTerminalAction{
+				ID: action.ID, Title: action.Title, Method: action.Method, Target: action.Target,
+				Confirm: action.Confirm, Input: presentTerminalInputs(action.Input),
+			}
 		})
 	}
 	return presented

@@ -1674,6 +1674,11 @@
           "value": "\"workspace\""
         },
         {
+          "name": "TerminalExportSession",
+          "type": "TerminalHostAction",
+          "value": "\"exportSession\""
+        },
+        {
           "name": "TerminalFormBoolean",
           "type": "TerminalFormKind",
           "value": "\"boolean\""
@@ -1697,6 +1702,16 @@
           "name": "TerminalFormText",
           "type": "TerminalFormKind",
           "value": "\"text\""
+        },
+        {
+          "name": "TerminalImportSession",
+          "type": "TerminalHostAction",
+          "value": "\"importSession\""
+        },
+        {
+          "name": "TerminalRecordFeedback",
+          "type": "TerminalHostAction",
+          "value": "\"recordFeedback\""
         }
       ],
       "functions": [
@@ -1897,6 +1912,17 @@
         },
         {
           "name": "TerminalFormKind",
+          "kind": "defined",
+          "underlying": "string",
+          "methods": [
+            {
+              "name": "Values",
+              "signature": "func() []string"
+            }
+          ]
+        },
+        {
+          "name": "TerminalHostAction",
           "kind": "defined",
           "underlying": "string",
           "methods": [
@@ -10884,7 +10910,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.3\""
+          "value": "\"2026-12-01.4\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -16467,14 +16493,19 @@
               "tag": "json:\"contribution,omitempty\""
             },
             {
+              "name": "HostAction",
+              "type": "extension.TerminalHostAction",
+              "tag": "json:\"hostAction,omitzero\""
+            },
+            {
               "name": "List",
-              "type": "PluginTerminalList",
-              "tag": "json:\"list\""
+              "type": "*PluginTerminalList",
+              "tag": "json:\"list,omitzero\""
             },
             {
               "name": "Actions",
               "type": "[]PluginTerminalAction",
-              "tag": "json:\"actions\""
+              "tag": "json:\"actions,omitzero\""
             }
           ]
         },

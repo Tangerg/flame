@@ -192,7 +192,11 @@ The terminal's `/plugins` combines a projection of the CLI command host with
 Runtime's public installation catalog. Each entry shows its execution host.
 `/reload` and `/unload` act on local command packages. `flame plugins list`
 and `flame plugins call` address the Runtime catalog and installed contributions.
-Runtime terminal views keep the Workbench command-intent lifetime.
+Mutating actions in callable terminal lists use the Workbench command-intent
+lifetime. Native terminal actions capture an admitted view and enter the
+canonical Feedback or Session operations. The terminal owns file publication
+and the import confirmation. Both retire before dispatch when the original
+installed view is withdrawn.
 
 The terminal, Session fork and Session deletion select their Workbench using the
 connected Runtime's durable idempotency namespace. Remote endpoints also scope

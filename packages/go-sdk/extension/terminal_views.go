@@ -2,6 +2,18 @@ package extension
 
 import "slices"
 
+type TerminalHostAction string
+
+const (
+	TerminalRecordFeedback TerminalHostAction = "recordFeedback"
+	TerminalImportSession  TerminalHostAction = "importSession"
+	TerminalExportSession  TerminalHostAction = "exportSession"
+)
+
+func (TerminalHostAction) Values() []string {
+	return []string{string(TerminalRecordFeedback), string(TerminalImportSession), string(TerminalExportSession)}
+}
+
 type TerminalActionTarget string
 
 const (

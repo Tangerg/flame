@@ -439,6 +439,7 @@ export type WireTypeName =
   | "TerminalBindingSource"
   | "TerminalContext"
   | "TerminalFormKind"
+  | "TerminalHostAction"
   | "TestProviderRequest"
   | "ToolAccess"
   | "ToolAttempt"
@@ -3233,13 +3234,52 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     input: text(),
     output: text(),
   }, ["input", "output"]),
-  PluginTerminalView: object({
-    actions: array(ref(() => CHECKS.PluginTerminalAction)),
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    list: ref(() => CHECKS.PluginTerminalList),
-    title: allOf([text(), minLength(1), maxLength(128)]),
-  }, ["actions", "id", "list", "title"]),
+  PluginTerminalView: allOf([
+    object({
+      actions: array(ref(() => CHECKS.PluginTerminalAction)),
+      contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+      hostAction: ref(() => CHECKS.TerminalHostAction),
+      id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+      list: ref(() => CHECKS.PluginTerminalList),
+      title: allOf([text(), minLength(1), maxLength(128)]),
+    }, ["id", "title"]),
+    anyOf([fields({}, ["list"]), fields({}, ["hostAction"])]),
+    ifThen(
+      fields({}, ["list"]),
+      fields({
+        hostAction: absent(),
+      }, ["actions"]),
+    ),
+    ifThen(
+      fields({}, ["hostAction"]),
+      fields({
+        actions: absent(),
+        list: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        hostAction: literal("recordFeedback"),
+      }, ["hostAction"]),
+      fields({}, ["contribution"]),
+    ),
+    ifThen(
+      fields({
+        hostAction: literal("importSession"),
+      }, ["hostAction"]),
+      fields({
+        contribution: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        hostAction: literal("exportSession"),
+      }, ["hostAction"]),
+      fields({
+        contribution: absent(),
+      }, []),
+    ),
+  ]),
   PluginTheme: object({
     colors: ref(() => CHECKS.PluginThemeColors),
     id: text(),
@@ -4861,6 +4901,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TerminalBindingSource: enumOf(["value", "row", "context", "form"]),
   TerminalContext: enumOf(["workspace", "timeZone"]),
   TerminalFormKind: enumOf(["text", "integer", "number", "boolean", "choice"]),
+  TerminalHostAction: enumOf(["recordFeedback", "importSession", "exportSession"]),
   TestProviderRequest: object({
     provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["provider"]),

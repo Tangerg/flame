@@ -468,6 +468,17 @@ preparing a new one; only an owner acknowledgement or business refusal retires i
 An open view re-reads its rows on `plugins.dataChanged`, and the view commands are
 rebuilt on `plugins.changed`.
 
+A terminal view can also name a native `hostAction`. The installation supplies
+the command name and title. The terminal owns the interaction and captures its
+original target. Feedback provides `/feedback <positive|negative> [note]` for the
+latest finished assistant reply and passes its own exact provider source to
+`feedback.create`. Trajectory provides `/export <markdown|json> [filename]` and
+`/import <path>`. The terminal handles its local files and import confirmation.
+Runtime still validates and commits the portable Session through its canonical
+API. With a remote Runtime, relative paths use the terminal's local directory.
+Changing or disabling the contributing release withdraws its commands and closes
+any pending import confirmation.
+
 An admitted terminal view is always addressable as
 `/view:<installation-id>:<view-id>`. An unambiguous local view name remains a
 short command when no native command claims it. Paginated row actions require a

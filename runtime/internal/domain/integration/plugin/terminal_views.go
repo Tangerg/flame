@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 
 	"github.com/Tangerg/frame"
@@ -18,7 +19,8 @@ type TerminalView struct {
 	ID           string
 	Title        string
 	Contribution ContributionID
-	List         TerminalList
+	HostAction   extension.TerminalHostAction
+	List         *TerminalList
 	Actions      []TerminalAction
 }
 
@@ -73,13 +75,17 @@ type FormField struct {
 }
 
 func (v TerminalView) clone() TerminalView {
-	v.List.Input = cloneBindings(v.List.Input)
-	if v.List.Paging != nil {
-		paging := *v.List.Paging
-		v.List.Paging = &paging
+	if v.List != nil {
+		list := *v.List
+		list.Input = cloneBindings(list.Input)
+		if list.Paging != nil {
+			paging := *list.Paging
+			list.Paging = &paging
+		}
+		list.Columns = slices.Clone(list.Columns)
+		list.Summary = slices.Clone(list.Summary)
+		v.List = &list
 	}
-	v.List.Columns = slices.Clone(v.List.Columns)
-	v.List.Summary = slices.Clone(v.List.Summary)
 	v.Actions = slices.Clone(v.Actions)
 	for i := range v.Actions {
 		v.Actions[i].Input = cloneBindings(v.Actions[i].Input)
@@ -119,6 +125,16 @@ func (b *Builder) AdmitTerminalView(value TerminalView) error {
 	if slices.ContainsFunc(b.declaration.TerminalViews, func(current TerminalView) bool { return current.ID == value.ID }) {
 		return refuse(DiagnosticInvalidDeclaration, "duplicate terminal view %q", value.ID)
 	}
+	if (value.List == nil) == (value.HostAction == "") {
+		return refuse(DiagnosticInvalidDeclaration, "terminal view %q requires exactly one of list or hostAction", value.ID)
+	}
+	if value.HostAction != "" {
+		if err := b.admitTerminalHostAction(value); err != nil {
+			return err
+		}
+		b.declaration.TerminalViews = append(b.declaration.TerminalViews, value)
+		return nil
+	}
 	if value.Contribution == "" {
 		if err := admitRuntimeTerminalList(value); err != nil {
 			return refuse(DiagnosticInvalidDeclaration, "terminal view %q list: %v", value.ID, err)
@@ -134,10 +150,10 @@ func (b *Builder) AdmitTerminalView(value TerminalView) error {
 	if err != nil {
 		return refuse(DiagnosticInvalidDependencies, "terminal view %q contract: %v", value.ID, err)
 	}
-	if err := admitTerminalList(contract, value.List); err != nil {
+	if err := admitTerminalList(contract, *value.List); err != nil {
 		return refuse(DiagnosticInvalidDeclaration, "terminal view %q list: %v", value.ID, err)
 	}
-	rows, err := listRowSchema(contract, value.List)
+	rows, err := listRowSchema(contract, *value.List)
 	if err != nil {
 		return refuse(DiagnosticInvalidDeclaration, "terminal view %q list: %v", value.ID, err)
 	}
@@ -152,6 +168,30 @@ func (b *Builder) AdmitTerminalView(value TerminalView) error {
 		}
 	}
 	b.declaration.TerminalViews = append(b.declaration.TerminalViews, value)
+	return nil
+}
+
+func (b *Builder) admitTerminalHostAction(view TerminalView) error {
+	if len(view.Actions) != 0 {
+		return refuse(DiagnosticInvalidDeclaration, "terminal host action %q cannot declare list actions", view.ID)
+	}
+	switch view.HostAction {
+	case extension.TerminalImportSession, extension.TerminalExportSession:
+		if view.Contribution != "" {
+			return refuse(DiagnosticInvalidDeclaration, "terminal host action %q cannot declare a contribution", view.ID)
+		}
+	case extension.TerminalRecordFeedback:
+		expected, err := pluginsdk.FeedbackContract()
+		if err != nil {
+			return err
+		}
+		contribution, found := b.release().Contribution(view.Contribution)
+		if !found || contribution.Contract != expected.Identity() {
+			return refuse(DiagnosticInvalidDependencies, "terminal host action %q requires its own feedback contribution", view.ID)
+		}
+	default:
+		return refuse(DiagnosticInvalidDeclaration, "terminal view %q has unknown host action %q", view.ID, view.HostAction)
+	}
 	return nil
 }
 

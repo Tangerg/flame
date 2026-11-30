@@ -14,6 +14,14 @@ import (
 )
 
 func registerPluginTerminalConditions(s *Shapes) {
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.PluginTerminalView](), Rules: []ConditionalRule{
+		{RequiredAny: []string{"list", "hostAction"}},
+		{When: whenPresent("list"), Required: []string{"actions"}, Forbidden: []string{"hostAction"}},
+		{When: whenPresent("hostAction"), Forbidden: []string{"list", "actions"}},
+		{When: whenEquals("hostAction", string(extension.TerminalRecordFeedback)), Required: []string{"contribution"}},
+		{When: whenEquals("hostAction", string(extension.TerminalImportSession)), Forbidden: []string{"contribution"}},
+		{When: whenEquals("hostAction", string(extension.TerminalExportSession)), Forbidden: []string{"contribution"}},
+	}})
 	s.constraint(ObjectConstraintSpec{
 		GoType: typeOf[protocol.PluginTerminalBinding](),
 		Rules: []ConditionalRule{

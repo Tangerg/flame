@@ -17,15 +17,20 @@ const (
 )
 
 type confirmPrompt struct {
-	stack   *workspaceScene
-	theme   kit.Theme
-	glyphs  kit.Glyphs
-	wheel   input.Wheel
-	session *sessionState
-	dialog  *presentationDialog
+	stack    *workspaceScene
+	theme    kit.Theme
+	glyphs   kit.Glyphs
+	wheel    input.Wheel
+	session  *sessionState
+	dialog   *presentationDialog
+	admitted func() bool
 }
 
 func (c *confirmPrompt) ask(title, question, action, content string, confirm func()) {
+	c.askWhile(title, question, action, content, nil, confirm)
+}
+
+func (c *confirmPrompt) askWhile(title, question, action, content string, admitted func() bool, confirm func()) {
 	c.dismiss()
 	generation := c.session.context
 	choice := base.NewSelect(base.SelectConfig[bool]{
@@ -35,8 +40,7 @@ func (c *confirmPrompt) ask(title, question, action, content string, confirm fun
 	var dialog *presentationDialog
 	dismiss := func() {
 		if c.dialog == dialog {
-			dialog.Dismiss()
-			c.dialog = nil
+			c.dismiss()
 		}
 	}
 	formBody := kit.NewForm(kit.FormConfig{
@@ -52,7 +56,7 @@ func (c *confirmPrompt) ask(title, question, action, content string, confirm fun
 					return scene.Unchanged, base.ErrInvalidValue
 				}
 				dismiss()
-				if selected.Value && c.session.context.current(generation) {
+				if selected.Value && c.session.context.current(generation) && (admitted == nil || admitted()) {
 					confirm()
 				}
 				return scene.Applied, nil
@@ -80,13 +84,19 @@ func (c *confirmPrompt) ask(title, question, action, content string, confirm fun
 		Glyphs: c.glyphs,
 		Where:  placement,
 	})
-	c.dialog = dialog
+	c.dialog, c.admitted = dialog, admitted
 	dialog.Show()
+}
+
+func (c *confirmPrompt) withdrawUnavailable() {
+	if c.admitted != nil && !c.admitted() {
+		c.dismiss()
+	}
 }
 
 func (c *confirmPrompt) dismiss() {
 	if c.dialog != nil {
 		c.dialog.Dismiss()
-		c.dialog = nil
+		c.dialog, c.admitted = nil, nil
 	}
 }

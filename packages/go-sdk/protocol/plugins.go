@@ -410,11 +410,12 @@ type PluginClientComponent struct {
 }
 
 type PluginTerminalView struct {
-	ID           string                 `json:"id"`
-	Title        string                 `json:"title"`
-	Contribution string                 `json:"contribution,omitempty"`
-	List         PluginTerminalList     `json:"list"`
-	Actions      []PluginTerminalAction `json:"actions"`
+	ID           string                       `json:"id"`
+	Title        string                       `json:"title"`
+	Contribution string                       `json:"contribution,omitempty"`
+	HostAction   extension.TerminalHostAction `json:"hostAction,omitzero"`
+	List         *PluginTerminalList          `json:"list,omitzero"`
+	Actions      []PluginTerminalAction       `json:"actions,omitzero"`
 }
 
 type PluginTerminalList struct {

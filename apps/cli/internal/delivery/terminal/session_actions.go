@@ -6,57 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/sessionartifact"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
-
-type sessionImport struct {
-	path     string
-	artifact session.Document
-}
-
-func (l *sessionLifecycle) prepareSessionImport(path string) error {
-	if err := l.root.requireRuntimeFeature(protocol.FeatureSessionExport); err != nil {
-		return err
-	}
-	workspace := authoringDirectory(l.localDirectory, l.state.current.Workspace.Path)
-	l.root.message("reading session artifact")
-	started := l.tasks.session(sessionOutputOperation,
-		func(context.Context) (sessionImport, error) {
-			artifact, err := sessionartifact.Store{}.Load(workspace, path)
-			return sessionImport{path: path, artifact: artifact}, err
-		},
-		func(prepared sessionImport, err error) {
-			if err != nil {
-				l.root.message("import session failed: " + err.Error())
-				return
-			}
-			l.confirm.ask(
-				"Import session",
-				"Import "+prepared.path+"? An existing session with the artifact ID will be replaced.",
-				"Import and replace",
-				"",
-				func() { l.importSession(prepared.artifact) },
-			)
-		},
-	)
-	if !started {
-		return sessionOutputOperation.busy()
-	}
-	return nil
-}
-
-func (l *sessionLifecycle) importSession(artifact session.Document) {
-	text := sessionChangeText{working: "importing session", committed: "imported session"}
-	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
-		imported, err := l.transfers.ImportSession(ctx, session.ImportRequest{Artifact: artifact})
-		return sessionMutationResult{session: imported}, err
-	})
-}
 
 func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 	request, err := parseRollbackArgument(l.state.current.ID, argument)

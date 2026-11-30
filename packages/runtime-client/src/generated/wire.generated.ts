@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-01.3";
+export const PROTOCOL_VERSION = "2026-12-01.4";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 32;
@@ -1704,10 +1704,11 @@ export interface PluginTerminalPaging {
 }
 
 export interface PluginTerminalView {
-  actions: PluginTerminalAction[];
+  actions?: PluginTerminalAction[];
   contribution?: string;
+  hostAction?: TerminalHostAction;
   id: string;
-  list: PluginTerminalList;
+  list?: PluginTerminalList;
   title: string;
 }
 
@@ -2534,6 +2535,8 @@ export type TerminalContext = "workspace" | "timeZone";
 
 export type TerminalFormKind = "text" | "integer" | "number" | "boolean" | "choice";
 
+export type TerminalHostAction = "recordFeedback" | "importSession" | "exportSession";
+
 export interface TestProviderRequest {
   provider: string;
 }
@@ -2850,6 +2853,7 @@ export const WIRE_ENUMS = {
   TerminalBindingSource: ["value", "row", "context", "form"],
   TerminalContext: ["workspace", "timeZone"],
   TerminalFormKind: ["text", "integer", "number", "boolean", "choice"],
+  TerminalHostAction: ["recordFeedback", "importSession", "exportSession"],
   ToolAccess: ["editWorkspace", "askUser", "plan"],
   ToolAttemptState: ["started", "completed", "incomplete"],
   ToolCategory: ["shell", "edit", "read", "search", "task"],

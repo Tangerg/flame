@@ -37,8 +37,6 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "details", Title: "expand or collapse tool output and diffs"}, Run: func(a *app, _ string) error { a.ToggleToolDetails(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "view", Title: "open the selected transcript entry in the full reader"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant() }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "export", Title: "export a runtime-native session document", Arguments: extensions.RequiredArguments}, Available: availableWithSessionTransfer, Run: func(a *app, argument string) error { return a.lifecycle.exportSession(argument) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "feedback", Title: "rate the latest assistant response", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.feedback.RecordFeedback(argument) }},
 		),
 		commandGroup(commandCategorySessions,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "sessions", Title: "search and switch sessions", Aliases: []string{"resume"}}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.sessions.ShowSessions(); return nil }},
@@ -49,7 +47,6 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "rename the current session", Arguments: extensions.RequiredArguments}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.RenameSession(title); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "fork the complete current session", Arguments: extensions.OptionalArguments}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rollback", Title: "rewind history, files, or both to a run boundary", Arguments: extensions.RequiredArguments}, Available: availableForRollback, Run: func(a *app, argument string) error { return a.lifecycle.prepareSessionRollback(argument) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "import", Title: "import and open a runtime-native JSON session artifact", Arguments: extensions.RequiredArguments}, Available: availableWithSessionTransfer, Run: func(a *app, path string) error { return a.lifecycle.prepareSessionImport(path) }},
 		),
 		commandGroup(commandCategoryComposer,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "attach a local file to the next prompt", Arguments: extensions.RequiredArguments}, Run: func(a *app, path string) error { return a.composer.addAttachment(path) }},
@@ -131,13 +128,6 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "unload", Title: "unload a local command extension and its dependents", Arguments: extensions.RequiredArguments}, Run: func(a *app, id string) error { a.extensions.UnloadPlugin(id); return nil }},
 		),
 	)
-}
-
-func availableWithSessionTransfer(a *app) extensions.CommandAvailability {
-	if unavailable := availableWithoutActiveRun(a); !unavailable.Enabled() {
-		return unavailable
-	}
-	return availableWithRuntimeFeature(a, protocol.FeatureSessionExport)
 }
 
 func availableForGoalStart(a *app) extensions.CommandAvailability {

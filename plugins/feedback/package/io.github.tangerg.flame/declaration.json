@@ -18,5 +18,13 @@
       "export": "RateResponse",
       "contribution": "feedback"
     }
+  ],
+  "terminalViews": [
+    {
+      "id": "feedback",
+      "title": "Rate the latest assistant response",
+      "hostAction": "recordFeedback",
+      "contribution": "feedback"
+    }
   ]
 }

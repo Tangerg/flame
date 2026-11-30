@@ -94,28 +94,53 @@ func viewCommandName(view pluginview.View) string {
 	return extensions.InstalledViewCommandPrefix + view.InstallationID + ":" + view.ID
 }
 
-func (p *pluginScreens) registerViewCommands(catalog *commandCatalog) {
+func (p *pluginScreens) registerViewCommands(host *app) {
+	catalog := &host.commands
 	names := make(map[string]int)
 	for _, view := range p.views {
 		names[view.ID]++
 	}
 	for _, view := range p.views {
-		title := view.Title
-		if usage := pluginViewUsage(view); usage != "" {
-			title += format.Separator + usage
+		descriptor := extensions.CommandDescriptor{
+			Name: viewCommandName(view), Title: view.Title, Category: commandCategoryExtensions,
+			Arguments: extensions.OptionalArguments,
 		}
-		descriptor := extensions.CommandDescriptor{Name: viewCommandName(view), Title: title, Category: commandCategoryExtensions, Arguments: extensions.OptionalArguments}
+		run := func(argument string) error { return p.runPluginView(view, argument) }
+		var available func(*app) extensions.CommandAvailability
+		if view.HostAction != "" {
+			run, available = p.hostAction(host, view)
+			descriptor.Arguments = extensions.RequiredArguments
+		} else if usage := pluginViewUsage(view); usage != "" {
+			descriptor.Title += format.Separator + usage
+		}
 		if _, taken := catalog.lookup(view.ID); !taken && names[view.ID] == 1 {
 			descriptor.Aliases = []string{view.ID}
 		}
 		if err := catalog.add(view.InstallationID, descriptor, func(argument string, accept func()) {
 			accept()
-			if err := p.runPluginView(view, argument); err != nil {
+			if err := run(argument); err != nil {
 				p.message(err.Error())
 			}
-		}, nil); err != nil {
+		}, available); err != nil {
 			p.message(err.Error())
 		}
+	}
+}
+
+func (p *pluginScreens) hostAction(host *app, view pluginview.View) (func(string) error, func(*app) extensions.CommandAvailability) {
+	admitted := func() bool { return p.viewAvailable(view) }
+	switch view.HostAction {
+	case extension.TerminalRecordFeedback:
+		source := extension.ContributionSource{
+			InstallationID: view.InstallationID, Release: view.Digest, Contribution: view.Contribution,
+		}
+		return func(argument string) error { return host.screens.feedback.recordLatest(source, argument) }, nil
+	case extension.TerminalImportSession:
+		return func(path string) error { return host.lifecycle.prepareSessionImport(path, admitted) }, availableWithSessionTransfer
+	case extension.TerminalExportSession:
+		return func(argument string) error { return host.lifecycle.exportSession(argument, admitted) }, availableWithSessionTransfer
+	default:
+		panic("unrecognized admitted terminal host action: " + view.HostAction)
 	}
 }
 
