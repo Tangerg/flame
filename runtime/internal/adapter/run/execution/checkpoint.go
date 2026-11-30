@@ -11,6 +11,7 @@ import (
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 
+	"github.com/Tangerg/flame/packages/go-sdk/background"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
@@ -31,7 +32,7 @@ type installationDependencyWire struct {
 }
 
 type interactionCheckpointPayloadWire struct {
-	ToolProfile         domaintool.Profile                   `json:"toolProfile,omitzero"`
+	RestrictedTools     *[]background.ToolAccess             `json:"restrictedTools,omitzero"`
 	ModelProvider       jsontext.Value                       `json:"modelProvider"`
 	ToolProposals       *[]contributionBindingWire           `json:"toolProposals"`
 	ModelInputs         *[]contributionBindingWire           `json:"modelInputs"`
@@ -81,7 +82,7 @@ type interactionContentBlockWire struct {
 }
 
 type interactionCheckpointState struct {
-	toolProfile         domaintool.Profile
+	restrictedTools     *domaintool.Restrictions
 	modelProvider       *modeladapter.ProviderCapture
 	bindings            []plugin.Activation
 	resources           []plugin.Dependency
@@ -108,7 +109,7 @@ func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionCon
 		WorkspaceCWD:             continuation.Workspace,
 		Project:                  continuation.Project,
 		Isolated:                 continuation.Isolated,
-		ToolProfile:              i.toolProfile,
+		RestrictedTools:          i.restrictedTools,
 		GoalIncarnationID:        continuation.GoalIncarnationID,
 		ModelSelection:           continuation.RootModelSelection(),
 		InterruptTypes:           slices.Clone(continuation.Capabilities.InterruptTypes),
@@ -280,9 +281,12 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 		return interactionCheckpointState{}, err
 	}
 	state.toolGroups, state.handoff = wire.ToolGroups, handoff
-	state.toolProfile = wire.ToolProfile
-	if !state.toolProfile.Valid() {
-		return interactionCheckpointState{}, errors.New("execution: invalid captured Tool profile")
+	if wire.RestrictedTools != nil {
+		restrictions, err := domaintool.NewRestrictions(*wire.RestrictedTools)
+		if err != nil {
+			return interactionCheckpointState{}, fmt.Errorf("execution: captured tool restrictions: %w", err)
+		}
+		state.restrictedTools = &restrictions
 	}
 	state.contextByProcess, state.instructions, state.options = contextByProcess, instructions, wire.Options.Clone()
 	state.pendingSteers, state.pendingResumeInputs, state.toolMetadata = pendingSteers, pendingResumeInputs, metadata

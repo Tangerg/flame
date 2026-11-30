@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/media"
@@ -90,6 +91,8 @@ type StartCommand struct {
 	Input             []transcript.ContentBlock
 	GoalIncarnationID goalref.IncarnationID
 	Acceptance        *CommandIdentity
+	restrictedTools   *tool.Restrictions
+	exactModel        bool
 }
 
 func (s StartCommand) clone() StartCommand {

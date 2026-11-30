@@ -51,13 +51,26 @@ type SessionProjectChange struct {
 	ProjectID string                   `json:"projectId,omitempty"`
 }
 
-// BackgroundSource describes the immutable event captured by an installed trigger.
+// BackgroundEvent identifies a version of an event within an installation.
+// Name is assigned by that installation and remains stable across releases.
+type BackgroundEvent struct {
+	ProjectID string `json:"projectId"`
+	Name      string `json:"name"`
+	ID        string `json:"id"`
+	Version   string `json:"version"`
+	Title     string `json:"title"`
+}
+
+type BackgroundTrigger struct {
+	BackgroundEvent
+	Restrictions *background.Restrictions `json:"restrictions,omitzero"`
+}
+
 type BackgroundSource struct {
-	ProjectID string                `json:"projectId"`
-	Kind      background.SourceKind `json:"kind"`
-	ID        string                `json:"id"`
-	Version   string                `json:"version"`
-	Title     string                `json:"title"`
+	BackgroundEvent
+	InstallationID string `json:"installationId"`
+	ReleaseDigest  string `json:"releaseDigest"`
+	Backend        string `json:"backend"`
 }
 
 type ProjectBackgroundPolicy struct {

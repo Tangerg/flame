@@ -73,11 +73,11 @@ func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*p
 		if err != nil {
 			return nil, nil, err
 		}
-		event := project.BackgroundSource{
-			ProjectID: projectID, Kind: source.Kind, ID: source.ID, Version: source.Version, Title: source.Title,
+		event := project.BackgroundEvent{
+			ProjectID: projectID, Name: source.Name, ID: source.ID, Version: source.Version, Title: source.Title,
 		}
 		dedicatedWorkspace := in.NewSession != nil && in.NewSession.Workspace != nil
-		if err := command.BindBackground(event, dedicatedWorkspace); err != nil {
+		if err := command.BindBackground(event, source.Restrictions, dedicatedWorkspace); err != nil {
 			return nil, nil, wireRunStartErr(err)
 		}
 	}

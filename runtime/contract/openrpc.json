@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "2026-11-29.2",
+    "version": "2026-11-30.1",
     "description": "Generated from the Contract Registry. Shapes live in schema.json; this document is the method surface."
   },
   "methods": [
@@ -1856,7 +1856,7 @@
         {
           "name": "background",
           "schema": {
-            "$ref": "#/components/schemas/BackgroundSource"
+            "$ref": "#/components/schemas/BackgroundTrigger"
           }
         },
         {
@@ -1936,7 +1936,7 @@
             "$ref": "#/components/schemas/RequestMeta"
           },
           "background": {
-            "$ref": "#/components/schemas/BackgroundSource"
+            "$ref": "#/components/schemas/BackgroundTrigger"
           },
           "input": {
             "items": {
@@ -9602,18 +9602,21 @@
           }
         ]
       },
-      "BackgroundSource": {
+      "BackgroundTrigger": {
         "properties": {
           "id": {},
-          "kind": {},
+          "name": {},
           "projectId": {},
+          "restrictions": {
+            "$ref": "#/components/schemas/Restrictions"
+          },
           "title": {},
           "version": {}
         },
         "unevaluatedProperties": false,
         "allOf": [
           {
-            "$ref": "schema.json#/$defs/BackgroundSource"
+            "$ref": "schema.json#/$defs/BackgroundTrigger"
           }
         ]
       },
@@ -10092,6 +10095,21 @@
           }
         ]
       },
+      "Restrictions": {
+        "properties": {
+          "directChildren": {},
+          "exactModel": {},
+          "tools": {
+            "items": {}
+          }
+        },
+        "unevaluatedProperties": false,
+        "allOf": [
+          {
+            "$ref": "schema.json#/$defs/Restrictions"
+          }
+        ]
+      },
       "RunCapabilities": {
         "properties": {
           "interruptTypes": {
@@ -10207,7 +10225,7 @@
       "StartRunRequest": {
         "properties": {
           "background": {
-            "$ref": "#/components/schemas/BackgroundSource"
+            "$ref": "#/components/schemas/BackgroundTrigger"
           },
           "input": {
             "items": {

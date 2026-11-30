@@ -69,7 +69,6 @@ func (i *interactionSession) captureCheckpointPayload(
 		instructions = []corechat.Message{}
 	}
 	wire := interactionCheckpointPayloadWire{
-		ToolProfile:    i.start.ToolProfile,
 		ToolProposals:  new(contributionBindingsWire(i.toolProposals)),
 		ModelObservers: new(contributionBindingsWire(i.modelObservers)),
 		ModelContexts:  new(contributionBindingsWire(i.modelContexts)),
@@ -79,6 +78,9 @@ func (i *interactionSession) captureCheckpointPayload(
 		Options:        new(executionOptions(i.start.ModelSelection, i.start.Options)),
 		Handoff:        handoff,
 		Instructions:   &instructions,
+	}
+	if i.start.RestrictedTools != nil {
+		wire.RestrictedTools = new(i.start.RestrictedTools.Allowed())
 	}
 	wire.ModelProvider, err = encodeModelProvider(provider)
 	if err != nil {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "2026-11-29.2",
+  "protocolVersion": "2026-11-30.1",
   "$defs": {
     "AcquirePluginComponentRequest": {
       "type": "object",
@@ -1313,13 +1313,22 @@
     "BackgroundSource": {
       "type": "object",
       "properties": {
+        "backend": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
-        "kind": {
-          "$ref": "#/$defs/SourceKind"
+        "installationId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
         },
         "projectId": {
+          "type": "string"
+        },
+        "releaseDigest": {
           "type": "string"
         },
         "title": {
@@ -1330,8 +1339,41 @@
         }
       },
       "required": [
+        "backend",
         "id",
-        "kind",
+        "installationId",
+        "name",
+        "projectId",
+        "releaseDigest",
+        "title",
+        "version"
+      ]
+    },
+    "BackgroundTrigger": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "restrictions": {
+          "$ref": "#/$defs/Restrictions"
+        },
+        "title": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
         "projectId",
         "title",
         "version"
@@ -10523,6 +10565,26 @@
         "both"
       ]
     },
+    "Restrictions": {
+      "type": "object",
+      "properties": {
+        "directChildren": {
+          "type": "boolean"
+        },
+        "exactModel": {
+          "type": "boolean"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolAccess"
+          }
+        }
+      },
+      "required": [
+        "tools"
+      ]
+    },
     "ResultShape": {
       "type": "string",
       "enum": [
@@ -13156,16 +13218,6 @@
         "installation"
       ]
     },
-    "SourceKind": {
-      "type": "string",
-      "enum": [
-        "schedules",
-        "filewatch",
-        "github",
-        "method-change",
-        "method-review"
-      ]
-    },
     "StagePluginRequest": {
       "type": "object",
       "properties": {
@@ -13267,7 +13319,7 @@
       "type": "object",
       "properties": {
         "background": {
-          "$ref": "#/$defs/BackgroundSource"
+          "$ref": "#/$defs/BackgroundTrigger"
         },
         "input": {
           "type": "array",
@@ -13912,6 +13964,14 @@
       },
       "required": [
         "provider"
+      ]
+    },
+    "ToolAccess": {
+      "type": "string",
+      "enum": [
+        "editWorkspace",
+        "askUser",
+        "plan"
       ]
     },
     "ToolAttempt": {

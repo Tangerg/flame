@@ -163,13 +163,13 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 	groups := []domaintool.Group{domaintool.GroupRoot}
 	if start.ChildRunAdmissionEnabled {
 		builder.maxDepth = defaultDelegateDepth
-		if start.ToolProfile.Method() {
+		if start.RestrictedTools != nil {
 			builder.maxDepth = 1
 		}
 		groups = append(groups, domaintool.GroupDelegated)
 	}
 	for _, group := range groups {
-		manifest, err := i.resolveInteractionManifest(ctx, group, restoration, start.ToolProfile)
+		manifest, err := i.resolveInteractionManifest(ctx, group, restoration, start.RestrictedTools)
 		if err != nil {
 			return nil, err
 		}
@@ -315,7 +315,7 @@ func (i *InteractionExecutor) resolveInteractionManifest(
 	ctx context.Context,
 	group domaintool.Group,
 	restoration *interactionRestoration,
-	profile domaintool.Profile,
+	restrictions *domaintool.Restrictions,
 ) (toolset.Manifest, error) {
 	var retained *toolset.Retained
 	if restoration != nil {
@@ -328,7 +328,7 @@ func (i *InteractionExecutor) resolveInteractionManifest(
 			Capture: captured, Bindings: checkpoint.bindings, Resources: checkpoint.resources, UserTools: restoration.userTools,
 		}
 	}
-	manifest, err := i.config.ToolResolver.Manifest(ctx, group, retained, profile)
+	manifest, err := i.config.ToolResolver.Manifest(ctx, group, retained, restrictions)
 	if restoration != nil && errors.Is(err, plugin.ErrStale) {
 		err = fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
 	}

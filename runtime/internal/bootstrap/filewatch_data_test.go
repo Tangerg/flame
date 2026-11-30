@@ -285,7 +285,7 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 	wait("recovery of captured schedule event", func() bool { return projectActivity().Admitted == 3 })
 	backgroundSchedule := readScheduleRun(r, dispatch, "schedule-during-file-approval")
 	if state := projectActivity(); len(state.Recent) != 3 || state.Recent[0].RunID != backgroundSchedule.RunId ||
-		state.Recent[0].Source.Kind != "schedules" || state.Recent[1].RunID != d2.RunId || state.Admitted != 3 {
+		state.Recent[0].Source.Name != "schedule" || state.Recent[1].RunID != d2.RunId || state.Admitted != 3 {
 		t.Fatalf("retry did not admit the captured schedule event once: %+v", state)
 	}
 	wait("schedule approval", func() bool {

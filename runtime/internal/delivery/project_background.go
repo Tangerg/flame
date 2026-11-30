@@ -51,7 +51,12 @@ func (s *Handler) GetProjectBackground(ctx context.Context, in protocol.GetProje
 	recent := make([]protocol.ProjectBackgroundRun, 0, len(state.Recent))
 	for _, item := range state.Recent {
 		recent = append(recent, protocol.ProjectBackgroundRun{
-			Source:    protocol.BackgroundSource{ProjectID: id.String(), Kind: item.Kind, ID: item.ID, Version: item.Version, Title: item.Title},
+			Source: protocol.BackgroundSource{
+				BackgroundEvent: protocol.BackgroundEvent{ProjectID: id.String(), Name: item.Name, ID: item.ID, Version: item.Version, Title: item.Title},
+				InstallationID:  item.InstallationID,
+				ReleaseDigest:   item.ReleaseDigest,
+				Backend:         item.Backend,
+			},
 			SessionID: item.SessionID, RunID: item.RunID, Status: item.Status, Outcome: item.Outcome, AdmittedAt: item.AdmittedAt,
 		})
 	}

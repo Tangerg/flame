@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tangerg/flame/packages/go-sdk/background"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
@@ -83,12 +84,12 @@ func (a availability) admits(ctx context.Context, planAvailable bool) bool {
 }
 
 type staticSpec struct {
-	tool         toolcontract.Tool
-	audience     audience
-	placement    placement
-	availability availability
-	deferred     bool
-	restricted   []domaintool.Profile
+	tool             toolcontract.Tool
+	audience         audience
+	placement        placement
+	availability     availability
+	deferred         bool
+	restrictedAccess background.ToolAccess
 }
 
 type resolverDeps struct {
@@ -143,10 +144,10 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		goalAvailable: d.GoalAvailable,
 		planAvailable: d.PlanAvailable,
 		staticSpecs: []staticSpec{
-			{tool: d.AskUser, audience: audienceBoth, placement: interactionTail, restricted: []domaintool.Profile{domaintool.ProfileMethodChange, domaintool.ProfileMethodReview}},
+			{tool: d.AskUser, audience: audienceBoth, placement: interactionTail, restrictedAccess: background.AskUser},
 			{tool: d.EnterPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
 			{tool: d.ExitPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
-			{tool: d.Plan, audience: audienceRoot, placement: afterSkill, availability: whenPlanAvailable, restricted: []domaintool.Profile{domaintool.ProfileMethodChange}},
+			{tool: d.Plan, audience: audienceRoot, placement: afterSkill, availability: whenPlanAvailable, restrictedAccess: background.Plan},
 			{tool: d.ToolResult, audience: audienceBoth, placement: afterSkill},
 			{tool: d.Script, audience: audienceBoth, placement: afterSkill},
 			{tool: d.ProposeSkill, audience: audienceRoot, placement: afterSkill, deferred: true},
@@ -202,11 +203,11 @@ func (r *Resolver) toolsForCWD(cwd string) (cwdTools, error) {
 	return openCWDTools(cwd, r.codeIntel, r.readTracker, r.pathLocker)
 }
 
-func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retained *Retained, profile domaintool.Profile) (Manifest, error) {
+func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retained *Retained, restrictions *domaintool.Restrictions) (Manifest, error) {
 	if err := retained.validate(); err != nil {
 		return Manifest{}, err
 	}
-	resolved, err := r.resolve(ctx, group, retained, profile)
+	resolved, err := r.resolve(ctx, group, retained, restrictions)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -220,12 +221,12 @@ func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retaine
 	return manifest, nil
 }
 
-func (r *Resolver) workflowOffers(ctx context.Context, profile domaintool.Profile, createGoal toolcontract.Tool, retained *Retained) (workflowOffers, error) {
+func (r *Resolver) workflowOffers(ctx context.Context, restrictions *domaintool.Restrictions, createGoal toolcontract.Tool, retained *Retained) (workflowOffers, error) {
 	if retained != nil {
 		return retained.Workflows, nil
 	}
 	var offers workflowOffers
-	if profile == domaintool.ProfileDefault || profile == domaintool.ProfileMethodChange {
+	if restrictions == nil || restrictions.Allows(background.Plan) {
 		available, err := r.planAvailable(ctx)
 		if err != nil {
 			return workflowOffers{}, err
@@ -242,12 +243,9 @@ func (r *Resolver) workflowOffers(ctx context.Context, profile domaintool.Profil
 	return offers, nil
 }
 
-func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained *Retained, profile domaintool.Profile) (_ manifestBuilder, err error) {
+func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained *Retained, restrictions *domaintool.Restrictions) (_ manifestBuilder, err error) {
 	if !group.Valid() {
 		return manifestBuilder{}, fmt.Errorf("toolset: unsupported Tool group %q", group)
-	}
-	if !profile.Valid() {
-		return manifestBuilder{}, errors.New("toolset: invalid Tool profile")
 	}
 	cwd, attached := executionctx.CWD(ctx)
 	if !attached {
@@ -256,10 +254,10 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	var createGoal toolcontract.Tool
 	var offers workflowOffers
 	if group == domaintool.GroupRoot {
-		if profile == domaintool.ProfileDefault {
+		if restrictions == nil {
 			createGoal = r.createGoalTool()
 		}
-		offers, err = r.workflowOffers(ctx, profile, createGoal, retained)
+		offers, err = r.workflowOffers(ctx, restrictions, createGoal, retained)
 		if err != nil {
 			return manifestBuilder{}, err
 		}
@@ -276,12 +274,12 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	}()
 	tools := manifestBuilder{close: localTools.close, workflows: offers}
 	tools.direct(localTools.readSearch...)
-	if profile != domaintool.ProfileDefault {
-		if profile == domaintool.ProfileMethodChange {
+	if restrictions != nil {
+		if restrictions.Allows(background.EditWorkspace) {
 			tools.direct(localTools.edit, localTools.applyPatch)
 		}
 		for _, spec := range r.staticSpecs {
-			if slices.Contains(spec.restricted, profile) && spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows.Plan) {
+			if restrictions.Allows(spec.restrictedAccess) && spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows.Plan) {
 				tools.direct(spec.tool)
 			}
 		}

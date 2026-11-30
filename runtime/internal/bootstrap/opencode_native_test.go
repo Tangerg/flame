@@ -110,14 +110,17 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath = cwd
 	r := poMCPOpen(t, cfg)
-	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "opencode"), "install-opencode")
+	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "acp"), "install-acp")
+	if installation.Selected.Name != "flame.acp" {
+		t.Fatalf("ACP package identity = %q", installation.Selected.Name)
+	}
 	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
 		InstallationID: installation.ID, Digest: installation.Selected.Digest,
 		ValueChanges: map[string]protocol.PluginValueChange{
 			"executable": {Type: protocol.PluginValueSet, Value: &launcher},
 		},
-	}, "configure-opencode")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installation.ID, Enabled: true}, "enable-opencode")
+	}, "configure-acp")
+	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installation.ID, Enabled: true}, "enable-acp")
 	waitCallContributorState(t, r, installation.ID, protocol.MCPServerConnected)
 
 	reply := func(method, command string, input any) *protocol.CallPluginResponse {
@@ -134,7 +137,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		result := r.must(delivery.PluginsCall, protocol.CallPluginRequest{
 			Route: protocol.PluginCallRoute{
 				InstallationID: current.ID, Digest: current.Selected.Digest, Contribution: "native-sessions",
-				Contract: contract.Identity().String(), Method: "flame.opencode/" + method + ".v1",
+				Contract: contract.Identity().String(), Method: "flame.acp/" + method + ".v1",
 				Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: current.ID},
 			}, Input: string(raw),
 		}, command).(*protocol.CallPluginResponse)
@@ -150,6 +153,16 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 			t.Fatal(err)
 		}
 		return out
+	}
+	var catalog struct {
+		DefaultAgentID string
+		Agents         []struct{ ID, Name string }
+	}
+	if err := json.Unmarshal([]byte(reply("agents", "", struct{}{}).Output), &catalog); err != nil {
+		t.Fatal(err)
+	}
+	if catalog.DefaultAgentID != "opencode" || len(catalog.Agents) != 1 || catalog.Agents[0].ID != catalog.DefaultAgentID {
+		t.Fatalf("ACP default does not identify the OpenCode profile: %+v", catalog)
 	}
 	list := reply("list", "", map[string]string{"cwd": cwd})
 	if !strings.Contains(list.Output, native) {

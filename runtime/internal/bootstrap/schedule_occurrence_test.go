@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/background"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -86,7 +85,8 @@ func testAutomaticScheduleDispatch(t *testing.T, restart bool) {
 		t.Fatalf("automatic dispatch admitted %d Runs to the captured Project, want one", admitted.Admitted)
 	}
 	entry := admitted.Recent[0]
-	if entry.RunID != runID || entry.SessionID != sessionID || entry.Source.Kind != background.Schedule ||
+	if entry.RunID != runID || entry.SessionID != sessionID || entry.Source.Name != "schedule" ||
+		entry.Source.InstallationID != installed.ID || entry.Source.ReleaseDigest != installed.Selected.Digest || entry.Source.Backend != server.Name ||
 		entry.Source.ID != saved.Id || entry.Source.Version != occurrenceID || entry.Source.ProjectID != capturedProject {
 		t.Fatalf("automatic dispatch changed its captured occurrence: %+v", entry)
 	}

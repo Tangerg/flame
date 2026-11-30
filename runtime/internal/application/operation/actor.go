@@ -12,12 +12,13 @@ import (
 )
 
 type Actor struct {
-	installation identity.InstallationID
-	release      framevalue.Digest
-	authority    framevalue.Digest
-	server       mcpserver.ServerName
-	bindings     *plugin.RequiredBindings
-	background   *project.BackgroundSource
+	installation    identity.InstallationID
+	release         framevalue.Digest
+	authority       framevalue.Digest
+	server          mcpserver.ServerName
+	bindings        *plugin.RequiredBindings
+	backgroundGrant bool
+	background      *project.BackgroundEvent
 }
 
 func NewActor(installation, release, authority, server string) (Actor, error) {
@@ -50,14 +51,21 @@ func (a Actor) WithBindings(bindings *plugin.RequiredBindings) Actor {
 	return a
 }
 
-func (a Actor) WithBackground(source project.BackgroundSource) Actor {
+func (a Actor) WithBackgroundGrant() Actor {
+	a.backgroundGrant = true
+	return a
+}
+
+func (a Actor) AllowsBackground() bool { return a.backgroundGrant }
+
+func (a Actor) WithBackground(source project.BackgroundEvent) Actor {
 	a.background = &source
 	return a
 }
 
-func (a Actor) Background() (project.BackgroundSource, bool) {
+func (a Actor) Background() (project.BackgroundEvent, bool) {
 	if a.background == nil {
-		return project.BackgroundSource{}, false
+		return project.BackgroundEvent{}, false
 	}
 	return *a.background, true
 }

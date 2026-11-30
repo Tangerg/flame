@@ -41,7 +41,7 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath = cwd
 	r := poMCPOpen(t, cfg)
-	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "opencode"), "install-acp-registry")
+	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "acp"), "install-acp-registry")
 	profiles := fmt.Sprintf(`[{"id":"pi","name":"Pi","executable":%q,"nativeName":"pi-acp","registry":"pi-acp","version":%q}]`, launcher, piRegistryVersion)
 	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
 		InstallationID: installation.ID, Digest: installation.Selected.Digest,
@@ -62,7 +62,7 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 		return r.must(delivery.PluginsCall, protocol.CallPluginRequest{
 			Route: protocol.PluginCallRoute{
 				InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: "native-sessions",
-				Contract: contract.Identity().String(), Method: "flame.opencode/" + method + ".v1",
+				Contract: contract.Identity().String(), Method: "flame.acp/" + method + ".v1",
 				Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
 			}, Input: string(raw),
 		}, key).(*protocol.CallPluginResponse)
@@ -75,10 +75,11 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 		return value
 	}
 	var catalog struct {
-		Agents []struct{ ID, Version string }
+		Agents         []struct{ ID, Version string }
+		DefaultAgentID string
 	}
 	decodePiACP(t, invoke("agents", "", struct{}{}), &catalog)
-	if len(catalog.Agents) != 2 || catalog.Agents[0].ID != "opencode" || catalog.Agents[1].ID != "pi" || catalog.Agents[1].Version != piRegistryVersion {
+	if catalog.DefaultAgentID != "opencode" || len(catalog.Agents) != 2 || catalog.Agents[0].ID != "opencode" || catalog.Agents[1].ID != "pi" || catalog.Agents[1].Version != piRegistryVersion {
 		t.Fatalf("native ACP agent catalogue omitted a configured profile: %+v", catalog)
 	}
 	target := map[string]string{"cwd": cwd, "agentId": "pi"}

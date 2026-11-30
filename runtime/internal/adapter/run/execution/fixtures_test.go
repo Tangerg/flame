@@ -244,7 +244,7 @@ type staticInteractionTools struct {
 	identities []domaintool.Ref
 }
 
-func (s staticInteractionTools) Manifest(_ context.Context, _ domaintool.Group, retained *toolset.Retained, _ domaintool.Profile) (toolset.Manifest, error) {
+func (s staticInteractionTools) Manifest(_ context.Context, _ domaintool.Group, retained *toolset.Retained, _ *domaintool.Restrictions) (toolset.Manifest, error) {
 	manifest, err := identifyTestManifest(s.manifest, s.identities...)
 	if err != nil || retained == nil {
 		return manifest, err

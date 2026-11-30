@@ -244,7 +244,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		request.Options = draft.Options.Clone()
 	}
 	selected := draft.ModelSelection
-	if !draft.ToolProfile.Method() {
+	if !cmd.exactModel {
 		selected, err = c.modelSelector.SelectModel(ctx, models.SelectionInput{Context: flamemodel.SelectionContext{Use: flamemodel.Interaction}, Proposed: draft.ModelSelection, Request: request.Clone()})
 		if err != nil {
 			return StartResult{}, fmt.Errorf("runs: select opening model: %w", err)
@@ -380,11 +380,7 @@ func (c *Openings) prepareRootStart(
 		InterruptTypes:           cmd.Capabilities.InterruptTypes,
 		ChildRunAdmissionEnabled: cmd.Capabilities.ChildRuns,
 		GoalIncarnationID:        cmd.GoalIncarnationID,
-	}
-	if cmd.Actor != nil {
-		if source, ok := cmd.Actor.Background(); ok {
-			draft.ToolProfile = backgroundPolicyFor(source.Kind).tools
-		}
+		RestrictedTools:          cmd.restrictedTools,
 	}
 	draft.WorkingContext = []corechat.Message{currentMessage}
 	if err := draft.Validate(); err != nil {

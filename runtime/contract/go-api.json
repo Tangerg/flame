@@ -4,34 +4,45 @@
       "path": "github.com/Tangerg/flame/packages/go-sdk/background",
       "constants": [
         {
-          "name": "FileWatch",
-          "type": "SourceKind",
-          "value": "\"filewatch\""
+          "name": "AskUser",
+          "type": "ToolAccess",
+          "value": "\"askUser\""
         },
         {
-          "name": "GitHubIssue",
-          "type": "SourceKind",
-          "value": "\"github\""
+          "name": "EditWorkspace",
+          "type": "ToolAccess",
+          "value": "\"editWorkspace\""
         },
         {
-          "name": "MethodChange",
-          "type": "SourceKind",
-          "value": "\"method-change\""
-        },
-        {
-          "name": "MethodReview",
-          "type": "SourceKind",
-          "value": "\"method-review\""
-        },
-        {
-          "name": "Schedule",
-          "type": "SourceKind",
-          "value": "\"schedules\""
+          "name": "Plan",
+          "type": "ToolAccess",
+          "value": "\"plan\""
         }
       ],
       "types": [
         {
-          "name": "SourceKind",
+          "name": "Restrictions",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Tools",
+              "type": "[]ToolAccess",
+              "tag": "json:\"tools\""
+            },
+            {
+              "name": "ExactModel",
+              "type": "bool",
+              "tag": "json:\"exactModel,omitzero\""
+            },
+            {
+              "name": "DirectChildren",
+              "type": "bool",
+              "tag": "json:\"directChildren,omitzero\""
+            }
+          ]
+        },
+        {
+          "name": "ToolAccess",
           "kind": "defined",
           "underlying": "string",
           "methods": [
@@ -10802,7 +10813,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-11-29.2\""
+          "value": "\"2026-11-30.1\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -11769,7 +11780,7 @@
           ]
         },
         {
-          "name": "BackgroundSource",
+          "name": "BackgroundEvent",
           "kind": "struct",
           "fields": [
             {
@@ -11778,9 +11789,9 @@
               "tag": "json:\"projectId\""
             },
             {
-              "name": "Kind",
-              "type": "background.SourceKind",
-              "tag": "json:\"kind\""
+              "name": "Name",
+              "type": "string",
+              "tag": "json:\"name\""
             },
             {
               "name": "ID",
@@ -11796,6 +11807,46 @@
               "name": "Title",
               "type": "string",
               "tag": "json:\"title\""
+            }
+          ]
+        },
+        {
+          "name": "BackgroundSource",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "BackgroundEvent",
+              "type": "BackgroundEvent"
+            },
+            {
+              "name": "InstallationID",
+              "type": "string",
+              "tag": "json:\"installationId\""
+            },
+            {
+              "name": "ReleaseDigest",
+              "type": "string",
+              "tag": "json:\"releaseDigest\""
+            },
+            {
+              "name": "Backend",
+              "type": "string",
+              "tag": "json:\"backend\""
+            }
+          ]
+        },
+        {
+          "name": "BackgroundTrigger",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "BackgroundEvent",
+              "type": "BackgroundEvent"
+            },
+            {
+              "name": "Restrictions",
+              "type": "*background.Restrictions",
+              "tag": "json:\"restrictions,omitzero\""
             }
           ]
         },
@@ -18561,7 +18612,7 @@
             },
             {
               "name": "Background",
-              "type": "*BackgroundSource",
+              "type": "*BackgroundTrigger",
               "tag": "json:\"background,omitzero\""
             }
           ]

@@ -199,6 +199,9 @@ func (s *ProcessSource) grantCallbacks(ctx context.Context, setup framehost.Setu
 	if err := s.callbacks.WaitRPC(ctx); err != nil {
 		return pluginmcp.CallbackRef{}, err
 	}
+	if background {
+		actor = actor.WithBackgroundGrant()
+	}
 	calling := operation.WithActor(setup.Lifetime().Context(), actor)
 	var reference pluginmcp.CallbackRef
 	var closeRPC func()

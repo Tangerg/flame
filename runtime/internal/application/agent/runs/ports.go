@@ -192,7 +192,7 @@ type RootExecutionStart struct {
 	WorkspaceCWD             string
 	Project                  identity.ProjectID
 	Isolated                 bool
-	ToolProfile              tool.Profile
+	RestrictedTools          *tool.Restrictions
 	ModelSelection           flamemodel.Selection
 	Options                  *corechat.Options
 	WorkingContext           []corechat.Message

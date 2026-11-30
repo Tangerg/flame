@@ -77,7 +77,7 @@ type runWriter interface {
 }
 
 type RunStore interface {
-	RecordProjectBackground(context.Context, run.Draft, project.BackgroundSource, identity.InstallationID) error
+	RecordProjectBackground(context.Context, run.Draft, project.BackgroundSource) error
 	ResultPublicationCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, publicationID, digest string) (bool, error)
 	RecordResultPublication(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, publicationID, digest string, results []chat.ToolResult) error
 	runs.ToolResultPublications

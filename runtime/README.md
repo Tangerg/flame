@@ -166,10 +166,14 @@ Session is retired. PR reviews open the original GitHub work at the configured
 repository, number and optional revision. The GitHub contribution continues to
 own follow settings, decisions and publication receipts.
 
-Core `2026-11-29.1` uses the shared Go SDK background-source kinds for
-trigger admission and Project activity. Each kind selects its original
-authenticated trigger, workspace requirement, and tool policy. Rebuild the
-Runtime, protocol clients, and installed trigger packages together.
+Core `2026-11-30.1` accepts named events from authenticated background
+backends. Runtime records the backend's installation and release with each
+accepted Run. Event identity is scoped to the installation and survives
+release replacement. A trigger can restrict a new Run to an explicit workspace,
+local read/search and approved additional tools, an exact model, and direct
+child Runs when negotiated. Rebuild Runtime, protocol clients and trigger
+packages together. The original Run store and checkpoints require the original
+build. Use a fresh Runtime data directory for the new schema.
 
 Core `2026-11-26.2` classifies `tools.invoke` as a query. Its direct `read`,
 `glob` and `grep` tools observe the current workspace on every call. Go callers

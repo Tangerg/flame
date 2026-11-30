@@ -71,12 +71,14 @@ func currentSchema() []string {
 			project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
 			session_id TEXT NOT NULL,
 			installation_id TEXT NOT NULL,
-			kind TEXT NOT NULL,
+			release_digest TEXT NOT NULL,
+			backend TEXT NOT NULL,
+			source_name TEXT NOT NULL,
 			source_id TEXT NOT NULL,
 			source_version TEXT NOT NULL,
 			title TEXT NOT NULL,
 			admitted_at INTEGER NOT NULL,
-			UNIQUE (installation_id, kind, source_id, source_version)
+			UNIQUE (installation_id, source_name, source_id, source_version)
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_project_background_recent
 			ON project_background_runs (project_id, admitted_at DESC, run_id DESC)`,
