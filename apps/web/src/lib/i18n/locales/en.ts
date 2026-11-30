@@ -110,8 +110,6 @@ export const en = {
   "projects.home.instructionsPlaceholder": "What every session in this project should know",
   "projects.home.save": "Save",
   "projects.home.sessions": "Sessions",
-  "projects.background.refreshPR": "Refresh pull request",
-  "projects.background.pendingFindings": "{count} findings to review",
   "projects.background.title": "Background work",
   "projects.background.usage":
     "{active} / {maxActive} active · {daily} / {maxDaily} accepted today (UTC)",
@@ -119,7 +117,6 @@ export const en = {
   "projects.background.pause": "Pause new background runs",
   "projects.background.maxActive": "Concurrent runs",
   "projects.background.maxDaily": "Daily run limit",
-  "projects.background.prs": "Pull request links, one per line",
   "projects.background.settings": "Background settings",
   "projects.background.projectId": "Project ID {id}",
   "projects.background.loadError": "Unable to load background work.",

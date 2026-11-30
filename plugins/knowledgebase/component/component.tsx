@@ -60,13 +60,16 @@ type Target = {
 type Messages = ReturnType<typeof useTranslator>;
 
 function navigationTarget(value: string): Target | undefined {
+  const separator = value.indexOf("/");
+  if (separator < 0) return value ? { project: value } : undefined;
+  const project = value.slice(0, separator);
   try {
-    const item = JSON.parse(value);
-    if (typeof item?.project !== "string" || !item.project) return;
+    const item = JSON.parse(value.slice(separator + 1));
+    if (!project || !item || typeof item !== "object") return;
     const number = (n: unknown) =>
       typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : undefined;
     return {
-      project: item.project,
+      project,
       material: typeof item.material === "string" ? item.material : undefined,
       claim: typeof item.claim === "string" ? item.claim : undefined,
       revision: number(item.revision),
@@ -82,7 +85,7 @@ function navigationTarget(value: string): Target | undefined {
 export function ProjectResearch({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const [target, setTarget] = useState<Target>();
-  const projectId = target?.project ?? context.project?.id;
+  const projectId = target?.project;
   const [read, setRead] = useState<{
     id: string;
     project?: Project;
@@ -92,7 +95,7 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
     () =>
       context.views?.subscribeTarget((value) => {
         const next = navigationTarget(value);
-        if (next) setTarget(next);
+        setTarget(next);
       }),
     [context.views],
   );

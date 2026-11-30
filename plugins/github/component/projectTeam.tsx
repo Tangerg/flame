@@ -88,7 +88,7 @@ export function GitHubProjectTeam({ context, locale }: PluginComponentProps) {
   const t = locale.startsWith("zh") ? chinese : english;
   const [target, setTarget] = useState<string>();
   useEffect(() => context.views?.subscribeTarget(setTarget), [context.views]);
-  const project = target || context.project?.id;
+  const project = target;
   return (
     <Panel label={t.title} header={<PanelTitle>{t.title}</PanelTitle>}>
       {project ? (

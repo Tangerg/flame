@@ -190,6 +190,11 @@ components retain their required focus projection. Memory uses this scope to kee
 memory available without a workspace while capturing project targets explicitly.
 `WorkspaceContext.focus` is optional for client scope; focus consumers require it.
 
+A `projectView` has client scope. Project Home adds the view when its package
+is admitted and supplies the opened Project ID through
+`context.views.subscribeTarget`. Views can use their own target syntax for
+links to details. The initial Project is the one opened from Project Home.
+
 File-scoped renderers receive `context.file`, a frozen `CapturedFile` containing
 one accepted Runtime read and its workspace, path and bounds. It is recorded data;
 navigation does not retarget it. Loading, failure and retirement retain the existing

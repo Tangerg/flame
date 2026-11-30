@@ -32,6 +32,7 @@ export interface WorkspaceViewSpec {
   badge?: ComponentType;
   order?: number;
   dock?: ContextDockDestinationScope;
+  projectView?: boolean;
   component: ComponentType;
 }
 

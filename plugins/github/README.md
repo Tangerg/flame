@@ -13,6 +13,11 @@ Build/install this package through the ordinary
 exports `flame.github.v1`; generated contracts and TypeScript bindings live in
 `io.github.tangerg.flame/contracts`.
 
+Open Pull request reviews from Project Home to manage the Project's saved
+references. The GitHub plugin owns the links, their revision and their original
+command receipts. Saving a reference does not access GitHub or enable follow-up
+work. Opening a review uses the backend's existing access check.
+
 ## Credentials and private data
 
 Configure the optional secret input `token` through `plugins.configure` using the

@@ -114,7 +114,7 @@ export function GitHubIssueDeliveries({
   const t = useTranslator(catalogs, locale);
   const [target, setTarget] = useState<string>();
   useEffect(() => context.views?.subscribeTarget(setTarget), [context.views]);
-  const project = target || context.project?.id;
+  const project = target;
   return (
     <Panel
       label={t("issueTitle")}

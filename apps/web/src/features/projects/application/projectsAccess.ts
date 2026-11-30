@@ -6,15 +6,6 @@ export interface ProjectsAccess {
   readonly commands: ProjectCommands;
   readonly background: FlameClient["projects"]["background"];
   readonly home: ProjectHomeTarget;
-  readPullRequest(
-    ref: string,
-    signal?: AbortSignal,
-  ): Promise<{
-    title: string;
-    head: string;
-    recheck?: string;
-    pendingFindings: number;
-  }>;
   openHome(projectId: string): void;
 }
 

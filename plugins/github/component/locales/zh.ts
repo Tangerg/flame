@@ -59,4 +59,11 @@ export const zh = {
   continue: "从此评论继续",
   composerUnavailable: "打开会话后可添加此引用。",
   loading: "正在读取审查…",
+  links: "已保存的 PR",
+  linksProject: "打开一个项目以管理其 PR。",
+  linksEdit: "编辑链接",
+  linksLabel: "PR 引用，每行一个",
+  linksInvalid: "请输入 PR 引用，例如 owner/repo#42。",
+  linksSave: "保存",
+  linksCancel: "取消",
 } as const;

@@ -57,8 +57,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const access = useProjectsAccess();
   const agent = useAgent();
   const workspace = useWorkspace();
-  const researchers = useWorkspaceViews().filter((view) => view.material === "project-research");
-  const research = researchers.length === 1 ? researchers[0] : undefined;
+  const projectViews = useWorkspaceViews().filter((view) => view.projectView);
   const startSession = useStartProjectSession();
   const { data: sessions = EMPTY_SESSIONS } = useAgentSessions();
   const members = sessions
@@ -99,21 +98,18 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
               <Button variant="primary" size="sm" onClick={() => startSession(project.id)}>
                 {t("projects.home.newSession")}
               </Button>
-              {research && (
+              {projectViews.map((view) => (
                 <Button
+                  key={view.id}
                   variant="ghost"
                   size="sm"
                   onClick={(event) =>
-                    workspace.navigation.openViewInDock(
-                      research.id,
-                      event.currentTarget,
-                      JSON.stringify({ project: project.id }),
-                    )
+                    workspace.navigation.openViewInDock(view.id, event.currentTarget, project.id)
                   }
                 >
-                  {labelText(research.title)}
+                  {labelText(view.title)}
                 </Button>
-              )}
+              ))}
               <Button variant="ghost" size="sm" onClick={() => setRenaming(project)}>
                 {t("projects.rename.title")}
               </Button>

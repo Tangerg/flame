@@ -152,6 +152,14 @@
     "output": "schema.json#/$defs/MergePullRequestV1Output"
   },
   {
+    "name": "flame.github/project-review-links.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Read the saved pull request references for one Flame Project.",
+    "input": "schema.json#/$defs/ProjectReviewLinksV1Input",
+    "output": "schema.json#/$defs/ProjectReviewLinksV1Output"
+  },
+  {
     "name": "flame.github/publish-issue-delivery.v1",
     "kind": "command",
     "target": "installation",
@@ -182,6 +190,14 @@
     "description": "Open retained review work for one pull request and optional exact base/head revision. Access to the pull request is checked again.",
     "input": "schema.json#/$defs/ReviewWorkV1Input",
     "output": "schema.json#/$defs/ReviewWorkV1Output"
+  },
+  {
+    "name": "flame.github/set-project-review-links.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Replace a Flame Project's saved pull request references at the captured revision.",
+    "input": "schema.json#/$defs/SetProjectReviewLinksV1Input",
+    "output": "schema.json#/$defs/SetProjectReviewLinksV1Output"
   },
   {
     "name": "flame.github/submit-pull-request-review.v1",

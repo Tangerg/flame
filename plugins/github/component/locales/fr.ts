@@ -62,4 +62,12 @@ export const fr = {
   continue: "Reprendre à partir de ce commentaire",
   composerUnavailable: "Ouvrez une conversation pour ajouter cette référence.",
   loading: "Lecture de la revue…",
+  links: "Pull requests enregistrées",
+  linksProject: "Ouvrez un projet pour gérer ses pull requests.",
+  linksEdit: "Modifier les liens",
+  linksLabel: "Références de pull requests, une par ligne",
+  linksInvalid:
+    "Saisissez une référence de pull request, par exemple owner/repo#42.",
+  linksSave: "Enregistrer",
+  linksCancel: "Annuler",
 } as const;

@@ -59,4 +59,11 @@ export const zhTW = {
   continue: "從此留言繼續",
   composerUnavailable: "開啟對話後可新增此參照。",
   loading: "正在讀取審查…",
+  links: "已儲存的 PR",
+  linksProject: "開啟專案以管理其 PR。",
+  linksEdit: "編輯連結",
+  linksLabel: "PR 參照，每行一個",
+  linksInvalid: "請輸入 PR 參照，例如 owner/repo#42。",
+  linksSave: "儲存",
+  linksCancel: "取消",
 } as const;

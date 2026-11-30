@@ -8,16 +8,13 @@ import {
   FormRow,
   Metadata,
   PanelSection,
-  TextArea,
   TextField,
 } from "@flame/ui";
 import { mutationSettlementIsUnknown, type MutationPromise } from "@flame/runtime-client";
 import { type ProjectBackgroundPolicy } from "@flame/runtime-client/wire";
-import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useWorkspaceViews } from "@/features/workspace/public/views";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
 import { type ProjectSummary } from "@/features/projects/application/projectQueries";
-import { labelText, useT } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { SystemMessage } from "@/ui/atoms/system-message";
 
@@ -30,19 +27,12 @@ export function ProjectBackground({
 }) {
   const t = useT();
   const access = useProjectsAccess();
-  const workspace = useWorkspace();
-  const views = useWorkspaceViews();
-  const review = views.find((view) => view.material === "project-pr-reviews");
-  const deliveries = views.find((view) => view.material === "project-issue-deliveries");
-  const team = views.find((view) => view.material === "project-team");
-  const methods = views.find((view) => view.material === "project-methods");
   const activity = useQuery({
     queryKey: ["project-background", project.id],
     queryFn: ({ signal }) => access.background.get(project.id, signal),
     refetchInterval: 5_000,
   });
   const [draft, edit] = useState<ProjectBackgroundPolicy>();
-  const [refs, editRefs] = useState("");
   const [recover, setRecover] = useState<MutationPromise<ProjectBackgroundPolicy>>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -71,36 +61,6 @@ export function ProjectBackground({
         </SystemMessage>
       )}
       {error && <SystemMessage variant="error">{error}</SystemMessage>}
-      {deliveries && (
-        <Button
-          size="sm"
-          onClick={(event) =>
-            workspace.navigation.openViewInDock(deliveries.id, event.currentTarget, project.id)
-          }
-        >
-          {labelText(deliveries.title)}
-        </Button>
-      )}
-      {team && (
-        <Button
-          size="sm"
-          onClick={(event) =>
-            workspace.navigation.openViewInDock(team.id, event.currentTarget, project.id)
-          }
-        >
-          {labelText(team.title)}
-        </Button>
-      )}
-      {methods && (
-        <Button
-          size="sm"
-          onClick={(event) =>
-            workspace.navigation.openViewInDock(methods.id, event.currentTarget, project.id)
-          }
-        >
-          {labelText(methods.title)}
-        </Button>
-      )}
       {data && (
         <>
           <Metadata>
@@ -119,13 +79,7 @@ export function ProjectBackground({
                 void settle(
                   access.background.setPolicy({
                     projectId: project.id,
-                    policy: {
-                      ...draft,
-                      pullRequests: refs
-                        .split("\n")
-                        .map((ref) => ref.trim())
-                        .filter(Boolean),
-                    },
+                    policy: draft,
                   }),
                 );
               }}
@@ -162,14 +116,6 @@ export function ProjectBackground({
                   />
                 </FormField>
               </FormRow>
-              <FormField label={t("projects.background.prs")}>
-                <TextArea
-                  value={refs}
-                  onChange={(event) => editRefs(event.target.value)}
-                  placeholder="owner/repo#42"
-                  disabled={pending || !!recover}
-                />
-              </FormField>
               <FormActions label={t("projects.background.settings")}>
                 {recover ? (
                   <Button
@@ -192,37 +138,13 @@ export function ProjectBackground({
               </FormActions>
             </form>
           ) : (
-            <Button
-              size="sm"
-              onClick={() => {
-                edit(data.policy);
-                editRefs(data.policy.pullRequests.join("\n"));
-              }}
-            >
+            <Button size="sm" onClick={() => edit(data.policy)}>
               {t("projects.background.settings")}
             </Button>
           )}
           <Metadata>{t("projects.background.projectId", { id: project.id })}</Metadata>
-          {(data.policy.pullRequests.length > 0 || data.recent.length > 0) && (
+          {data.recent.length > 0 && (
             <ul>
-              {data.policy.pullRequests.map((ref) => (
-                <li key={ref}>
-                  {review ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={(event) =>
-                        workspace.navigation.openViewInDock(review.id, event.currentTarget, ref)
-                      }
-                    >
-                      {ref}
-                    </Button>
-                  ) : (
-                    ref
-                  )}
-                  {review && <PullRequestState reference={ref} />}
-                </li>
-              ))}
               {data.recent.map((entry) => (
                 <li key={entry.runId}>
                   <Button
@@ -243,37 +165,5 @@ export function ProjectBackground({
         </>
       )}
     </PanelSection>
-  );
-}
-
-function PullRequestState({ reference }: { reference: string }) {
-  const t = useT();
-  const access = useProjectsAccess();
-  const state = useQuery({
-    queryKey: ["project-background-pull-request", reference],
-    queryFn: ({ signal }) => access.readPullRequest(reference, signal),
-    enabled: false,
-  });
-  const summary = state.data;
-  return (
-    <>
-      <Button
-        size="sm"
-        variant="ghost"
-        pending={state.isFetching}
-        onClick={() => void state.refetch()}
-      >
-        {t("projects.background.refreshPR")}
-      </Button>
-      {summary && (
-        <Metadata>
-          {summary.title} · {summary.head.slice(0, 12)}
-          {summary.recheck && ` · ${summary.recheck}`}
-          {summary.pendingFindings > 0 &&
-            ` · ${t("projects.background.pendingFindings", { count: summary.pendingFindings })}`}
-        </Metadata>
-      )}
-      {state.error && <p role="status">{rpcErrorText(state.error) ?? state.error.message}</p>}
-    </>
   );
 }

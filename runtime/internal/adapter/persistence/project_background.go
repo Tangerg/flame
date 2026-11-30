@@ -3,7 +3,6 @@ package persistence
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -47,19 +46,12 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 }
 
 func backgroundAvailability(ctx context.Context, db sqlite.Executor, id identity.ProjectID, now time.Time) (project.BackgroundPolicy, int, int, error) {
-	policy := project.BackgroundPolicy{MaxActive: 2, MaxDailyRuns: 20, PullRequests: []string{}}
-	var refs string
-	err := db.QueryRowContext(ctx, `SELECT revision, paused, max_active, max_daily_runs, pull_requests
+	policy := project.BackgroundPolicy{MaxActive: 2, MaxDailyRuns: 20}
+	err := db.QueryRowContext(ctx, `SELECT revision, paused, max_active, max_daily_runs
 		FROM project_background_policy WHERE project_id = ?`, id).
-		Scan(&policy.Revision, &policy.Paused, &policy.MaxActive, &policy.MaxDailyRuns, &refs)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-	case err != nil:
+		Scan(&policy.Revision, &policy.Paused, &policy.MaxActive, &policy.MaxDailyRuns)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return policy, 0, 0, err
-	default:
-		if err := json.Unmarshal([]byte(refs), &policy.PullRequests); err != nil {
-			return policy, 0, 0, err
-		}
 	}
 	start, end := project.DailyWindow(now)
 	var active, admitted int
@@ -110,16 +102,9 @@ func (s *ProjectStore) SetBackground(ctx context.Context, id identity.ProjectID,
 	if err := policy.Validate(); err != nil {
 		return project.BackgroundPolicy{}, err
 	}
-	if policy.PullRequests == nil {
-		policy.PullRequests = []string{}
-	}
-	refs, err := json.Marshal(policy.PullRequests)
-	if err != nil {
-		return project.BackgroundPolicy{}, err
-	}
 	expected := policy.Revision
 	policy.Revision++
-	err = s.db.write(ctx, func(ctx context.Context) error {
+	err := s.db.write(ctx, func(ctx context.Context) error {
 		if _, err := s.Get(ctx, id); err != nil {
 			return err
 		}
@@ -128,12 +113,12 @@ func (s *ProjectStore) SetBackground(ctx context.Context, id identity.ProjectID,
 		var err error
 		if expected == 0 {
 			result, err = db.ExecContext(ctx, `INSERT INTO project_background_policy
-				(project_id, revision, paused, max_active, max_daily_runs, pull_requests) VALUES (?, ?, ?, ?, ?, ?)
-				ON CONFLICT(project_id) DO NOTHING`, id, policy.Revision, policy.Paused, policy.MaxActive, policy.MaxDailyRuns, string(refs))
+				(project_id, revision, paused, max_active, max_daily_runs) VALUES (?, ?, ?, ?, ?)
+				ON CONFLICT(project_id) DO NOTHING`, id, policy.Revision, policy.Paused, policy.MaxActive, policy.MaxDailyRuns)
 		} else {
 			result, err = db.ExecContext(ctx, `UPDATE project_background_policy
-				SET revision = ?, paused = ?, max_active = ?, max_daily_runs = ?, pull_requests = ?
-				WHERE project_id = ? AND revision = ?`, policy.Revision, policy.Paused, policy.MaxActive, policy.MaxDailyRuns, string(refs), id, expected)
+				SET revision = ?, paused = ?, max_active = ?, max_daily_runs = ?
+				WHERE project_id = ? AND revision = ?`, policy.Revision, policy.Paused, policy.MaxActive, policy.MaxDailyRuns, id, expected)
 		}
 		if err != nil {
 			return err

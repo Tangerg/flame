@@ -1484,6 +1484,11 @@
           "value": "\"messageAction\""
         },
         {
+          "name": "ComponentPlacementProjectView",
+          "type": "ComponentPlacement",
+          "value": "\"projectView\""
+        },
+        {
           "name": "ComponentPlacementSessionAction",
           "type": "ComponentPlacement",
           "value": "\"sessionAction\""
@@ -16342,11 +16347,6 @@
               "name": "MaxDailyRuns",
               "type": "int",
               "tag": "json:\"maxDailyRuns\""
-            },
-            {
-              "name": "PullRequests",
-              "type": "[]string",
-              "tag": "json:\"pullRequests\""
             }
           ]
         },

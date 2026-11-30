@@ -7,6 +7,20 @@ type ReviewWorkInput struct {
 	Revision string `json:"revision,omitempty" jsonschema:"maxLength=129"`
 }
 
+type ProjectReviewTarget struct {
+	ProjectID string `json:"projectId"`
+}
+
+type ProjectReviewLinks struct {
+	Revision int64             `json:"revision" jsonschema:"minimum=0"`
+	Links    []ReviewWorkInput `json:"links" jsonschema:"maxItems=16"`
+}
+
+type ProjectReviewChange struct {
+	ProjectReviewTarget
+	ProjectReviewLinks
+}
+
 type ReviewFindingInput struct {
 	Path    string   `json:"path" jsonschema:"minLength=1,maxLength=4096"`
 	Side    DiffSide `json:"side"`

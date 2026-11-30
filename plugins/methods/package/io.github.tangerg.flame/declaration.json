@@ -12,11 +12,10 @@
   "components": [
     {
       "id": "project-methods",
-      "material": "project-methods",
       "title": "Methods",
       "localizedTitles": { "zh": "方法", "zh-TW": "方法" },
       "scope": "client",
-      "placement": "workspaceView",
+      "placement": "projectView",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "ProjectMethods",
       "contribution": "project-methods"

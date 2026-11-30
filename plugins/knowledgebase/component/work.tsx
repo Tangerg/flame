@@ -270,8 +270,7 @@ export function WorkReview({
                   onClick={(event) =>
                     context.views?.open(
                       "project-research",
-                      JSON.stringify({
-                        project,
+                      project + "/" + JSON.stringify({
                         material: item.documentId,
                         revision: projectNumber(item.revision),
                         page: projectNumber(item.page),
