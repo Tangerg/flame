@@ -40,8 +40,14 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(initial.Data) != len(sources) {
-		t.Fatalf("default catalog installed %d of %d supplied packages", len(initial.Data), len(sources))
+	packages := 0
+	for _, source := range sources {
+		if source.IsDir() {
+			packages++
+		}
+	}
+	if len(initial.Data) != packages {
+		t.Fatalf("default catalog installed %d of %d supplied packages", len(initial.Data), packages)
 	}
 	ids := map[string]string{}
 	installed := map[string]protocol.PluginInstallation{}
