@@ -26,7 +26,7 @@ import (
 )
 
 func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore(t *testing.T) {
-	kb := &knowledgeProvider{t: t, referenced: map[string]string{}, retrieved: map[string]string{}}
+	kb := &knowledgeProvider{t: t, toolArguments: `{"query":"apple","limit":2}`, referenced: map[string]string{}, retrieved: map[string]string{}}
 	kb.toolName.Store("")
 	kb.toolOutput.Store("")
 	provider := httptest.NewServer(kb)
@@ -196,6 +196,7 @@ type knowledgeProvider struct {
 	embeddings        atomic.Int32
 	embeddedUserInput atomic.Bool
 	toolName          atomic.Value
+	toolArguments     string
 	sawContext        atomic.Bool
 	toolOutput        atomic.Value
 	mu                sync.Mutex
@@ -303,7 +304,7 @@ func (p *knowledgeProvider) nextCall(input knowledgeChatRequest) map[string]any 
 	id, selected, arguments := "discover-knowledge", "search_tools", `{"query":"select:`+name+`"}`
 	for _, definition := range input.Tools {
 		if definition.Function.Name == name {
-			id, selected, arguments = "retrieve-knowledge", name, `{"query":"apple","limit":2}`
+			id, selected, arguments = "retrieve-knowledge", name, p.toolArguments
 		}
 	}
 	return map[string]any{"index": 0, "id": id, "type": "function", "function": map[string]string{"name": selected, "arguments": arguments}}

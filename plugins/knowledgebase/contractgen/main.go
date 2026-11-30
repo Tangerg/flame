@@ -97,7 +97,7 @@ func define() (*plugincontract.Capability, error) {
 	})
 	readWork, e2 := pluginmcp.NewMethod[wire.WorkRead, wire.WorkView](frame.MethodConfig{
 		Name: wire.ReadWork, Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Revalidate the Work's original claim revisions and native bytes against current Project access and the latest chart revision.",
+		Description: "Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck.",
 	})
 	listWork, e3 := pluginmcp.NewMethod[wire.ListInput, []wire.WorkReceipt](frame.MethodConfig{
 		Name: wire.ListWork, Kind: frame.Query, Target: extension.ScopeInstallation,

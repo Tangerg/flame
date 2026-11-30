@@ -35,10 +35,14 @@ type WorkAccept struct {
 	Artifact         ArtifactRef    `json:"artifact"`
 }
 
-type WorkRead struct {
-	Project  string `json:"project"`
+type WorkSelection struct {
 	ID       string `json:"id" jsonschema:"minLength=1,maxLength=128"`
 	Revision int64  `json:"revision,omitempty" jsonschema:"minimum=0"`
+}
+
+type WorkRead struct {
+	Project string `json:"project"`
+	WorkSelection
 }
 
 type WorkReceipt struct {

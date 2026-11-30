@@ -176,7 +176,17 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 	if err != nil {
 		return nil, err
 	}
-	return []tool.Tool{search, list, read, table}, nil
+	work, err := tool.NewFunc(tool.FuncConfig{Name: "read_research_work", Description: contracts.ReadWork.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.WorkSelection) (wire.WorkView, error) {
+		project, err := runProject(ctx)
+		if err != nil {
+			return wire.WorkView{}, err
+		}
+		return modelResult(library.readWork(ctx, wire.WorkRead{Project: project, WorkSelection: input}))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return []tool.Tool{search, list, read, table, work}, nil
 }
 
 func runProject(ctx context.Context) (string, error) {

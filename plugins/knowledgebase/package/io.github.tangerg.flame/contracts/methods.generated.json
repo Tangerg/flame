@@ -107,7 +107,7 @@
     "name": "flame.knowledgebase/read-work.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Revalidate the Work's original claim revisions and native bytes against current Project access and the latest chart revision.",
+    "description": "Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck.",
     "input": "schema.json#/$defs/ReadWorkV1Input",
     "output": "schema.json#/$defs/ReadWorkV1Output"
   },

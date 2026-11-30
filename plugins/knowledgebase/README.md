@@ -64,8 +64,10 @@ within the calling Run's captured Project and never accept one from model argume
 including its host callback and explicit space-mismatch refusal.
 `list_knowledge_documents` reads the same private headers. Tools cannot change the
 corpus. `read_knowledge_document` reads the same complete stored original without
-requiring the embedding role. Import, reindex and delete remain explicit durable
-commands.
+requiring the embedding role. `read_research_work` reads the accepted method,
+claim revisions and native evidence for a Work ID and optional revision in
+the calling Run's Project. It uses the same recheck and withdrawal rules as
+the research view. Import, reindex and delete remain explicit durable commands.
 
 The initial corpus admits 32 active documents, each up to 16,384 Unicode code
 points. Paragraphs and fenced blocks are packed into chunks of at most 1,024
@@ -126,6 +128,12 @@ Its table shows the inspected prices and the standardized unit prices from
 Analysis. A changed price needs recheck and has no current normalized value.
 Open the original selection in Project research to review evidence or accept a
 new conclusion.
+
+Use the installed `review-research-evidence` skill to verify competing evidence
+and reuse an accepted research method in a new Project Session. Open the
+reviewed Work in Research deliverables to find its ID and revision. The Session
+can retrieve the original method and see which claims or report evidence need
+recheck.
 
 ## Model context
 

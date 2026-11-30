@@ -23,15 +23,21 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	framecall "github.com/Tangerg/frame/call"
 	framevalue "github.com/Tangerg/frame/value"
 )
 
 func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
-	provider := httptest.NewServer(&knowledgeProvider{t: t})
+	kb := &knowledgeProvider{
+		t: t, toolArguments: `{"id":"limit-work","revision":1}`,
+		referenced: map[string]string{}, retrieved: map[string]string{},
+	}
+	provider := httptest.NewServer(kb)
 	t.Cleanup(provider.Close)
 	cfg := poMCPConfig(t)
+	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")
 	r := poMCPOpen(t, cfg)
@@ -40,10 +46,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	baseURL, token := provider.URL+"/v1", "local-research-fixture"
-	r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: "openai",
-		BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &baseURL},
-		APIKey:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &token},
-	}, "research-embedding-endpoint")
+	for _, name := range []string{"openai", "openai-compatible"} {
+		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: name,
+			BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &baseURL},
+			APIKey:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &token},
+		}, "research-provider-"+name)
+	}
 	r.must(delivery.ModelsSetEmbeddingRole, protocol.EmbeddingRole{Provider: "openai", Model: "text-embedding-3-small"}, "research-embedding")
 	analysis := r.installAndInspect(filepath.Join(firstPartyPackages, "analysis"), "install-quote-analysis")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: analysis.ID, Enabled: true}, "enable-quote-analysis")
@@ -69,10 +77,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	waitCallContributorState(t, r, deliverables.ID, protocol.MCPServerConnected)
 	deliverables = r.pluginInstallation(deliverables.ID)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	if !slices.ContainsFunc(installed.Selected.Skills, func(skill protocol.PluginSkill) bool {
-		return skill.Name == "review-supplier-quotes"
-	}) {
-		t.Fatal("the installed research package did not admit its quote review skill")
+	for _, name := range []string{"review-supplier-quotes", "review-research-evidence"} {
+		if !slices.ContainsFunc(installed.Selected.Skills, func(skill protocol.PluginSkill) bool {
+			return skill.Name == name
+		}) {
+			t.Fatalf("the installed research package did not admit %q", name)
+		}
 	}
 	if !slices.ContainsFunc(installed.Selected.Components, func(component protocol.PluginClientComponent) bool {
 		return component.ID == "work-inbox" && component.Placement == extension.ComponentPlacementWorkspaceView &&
@@ -250,6 +260,49 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if current := readWork(); current.State != "current" || current.Evidence == nil || len(current.Claims) != 1 || len(current.Claims[0].Evidence) != 2 {
 		t.Fatalf("accepted work lacks exact page lines and native revision: %+v", current)
 	}
+	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "knowledgebase"}
+	workTool := func(tool protocol.MCPTool) bool { return tool.Name == "read_research_work" }
+	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
+		return slices.ContainsFunc(tools, workTool)
+	})
+	kb.toolName.Store(tools[slices.IndexFunc(tools, workTool)].ModelName)
+	readThroughSession := func(project, task string) string {
+		t.Helper()
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: project, Title: task}, "session-"+task).(*protocol.Session)
+		run := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: task}},
+		}, protocol.CallMetadata{IdempotencyKey: "run-" + task, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		if run.Failure != nil {
+			t.Fatal(run.Failure)
+		}
+		for _, err := range run.Events {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		started := run.Value.(*protocol.StartRunResponse)
+		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+		if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+			t.Fatalf("read research work did not complete: %+v", finished.Outcome)
+		}
+		kb.mu.Lock()
+		defer kb.mu.Unlock()
+		result := kb.retrieved[task]
+		if result == "" {
+			t.Fatal("the new Session did not receive the original Work result")
+		}
+		return result
+	}
+	acceptedView := call(testsupport.KnowledgebaseReadWorkV1Method,
+		map[string]any{"project": first.ID, "id": work.Id, "revision": 1}, "")
+	if result, err := framevalue.ParseJSON([]byte(readThroughSession(first.ID, "reuse-saved-method"))); err != nil ||
+		acceptedView.Failure != nil || result.String() != acceptedView.Output {
+		t.Fatalf("the model Tool and research view read different Work: %+v, %s, %v", acceptedView, result.String(), err)
+	}
+	if foreign := readThroughSession(second.ID, "read-foreign-method"); !strings.Contains(foreign, "not found") ||
+		strings.Contains(foreign, method["instructions"]) {
+		t.Fatalf("a different Project received private Work: %s", foreign)
+	}
 	operations, err := json.Marshal(map[string]any{"operations": []any{map[string]any{
 		"type": "setChartData", "id": element.ID, "expect": element.Chart.Data,
 		"data": map[string]any{"categories": []string{"Payments"}, "series": []any{map[string]any{"name": "Limit", "values": []int{20}}}},
@@ -353,6 +406,11 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if hidden := readWork(); hidden.State != "recheck" || hidden.Title != "" || hidden.Artifact != nil ||
 		hidden.Evidence != nil || hidden.Method != nil || len(hidden.Claims) != 1 || hidden.Claims[0].Statement != nil {
 		t.Fatalf("research work retained links or content derived from revoked material: %+v", hidden)
+	}
+	var modelView testsupport.KnowledgebaseWorkView
+	if result := readThroughSession(first.ID, "read-work-after-withdrawal"); json.Unmarshal([]byte(result), &modelView) != nil ||
+		modelView.State != "recheck" || modelView.Method != nil || modelView.Artifact != nil || strings.Contains(result, "Limit 30") {
+		t.Fatalf("the model received Work evidence after withdrawal: %s", result)
 	}
 	oldLink := call(testsupport.KnowledgebaseReadV1Method, map[string]any{
 		"project": first.ID, "id": "limit", "revision": 1, "page": 2,

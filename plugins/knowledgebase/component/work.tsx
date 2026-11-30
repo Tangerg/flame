@@ -276,8 +276,13 @@ export function WorkReview({
             {visible.state === "current" ? t.current : t.recheck}
           </p>
           <Metadata>
-            {visible.method?.name} · {visible.methodVersion}
+            {t.key} {visible.id} · v{String(visible.revision)}
           </Metadata>
+          {visible.method && (
+            <Metadata>
+              {visible.method.name} · {visible.methodVersion}
+            </Metadata>
+          )}
           {visible.claims.map((claim) => (
             <div key={claim.id}>
               <p>
