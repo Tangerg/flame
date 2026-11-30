@@ -4,9 +4,10 @@ The optional `flame.github` backend reads GitHub.com issues, pull requests,
 discussion, reviews, changed files, CI checks and UTF-8 repository files. It also
 creates and edits issues, manages discussion and inline comments, creates PRs,
 submits reviews and performs guarded direct merges. Typed operations and MCP tools
-enter the same use cases. GitHub owns every upstream business fact; this backend
+enter the same use cases. GitHub owns the upstream business facts. This backend
 owns original command admission, confirmed response receipts and read projections.
-It does not start Runs, construct models or compute accounting.
+It requests background work from Runtime, which owns Run admission, execution
+and accounting.
 
 Build/install this package through the ordinary
 [`first-party distribution`](../README.md). Its `github-operations` contribution
