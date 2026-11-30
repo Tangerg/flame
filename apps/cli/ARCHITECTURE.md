@@ -192,6 +192,9 @@ The terminal's `/plugins` combines a projection of the CLI command host with
 Runtime's public installation catalog. Each entry shows its execution host.
 `/reload` and `/unload` act on local command packages. `flame plugins list`
 and `flame plugins call` address the Runtime catalog and installed contributions.
+`flame plugins acquire` writes one checksum-pinned archive on the CLI machine.
+The archive checksum belongs to acquisition. Frame derives release identity,
+and Runtime owns admission and active release selection.
 Mutating actions in callable terminal lists use the Workbench command-intent
 lifetime. Native terminal actions capture an admitted view and enter the
 canonical Feedback or Session operations. The terminal owns file publication

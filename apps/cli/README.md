@@ -403,6 +403,21 @@ declared input's state. A configured secret input, including every header and
 authorization input, reports `configured` and never carries its text.
 Installation and explicit release selection are the trust decisions. Selection preserves
 desired enablement and refuses a candidate missing required retained inputs before mutation.
+
+To get a published ZIP on the CLI machine, choose an HTTPS release URL and
+provide the publisher's SHA-256 for the archive bytes.
+
+```sh
+flame plugins acquire 'https://packages.example.org/releases/review-1.2.0.zip' \
+  --sha256 '<archive SHA-256>' --output /absolute/releases/review-1.2.0.zip
+```
+
+The command prints the verified local path. When using a remote Runtime, transfer
+the archive to that host before passing its path to `install` or `stage`.
+An upgrade uses `stage` followed by an explicit `select` with the installation
+ID and release digest returned by Runtime. The archive checksum verifies
+transport bytes. Frame derives the release digest from the manifest at admission.
+
 `install`, `stage`, `select`, `configure`, `set-enablement`, and `uninstall`
 accept their exact Runtime JSON request through `--request`. Source paths refer to the
 Runtime machine. Each mutation prints its command identity to stderr. The

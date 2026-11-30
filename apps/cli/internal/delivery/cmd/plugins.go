@@ -62,6 +62,7 @@ func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 	root.AddCommand(pluginListCommand(provider, "compositions", "Inspect explicit outer-to-inner plugin compositions", pluginRuntime.ListPluginCompositions))
 	root.AddCommand(pluginListCommand(provider, "providers", "Inspect explicit plugin provider choices", pluginRuntime.ListPluginProviders))
 	root.AddCommand(pluginListCommand(provider, "list", "Inspect releases, installation state and component diagnostics", pluginRuntime.ListPlugins))
+	root.AddCommand(newPluginAcquireCommand())
 	root.AddCommand(
 		pluginMutationCommand(provider, "set-composition", "Set explicit outer-to-inner members for a consumer contract", pluginRuntime.SetPluginComposition),
 		pluginMutationCommand(provider, "select-provider", "Select a declared provider without changing its enablement or private data", pluginRuntime.SelectPluginProvider),

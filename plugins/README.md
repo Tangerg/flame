@@ -326,9 +326,15 @@ or bundled interpreter. Both contain Frame's neutral manifest, lock and complete
 artifact inventory. That manifest supplies the sole immutable release digest;
 Runtime verifies it and admits the matching Flame metadata interpretation.
 Installation needs no Go, system Node, compiler, source checkout or dependency installation.
-Choose the Runtime host's OS/architecture; native sandbox availability follows the
-actual confinement mechanism. Package acquisition from a registry/URL and automatic
-updates remain separate work.
+Choose the Runtime host's OS/architecture. Native sandbox availability follows
+the actual confinement mechanism.
+
+For an HTTPS release, use [`flame plugins acquire`](../apps/cli/README.md#runtime-plugin-commands)
+with the publisher's archive checksum. This verifies the transport bytes on
+the CLI machine. Runtime admits the downloaded archive through the existing
+absolute source path. Stage an upgrade and explicitly select the release digest
+returned by Runtime.
+
 Installed process entries must be packaged executables or managed Node entries;
 ambient commands and installed HTTP backends are refused. Ordinary user-configured
 MCP connections retain their existing transport support.
