@@ -337,7 +337,7 @@ export function FilePreview({
 }: {
   workspace: ActiveSessionWorkspaceSelection;
   viewer: WorkspaceFileViewer;
-  backRef: Ref<HTMLButtonElement>;
+  backRef?: Ref<HTMLButtonElement>;
   fileActions: LocalFileActions;
   onOpenFromStart: () => void;
 }) {
@@ -450,12 +450,14 @@ export function FilePreview({
         </>
       }
       navigation={
-        <BackButton
-          ref={backRef}
-          aria-label={t("file.backToFiles")}
-          data-chrome-focus=""
-          onClick={closeWorkspaceFile.bind(null, workspaceAccess)}
-        />
+        backRef && (
+          <BackButton
+            ref={backRef}
+            aria-label={t("common.close")}
+            data-chrome-focus=""
+            onClick={closeWorkspaceFile.bind(null, workspaceAccess)}
+          />
+        )
       }
       icon={<Icon name={icon} size="sm" />}
       identity={

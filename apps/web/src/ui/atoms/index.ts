@@ -14,7 +14,7 @@ export { reveal } from "@/ui/atoms/reveal";
 export { HiddenFileInput } from "@/ui/atoms/hidden-file-input";
 export { Kbd } from "@/ui/atoms/kbd";
 export { Loader } from "@/ui/atoms/loader";
-export { ContextMenu, DropdownMenu } from "@/ui/atoms/menu";
+export { ContextMenu, DropdownMenu } from "@flame/ui";
 export { Popover } from "@flame/ui";
 export { Gauge } from "@/ui/atoms/gauge";
 export { ProgressBar } from "@flame/ui";

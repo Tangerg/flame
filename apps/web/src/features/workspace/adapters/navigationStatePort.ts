@@ -152,6 +152,12 @@ export function createWorkspaceNavigation(
     );
   }
 
+  function closeDockView(id: string): void {
+    const state = useContextDockStore.getState();
+    const next = state.closeDockTab(id);
+    if (navigation.get().dock === id) showDockView(next ?? WORKSPACE_DOCK_CATALOG, "beside");
+  }
+
   const shownTarget = (id: string, location: AppLocation) =>
     (location.view ?? location.dock) === id ? location.target : null;
 
@@ -259,11 +265,7 @@ export function createWorkspaceNavigation(
     selectDockView: (id) => {
       if (useContextDockStore.getState().dockViewIds.includes(id)) showDockView(id, "beside");
     },
-    closeDockView: (id) => {
-      const next = useContextDockStore.getState().closeDockTab(id);
-      if (navigation.get().dock !== id) return;
-      showDockView(next ?? WORKSPACE_DOCK_CATALOG, "beside");
-    },
+    closeDockView,
     closeOtherDockViews: (id) => {
       const state = useContextDockStore.getState();
       if (!state.dockViewIds.includes(id)) return;
@@ -309,7 +311,11 @@ export function createWorkspaceNavigation(
       if (origin || navigation.get().view !== "file") showDockView("file", "alone");
       return viewer;
     },
-    closeFile: () => useContextDockStore.getState().setFileViewer(null),
+    closeFile: () => {
+      useContextDockStore.getState().setFileViewer(null);
+      if (navigation.get().view === "file") selectChat();
+      closeDockView("file");
+    },
   } satisfies WorkspaceNavigationPort & {
     bindSessions: typeof bindSessions;
     dispose(): void;

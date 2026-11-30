@@ -14,7 +14,7 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { color, font, motion, space, surface, type, weight } from "@flame/ui/tokens.stylex";
-import { ContextMenu } from "@/ui/atoms/menu";
+import { ContextMenu } from "@flame/ui";
 import { IconButton } from "@flame/ui/icon-button";
 import { handoffFocus, isImeKey, vocab, useContentVisible } from "@flame/ui";
 import { reveal } from "@/ui/atoms/reveal";
@@ -433,14 +433,14 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
                 {reorder && (
                   <>
                     <ContextMenu.IconItem
-                      icon="arrow-left"
+                      glyph={iconGlyph("arrow-left")}
                       disabled={index === 0}
                       onSelect={() => move(tab.id, index - 1)}
                     >
                       {reorder.moveLeftLabel}
                     </ContextMenu.IconItem>
                     <ContextMenu.IconItem
-                      icon="arrow-right"
+                      glyph={iconGlyph("arrow-right")}
                       disabled={index === tabs.length - 1}
                       onSelect={() => move(tab.id, index + 1)}
                     >
@@ -450,14 +450,14 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
                   </>
                 )}
                 <ContextMenu.IconItem
-                  icon="x"
+                  glyph={iconGlyph("x")}
                   onSelect={(event) => closeFromMenu(event.currentTarget, tab.onClose)}
                 >
                   {tab.closeLabel}
                 </ContextMenu.IconItem>
                 {tab.onCloseOthers && (
                   <ContextMenu.IconItem
-                    icon="close-others"
+                    glyph={iconGlyph("close-others")}
                     disabled={tabs.length < 2}
                     onSelect={(event) => closeFromMenu(event.currentTarget, tab.onCloseOthers!)}
                   >
@@ -466,7 +466,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
                 )}
                 {tab.onCloseAll && (
                   <ContextMenu.IconItem
-                    icon="close-all"
+                    glyph={iconGlyph("close-all")}
                     onSelect={(event) => closeFromMenu(event.currentTarget, tab.onCloseAll!)}
                   >
                     {tab.closeAllLabel}

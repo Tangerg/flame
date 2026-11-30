@@ -1,15 +1,21 @@
 import * as stylex from "@stylexjs/stylex";
 import { type StyleXStyles } from "@stylexjs/stylex";
 import { type ComponentProps, type ReactNode } from "react";
-import { MENU_SURFACE, useHiddenPopupRelease, useHiddenRootRetirement, vocab } from "@flame/ui";
+import { MENU_SURFACE } from "./control-surface";
+import {
+  useHiddenPopupRelease,
+  useHiddenRootRetirement,
+} from "./popup-visibility";
+import { vocab } from "./vocabulary";
 import { clsx } from "clsx";
-import { space, surface } from "@flame/ui/tokens.stylex";
-import { Icon, type IconName } from "@/ui/icons/index";
-import { type ProductIconSize } from "@/lib/productIconScale";
+import { space, surface } from "./tokens.stylex";
+import { Icon, type IconGlyph } from "./font-scale";
+import { type IconSize } from "./icon-scale";
+import { Check } from "@flame/icons/react";
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { FLOATING_LAYER, FLOATING_PANEL } from "@flame/ui/floating-surface";
-import { floatingRow, floatingRowStyles, type RowLayout } from "@flame/ui";
+import { FLOATING_LAYER, FLOATING_PANEL } from "./floating-surface";
+import { floatingRow, floatingRowStyles, type RowLayout } from "./option-row";
 const menuStyles = stylex.create({
   rows: { display: "grid", alignContent: "start", rowGap: space.s0_5 },
   item: { position: "relative" },
@@ -31,9 +37,17 @@ const menuStyles = stylex.create({
   label: { minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" },
 });
 
-const MENU_CONTENT = [FLOATING_PANEL, MENU_SURFACE.content, menuStyles.rows, menuStyles.content];
+const MENU_CONTENT = [
+  FLOATING_PANEL,
+  MENU_SURFACE.content,
+  menuStyles.rows,
+  menuStyles.content,
+];
 
-const menuItem = (layout: RowLayout = "grid") => [menuStyles.item, floatingRow(layout, "sm")];
+const menuItem = (layout: RowLayout = "grid") => [
+  menuStyles.item,
+  floatingRow(layout, "sm"),
+];
 
 type DropdownPositionerProps = ComponentProps<typeof MenuPrimitive.Positioner>;
 
@@ -59,14 +73,21 @@ type ContextContentProps = FloatingContentProps &
 
 type DropdownItemProps = ComponentProps<typeof MenuPrimitive.Item>;
 
-type DropdownSubmenuTriggerProps = ComponentProps<typeof MenuPrimitive.SubmenuTrigger>;
+type DropdownSubmenuTriggerProps = ComponentProps<
+  typeof MenuPrimitive.SubmenuTrigger
+>;
 
 type ContextItemProps = ComponentProps<typeof ContextMenuPrimitive.Item>;
 
-type ContextSubmenuTriggerProps = ComponentProps<typeof ContextMenuPrimitive.SubmenuTrigger>;
+type ContextSubmenuTriggerProps = ComponentProps<
+  typeof ContextMenuPrimitive.SubmenuTrigger
+>;
 
-interface ContextIconItemProps extends Omit<ContextItemProps, "children" | "onClick" | "onSelect"> {
-  icon: IconName;
+interface ContextIconItemProps extends Omit<
+  ContextItemProps,
+  "children" | "onClick" | "onSelect"
+> {
+  glyph: IconGlyph;
   onSelect: NonNullable<ContextItemProps["onClick"]>;
   destructive?: boolean;
   children: ReactNode;
@@ -183,8 +204,18 @@ function DropdownItem({
   className,
   ...props
 }: DropdownItemProps & RowRefinement & { destructive?: boolean }) {
-  const item = stylex.props(menuItem(layout), destructive && floatingRowStyles.destructive, styles);
-  return <MenuPrimitive.Item {...props} {...item} className={clsx(item.className, className)} />;
+  const item = stylex.props(
+    menuItem(layout),
+    destructive && floatingRowStyles.destructive,
+    styles,
+  );
+  return (
+    <MenuPrimitive.Item
+      {...props}
+      {...item}
+      className={clsx(item.className, className)}
+    />
+  );
 }
 
 function DropdownRadioGroup({
@@ -193,7 +224,11 @@ function DropdownRadioGroup({
 }: ComponentProps<typeof MenuPrimitive.RadioGroup>) {
   const group = stylex.props(menuStyles.rows);
   return (
-    <MenuPrimitive.RadioGroup {...props} {...group} className={clsx(group.className, className)} />
+    <MenuPrimitive.RadioGroup
+      {...props}
+      {...group}
+      className={clsx(group.className, className)}
+    />
   );
 }
 
@@ -237,9 +272,17 @@ function ContextItem({
   className,
   ...props
 }: ContextItemProps & RowRefinement & { destructive?: boolean }) {
-  const item = stylex.props(menuItem(layout), destructive && floatingRowStyles.destructive, styles);
+  const item = stylex.props(
+    menuItem(layout),
+    destructive && floatingRowStyles.destructive,
+    styles,
+  );
   return (
-    <ContextMenuPrimitive.Item {...props} {...item} className={clsx(item.className, className)} />
+    <ContextMenuPrimitive.Item
+      {...props}
+      {...item}
+      className={clsx(item.className, className)}
+    />
   );
 }
 
@@ -259,7 +302,7 @@ function ContextSubmenuTrigger({
 }
 
 function ContextIconItem({
-  icon,
+  glyph,
   onSelect,
   destructive,
   children,
@@ -274,21 +317,27 @@ function ContextIconItem({
       onClick={onSelect}
       className={className}
     >
-      <Icon name={icon} size="md" />
+      <Icon glyph={glyph} size="md" />
       <span {...stylex.props(menuStyles.label)}>{children}</span>
     </ContextItem>
   );
 }
 
-function DropdownRadioCheck({ size = "xs" }: { size?: ProductIconSize }) {
+function DropdownRadioCheck({ size = "xs" }: { size?: IconSize }) {
   return (
     <MenuPrimitive.RadioItemIndicator>
-      <Icon name="check" size={size} className={stylex.props(vocab.accent).className} />
+      <Icon
+        glyph={Check}
+        size={size}
+        className={stylex.props(vocab.accent).className}
+      />
     </MenuPrimitive.RadioItemIndicator>
   );
 }
 
-function DropdownRoot<Payload = unknown>(props: MenuPrimitive.Root.Props<Payload>) {
+function DropdownRoot<Payload = unknown>(
+  props: MenuPrimitive.Root.Props<Payload>,
+) {
   const retirement = useHiddenRootRetirement(props);
   return <MenuPrimitive.Root {...props} {...retirement} />;
 }
@@ -309,7 +358,7 @@ export const DropdownMenu = {
 
 function ContextTrigger({
   onContextMenu,
-  onKeyDown,
+  onKeyDownCapture,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.Trigger>) {
   return (
@@ -318,11 +367,13 @@ function ContextTrigger({
       onContextMenu={(event) => {
         onContextMenu?.(event);
         // Portals follow React ancestry, but this menu owns only its trigger's DOM.
-        if (!event.currentTarget.contains(event.target as Node)) event.preventBaseUIHandler();
+        if (!event.currentTarget.contains(event.target as Node))
+          event.preventBaseUIHandler();
       }}
-      onKeyDown={(event) => {
-        onKeyDown?.(event);
-        if (event.defaultPrevented || event.key !== "F10" || !event.shiftKey) return;
+      onKeyDownCapture={(event) => {
+        onKeyDownCapture?.(event);
+        if (event.defaultPrevented || event.key !== "F10" || !event.shiftKey)
+          return;
         if (!event.currentTarget.contains(event.target as Node)) return;
         event.preventDefault();
         const target = event.target as HTMLElement;

@@ -6,9 +6,8 @@ export const fileView = definePlugin({
   setup(ctx) {
     ctx.contributions.add(WORKSPACE_VIEW, {
       id: "file",
-      title: "workspace.view.title.file",
+      title: "workspace.view.title.filePreview",
       order: 20,
-      dock: "workspace",
       component: lazy(() =>
         import(/* @flame-lazy:workspace */ "@/features/workspace/ui/files/FileWorkspace").then(
           (m) => ({

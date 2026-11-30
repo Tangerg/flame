@@ -53,6 +53,9 @@ owns its native history. See [`acp/README.md`](acp/README.md).
 Session search (`session-search`) offers the Work Index finder and its shortcut
 through an installed client effect. See [Session search](session-search/README.md).
 
+File browser (`file-browser`) presents the captured Workspace directory and
+opens files through the workbench reader. See [File browser](file-browser/README.md).
+
 Task worktrees (`task-worktrees`) provides the Workspace dock panel for creating,
 reviewing and handing off tasks. Runtime retains the worktree record and Git
 mutation receipts. See [`task-worktrees/README.md`](task-worktrees/README.md).
@@ -289,7 +292,7 @@ GOWORK=off GOTOOLCHAIN=local GOPROXY=off GONOPROXY=none GOFLAGS=-mod=vendor go g
 node build.mjs --source "$PWD" --os darwin --arch arm64 --output /absolute/new/packages --archives /absolute/new/releases
 ```
 
-In an exported TypeScript author project:
+An exported TypeScript project with a managed backend provides these npm commands.
 
 ```sh
 npm ci --ignore-scripts

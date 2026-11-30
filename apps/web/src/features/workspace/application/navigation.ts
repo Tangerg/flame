@@ -10,7 +10,6 @@ import {
   type WorkspaceFileViewer,
   type WorkspaceInspection,
   type WorkspaceViewPresentation,
-  type WorkspaceViewMemory,
 } from "@/features/workspace/application/navigationState";
 export const WORKSPACE_DOCK_CATALOG = "catalog";
 
@@ -58,19 +57,6 @@ export function useWorkspaceFileFocus(): WorkspaceFileFocusSnapshot {
   const workspaceAccess = useWorkspace();
 
   return workspaceAccess.navigation.useFileFocus();
-}
-
-export function useWorkspaceViewMemory(): WorkspaceViewMemory {
-  const workspaceAccess = useWorkspace();
-
-  return workspaceAccess.navigation.useViewMemory();
-}
-
-export function rememberWorkspaceView(
-  workspaceAccess: WorkspaceAccess,
-  change: Partial<WorkspaceViewMemory>,
-): void {
-  workspaceAccess.navigation.remember(change);
 }
 
 export function useWorkspaceFileViewer(): WorkspaceFileViewer | null {

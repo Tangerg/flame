@@ -11,6 +11,8 @@ import {
 import type { FlameClient } from "@flame/runtime-client";
 import type {
   AppliedChange,
+  FileEntry,
+  FileListCoverage,
   ResultShape,
   SafetyClass,
   Session,
@@ -46,6 +48,45 @@ export interface CapturedProject {
 export interface WorkspaceContext {
   readonly ref: Readonly<WorkspaceRef>;
   readonly focus?: Readonly<{ path: string; revision: bigint }>;
+}
+
+export type DirectoryEntry = Readonly<
+  Pick<FileEntry, "name" | "path" | "type">
+>;
+
+export interface WorkspaceDirectory {
+  readonly pages?: readonly {
+    readonly data: readonly DirectoryEntry[];
+    readonly complete: boolean;
+    readonly coverage: Readonly<FileListCoverage>;
+  }[];
+  readonly isPending: boolean;
+  readonly isFetching: boolean;
+  readonly isFetchingNextPage: boolean;
+  readonly hasNextPage: boolean;
+  readonly isError: boolean;
+  readonly isFetchNextPageError: boolean;
+  readonly error: unknown;
+  fetchNextPage(): Promise<unknown>;
+  refetch(): Promise<unknown>;
+}
+
+export interface WorkspaceTreeChange {
+  readonly path: string;
+  readonly change: "add" | "mod" | "del" | "renamed";
+  readonly previousPath?: string;
+}
+
+export interface CapturedWorkspaceFiles {
+  useDirectory(path: string, visible: boolean): WorkspaceDirectory;
+  useChanges(): readonly WorkspaceTreeChange[] | undefined;
+  useNavigation(): {
+    readonly expandedDirs: readonly string[];
+    readonly lastFilePath: string | null;
+  };
+  setExpandedDirs(paths: readonly string[]): void;
+  open(path: string, origin: HTMLElement): void;
+  readonly reveal?: (path: string) => Promise<void>;
 }
 
 export interface CapturedFile {
@@ -234,6 +275,7 @@ export interface ComponentContext {
   readonly runtime: FlameClient;
   readonly telemetry: ClientTelemetry;
   readonly workspace?: Readonly<WorkspaceContext>;
+  readonly workspaceFiles?: CapturedWorkspaceFiles;
   readonly project?: Readonly<CapturedProject>;
   readonly sessionId?: string;
   readonly sessionTarget?: CapturedSession;

@@ -1,3 +1,4 @@
+import { iconGlyph } from "@/ui/icons/index";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useAgent } from "@/features/agent/public/agent";
 import { useComposer } from "@/features/composer/public/composer";
@@ -46,14 +47,14 @@ function RestoreSubmenu({ msg, options }: { msg: Message; options: MenuModel["us
       </ContextMenu.SubmenuTrigger>
       <ContextMenu.Content side="right" align="start" sideOffset={2} alignOffset={-4}>
         <ContextMenu.IconItem
-          icon="skip-back"
+          glyph={iconGlyph("skip-back")}
           onSelect={() => restoreCheckpoint(messages, agentAccess, msg, "history")}
         >
           {t("msgActions.restoreConversation")}
         </ContextMenu.IconItem>
         {options.restoreFiles && (
           <ContextMenu.IconItem
-            icon="folder"
+            glyph={iconGlyph("folder")}
             onSelect={() => restoreCheckpoint(messages, agentAccess, msg, "files")}
           >
             {t("msgActions.restoreFiles")}
@@ -61,7 +62,7 @@ function RestoreSubmenu({ msg, options }: { msg: Message; options: MenuModel["us
         )}
         {options.restoreBoth && (
           <ContextMenu.IconItem
-            icon="history"
+            glyph={iconGlyph("history")}
             onSelect={() => restoreCheckpoint(messages, agentAccess, msg, "both")}
           >
             {t("msgActions.restoreBoth")}
@@ -82,7 +83,7 @@ function AssistantItems({ msg, options }: { msg: Message; options: MenuModel["as
       <Separator />
       {options.regenerate && (
         <ContextMenu.IconItem
-          icon="loop"
+          glyph={iconGlyph("loop")}
           onSelect={() => regenerateMessage(messages, agentAccess, composerAccess, msg)}
         >
           {t("msgActions.regenerate")}
@@ -90,7 +91,7 @@ function AssistantItems({ msg, options }: { msg: Message; options: MenuModel["as
       )}
       {options.regenerateRestore && (
         <ContextMenu.IconItem
-          icon="history"
+          glyph={iconGlyph("history")}
           onSelect={() =>
             regenerateMessage(messages, agentAccess, composerAccess, msg, { restoreFiles: true })
           }
@@ -141,7 +142,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
       <ContextMenu.Content aria-label={label} finalFocus={() => afterClose.current === null}>
         {appendQuote && (
           <ContextMenu.IconItem
-            icon="quote"
+            glyph={iconGlyph("quote")}
             onSelect={() => {
               afterClose.current = { run: appendQuote };
             }}
@@ -151,7 +152,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
         )}
         {menu.copyMarkdown && (
           <ContextMenu.IconItem
-            icon="copy"
+            glyph={iconGlyph("copy")}
             onSelect={() =>
               void writeToClipboard(messages.show, copy.markdown || copy.plain, {
                 successLabel: t("msgActions.copiedMarkdown"),
@@ -163,7 +164,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
         )}
         {menu.copyPlain && (
           <ContextMenu.IconItem
-            icon="copy"
+            glyph={iconGlyph("copy")}
             onSelect={() =>
               void writeToClipboard(messages.show, copy.plain, {
                 successLabel: t("msgActions.copiedPlain"),
@@ -178,7 +179,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
             <Separator />
             {menu.user.editInComposer && (
               <ContextMenu.IconItem
-                icon="edit"
+                glyph={iconGlyph("edit")}
                 onSelect={() => {
                   afterClose.current = { run: editInComposer };
                 }}
@@ -188,7 +189,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
             )}
             {menu.user.editRerun && (
               <ContextMenu.IconItem
-                icon="loop"
+                glyph={iconGlyph("loop")}
                 onSelect={() => {
                   afterClose.current = {
                     run: () =>
@@ -208,7 +209,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
             )}
             {menu.user.editRerunRestore && (
               <ContextMenu.IconItem
-                icon="history"
+                glyph={iconGlyph("history")}
                 onSelect={() => {
                   afterClose.current = {
                     run: () =>
@@ -228,7 +229,10 @@ export function MessageContextMenu({ msg, label, children }: Props) {
             )}
             {menu.user.restore && <RestoreSubmenu msg={msg} options={menu.user} />}
             {menu.user.fork && (
-              <ContextMenu.IconItem icon="fork" onSelect={() => forkFromMessage(agentAccess, msg)}>
+              <ContextMenu.IconItem
+                glyph={iconGlyph("fork")}
+                onSelect={() => forkFromMessage(agentAccess, msg)}
+              >
                 {t("msgActions.fork")}
               </ContextMenu.IconItem>
             )}

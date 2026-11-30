@@ -29,6 +29,7 @@ import {
   type SaveFileRequest,
 } from "@flame/component-sdk";
 import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import { captureWorkspaceFiles } from "@/features/workspace/adapters/componentFiles";
 import { observeWorkspaceDiffReads } from "@/features/workspace/public/queries";
 import { packageScopedId } from "@/features/plugins/adapters/packages";
 import {
@@ -302,6 +303,16 @@ class ComponentInstance {
           : undefined,
       file: this.sources.file && capturedFile(this.sources.file),
       workspace,
+      workspaceFiles:
+        workspace && this.sources.workspaceAccess && this.sources.placement === "workspaceView"
+          ? captureWorkspaceFiles(
+              this.sources.workspaceAccess,
+              this.sources.notificationAccess.messages,
+              workspace.ref.path,
+              signal,
+              track,
+            )
+          : undefined,
       project: this.sources.project ? Object.freeze({ ...this.sources.project }) : undefined,
       binding: this.sources.binding ? structuredClone(this.sources.binding) : undefined,
       captureFocusReturn:
@@ -426,6 +437,7 @@ export function RenderingComponent(
       ComponentSources,
       | "openSession"
       | "views"
+      | "workspaceAccess"
       | "captureSessionId"
       | "captureFocusReturn"
       | "notificationAccess"
@@ -439,7 +451,8 @@ export function RenderingComponent(
     subscribeRootRunSettlements,
   } = useAgent();
   const notificationAccess = useNotifications();
-  const views = useOptionalWorkspace()?.navigation;
+  const workspaceAccess = useOptionalWorkspace();
+  const views = workspaceAccess?.navigation;
   const captureFocusReturn = useOptionalComposer()?.captureEditorFocusReturn;
   const {
     runtime,
@@ -481,6 +494,7 @@ export function RenderingComponent(
         saveFile,
         openSession,
         views,
+        workspaceAccess,
         captureSessionId,
         captureFocusReturn,
         placement,
@@ -489,6 +503,7 @@ export function RenderingComponent(
       }),
     [
       views,
+      workspaceAccess,
       runtime,
       binding,
       lifetime,
@@ -558,6 +573,7 @@ type ComponentSources = Pick<
   | "placement"
 > & {
   workspace?: WorkspaceContext;
+  workspaceAccess: WorkspaceAccess | null;
   project?: CapturedProject;
   sessionId?: string;
   message?: CapturedMessage;

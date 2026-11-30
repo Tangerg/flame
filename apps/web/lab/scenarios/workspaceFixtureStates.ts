@@ -127,7 +127,7 @@ export const DOCK_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> =
   "dock-subagents": "subagents",
   "dock-diagnostics": "package:visual:diagnostics",
   "dock-diagnostics-recorded": "package:visual:diagnostics",
-  "dock-files": "file",
+  "dock-files": "package:visual:files",
   "dock-skills": "package:visual:skills",
   "dock-skills-catalog": "package:visual:skills",
   "dock-agent-memory": "package:visual:memory",

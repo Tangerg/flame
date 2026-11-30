@@ -1,0 +1,22 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "components": [
+    {
+      "id": "files",
+      "title": "Files",
+      "localizedTitles": {
+        "de": "Dateien",
+        "es": "Archivos",
+        "fr": "Fichiers",
+        "ja": "ファイル",
+        "ko": "파일",
+        "zh": "文件",
+        "zh-TW": "檔案"
+      },
+      "scope": "workspace",
+      "placement": "workspaceView",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "FileBrowser"
+    }
+  ]
+}

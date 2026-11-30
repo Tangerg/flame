@@ -43,7 +43,7 @@ Ordinary stateless exports remain React components.
 The Host passes `locale` as a React prop while the captured `context` and its
 signal stay stable for the same target. `useContextState(context)` associates
 reads and notices with that signal and ignores updates from a retired capture.
-Component runtime profile 10 requires rebuilding the graphical Host and packages
+Component runtime profile 11 requires rebuilding the graphical Host and packages
 together. The compiled module graph declares the target runtime profile even for
 components with zero shared imports. Pass `locale` to `useTranslator` and
 locale-sensitive formatters.
@@ -257,6 +257,12 @@ view's component defines and validates, such as a document and an object in
 it; the Host only carries it in the URL and drops it when another view is
 shown. Showing a view does not remount it, so a target is a request to locate
 something, not the view's state.
+
+A `workspaceView` also receives optional `context.workspaceFiles` for its
+captured workspace. It observes admitted directory pages and working-tree
+changes. File selection opens the workbench's raw reader, and native reveal is
+available when the host owns a local filesystem connection. The workbench
+retains file navigation and expanded directories for the current Session.
 
 Client, workspace and Session components can receive optional `context.composer`,
 a frozen `CapturedComposer` bound to the Composer draft that was current when the

@@ -266,7 +266,7 @@ export function SessionRow({
           {menu.map((item) => (
             <ContextMenu.IconItem
               key={item.id}
-              icon={item.icon}
+              glyph={iconGlyph(item.icon)}
               destructive={item.destructive}
               onSelect={item.run}
             >
