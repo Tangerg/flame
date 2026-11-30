@@ -47,6 +47,7 @@ func assembleRuns(
 		Compactions:         execution.conversation.compactions,
 		ContextState:        execution.transientSessions,
 		State:               cfg.stores.Runs,
+		CaptureMaintenance:  execution.maintainers.Capture,
 		RunProgress:         cfg.stores.Runs,
 		ExecutorCheckpoints: cfg.stores.ExecutorCheckpoints,
 		ExecutionTrees:      cfg.stores.ExecutorCheckpoints,

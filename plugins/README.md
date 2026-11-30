@@ -229,18 +229,19 @@ Tool adapters and product contracts remain in their original public SDK.
 
 An installed contribution declares `"afterRun": true` to receive completed-Run
 work. Its backend must be enabled. Selection contracts receive work when that
-contribution is selected. Runtime captures the eligible sources and dispatches
-in installation and contribution ID order. The original Run and contributor
-identify each command. A failed contribution does not prevent delivery to other
-eligible contributors.
+contribution is selected. Runtime captures the eligible installation, release
+and contribution identities when the root Run completes and processes them in
+installation and contribution ID order. After a Runtime process exit, its
+outstanding work keeps those original targets. A failed contribution does not
+prevent delivery to other eligible contributors.
 
 A new maintainer implements the public `flame.run-maintenance.v1` collection in
 `packages/go-sdk/plugin/runmaintenance`. Its command receives the completed root
 Run ID, Session ID, completed Tool call count and whether that Run compacted.
 The callback grants used by the selected Memory and Skills contracts stay
-scoped to their typed operations. Runtime checks that the root Run completed
-before dispatch and retains the original backend command identity. Each backend
-owns the changes and their receipt.
+scoped to their typed operations. The original Run and contributor identify each
+command. For a dispatched command, Runtime can recover the original receipt.
+Each backend owns its changes and their receipt.
 
 ## Independent author projects and release packages
 

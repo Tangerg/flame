@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
 	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 
 	framecall "github.com/Tangerg/frame/call"
@@ -62,8 +63,8 @@ func (a *learningAdmission) outcome() (learningSourceRevision, error) {
 	return a.source, a.failure
 }
 
-func (s *SkillLearning) grant(ctx context.Context, session *sdk.ClientSession, sessionID identity.SessionID, state *learningAdmission) (pluginmcp.CallbackRef, func(), error) {
-	conversation, err := s.conversationCallback(sessionID, state)
+func (s *SkillLearning) grant(ctx context.Context, session *sdk.ClientSession, plan runs.MaintenancePlan, state *learningAdmission) (pluginmcp.CallbackRef, func(), error) {
+	conversation, err := s.conversationCallback(plan, state)
 	if err != nil {
 		return pluginmcp.CallbackRef{}, nil, err
 	}
@@ -80,7 +81,7 @@ func (s *SkillLearning) grant(ctx context.Context, session *sdk.ClientSession, s
 		return pluginmcp.CallbackRef{}, nil, err
 	}
 	admit, err := pluginmcp.NewCallback(admissionMethod, nil, func(_ context.Context, cmd pluginmcp.Command[skilllearning.Proposal]) (skilllearning.Admission, error) {
-		return state.admitDraft(cmd.Input, sessionID)
+		return state.admitDraft(cmd.Input, plan.SessionID)
 	})
 	if err != nil {
 		return pluginmcp.CallbackRef{}, nil, err
@@ -111,21 +112,17 @@ func (a *learningAdmission) admitDraft(candidate skilllearning.Proposal, session
 	return skilllearning.Admission{Accepted: true}, nil
 }
 
-func (s *SkillLearning) conversationCallback(sessionID identity.SessionID, state *learningAdmission) (pluginmcp.Callback, error) {
+func (s *SkillLearning) conversationCallback(plan runs.MaintenancePlan, state *learningAdmission) (pluginmcp.Callback, error) {
 	method, err := skilllearning.ConversationMethod()
 	if err != nil {
 		return pluginmcp.Callback{}, err
 	}
-	return pluginmcp.NewCallback(method, nil, func(ctx context.Context, _ pluginmcp.Command[struct{}]) (result skilllearning.Conversation, err error) {
+	return pluginmcp.NewCallback(method, nil, func(_ context.Context, _ pluginmcp.Command[struct{}]) (result skilllearning.Conversation, err error) {
 		defer func() { state.remember(learningSourceRevision{}, err) }()
 		if err := state.readConversation(); err != nil {
 			return result, err
 		}
-		messages, err := s.history.Read(ctx, sessionID)
-		if err != nil {
-			return result, err
-		}
-		result = skilllearning.Conversation{MessageCount: int64(len(messages)), Transcript: modeladapter.RenderTranscript(messages)}
+		result = skilllearning.Conversation{MessageCount: int64(plan.MessageCount), Transcript: plan.Transcript}
 		if len(result.Transcript) > skilllearning.MaxTranscriptBytes {
 			return skilllearning.Conversation{}, errors.New("skill learning: conversation exceeds transcript limit")
 		}

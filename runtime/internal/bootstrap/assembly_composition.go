@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/maintenance"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
@@ -126,6 +127,7 @@ type executionComposition struct {
 	workingContexts   *executionadapter.WorkingContextComposer
 	transientSessions *executionadapter.TransientSessionState
 	executor          *executionadapter.InteractionExecutor
+	maintainers       *pluginservices.RunMaintenance
 	toolRegistry      toolset.DiagnosticRegistry
 }
 
@@ -166,7 +168,6 @@ func buildExecutionComposition(
 		config:         cfg,
 		approvalPolicy: policy.approvals,
 		callbacks:      callbacks,
-		conversation:   conversation.store,
 		publish:        policy.invalidations.publish,
 		goalReader:     policy.goalReader,
 		goalStore:      policy.goals,
@@ -216,19 +217,23 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Tool authorizer: %w", err)
 	}
-	maintainers, err := pluginservices.NewRunMaintenance(toolRuntime.pluginCalls, toolRuntime.memory, toolRuntime.skillLearning, cfg.stores.ReadSnapshot)
+	maintainers, err := pluginservices.NewRunMaintenance(toolRuntime.pluginCalls, toolRuntime.memory,
+		toolRuntime.skillLearning, cfg.stores.Runs, cfg.stores.Sessions, conversation.store)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build installed maintainers: %w", err)
 	}
-	runMaintenance, modelContextCompactor, err := buildRunMaintenance(
-		cfg,
-		conversation,
-		toolRuntime.tools.Shells,
-		maintainers,
+	modelContextCompactor, err := maintenance.NewCompactor(
+		conversation.messages,
 		modelServices.utilityModel,
+		maintenance.NewLiveStateSnapshotter(toolRuntime.tools.Shells),
+		maintenance.CompactionPolicyValues{},
 	)
 	if err != nil {
-		return executionComposition{}, fmt.Errorf("runtime: build Run maintenance: %w", err)
+		return executionComposition{}, fmt.Errorf("runtime: build compactor: %w", err)
+	}
+	var runMaintenance executionadapter.RunMaintenance = maintainers
+	if cfg.maintenance != nil {
+		runMaintenance = cfg.maintenance
 	}
 	interactionConfig := executionadapter.InteractionExecutorConfig{
 		Lifetime:               lifetime.context,
@@ -274,6 +279,7 @@ func buildExecutionComposition(
 		workingContexts:   workingContexts,
 		transientSessions: transientSessions,
 		executor:          interactionExecutor,
+		maintainers:       maintainers,
 		toolRegistry:      toolRegistry,
 	}, nil
 }

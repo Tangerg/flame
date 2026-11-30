@@ -9,18 +9,7 @@ import (
 )
 
 type RunMaintenance interface {
-	Maintain(ctx context.Context, input RunMaintenanceInput) RunMaintenanceResult
-}
-
-type RunMaintenanceInput struct {
-	RootRunID    identity.RunID
-	SessionID    identity.SessionID
-	WorkspaceCWD string
-	MemoryTarget string
-}
-
-type RunMaintenanceResult struct {
-	Errors []error
+	Maintain(ctx context.Context, runID identity.RunID) []error
 }
 
 type compactionHook interface {
@@ -31,13 +20,7 @@ func (i *interactionSession) maintainCompletedRoot() {
 	if i.start.SessionID.IsZero() {
 		return
 	}
-	result := i.maintenance.Maintain(i.lifetime.execution, RunMaintenanceInput{
-		RootRunID:    i.start.RunID,
-		SessionID:    i.start.SessionID,
-		WorkspaceCWD: i.start.WorkspaceCWD,
-		MemoryTarget: MemoryTarget(i.start.Project, i.start.WorkspaceCWD),
-	})
-	for _, err := range result.Errors {
+	for _, err := range i.maintenance.Maintain(i.lifetime.execution, i.start.RunID) {
 		if err != nil {
 			slog.ErrorContext(i.lifetime.execution, "execution: run maintenance failed",
 				telemetry.SessionID(i.start.SessionID), telemetry.Error(err),
