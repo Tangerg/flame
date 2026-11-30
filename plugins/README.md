@@ -288,7 +288,7 @@ GOWORK=off GOTOOLCHAIN=local GOPROXY=off GONOPROXY=none GOFLAGS=-mod=vendor go g
 node build.mjs --source "$PWD" --os darwin --arch arm64 --output /absolute/new/packages --archives /absolute/new/releases
 ```
 
-In an exported TypeScript author project:
+An exported TypeScript project with a managed backend provides these npm commands.
 
 ```sh
 npm ci --ignore-scripts
