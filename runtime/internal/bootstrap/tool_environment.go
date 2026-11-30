@@ -191,6 +191,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		CodeIntelligence: commandCalls,
 		GoalAvailable:    commandCalls.GoalAvailable,
 		PlanAvailable:    commandCalls.PlanAvailable,
+		ResolveScript:    commandCalls.ResolveScriptTool,
 		Plan:             environment.plans,
 		Interrupt:        runinput.Require,
 		ListMCPExposure:  cfg.stores.MCPServers.ListExposure,

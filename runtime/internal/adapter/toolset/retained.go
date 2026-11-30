@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -18,14 +19,15 @@ type workflowOffers struct {
 }
 
 type Capture struct {
-	SkillDiscovery string                `json:"skillDiscovery,omitzero"`
-	InstalledMCP   []domaintool.Ref      `json:"installedMcp,omitempty"`
-	UserMCP        []mcp.UserToolBinding `json:"userMcp,omitempty"`
-	Workflows      workflowOffers        `json:"workflows,omitzero"`
+	ScriptEngine   extension.ContributionSource `json:"scriptEngine,omitzero"`
+	SkillDiscovery string                       `json:"skillDiscovery,omitzero"`
+	InstalledMCP   []domaintool.Ref             `json:"installedMcp,omitempty"`
+	UserMCP        []mcp.UserToolBinding        `json:"userMcp,omitempty"`
+	Workflows      workflowOffers               `json:"workflows,omitzero"`
 }
 
 func (m Manifest) Capture() (Capture, error) {
-	capture := Capture{SkillDiscovery: m.skillDiscovery, Workflows: m.workflows}
+	capture := Capture{SkillDiscovery: m.skillDiscovery, ScriptEngine: m.scriptEngine, Workflows: m.workflows}
 	for _, tools := range [2][]toolcontract.Tool{m.Visible, m.Deferred} {
 		for _, executable := range tools {
 			ref, err := Identify(executable)
@@ -55,6 +57,11 @@ func (m Manifest) Capture() (Capture, error) {
 }
 
 func (c Capture) Validate() error {
+	if c.ScriptEngine != (extension.ContributionSource{}) {
+		if err := c.ScriptEngine.Validate(); err != nil {
+			return fmt.Errorf("toolset: captured script engine: %w", err)
+		}
+	}
 	if c.SkillDiscovery != "" {
 		if _, err := framevalue.ParseDigest(c.SkillDiscovery); err != nil {
 			return fmt.Errorf("toolset: captured Skill discovery: %w", err)

@@ -178,6 +178,11 @@ child Runs when negotiated. Rebuild Runtime, protocol clients and trigger
 packages together. The original Run store and checkpoints require the original
 build. Use a fresh Runtime data directory for the new schema.
 
+The optional [Code Mode plugin](../plugins/code-mode/README.md) evaluates
+JavaScript for `run_script`. Runtime captures the selected engine with each Run
+and owns the per-call grant to admitted read-only Tools, command cancellation
+and the Run's record. Select the installed `code-mode` provider to offer this Tool.
+
 Core `2026-11-26.2` classifies `tools.invoke` as a query. Its direct `read`,
 `glob` and `grep` tools observe the current workspace on every call. Go callers
 use `CallOptions` and TypeScript callers can use `queryJSON`. Rebuild Runtime and

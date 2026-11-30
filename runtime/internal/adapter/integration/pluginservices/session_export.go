@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 
 	framecall "github.com/Tangerg/frame/call"
@@ -56,7 +57,7 @@ func (c *CommandCalls) RenderSessionMarkdown(ctx context.Context, sessionID iden
 		return "", err
 	}
 	session := borrow.Session()
-	grant, release, err := c.pool.OpenCallbacks(ctx, location.ServerID, session, callback)
+	grant, release, err := c.pool.OpenCallbacks(ctx, location.ServerID, session, mcp.CallbackPayloadBytes, callback)
 	if err != nil {
 		return "", err
 	}

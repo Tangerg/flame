@@ -13,12 +13,16 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/codemode"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
+	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/fsnotify/fsnotify"
+	"golang.org/x/sys/unix"
 )
 
 // A script sees the Run's read-only Tools under the Run's admission, the model
@@ -61,6 +65,7 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 		return &chat.Response{Output: &chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}}, nil
 	})}
 	_, runtime, ctx, home := newSessionStateE2ERuntime(t, model)
+	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	api := runtime.api
 	for name, text := range map[string]string{"alpha.txt": "first secret line", "beta.txt": "second secret"} {
 		if err := os.WriteFile(filepath.Join(home, name), []byte(text), 0o600); err != nil {
@@ -168,6 +173,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	cfg.approvalMode = approval.ModeBalanced
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
+	activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "github"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "github"}
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
@@ -216,5 +222,95 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	want := fmt.Sprintf(`false {"declared":[%q],"issue":"failed: github: repository or file path is invalid","source":"mcp:installation:%s:github:get_issue"}`, names["get_issue"], installed.ID) + "\n\nTool calls: 1 failed."
 	if read != want {
 		t.Fatalf("read script = %q, want %q", read, want)
+	}
+}
+
+func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) {
+	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if !slices.ContainsFunc(request.Tools, func(tool toolcontract.Definition) bool { return tool.Name == string(builtin.RunScript) }) {
+			return completedTextResponse("Script engine unavailable"), nil
+		}
+		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{
+			ID: "held-script", Name: string(builtin.RunScript),
+			Arguments: `{"summary":"Read one file","script":"return await tools.read({ path: 'file.txt' });","tools":["read"]}`,
+		}))
+		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+	})}
+	client, err := chatclient.New(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := poMCPConfig(t)
+	cfg.approvalMode = approval.ModeYolo
+	cfg.modelProviders = testChatResolver(client)
+	workspace := cfg.defaultWorkspacePath
+	pipePath := filepath.Join(workspace, "hold-read")
+	if err := unix.Mkfifo(pipePath, 0600); err != nil {
+		t.Fatal(err)
+	}
+	pipe, err := os.OpenFile(pipePath, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pipe.Close() })
+	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"PreToolUse","matcher":"read","command":"printf started > read-started; IFS= read -r release < hold-read"}]}`)
+	watcher, err := fsnotify.NewWatcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = watcher.Close() })
+	if err := watcher.Add(workspace); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, cfg)
+	engine := activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-cancel-engine", codemode.Reference, "code-mode")
+	activateHookProvider(t, r.api)
+	ctx := protocolLifecycleContext(t.Context())
+	session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "Cancel script"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	begin := func() (*protocol.StartRunResponse, <-chan runEventCollection) {
+		t.Helper()
+		started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read the file."}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return started, collectRunEvents(events)
+	}
+	started, events := begin()
+	heldRunHook{ctx: ctx, watcher: watcher}.waitForHookFile(t, filepath.Join(workspace, "read-started"))
+	canceled, err := r.api.CancelRun(ctx, protocol.CancelRunRequest{RunID: started.RunID, Reason: "Cancel the original read"})
+	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != protocol.OutcomeCanceled {
+		current, _ := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+		items, _ := r.api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}})
+		t.Fatalf("cancel script = %+v, %v; Run = %s; items = %s", canceled, err, generatedJSON(t, current), generatedJSON(t, items))
+	}
+	waitForRunEvents(t, events, "script callback cancellation")
+	items, err := r.api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := slices.IndexFunc(items.Data, func(item protocol.Item) bool {
+		return item.Tool != nil && item.Tool.Name == string(builtin.RunScript)
+	})
+	if index < 0 {
+		t.Fatal("canceled script did not retain its Tool item")
+	}
+	raw, err := json.Marshal(items.Data[index].Tool.Result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result builtin.ScriptResult
+	if err := json.Unmarshal(raw, &result); err != nil || result.Status != builtin.ScriptCanceled ||
+		len(result.Calls) != 1 || result.Calls[0].Source != "builtIn:read" || result.Calls[0].Status != builtin.ScriptCallUnconfirmed {
+		t.Fatalf("canceled script evidence = %s, %v", raw, err)
+	}
+	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: engine.ID, Enabled: false}, "disable-canceled-engine")
+	next, stream := begin()
+	waitForRunEvents(t, stream, "ordinary Run after disabling Code Mode")
+	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: next.RunID})
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		t.Fatalf("Run without Code Mode = %+v, %v", finished, err)
 	}
 }

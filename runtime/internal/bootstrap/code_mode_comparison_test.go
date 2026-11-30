@@ -16,6 +16,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/codemode"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -34,6 +35,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")
 	r := poMCPOpen(t, cfg)
+	activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	activateModelProviders(r)
 	if _, err := r.host.application.delivery.Models.ListProviders(t.Context()); err != nil {
 		t.Fatal(err)

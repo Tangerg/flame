@@ -2,7 +2,7 @@
 
 Memory, Schedules, Knowledge base, GitHub, Model router, Guardrails, Web research,
 Saved usage reports, Generated interfaces, Deliverables, Computer use, Native sandbox,
-File watch, Code intelligence, Remote agents, ACP sessions, Skill learning,
+File watch, Code intelligence, Code Mode, Remote agents, ACP sessions, Skill learning,
 Model providers, MCP and Hooks have optional backends. Their optional components
 use the public component SDK. Brand, icon gallery, Notifications and the
 presentation packages are client-only.
@@ -15,6 +15,10 @@ Code intelligence (`codeintel`) owns language-server queries and version-bound
 formatting and diagnostics. Runtime retains the only file mutation path; the
 provider computes against supplied snapshots and never commits those transformations.
 See [`codeintel/README.md`](codeintel/README.md).
+
+Code Mode (`code-mode`) evaluates JavaScript for the Run's read-only Tool grant.
+Runtime owns Tool admission and the recorded outcomes. See
+[`code-mode/README.md`](code-mode/README.md).
 
 Model providers (`providers`) owns Scope vendor clients, provider catalogs,
 token counting and Embedding execution. Runtime retains credentials, exact

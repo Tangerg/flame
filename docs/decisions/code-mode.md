@@ -11,7 +11,10 @@ calling Tools directly.
 Runtime owns `run_script`. Every call a script makes is an ordinary Tool call
 of the same Run: lifecycle hooks, argument validation, approval policy and the
 Tool's own execution apply exactly as for a direct call. Only Runtime can
-apply those checks, so a plugin cannot provide this Tool.
+apply those checks. The selected [Code Mode plugin](../../plugins/code-mode/README.md)
+evaluates the script over a grant tied to this call. New Runs offer the Tool only
+when an engine is available. A waiting Run retains its originally captured
+engine installation and setup binding.
 
 A Tool's own contract owns whether it is read-only. A script may call a Tool
 whose definition declares Scope's safe effect, which promises no mutation of
@@ -53,8 +56,9 @@ status: succeeded, failed or rejected. A call still in flight when the script
 ends is unconfirmed; a call the script requested but Runtime never started is
 not dispatched. Local computation records nothing. The record keeps the exact
 result of every call the script received, so a client can check each conclusion
-against the data it came from. A succeeded call whose result the script never
-received records only its size.
+against the data it came from. A succeeded call whose result did not reach the script records only its size.
+When the engine reply is lost or canceled, Runtime keeps the call outcomes it
+confirmed and omits any result whose delivery it could not observe.
 
 ## Limits
 
