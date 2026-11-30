@@ -38,8 +38,15 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if err := os.Mkdir(catalog, 0700); err != nil {
 		t.Fatal(err)
 	}
-	preset := filepath.Join(catalog, distributionProvidersFile)
-	if err := os.WriteFile(preset, []byte("[]"), 0600); err != nil {
+	initialize := func(directory string) error {
+		preset, err := readDistributionPreset(directory)
+		if err != nil {
+			return err
+		}
+		return initializeFirstPartyPlugins(t.Context(), stores, fixture.Host, packages, directory, preset)
+	}
+	preset := filepath.Join(catalog, distributionPresetFile)
+	if err := os.WriteFile(preset, []byte(`{"providers":[]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.CopyFS(filepath.Join(catalog, "brand"), os.DirFS(filepath.Join(firstPartyPackages, "brand"))); err != nil {
@@ -49,7 +56,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if err := os.Mkdir(invalid, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := initializeFirstPartyPlugins(t.Context(), stores, fixture.Host, packages, catalog); err == nil {
+	if err := initialize(catalog); err == nil {
 		t.Fatal("invalid distribution appeared initialized")
 	}
 	initialized, err := stores.Installations.Initialized(t.Context())
@@ -72,16 +79,16 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if err := os.Remove(invalid); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(preset, []byte(`[{"package":"flame.memory","contribution":"memory-provider"}]`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"providers":[{"package":"flame.memory","contribution":"memory-provider"}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := initializeFirstPartyPlugins(t.Context(), stores, fixture.Host, packages, catalog); err == nil {
+	if err := initialize(catalog); err == nil {
 		t.Fatal("a distribution provider outside the catalog was accepted")
 	}
 	if installed, err := stores.Installations.List(t.Context()); err != nil || len(installed) != 0 {
 		t.Fatalf("invalid provider preset published installations: %d, %v", len(installed), err)
 	}
-	if err := os.WriteFile(preset, []byte("[]"), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"providers":[]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	optional := filepath.Join(catalog, "diagnostic-release")
@@ -92,7 +99,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, optional)
-	if err := initializeFirstPartyPlugins(t.Context(), stores, fixture.Host, packages, catalog); err != nil {
+	if err := initialize(catalog); err != nil {
 		t.Fatal(err)
 	}
 	sources, err := os.ReadDir(catalog)
@@ -115,7 +122,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if !found {
 		t.Fatal("optional installation not available for diagnosis")
 	}
-	if err := initializeFirstPartyPlugins(t.Context(), stores, fixture.Host, packages, filepath.Join(catalog, "absent")); err != nil {
-		t.Fatalf("initialized restart reread distribution: %v", err)
+	if err := initialize(filepath.Join(catalog, "absent")); err != nil {
+		t.Fatalf("initialized restart required a distribution catalog: %v", err)
 	}
 }

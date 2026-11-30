@@ -19,11 +19,13 @@ import { createMemoryNavigator } from "@/lib/navigation.testkit";
 import { createBrowserHost } from "@/platform/browserHost";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
-import { collectRunEvents, originalOpeningEvents } from "./observation";
+import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 import { MemoryMutationStorage } from "./mutationStorage";
 
+const distributionInstructions = "You assist with the team's research and reporting.";
 const fixture = useRuntimeFixture("runtime-credentials", {
   packages: ["goals", "memory", "providers", "schedules"],
+  instructions: distributionInstructions,
   withLocalToken: true,
 });
 
@@ -40,7 +42,12 @@ it("dispatches both commands after the desktop host supplies its local credentia
   const { artifact } = await fixture.client.sessions.export(sourceId, "json");
   if (!artifact) throw new Error("the Runtime did not export a Session artifact");
   await fixture.client.sessions.delete(sourceId);
-  const goalSession = await fixture.client.sessions.create({ workspace });
+  const projectInstructions = "Cite the current data collection date.";
+  const project = await fixture.client.projects.create({
+    name: "Desktop research",
+    instructions: projectInstructions,
+  });
+  const goalSession = await fixture.client.sessions.create({ workspace, projectId: project.id });
   const goalSessionId = asSessionId(goalSession.id);
   const gate = createProviderGate("E2E_GOAL_AFTER_CREDENTIAL");
   fixture.providerGate = gate;
@@ -138,6 +145,12 @@ it("dispatches both commands after the desktop host supplies its local credentia
       objective,
       status: "active",
     });
+    await within(gate.arrived.promise, "the model request with distribution and Project instructions");
+    const system = JSON.stringify(gate.request?.messages?.find(({ role }) => role === "system"));
+    expect(system).toContain(distributionInstructions);
+    expect(system).toContain(projectInstructions);
+    expect(system.indexOf(distributionInstructions)).toBeLessThan(system.indexOf(projectInstructions));
+    expect(system).not.toContain("general-purpose AI coding agent");
   } finally {
     importOwner.abort();
     credentialArrives.resolve();

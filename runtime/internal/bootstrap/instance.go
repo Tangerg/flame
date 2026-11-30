@@ -45,6 +45,10 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
+	preset, err := readDistributionPreset(deployment.PluginDirectory())
+	if err != nil {
+		return nil, config.Settings{}, err
+	}
 	directory, err := openDataDirectory(ctx, cfg.DataDirectory)
 	if err != nil {
 		return nil, config.Settings{}, err
@@ -88,7 +92,7 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	assemblyConfig := composeConfig(settings, stores, providers, buildID, deployment)
 	assemblyConfig.processRunner = processRunner
 	assemblyConfig.closeProcessRunner = processRunner.Close
-	assemblyConfig.admitFirstParty = true
+	assemblyConfig.firstParty = &preset
 	// Persistence and its Frame resources can finish only while this directory is leased.
 	assemblyConfig.resources = append([]terminalResource{directory}, assemblyConfig.resources...)
 	assemblyConfig.userHome = cfg.UserHome

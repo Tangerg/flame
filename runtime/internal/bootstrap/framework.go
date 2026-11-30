@@ -184,8 +184,8 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err := recovery.restore(ctx); err != nil && !errors.Is(err, framehost.ErrRecoveryRequired) {
 		return nil, err
 	}
-	if cfg.admitFirstParty {
-		if err := initializeFirstPartyPlugins(ctx, cfg.stores, host, packages, cfg.deployment.PluginDirectory()); err != nil {
+	if cfg.firstParty != nil {
+		if err := initializeFirstPartyPlugins(ctx, cfg.stores, host, packages, cfg.deployment.PluginDirectory(), *cfg.firstParty); err != nil {
 			return nil, err
 		}
 	}

@@ -24,13 +24,14 @@ import (
 const waitingHookReason = "interrupt"
 
 type WorkingContextConfig struct {
-	UserHome          string
-	Projects          projectReader
-	AgentMemory       agentMemoryReader
-	AgentMemorySearch agentMemorySearcher
-	Plan              planReader
-	Goal              goalReader
-	Hooks             workingContextHookResolver
+	DistributionInstructions string
+	UserHome                 string
+	Projects                 projectReader
+	AgentMemory              agentMemoryReader
+	AgentMemorySearch        agentMemorySearcher
+	Plan                     planReader
+	Goal                     goalReader
+	Hooks                    workingContextHookResolver
 }
 
 type projectReader interface {
@@ -105,7 +106,9 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 		seed[len(seed)-1].Parts = append(seed[len(seed)-1].Parts, recalled)
 	}
 	contextMessages := make([]corechat.Message, 0, len(seed)+1)
-	contextMessages = append(contextMessages, system)
+	if system != nil {
+		contextMessages = append(contextMessages, *system)
+	}
 	contextMessages = append(contextMessages, seed...)
 	return contextMessages, nil
 }

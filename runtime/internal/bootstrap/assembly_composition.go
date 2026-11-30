@@ -184,14 +184,19 @@ func buildExecutionComposition(
 		return executionComposition{}, fmt.Errorf("runtime: build hook management: %w", err)
 	}
 	modelServices := toolRuntime.models
+	var distributionInstructions string
+	if cfg.firstParty != nil {
+		distributionInstructions = cfg.firstParty.Instructions
+	}
 	workingContexts, err := executionadapter.NewWorkingContextComposer(executionadapter.WorkingContextConfig{
-		UserHome:          cfg.userHome,
-		Projects:          cfg.stores.Projects,
-		AgentMemory:       toolRuntime.memory,
-		AgentMemorySearch: toolRuntime.memory,
-		Plan:              cfg.stores.Plan,
-		Goal:              policy.goalReader,
-		Hooks:             hookResolver,
+		DistributionInstructions: distributionInstructions,
+		UserHome:                 cfg.userHome,
+		Projects:                 cfg.stores.Projects,
+		AgentMemory:              toolRuntime.memory,
+		AgentMemorySearch:        toolRuntime.memory,
+		Plan:                     cfg.stores.Plan,
+		Goal:                     policy.goalReader,
+		Hooks:                    hookResolver,
 	})
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build working context: %w", err)

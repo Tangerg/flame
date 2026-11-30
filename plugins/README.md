@@ -120,11 +120,14 @@ Node backend; the distribution's selected companion targets live in
 `packages/local-runtime/node-release.json`. A distribution build refuses targets
 without a selected Node artifact. The output contains the first-party catalog,
 including all workspace pages, renderers, native executables and the complete
-managed JavaScript graph. A complete distribution also carries `providers.json`.
-It selects initial providers by package and contribution. Runtime derives their
+managed JavaScript graph. A complete distribution also carries `preset.json`.
+Its `providers` array selects initial providers by package and contribution. Runtime derives their
 roles from the published contracts and validates every choice before installing
 the catalog. A distribution that omits a default provider must omit that choice
-from its preset. Runtime applies the preset only on first initialization.
+from its preset. Runtime applies the provider choices only on first initialization.
+The optional `instructions` text supplies the distribution's persona for new
+Runs. Runtime captures it as the first instruction source, ahead of Project
+instructions and agent documents.
 The same build copies each backend's generated contracts and declared resources.
 It invokes the prebuilt `pluginpack` author command to write the neutral
 `manifest.json`, using the same Flame-to-Frame projection as Runtime. Raw source

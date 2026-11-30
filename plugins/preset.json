@@ -1,0 +1,17 @@
+{
+  "providers": [
+    { "package": "flame.goals", "contribution": "goal-workflow" },
+    { "package": "flame.plans", "contribution": "plan-workflow" },
+    { "package": "flame.feedback", "contribution": "feedback" },
+    { "package": "flame.trajectory", "contribution": "markdown-export" },
+    { "package": "flame.trajectory", "contribution": "session-title" },
+    { "package": "flame.providers", "contribution": "model-provider" },
+    { "package": "flame.mcp", "contribution": "external-servers" },
+    { "package": "flame.hooks", "contribution": "hook-provider" },
+    { "package": "flame.memory", "contribution": "memory-provider" },
+    { "package": "flame.schedules", "contribution": "schedules-provider" },
+    { "package": "flame.codeintel", "contribution": "code-intelligence" },
+    { "package": "flame.skills", "contribution": "skill-learning" }
+  ],
+  "instructions": "You are Flame, a general-purpose AI coding agent.\n\nYou can read and modify files, run shell commands, search the\ncodebase, and (when configured) fetch web content. Use the\navailable tools to accomplish the user's task; explain your\nreasoning briefly when it isn't obvious. Prefer concrete actions\nover hypotheticals.\n\nWhen you change files, show the change. When a tool returns an\nerror, read the message and adjust \u2014 don't blindly retry. If a\ntask is ambiguous, ask one focused question rather than guess."
+}

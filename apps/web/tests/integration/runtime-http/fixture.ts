@@ -43,9 +43,11 @@ export function useRuntimeFixture(
   {
     packages,
     isolationUnavailable: defaultIsolationUnavailable = false,
+    instructions,
     withLocalToken = false,
   }: {
     packages?: readonly string[];
+    instructions?: string;
     isolationUnavailable?: boolean;
     withLocalToken?: boolean;
   } = {},
@@ -410,14 +412,17 @@ export function useRuntimeFixture(
           ),
         ),
       );
-      const providers = JSON.parse(await readFile(join(source, "providers.json"), "utf8")) as {
-        package: string;
-        contribution: string;
-      }[];
+      const preset = JSON.parse(await readFile(join(source, "preset.json"), "utf8")) as {
+        providers: { package: string; contribution: string }[];
+        instructions?: string;
+      };
       await mkdir(directory, { recursive: true });
       await writeFile(
-        join(directory, "providers.json"),
-        JSON.stringify(providers.filter((provider) => names.has(provider.package))),
+        join(directory, "preset.json"),
+        JSON.stringify({
+          providers: preset.providers.filter((provider) => names.has(provider.package)),
+          instructions: instructions ?? preset.instructions,
+        }),
       );
       await Promise.all([
         ...["flame-e2e", "frame-runner", worktreeWriterName].map((name) =>

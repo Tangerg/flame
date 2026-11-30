@@ -18,7 +18,7 @@ import {
 } from "./build.mjs";
 
 const releaseManifestName = "manifest.json";
-const distributionProviders = "providers.json";
+const distributionPreset = "preset.json";
 
 async function checkReleaseInventory(directory) {
   const manifestPath = join(directory, releaseManifestName);
@@ -73,7 +73,7 @@ async function existingCatalog(output, replace) {
     throw new Error(`replacement requires completed releases at ${output}`);
   for (const entry of entries) {
     const path = join(output, entry.name);
-    if (entry.name === distributionProviders && entry.isFile()) continue;
+    if (entry.name === distributionPreset && entry.isFile()) continue;
     if (!entry.isDirectory())
       throw new Error(`cannot replace unowned path ${path}`);
     await checkReleaseInventory(path);
@@ -128,8 +128,8 @@ await publishDirectory(values.output, {
     await mkdir(candidate);
     if (values.plugin === undefined)
       await copyFile(
-        join(source, distributionProviders),
-        join(candidate, distributionProviders),
+        join(source, distributionPreset),
+        join(candidate, distributionPreset),
       );
     for (const name of plan) {
       await buildPlugin({

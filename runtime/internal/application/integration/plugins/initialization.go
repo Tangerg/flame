@@ -41,8 +41,8 @@ func Initialize(ctx context.Context, host framehost.Host, store initializationSt
 	if err != nil {
 		return err
 	}
-	if len(distribution.Sources) == 0 || len(distribution.Sources) > plugin.MaxInstallations {
-		return errors.New("plugins: distribution requires a bounded first-party catalog")
+	if len(distribution.Sources) > plugin.MaxInstallations {
+		return errors.New("plugins: first-party catalog exceeds the installation limit")
 	}
 	defaults, err := installDistribution(ctx, host, store, packages, distribution)
 	if err != nil {
