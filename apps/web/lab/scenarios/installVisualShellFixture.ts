@@ -1,18 +1,23 @@
 import { type VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
-import { type FlameClient } from "@flame/runtime-client";
-import { createElement } from "react";
+import { type FlameClient, type Session } from "@flame/runtime-client";
+import { createElement, useMemo, useRef } from "react";
+import { type ClientCommand, type PluginComponentProps } from "@flame/component-sdk";
+import { contributeLayout } from "@/extensions/contributeHelpers";
+import { SessionSearch } from "../../../../plugins/session-search/component/component";
+import searchDeclaration from "../../../../plugins/session-search/package/io.github.tangerg.flame/declaration.json";
 import { RenameSession } from "../../../../plugins/trajectory/component/component";
 import trajectoryDeclaration from "../../../../plugins/trajectory/package/io.github.tangerg.flame/declaration.json";
-import { InstalledSessionActionComponent } from "@/features/plugins/ui/InstalledComponent";
+import {
+  RenderingComponent,
+  InstalledSessionActionComponent,
+} from "@/features/plugins/ui/InstalledComponent";
 import {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
   type AgentSessionSummary,
 } from "@/features/agent/public/session";
-import sessionSearch from "@/features/navigation/session-search/index";
 import commandMenu from "@/features/command/menu/index";
-import { useSessionSearchStore } from "@/features/navigation/session-search/sessionSearchState";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
 import { defaultCommands } from "@/features/command/defaultCommands";
 import { sidebarActions } from "@/features/sidebar/index";
@@ -116,6 +121,16 @@ const SESSIONS: AgentSessionSummary[] = [
   session("visual-shell-adrift", "Draft a release note", "idle", "", "2026-07-24T14:30:00Z"),
 ];
 
+export function visualShellSessionCatalog(state: VisualWorkIndexState): Session[] {
+  if (state !== "populated") return [];
+  return SESSIONS.map(({ time, workspace, ...session }) => ({
+    ...session,
+    createdAt: time,
+    updatedAt: time,
+    workspace: { ref: { path: workspace.path }, availability: workspace.availability },
+  }));
+}
+
 function session(
   id: string,
   title: string,
@@ -195,6 +210,45 @@ function sessionActionsPlugin(runtimeClient: () => FlameClient): AnyPlugin {
   });
 }
 
+function sessionSearchPlugin(runtime: FlameClient, initiallyOpen: boolean): AnyPlugin {
+  return definePlugin({
+    name: "flame.visual.session-search",
+    setup(ctx) {
+      const entry = searchDeclaration.components[0];
+      if (!entry) throw new Error("Session search package has no component");
+      const lifetime = ctx.contributions.child(entry.id);
+      const sources = visualComponentProps(runtime, lifetime, entry.id);
+      function FixtureFinder({ context, ...props }: PluginComponentProps) {
+        const open = useRef(initiallyOpen);
+        const capture = useMemo(
+          () => ({
+            ...context,
+            registerCommand(command: ClientCommand) {
+              const stop = context.registerCommand(command);
+              if (open.current) {
+                open.current = false;
+                void command.run({ signal: context.signal, pickTextFile: async () => null });
+              }
+              return stop;
+            },
+          }),
+          [context],
+        );
+        return createElement(SessionSearch, { ...props, context: capture });
+      }
+      contributeLayout(lifetime, "app.overlay", {
+        id: entry.id,
+        component: () =>
+          createElement(RenderingComponent, {
+            ...sources,
+            placement: "clientEffect",
+            entry: FixtureFinder,
+          }),
+      });
+    },
+  });
+}
+
 export async function installVisualShellFixture(
   visual: VisualClient,
   runtimeClient: () => FlameClient,
@@ -228,7 +282,7 @@ export async function installVisualShellFixture(
     defaultAccents,
     flameDark(visual.theme.access.preference),
     ...builtinVisualStyles,
-    sessionSearch,
+    sessionSearchPlugin(runtimeClient(), overlay === "finder"),
     defaultCommands(
       visual.agent.access,
       visual.composer.access,
@@ -245,6 +299,5 @@ export async function installVisualShellFixture(
     sidebarFooter,
   );
 
-  useSessionSearchStore.setState({ open: overlay === "finder" });
   useCommandMenuStore.getState().setOpen(overlay === "commands");
 }

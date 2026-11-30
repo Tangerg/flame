@@ -15,8 +15,8 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { Icon } from "@/ui/icons/index";
 import { dress } from "@flame/ui/button";
 import { Popover } from "@flame/ui";
-import { floatingRow } from "@/ui/atoms/option-row";
-import { guardComboboxEnter } from "@/ui/atoms/combobox-enter";
+import { floatingRow } from "@flame/ui";
+import { guardComboboxEnter } from "@flame/ui";
 
 import { vocab } from "@flame/ui/vocabulary";
 const styles = stylex.create({

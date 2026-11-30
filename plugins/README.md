@@ -46,6 +46,9 @@ ACP sessions (`acp`) owns connections to approved ACP agents and the evidence of
 their native sessions, prompt turns, permissions and cancellation. Each agent
 owns its native history. See [`acp/README.md`](acp/README.md).
 
+Session search (`session-search`) offers the Work Index finder and its shortcut
+through an installed client effect. See [Session search](session-search/README.md).
+
 Task worktrees (`task-worktrees`) provides the Workspace dock panel for creating,
 reviewing and handing off tasks. Runtime retains the worktree record and Git
 mutation receipts. See [`task-worktrees/README.md`](task-worktrees/README.md).

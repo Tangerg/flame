@@ -24,7 +24,7 @@ export function createClientCommandRegistration(
   const source = packageId(component.installationId);
   return (command: ClientCommand) => {
     signal.throwIfAborted();
-    const { id: localId, label, combo, run } = command;
+    const { id: localId, label, combo, intent, run } = command;
     if (!localId.trim() || !label.trim() || (combo !== undefined && !combo.trim()))
       throw new Error("Client command IDs, labels and declared shortcuts must not be empty.");
     if (registered.has(localId))
@@ -49,6 +49,7 @@ export function createClientCommandRegistration(
       id: JSON.stringify(["package", component.installationId, component.componentId, localId]),
       label: { text: label },
       combo,
+      intent,
       run: () => {
         const work = execute();
         void work.catch((error: unknown) => {

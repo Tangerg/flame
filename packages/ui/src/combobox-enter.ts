@@ -1,14 +1,20 @@
 import { type BaseUIEvent } from "@base-ui/react/types";
-import { isImeKey } from "@flame/ui";
+import { isImeKey } from "./keyboard";
 import { type KeyboardEvent } from "react";
 
-function revealOffscreenOption(option: HTMLElement, viewport: HTMLDivElement): boolean {
+function revealOffscreenOption(
+  option: HTMLElement,
+  viewport: HTMLDivElement,
+): boolean {
   const bounds = option.getBoundingClientRect();
   const top = viewport.getBoundingClientRect().top + viewport.clientTop;
   const bottom = top + viewport.clientHeight;
-  if (!bounds.height || (bounds.bottom > top && bounds.top < bottom)) return false;
+  if (!bounds.height || (bounds.bottom > top && bounds.top < bottom))
+    return false;
   const delta =
-    bounds.top < top ? bounds.top - top : Math.min(bounds.bottom - bottom, bounds.top - top);
+    bounds.top < top
+      ? bounds.top - top
+      : Math.min(bounds.bottom - bottom, bounds.top - top);
   viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: "instant" });
   return true;
 }

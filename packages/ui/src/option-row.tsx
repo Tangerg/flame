@@ -1,8 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { MENU_SURFACE } from "@flame/ui";
-import { color, space, surface, type } from "@flame/ui/tokens.stylex";
+import { MENU_SURFACE } from "./control-surface";
+import { color, space, surface, type } from "./tokens.stylex";
 
-export type RowLayout = "grid" | "flex" | "glyph" | "pick" | "pickWide" | "pickPlain";
+export type RowLayout =
+  "grid" | "flex" | "glyph" | "pick" | "pickWide" | "pickPlain";
 
 type RowSize = "sm" | "md" | "lg";
 
@@ -38,7 +39,10 @@ export const floatingRowStyles = stylex.create({
   },
 });
 
-export const floatingRow = (layout: RowLayout = "grid", size: RowSize = "md") => [
+export const floatingRow = (
+  layout: RowLayout = "grid",
+  size: RowSize = "md",
+) => [
   MENU_SURFACE.item,
   floatingRowStyles.base,
   type.uiMd,

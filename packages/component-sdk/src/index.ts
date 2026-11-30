@@ -185,11 +185,16 @@ export interface ClientCommandInvocation {
   pickTextFile(accept: string): Promise<string | null>;
 }
 
+export type ClientCommandIntent = "searchSessions";
+
 export interface ClientCommand {
   readonly id: string;
   readonly label: string;
   readonly combo?: string;
-  run(invocation: ClientCommandInvocation): void | string | Promise<void | string>;
+  readonly intent?: ClientCommandIntent;
+  run(
+    invocation: ClientCommandInvocation,
+  ): void | string | Promise<void | string>;
 }
 
 export interface RootRunSettlement {
@@ -238,6 +243,7 @@ export interface ComponentContext {
     options?: { readonly refreshHistory?: boolean },
   ) => Promise<ComponentSessionOpenOutcome>;
   readonly views?: ComponentViews;
+  readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
   // Only clientEffect placements register global commands. IDs belong to the
   // installed component. Dispatch captures the current
   // Session before asynchronous work; withdrawal refuses new dispatches.
@@ -399,7 +405,10 @@ export function useContextState<T>(
   context: ComponentContext,
 ): readonly [T | undefined, (next: SetStateAction<T | undefined>) => void] {
   const { signal } = context;
-  const [state, setState] = useState({ signal, value: undefined as T | undefined });
+  const [state, setState] = useState({
+    signal,
+    value: undefined as T | undefined,
+  });
   const set = useCallback(
     (next: SetStateAction<T | undefined>) =>
       setState((previous) => {
@@ -408,7 +417,9 @@ export function useContextState<T>(
           signal,
           value:
             typeof next === "function"
-              ? (next as (current: T | undefined) => T | undefined)(previous.value)
+              ? (next as (current: T | undefined) => T | undefined)(
+                  previous.value,
+                )
               : next,
         };
       }),

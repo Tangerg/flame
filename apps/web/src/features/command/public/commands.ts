@@ -1,3 +1,4 @@
+import { type ClientCommandIntent } from "@flame/component-sdk";
 import { type Label } from "@/lib/i18n/index";
 import { service } from "dougong";
 import { COMMAND } from "@/features/command/public/extensionPoints";
@@ -9,6 +10,7 @@ export interface CommandSpec {
   id: string;
   label: Label;
   combo?: string;
+  intent?: ClientCommandIntent;
   run: (...args: unknown[]) => void | Promise<void>;
   prepareForMenu?: () => CommandMenuAction | null;
 }

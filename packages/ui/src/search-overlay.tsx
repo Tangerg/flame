@@ -1,15 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, type ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isConcealed } from "@flame/ui";
+import { isConcealed } from "./focus";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { Icon } from "@/ui/icons/index";
-import { MODAL_SCRIM, modalPanel } from "@flame/ui/floating-surface";
-import { color, edge, space, surface } from "@flame/ui/tokens.stylex";
-import { floatingRow } from "@/ui/atoms/option-row";
-import { guardComboboxEnter } from "@/ui/atoms/combobox-enter";
-import { TextField } from "@flame/ui/text-field";
+import { Search } from "@flame/icons/react";
+import { Icon } from "./font-scale";
+import { MODAL_SCRIM, modalPanel } from "./floating-surface";
+import { color, edge, space, surface } from "./tokens.stylex";
+import { floatingRow } from "./option-row";
+import { guardComboboxEnter } from "./combobox-enter";
+import { TextField } from "./text-field";
 const styles = stylex.create({
   panel: {
     display: "flex",
@@ -68,7 +69,9 @@ interface Delivery {
   deliver: (() => void) | undefined;
 }
 
-function captureOpening(captureFocusReturn: SearchOverlayProps["captureFocusReturn"]): Opening {
+function captureOpening(
+  captureFocusReturn: SearchOverlayProps["captureFocusReturn"],
+): Opening {
   const active = document.activeElement;
   const origin = active instanceof HTMLElement ? active : null;
   return {
@@ -89,7 +92,9 @@ export function SearchOverlay({
   feedback,
 }: SearchOverlayProps) {
   const [wasOpen, setWasOpen] = useState(open);
-  const [opening, setOpening] = useState(() => (open ? captureOpening(captureFocusReturn) : null));
+  const [opening, setOpening] = useState(() =>
+    open ? captureOpening(captureFocusReturn) : null,
+  );
   const pending = useRef<Delivery | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [completion, setCompletion] = useState<symbol | null>(null);
@@ -132,7 +137,9 @@ export function SearchOverlay({
               const doc = origin.ownerDocument;
               const active = doc.activeElement;
               if (
-                (active === doc.body || active === origin || popup?.contains(active)) &&
+                (active === doc.body ||
+                  active === origin ||
+                  popup?.contains(active)) &&
                 origin.isConnected &&
                 !isConcealed(origin)
               )
@@ -141,11 +148,14 @@ export function SearchOverlay({
           };
         }
         // The next committed effect runs after the modal's isolation cleanup.
-        if (pending.current?.completion === opening.completion) setCompletion(opening.completion);
+        if (pending.current?.completion === opening.completion)
+          setCompletion(opening.completion);
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop className={stylex.props(MODAL_SCRIM).className} />
+        <DialogPrimitive.Backdrop
+          className={stylex.props(MODAL_SCRIM).className}
+        />
         <DialogPrimitive.Popup
           ref={popupRef}
           aria-label={label}
@@ -201,7 +211,10 @@ export function SearchOverlay({
   );
 }
 
-type SearchOverlayContentProps = Omit<SearchOverlayProps, "onOpenChange" | "captureFocusReturn"> & {
+type SearchOverlayContentProps = Omit<
+  SearchOverlayProps,
+  "onOpenChange" | "captureFocusReturn"
+> & {
   onChoose: (option: SearchOption) => void;
 };
 
@@ -232,13 +245,16 @@ function SearchOverlayContent({
     >
       <div {...stylex.props(styles.contents)}>
         <div {...stylex.props(styles.queryRow)}>
-          <Icon name="search" size="md" />
+          <Icon glyph={Search} size="md" />
           <Autocomplete.Input
             render={<TextField variant="bare" />}
             data-chrome-focus=""
             autoFocus={open}
             onKeyDown={(event) =>
-              guardComboboxEnter(event, open && rows.length > 0 ? viewportRef.current : null)
+              guardComboboxEnter(
+                event,
+                open && rows.length > 0 ? viewportRef.current : null,
+              )
             }
             placeholder={placeholder}
             aria-label={placeholder}

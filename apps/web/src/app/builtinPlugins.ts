@@ -33,7 +33,6 @@ import { createWorkspaceBootstrapPlugin } from "@/features/workspace/bootstrap";
 import { createWorkspaceService } from "@/features/workspace/adapters/workspaceService";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { workspaceKeymap } from "@/features/workspace/keymap";
-import sessionSearch from "@/features/navigation/session-search/index";
 import commandMenu from "@/features/command/menu/index";
 import {
   workbenchChat,
@@ -169,7 +168,6 @@ export function createBuiltinPlugins(
     createSystemNotificationsPlugin(notifications),
     windowTitle(agentAccess),
     shortcuts(workspaceAccess),
-    sessionSearch,
     commandMenu,
     narrativeRails,
     createGoalPlugin(

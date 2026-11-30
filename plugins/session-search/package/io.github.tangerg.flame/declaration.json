@@ -1,0 +1,13 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "components": [
+    {
+      "id": "search",
+      "title": "Session search",
+      "scope": "client",
+      "placement": "clientEffect",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "SessionSearch"
+    }
+  ]
+}

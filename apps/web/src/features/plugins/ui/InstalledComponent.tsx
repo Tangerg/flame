@@ -55,7 +55,11 @@ import { trackContributionIO } from "@/extensions/contributionIO";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { useSubmitCapturedAgentInput } from "@/features/agent/public/input";
-import { type ComposerAccess, useComposer } from "@/features/composer/public/composer";
+import {
+  type ComposerAccess,
+  useComposer,
+  useOptionalComposer,
+} from "@/features/composer/public/composer";
 import {
   captureToolInteraction,
   type SubmitCapturedAgentInput,
@@ -269,7 +273,7 @@ class ComponentInstance {
     ]);
     const track: ComponentContext["track"] = (operation) =>
       trackContributionIO(this.sources.lifetime, () => operation(signal));
-    const openSession = this.sources.openSession;
+    const { captureFocusReturn, openSession } = this.sources;
     const component = Object.freeze({ ...this.sources.component });
     const runtime = this.sources.runtime;
     const workspace = this.sources.workspace && capturedWorkspace(this.sources.workspace);
@@ -300,6 +304,17 @@ class ComponentInstance {
       workspace,
       project: this.sources.project ? Object.freeze({ ...this.sources.project }) : undefined,
       binding: this.sources.binding ? structuredClone(this.sources.binding) : undefined,
+      captureFocusReturn:
+        captureFocusReturn &&
+        ((origin) => {
+          signal.throwIfAborted();
+          const restore = captureFocusReturn(origin);
+          return restore
+            ? () => {
+                if (!signal.aborted) restore();
+              }
+            : null;
+        }),
       openSession: (sessionId, options) => {
         signal.throwIfAborted();
         return track((reading) => openSession(sessionId, reading, options));
@@ -412,6 +427,7 @@ export function RenderingComponent(
       | "openSession"
       | "views"
       | "captureSessionId"
+      | "captureFocusReturn"
       | "notificationAccess"
       | "subscribeRootRunSettlements"
     >,
@@ -424,6 +440,7 @@ export function RenderingComponent(
   } = useAgent();
   const notificationAccess = useNotifications();
   const views = useOptionalWorkspace()?.navigation;
+  const captureFocusReturn = useOptionalComposer()?.captureEditorFocusReturn;
   const {
     runtime,
     binding,
@@ -465,6 +482,7 @@ export function RenderingComponent(
         openSession,
         views,
         captureSessionId,
+        captureFocusReturn,
         placement,
         notificationAccess,
         subscribeRootRunSettlements,
@@ -489,6 +507,7 @@ export function RenderingComponent(
       saveFile,
       openSession,
       captureSessionId,
+      captureFocusReturn,
       placement,
       notificationAccess,
       subscribeRootRunSettlements,
@@ -550,6 +569,7 @@ type ComponentSources = Pick<
   openSession: AgentAccess["openExistingAgentSession"];
   views?: ViewNavigation;
   captureSessionId: () => string | undefined;
+  captureFocusReturn?: ComposerAccess["captureEditorFocusReturn"];
   notificationAccess: NotificationAccess;
   subscribeRootRunSettlements: AgentAccess["subscribeRootRunSettlements"];
 };

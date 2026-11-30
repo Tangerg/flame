@@ -43,7 +43,7 @@ Ordinary stateless exports remain React components.
 The Host passes `locale` as a React prop while the captured `context` and its
 signal stay stable for the same target. `useContextState(context)` associates
 reads and notices with that signal and ignores updates from a retired capture.
-Component runtime profile 9 requires rebuilding the graphical Host and packages
+Component runtime profile 10 requires rebuilding the graphical Host and packages
 together. The compiled module graph declares the target runtime profile even for
 components with zero shared imports. Pass `locale` to `useTranslator` and
 locale-sensitive formatters.
@@ -53,7 +53,7 @@ renderer selector. The Host mounts it for the admitted release independently of
 Session navigation. It receives no implied active Session or workspace snapshot.
 The Trajectory package uses this lifetime for its import and export commands.
 
-Client effects (including shared client effects) use `context.registerCommand({id, label, combo?, run})`.
+Client effects (including shared client effects) use `context.registerCommand({id, label, combo?, intent?, run})`.
 It contributes an actual command
 and optional shortcut through the Host's existing command catalog. IDs are local
 to the installed component; the Host namespaces their persistent shortcut identity
@@ -67,6 +67,8 @@ Components can request a fresh history projection when opening a rewritten
 Session with `openSession(id, { refreshHistory: true })`. Accepted work is joined; withdrawal refuses new dispatches and
 ends the captured signal. Failures retain their cause and appear in the command's
 notification and plugin diagnostics while its source remains current.
+The `searchSessions` intent offers the command in the Work Index when exactly
+one installed command claims it.
 
 A `sharedClientEffect` runs once per package and local contribution in one
 workbench, even when that package is installed twice. When multiple admitted
@@ -268,6 +270,10 @@ it in the user message exactly as attached. It returns false once another
 Session's draft has replaced the captured one, and refuses after the component
 signal ends. It never sends anything. Hosts without a Composer omit the field;
 components fall back to copying the text, for example.
+
+The graphical Host supplies optional `context.captureFocusReturn(origin)` to prepare focus restoration for a dialog opened
+from the current editor. The returned action still belongs to that editor and
+its captured component lifetime.
 
 Client and workspace components receive `context.project`, the frozen `{ id, name }`
 of the active Session's Project, when it has one. A changed Project remounts the

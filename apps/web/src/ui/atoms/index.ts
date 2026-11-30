@@ -20,7 +20,6 @@ export { Gauge } from "@/ui/atoms/gauge";
 export { ProgressBar } from "@flame/ui";
 export { ProviderIcon, providerDisplayName } from "@/ui/atoms/provider-icon";
 export { ScrollArea } from "@/ui/atoms/scroll-area";
-export { SearchOverlay } from "@/ui/atoms/search-overlay";
 export { SectionLabel } from "@/ui/atoms/section-label";
 export { SelectTrigger } from "@/ui/atoms/select-trigger";
 
