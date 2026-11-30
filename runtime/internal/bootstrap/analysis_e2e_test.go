@@ -227,9 +227,58 @@ func TestSalesAnalysisPublishesTheSameReviewedResultInNativeFiles(t *testing.T) 
 		"id": updatedReport.DocumentID, "expectedRevision": updatedReport.ID,
 		"operationsJSON": `{"operations":[{"type":"appendParagraph","text":"Buyer review note"}]}`,
 	}, "manual-edit"), &manuallyEdited)
-	refuse(publish("docx", current.ID, "preserve-manual-edit", &manuallyEdited), "publication_changed")
-	if !strings.Contains(nativePart(manuallyEdited, "word/document.xml"), "Buyer review note") {
-		t.Fatal("automatic regeneration replaced the original manual edit")
+	read(ingest(extended+"2026-04-05,50.00,0.00,25.00\n", 2, "april-sales"), &header)
+	april := run(3, 12500, "april-scenario")
+	if april.Totals != (totals{49010, 30309, 17201}) || len(april.Months) != 4 {
+		t.Fatalf("the new month did not reach the calculation: %+v", april)
+	}
+	var nextReport publication
+	aprilCommand := publish("docx", april.ID, "update-reviewed-report", &manuallyEdited)
+	read(aprilCommand, &nextReport)
+	if retry := publish("docx", april.ID, "update-reviewed-report", &manuallyEdited); retry.Failure != nil || retry.Output != aprilCommand.Output {
+		t.Fatalf("retry did not recover the original update: %+v", retry)
+	}
+	native := nativePart(nextReport, "word/document.xml")
+	if nextReport.DocumentID != report.DocumentID || nextReport.Parent != manuallyEdited.ID ||
+		!strings.Contains(native, "172.01") || !strings.Contains(native, "Buyer review note") ||
+		!strings.HasSuffix(nextReport.Provenance.Sources[0].URI, "/"+april.ID) {
+		t.Fatalf("updating the report lost the author note or exact new result: %+v", nextReport)
+	}
+	var inspection struct {
+		InspectionJSON string `json:"inspectionJSON"`
+	}
+	read(office("read", map[string]string{"id": nextReport.DocumentID, "revision": nextReport.ID}, ""), &inspection)
+	var runs struct {
+		Items []struct {
+			ID   string `json:"id"`
+			Text string `json:"text"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(inspection.InspectionJSON), &runs); err != nil {
+		t.Fatal(err)
+	}
+	managed := slices.IndexFunc(runs.Items, func(row struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	}) bool {
+		return row.Text == "$172.01"
+	})
+	if managed < 0 {
+		t.Fatal("the generated margin was not available as an editable Word run")
+	}
+	changes, err := json.Marshal(map[string]any{"operations": []map[string]string{{
+		"type": "replaceText", "id": runs.Items[managed].ID, "expect": "$172.01", "text": "$171.00",
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var conflicting publication
+	read(office("edit", map[string]string{
+		"id": nextReport.DocumentID, "expectedRevision": nextReport.ID, "operationsJSON": string(changes),
+	}, "edit-calculated-margin"), &conflicting)
+	refuse(publish("docx", april.ID, "protect-edited-margin", &conflicting), "publication_changed")
+	if !strings.Contains(nativePart(conflicting, "word/document.xml"), "171.00") {
+		t.Fatal("a conflicting update overwrote the author's generated-field edit")
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: analysis.ID, Enabled: false}, "stop-analysis")
 	waitCallContributorState(t, r, analysis.ID, protocol.MCPServerDisabled)
@@ -254,8 +303,8 @@ func TestSalesAnalysisPublishesTheSameReviewedResultInNativeFiles(t *testing.T) 
 		Current bool   `json:"current"`
 		Result  result `json:"result"`
 	}
-	read(sales("read-sales-result", map[string]string{"project": project.ID, "resultId": current.ID}, ""), &retainedCurrent)
-	if !retainedCurrent.Current || retainedCurrent.Result.Totals != current.Totals {
+	read(sales("read-sales-result", map[string]string{"project": project.ID, "resultId": april.ID}, ""), &retainedCurrent)
+	if !retainedCurrent.Current || retainedCurrent.Result.Totals != april.Totals {
 		t.Fatalf("reproducing an old result changed the current analysis: %+v", retainedCurrent)
 	}
 }

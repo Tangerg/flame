@@ -107,12 +107,13 @@ reference under **Publish sales analysis**. The installed Analysis dependency
 supplies the exact Project result. Deliverables projects its existing values
 into editable Word or Excel bytes, including a monthly chart in Excel.
 
-Regenerate a selected publication with a newer result for the same dataset.
+Update a selected publication with a newer result for the same dataset.
 The command requires the inspected native head and records a new revision
-of that document with the new result, input checksum and SQL evidence. If a
-person has edited the previous publication, continue in the native editor or
-create a new publication with the updated figures. Earlier revisions and their
-sources remain available in the history.
+of that document with the new result, input checksum and SQL evidence. A Word
+update replaces its generated body text in place and retains the title, styling,
+and unrelated edits. A changed or moved generated field requires review in the
+native editor. Excel updates require the inspected generated workbook revision.
+Earlier revisions and their sources remain available in the history.
 Changing Analysis enablement withdraws the old dependency binding. Reconnect
 the Deliverables backend in MCP settings to read its archive under the new
 binding. Reading a saved Office revision does not require Analysis to run.

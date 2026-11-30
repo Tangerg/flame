@@ -20,7 +20,7 @@ import {
   type SalesPublication,
   type SalesResult,
 } from "../contracts/sales";
-import { salesPublication } from "./sales";
+import { salesPublication, salesTextChanges } from "./sales";
 
 export function asset(
   command: string,
@@ -150,7 +150,8 @@ export class RevisionPreparation {
         processing: { salesAnalysis: basis },
       });
     }
-    const header = this.#archive.document(value.update.id).snapshot();
+    const owner = this.#archive.document(value.update.id);
+    const header = owner.snapshot();
     if (
       header.project !== value.source.project ||
       header.format !== value.format
@@ -159,6 +160,7 @@ export class RevisionPreparation {
         "document_not_found",
         "no matching sales publication in this project",
       );
+    owner.requireHead(value.update.expectedRevision);
     const previous = this.#archive.revision(
       header.id,
       value.update.expectedRevision,
@@ -184,15 +186,37 @@ export class RevisionPreparation {
       value.update,
       command,
       now,
-      async () => ({
-        bytes: await this.#formats.create(
+      async (source) => {
+        let bytes = await this.#formats.create(
           value.format,
           contentJSON,
           context.signal,
-        ),
-        provenance,
-        processing: { salesAnalysis: basis },
-      }),
+        );
+        if (value.format === "docx") {
+          const original = retained.data.salesTextBase
+            ? this.#archive.revision(header.id, retained.data.salesTextBase)
+            : previous;
+          const next = await this.#formats.inspect(
+            "docx",
+            bytes,
+            context.signal,
+          );
+          const operations = salesTextChanges(
+            next,
+            original.inspection,
+            previous.inspection,
+          );
+          bytes = operations.length
+            ? await this.#formats.edit(
+                "docx",
+                source.bytes,
+                canonicalJSON({ operations }),
+                context.signal,
+              )
+            : source.bytes;
+        }
+        return { bytes, provenance, processing: { salesAnalysis: basis } };
+      },
     );
   }
 
@@ -301,7 +325,20 @@ export class RevisionPreparation {
       bytes,
       provenance: provenance ?? source.metadata.provenance,
     });
-    const prepared = { metadata, bytes, inspection, processing };
+    const sales = salesProcessing.safeParse(source.processing).data;
+    const carriedProcessing =
+      header.format === "docx" && origin.operation === "edit" && sales
+        ? {
+            salesAnalysis: sales.salesAnalysis,
+            salesTextBase: sales.salesTextBase ?? source.metadata.id,
+          }
+        : undefined;
+    const prepared = {
+      metadata,
+      bytes,
+      inspection,
+      processing: processing ?? carriedProcessing,
+    };
     return () => this.#archive.reviseDocument(prepared);
   }
 

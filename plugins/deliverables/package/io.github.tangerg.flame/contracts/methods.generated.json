@@ -115,7 +115,7 @@
     "name": "flame.deliverables/publish-sales-analysis.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Publish an editable workbook or report from the current retained sales analysis result, or regenerate the inspected original publication in the same Project.",
+    "description": "Publish an editable workbook or report from the current retained sales result or update an inspected publication for the same dataset. Word updates preserve unrelated edits and refuse changed generated fields.",
     "input": "schema.json#/$defs/PublishSalesAnalysisV1Input",
     "output": "schema.json#/$defs/PublishSalesAnalysisV1Output"
   },

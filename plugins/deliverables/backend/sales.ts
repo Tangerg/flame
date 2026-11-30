@@ -16,7 +16,14 @@ import {
 } from "../contracts/sales";
 import type { MethodOutputs } from "../contracts/analysis.generated";
 import type { Provenance } from "../contracts/capability";
-import type { DocumentContent, WorkbookContent } from "../contracts/content";
+import {
+  inspectionSchema,
+  type DocumentContent,
+  type Inspection,
+  type WorkbookContent,
+} from "../contracts/content";
+import { MAIN_PARTS } from "./formats/archive";
+import { parseTextRunId } from "./formats/inspection";
 import { refusal } from "./refusal";
 
 export function salesReader(setup: SetupContext) {
@@ -86,6 +93,33 @@ const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
 });
+
+export function salesTextChanges(
+  generated: Inspection,
+  prior: unknown,
+  selected: unknown,
+) {
+  const priorRuns = new Map(
+    inspectionSchema.parse(prior).items.map((item) => [item.id, item.text]),
+  );
+  const selectedRuns = new Map(
+    inspectionSchema.parse(selected).items.map((item) => [item.id, item.text]),
+  );
+  return generated.items.flatMap(({ id, text }) => {
+    const run = parseTextRunId(id);
+    // The opening title belongs to the author. The sales template owns its later body runs.
+    if (!run || run.part !== MAIN_PARTS.docx || run.index === 0) return [];
+    const before = priorRuns.get(id);
+    if (before === undefined || selectedRuns.get(id) !== before)
+      throw refusal(
+        "publication_changed",
+        "a generated sales field changed in this Word revision",
+      );
+    return before === text
+      ? []
+      : [{ type: "replaceText", id, expect: before, text }];
+  });
+}
 
 export function salesPublication(
   selected: SalesPublication,

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { failureText } from "@flame/component-sdk";
+import { useEffect, useMemo, useState } from "react";
+import { bindOperations, failureText } from "@flame/component-sdk";
 import {
   Button,
   Disclosure,
@@ -13,10 +13,15 @@ import {
 import { METHODS } from "../contracts/methods";
 import {
   publishSales,
+  readSalesResult,
   salesProcessing,
   salesDependency,
   salesSourceFromURI,
 } from "../contracts/sales";
+import type {
+  MethodInputs,
+  MethodOutputs,
+} from "../contracts/analysis.generated";
 import type { DocumentRead } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
 
@@ -26,9 +31,13 @@ const en = {
   documentTitle: "Deliverable title",
   format: "Format",
   create: "Create from result",
-  update: "Regenerate this publication",
+  update: "Update this publication",
   open: "Open original sales result",
   invalid: "Enter a valid reference and deliverable title.",
+  checking: "Checking the retained calculation",
+  current: "Calculation is current",
+  historical: "Calculation needs an update",
+  unavailable: "Calculation status is unavailable",
 };
 const zh: typeof en = {
   title: "发布销售分析",
@@ -36,9 +45,13 @@ const zh: typeof en = {
   documentTitle: "成果标题",
   format: "格式",
   create: "从结果创建",
-  update: "重新生成这份成果",
+  update: "更新这份成果",
   open: "打开原始销售分析结果",
   invalid: "请输入有效的交付引用和成果标题。",
+  checking: "正在核对引用的计算",
+  current: "引用的计算为当前结果",
+  historical: "引用的计算待更新",
+  unavailable: "暂时无法核对引用的计算",
 };
 
 export function SalesPublication({
@@ -57,40 +70,75 @@ export function SalesPublication({
   const [title, setTitle] = useState("");
   const [format, setFormat] = useState<"docx" | "xlsx">("xlsx");
   const [error, setError] = useState<string>();
+  const [check, setCheck] = useState<{
+    revision: string;
+    state: "current" | "historical" | "unavailable";
+  }>();
+  const original = useMemo(
+    () =>
+      document?.revision.provenance.sources
+        .map((source) => salesSourceFromURI(source.uri))
+        .find((source) => source !== undefined),
+    [document],
+  );
+  const revision = document?.revision.id;
   useEffect(() => {
-    const binding = context.binding;
-    if (!binding) return;
+    const owner = context.binding;
+    if (!owner) return;
+    const reader = new AbortController();
+    const reading = AbortSignal.any([signal, reader.signal]);
+    setCheck(undefined);
     void context
       .track(() =>
         context.runtime.plugins.resolveRequirements(
           {
-            installationId: binding.installationId,
-            digest: binding.digest,
-            contribution: binding.contribution,
+            installationId: owner.installationId,
+            digest: owner.digest,
+            contribution: owner.contribution,
           },
-          signal,
+          reading,
         ),
       )
-      .then(
-        (result) => {
-          if (!signal.aborted)
-            setAvailable(
-              !!result.data.find(({ id }) => id === salesDependency)?.bindings
-                .length,
-            );
-        },
-        (cause) => {
-          if (!signal.aborted) setError(failureText(cause));
-        },
-      );
-  }, [context, signal]);
+      .then(async (result) => {
+        if (reading.aborted) return;
+        const providers =
+          result.data.find(({ id }) => id === salesDependency)?.bindings ?? [];
+        setAvailable(providers.length > 0);
+        if (!original || !revision) return;
+        const binding = providers.find(
+          ({ installationId }) => installationId === original.installationId,
+        );
+        if (!binding) {
+          setCheck({ revision, state: "unavailable" });
+          return;
+        }
+        const sales = bindOperations<MethodInputs, MethodOutputs>(
+          { ...context, binding },
+          binding.contract,
+          { scope: "installation", reference: binding.installationId },
+        );
+        const view = await sales.query(
+          readSalesResult,
+          { project: original.project, resultId: original.resultId },
+          reading,
+        );
+        if (!reading.aborted)
+          setCheck({
+            revision,
+            state: view.current ? "current" : "historical",
+          });
+      })
+      .catch((cause) => {
+        if (reading.aborted) return;
+        if (original && revision) setCheck({ revision, state: "unavailable" });
+        else setError(failureText(cause));
+      });
+    return () => reader.abort();
+  }, [context, original, revision, signal]);
   const retained = salesProcessing.safeParse(
     document?.processingJSON ? JSON.parse(document.processingJSON) : undefined,
   );
   const basis = retained.data?.salesAnalysis;
-  const original = document?.revision.provenance.sources
-    .map((source) => salesSourceFromURI(source.uri))
-    .find((source) => source !== undefined);
   const selectedFormat = document?.revision.format;
   const update =
     document &&
@@ -106,8 +154,8 @@ export function SalesPublication({
         }
       : undefined;
 
-  async function submit(regenerate: boolean) {
-    const target = regenerate ? update : { format, title: title.trim() };
+  async function submit(updating: boolean) {
+    const target = updating ? update : { format, title: title.trim() };
     if (!target || state.blocked) return;
     setError(undefined);
     let source: unknown;
@@ -134,6 +182,11 @@ export function SalesPublication({
   if (!available && !original && !error) return null;
   return (
     <Disclosure title={t.title}>
+      {original && (
+        <Metadata role="status">
+          {t[check?.revision === revision && check ? check.state : "checking"]}
+        </Metadata>
+      )}
       {available && (
         <>
           <FormField label={t.source}>

@@ -41,9 +41,9 @@ and exact result. Paste it in Deliverables under **Publish sales analysis**.
 The native workbook contains editable monthly rows and an editable chart.
 The Word report summarizes the same result. Deliverables verifies the source
 under its captured Analysis dependency and records its reference and
-calculation evidence in each native revision. It can regenerate the same
-publication at an inspected generated head. A manual revision remains
-editable through the ordinary Deliverables editor.
+calculation evidence in each native revision. It can update the same publication
+at the inspected head. Word updates preserve unrelated manual edits. Excel
+updates use the inspected generated head.
 
 The installed `sales-analysis` contribution publishes the
 `flame.analysis.v1` collection. Its generated API reference and typed

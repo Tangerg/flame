@@ -16,7 +16,10 @@ export const salesBasis = salesReference.extend({
   datasetId: z.string().min(1).max(128),
 });
 export type SalesBasis = z.infer<typeof salesBasis>;
-export const salesProcessing = z.object({ salesAnalysis: salesBasis });
+export const salesProcessing = z.object({
+  salesAnalysis: salesBasis,
+  salesTextBase: native.optional(),
+});
 const sourcePrefix = "flame:analysis/";
 
 export function salesSourceURI(source: z.infer<typeof salesReference>): string {
