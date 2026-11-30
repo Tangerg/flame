@@ -27,6 +27,8 @@ type TerminalList struct {
 	Input   []InputBinding
 	Rows    string
 	Key     string
+	Refresh string
+	Summary []TerminalColumn
 	Paging  *TerminalPaging
 	Columns []TerminalColumn
 }
@@ -77,6 +79,7 @@ func (v TerminalView) clone() TerminalView {
 		v.List.Paging = &paging
 	}
 	v.List.Columns = slices.Clone(v.List.Columns)
+	v.List.Summary = slices.Clone(v.List.Summary)
 	v.Actions = slices.Clone(v.Actions)
 	for i := range v.Actions {
 		v.Actions[i].Input = cloneBindings(v.Actions[i].Input)
@@ -116,6 +119,13 @@ func (b *Builder) AdmitTerminalView(value TerminalView) error {
 	if slices.ContainsFunc(b.declaration.TerminalViews, func(current TerminalView) bool { return current.ID == value.ID }) {
 		return refuse(DiagnosticInvalidDeclaration, "duplicate terminal view %q", value.ID)
 	}
+	if value.Contribution == "" {
+		if err := admitRuntimeTerminalList(value); err != nil {
+			return refuse(DiagnosticInvalidDeclaration, "terminal view %q list: %v", value.ID, err)
+		}
+		b.declaration.TerminalViews = append(b.declaration.TerminalViews, value)
+		return nil
+	}
 	contribution, found := b.release().Contribution(value.Contribution)
 	if !found {
 		return refuse(DiagnosticInvalidDependencies, "terminal view %q has no declared callable contribution", value.ID)
@@ -143,6 +153,46 @@ func (b *Builder) AdmitTerminalView(value TerminalView) error {
 	}
 	b.declaration.TerminalViews = append(b.declaration.TerminalViews, value)
 	return nil
+}
+
+func admitRuntimeTerminalList(view TerminalView) error {
+	list := view.List
+	if list.Method == "" || list.Refresh == "" || !validTerminalPath(list.Rows) || !validTerminalPath(list.Key) {
+		return fmt.Errorf("Runtime list requires a query, refresh topic, rows and row key")
+	}
+	if len(view.Actions) != 0 || list.Paging != nil {
+		return fmt.Errorf("Runtime list supports a single read-only projection")
+	}
+	if len(list.Columns) == 0 {
+		return fmt.Errorf("a list names at least one column")
+	}
+	invalidColumn := func(column TerminalColumn) bool {
+		return !validTerminalTitle(column.Title) || !validTerminalPath(column.Field)
+	}
+	if slices.ContainsFunc(list.Columns, invalidColumn) || slices.ContainsFunc(list.Summary, invalidColumn) {
+		return fmt.Errorf("invalid list field")
+	}
+	var paths []string
+	for _, binding := range list.Input {
+		if !validTerminalPath(binding.Path) || terminalPathOverlaps(paths, binding.Path) {
+			return fmt.Errorf("invalid or overlapping input %q", binding.Path)
+		}
+		switch binding.Value.Source {
+		case extension.TerminalBindingValue:
+		case extension.TerminalBindingContext:
+			if !binding.Value.Context.Valid() {
+				return fmt.Errorf("unknown context %q", binding.Value.Context)
+			}
+		default:
+			return fmt.Errorf("Runtime list input %q requires a literal or captured context", binding.Path)
+		}
+		paths = append(paths, binding.Path)
+	}
+	return nil
+}
+
+func validTerminalPath(path string) bool {
+	return path != "" && !slices.Contains(splitPath(path), "")
 }
 
 func validTerminalTitle(title string) bool {
@@ -191,6 +241,14 @@ func listRowSchema(contract *plugincontract.Capability, list TerminalList) (sche
 	}
 	if !output.isType(framevalue.SchemaTypeObject) {
 		return schemaNode{}, fmt.Errorf("list output must be an object")
+	}
+	for _, column := range list.Summary {
+		if !validTerminalTitle(column.Title) {
+			return schemaNode{}, fmt.Errorf("summary field %q has an invalid title", column.Field)
+		}
+		if _, ok := output.property(column.Field); !ok {
+			return schemaNode{}, fmt.Errorf("summary field %q is not an output property", column.Field)
+		}
 	}
 	rows, ok := output.property(list.Rows)
 	if !ok {
@@ -263,9 +321,7 @@ func admitBindings(input schemaNode, bindings []InputBinding, row *schemaNode, a
 	}
 	paths := slices.Clone(alsoBound)
 	for _, binding := range bindings {
-		if slices.ContainsFunc(paths, func(path string) bool {
-			return path == binding.Path || strings.HasPrefix(path, binding.Path+"/") || strings.HasPrefix(binding.Path, path+"/")
-		}) {
+		if terminalPathOverlaps(paths, binding.Path) {
 			return fmt.Errorf("input %q overlaps another binding", binding.Path)
 		}
 		property, ok := input.property(binding.Path)
@@ -278,6 +334,12 @@ func admitBindings(input schemaNode, bindings []InputBinding, row *schemaNode, a
 		paths = append(paths, binding.Path)
 	}
 	return input.requireBound("", paths)
+}
+
+func terminalPathOverlaps(paths []string, candidate string) bool {
+	return slices.ContainsFunc(paths, func(path string) bool {
+		return path == candidate || strings.HasPrefix(path, candidate+"/") || strings.HasPrefix(candidate, path+"/")
+	})
 }
 
 // A form field's default is filled before the form opens, so it cannot itself be a form field.

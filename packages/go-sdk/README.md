@@ -52,6 +52,11 @@ enum vocabulary, generated from the SDK's marked typed constants.
 `protocol.DecodeRPCFailure` decodes JSON-RPC error data. Its ordinary problem
 and recorded outcome evidence are available through the decoded failure.
 
+`client.Client.QueryJSON` reads a registered unary Runtime query for a
+declarative consumer. It uses the same typed wire validation and request
+options as the generated operations. The embedded Runtime exposes the same
+entry point.
+
 `builtin` declares Runtime's built-in tool names, shell arguments and normalized
 transcript results. Runtime produces those values and generates their schemas
 from the same types; CLI consumes them for typed presentation. Scope owns the

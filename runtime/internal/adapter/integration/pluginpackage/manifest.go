@@ -20,15 +20,15 @@ const jsonNull = "null"
 
 const MCPSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 
-func parse(ctx context.Context, root *os.Root, digest framevalue.Digest) (plugin.Release, error) {
-	builder, err := parseMetadata(ctx, root)
+func parse(ctx context.Context, root *os.Root, digest framevalue.Digest, hasQuery func(string) bool) (plugin.Release, error) {
+	builder, err := parseMetadata(ctx, root, hasQuery)
 	if err != nil {
 		return plugin.Release{}, err
 	}
 	return builder.Release(digest)
 }
 
-func parseMetadata(ctx context.Context, root *os.Root) (*plugin.Builder, error) {
+func parseMetadata(ctx context.Context, root *os.Root, hasQuery func(string) bool) (*plugin.Builder, error) {
 	body, err := read(ctx, root, packagefile.ManifestName, maxManifestBytes)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errResourceLimit) {
@@ -52,7 +52,7 @@ func parseMetadata(ctx context.Context, root *os.Root) (*plugin.Builder, error) 
 		return nil, err
 	}
 	if len(manifest.Extensions) != 0 {
-		if err := parseExtensions(manifest.Extensions, release, ctx, root, nativeServers); err != nil {
+		if err := parseExtensions(manifest.Extensions, release, ctx, root, nativeServers, hasQuery); err != nil {
 			return nil, err
 		}
 		if err := frame.ContextError(ctx); err != nil {

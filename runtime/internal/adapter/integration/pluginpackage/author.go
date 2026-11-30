@@ -38,7 +38,7 @@ func (t BuildTarget) native() bool {
 	return slices.Contains(nativeOperatingSystems, t.OS) && slices.Contains(nativeArchitectures, t.Arch)
 }
 
-func BuildRelease(ctx context.Context, source string, target BuildTarget, archive io.Writer) (_ distribution.Release, err error) {
+func BuildRelease(ctx context.Context, source string, target BuildTarget, archive io.Writer, hasQuery func(string) bool) (_ distribution.Release, err error) {
 	if !filepath.IsAbs(source) || archive == nil {
 		return distribution.Release{}, plugin.ErrInvalid
 	}
@@ -47,7 +47,7 @@ func BuildRelease(ctx context.Context, source string, target BuildTarget, archiv
 		return distribution.Release{}, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	builder, err := parseMetadata(ctx, root)
+	builder, err := parseMetadata(ctx, root, hasQuery)
 	if err != nil {
 		return distribution.Release{}, err
 	}

@@ -3225,7 +3225,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     key: text(),
     method: text(),
     paging: ref(() => CHECKS.PluginTerminalPaging),
+    refresh: ref(() => CHECKS.RuntimeTopic),
     rows: text(),
+    summary: array(ref(() => CHECKS.PluginTerminalColumn)),
   }, ["columns", "input", "key", "method", "rows"]),
   PluginTerminalPaging: object({
     input: text(),
@@ -3237,7 +3239,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     list: ref(() => CHECKS.PluginTerminalList),
     title: allOf([text(), minLength(1), maxLength(128)]),
-  }, ["actions", "contribution", "id", "list", "title"]),
+  }, ["actions", "id", "list", "title"]),
   PluginTheme: object({
     colors: ref(() => CHECKS.PluginThemeColors),
     id: text(),

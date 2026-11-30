@@ -401,15 +401,24 @@ the selected component imports it.
 ## Terminal views
 
 A declaration's `terminalViews` give terminal clients a management screen
-without compiled-in package types. Each view names one callable contribution, a
-query `list` (`method`, `rows`, row `key`, optional `paging`, `columns`) and
-`actions` that call that contract's methods on the `view` or a selected `row`.
+without compiled-in package types. A list declares a `method`, its `rows`
+array, a row `key`, and labeled `columns`. Optional `summary` fields read
+directly from the query result. Paths walk nested objects with `/`.
+
+A view with a `contribution` calls that installed capability. It may add
+cursor `paging` and `actions` on the `view` or a selected `row`.
 Every input property is bound to exactly one source: a literal `value`, a `row`
 field, a client `context` fact (`workspace` or `timeZone`) or a `form` field with
-an optional default. Paths walk nested objects with `/`. Runtime refuses a view
+an optional default. Runtime refuses a view
 whose methods, properties, row fields or required inputs disagree with the
 contract and derives each form field's kind and choices from the bound schema.
 Memory, Schedules and Usage reports declare terminal views.
+
+A view without a contribution declares a read-only Runtime query and its
+public Runtime `refresh` topic. Its input binds literals and captured context.
+Package admission checks the query against the Runtime registry. The query
+uses normal Runtime permissions and wire validation over embedded and remote
+connections. Providers, MCP, Hooks and Skills use this shape for their lists.
 
 ## Contextual Session actions
 

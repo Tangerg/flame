@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.skills",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "description": "Skill learning, proposal review, and publication decisions. The host admits libraries, authorizes human actions and publishes exact approved files.",
   "extensions": {
     "io.github.tangerg.flame": {

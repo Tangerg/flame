@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	flameauthoring "github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -82,6 +83,13 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 	}
 	defer func() { runErr = errors.Join(runErr, prepared.workbench.Close()) }()
 
+	if prepared.runtimeProfile.Supports(protocol.FeaturePlugins) {
+		prepared.pluginViews, err = readPluginViewCatalog(ctx, cfg.Plugins)
+		if err != nil {
+			prepared.pluginViews.problems = []error{err}
+		}
+	}
+
 	extensionHost := extensions.NewHost()
 	defer func() { runErr = errors.Join(runErr, extensionHost.Close()) }()
 	discovered, err := extensions.Discover(ctx, cfg.PluginSources...)
@@ -138,7 +146,7 @@ func startApp(
 		context: ctx, runtime: cfg.Runtime, runtimeProfile: prepared.runtimeProfile, replayPolicy: prepared.replayPolicy,
 		workspaces: cfg.Workspaces, changes: cfg.Changes, transfers: cfg.Transfers,
 		usage: cfg.Usage, modelConfig: cfg.ModelConfig, goals: cfg.Goals, skills: cfg.Skills,
-		mcp: cfg.MCP, plugins: cfg.Plugins,
+		mcp: cfg.MCP, plugins: cfg.Plugins, pluginViews: prepared.pluginViews,
 		diagnosticTools: cfg.DiagnosticTools, authoringContext: cfg.AuthoringContext,
 		hooks: cfg.Hooks, feedback: cfg.Feedback,
 		snapshot: prepared.opened.snapshot, clientVersion: cfg.ClientVersion,
@@ -162,6 +170,9 @@ func startApp(
 		unloadedPluginsNotice(results, discovered.Issues),
 		pendingInstalledCommandsNotice(prepared.workbench),
 	)...)
+	for _, problem := range prepared.pluginViews.problems {
+		active.message(problem.Error())
+	}
 	active.reportWorkbenchIssue(workbenchSteerOutbox, prepared.opened.steerIssue)
 	if err := loop.Dispatcher().Post(func() { active.shell.FocusPrompt() }); err != nil {
 		return nil, err
@@ -188,6 +199,7 @@ type preparedSession struct {
 	attachments    *attachment.Resolver
 	keyBindings    keyBindings
 	settings       settings.Config
+	pluginViews    pluginViewCatalog
 
 	options   flameauthoring.RunOptions
 	workbench *workbench.Store

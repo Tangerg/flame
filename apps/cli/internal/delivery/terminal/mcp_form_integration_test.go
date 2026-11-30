@@ -62,7 +62,10 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	press(input.Enter)
 	host.Shows(t, "Create MCP server · 3/3")
 	press(input.Enter)
-	host.Shows(t, name+" · disabled")
+	host.Shows(t, "creating MCP server "+name+" complete")
+	typeText("/mcp")
+	press(input.Enter)
+	host.Shows(t, name)
 	readConfigured := func() protocol.MCPServer {
 		t.Helper()
 		servers, err := connection.Servers(t.Context())
@@ -95,7 +98,10 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	const timeoutSeconds = 7
 	typeText(strconv.Itoa(timeoutSeconds))
 	press(input.Enter)
-	host.Shows(t, "handshake timeout  "+strconv.Itoa(timeoutSeconds)+"s")
+	host.Shows(t, "updating MCP server "+name+" complete")
+	typeText("/mcp")
+	press(input.Enter)
+	host.Shows(t, "Handshake timeout (s)  "+strconv.Itoa(timeoutSeconds))
 	updated := readConfigured()
 	if updated.Revision == created.Revision || updated.HandshakeTimeout.Type != protocol.MCPHandshakeBounded ||
 		*updated.HandshakeTimeout.Seconds != timeoutSeconds ||

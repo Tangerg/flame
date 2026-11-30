@@ -26,51 +26,6 @@ type modelConfigScreens struct {
 	providerDialog *presentationDialog
 }
 
-func (m *modelConfigScreens) ShowProviders() {
-	m.reader.show(m.providersReaderQuery())
-}
-
-func (m *modelConfigScreens) providersReaderQuery() *readerQuery {
-	return &readerQuery{
-		status: "loading providers", follows: followsTopic(protocol.TopicModelsChanged),
-		read: func(ctx context.Context) (readerDocument, error) {
-			providers, err := m.service.Providers(ctx)
-			if err != nil {
-				return readerDocument{}, err
-			}
-			return providersDocument(providers), nil
-		},
-	}
-}
-
-func providersDocument(providers []models.Provider) readerDocument {
-	lines := make([]string, 0, len(providers))
-	for _, provider := range providers {
-		status := "not configured"
-		if provider.Configured() {
-			status = "ready"
-		}
-		if credential, configured := provider.Credential(); configured {
-			status = credential.Masked()
-			if credential.FromEnvironment() {
-				status += " · from env"
-			}
-		}
-		capabilities := ""
-		if provider.EmbeddingCapable() {
-			capabilities = " · embeddings"
-		}
-		endpoint := ""
-		if baseURL, configured := provider.BaseURL(); configured {
-			endpoint = format.Separator + baseURL
-		} else if provider.RequiresBaseURL() {
-			endpoint = " · endpoint required"
-		}
-		lines = append(lines, provider.ID()+"  "+status+endpoint+capabilities)
-	}
-	return paragraphDocument("Providers", fmt.Sprintf("%d available", len(providers)), lines)
-}
-
 func (m *modelConfigScreens) TestConfiguredProvider(providerID string) error {
 	if err := flamemodel.ValidateProviderIdentity(providerID); err != nil {
 		return fmt.Errorf("provider test: %w", err)

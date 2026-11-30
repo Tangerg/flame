@@ -27,5 +27,66 @@
       "export": "hook-provider",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
+  ],
+  "terminalViews": [
+    {
+      "id": "hooks",
+      "title": "Lifecycle hooks",
+      "list": {
+        "method": "hooks.list",
+        "refresh": "hooks.changed",
+        "rows": "hooks",
+        "key": "event",
+        "input": {
+          "workspace/path": {
+            "context": "workspace"
+          }
+        },
+        "summary": [
+          {
+            "title": "Repository trusted",
+            "field": "repositoryTrusted"
+          },
+          {
+            "title": "Repository",
+            "field": "repositoryRoot"
+          }
+        ],
+        "columns": [
+          {
+            "title": "Active",
+            "field": "active"
+          },
+          {
+            "title": "Scope",
+            "field": "scope"
+          },
+          {
+            "title": "Source",
+            "field": "source"
+          },
+          {
+            "title": "Matcher",
+            "field": "matcher"
+          },
+          {
+            "title": "Command",
+            "field": "command"
+          },
+          {
+            "title": "Injected context",
+            "field": "inject"
+          },
+          {
+            "title": "Timeout (ms)",
+            "field": "timeoutMillis"
+          },
+          {
+            "title": "Failure policy",
+            "field": "failurePolicy"
+          }
+        ]
+      }
+    }
   ]
 }

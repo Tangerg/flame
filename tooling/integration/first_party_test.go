@@ -62,7 +62,9 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	}
 	memory, diagnostics, usage := installed["flame.memory"], installed["flame.diagnostics"], installed["flame.usage"]
 	scheduling, reports := installed["flame.schedules"], installed["flame.usagereports"]
-	for _, item := range []protocol.PluginInstallation{memory, scheduling, reports} {
+	for _, item := range []protocol.PluginInstallation{
+		memory, scheduling, reports, installed["flame.providers"], installed["flame.mcp"], installed["flame.hooks"], installed["flame.skills"],
+	} {
 		if len(item.Selected.TerminalViews) != 1 || len(item.Selected.Diagnostics) != 0 {
 			t.Fatalf("%s terminal views = %+v, diagnostics = %+v", item.Selected.Name, item.Selected.TerminalViews, item.Selected.Diagnostics)
 		}

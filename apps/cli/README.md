@@ -74,6 +74,11 @@ unreplayable unknown outcome stays blocked. Success or explicit cancellation
 clears the form's secret fields; closing a pending form does not undo an accepted
 Runtime operation.
 
+The installed Providers, MCP, Hooks and Skills packages supply `/providers`,
+`/mcp`, `/hooks` and `/skill-library`. Each view reads the same Runtime
+projection over an embedded or remote connection. Open the view again after
+using a standalone configuration command to inspect the result.
+
 When `/mcp-auth <server>` loses an acknowledgement, repeat the same command in
 the same terminal to recover the original authorization attempt.
 

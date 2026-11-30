@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/frame/distribution"
@@ -53,7 +54,7 @@ func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	releases, err := New(content, stores.DataDirectory, stores.PluginReleases, testsupport.CurrentDistribution(t))
+	releases, err := New(content, stores.DataDirectory, stores.PluginReleases, testsupport.CurrentDistribution(t), delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		t.Fatal(err)
 	}

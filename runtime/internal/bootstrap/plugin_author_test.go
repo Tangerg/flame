@@ -12,6 +12,7 @@ import (
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
@@ -72,7 +73,7 @@ func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 			t.Fatal(err)
 		}
 	}
-	release, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard)
+	release, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		t.Fatalf("author plugin release: %v", err)
 	}

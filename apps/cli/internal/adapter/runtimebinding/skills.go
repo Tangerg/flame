@@ -13,7 +13,6 @@ import (
 type skillBinding interface {
 	GetDiscoveredSkill(context.Context, protocol.SkillDetailRequest, protocol.CallOptions) (*protocol.SkillDetail, error)
 	ListDiscoveredSkills(context.Context, protocol.WorkspaceQuery, protocol.CallOptions) (*protocol.SkillDiscovery, error)
-	ListManagedSkills(context.Context, protocol.CallOptions) (*protocol.Page[protocol.ManagedSkill], error)
 	ArchiveSkill(context.Context, protocol.SkillNameRequest, protocol.CommandOptions) error
 	RestoreSkill(context.Context, protocol.SkillNameRequest, protocol.CommandOptions) error
 	ListSkillProposals(context.Context, protocol.WorkspaceQuery, protocol.CallOptions) (*protocol.Page[protocol.SkillProposal], error)
@@ -58,23 +57,6 @@ func (r *Connection) InspectSkill(ctx context.Context, workspacePath, name strin
 		return protocol.SkillDetail{}, err
 	}
 	return *detail, nil
-}
-
-func (r *Connection) Managed(ctx context.Context) ([]protocol.ManagedSkill, error) {
-	page, err := r.skills.ListManagedSkills(ctx, r.callOptions())
-	if err != nil {
-		return nil, classifyError(err)
-	}
-	managed, err := requireCompletePage("list managed skills", page)
-	if err != nil {
-		return nil, err
-	}
-	if err := requireUniqueIdentities("list managed skills", managed, func(skill protocol.ManagedSkill) string {
-		return skill.Name
-	}); err != nil {
-		return nil, err
-	}
-	return managed, nil
 }
 
 func (r *Connection) Proposals(ctx context.Context, workspacePath string) ([]workspace.SkillProposal, error) {

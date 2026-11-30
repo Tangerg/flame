@@ -249,7 +249,11 @@ func presentTerminalView(view plugin.TerminalView) protocol.PluginTerminalView {
 		ID: view.ID, Title: view.Title, Contribution: view.Contribution.String(),
 		List: protocol.PluginTerminalList{
 			Method: view.List.Method, Input: presentTerminalInputs(view.List.Input),
-			Rows: view.List.Rows, Key: view.List.Key, Columns: make([]protocol.PluginTerminalColumn, 0, len(view.List.Columns)),
+			Rows: view.List.Rows, Key: view.List.Key, Refresh: protocol.RuntimeTopic(view.List.Refresh),
+			Columns: make([]protocol.PluginTerminalColumn, 0, len(view.List.Columns)),
+			Summary: presentAll(view.List.Summary, func(column plugin.TerminalColumn) protocol.PluginTerminalColumn {
+				return protocol.PluginTerminalColumn{Title: column.Title, Field: column.Field}
+			}),
 		},
 		Actions: make([]protocol.PluginTerminalAction, 0, len(view.Actions)),
 	}

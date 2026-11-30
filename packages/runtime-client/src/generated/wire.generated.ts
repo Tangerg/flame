@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-11-30.2";
+export const PROTOCOL_VERSION = "2026-11-30.3";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 32;
@@ -1693,7 +1693,9 @@ export interface PluginTerminalList {
   key: string;
   method: string;
   paging?: PluginTerminalPaging;
+  refresh?: RuntimeTopic;
   rows: string;
+  summary?: PluginTerminalColumn[];
 }
 
 export interface PluginTerminalPaging {
@@ -1703,7 +1705,7 @@ export interface PluginTerminalPaging {
 
 export interface PluginTerminalView {
   actions: PluginTerminalAction[];
-  contribution: string;
+  contribution?: string;
   id: string;
   list: PluginTerminalList;
   title: string;

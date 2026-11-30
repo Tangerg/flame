@@ -184,6 +184,10 @@ and dispatches original commands to the enabled [maintainers](../plugins/README.
 The selected Memory and Skills releases declare participation. Install and
 select their current releases and rebuild Runtime protocol consumers together.
 
+Protocol `2026-11-30.3` projects installed terminal views that read registered
+Runtime queries. Rebuild Protocol clients and use the current Providers, MCP,
+Hooks and Skills packages for their terminal lists.
+
 The optional [Code Mode plugin](../plugins/code-mode/README.md) evaluates
 JavaScript for `run_script`. Runtime captures the selected engine with each Run
 and owns the per-call grant to admitted read-only Tools, command cancellation

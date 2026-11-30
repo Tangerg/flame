@@ -2,6 +2,7 @@ package runtimebinding
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"slices"
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
@@ -12,6 +13,7 @@ import (
 )
 
 type pluginBinding interface {
+	QueryJSON(context.Context, string, jsontext.Value, protocol.CallOptions) (jsontext.Value, error)
 	GetPluginCommand(context.Context, protocol.PluginCommandRequest, protocol.CallOptions) (*protocol.CallPluginRequest, error)
 	RetirePluginCommand(context.Context, protocol.PluginCommandRequest, protocol.CommandOptions) error
 	ListPluginCompositions(context.Context, protocol.CallOptions) (*protocol.Page[protocol.PluginComposition], error)
@@ -29,6 +31,11 @@ type pluginBinding interface {
 	ConfigurePlugin(context.Context, protocol.ConfigurePluginRequest, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
 	SetPluginEnablement(context.Context, protocol.SetPluginEnablementRequest, protocol.CommandOptions) (*protocol.PluginEnablement, error)
 	UninstallPlugin(context.Context, protocol.PluginRequest, protocol.CommandOptions) error
+}
+
+func (r *Connection) QueryJSON(ctx context.Context, method string, input jsontext.Value) (jsontext.Value, error) {
+	output, err := r.plugins.QueryJSON(ctx, method, input, r.callOptions())
+	return output, classifyError(err)
 }
 
 func (r *Connection) GetPluginCommand(ctx context.Context, request protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error) {

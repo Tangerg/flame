@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"context"
+	"encoding/json/jsontext"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
@@ -95,7 +96,6 @@ type Goals interface {
 type Skills interface {
 	Discover(context.Context, string) (protocol.SkillDiscovery, error)
 	InspectSkill(context.Context, string, string) (protocol.SkillDetail, error)
-	Managed(context.Context) ([]protocol.ManagedSkill, error)
 	Proposals(context.Context, string) ([]workspace.SkillProposal, error)
 	Archive(context.Context, string) error
 	Restore(context.Context, string) error
@@ -104,6 +104,7 @@ type Skills interface {
 }
 
 type Plugins interface {
+	QueryJSON(context.Context, string, jsontext.Value) (jsontext.Value, error)
 	ListPlugins(context.Context) ([]protocol.PluginInstallation, error)
 	CallPlugin(context.Context, protocol.CallPluginRequest, authoring.CommandID) (*protocol.CallPluginResponse, error)
 }
@@ -118,7 +119,7 @@ type AuthoringContext interface {
 }
 
 type Hooks interface {
-	Catalog(context.Context, string) (workspace.HookCatalog, error)
+	RepositoryTrust(context.Context, string) (workspace.RepositoryHookTrust, error)
 	SetRepositoryTrust(context.Context, string, bool) error
 }
 

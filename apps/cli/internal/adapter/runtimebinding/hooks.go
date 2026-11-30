@@ -3,7 +3,6 @@ package runtimebinding
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -17,24 +16,23 @@ type hookBinding interface {
 
 type Hooks struct{ runtime *Connection }
 
-func (h *Hooks) Catalog(ctx context.Context, workspacePath string) (workspace.HookCatalog, error) {
+func (h *Hooks) RepositoryTrust(ctx context.Context, workspacePath string) (workspace.RepositoryHookTrust, error) {
 	r := h.runtime
 	workspacePath = strings.TrimSpace(workspacePath)
 	if workspacePath == "" {
-		return workspace.HookCatalog{}, errors.New("list hooks: workspace is empty")
+		return workspace.RepositoryHookTrust{}, errors.New("list hooks: workspace is empty")
 	}
 	result, err := r.hooks.ListHooks(ctx, protocol.ListHooksRequest{
 		Workspace: protocol.WorkspaceRef{Path: workspacePath},
 	}, r.callOptions())
 	if err != nil {
-		return workspace.HookCatalog{}, classifyError(err)
+		return workspace.RepositoryHookTrust{}, classifyError(err)
 	}
 	if result == nil {
-		return workspace.HookCatalog{}, runtimeContractViolation("list hooks returned nil")
+		return workspace.RepositoryHookTrust{}, runtimeContractViolation("list hooks returned nil")
 	}
-	return workspace.HookCatalog{
-		RepositoryRoot: result.RepositoryRoot, RepositoryTrusted: result.RepositoryTrusted,
-		Hooks: slices.Clone(result.Hooks),
+	return workspace.RepositoryHookTrust{
+		RepositoryRoot: result.RepositoryRoot, Trusted: result.RepositoryTrusted,
 	}, nil
 }
 

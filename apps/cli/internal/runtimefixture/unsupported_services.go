@@ -2,6 +2,7 @@ package runtimefixture
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
@@ -142,11 +143,6 @@ func (*Runtime) InspectSkill(context.Context, string, string) (_ protocol.SkillD
 	return
 }
 
-func (*Runtime) Managed(context.Context) (_ []protocol.ManagedSkill, err error) {
-	err = errUnsupported
-	return
-}
-
 func (*Runtime) Proposals(context.Context, string) (_ []workspace.SkillProposal, err error) {
 	err = errUnsupported
 	return
@@ -222,6 +218,10 @@ func (*Runtime) CallPlugin(context.Context, protocol.CallPluginRequest, authorin
 	return
 }
 
+func (*Runtime) QueryJSON(context.Context, string, jsontext.Value) (jsontext.Value, error) {
+	return nil, errUnsupported
+}
+
 func (*Runtime) ListPlugins(context.Context) (_ []protocol.PluginInstallation, err error) {
 	err = errUnsupported
 	return
@@ -232,7 +232,7 @@ func (*Runtime) Documents(context.Context, string) (_ []protocol.AgentDoc, err e
 	return
 }
 
-func (*Runtime) Catalog(context.Context, string) (_ workspace.HookCatalog, err error) {
+func (*Runtime) RepositoryTrust(context.Context, string) (_ workspace.RepositoryHookTrust, err error) {
 	err = errUnsupported
 	return
 }

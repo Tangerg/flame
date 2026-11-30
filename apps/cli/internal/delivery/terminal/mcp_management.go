@@ -24,85 +24,6 @@ type mcpScreens struct {
 	setApprovalRule            func(protocol.SetApprovalRuleRequest) error
 }
 
-func (m *mcpScreens) ShowMCPServers() {
-	m.reader.show(m.mcpServersReaderQuery())
-}
-
-func (m *mcpScreens) mcpServersReaderQuery() *readerQuery {
-	return &readerQuery{
-		status:  "loading MCP servers",
-		follows: followsTopic(protocol.TopicMCPChanged),
-		read: func(ctx context.Context) (readerDocument, error) {
-			servers, err := m.service.Servers(ctx)
-			if err != nil {
-				return readerDocument{}, err
-			}
-			return mcpServersDocument(servers)
-		},
-	}
-}
-
-func mcpServersDocument(servers []protocol.MCPServer) (readerDocument, error) {
-	if len(servers) == 0 {
-		return paragraphDocument("MCP servers", "none configured", []string{"No MCP servers are configured."}), nil
-	}
-	sections := make([]toolSection, 0, len(servers))
-	for _, server := range servers {
-		detail, err := mcpServerDetail(server)
-		if err != nil {
-			return readerDocument{}, err
-		}
-		sections = append(sections, toolSection{
-			Title: mcp.ServerLabel(server.ID) + format.Separator + mcpStateLabel(server.Status), Style: toolSectionCode,
-			Text: detail,
-		})
-	}
-	return readerDocument{Title: "MCP servers", Detail: fmt.Sprintf("%d configured", len(servers)), Sections: sections}, nil
-}
-
-func mcpServerDetail(server protocol.MCPServer) (string, error) {
-	lines := []string{}
-	if server.ID.Origin.Type == protocol.MCPOriginInstallation {
-		lines = append(lines, "installation  "+server.ID.Origin.InstallationID, "configuration  managed through flame plugins")
-	}
-	if server.Description != "" {
-		lines = append(lines, "description  "+server.Description)
-	}
-	switch server.Connection.Type {
-	case protocol.MCPTransportStreamableHTTP:
-		lines = append(lines, "transport    streamable HTTP", "url          "+server.Connection.URL)
-		if server.Connection.AuthorizationMasked != "" {
-			lines = append(lines, "authorization  "+server.Connection.AuthorizationMasked)
-		}
-		if len(server.Connection.HeadersMasked) > 0 {
-			lines = append(lines, "headers      "+formatMaskedMap(server.Connection.HeadersMasked))
-		}
-	case protocol.MCPTransportStdio:
-		lines = append(lines, "transport    stdio", "command      "+server.Connection.Command)
-		if len(server.Connection.Args) > 0 {
-			lines = append(lines, "args         "+strings.Join(server.Connection.Args, " "))
-		}
-		if server.Connection.Dir != "" {
-			lines = append(lines, "directory    "+server.Connection.Dir)
-		}
-		if len(server.Connection.EnvMasked) > 0 {
-			lines = append(lines, "environment  "+formatMaskedMap(server.Connection.EnvMasked))
-		}
-	}
-	if server.HandshakeTimeout.Type == protocol.MCPHandshakeBounded {
-		lines = append(lines, fmt.Sprintf("handshake timeout  %ds", *server.HandshakeTimeout.Seconds))
-	}
-
-	problem, err := mcpStatusProblem(server.Status.Error)
-	if err != nil {
-		return "", err
-	}
-	if problem != "" {
-		lines = append(lines, "problem      "+problem)
-	}
-	return strings.Join(lines, "\n"), nil
-}
-
 func mcpStatusProblem(problem *protocol.MCPStatusProblem) (string, error) {
 	if problem == nil {
 		return "", nil
@@ -121,22 +42,6 @@ func mcpStatusProblem(problem *protocol.MCPStatusProblem) (string, error) {
 	default:
 		return "", fmt.Errorf("runtime contract violation: unknown MCP status category %q", problem.Type)
 	}
-}
-
-func mcpStateLabel(state protocol.MCPServerState) string {
-	if state.Type == protocol.MCPServerConnected && state.ToolCount != nil {
-		return fmt.Sprintf("connected · %d tools", *state.ToolCount)
-	}
-	return string(state.Type)
-}
-
-func formatMaskedMap(values map[string]string) string {
-	keys := sortedKeys(values)
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		parts = append(parts, key+"="+values[key])
-	}
-	return strings.Join(parts, ", ")
 }
 
 func sortedKeys[V any](values map[string]V) []string {

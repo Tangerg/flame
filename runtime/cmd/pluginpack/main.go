@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 )
 
 func run(args []string, output io.Writer) (err error) {
@@ -39,7 +40,7 @@ func run(args []string, output io.Writer) (err error) {
 		defer func() { err = errors.Join(err, out.discard()) }()
 		writer = out.file
 	}
-	release, err := pluginpackage.BuildRelease(context.Background(), *source, pluginpackage.BuildTarget{OS: *osName, Arch: *arch}, writer)
+	release, err := pluginpackage.BuildRelease(context.Background(), *source, pluginpackage.BuildTarget{OS: *osName, Arch: *arch}, writer, delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		return err
 	}

@@ -18,9 +18,10 @@ import (
 )
 
 type readerQuery struct {
-	status  string
-	read    func(context.Context) (readerDocument, error)
-	follows func(changefeed.Event) bool
+	status    string
+	read      func(context.Context) (readerDocument, error)
+	follows   func(changefeed.Event) bool
+	available func() bool
 }
 
 func followsTopic(topics ...protocol.RuntimeTopic) func(changefeed.Event) bool {
@@ -141,6 +142,9 @@ func (r *readerSurface) show(query *readerQuery) {
 func (r *readerSurface) load(query *readerQuery, read func(context.Context) (readerDocument, error)) {
 	r.status.note(query.status)
 	r.tasks.session(readerDocumentOperation, read, func(document readerDocument, err error) {
+		if query.available != nil && !query.available() {
+			return
+		}
 		if err != nil {
 			message := query.status + " failed: " + err.Error()
 			if r.showing(query) {

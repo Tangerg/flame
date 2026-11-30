@@ -3955,7 +3955,13 @@ func (p PluginTerminalView) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("id", p.ID, "^[a-z][a-z0-9._-]{0,63}$"),
-		textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
+	)
+	if object.present("contribution") {
+		violations.add(
+			textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
+		)
+	}
+	violations.add(
 		nonEmptyText("title", p.Title),
 		maxLength("title", p.Title, 128),
 	)

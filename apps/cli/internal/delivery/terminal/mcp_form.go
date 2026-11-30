@@ -117,7 +117,6 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 		m.message("MCP server configuration unchanged")
 		return
 	}
-	presentation := m.session.context
 	apply := func(result mcpFormResult, err error) {
 		if flow.state == mcpFormClosed {
 			return
@@ -146,9 +145,6 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 			return
 		}
 		m.message(submission.label + " complete")
-		if m.session.context.current(presentation) {
-			m.ShowMCPServers()
-		}
 	}
 	var started bool
 	if flow.mode == mcpFormProbe {

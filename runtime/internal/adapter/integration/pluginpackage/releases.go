@@ -40,11 +40,12 @@ type Releases struct {
 	dataDirectory string
 	catalog       releaseCatalog
 	deployment    localruntime.Distribution
+	hasQuery      func(string) bool
 }
 
-func New(content distribution.Store, dataDirectory string, catalog releaseCatalog, deployment localruntime.Distribution) (*Releases, error) {
-	if !content.Valid() || lo.IsNil(catalog) || !filepath.IsAbs(dataDirectory) {
-		return nil, errors.New("pluginpackage: content store, absolute data directory and release catalog are required")
+func New(content distribution.Store, dataDirectory string, catalog releaseCatalog, deployment localruntime.Distribution, hasQuery func(string) bool) (*Releases, error) {
+	if !content.Valid() || lo.IsNil(catalog) || !filepath.IsAbs(dataDirectory) || hasQuery == nil {
+		return nil, errors.New("pluginpackage: content store, absolute data directory, release catalog and Runtime query registry are required")
 	}
 	if deployment.Directory() == "" {
 		return nil, errors.New("pluginpackage: runtime distribution is required")
@@ -62,7 +63,7 @@ func New(content distribution.Store, dataDirectory string, catalog releaseCatalo
 	if err != nil {
 		return nil, fmt.Errorf("pluginpackage: resolve data directory parent: %w", err)
 	}
-	return &Releases{content: content, dataDirectory: filepath.Join(parent, namespace), catalog: catalog, deployment: deployment}, nil
+	return &Releases{content: content, dataDirectory: filepath.Join(parent, namespace), catalog: catalog, deployment: deployment, hasQuery: hasQuery}, nil
 }
 
 func (r *Releases) Root(digest framevalue.Digest) (string, error) {
@@ -148,7 +149,7 @@ func (r *Releases) Materialize(ctx context.Context, source string) (candidate pl
 	defer func() { err = errors.Join(err, root.Close()) }()
 	release, err := r.catalog.Get(ctx, digest)
 	if errors.Is(err, plugin.ErrNotFound) {
-		release, err = parse(ctx, root, digest)
+		release, err = parse(ctx, root, digest, r.hasQuery)
 	}
 	if err != nil {
 		return nil, err

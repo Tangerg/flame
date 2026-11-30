@@ -36,6 +36,11 @@ func Views(installations []protocol.PluginInstallation) ([]View, []error) {
 		}
 		release := installation.Selected
 		for _, declared := range release.TerminalViews {
+			view := View{PluginTerminalView: declared, InstallationID: installation.ID, Digest: release.Digest}
+			if declared.Contribution == "" {
+				views = append(views, view)
+				continue
+			}
 			index := slices.IndexFunc(release.Contributions, func(value protocol.PluginContribution) bool { return value.ID == declared.Contribution })
 			if index < 0 {
 				problems = append(problems, fmt.Errorf("plugin %s view %s has no contribution %s", release.Name, declared.ID, declared.Contribution))
@@ -47,7 +52,8 @@ func Views(installations []protocol.PluginInstallation) ([]View, []error) {
 				problems = append(problems, fmt.Errorf("plugin %s view %s contract: %w", release.Name, declared.ID, err))
 				continue
 			}
-			views = append(views, View{PluginTerminalView: declared, InstallationID: installation.ID, Digest: release.Digest, contract: contract, capability: capability})
+			view.contract, view.capability = contract, capability
+			views = append(views, view)
 		}
 	}
 	return views, problems
@@ -89,8 +95,9 @@ func (r Row) Text(path string) string {
 }
 
 type Page struct {
-	Rows []Row
-	Next string
+	Rows    []Row
+	Summary Row
+	Next    string
 }
 
 type FormField struct {
@@ -122,38 +129,42 @@ func (v View) Mutates(action protocol.PluginTerminalAction) bool {
 	return found && method.Kind() == frame.Command
 }
 
-func (v View) ListRequest(context Context, form map[string]string, cursor string) (protocol.CallPluginRequest, error) {
+func (v View) ListInput(context Context, form map[string]string, cursor string) (jsontext.Value, error) {
 	input := slices.Clone(v.List.Input)
 	if v.List.Paging != nil {
 		literal, err := json.Marshal(cursor)
 		if err != nil {
-			return protocol.CallPluginRequest{}, err
+			return nil, err
 		}
 		input = append(input, protocol.PluginTerminalInput{Path: v.List.Paging.Input, Value: protocol.PluginTerminalBinding{Source: extension.TerminalBindingValue, Value: string(literal)}})
 	}
-	return v.request(v.List.Method, input, context, nil, form)
+	return encodeInput(input, context, nil, form)
 }
 
 func (v View) ActionRequest(action protocol.PluginTerminalAction, context Context, row Row, form map[string]string) (protocol.CallPluginRequest, error) {
 	if (action.Target == extension.TerminalActionRow) != (row != nil) {
 		return protocol.CallPluginRequest{}, errors.New("action target and selected row disagree")
 	}
-	return v.request(action.Method, action.Input, context, row, form)
+	input, err := encodeInput(action.Input, context, row, form)
+	if err != nil {
+		return protocol.CallPluginRequest{}, err
+	}
+	return v.Request(action.Method, input)
 }
 
-func (v View) request(method string, bindings []protocol.PluginTerminalInput, context Context, row Row, form map[string]string) (protocol.CallPluginRequest, error) {
+func encodeInput(bindings []protocol.PluginTerminalInput, context Context, row Row, form map[string]string) (jsontext.Value, error) {
 	input := make(map[string]any)
 	for _, binding := range bindings {
 		value, err := resolve(binding.Value, context, row, form[binding.Path])
 		if err != nil {
-			return protocol.CallPluginRequest{}, fmt.Errorf("%s: %w", binding.Path, err)
+			return nil, fmt.Errorf("%s: %w", binding.Path, err)
 		}
 		place(input, strings.Split(binding.Path, "/"), value)
 	}
-	encoded, err := json.Marshal(input, json.Deterministic(true))
-	if err != nil {
-		return protocol.CallPluginRequest{}, err
-	}
+	return json.Marshal(input, json.Deterministic(true))
+}
+
+func (v View) Request(method string, encoded jsontext.Value) (protocol.CallPluginRequest, error) {
 	compiled, found := v.capability.Method(method)
 	if !found {
 		return protocol.CallPluginRequest{}, fmt.Errorf("method %s is not in the contract", method)
@@ -178,24 +189,26 @@ func (v View) request(method string, bindings []protocol.PluginTerminalInput, co
 	}, nil
 }
 
-func (v View) Page(response *protocol.CallPluginResponse) (Page, error) {
-	if response == nil {
-		return Page{}, errors.New("missing list response")
-	}
-	if failure := response.Failure; failure != nil {
-		return Page{}, fmt.Errorf("plugin list refused (%s): %s", failure.Code, failure.Message)
-	}
+func (v View) Page(encoded jsontext.Value) (Page, error) {
 	var output Row
-	if err := json.Unmarshal([]byte(response.Output), &output); err != nil {
+	if err := json.Unmarshal(encoded, &output); err != nil {
 		return Page{}, fmt.Errorf("list output: %w", err)
 	}
 	var page Page
+	if len(v.List.Summary) != 0 {
+		page.Summary = output
+	}
 	rows, found := output.Field(v.List.Rows)
 	if !found || rows.Kind() != '[' {
 		return Page{}, fmt.Errorf("list output %q must contain the row array", v.List.Rows)
 	}
 	if err := json.Unmarshal(rows, &page.Rows); err != nil {
 		return Page{}, fmt.Errorf("list rows: %w", err)
+	}
+	for _, row := range page.Rows {
+		if row.Text(v.List.Key) == "" {
+			return Page{}, fmt.Errorf("list row is missing key %q", v.List.Key)
+		}
 	}
 	if paging := v.List.Paging; paging != nil {
 		if raw, found := output.Field(paging.Output); found {

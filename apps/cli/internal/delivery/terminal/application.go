@@ -130,6 +130,7 @@ type appConfig struct {
 	skills           Skills
 	mcp              MCPManagement
 	plugins          Plugins
+	pluginViews      pluginViewCatalog
 	diagnosticTools  DiagnosticTools
 	authoringContext AuthoringContext
 	hooks            Hooks
@@ -287,7 +288,6 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.restoreSessionOutbox()
 	_ = a.composer.persistDraft()
 	a.followRuntimeChanges()
-	a.loadPluginViews(true)
 	return a, a.runtimeErr
 }
 

@@ -2,8 +2,10 @@ package terminal
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
@@ -30,37 +32,62 @@ type pluginScreens struct {
 	workbench    *workbench.Store
 	viewsChanged func()
 	views        []pluginview.View
-	open         string
-	form         map[string]string
+	open         *openPluginView
 	dialog       *presentationDialog
 }
 
-func (p *pluginScreens) loadPluginViews() {
-	type loaded struct {
-		views    []pluginview.View
-		problems []error
+type openPluginView struct {
+	view  pluginview.View
+	here  pluginview.Context
+	form  map[string]string
+	query *readerQuery
+}
+
+type pluginViewCatalog struct {
+	views    []pluginview.View
+	problems []error
+}
+
+func readPluginViewCatalog(ctx context.Context, source Plugins) (pluginViewCatalog, error) {
+	installations, err := source.ListPlugins(ctx)
+	if err != nil {
+		return pluginViewCatalog{}, fmt.Errorf("plugin views: %w", err)
 	}
+	views, problems := pluginview.Views(installations)
+	return pluginViewCatalog{views: views, problems: problems}, nil
+}
+
+func (p *pluginScreens) loadPluginViews() {
 	p.tasks.application(pluginViewsOperation,
-		func(ctx context.Context) (loaded, error) {
-			installations, err := p.service.ListPlugins(ctx)
-			if err != nil {
-				return loaded{}, err
-			}
-			views, problems := pluginview.Views(installations)
-			return loaded{views: views, problems: problems}, nil
+		func(ctx context.Context) (pluginViewCatalog, error) {
+			return readPluginViewCatalog(ctx, p.service)
 		},
-		func(result loaded, err error) {
+		func(result pluginViewCatalog, err error) {
 			if err != nil {
-				p.message("plugin views: " + err.Error())
+				p.message(err.Error())
 				return
 			}
 			for _, problem := range result.problems {
 				p.message(problem.Error())
 			}
 			p.views = result.views
+			if p.open != nil && !p.viewAvailable(p.open.view) {
+				if p.reader.showing(p.open.query) {
+					p.reader.dismiss()
+				}
+				p.open = nil
+			}
 			p.viewsChanged()
 		},
 	)
+}
+
+func samePluginView(left, right pluginview.View) bool {
+	return left.InstallationID == right.InstallationID && left.ID == right.ID && left.Digest == right.Digest
+}
+
+func (p *pluginScreens) viewAvailable(view pluginview.View) bool {
+	return slices.ContainsFunc(p.views, func(current pluginview.View) bool { return samePluginView(view, current) })
 }
 
 func viewCommandName(view pluginview.View) string {
@@ -73,7 +100,11 @@ func (p *pluginScreens) registerViewCommands(catalog *commandCatalog) {
 		names[view.ID]++
 	}
 	for _, view := range p.views {
-		descriptor := extensions.CommandDescriptor{Name: viewCommandName(view), Title: view.Title + format.Separator + pluginViewUsage(view), Category: commandCategoryExtensions, Arguments: extensions.OptionalArguments}
+		title := view.Title
+		if usage := pluginViewUsage(view); usage != "" {
+			title += format.Separator + usage
+		}
+		descriptor := extensions.CommandDescriptor{Name: viewCommandName(view), Title: title, Category: commandCategoryExtensions, Arguments: extensions.OptionalArguments}
 		if _, taken := catalog.lookup(view.ID); !taken && names[view.ID] == 1 {
 			descriptor.Aliases = []string{view.ID}
 		}
@@ -106,13 +137,14 @@ func (p *pluginScreens) pluginViewContext() pluginview.Context {
 }
 
 func (p *pluginScreens) runPluginView(view pluginview.View, argument string) error {
+	here := p.pluginViewContext()
 	words := strings.Fields(argument)
 	if len(words) > 0 {
 		if action, found := view.Action(words[0]); found {
-			return p.startPluginViewAction(view, action, strings.Join(words[1:], " "))
+			return p.startPluginViewAction(view, here, action, strings.Join(words[1:], " "))
 		}
 	}
-	fields, err := view.ListForm(p.pluginViewContext())
+	fields, err := view.ListForm(here)
 	if err != nil {
 		return err
 	}
@@ -126,96 +158,125 @@ func (p *pluginScreens) runPluginView(view pluginview.View, argument string) err
 			form[field.Path] = words[index]
 		}
 	}
-	p.showPluginView(view, form)
+	p.showPluginView(view, here, form)
 	return nil
 }
 
-func (p *pluginScreens) showPluginView(view pluginview.View, form map[string]string) {
-	p.open, p.form = viewCommandName(view), form
-	p.reader.show(p.pluginViewReaderQuery(view, form))
-}
-
-func (p *pluginScreens) pluginViewReaderQuery(view pluginview.View, form map[string]string) *readerQuery {
-	here := p.pluginViewContext()
-	return &readerQuery{
-		status: "loading " + strings.ToLower(view.Title), follows: followsTopic(protocol.TopicPluginDataChanged),
+func (p *pluginScreens) showPluginView(view pluginview.View, here pluginview.Context, form map[string]string) {
+	topic := view.List.Refresh
+	if topic == "" {
+		topic = protocol.TopicPluginDataChanged
+	}
+	query := &readerQuery{
+		status: "loading " + strings.ToLower(view.Title), follows: followsTopic(topic),
+		available: func() bool { return p.viewAvailable(view) },
 		read: func(ctx context.Context) (readerDocument, error) {
-			rows, err := p.readPluginViewRows(ctx, view, here, form)
+			page, err := p.readPluginView(ctx, view, here, form)
 			if err != nil {
 				return readerDocument{}, err
 			}
-			return pluginViewDocument(view, rows), nil
+			return pluginViewDocument(view, page), nil
 		},
 	}
+	p.open = &openPluginView{view: view, here: here, form: form, query: query}
+	p.reader.show(query)
 }
 
-func (p *pluginScreens) readPluginViewRows(ctx context.Context, view pluginview.View, here pluginview.Context, form map[string]string) ([]pluginview.Row, error) {
-	var rows []pluginview.Row
+func (p *pluginScreens) readPluginView(ctx context.Context, view pluginview.View, here pluginview.Context, form map[string]string) (pluginview.Page, error) {
+	var collected pluginview.Page
 	seen := make(map[string]bool)
 	cursor := ""
 	for range maxPluginViewPages {
-		request, err := view.ListRequest(here, form, cursor)
+		input, err := view.ListInput(here, form, cursor)
 		if err != nil {
-			return nil, err
+			return pluginview.Page{}, err
 		}
-		response, err := p.service.CallPlugin(ctx, request, "")
+		output, err := p.readPluginViewPage(ctx, view, input)
 		if err != nil {
-			return nil, err
+			return pluginview.Page{}, err
 		}
-		page, err := view.Page(response)
+		page, err := view.Page(output)
 		if err != nil {
-			return nil, err
+			return pluginview.Page{}, err
 		}
-		rows = append(rows, page.Rows...)
+		collected.Rows = append(collected.Rows, page.Rows...)
+		collected.Summary = page.Summary
 		if page.Next == "" || view.List.Paging == nil {
-			return rows, nil
+			return collected, nil
 		}
 		if seen[page.Next] {
-			return nil, errors.New("plugin view pagination repeated a cursor")
+			return pluginview.Page{}, errors.New("plugin view pagination repeated a cursor")
 		}
 		seen[page.Next] = true
 		cursor = page.Next
 	}
-	return nil, fmt.Errorf("plugin view exceeds the %d-page limit; narrow the query", maxPluginViewPages)
+	return pluginview.Page{}, fmt.Errorf("plugin view exceeds the %d-page limit; narrow the query", maxPluginViewPages)
 }
 
-func pluginViewDocument(view pluginview.View, rows []pluginview.Row) readerDocument {
-	detail := fmt.Sprintf("%d rows · /%s %s", len(rows), viewCommandName(view), pluginViewUsage(view))
-	if len(rows) == 0 {
+func (p *pluginScreens) readPluginViewPage(ctx context.Context, view pluginview.View, input jsontext.Value) (jsontext.Value, error) {
+	if view.Contribution == "" {
+		return p.service.QueryJSON(ctx, view.List.Method, input)
+	}
+	request, err := view.Request(view.List.Method, input)
+	if err != nil {
+		return nil, err
+	}
+	response, err := p.service.CallPlugin(ctx, request, "")
+	if err != nil {
+		return nil, err
+	}
+	return jsontext.Value(response.Output), nil
+}
+
+func pluginViewDocument(view pluginview.View, page pluginview.Page) readerDocument {
+	detail := fmt.Sprintf("%d rows", len(page.Rows))
+	for _, column := range view.List.Summary {
+		if value := page.Summary.Text(column.Field); value != "" {
+			detail += format.Separator + column.Title + " " + value
+		}
+	}
+	if usage := pluginViewUsage(view); usage != "" {
+		detail += format.Separator + "/" + viewCommandName(view) + " " + usage
+	}
+	if len(page.Rows) == 0 {
 		return paragraphDocument(view.Title, detail, []string{"Nothing to show."})
 	}
 	width := 0
 	for _, column := range view.List.Columns {
 		width = max(width, len(column.Title))
 	}
-	sections := make([]toolSection, 0, len(rows))
-	for _, row := range rows {
+	sections := make([]toolSection, 0, len(page.Rows))
+	for _, row := range page.Rows {
 		lines := make([]string, 0, len(view.List.Columns))
 		for _, column := range view.List.Columns {
-			lines = append(lines, fmt.Sprintf("%-*s  %s", width, column.Title, row.Text(column.Field)))
+			if value := row.Text(column.Field); value != "" {
+				lines = append(lines, fmt.Sprintf("%-*s  %s", width, column.Title, value))
+			}
 		}
 		sections = append(sections, toolSection{Title: row.Text(view.List.Key), Style: toolSectionCode, Text: strings.Join(lines, "\n")})
 	}
 	return readerDocument{Title: view.Title, Detail: detail, Sections: sections}
 }
 
-func (p *pluginScreens) startPluginViewAction(view pluginview.View, action protocol.PluginTerminalAction, key string) error {
+func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, key string) error {
 	key = strings.TrimSpace(key)
 	if action.Target == extension.TerminalActionView {
-		return p.preparePluginViewAction(view, action, nil, "")
+		return p.preparePluginViewAction(view, here, action, nil, "")
 	}
 	if key == "" {
 		return fmt.Errorf("/%s %s needs a %s", viewCommandName(view), action.ID, strings.ToLower(view.List.Key))
 	}
 	if p.workbench != nil {
 		if _, pending := p.workbench.PendingInstalledCommand(pluginViewIntent(view, action, key)); pending {
-			p.runPluginViewAction(view, action, nil, key, nil)
+			p.runPluginViewAction(view, here, action, nil, key, nil)
 			return nil
 		}
 	}
-	form := p.form
-	if p.open != viewCommandName(view) {
-		fields, err := view.ListForm(p.pluginViewContext())
+	var form map[string]string
+	if p.open != nil && p.open.here == here && samePluginView(p.open.view, view) {
+		form = p.open.form
+	} else {
+		fields, err := view.ListForm(here)
 		if err != nil {
 			return err
 		}
@@ -224,21 +285,20 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, action proto
 			form[field.Path] = field.Initial
 		}
 	}
-	here := p.pluginViewContext()
 	p.tasks.application(pluginViewOperation,
 		func(ctx context.Context) (pluginview.Row, error) {
-			rows, err := p.readPluginViewRows(ctx, view, here, form)
+			page, err := p.readPluginView(ctx, view, here, form)
 			if err != nil {
 				return nil, err
 			}
-			return selectPluginViewRow(view, rows, key)
+			return selectPluginViewRow(view, page.Rows, key)
 		},
 		func(row pluginview.Row, err error) {
 			if err != nil {
 				p.message(err.Error())
 				return
 			}
-			if err := p.preparePluginViewAction(view, action, row, row.Text(view.List.Key)); err != nil {
+			if err := p.preparePluginViewAction(view, here, action, row, row.Text(view.List.Key)); err != nil {
 				p.message(err.Error())
 			}
 		},
@@ -269,14 +329,14 @@ func selectPluginViewRow(view pluginview.View, rows []pluginview.Row, key string
 	}
 }
 
-func (p *pluginScreens) preparePluginViewAction(view pluginview.View, action protocol.PluginTerminalAction, row pluginview.Row, key string) error {
-	fields, err := view.ActionForm(action, p.pluginViewContext(), row)
+func (p *pluginScreens) preparePluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, row pluginview.Row, key string) error {
+	fields, err := view.ActionForm(action, here, row)
 	if err != nil {
 		return err
 	}
 	run := func(form map[string]string) {
 		if !action.Confirm {
-			p.runPluginViewAction(view, action, row, key, form)
+			p.runPluginViewAction(view, here, action, row, key, form)
 			return
 		}
 		subject := view.Title
@@ -284,7 +344,7 @@ func (p *pluginScreens) preparePluginViewAction(view pluginview.View, action pro
 			subject += " " + key
 		}
 		p.confirm(action.Title, action.Title+" "+subject+"?", action.Title, "", func() {
-			p.runPluginViewAction(view, action, row, key, form)
+			p.runPluginViewAction(view, here, action, row, key, form)
 		})
 	}
 	if len(fields) == 0 {
@@ -299,8 +359,7 @@ func pluginViewIntent(view pluginview.View, action protocol.PluginTerminalAction
 	return "plugin-view:" + view.InstallationID + "/" + view.ID + "/" + action.ID + "/" + key
 }
 
-func (p *pluginScreens) runPluginViewAction(view pluginview.View, action protocol.PluginTerminalAction, row pluginview.Row, key string, form map[string]string) {
-	here := p.pluginViewContext()
+func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, row pluginview.Row, key string, form map[string]string) {
 	intent := pluginViewIntent(view, action, key)
 	prepare := func(context.Context) (protocol.CallPluginRequest, error) {
 		if action.Target == extension.TerminalActionRow && row == nil {

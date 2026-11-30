@@ -153,6 +153,8 @@ type storedTerminalList struct {
 	Input   []storedInputBinding   `json:"input"`
 	Rows    string                 `json:"rows"`
 	Key     string                 `json:"key"`
+	Refresh string                 `json:"refresh,omitempty"`
+	Summary []storedTerminalColumn `json:"summary,omitempty"`
 	Paging  *storedTerminalPaging  `json:"paging,omitzero"`
 	Columns []storedTerminalColumn `json:"columns"`
 }
@@ -336,7 +338,8 @@ func (s storedComponent) component() plugin.ClientComponent {
 
 func storeTerminalView(view plugin.TerminalView) storedTerminalView {
 	list := storedTerminalList{
-		Method: view.List.Method, Input: convertEach(view.List.Input, storeInputBinding), Rows: view.List.Rows, Key: view.List.Key,
+		Method: view.List.Method, Input: convertEach(view.List.Input, storeInputBinding), Rows: view.List.Rows, Key: view.List.Key, Refresh: view.List.Refresh,
+		Summary: convertEach(view.List.Summary, func(value plugin.TerminalColumn) storedTerminalColumn { return storedTerminalColumn(value) }),
 		Columns: convertEach(view.List.Columns, func(value plugin.TerminalColumn) storedTerminalColumn { return storedTerminalColumn(value) }),
 	}
 	if view.List.Paging != nil {
@@ -353,7 +356,8 @@ func storeTerminalView(view plugin.TerminalView) storedTerminalView {
 
 func (s storedTerminalView) view() plugin.TerminalView {
 	list := plugin.TerminalList{
-		Method: s.List.Method, Input: convertEach(s.List.Input, storedInputBinding.binding), Rows: s.List.Rows, Key: s.List.Key,
+		Method: s.List.Method, Input: convertEach(s.List.Input, storedInputBinding.binding), Rows: s.List.Rows, Key: s.List.Key, Refresh: s.List.Refresh,
+		Summary: convertEach(s.List.Summary, func(value storedTerminalColumn) plugin.TerminalColumn { return plugin.TerminalColumn(value) }),
 		Columns: convertEach(s.List.Columns, func(value storedTerminalColumn) plugin.TerminalColumn { return plugin.TerminalColumn(value) }),
 	}
 	if s.List.Paging != nil {

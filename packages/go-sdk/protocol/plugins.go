@@ -412,7 +412,7 @@ type PluginClientComponent struct {
 type PluginTerminalView struct {
 	ID           string                 `json:"id"`
 	Title        string                 `json:"title"`
-	Contribution string                 `json:"contribution"`
+	Contribution string                 `json:"contribution,omitempty"`
 	List         PluginTerminalList     `json:"list"`
 	Actions      []PluginTerminalAction `json:"actions"`
 }
@@ -422,6 +422,8 @@ type PluginTerminalList struct {
 	Input   []PluginTerminalInput  `json:"input"`
 	Rows    string                 `json:"rows"`
 	Key     string                 `json:"key"`
+	Refresh RuntimeTopic           `json:"refresh,omitempty"`
+	Summary []PluginTerminalColumn `json:"summary,omitempty"`
 	Paging  *PluginTerminalPaging  `json:"paging,omitzero"`
 	Columns []PluginTerminalColumn `json:"columns"`
 }

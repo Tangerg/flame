@@ -712,6 +712,7 @@
       "path": "github.com/Tangerg/flame/packages/go-sdk/client",
       "imports": [
         "context",
+        "encoding/json/jsontext",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp",
         "github.com/Tangerg/flame/packages/go-sdk/protocol",
@@ -1058,6 +1059,10 @@
             {
               "name": "PreviewWorktreeHandoff",
               "signature": "func(ctx context.Context, request protocol.TaskWorktreeRequest, options protocol.CallOptions) (*protocol.WorktreeHandoff, error)"
+            },
+            {
+              "name": "QueryJSON",
+              "signature": "func(ctx context.Context, name string, input jsontext.Value, options protocol.CallOptions) (jsontext.Value, error)"
             },
             {
               "name": "ReadPluginLocale",
@@ -10859,7 +10864,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-11-30.2\""
+          "value": "\"2026-11-30.3\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -16385,6 +16390,16 @@
               "tag": "json:\"key\""
             },
             {
+              "name": "Refresh",
+              "type": "RuntimeTopic",
+              "tag": "json:\"refresh,omitempty\""
+            },
+            {
+              "name": "Summary",
+              "type": "[]PluginTerminalColumn",
+              "tag": "json:\"summary,omitempty\""
+            },
+            {
               "name": "Paging",
               "type": "*PluginTerminalPaging",
               "tag": "json:\"paging,omitzero\""
@@ -16429,7 +16444,7 @@
             {
               "name": "Contribution",
               "type": "string",
-              "tag": "json:\"contribution\""
+              "tag": "json:\"contribution,omitempty\""
             },
             {
               "name": "List",
@@ -20818,6 +20833,7 @@
       "path": "github.com/Tangerg/flame/runtime",
       "imports": [
         "context",
+        "encoding/json/jsontext",
         "github.com/Tangerg/flame/packages/go-sdk/protocol",
         "iter"
       ],
@@ -21155,6 +21171,10 @@
             {
               "name": "PreviewWorktreeHandoff",
               "signature": "func(ctx context.Context, request protocol.TaskWorktreeRequest, options protocol.CallOptions) (*protocol.WorktreeHandoff, error)"
+            },
+            {
+              "name": "QueryJSON",
+              "signature": "func(ctx context.Context, name string, input jsontext.Value, options protocol.CallOptions) (jsontext.Value, error)"
             },
             {
               "name": "ReadPluginLocale",

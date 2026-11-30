@@ -27,5 +27,79 @@
       "export": "external-servers",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
+  ],
+  "terminalViews": [
+    {
+      "id": "mcp",
+      "title": "MCP servers",
+      "list": {
+        "method": "mcp.servers.list",
+        "refresh": "mcp.changed",
+        "rows": "data",
+        "key": "id/name",
+        "columns": [
+          {
+            "title": "State",
+            "field": "status/type"
+          },
+          {
+            "title": "Tools",
+            "field": "status/toolCount"
+          },
+          {
+            "title": "Problem",
+            "field": "status/error/type"
+          },
+          {
+            "title": "Origin",
+            "field": "id/origin/type"
+          },
+          {
+            "title": "Installation",
+            "field": "id/origin/installationId"
+          },
+          {
+            "title": "Description",
+            "field": "description"
+          },
+          {
+            "title": "Transport",
+            "field": "connection/type"
+          },
+          {
+            "title": "URL",
+            "field": "connection/url"
+          },
+          {
+            "title": "Command",
+            "field": "connection/command"
+          },
+          {
+            "title": "Arguments",
+            "field": "connection/args"
+          },
+          {
+            "title": "Directory",
+            "field": "connection/dir"
+          },
+          {
+            "title": "Headers",
+            "field": "connection/headersMasked"
+          },
+          {
+            "title": "Environment",
+            "field": "connection/envMasked"
+          },
+          {
+            "title": "Authorization",
+            "field": "connection/authorizationMasked"
+          },
+          {
+            "title": "Handshake timeout (s)",
+            "field": "handshakeTimeout/seconds"
+          }
+        ]
+      }
+    }
   ]
 }

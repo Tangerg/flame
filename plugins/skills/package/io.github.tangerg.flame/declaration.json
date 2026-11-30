@@ -28,5 +28,27 @@
       "afterRun": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
+  ],
+  "terminalViews": [
+    {
+      "id": "skill-library",
+      "title": "Managed Skill library",
+      "list": {
+        "method": "skills.library.list",
+        "refresh": "skills.changed",
+        "rows": "data",
+        "key": "name",
+        "columns": [
+          {
+            "title": "Lifecycle",
+            "field": "lifecycle"
+          },
+          {
+            "title": "Description",
+            "field": "description"
+          }
+        ]
+      }
+    }
   ]
 }

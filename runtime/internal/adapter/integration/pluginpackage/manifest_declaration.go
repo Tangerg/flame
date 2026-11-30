@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framevalue "github.com/Tangerg/frame/value"
@@ -35,7 +36,7 @@ func contributionMember[T any](release *plugin.Builder, kind plugin.ComponentKin
 	}}
 }
 
-func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Context, root *os.Root, nativeServers []string) error {
+func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Context, root *os.Root, nativeServers []string, hasQuery func(string) bool) error {
 	resources := declarationResources{root: root}
 	contributions := []declarationMember{
 		contributionMember(release, plugin.ComponentContribution, "contributions", func(w wireContribution) error {
@@ -75,6 +76,12 @@ func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Co
 			view, err := w.domain()
 			if err != nil {
 				return err
+			}
+			if view.Contribution == "" && !hasQuery(view.List.Method) {
+				return fmt.Errorf("unknown Runtime query %q: %w", view.List.Method, plugin.ErrInvalid)
+			}
+			if view.List.Refresh != "" && !slices.Contains(protocol.RuntimeTopics(), protocol.RuntimeTopic(view.List.Refresh)) {
+				return fmt.Errorf("unknown Runtime refresh topic %q: %w", view.List.Refresh, plugin.ErrInvalid)
 			}
 			return release.AdmitTerminalView(view)
 		}),

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -133,7 +134,7 @@ func materializePackage(ctx context.Context, releases *Releases, source string) 
 		return plugin.Release{}, err
 	}
 	if info.IsDir() {
-		if _, err := BuildRelease(ctx, source, BuildTarget{OS: runtime.GOOS, Arch: runtime.GOARCH}, io.Discard); err != nil {
+		if _, err := BuildRelease(ctx, source, BuildTarget{OS: runtime.GOOS, Arch: runtime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery); err != nil {
 			return plugin.Release{}, err
 		}
 	}
@@ -172,7 +173,7 @@ func testReleases(t *testing.T) *Releases {
 			t.Error(err)
 		}
 	})
-	releases, err := New(content, filepath.Join(directory, "data"), db.PluginReleases, testsupport.CurrentDistribution(t))
+	releases, err := New(content, filepath.Join(directory, "data"), db.PluginReleases, testsupport.CurrentDistribution(t), delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -90,6 +90,11 @@ func (r *Registry) Lookup(name Name) (MethodMeta, bool) {
 	return cloneMethodMeta(method.Meta), true
 }
 
+func (r *Registry) HasUnaryQuery(name string) bool {
+	method, found := r.lookup(Name(name))
+	return found && method.Meta.Kind == kindUnary && method.Meta.Operation == OperationQuery
+}
+
 func (r *Registry) Metas() []MethodMeta {
 	out := make([]MethodMeta, 0, len(r.names))
 	for _, name := range r.names {

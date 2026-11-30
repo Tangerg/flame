@@ -14,7 +14,7 @@ import (
 type wireTerminalView struct {
 	ID           string                `json:"id"`
 	Title        string                `json:"title"`
-	Contribution plugin.ContributionID `json:"contribution"`
+	Contribution plugin.ContributionID `json:"contribution,omitempty"`
 	List         wireTerminalList      `json:"list"`
 	Actions      []wireTerminalAction  `json:"actions,omitempty"`
 }
@@ -24,6 +24,8 @@ type wireTerminalList struct {
 	Input   map[string]wireBinding `json:"input,omitempty"`
 	Rows    string                 `json:"rows"`
 	Key     string                 `json:"key"`
+	Refresh string                 `json:"refresh,omitempty"`
+	Summary []wireTerminalColumn   `json:"summary,omitempty"`
 	Paging  *wireTerminalPaging    `json:"paging,omitzero"`
 	Columns []wireTerminalColumn   `json:"columns"`
 }
@@ -66,13 +68,16 @@ func (w wireTerminalView) domain() (plugin.TerminalView, error) {
 	}
 	view := plugin.TerminalView{
 		ID: w.ID, Title: w.Title, Contribution: w.Contribution,
-		List: plugin.TerminalList{Method: w.List.Method, Input: listInput, Rows: w.List.Rows, Key: w.List.Key},
+		List: plugin.TerminalList{Method: w.List.Method, Input: listInput, Rows: w.List.Rows, Key: w.List.Key, Refresh: w.List.Refresh},
 	}
 	if w.List.Paging != nil {
 		view.List.Paging = &plugin.TerminalPaging{Input: w.List.Paging.Input, Output: w.List.Paging.Output}
 	}
 	for _, column := range w.List.Columns {
 		view.List.Columns = append(view.List.Columns, plugin.TerminalColumn{Title: column.Title, Field: column.Field})
+	}
+	for _, column := range w.List.Summary {
+		view.List.Summary = append(view.List.Summary, plugin.TerminalColumn{Title: column.Title, Field: column.Field})
 	}
 	for _, action := range w.Actions {
 		input, err := domainBindings(action.Input)

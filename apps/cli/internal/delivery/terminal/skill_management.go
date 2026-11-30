@@ -74,39 +74,6 @@ func discoveredSkillsDocument(workspacePath string, catalog protocol.SkillDiscov
 	return paragraphDocument("Discovered skills", fmt.Sprintf("%d available · %s", len(discovered), workspacePath), lines)
 }
 
-func (s *skillScreens) ShowManagedSkills() {
-	s.reader.show(s.managedSkillsReaderQuery())
-}
-
-func (s *skillScreens) managedSkillsReaderQuery() *readerQuery {
-	return &readerQuery{
-		status:  "loading managed skills",
-		follows: followsTopic(protocol.TopicSkillsChanged),
-		read: func(ctx context.Context) (readerDocument, error) {
-			managed, err := s.service.Managed(ctx)
-			if err != nil {
-				return readerDocument{}, err
-			}
-			return managedSkillsDocument(managed), nil
-		},
-	}
-}
-
-func managedSkillsDocument(managed []protocol.ManagedSkill) readerDocument {
-	lines := make([]string, 0, len(managed))
-	for _, skill := range managed {
-		line := skill.Name + "  " + string(skill.Lifecycle)
-		if skill.Description != "" {
-			line += "  · " + skill.Description
-		}
-		lines = append(lines, line)
-	}
-	if len(lines) == 0 {
-		lines = append(lines, "The managed user Skill library is empty.")
-	}
-	return paragraphDocument("Managed Skill library", fmt.Sprintf("%d entries", len(managed)), lines)
-}
-
 func (s *skillScreens) ShowSkillProposals() {
 	s.reader.show(s.skillProposalsReaderQuery())
 }

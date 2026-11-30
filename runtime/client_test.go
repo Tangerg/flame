@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -19,6 +20,41 @@ import (
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
+
+func TestDeclarativeQueriesUseTheSameRuntimeProjection(t *testing.T) {
+	runtime, server, _ := remoteRuntime(t, testsupport.TempDirectory(t))
+	remote := remoteTestClient(t, server.URL)
+	options := protocol.CallOptions{}
+	expected, err := runtime.ListProviders(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(expected.Data) == 0 {
+		t.Fatal("the installed provider catalog is empty")
+	}
+	encode, err := json.Marshal(expected, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, query := range map[string]func(string, jsontext.Value) (jsontext.Value, error){
+		"embedded": func(name string, input jsontext.Value) (jsontext.Value, error) {
+			return runtime.QueryJSON(t.Context(), name, input, options)
+		},
+		"remote": func(name string, input jsontext.Value) (jsontext.Value, error) {
+			return remote.QueryJSON(t.Context(), name, input, options)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result, err := query("providers.list", jsontext.Value(`{}`))
+			if err != nil || string(result) != string(encode) {
+				t.Fatalf("declarative view projection = %s, %v; want %s", result, err, encode)
+			}
+			if _, err := query("providers.update", jsontext.Value(`{"provider":"anthropic"}`)); !errors.Is(err, protocol.ErrMethodNotFound) {
+				t.Fatalf("view query admitted a command: %v", err)
+			}
+		})
+	}
+}
 
 func TestClientRejectsResumeAcknowledgementsThatChangeInputPresence(t *testing.T) {
 	for _, withInput := range []bool{false, true} {
