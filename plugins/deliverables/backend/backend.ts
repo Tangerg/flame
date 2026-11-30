@@ -226,6 +226,14 @@ export function createBackend(
     (value) => artifactInput.parse(decodeInput(artifactInput, value)),
     (context, value) => application.researchEvidence(value, context.signal),
   );
+  const pdfInput = artifactInput.omit({ object: true }).extend({
+    render: schemas.assessmentInput.shape.assessmentId,
+  });
+  backend.implement(
+    artifact.portable.method("flame.research-artifact/extract-pdf.v1"),
+    (value) => pdfInput.parse(decodeInput(pdfInput, value)),
+    (_context, value) => application.researchExtraction(value),
+  );
   backend.bindCapability("research-artifact", artifact);
   backend.bindCapability("deliverables", contract);
   return backend;

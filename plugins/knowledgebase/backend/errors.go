@@ -20,6 +20,7 @@ func classify(err error) (string, bool) {
 		{knowledge.ErrCapacity, "capacity"}, {knowledge.ErrNotFound, "not_found"},
 		{knowledge.ErrRetired, "retired_document"},
 		{knowledge.ErrInvalidIndex, "invalid_index"}, {knowledge.ErrEmbeddingSpace, "embedding_space_changed"},
+		{errHumanPDF, "not_allowed"}, {errPDFTruncated, "pdf_text_truncated"}, {knowledge.ErrPDFProject, "pdf_project"},
 	} {
 		if errors.Is(err, failure.cause) {
 			return failure.code, true

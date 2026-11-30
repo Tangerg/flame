@@ -28,4 +28,12 @@ export const zhTW = {
   tooLarge: "文字檔超過 64 KiB。",
   move: "移至專案",
   targetProject: "目標專案",
+  pdfImport: "匯入已渲染的 PDF",
+  pdfReference: "貼上從成果交付複製的研究參照",
+  pdfInvalidReference: "請輸入從成果交付複製的有效研究參照。",
+  pdfOriginalPage: "開啟 PDF 原始頁面",
+  pdfExtractionGap: "原始擷取未從本頁取得可讀文字。",
+  pdfCorrectPage: "校正本頁擷取文字",
+  pdfPageText: "本頁文字",
+  pdfSaveCorrection: "儲存校正",
 } as const;

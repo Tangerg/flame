@@ -20,6 +20,7 @@ import {
 } from "../contracts/evidence";
 import type { Assessment, DocumentRead } from "./types";
 import { type EvidenceState, RenderedPages } from "./renderedPages";
+import type { RenderTarget } from "./targets";
 
 function useAssessment(
   state: EvidenceState,
@@ -195,13 +196,15 @@ function ReviewHistory({
 export function EvidencePanel({
   state,
   document,
+  target,
   t,
 }: {
   state: EvidenceState;
   document: DocumentRead;
+  target?: RenderTarget;
   t: Translate;
 }) {
-  const [renderId, setRenderId] = useState<string>();
+  const [renderId, setRenderId] = useState(target?.id);
   const renders = document.assessments.filter(
     (entry) => entry.kind === "render",
   );
@@ -262,6 +265,7 @@ export function EvidencePanel({
           document={document}
           assessment={read.value}
           report={parsed.report}
+          initialPage={read.value.id === target?.id ? target.page : undefined}
           t={t}
         />
       )}

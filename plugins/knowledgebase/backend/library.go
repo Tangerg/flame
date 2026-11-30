@@ -93,7 +93,11 @@ func (l *library) indexDocument(ctx context.Context, method, id string, admitted
 			return pluginstorage.CommandPlan[knowledge.Header]{}, err
 		})
 	}
-	if _, err := l.store.indexTarget(ctx, draft.Content().ID, expectedRevision); err != nil {
+	current, err := l.store.indexTarget(ctx, draft.Content().ID, expectedRevision)
+	if err == nil {
+		err = current.CheckDraftReplacement(expectedRevision, draft)
+	}
+	if err != nil {
 		return pluginstorage.CompleteCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[knowledge.Header], error) {
 			return pluginstorage.CommandPlan[knowledge.Header]{}, err
 		})
@@ -121,7 +125,7 @@ func (l *library) read(ctx context.Context, input wire.ReadInput) (result wire.D
 		if err != nil {
 			return err
 		}
-		pages := sourcePages(source.Text)
+		pages := knowledge.SourcePages(source.Text)
 		if input.Page < 0 || input.Page > len(pages) {
 			return knowledge.ErrNotFound
 		}

@@ -16,12 +16,28 @@
     "output": "schema.json#/$defs/AcceptWorkV1Output"
   },
   {
+    "name": "flame.knowledgebase/correct-pdf-page.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Correct one inspected page at its current material revision and retain the exact native PDF and render reference.",
+    "input": "schema.json#/$defs/CorrectPdfPageV1Input",
+    "output": "schema.json#/$defs/CorrectPdfPageV1Output"
+  },
+  {
     "name": "flame.knowledgebase/delete.v1",
     "kind": "command",
     "target": "installation",
     "description": "Delete a document and its index at the inspected revision.",
     "input": "schema.json#/$defs/DeleteV1Input",
     "output": "schema.json#/$defs/DeleteV1Output"
+  },
+  {
+    "name": "flame.knowledgebase/import-pdf.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Index a Project PDF from an exact render owned by the selected Deliverables installation.",
+    "input": "schema.json#/$defs/ImportPdfV1Input",
+    "output": "schema.json#/$defs/ImportPdfV1Output"
   },
   {
     "name": "flame.knowledgebase/import.v1",

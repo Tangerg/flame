@@ -464,4 +464,7 @@ export const es = {
   "handoff.handed": "Añadido a tu mensaje. Describe el cambio y envíalo.",
   "handoff.stale":
     "La conversación cambió y la referencia no se añadió. Inténtalo de nuevo.",
+  "research.copySource": "Copiar referencia de investigación",
+  "research.sourceCopied":
+    "Referencia copiada. Pégala en la investigación del proyecto.",
 } satisfies Record<keyof typeof en, string>;

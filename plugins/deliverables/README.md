@@ -90,6 +90,9 @@ no embedded text. Each such page carries an OCR, empty or failure observation
 beside the original preview. The extracted text uses a form-feed separator
 between pages, including empty pages. Use the original preview to verify text
 and placement before citing it. Rendering leaves the native revision intact.
+In a Project, copy the research reference from a retained render to import its
+extraction in Knowledgebase. The reference selects the native revision, render
+and original page evidence without rendering or copying the PDF again.
 
 Configure Poppler text extraction, an absolute Tesseract executable and the
 read-only directory that contains `eng.traineddata`. Admit the binary, library and trained-data roots

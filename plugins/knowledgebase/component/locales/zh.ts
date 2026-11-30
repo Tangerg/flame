@@ -28,4 +28,12 @@ export const zh = {
   tooLarge: "文本文件超过 64 KiB。",
   move: "移至项目",
   targetProject: "目标项目",
+  pdfImport: "导入已渲染的 PDF",
+  pdfReference: "粘贴从成果交付复制的研究引用",
+  pdfInvalidReference: "请输入从成果交付复制的有效研究引用。",
+  pdfOriginalPage: "打开 PDF 原页",
+  pdfExtractionGap: "原始提取未从本页获得可读文字。",
+  pdfCorrectPage: "校正本页提取文字",
+  pdfPageText: "本页文字",
+  pdfSaveCorrection: "保存校正",
 } as const;

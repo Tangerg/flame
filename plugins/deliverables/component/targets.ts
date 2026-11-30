@@ -4,10 +4,16 @@ import { z } from "zod/v4";
 // the object is the identity the document's own editor uses: a slide or
 // element, "sheet!A1" for a cell, or a block.
 const id = z.string().regex(/^[a-f0-9]{64}$/u);
+const renderTarget = z.strictObject({
+  id,
+  page: z.number().int().positive(),
+});
+export type RenderTarget = z.infer<typeof renderTarget>;
 const targetSchema = z.strictObject({
   document: id,
   revision: id.optional(),
   object: z.string().min(1).max(2048).optional(),
+  render: renderTarget.optional(),
 });
 export type ViewTarget = z.infer<typeof targetSchema>;
 

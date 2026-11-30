@@ -40,7 +40,7 @@ func checkClaimProject(project string) error {
 }
 
 func citationText(source materialSource, citation wire.MaterialCitation) (string, bool) {
-	pages := sourcePages(source.Text)
+	pages := knowledge.SourcePages(source.Text)
 	if citation.Page < 1 || citation.Page > len(pages) {
 		return "", false
 	}

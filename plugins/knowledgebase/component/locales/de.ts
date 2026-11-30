@@ -29,4 +29,14 @@ export const de = {
   tooLarge: "Die Textdatei überschreitet 64 KiB.",
   move: "Material verschieben",
   targetProject: "Zielprojekt",
+  pdfImport: "Gerendertes PDF importieren",
+  pdfReference: "Füge den aus Deliverables kopierten Rechercheverweis ein",
+  pdfInvalidReference:
+    "Gib einen gültigen Rechercheverweis aus Deliverables ein.",
+  pdfOriginalPage: "PDF-Originalseite öffnen",
+  pdfExtractionGap:
+    "Auf dieser Seite wurde ursprünglich kein lesbarer Text extrahiert.",
+  pdfCorrectPage: "Extrahierten Seitentext korrigieren",
+  pdfPageText: "Text dieser Seite",
+  pdfSaveCorrection: "Korrektur speichern",
 } as const;

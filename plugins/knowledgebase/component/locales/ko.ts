@@ -28,4 +28,13 @@ export const ko = {
   tooLarge: "텍스트 파일이 64 KiB를 초과합니다.",
   move: "자료 이동",
   targetProject: "대상 프로젝트",
+  pdfImport: "렌더링된 PDF 가져오기",
+  pdfReference: "결과물에서 복사한 조사 참조를 붙여넣으세요",
+  pdfInvalidReference: "결과물에서 복사한 올바른 조사 참조를 입력하세요.",
+  pdfOriginalPage: "PDF 원본 페이지 열기",
+  pdfExtractionGap:
+    "원래 추출에서 이 페이지의 읽을 수 있는 텍스트를 찾지 못했습니다.",
+  pdfCorrectPage: "페이지에서 추출한 텍스트 수정",
+  pdfPageText: "페이지 텍스트",
+  pdfSaveCorrection: "수정 저장",
 } as const;
