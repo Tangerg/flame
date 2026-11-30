@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import {
   failureText,
   type bindOperations,
@@ -23,6 +24,11 @@ import type { Citation } from "./researchTarget";
 const readTable = "flame.knowledgebase/read-table.v1";
 type Table = MethodOutputs[typeof readTable];
 type Material = MethodOutputs["flame.knowledgebase/read.v1"]["document"];
+const cellStyle: CSSProperties = {
+  padding: "4px 8px",
+  textAlign: "start",
+  whiteSpace: "nowrap",
+};
 
 export function MaterialTable({
   operations,
@@ -134,13 +140,24 @@ export function MaterialTable({
       {table && (
         <>
           {table.rows.length > 0 && (
-            <div style={{ overflowX: "auto" }}>
-              <table>
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={t("tableTitle")}
+              style={{ overflowX: "auto" }}
+            >
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr>
-                    <th scope="col">{t("tablePosition")}</th>
+                    <th scope="col" style={cellStyle}>
+                      {t("tablePosition")}
+                    </th>
                     {table.header.map((cell) => (
-                      <th scope="col" key={projectNumber(cell.firstColumn)}>
+                      <th
+                        scope="col"
+                        style={cellStyle}
+                        key={projectNumber(cell.firstColumn)}
+                      >
                         {cell.text}
                       </th>
                     ))}
@@ -149,11 +166,14 @@ export function MaterialTable({
                 <tbody>
                   {table.rows.map((row) => (
                     <tr key={`${row.page}:${row.line}`}>
-                      <th scope="row">
+                      <th scope="row" style={cellStyle}>
                         {String(row.page)}:{String(row.line)}
                       </th>
                       {row.cells.map((cell, index) => (
-                        <td key={projectNumber(cell.firstColumn)}>
+                        <td
+                          key={projectNumber(cell.firstColumn)}
+                          style={cellStyle}
+                        >
                           <Button
                             size="sm"
                             variant="ghost"
