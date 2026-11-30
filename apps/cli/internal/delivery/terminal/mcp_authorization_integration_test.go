@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -46,7 +47,17 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 		}
 	}
 	command("/mcp")
-	host.Shows(t, server.Name+" · connected")
+	host.Shows(t, "MCP servers")
+	host.Shows(t, server.Name)
+	host.Until(t, server.Name+" to connect", func() bool {
+		servers, err := connection.Servers(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(servers, func(entry protocol.MCPServer) bool {
+			return entry.ID == server && entry.Status.Type == protocol.MCPServerConnected
+		})
+	})
 	if !host.Press(input.Esc) {
 		t.Fatal("terminal refused to close the MCP directory")
 	}
