@@ -27,6 +27,7 @@ export {
 } from "./typography";
 export { type IconSize, iconSizePx, iconScaleCssVariables } from "./icon-scale";
 export { type IconGlyph, FontScaleProvider, Icon } from "./font-scale";
+export { ColorPickerInput } from "./color-picker-input";
 export {
   FIELD_SURFACE,
   MENU_SURFACE,

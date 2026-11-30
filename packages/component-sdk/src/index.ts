@@ -301,6 +301,20 @@ export interface TranscriptSearchInput {
   prefersAnimatedReveal(): boolean;
 }
 
+export interface CustomThemeColors {
+  readonly bg: string;
+  readonly fg: string;
+}
+
+export interface CustomThemeEditorInput {
+  readonly labelId: string;
+  readonly colors: CustomThemeColors;
+  readonly defaults: CustomThemeColors;
+  readonly minimumContrast: number;
+  preview(colors: CustomThemeColors): Readonly<{ ratio: number; readable: boolean }>;
+  apply(colors: CustomThemeColors): boolean;
+}
+
 export interface RootRunSettlement {
   readonly sessionId: string;
   readonly status: "needsInput" | "finished" | "error" | "canceled";

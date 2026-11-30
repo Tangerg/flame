@@ -19,3 +19,5 @@ export {
 } from "@/features/theme/kit/appearance";
 export { retainThemeSelection } from "@/features/theme/application/themeScheme";
 export { contributePaletteTheme } from "@/features/theme/application/paletteTheme";
+export { CUSTOM_THEME, previewCustomTheme } from "@/features/theme/kit/customPalette";
+export { WCAG_AA_TEXT } from "@/features/theme/kit/legibility";

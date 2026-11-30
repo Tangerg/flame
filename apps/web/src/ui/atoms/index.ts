@@ -2,7 +2,6 @@ export { CatalogList, CatalogPicker, RailCatalogPicker } from "@/ui/atoms/catalo
 export type { CatalogPickerGroup } from "@/ui/atoms/catalog-picker";
 export { ChoiceList, ChoiceOption } from "@/ui/atoms/choice-list";
 export { Chip } from "@/ui/atoms/chip";
-export { ColorPickerInput } from "@/ui/atoms/color-picker-input";
 export { ConfirmDialog } from "@/ui/atoms/confirm-dialog";
 export { DataError } from "@/ui/atoms/data-error";
 export { DataView } from "@/ui/atoms/data-view";

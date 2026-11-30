@@ -1,0 +1,13 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "components": [
+    {
+      "id": "custom-theme-editor",
+      "title": "Custom theme editor",
+      "scope": "installation",
+      "placement": "customThemeEditor",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "CustomThemeEditor"
+    }
+  ]
+}

@@ -1,15 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  color,
-  font,
-  layout,
-  leading,
-  motion,
-  radius,
-  space,
-  surface,
-  weight,
-} from "@flame/ui/tokens.stylex";
+import { color, font, layout, leading, motion, space, weight } from "@flame/ui/tokens.stylex";
 export const settingStyles = stylex.create({
   stack: { display: "flex", flexDirection: "column", gap: layout.fieldGap, minWidth: 0 },
 
@@ -50,23 +40,4 @@ export const settingStyles = stylex.create({
   inline: { display: "inline-flex", alignItems: "center", gap: space.s1 },
   selfEnd: { alignSelf: "flex-end" },
   spin: { animation: motion.spin },
-
-  sunkenRow: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: layout.contentGap,
-    flexWrap: "wrap",
-    minWidth: 0,
-    borderRadius: radius.card,
-    backgroundColor: {
-      default: surface.sunken,
-      ":hover": { "@media (hover: hover)": surface.sunkenHover },
-    },
-    paddingInline: space.s3,
-    paddingBlock: space.s1_5,
-    transitionProperty: "background-color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
 });
