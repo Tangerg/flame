@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/Tangerg/flame/plugins/analysis/quotes"
+	"github.com/Tangerg/flame/plugins/analysis/contracts/quotes"
 )
 
 var quoteDecimal = regexp.MustCompile(`^[0-9]{1,12}(\.[0-9]{1,8})?$`)

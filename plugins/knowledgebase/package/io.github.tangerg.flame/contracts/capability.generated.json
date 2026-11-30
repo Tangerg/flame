@@ -497,7 +497,7 @@
       "description": "Compare current supplier price cells in a Project using the selected Analysis installation and explicit currency, quantity, and tax terms.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.QmFzaXM": {
             "additionalProperties": false,
             "properties": {
               "currency": {
@@ -516,7 +516,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.VGVybXM": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.VGVybXM": {
             "additionalProperties": false,
             "properties": {
               "commonQuantity": {
@@ -649,7 +649,7 @@
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg"
               },
               "terms": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.VGVybXM"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.VGVybXM"
               }
             },
             "required": [
@@ -668,7 +668,7 @@
                 "type": "string"
               },
               "basis": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.QmFzaXM"
               },
               "offers": {
                 "items": {
@@ -701,7 +701,7 @@
             "type": "string"
           },
           "basis": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.QmFzaXM"
           },
           "offers": {
             "items": {
@@ -726,7 +726,7 @@
       },
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.QmFzaXM": {
             "additionalProperties": false,
             "properties": {
               "currency": {
@@ -745,7 +745,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.TGluZQ": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.TGluZQ": {
             "additionalProperties": false,
             "properties": {
               "state": {
@@ -769,7 +769,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.U3VtbWFyeQ": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.U3VtbWFyeQ": {
             "additionalProperties": false,
             "properties": {
               "highest": {
@@ -887,7 +887,7 @@
             "additionalProperties": false,
             "properties": {
               "calculation": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.TGluZQ"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.TGluZQ"
               },
               "evidence": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ"
@@ -918,7 +918,7 @@
             "additionalProperties": false,
             "properties": {
               "basis": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.QmFzaXM"
               },
               "rows": {
                 "items": {
@@ -930,7 +930,7 @@
                 "type": "string"
               },
               "summary": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.U3VtbWFyeQ"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.U3VtbWFyeQ"
               }
             },
             "required": [
@@ -944,7 +944,7 @@
         "additionalProperties": false,
         "properties": {
           "basis": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.QmFzaXM"
           },
           "rows": {
             "items": {
@@ -956,7 +956,7 @@
             "type": "string"
           },
           "summary": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.U3VtbWFyeQ"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvY29udHJhY3RzL3F1b3Rlcw.U3VtbWFyeQ"
           }
         },
         "required": [

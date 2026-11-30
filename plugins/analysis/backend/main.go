@@ -12,8 +12,8 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	published "github.com/Tangerg/flame/plugins/analysis/contracts"
+	"github.com/Tangerg/flame/plugins/analysis/contracts/quotes"
 	"github.com/Tangerg/flame/plugins/analysis/internal/wire"
-	"github.com/Tangerg/flame/plugins/analysis/quotes"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
 )

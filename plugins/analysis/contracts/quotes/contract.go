@@ -1,14 +1,14 @@
 package quotes
 
-//go:generate sh -c "go run ./cmd/descriptor > ../package/io.github.tangerg.flame/contracts/quotes.generated.json"
-//go:generate cp ../package/io.github.tangerg.flame/contracts/quotes.generated.json ../../knowledgebase/package/io.github.tangerg.flame/contracts/quotes.generated.json
-
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	_ "embed"
+
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/frame"
 )
+
+//go:embed descriptor.generated.json
+var descriptor string
 
 const Export = "quote-comparison"
 const Normalize = "flame.analysis/normalize-quotes.v1"
@@ -66,15 +66,10 @@ type Result struct {
 }
 
 func Contract() (*plugincontract.Capability, *pluginmcp.Method[Input, Result], error) {
-	method, err := pluginmcp.NewMethod[Input, Result](frame.MethodConfig{
-		Name: Normalize, Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Normalize cited decimal prices by tax, exchange rate and common quantity; summarize the spread across comparable offers.",
-	})
+	capability, err := plugincontract.ParseCapability([]byte(descriptor))
 	if err != nil {
 		return nil, nil, err
 	}
-	capability, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{
-		Reference: "flame.quote-comparison.v1", Scope: extension.ScopeInstallation, Composition: plugincontract.Collection,
-	}, method.Descriptor())
+	method, err := pluginmcp.ImplementMethod[Input, Result](capability, Normalize)
 	return capability, method, err
 }
