@@ -810,7 +810,6 @@
   "file.mode.source": "ソース",
   "file.loadEarlier_other": "前の {{count}} 行を表示",
   "file.loadLater_other": "さらに {{count}} 行を表示",
-  "quote.selection": "メッセージに引用",
   "session.row.more": "「{{title}}」のその他の操作",
   "workIndex.row.waiting_other": "{{count}} 件待機中",
   "settings.font.codeSize": "コードのサイズ",

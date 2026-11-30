@@ -891,7 +891,6 @@ export const en = {
   "file.loadEarlier_other": "Show {{count}} earlier lines",
   "file.loadLater_one": "Show {{count}} more line",
   "file.loadLater_other": "Show {{count}} more lines",
-  "quote.selection": "Quote in message",
   "session.row.more": "More actions for {{title}}",
   "workIndex.row.waiting_one": "{{count}} waiting",
   "workIndex.row.waiting_other": "{{count}} waiting",

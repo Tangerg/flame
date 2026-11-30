@@ -1,0 +1,13 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "components": [
+    {
+      "id": "selection-quote",
+      "title": "Selection quote",
+      "scope": "client",
+      "placement": "sharedClientEffect",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "SelectionQuote"
+    }
+  ]
+}

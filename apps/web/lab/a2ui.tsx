@@ -83,6 +83,9 @@ function Document() {
       registerComposerSlashHint() {
         throw new Error("unexpected composer hint registration");
       },
+      registerTextSelectionAction() {
+        throw new Error("unexpected text selection action registration");
+      },
       compose: () => null,
     }),
     [owner],

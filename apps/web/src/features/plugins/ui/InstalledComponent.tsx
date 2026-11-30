@@ -68,6 +68,7 @@ import {
 import {
   createClientCommandRegistration,
   createComposerSlashHintRegistration,
+  createTextSelectionActionRegistration,
 } from "@/features/plugins/adapters/clientCommands";
 import {
   createComponentNotifications,
@@ -368,7 +369,10 @@ class ComponentInstance {
     component: ComponentContext["component"],
   ): Pick<
     ComponentContext,
-    "registerCommand" | "registerComposerSlashHint" | "subscribeRootRunSettlements"
+    | "registerCommand"
+    | "registerComposerSlashHint"
+    | "registerTextSelectionAction"
+    | "subscribeRootRunSettlements"
   > {
     const placement = this.sources.placement;
     if (placement !== "clientEffect" && placement !== "sharedClientEffect")
@@ -379,10 +383,14 @@ class ComponentInstance {
         registerComposerSlashHint: () => {
           throw new Error("Composer hint registration requires clientEffect placement.");
         },
+        registerTextSelectionAction: () => {
+          throw new Error("Text selection action registration requires clientEffect placement.");
+        },
         subscribeRootRunSettlements: () => {
           throw new Error("Root run observation requires clientEffect placement.");
         },
       };
+    const captureAddReference = this.sources.captureAddReference;
     return {
       registerCommand: createClientCommandRegistration(
         this.sources.lifetime,
@@ -392,6 +400,17 @@ class ComponentInstance {
         this.sources.notificationAccess.messages,
       ),
       registerComposerSlashHint: createComposerSlashHintRegistration(this.sources.lifetime, signal),
+      registerTextSelectionAction: captureAddReference
+        ? createTextSelectionActionRegistration(
+            this.sources.lifetime,
+            signal,
+            component,
+            captureAddReference,
+            this.sources.notificationAccess.messages,
+          )
+        : () => {
+            throw new Error("Text selection actions require the Composer.");
+          },
       subscribeRootRunSettlements: createComponentSettlementSubscription(
         this.sources.lifetime,
         signal,
@@ -449,6 +468,7 @@ export function RenderingComponent(
       | "views"
       | "workspaceAccess"
       | "captureSessionId"
+      | "captureAddReference"
       | "captureFocusReturn"
       | "notificationAccess"
       | "subscribeRootRunSettlements"
@@ -463,7 +483,9 @@ export function RenderingComponent(
   const notificationAccess = useNotifications();
   const workspaceAccess = useOptionalWorkspace();
   const views = workspaceAccess?.navigation;
-  const captureFocusReturn = useOptionalComposer()?.captureEditorFocusReturn;
+  const composerAccess = useOptionalComposer();
+  const captureAddReference = composerAccess?.captureAddReference;
+  const captureFocusReturn = composerAccess?.captureEditorFocusReturn;
   const {
     runtime,
     binding,
@@ -506,6 +528,7 @@ export function RenderingComponent(
         views,
         workspaceAccess,
         captureSessionId,
+        captureAddReference,
         captureFocusReturn,
         placement,
         notificationAccess,
@@ -532,6 +555,7 @@ export function RenderingComponent(
       saveFile,
       openSession,
       captureSessionId,
+      captureAddReference,
       captureFocusReturn,
       placement,
       notificationAccess,
@@ -595,6 +619,7 @@ type ComponentSources = Pick<
   openSession: AgentAccess["openExistingAgentSession"];
   views?: ViewNavigation;
   captureSessionId: () => string | undefined;
+  captureAddReference?: ComposerAccess["captureAddReference"];
   captureFocusReturn?: ComposerAccess["captureEditorFocusReturn"];
   notificationAccess: NotificationAccess;
   subscribeRootRunSettlements: AgentAccess["subscribeRootRunSettlements"];

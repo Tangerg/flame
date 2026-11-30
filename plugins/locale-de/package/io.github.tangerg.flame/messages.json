@@ -834,7 +834,6 @@
   "file.loadEarlier_other": "{{count}} frühere Zeilen zeigen",
   "file.loadLater_one": "{{count}} weitere Zeile zeigen",
   "file.loadLater_other": "{{count}} weitere Zeilen zeigen",
-  "quote.selection": "In Nachricht zitieren",
   "session.row.more": "Weitere Aktionen für {{title}}",
   "workIndex.row.waiting_one": "{{count}} wartet",
   "workIndex.row.waiting_other": "{{count}} warten",

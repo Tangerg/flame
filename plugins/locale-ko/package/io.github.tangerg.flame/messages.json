@@ -813,7 +813,6 @@
   "file.mode.source": "소스",
   "file.loadEarlier_other": "이전 {{count}}줄 보기",
   "file.loadLater_other": "{{count}}줄 더 보기",
-  "quote.selection": "메시지에 인용",
   "session.row.more": "{{title}} 추가 작업",
   "workIndex.row.waiting_other": "{{count}}개 대기 중",
   "settings.font.codeSize": "코드 크기",

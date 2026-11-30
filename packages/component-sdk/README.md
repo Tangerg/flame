@@ -207,6 +207,12 @@ A `composerStatus` has Session scope and renders above that Session's
 composer. The host withdraws the component with its installation and retires
 its captured context when the displayed Session changes.
 
+Client effects use `registerTextSelectionAction` to offer an action in a
+reader's selection menu and command palette, with an optional keyboard
+shortcut. The invocation captures the selected text, reader source and
+Composer draft. The component determines the reference content, and the Host
+applies it to that original draft while the action remains admitted.
+
 A `transcriptRail` has Session scope and receives a `TranscriptRailInput`.
 It contains the rendered Session's message identities, text and navigation.
 The Host measures the transcript and applies reveal requests to that captured

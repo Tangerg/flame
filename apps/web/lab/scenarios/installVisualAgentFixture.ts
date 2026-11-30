@@ -95,6 +95,12 @@ const CodingPrompts = Object.values(
     { eager: true },
   ),
 )[0]!.CodingPrompts;
+const SelectionQuote = Object.values(
+  import.meta.glob<{ SelectionQuote: PluginComponent }>(
+    "../../../../plugins/selection-quote/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.SelectionQuote;
 const TurnNavigation = Object.values(
   import.meta.glob<{ TurnNavigation: PluginComponent }>(
     "../../../../plugins/turn-navigation/package/io.github.tangerg.flame/components/component.js",
@@ -106,16 +112,17 @@ function visualConversationExtensions(client: FlameClient) {
   return definePlugin({
     name: "flame.visual.conversation-extensions",
     setup(ctx) {
-      const prompts = visualComponentProps(client, ctx.contributions, "coding-prompts");
-      contributeLayout(ctx.contributions, "app.overlay", {
-        id: "coding-prompts",
-        component: () =>
-          createElement(RenderingComponent, {
-            ...prompts,
-            entry: CodingPrompts,
-            placement: "sharedClientEffect",
-          }),
-      });
+      for (const [id, entry] of [
+        ["coding-prompts", CodingPrompts],
+        ["selection-quote", SelectionQuote],
+      ] as const) {
+        const sources = visualComponentProps(client, ctx.contributions, id);
+        contributeLayout(ctx.contributions, "app.overlay", {
+          id,
+          component: () =>
+            createElement(RenderingComponent, { ...sources, entry, placement: "sharedClientEffect" }),
+        });
+      }
       const turns = visualComponentProps(client, ctx.contributions, "turns");
       contributeLayout(ctx.contributions, "chat.rail.start", {
         id: "turns",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "runtimeProfile": "io.github.tangerg.flame/component-runtime@12",
+  "runtimeProfile": "io.github.tangerg.flame/component-runtime@13",
   "entry": "component.js",
   "modules": [
     {
