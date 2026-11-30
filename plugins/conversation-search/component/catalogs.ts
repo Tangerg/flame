@@ -1,0 +1,58 @@
+export const catalogs = {
+  en: {
+    label: "Search in conversation",
+    placeholder: "Search message text…",
+    prev: "Previous match",
+    next: "Next match",
+    command: "Find in conversation",
+  },
+  de: {
+    label: "In der Unterhaltung suchen",
+    placeholder: "Nachrichtentext suchen…",
+    prev: "Vorheriger Treffer",
+    next: "Nächster Treffer",
+    command: "In der Unterhaltung suchen",
+  },
+  es: {
+    label: "Buscar en la conversación",
+    placeholder: "Buscar en los mensajes…",
+    prev: "Coincidencia anterior",
+    next: "Coincidencia siguiente",
+    command: "Buscar en la conversación",
+  },
+  fr: {
+    label: "Rechercher dans la conversation",
+    placeholder: "Rechercher dans les messages…",
+    prev: "Correspondance précédente",
+    next: "Correspondance suivante",
+    command: "Rechercher dans la conversation",
+  },
+  ja: {
+    label: "会話内を検索",
+    placeholder: "メッセージの内容を検索…",
+    prev: "前の一致",
+    next: "次の一致",
+    command: "会話内を検索",
+  },
+  ko: {
+    label: "대화에서 검색",
+    placeholder: "메시지 내용 검색…",
+    prev: "이전 일치",
+    next: "다음 일치",
+    command: "대화에서 찾기",
+  },
+  zh: {
+    label: "在对话中搜索",
+    placeholder: "搜索消息内容…",
+    prev: "上一个匹配",
+    next: "下一个匹配",
+    command: "在对话中查找",
+  },
+  "zh-TW": {
+    label: "在對話中搜尋",
+    placeholder: "搜尋訊息內容…",
+    prev: "上一個符合",
+    next: "下一個符合",
+    command: "在對話中尋找",
+  },
+};

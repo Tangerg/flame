@@ -3,6 +3,7 @@ import { type PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { InstalledComponent, RenderingComponent } from "@/features/plugins/ui/InstalledComponent";
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
+import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
 import { visualComponentProps } from "./installedComponentProps";
 import { visualFilePage } from "./filePage";
 import { GOAL_WORKFLOW } from "@/features/plugins/public/workflows";
@@ -39,7 +40,6 @@ import { composerKeymap } from "@/features/composer/index";
 import { composerSend } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
 import contextUsage from "@/features/chat/context-usage/index";
-import chatSearch from "@/features/chat/search/index";
 import { messageCopy } from "@/features/chat/message-actions/index";
 import { messageEdit } from "@/features/chat/message-actions/index";
 import { messageRegenerate } from "@/features/chat/message-actions/index";
@@ -107,6 +107,12 @@ const TurnNavigation = Object.values(
     { eager: true },
   ),
 )[0]!.TurnNavigation;
+const ConversationSearch = Object.values(
+  import.meta.glob<{ ConversationSearch: PluginComponent }>(
+    "../../../../plugins/conversation-search/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.ConversationSearch;
 
 function visualConversationExtensions(client: FlameClient) {
   return definePlugin({
@@ -131,6 +137,16 @@ function visualConversationExtensions(client: FlameClient) {
             ...turns,
             entry: TurnNavigation,
             placement: "transcriptRail",
+          }),
+      });
+      const search = visualComponentProps(client, ctx.contributions, "conversation-search");
+      contributeLayout(ctx.contributions, "chat.search", {
+        id: "conversation-search",
+        component: () =>
+          createElement(InstalledTranscriptSearch, {
+            ...search,
+            entry: ConversationSearch,
+            placement: "transcriptSearch",
           }),
       });
     },
@@ -507,7 +523,6 @@ export async function installVisualAgentFixture(
     contextUsage,
     composerSend,
     visualConversationExtensions(runtimeClient()),
-    chatSearch,
     workbenchChat,
     workbenchSettings(visual.workspace.access),
     shortcutsSettings(visual.workspace.access),

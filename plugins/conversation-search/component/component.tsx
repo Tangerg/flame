@@ -1,35 +1,32 @@
-import { iconGlyph } from "@/ui/icons/index";
-import * as stylex from "@stylexjs/stylex";
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
+import { ChevronDown, ChevronUp, X } from "@flame/icons/react";
 import {
-  IconButton,
-  isImeKey,
-  readingRow,
-  TextField,
-  useContentVisible,
-  vocab,
-  type ReadingListHandle,
-  isConcealed,
-} from "@flame/ui";
-import { useT } from "@/lib/i18n/index";
-import { useAppearanceProjection } from "@/lib/appearance";
-import { useRequireCompleteTranscript, useTranscriptReader } from "@/ui/agent/transcript-reader";
-import { useActiveSessionId } from "@/features/agent/public/session";
-import { type ComposerAccess, useComposer } from "@/features/composer/public/composer";
-import { revealUserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
-import { readingColumn as rc } from "@/features/chat/public/message/rendering";
+  useTranslator,
+  type ComponentContext,
+  type PluginComponentProps,
+  type TranscriptSearchInput,
+} from "@flame/component-sdk";
+import { IconButton, isConcealed, isImeKey, TextField } from "@flame/ui";
+import { color, font, fontSize, space } from "@flame/ui/tokens.stylex";
 import {
-  clearChatSearchHighlights,
-  paintChatSearchHighlights,
-} from "@/features/chat/search/adapters/searchHighlights";
-import { type ChatSearchOpener } from "@/features/chat/search/application/openChatSearch";
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
+import { catalogs } from "./catalogs";
 import {
   findMessageMatches,
   observeMessageChanges,
   type MessageMatch,
-} from "@/features/chat/search/adapters/messageRanges";
-import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
-const cs = stylex.create({
+} from "./messageRanges";
+import { SearchHighlights } from "./searchHighlights";
+
+const styles = {
   bar: {
     display: "flex",
     alignItems: "center",
@@ -39,16 +36,27 @@ const cs = stylex.create({
     paddingBlock: space.s1_5,
   },
   field: { flex: 1, minWidth: 0 },
-  count: { flexShrink: 0, paddingInline: space.s1_5, whiteSpace: "nowrap" },
-});
+  count: {
+    flexShrink: 0,
+    paddingInline: space.s1_5,
+    whiteSpace: "nowrap",
+    color: color.fgFaint,
+    fontSize: fontSize.uiSm,
+    fontFamily: font.mono,
+  },
+} satisfies Record<string, CSSProperties>;
 
-export function ChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
-  const activeSessionId = useActiveSessionId();
-  const visible = useContentVisible();
-
-  return visible ? (
-    <SessionChatSearchOverlay key={activeSessionId || "no-session"} opener={opener} />
-  ) : null;
+export function ConversationSearch(
+  props: PluginComponentProps<TranscriptSearchInput>,
+) {
+  if (!props.input) return null;
+  return (
+    <Search
+      reader={props.input}
+      context={props.context}
+      locale={props.locale}
+    />
+  );
 }
 
 type SearchState = {
@@ -63,25 +71,40 @@ const EMPTY_SEARCH: SearchState = {
   activeIndex: 0,
 };
 
-function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
-  const appearance = useAppearanceProjection();
-  const composer = useComposer();
-  const list = useTranscriptReader()?.list ?? null;
+function Search({
+  reader,
+  context,
+  locale,
+}: {
+  reader: TranscriptSearchInput;
+  context: ComponentContext;
+  locale: string;
+}) {
+  const t = useTranslator(catalogs, locale);
+  const { registerCommand, sessionId } = context;
+  const highlightId = useId();
+  const highlights = useMemo(
+    () => new SearchHighlights(highlightId),
+    [highlightId],
+  );
+  const { scrollport, requestComplete } = reader;
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
-  useRequireCompleteTranscript(open);
+  useLayoutEffect(
+    () => (open ? requestComplete() : undefined),
+    [open, requestComplete],
+  );
   const barRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const focusReturn = useRef<(() => boolean) | null>(null);
   const readingWitness = useRef({ visible: false, frame: [] as number[] });
 
   const requestOpen = useEffectEvent(() => {
-    const surface = list?.getScrollableNode() ?? barRef.current;
-    if (surface?.closest('[aria-hidden="true"], [inert]')) return;
+    if (isConcealed(scrollport)) return;
 
     // Repeated Find from inside the bar keeps the original opener.
     if (!open || !barRef.current?.contains(document.activeElement)) {
-      focusReturn.current = captureFocusReturn(composer);
+      focusReturn.current = captureFocusReturn(context.captureFocusReturn);
     }
     if (!open) {
       setOpen(true);
@@ -91,9 +114,20 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
     inputRef.current?.select();
   });
 
-  useEffect(() => opener.attach(() => requestOpen()), [opener]);
+  useEffect(
+    () =>
+      registerCommand({
+        id: "find",
+        label: t("command"),
+        combo: "Mod+F",
+        run(invocation) {
+          if (invocation.sessionId === sessionId) requestOpen();
+        },
+      }),
+    [registerCommand, sessionId, t],
+  );
 
-  useEffect(() => () => clearChatSearchHighlights(), []);
+  useEffect(() => () => highlights.clear(), [highlights]);
 
   useEffect(() => {
     if (!open) return;
@@ -102,9 +136,9 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
   }, [open]);
 
   const refreshMatches = useEffectEvent(() => {
-    const root = list?.getScrollableNode();
-    if (!open || !search.query || !list || !root) return;
-    const matches = findMessageMatches(search.query, list);
+    if (!open || !search.query) return;
+    const root = scrollport;
+    const matches = findMessageMatches(search.query, reader);
     const current = search.matches[search.activeIndex];
     const rendered = current
       ? matches.findIndex(
@@ -123,15 +157,19 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
         : current
           ? matches.findIndex(
               (match) =>
-                match.message === current.message && match.occurrence === current.occurrence,
+                match.message === current.message &&
+                match.occurrence === current.occurrence,
             )
           : -1;
     const activeIndex =
-      retained >= 0 ? retained : Math.max(0, Math.min(search.activeIndex, matches.length - 1));
+      retained >= 0
+        ? retained
+        : Math.max(0, Math.min(search.activeIndex, matches.length - 1));
     setSearch({ ...search, matches, activeIndex });
-    paintChatSearchHighlights(
+    highlights.paint(
       matches.map((match) => match.range),
       activeIndex,
+      reader.isDiagramText,
     );
     const range = matches[activeIndex]?.range;
     const frame = range ? readingFrame(range, root) : [];
@@ -139,49 +177,64 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
     if (retained < 0 || sameFrame(readingWitness.current.frame, frame)) {
       readingWitness.current = {
         visible:
-          !!range && !!barRef.current?.contains(document.activeElement) && isReadable(range, root),
+          !!range &&
+          !!barRef.current?.contains(document.activeElement) &&
+          isReadable(range, root),
         frame,
       };
     }
   });
 
   useEffect(() => {
-    const root = list?.getScrollableNode();
-    if (!open || !search.query || !root) return;
-    return observeMessageChanges(root, refreshMatches);
-  }, [open, search.query, list]);
+    if (!open || !search.query) return;
+    return observeMessageChanges(reader, refreshMatches);
+  }, [open, search.query, reader]);
 
   const currentRange = search.matches[search.activeIndex]?.range;
 
   useEffect(() => {
     const bar = barRef.current;
-    const scroller = list?.getScrollableNode();
-    if (!open || !currentRange || !bar || !list || !scroller) return;
+    const scroller = scrollport;
+    if (!open || !currentRange || !bar) return;
     if (!scroller.contains(currentRange.startContainer)) return;
     const document = bar.ownerDocument;
     let live = true;
     const onResize = () => {
       if (!live) return;
       const frame = readingFrame(currentRange, scroller);
-      if (!bar.contains(document.activeElement)) readingWitness.current.visible = false;
-      if (readingWitness.current.visible) holdMatch(list, currentRange);
+      if (!bar.contains(document.activeElement))
+        readingWitness.current.visible = false;
+      if (readingWitness.current.visible)
+        reader.hold(currentRange.startContainer);
       if (sameFrame(readingWitness.current.frame, frame)) return;
-      if (readingWitness.current.visible) revealMatch(list, currentRange, "reflow", false);
+      if (readingWitness.current.visible)
+        revealMatch(reader, currentRange, "reflow", false);
       readingWitness.current.frame = readingFrame(currentRange, scroller);
     };
     const onScroll = (event: Event) => {
       // Native reflow can deliver a clamped scroll before ResizeObserver; that is not reading.
-      if (!live || !sameFrame(readingWitness.current.frame, readingFrame(currentRange, scroller)))
+      if (
+        !live ||
+        !sameFrame(
+          readingWitness.current.frame,
+          readingFrame(currentRange, scroller),
+        )
+      )
         return;
-      if (event.target instanceof Node && event.target.contains(currentRange.startContainer)) {
+      if (
+        event.target instanceof Node &&
+        event.target.contains(currentRange.startContainer)
+      ) {
         readingWitness.current.visible =
-          bar.contains(document.activeElement) && isReadable(currentRange, scroller);
+          bar.contains(document.activeElement) &&
+          isReadable(currentRange, scroller);
       }
     };
     const onFocus = () => {
       if (live)
         readingWitness.current.visible =
-          bar.contains(document.activeElement) && isReadable(currentRange, scroller);
+          bar.contains(document.activeElement) &&
+          isReadable(currentRange, scroller);
     };
     const observer = new ResizeObserver(onResize);
     for (const element of new Set([
@@ -190,7 +243,10 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
     ])) {
       if (element) observer.observe(element);
     }
-    scroller.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    scroller.addEventListener("scroll", onScroll, {
+      capture: true,
+      passive: true,
+    });
     document.addEventListener("focusin", onFocus);
     return () => {
       live = false;
@@ -198,10 +254,10 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
       scroller.removeEventListener("scroll", onScroll, true);
       document.removeEventListener("focusin", onFocus);
     };
-  }, [open, currentRange, list]);
+  }, [open, currentRange, reader, scrollport]);
 
   const reset = () => {
-    clearChatSearchHighlights();
+    highlights.clear();
     focusReturn.current = null;
     readingWitness.current = { visible: false, frame: [] };
     setSearch(EMPTY_SEARCH);
@@ -211,7 +267,8 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
   const close = () => {
     const bar = barRef.current;
     const active = document.activeElement;
-    const ownsFocus = !active || active === document.body || !!bar?.contains(active);
+    const ownsFocus =
+      !active || active === document.body || !!bar?.contains(active);
     const restore = focusReturn.current;
     const region = owningRegion(bar);
     reset();
@@ -219,21 +276,21 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
   };
 
   const present = (range: Range | undefined) => {
-    const scroller = list?.getScrollableNode();
-    if (list && range)
-      revealMatch(list, range, "explicit", animatesReveal(appearance.read().motionScale));
+    if (range)
+      revealMatch(reader, range, "explicit", reader.prefersAnimatedReveal());
     readingWitness.current = {
-      visible: !!range && !!scroller && isReadable(range, scroller),
-      frame: range && scroller ? readingFrame(range, scroller) : [],
+      visible: !!range && isReadable(range, scrollport),
+      frame: range ? readingFrame(range, scrollport) : [],
     };
   };
 
   const changeQuery = (query: string) => {
-    const found = list ? findMessageMatches(query, list) : [];
+    const found = findMessageMatches(query, reader);
     setSearch({ query, matches: found, activeIndex: 0 });
-    paintChatSearchHighlights(
+    highlights.paint(
       found.map((match) => match.range),
       0,
+      reader.isDiagramText,
     );
     present(found[0]?.range);
   };
@@ -243,9 +300,10 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
     if (matches.length === 0) return;
     const nextIndex = (activeIndex + delta + matches.length) % matches.length;
     setSearch({ ...search, activeIndex: nextIndex });
-    paintChatSearchHighlights(
+    highlights.paint(
       matches.map((match) => match.range),
       nextIndex,
+      reader.isDiagramText,
     );
     present(matches[nextIndex]?.range);
   };
@@ -262,7 +320,6 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
     }
   };
 
-  const t = useT();
   if (!open) return null;
 
   const { query, matches, activeIndex } = search;
@@ -272,45 +329,46 @@ function SessionChatSearchOverlay({ opener }: { opener: ChatSearchOpener }) {
     <div
       ref={barRef}
       role="search"
-      aria-label={t("chatSearch.label")}
+      aria-label={t("label")}
       onKeyDownCapture={onKeyDown}
-      {...stylex.props(rc.box, rc.gutter, cs.bar)}
+      style={styles.bar}
     >
+      <style>{highlights.stylesheet()}</style>
       <TextField
         ref={inputRef}
         size="sm"
-        aria-label={t("chatSearch.label")}
+        aria-label={t("label")}
         value={query}
         onChange={(event) => changeQuery(event.target.value)}
-        placeholder={t("chatSearch.placeholder")}
-        styles={cs.field}
+        placeholder={t("placeholder")}
+        style={styles.field}
       />
-      <span role="status" {...stylex.props(cs.count, vocab.faint, typeStep.uiSm, face.mono)}>
+      <span role="status" style={styles.count}>
         {total > 0 ? `${activeIndex + 1} / ${total}` : query ? "0 / 0" : ""}
       </span>
       <IconButton
-        icon={iconGlyph("chevron-up")}
+        icon={ChevronUp}
         size="xs"
-        title={`${t("chatSearch.prev")} (⇧⏎)`}
-        aria-label={t("chatSearch.prev")}
+        title={`${t("prev")} (⇧⏎)`}
+        aria-label={t("prev")}
         disabled={total === 0}
         focusableWhenDisabled
         onClick={() => move(-1)}
       />
       <IconButton
-        icon={iconGlyph("chevron-down")}
+        icon={ChevronDown}
         size="xs"
-        title={`${t("chatSearch.next")} (⏎)`}
-        aria-label={t("chatSearch.next")}
+        title={`${t("next")} (⏎)`}
+        aria-label={t("next")}
         disabled={total === 0}
         focusableWhenDisabled
         onClick={() => move(1)}
       />
       <IconButton
-        icon={iconGlyph("x")}
+        icon={X}
         size="xs"
-        title={`${t("common.close")} (Esc)`}
-        aria-label={t("common.close")}
+        title={`${reader.closeLabel} (Esc)`}
+        aria-label={reader.closeLabel}
         onClick={close}
       />
     </div>
@@ -321,21 +379,20 @@ function owningRegion(bar: HTMLElement | null): HTMLElement | null {
   return bar?.closest<HTMLElement>('[role="region"]') ?? null;
 }
 
-function captureFocusReturn(composer: ComposerAccess): (() => boolean) | null {
+function captureFocusReturn(
+  captureEditorFocus: ComponentContext["captureFocusReturn"],
+): (() => boolean) | null {
   const element = document.activeElement;
-  if (!(element instanceof HTMLElement) || element === document.body) return null;
-  const restoreEditor = composer.captureEditorFocusReturn(element);
+  if (!(element instanceof HTMLElement) || element === document.body)
+    return null;
+  const restoreEditor = captureEditorFocus?.(element);
   return () => {
     if (!element.isConnected || isConcealed(element)) return false;
-    if (restoreEditor) return restoreEditor();
-    element.focus({ preventScroll: true });
+    if (restoreEditor) restoreEditor();
+    else element.focus({ preventScroll: true });
     // A focus call on unrendered material is a no-op; only a landed focus counts.
     return document.activeElement === element;
   };
-}
-
-function animatesReveal(motionScale: number): boolean {
-  return motionScale !== 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 type Edges = { left: number; right: number; top: number; bottom: number };
@@ -351,7 +408,10 @@ function clippingAncestors(range: Range, scroller: HTMLElement): HTMLElement[] {
       break;
     }
     const style = getComputedStyle(at);
-    if (CLIPPING_OVERFLOW.has(style.overflowX) || CLIPPING_OVERFLOW.has(style.overflowY)) {
+    if (
+      CLIPPING_OVERFLOW.has(style.overflowX) ||
+      CLIPPING_OVERFLOW.has(style.overflowY)
+    ) {
       clips.push(at);
     }
   }
@@ -365,14 +425,18 @@ function clipEdges(element: HTMLElement): Edges {
   const top = box.top + element.clientTop;
   return {
     left: left + (parseFloat(style.scrollPaddingLeft) || 0),
-    right: left + element.clientWidth - (parseFloat(style.scrollPaddingRight) || 0),
+    right:
+      left + element.clientWidth - (parseFloat(style.scrollPaddingRight) || 0),
     top: top + (parseFloat(style.scrollPaddingTop) || 0),
-    bottom: top + element.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0),
+    bottom:
+      top + element.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0),
   };
 }
 
 function rangeEdges(range: Range): Edges | null {
-  const boxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
+  const boxes = [...range.getClientRects()].filter(
+    (box) => box.width > 0 && box.height > 0,
+  );
   if (boxes.length === 0) return null;
   return {
     left: Math.min(...boxes.map((box) => box.left)),
@@ -415,20 +479,22 @@ function readingFrame(range: Range, scroller: HTMLElement): number[] {
 }
 
 function sameFrame(previous: number[], next: number[]): boolean {
-  return previous.length === next.length && previous.every((value, index) => value === next[index]);
+  return (
+    previous.length === next.length &&
+    previous.every((value, index) => value === next[index])
+  );
 }
 
-function edgeDelta(start: number, end: number, min: number, max: number): number {
+function edgeDelta(
+  start: number,
+  end: number,
+  min: number,
+  max: number,
+): number {
   if (start >= min - 0.5 && end <= max + 0.5) return 0;
-  return start < min || end - start > max - min ? Math.floor(start - min) : Math.ceil(end - max);
-}
-
-// A visible match holds its row through reflow and appended output, as a focused row does.
-function holdMatch(list: ReadingListHandle, range: Range): void {
-  const row = readingRow(list, range.startContainer);
-  if (!row) return;
-  list.cancelScroll();
-  list.anchorVisibleContent({ key: row.key });
+  return start < min || end - start > max - min
+    ? Math.floor(start - min)
+    : Math.ceil(end - max);
 }
 
 // Scrolls each clipping reader inside the row until the match is visible;
@@ -437,10 +503,12 @@ function revealWithinRow(
   range: Range,
   scroller: HTMLElement,
   reason: "explicit" | "reflow",
+  expandFold: TranscriptSearchInput["expandFold"],
 ): boolean {
   for (const element of clippingAncestors(range, scroller)) {
     if (element === scroller) break;
-    if (revealUserMessageFold(element, reason === "explicit" ? range : undefined)) continue;
+    if (expandFold(element, reason === "explicit" ? range : undefined))
+      continue;
     const word = rangeEdges(range);
     if (!word) return false;
     const clip = clipEdges(element);
@@ -456,31 +524,20 @@ function revealWithinRow(
   return true;
 }
 
-// Row-internal readers scroll natively; the virtual list alone moves its own scrollport.
+// The plugin reveals nested text. The transcript alone moves its outer scrollport.
 function revealMatch(
-  list: ReadingListHandle,
+  reader: TranscriptSearchInput,
   range: Range,
   reason: "explicit" | "reflow",
   animated: boolean,
 ): void {
-  const scroller = list.getScrollableNode();
-  const row = readingRow(list, range.startContainer);
-  const item = row && list.getState().elementAtIndex(row.index);
-  if (!scroller || !row || !item) return;
-  if (!revealWithinRow(range, scroller, reason)) return;
+  if (!reader.scrollport.contains(range.startContainer)) return;
+  if (!revealWithinRow(range, reader.scrollport, reason, reader.expandFold))
+    return;
   const word = rangeEdges(range);
-  if (!word) return;
-  const length = word.bottom - word.top;
-  const style = getComputedStyle(scroller);
-  const start = parseFloat(style.scrollPaddingTop) || 0;
-  const end = parseFloat(style.scrollPaddingBottom) || 0;
-  const spare =
-    reason === "explicit" ? Math.max(0, (scroller.clientHeight - start - end - length) / 2) : 0;
-  void list.scrollIndexIntoView({
-    index: row.index,
-    itemOffset: word.top - item.getBoundingClientRect().top,
-    itemLength: length,
-    animated,
-    viewportMargin: { start: start + spare, end: end + spare },
-  });
+  if (word)
+    reader.reveal(range.startContainer, word, {
+      center: reason === "explicit",
+      animated,
+    });
 }

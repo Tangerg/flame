@@ -123,9 +123,12 @@ module/resources and lifetime rather than trajectory business data.
 
 Small features keep cohesive files directly under their feature directory,
 including `chat/context-usage`.
-Coding prompts, selection quote and turn navigation are installed packages.
+Coding prompts, selection quote, turn navigation and conversation search are
+installed packages.
 The Composer owns captured draft edits and serves marked reader selections to
-installed selection actions. The transcript reader owns positioning and reveal.
+installed selection actions. The transcript reader supplies the rendered message
+order and owns positioning and reveal. Conversation search owns literal matches
+and the highlights it creates within that reader.
 `workspace/toolViewOpener.ts` is a single contribution; it needs no wrapper folder.
 Layer checks apply to these flat features as well as larger layered ones.
 

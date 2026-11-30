@@ -284,6 +284,23 @@ export interface TranscriptRailInput {
   };
 }
 
+export interface TranscriptSearchInput {
+  readonly scrollport: HTMLElement;
+  readonly messageSelector: string;
+  readonly closeLabel: string;
+  isDiagramText(element: Element): element is SVGTextElement;
+  requestComplete(): () => void;
+  indexOf(node: Node): number | undefined;
+  hold(node: Node): void;
+  expandFold(element: HTMLElement, range?: Range): boolean;
+  reveal(
+    node: Node,
+    bounds: Readonly<{ top: number; bottom: number }>,
+    options: Readonly<{ center: boolean; animated: boolean }>,
+  ): void;
+  prefersAnimatedReveal(): boolean;
+}
+
 export interface RootRunSettlement {
   readonly sessionId: string;
   readonly status: "needsInput" | "finished" | "error" | "canceled";
@@ -332,8 +349,8 @@ export interface ComponentContext {
   ) => Promise<ComponentSessionOpenOutcome>;
   readonly views?: ComponentViews;
   readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
-  // Only clientEffect placements register global commands. IDs belong to the
-  // installed component. Dispatch captures the current
+  // Client effects and transcript searches register commands. IDs belong to
+  // the installed component. Dispatch captures the current
   // Session before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
   registerComposerSlashHint(hint: ComposerSlashHint): () => void;

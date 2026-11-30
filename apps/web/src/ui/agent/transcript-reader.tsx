@@ -21,7 +21,7 @@ const TranscriptReaderContext = createContext<{
   reader: TranscriptReader | null;
   publish: Dispatch<SetStateAction<TranscriptReader | null>>;
   complete: boolean;
-  requireComplete(required: boolean): void;
+  requestComplete(): () => void;
 } | null>(null);
 
 export function TranscriptReaderProvider({
@@ -29,21 +29,22 @@ export function TranscriptReaderProvider({
   children,
 }: PropsWithChildren<{ sessionId: string }>) {
   const [published, publish] = useState<TranscriptReader | null>(null);
-  const [completeSession, setCompleteSession] = useState<string | null>(null);
+  const [requests, setRequests] = useState<ReadonlyMap<symbol, string>>(() => new Map());
   const reader = published?.sessionId === sessionId ? published : null;
-  const complete = completeSession === sessionId;
-  const requireComplete = useCallback(
-    (required: boolean) => {
-      setCompleteSession((current) => {
-        if (required) return sessionId;
-        return current === sessionId ? null : current;
+  const complete = [...requests.values()].includes(sessionId);
+  const requestComplete = useCallback(() => {
+    const request = Symbol();
+    setRequests((current) => new Map(current).set(request, sessionId));
+    return () =>
+      setRequests((current) => {
+        const remaining = new Map(current);
+        remaining.delete(request);
+        return remaining;
       });
-    },
-    [sessionId],
-  );
+  }, [sessionId]);
   const value = useMemo(
-    () => ({ reader, publish, complete, requireComplete }),
-    [reader, complete, requireComplete],
+    () => ({ reader, publish, complete, requestComplete }),
+    [reader, complete, requestComplete],
   );
   return <TranscriptReaderContext value={value}>{children}</TranscriptReaderContext>;
 }
@@ -66,12 +67,6 @@ export function useCompleteTranscriptRequired(): boolean {
   return useContext(TranscriptReaderContext)?.complete ?? false;
 }
 
-// Find derives matches from rendered text, so every row must exist while it searches.
-export function useRequireCompleteTranscript(required: boolean) {
-  const requireComplete = useContext(TranscriptReaderContext)?.requireComplete;
-  useLayoutEffect(() => {
-    if (!requireComplete || !required) return;
-    requireComplete(true);
-    return () => requireComplete(false);
-  }, [requireComplete, required]);
+export function useRequestCompleteTranscript() {
+  return useContext(TranscriptReaderContext)?.requestComplete;
 }

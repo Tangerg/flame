@@ -75,9 +75,10 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		}
 	}
 	for name, placement := range map[string]extension.ComponentPlacement{
-		"flame.coding-prompts":  extension.ComponentPlacementSharedClientEffect,
-		"flame.selection-quote": extension.ComponentPlacementSharedClientEffect,
-		"flame.turn-navigation": extension.ComponentPlacementTranscriptRail,
+		"flame.coding-prompts":      extension.ComponentPlacementSharedClientEffect,
+		"flame.conversation-search": extension.ComponentPlacementTranscriptSearch,
+		"flame.selection-quote":     extension.ComponentPlacementSharedClientEffect,
+		"flame.turn-navigation":     extension.ComponentPlacementTranscriptRail,
 	} {
 		item := installed[name]
 		if item.ID == "" || len(item.Selected.Diagnostics) != 0 ||

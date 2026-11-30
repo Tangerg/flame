@@ -1,0 +1,82 @@
+import { useMemo } from "react";
+import type { TranscriptSearchInput } from "@flame/component-sdk";
+import { readingRow, useContentVisible, type ReadingListHandle } from "@flame/ui";
+import {
+  isMermaidDiagramText,
+  MESSAGE_CONTENT_SELECTOR,
+  revealUserMessageFold,
+} from "@/features/chat/public/message/rendering";
+import { useAppearanceProjection } from "@/lib/appearance";
+import { useT } from "@/lib/i18n/index";
+import { useRequestCompleteTranscript, useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
+
+function transcriptSearchNavigation(
+  list: ReadingListHandle,
+  scrollport: HTMLElement,
+): Pick<TranscriptSearchInput, "indexOf" | "hold" | "reveal"> {
+  return {
+    indexOf: (node) => readingRow(list, node)?.index,
+    hold(node) {
+      const row = readingRow(list, node);
+      if (!row) return;
+      list.cancelScroll();
+      list.anchorVisibleContent({ key: row.key });
+    },
+    reveal(node, bounds, { center, animated }) {
+      const row = readingRow(list, node);
+      const item = row && list.getState().elementAtIndex(row.index);
+      if (!row || !item) return;
+      const length = bounds.bottom - bounds.top;
+      const style = getComputedStyle(scrollport);
+      const start = parseFloat(style.scrollPaddingTop) || 0;
+      const end = parseFloat(style.scrollPaddingBottom) || 0;
+      const spare = center ? Math.max(0, (scrollport.clientHeight - start - end - length) / 2) : 0;
+      void list.scrollIndexIntoView({
+        index: row.index,
+        itemOffset: bounds.top - item.getBoundingClientRect().top,
+        itemLength: length,
+        animated,
+        viewportMargin: { start: start + spare, end: end + spare },
+      });
+    },
+  };
+}
+
+export function InstalledTranscriptSearch(props: InstalledComponentProps) {
+  const t = useT();
+  const closeLabel = t("common.close");
+  const appearance = useAppearanceProjection();
+  const visible = useContentVisible();
+  const reader = useTranscriptReader();
+  const list = reader?.list;
+  const scrollport = list?.getScrollableNode();
+  const requestComplete = useRequestCompleteTranscript();
+  const input = useMemo<TranscriptSearchInput | null>(
+    () =>
+      list && scrollport && requestComplete
+        ? {
+            scrollport,
+            closeLabel,
+            messageSelector: MESSAGE_CONTENT_SELECTOR,
+            isDiagramText: isMermaidDiagramText,
+            requestComplete,
+            expandFold: revealUserMessageFold,
+            ...transcriptSearchNavigation(list, scrollport),
+            prefersAnimatedReveal: () =>
+              appearance.read().motionScale !== 0 &&
+              !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          }
+        : null,
+    [appearance, closeLabel, list, requestComplete, scrollport],
+  );
+  if (!visible || !reader?.sessionId || !input) return null;
+  return (
+    <RenderingComponent
+      key={reader.sessionId}
+      {...props}
+      sessionId={reader.sessionId}
+      input={input}
+    />
+  );
+}

@@ -1,8 +1,4 @@
-import { readingRow, type ReadingListHandle } from "@flame/ui";
-import {
-  isMermaidDiagramText,
-  MESSAGE_CONTENT_SELECTOR,
-} from "@/features/chat/public/message/rendering";
+import type { TranscriptSearchInput } from "@flame/component-sdk";
 import { isChatSearchHighlightMarker } from "./searchHighlights";
 
 export interface MessageMatch {
@@ -14,10 +10,15 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function isHidden(element: Element, style = getComputedStyle(element)): boolean {
+function isHidden(
+  element: Element,
+  style = getComputedStyle(element),
+): boolean {
   if (element.matches("[hidden], [inert], .sr-only")) return true;
   return (
-    style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse"
+    style.display === "none" ||
+    style.visibility === "hidden" ||
+    style.visibility === "collapse"
   );
 }
 
@@ -32,7 +33,11 @@ function collapsesHorizontalSpace(style: CSSStyleDeclaration): boolean {
 }
 
 function hasHiddenAncestor(element: Element): boolean {
-  for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+  for (
+    let ancestor = element.parentElement;
+    ancestor;
+    ancestor = ancestor.parentElement
+  ) {
     if (isHidden(ancestor)) return true;
   }
   return false;
@@ -40,7 +45,10 @@ function hasHiddenAncestor(element: Element): boolean {
 
 type FlowText = { node: Text; collapseSpace: boolean };
 
-function collectTextFlows(messageRoot: HTMLElement): FlowText[][] {
+function collectTextFlows(
+  messageRoot: HTMLElement,
+  isDiagramText: TranscriptSearchInput["isDiagramText"],
+): FlowText[][] {
   const flows: FlowText[][] = [];
   let flow: FlowText[] = [];
 
@@ -57,29 +65,44 @@ function collectTextFlows(messageRoot: HTMLElement): FlowText[][] {
     line.y = y;
   };
 
-  const visit = (node: Node, collapseSpace = false, diagramLine?: { y: string | null }) => {
+  const visit = (
+    node: Node,
+    collapseSpace = false,
+    diagramLine?: { y: string | null },
+  ) => {
     if (node.nodeType === Node.TEXT_NODE) {
       flow.push({ node: node as Text, collapseSpace });
       return;
     }
-    if (node.nodeType !== Node.ELEMENT_NODE || isChatSearchHighlightMarker(node)) return;
+    if (
+      node.nodeType !== Node.ELEMENT_NODE ||
+      isChatSearchHighlightMarker(node)
+    )
+      return;
 
     const element = node as Element;
     const style = getComputedStyle(element);
     if (isHidden(element, style)) return;
-    if (element.nodeName === "BR" || element.matches('[data-slot="button"]:not([aria-expanded])')) {
+    if (
+      element.nodeName === "BR" ||
+      element.matches('[data-slot="button"]:not([aria-expanded])')
+    ) {
       endFlow();
       return;
     }
 
-    const line = isMermaidDiagramText(element) ? { y: element.getAttribute("y") } : diagramLine;
+    const line = isDiagramText(element)
+      ? { y: element.getAttribute("y") }
+      : diagramLine;
     if (line) followDiagramLine(element, line);
 
     // Formatting splits text nodes without splitting a phrase.
     const inline = element !== messageRoot && inlineDisplay(style);
-    const collapseChildren = collapsesHorizontalSpace(style) && !element.closest("code, pre");
+    const collapseChildren =
+      collapsesHorizontalSpace(style) && !element.closest("code, pre");
     if (!inline) endFlow();
-    for (const child of element.childNodes) visit(child, collapseChildren, line);
+    for (const child of element.childNodes)
+      visit(child, collapseChildren, line);
     if (!inline) endFlow();
   };
 
@@ -91,7 +114,11 @@ function inlineDisplay(style: CSSStyleDeclaration): boolean {
   return style.display === "contents" || style.display.startsWith("inline");
 }
 
-function findFlowRanges(flow: FlowText[], pattern: RegExp, ranges: Range[]): void {
+function findFlowRanges(
+  flow: FlowText[],
+  pattern: RegExp,
+  ranges: Range[],
+): void {
   const adjustments: { offset: number; removed: number }[] = [];
   let text = "";
   let sourceLength = 0;
@@ -120,7 +147,10 @@ function findFlowRanges(flow: FlowText[], pattern: RegExp, ranges: Range[]): voi
   // Match boundaries advance in order, and the end of a projected space includes its full source run.
   let nextAdjustment = 0;
   const toSourceOffset = (offset: number): number => {
-    while (nextAdjustment < adjustments.length && adjustments[nextAdjustment]!.offset <= offset) {
+    while (
+      nextAdjustment < adjustments.length &&
+      adjustments[nextAdjustment]!.offset <= offset
+    ) {
       nextAdjustment++;
     }
     return offset + (adjustments[nextAdjustment - 1]?.removed ?? 0);
@@ -141,39 +171,51 @@ function findFlowRanges(flow: FlowText[], pattern: RegExp, ranges: Range[]): voi
 }
 
 // Virtual rows are not kept in document order, so the reader's row order decides.
-export function findMessageMatches(query: string, list: ReadingListHandle): MessageMatch[] {
-  const root = list.getScrollableNode();
-  if (!query || !root) return [];
+export function findMessageMatches(
+  query: string,
+  reader: TranscriptSearchInput,
+): MessageMatch[] {
+  if (!query) return [];
 
   const pattern = new RegExp(escapeRegExp(query), "gi");
   const matches: MessageMatch[] = [];
-  const messageRoots = [...root.querySelectorAll<HTMLElement>(MESSAGE_CONTENT_SELECTOR)].flatMap(
-    (element) => {
-      const row = readingRow(list, element);
-      return row ? [{ element, index: row.index }] : [];
-    },
-  );
+  const messageRoots = [
+    ...reader.scrollport.querySelectorAll<HTMLElement>(reader.messageSelector),
+  ].flatMap((element) => {
+    const index = reader.indexOf(element);
+    return index === undefined ? [] : [{ element, index }];
+  });
   messageRoots.sort((a, b) => a.index - b.index);
 
   for (const { element: messageRoot } of messageRoots) {
     if (hasHiddenAncestor(messageRoot)) continue;
     const ranges: Range[] = [];
-    for (const flow of collectTextFlows(messageRoot)) {
+    for (const flow of collectTextFlows(messageRoot, reader.isDiagramText)) {
       findFlowRanges(flow, pattern, ranges);
     }
     matches.push(
-      ...ranges.map((range, occurrence) => ({ range, message: messageRoot, occurrence })),
+      ...ranges.map((range, occurrence) => ({
+        range,
+        message: messageRoot,
+        occurrence,
+      })),
     );
   }
 
   return matches;
 }
 
-export function observeMessageChanges(root: HTMLElement, changed: () => void): () => void {
+export function observeMessageChanges(
+  reader: TranscriptSearchInput,
+  changed: () => void,
+): () => void {
   const observer = new MutationObserver((records) => {
-    if (records.some(changesMessage)) changed();
+    if (
+      records.some((record) => changesMessage(record, reader.messageSelector))
+    )
+      changed();
   });
-  observer.observe(root, {
+  observer.observe(reader.scrollport, {
     childList: true,
     characterData: true,
     subtree: true,
@@ -183,15 +225,23 @@ export function observeMessageChanges(root: HTMLElement, changed: () => void): (
   return () => observer.disconnect();
 }
 
-function changesMessage(record: MutationRecord): boolean {
+function changesMessage(record: MutationRecord, selector: string): boolean {
   const changedNodes = [...record.addedNodes, ...record.removedNodes];
-  if (changedNodes.length > 0 && changedNodes.every(isChatSearchHighlightMarker)) return false;
-  const target = record.target instanceof Element ? record.target : record.target.parentElement;
-  if (target?.closest(MESSAGE_CONTENT_SELECTOR)) return true;
-  if (record.type === "attributes" && target?.querySelector(MESSAGE_CONTENT_SELECTOR)) return true;
+  if (
+    changedNodes.length > 0 &&
+    changedNodes.every(isChatSearchHighlightMarker)
+  )
+    return false;
+  const target =
+    record.target instanceof Element
+      ? record.target
+      : record.target.parentElement;
+  if (target?.closest(selector)) return true;
+  if (record.type === "attributes" && target?.querySelector(selector))
+    return true;
   return changedNodes.some(
     (node) =>
       node instanceof Element &&
-      (node.matches(MESSAGE_CONTENT_SELECTOR) || node.querySelector(MESSAGE_CONTENT_SELECTOR)),
+      (node.matches(selector) || node.querySelector(selector)),
   );
 }

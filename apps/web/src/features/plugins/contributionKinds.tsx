@@ -1,5 +1,6 @@
 import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAction";
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
+import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
 import { SHARED_CLIENT_EFFECT } from "./ui/SharedEffects";
 import { tupleKey } from "@/lib/tupleKey";
 import { WorkspaceChangesAction } from "./ui/WorkspaceChangesAction";
@@ -206,6 +207,7 @@ const SURFACELESS_PLACEMENTS = new Set<ComponentEntry["placement"]>([
   "workspaceChangesAction",
   "composerStatus",
   "transcriptRail",
+  "transcriptSearch",
 ]);
 
 function contributePlacedComponent(
@@ -220,6 +222,8 @@ function contributePlacedComponent(
         return { default: () => <InstalledMessageAction {...rendering} /> };
       case "transcriptRail":
         return { default: () => <InstalledTranscriptRail {...rendering} /> };
+      case "transcriptSearch":
+        return { default: () => <InstalledTranscriptSearch {...rendering} /> };
       case "workspaceChangesAction":
         return {
           default: () => (
@@ -254,6 +258,9 @@ function contributePlacedComponent(
       return;
     case "transcriptRail":
       contributeLayout(lifetime, "chat.rail.start", { id, component: PlacedComponent });
+      return;
+    case "transcriptSearch":
+      contributeLayout(lifetime, "chat.search", { id, component: PlacedComponent });
       return;
     case "messageAction":
       contributeLayout(lifetime, "message.actions", { id, order: 15, component: PlacedComponent });

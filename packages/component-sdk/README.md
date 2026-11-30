@@ -223,6 +223,12 @@ It contains the rendered Session's message identities, text and navigation.
 The Host measures the transcript and applies reveal requests to that captured
 reader. Turn navigation uses those facts to group turns and present previews.
 
+A `transcriptSearch` has Session scope and receives a `TranscriptSearchInput`.
+Search may hold the captured reader's rows rendered for its lifetime, observe
+the marked message content and request exact range navigation. It owns search
+state, controls and highlights, and releases them when it closes or retires.
+It may register its Find command while the captured reader is active.
+
 File-scoped renderers receive `context.file`, a frozen `CapturedFile` containing
 one accepted Runtime read and its workspace, path and bounds. It is recorded data;
 navigation does not retarget it. Loading, failure and retirement retain the existing
