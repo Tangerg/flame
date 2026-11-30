@@ -414,11 +414,68 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		if blankCitation.Failure == nil || blankCitation.Failure.Code != "invalid_claim" {
 			t.Fatalf("a blank OCR page became accepted evidence: %+v", blankCitation)
 		}
-		lines := strings.Split(original.Text, "\n")
-		line := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, "420.00") })
-		if line < 0 {
-			t.Fatalf("OCR omitted the inspected price: %q", original.Text)
+		tableLine := func(text, value string) int {
+			t.Helper()
+			index := slices.IndexFunc(strings.Split(text, "\n"), func(line string) bool { return strings.Contains(line, value) })
+			if index < 0 {
+				t.Fatalf("source page omitted %q: %q", value, text)
+			}
+			return index + 1
 		}
+		nativeText := readPage(1, 1).Text
+		header := tableLine(nativeText, "Unit Price USD")
+		nativeLine := tableLine(nativeText, "310.00")
+		scanHeader := tableLine(original.Text, "Unit Price USD")
+		scanLine := tableLine(original.Text, "420.00")
+		gapLine := tableLine(original.Text, "Pending quote")
+		tableInput := func(project string, revision int) map[string]any {
+			return map[string]any{
+				"project": project, "id": "quote", "revision": revision,
+				"header": map[string]int{"page": 1, "line": header},
+				"ranges": []map[string]int{
+					{"page": 1, "firstLine": header, "lastLine": nativeLine},
+					{"page": 2, "firstLine": scanHeader, "lastLine": gapLine},
+					{"page": 3, "firstLine": 1, "lastLine": 1},
+				},
+			}
+		}
+		readTable := func(revision int) testsupport.KnowledgebaseTableRead {
+			t.Helper()
+			reply := call(testsupport.KnowledgebaseReadTableV1Method, tableInput(first.ID, revision), "")
+			var result testsupport.KnowledgebaseTableRead
+			if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &result) != nil {
+				t.Fatalf("cannot inspect the selected table: %+v", reply)
+			}
+			return result
+		}
+		table := readTable(1)
+		if len(table.Header) != 3 || table.Header[2].Text != "Unit Price USD" || len(table.Rows) != 2 ||
+			table.Rows[0].Page.String() != "1" || table.Rows[0].Cells[2].Text != "310.00" ||
+			table.Rows[1].Page.String() != "2" || table.Rows[1].Cells[2].Text != "420.00" ||
+			len(table.Gaps) != 2 || table.Gaps[0].Kind != "columns_unaligned" || table.Gaps[1].Kind != "empty_range" {
+			t.Fatalf("mixed-source table lost values, boundaries, or gaps: %+v", table)
+		}
+		if denied := call(testsupport.KnowledgebaseReadTableV1Method, tableInput(second.ID, 1), ""); denied.Failure == nil || denied.Failure.Code != "not_found" {
+			t.Fatalf("another Project read the original table: %+v", denied)
+		}
+		price := table.Rows[1].Cells[2]
+		part := table.Rows[1].Cells[0].Text
+		if len([]rune(part)) != 2 || part == "A1" {
+			t.Fatalf("original part needs an equal-width correction: %q", part)
+		}
+		acceptedPrice := call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+			"project": first.ID, "id": "quote-price", "expectedRevision": 0,
+			"statement": "The scanned quote has a USD 420.00 unit price.", "reason": "Price inspected on the original page",
+			"citations": []map[string]any{{
+				"documentId": "quote", "revision": 1, "page": 2, "firstLine": scanLine, "lastLine": scanLine,
+				"firstColumn": price.FirstColumn, "lastColumn": price.LastColumn,
+			}},
+		}, "scanned-price-citation")
+		if acceptedPrice.Failure != nil {
+			t.Fatalf("cannot cite the original price cell: %+v", acceptedPrice)
+		}
+		lines := strings.Split(original.Text, "\n")
+		line := scanLine - 1
 		excerpt := lines[line]
 		acceptQuote := func(materialRevision, expectedClaim int, statement, key string) {
 			t.Helper()
@@ -461,7 +518,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			}
 		}
 		acceptReport(1, 0, "accept-quote-report")
-		lines[line] = "A1 120 420.00"
+		lines[line] = strings.Replace(excerpt, part, "A1", 1)
 		corrected := strings.Join(lines, "\n")
 		fixed := call(testsupport.KnowledgebaseCorrectPdfPageV1Method, map[string]any{
 			"project": first.ID, "id": "quote", "expectedRevision": 1, "page": 2, "text": corrected,
@@ -480,6 +537,16 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		if recheck.Failure != nil || json.Unmarshal([]byte(recheck.Output), &state) != nil || state.State != "recheck" ||
 			len(state.Evidence) != 1 || state.Evidence[0].Excerpt != excerpt {
 			t.Fatalf("accepted claim did not retain its original excerpt with recheck: %+v", recheck)
+		}
+		if after := readTable(2); len(after.Rows) != 2 || after.Rows[1].Cells[0].Text != "A1" ||
+			after.Rows[1].Cells[2].Text != "420.00" || readTable(1).Rows[1].Cells[0].Text != part {
+			t.Fatalf("table correction changed the wrong revision or cell: %+v", after)
+		}
+		priceReply := call(testsupport.KnowledgebaseReadClaimV1Method, map[string]any{"id": "quote-price", "project": first.ID}, "")
+		var priceState testsupport.KnowledgebaseReadClaimV1OutputWireClaimRead
+		if priceReply.Failure != nil || json.Unmarshal([]byte(priceReply.Output), &priceState) != nil ||
+			priceState.State != "current" || len(priceState.Evidence) != 1 || priceState.Evidence[0].Excerpt != "420.00" {
+			t.Fatalf("a correction outside the cited span invalidated the price: %+v", priceReply)
 		}
 		var retained struct {
 			Base64 string `json:"base64"`

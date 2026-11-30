@@ -83,9 +83,17 @@
     "name": "flame.knowledgebase/read-claim.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Read a retained research decision with exact page and line citations, checking current Project access and changes to each cited passage.",
+    "description": "Read a retained research decision with exact source citations, checking current Project access and changes to each cited selection.",
     "input": "schema.json#/$defs/ReadClaimV1Input",
     "output": "schema.json#/$defs/ReadClaimV1Output"
+  },
+  {
+    "name": "flame.knowledgebase/read-table.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Read a table across selected line ranges of an exact material revision. Choose the header line and inspect cited cells and unaligned rows.",
+    "input": "schema.json#/$defs/ReadTableV1Input",
+    "output": "schema.json#/$defs/ReadTableV1Output"
   },
   {
     "name": "flame.knowledgebase/read-work.v1",

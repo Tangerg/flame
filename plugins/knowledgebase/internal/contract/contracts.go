@@ -23,6 +23,7 @@ type Contracts struct {
 	Delete      *pluginmcp.Method[wire.DocumentInput, bool]
 	List        *pluginmcp.Method[wire.ListInput, []knowledge.Header]
 	Read        *pluginmcp.Method[wire.ReadInput, wire.DocumentRead]
+	ReadTable   *pluginmcp.Method[wire.TableInput, wire.TableRead]
 	Search      *pluginmcp.Method[wire.SearchInput, []knowledge.Match]
 	AcceptClaim *pluginmcp.Method[wire.ClaimAcceptInput, wire.ClaimReceipt]
 	Move        *pluginmcp.Method[wire.MoveInput, knowledge.Header]
@@ -53,6 +54,7 @@ func NewContracts() (Contracts, error) {
 		List:        pluginmcp.Implement[wire.ListInput, []knowledge.Header](methods, published.ListV1Method),
 		Search:      pluginmcp.Implement[wire.SearchInput, []knowledge.Match](methods, published.SearchV1Method),
 		Read:        pluginmcp.Implement[wire.ReadInput, wire.DocumentRead](methods, published.ReadV1Method),
+		ReadTable:   pluginmcp.Implement[wire.TableInput, wire.TableRead](methods, wire.ReadTable),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

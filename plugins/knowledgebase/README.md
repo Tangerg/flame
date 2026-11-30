@@ -26,6 +26,11 @@ installed contribution's exact release and contract.
 - `flame.knowledgebase/read.v1` accepts `id` and an optional `project` and returns the
   complete original text with its source, revision and index identity, without
   embedding or provider I/O.
+- `flame.knowledgebase/read-table.v1` projects a fixed-layout table from the
+  exact material `id`, `revision`, inspected `header` page and line, and ordered
+  `ranges`. Each populated cell has exact inclusive, one-based Unicode code-point
+  columns on its source line. `read_knowledge_table` uses the same query and the
+  Run's captured Project.
 - `flame.knowledgebase/reindex.v1` accepts `id` and `expectedRevision`, rebuilds the
   index from that exact stored revision and advances the document revision. A
   concurrent edit or deletion refuses publication without replacing its result.
@@ -63,6 +68,15 @@ source. A page reader shows line numbers so a citation can identify one
 document, revision, page and range. Accept a research statement by recording a
 reason and one or more inspected citations. A decision link opens that exact
 claim revision in the owning Project.
+
+Use **Inspect a table** after locating the heading and row lines in the page
+reader. For example, enter `1:3` for the header and `1:4-8` and `2:2-6` on
+separate lines for the body. The projection reads up to 256 lines and 16 columns
+from the selected revision. A tab or two consecutive whitespace characters
+separate columns in fixed-layout text. Repeated matching headings are omitted.
+Rows with a different column count and selections without readable text are
+listed with their source locations. Verify OCR cells against the original page
+before citing a value.
 
 When a document changes, the research view compares each cited range with the
 current text and retains the old passage and reason. Matching ranges stay

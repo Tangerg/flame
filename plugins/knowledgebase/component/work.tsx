@@ -23,7 +23,7 @@ import type {
   MethodInputs,
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import { researchTarget } from "./researchTarget";
+import { citationTarget, researchTarget } from "./researchTarget";
 import { researchArtifacts } from "./pdfMaterial";
 
 const listWork = "flame.knowledgebase/list-work.v1";
@@ -271,14 +271,7 @@ export function WorkReview({
                   onClick={(event) =>
                     context.views?.open(
                       "project-research",
-                      researchTarget({
-                        project,
-                        material: item.documentId,
-                        revision: projectNumber(item.revision),
-                        page: projectNumber(item.page),
-                        firstLine: projectNumber(item.firstLine),
-                        lastLine: projectNumber(item.lastLine),
-                      }),
+                      researchTarget(citationTarget(project, item)),
                       event.currentTarget,
                     )
                   }

@@ -106,6 +106,9 @@ func newServer(library *library) (*sdk.Server, error) {
 		contracts.Read.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ReadInput]) (wire.DocumentRead, error) {
 			return library.read(ctx, command.Input)
 		}),
+		contracts.ReadTable.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TableInput]) (wire.TableRead, error) {
+			return library.readTable(ctx, command.Input)
+		}),
 		contracts.Search.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.SearchInput]) ([]knowledge.Match, error) {
 			return library.search(ctx, command.Input)
 		}),
@@ -155,7 +158,17 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 	if err != nil {
 		return nil, err
 	}
-	return []tool.Tool{search, list, read}, nil
+	table, err := tool.NewFunc(tool.FuncConfig{Name: "read_knowledge_table", Description: contracts.ReadTable.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolTableInput) (wire.TableRead, error) {
+		project, err := runProject(ctx)
+		if err != nil {
+			return wire.TableRead{}, err
+		}
+		return modelResult(library.readTable(ctx, wire.TableInput{Project: project, ToolTableInput: input}))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return []tool.Tool{search, list, read, table}, nil
 }
 
 func runProject(ctx context.Context) (string, error) {

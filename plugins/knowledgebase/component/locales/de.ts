@@ -39,4 +39,15 @@ export const de = {
   pdfCorrectPage: "Extrahierten Seitentext korrigieren",
   pdfPageText: "Text dieser Seite",
   pdfSaveCorrection: "Korrektur speichern",
+  tableTitle: "Tabelle prüfen",
+  tableHeader: "Seite und Zeile der Kopfzeile",
+  tableRanges: "Seite und Zeilenbereich, einer pro Zeile",
+  tableRead: "Ausgewählte Zeilen lesen",
+  tablePosition: "Seite und Zeile",
+  tableCite: "Wert {{value}} aus {{column}} zitieren",
+  tableSelection:
+    "Kopfzeile als 1:3 und Zeilenbereiche als 1:4-8 eingeben, einen pro Zeile.",
+  tableEmpty: "In diesen Bereichen gibt es keine Tabellenzeilen.",
+  tableNoText: "Dieser Bereich enthält keinen lesbaren Text.",
+  tableColumnCount: "Die Spaltenzahl weicht von der Kopfzeile ab.",
 } as const;

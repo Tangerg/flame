@@ -37,4 +37,15 @@ export const ja = {
   pdfCorrectPage: "ページの抽出テキストを修正",
   pdfPageText: "ページのテキスト",
   pdfSaveCorrection: "修正を保存",
+  tableTitle: "表を確認",
+  tableHeader: "見出しのページと行",
+  tableRanges: "ページと行の範囲を 1 行ずつ入力",
+  tableRead: "選択した行を読み込む",
+  tablePosition: "ページと行",
+  tableCite: "{{column}}の値「{{value}}」を引用",
+  tableSelection:
+    "見出しを 1:3、データ行の範囲を 1:4-8 の形式で 1 行ずつ入力します。",
+  tableEmpty: "選択した範囲に表のデータ行がありません。",
+  tableNoText: "この範囲には読み取れるテキストがありません。",
+  tableColumnCount: "列数が見出しと一致しません。",
 } as const;

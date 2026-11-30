@@ -37,4 +37,15 @@ export const en = {
   pdfCorrectPage: "Correct extracted page text",
   pdfPageText: "Page text",
   pdfSaveCorrection: "Save correction",
+  tableTitle: "Inspect a table",
+  tableHeader: "Header page and line",
+  tableRanges: "Page and line ranges, one per line",
+  tableRead: "Read selected lines",
+  tablePosition: "Page and line",
+  tableCite: "Cite {{column}} value {{value}}",
+  tableSelection:
+    "Enter the header as 1:3 and row ranges as 1:4-8, one per line.",
+  tableEmpty: "No table rows in these ranges.",
+  tableNoText: "No readable text in this range.",
+  tableColumnCount: "Column count differs from the header.",
 } as const;

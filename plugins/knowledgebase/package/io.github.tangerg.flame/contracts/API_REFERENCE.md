@@ -14,7 +14,8 @@ Generated from the feature's Go-owned method contracts.
 | `flame.knowledgebase/list-work.v1` | query | installation | List saved Work identities and immutable method versions in one Project. |
 | `flame.knowledgebase/list.v1` | query | installation | List the indexed user documents visible to the caller, shared documents and its Project's own, with their revisions. |
 | `flame.knowledgebase/move.v1` | command | installation | Move an inspected material to another Project without re-embedding its content. This withdraws access from the original Project. |
-| `flame.knowledgebase/read-claim.v1` | query | installation | Read a retained research decision with exact page and line citations, checking current Project access and changes to each cited passage. |
+| `flame.knowledgebase/read-claim.v1` | query | installation | Read a retained research decision with exact source citations, checking current Project access and changes to each cited selection. |
+| `flame.knowledgebase/read-table.v1` | query | installation | Read a table across selected line ranges of an exact material revision. Choose the header line and inspect cited cells and unaligned rows. |
 | `flame.knowledgebase/read-work.v1` | query | installation | Revalidate the Work's original claim revisions and native bytes against current Project access and the latest chart revision. |
 | `flame.knowledgebase/read.v1` | query | installation | Read a stored document or one numbered page at the current or retained revision. Current Project access is checked before returning source metadata or text. |
 | `flame.knowledgebase/reindex.v1` | command | installation | Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role. |

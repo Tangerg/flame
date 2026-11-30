@@ -38,4 +38,15 @@ export const fr = {
   pdfCorrectPage: "Corriger le texte extrait de la page",
   pdfPageText: "Texte de la page",
   pdfSaveCorrection: "Enregistrer la correction",
+  tableTitle: "Examiner un tableau",
+  tableHeader: "Page et ligne de l’en-tête",
+  tableRanges: "Page et plage de lignes, une par ligne",
+  tableRead: "Lire les lignes sélectionnées",
+  tablePosition: "Page et ligne",
+  tableCite: "Citer la valeur {{value}} de {{column}}",
+  tableSelection:
+    "Saisissez l’en-tête au format 1:3 et les plages au format 1:4-8, une par ligne.",
+  tableEmpty: "Aucune ligne de tableau dans ces plages.",
+  tableNoText: "Aucun texte lisible dans cette plage.",
+  tableColumnCount: "Le nombre de colonnes diffère de celui de l’en-tête.",
 } as const;

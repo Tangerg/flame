@@ -19,6 +19,7 @@ func classify(err error) (string, bool) {
 		{errClaimInvalid, "invalid_claim"}, {errWorkInvalid, "invalid_work"}, {errHumanClaim, "not_allowed"}, {errHumanMove, "not_allowed"}, {knowledge.ErrInvalidDocument, "invalid_document"}, {knowledge.ErrRevisionConflict, "revision_conflict"},
 		{knowledge.ErrCapacity, "capacity"}, {knowledge.ErrNotFound, "not_found"},
 		{knowledge.ErrRetired, "retired_document"},
+		{knowledge.ErrTableSelection, "invalid_table_selection"},
 		{knowledge.ErrInvalidIndex, "invalid_index"}, {knowledge.ErrEmbeddingSpace, "embedding_space_changed"},
 		{errHumanPDF, "not_allowed"}, {errPDFTruncated, "pdf_text_truncated"}, {knowledge.ErrPDFProject, "pdf_project"},
 	} {

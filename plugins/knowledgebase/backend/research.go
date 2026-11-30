@@ -39,18 +39,6 @@ func checkClaimProject(project string) error {
 	return nil
 }
 
-func citationText(source materialSource, citation wire.MaterialCitation) (string, bool) {
-	pages := knowledge.SourcePages(source.Text)
-	if citation.Page < 1 || citation.Page > len(pages) {
-		return "", false
-	}
-	lines := strings.Split(pages[citation.Page-1], "\n")
-	if citation.FirstLine < 1 || citation.LastLine < citation.FirstLine || citation.LastLine > len(lines) {
-		return "", false
-	}
-	return strings.Join(lines[citation.FirstLine-1:citation.LastLine], "\n"), true
-}
-
 func (s *store) renderClaim(ctx context.Context, project, id string, revision int64, source claimVersion) (wire.ClaimRead, error) {
 	view := wire.ClaimRead{
 		ClaimSummary: wire.ClaimSummary{ID: id, Revision: revision, State: wire.ClaimCurrent, Statement: source.Statement},
@@ -66,11 +54,11 @@ func (s *store) renderClaim(ctx context.Context, project, id string, revision in
 		if err != nil {
 			return wire.ClaimRead{}, err
 		}
-		before, valid := citationText(original, citation)
+		before, valid := citation.Excerpt(original.Text)
 		if !valid {
 			return wire.ClaimRead{}, errClaimInvalid
 		}
-		after, present := citationText(current, citation)
+		after, present := citation.Excerpt(current.Text)
 		recheck := !present || before != after
 		if recheck {
 			view.State = wire.ClaimRecheck

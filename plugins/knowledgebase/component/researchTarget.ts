@@ -1,4 +1,8 @@
+import { projectNumber } from "@frame/sdk/json";
 import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
+
+export type Citation =
+  MethodInputs["flame.knowledgebase/accept-claim.v1"]["citations"][number];
 
 export type ResearchTarget = {
   project: string;
@@ -8,7 +12,31 @@ export type ResearchTarget = {
   page?: number;
   firstLine?: number;
   lastLine?: number;
+  firstColumn?: number;
+  lastColumn?: number;
 };
+
+export function citationTarget(
+  project: string,
+  citation: Citation,
+): ResearchTarget {
+  return {
+    project,
+    material: citation.documentId,
+    revision: projectNumber(citation.revision),
+    page: projectNumber(citation.page),
+    firstLine: projectNumber(citation.firstLine),
+    lastLine: projectNumber(citation.lastLine),
+    firstColumn:
+      citation.firstColumn === undefined
+        ? undefined
+        : projectNumber(citation.firstColumn),
+    lastColumn:
+      citation.lastColumn === undefined
+        ? undefined
+        : projectNumber(citation.lastColumn),
+  };
+}
 
 export function researchTarget({
   project,
@@ -37,6 +65,8 @@ export function readResearchTarget(value: string): ResearchTarget | undefined {
       page: number(selection.page),
       firstLine: number(selection.firstLine),
       lastLine: number(selection.lastLine),
+      firstColumn: number(selection.firstColumn),
+      lastColumn: number(selection.lastColumn),
     };
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;

@@ -38,4 +38,15 @@ export const es = {
   pdfCorrectPage: "Corregir el texto extraído de la página",
   pdfPageText: "Texto de la página",
   pdfSaveCorrection: "Guardar corrección",
+  tableTitle: "Inspeccionar una tabla",
+  tableHeader: "Página y línea del encabezado",
+  tableRanges: "Página e intervalo de líneas, uno por línea",
+  tableRead: "Leer las líneas seleccionadas",
+  tablePosition: "Página y línea",
+  tableCite: "Citar el valor {{value}} de {{column}}",
+  tableSelection:
+    "Introduce el encabezado como 1:3 y los intervalos como 1:4-8, uno por línea.",
+  tableEmpty: "No hay filas de tabla en estos intervalos.",
+  tableNoText: "Este intervalo no contiene texto legible.",
+  tableColumnCount: "El número de columnas no coincide con el encabezado.",
 } as const;

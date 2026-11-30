@@ -673,7 +673,16 @@ export class Engine {
         const result = await this.#command(
           directory,
           tools.tesseract,
-          [path, "stdout", "--tessdata-dir", tools.tessdata, "-l", "eng"],
+          [
+            path,
+            "stdout",
+            "--tessdata-dir",
+            tools.tessdata,
+            "-l",
+            "eng",
+            "-c",
+            "preserve_interword_spaces=1",
+          ],
           signal,
         );
         const text = result.stdout.trim();

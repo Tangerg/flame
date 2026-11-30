@@ -1,13 +1,14 @@
 package wire
 
-import "github.com/Tangerg/flame/packages/go-sdk/instant"
+import (
+	"github.com/Tangerg/flame/packages/go-sdk/instant"
+	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
+)
 
 type MaterialCitation struct {
 	DocumentID string `json:"documentId" jsonschema:"minLength=1,maxLength=128"`
 	Revision   int64  `json:"revision" jsonschema:"minimum=1"`
-	Page       int    `json:"page" jsonschema:"minimum=1"`
-	FirstLine  int    `json:"firstLine" jsonschema:"minimum=1"`
-	LastLine   int    `json:"lastLine" jsonschema:"minimum=1"`
+	knowledge.SourceRange
 }
 
 type ClaimReadInput struct {

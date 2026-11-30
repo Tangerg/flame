@@ -37,4 +37,15 @@ export const ko = {
   pdfCorrectPage: "페이지에서 추출한 텍스트 수정",
   pdfPageText: "페이지 텍스트",
   pdfSaveCorrection: "수정 저장",
+  tableTitle: "표 확인",
+  tableHeader: "헤더의 페이지와 줄 번호",
+  tableRanges: "페이지와 줄 범위를 한 줄에 하나씩 입력",
+  tableRead: "선택한 줄 읽기",
+  tablePosition: "페이지와 줄",
+  tableCite: "{{column}}의 값 {{value}} 인용",
+  tableSelection:
+    "헤더는 1:3, 데이터 줄 범위는 1:4-8 형식으로 한 줄에 하나씩 입력하세요.",
+  tableEmpty: "선택한 범위에 표 데이터 행이 없습니다.",
+  tableNoText: "이 범위에 읽을 수 있는 텍스트가 없습니다.",
+  tableColumnCount: "열 수가 헤더와 다릅니다.",
 } as const;

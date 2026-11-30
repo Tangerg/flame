@@ -49,6 +49,13 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
+	readTable, err := pluginmcp.NewMethod[wire.TableInput, wire.TableRead](frame.MethodConfig{
+		Name: wire.ReadTable, Kind: frame.Query, Target: extension.ScopeInstallation,
+		Description: "Read a table across selected line ranges of an exact material revision. Choose the header line and inspect cited cells and unaligned rows.",
+	})
+	if err != nil {
+		return nil, err
+	}
 	moveMethod, err := pluginmcp.NewMethod[wire.MoveInput, knowledge.Header](frame.MethodConfig{
 		Name: "flame.knowledgebase/move.v1", Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Move an inspected material to another Project without re-embedding its content. This withdraws access from the original Project.",
@@ -65,7 +72,7 @@ func define() (*plugincontract.Capability, error) {
 	}
 	claimRead, err := pluginmcp.NewMethod[wire.ClaimReadInput, wire.ClaimRead](frame.MethodConfig{
 		Name: "flame.knowledgebase/read-claim.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Read a retained research decision with exact page and line citations, checking current Project access and changes to each cited passage.",
+		Description: "Read a retained research decision with exact source citations, checking current Project access and changes to each cited selection.",
 	})
 	if err != nil {
 		return nil, err
@@ -92,5 +99,5 @@ func define() (*plugincontract.Capability, error) {
 	if err := errors.Join(e1, e2, e3); err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Descriptor(), importPDF.Descriptor(), correctPDF.Descriptor(), reindexMethod.Descriptor(), deleteMethod.Descriptor(), listMethod.Descriptor(), readMethod.Descriptor(), searchMethod.Descriptor(), claimAccept.Descriptor(), claimRead.Descriptor(), claimList.Descriptor(), moveMethod.Descriptor(), acceptWork.Descriptor(), readWork.Descriptor(), listWork.Descriptor())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Descriptor(), importPDF.Descriptor(), correctPDF.Descriptor(), reindexMethod.Descriptor(), deleteMethod.Descriptor(), listMethod.Descriptor(), readMethod.Descriptor(), readTable.Descriptor(), searchMethod.Descriptor(), claimAccept.Descriptor(), claimRead.Descriptor(), claimList.Descriptor(), moveMethod.Descriptor(), acceptWork.Descriptor(), readWork.Descriptor(), listWork.Descriptor())
 }

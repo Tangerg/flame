@@ -31,10 +31,13 @@ import {
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { WorkReview } from "./work";
 import {
+  citationTarget,
   readResearchTarget,
   researchTarget,
+  type Citation,
   type ResearchTarget,
 } from "./researchTarget";
+import { MaterialTable } from "./materialTable";
 import {
   PDFImport,
   PDFPageActions,
@@ -58,7 +61,6 @@ const read = "flame.knowledgebase/read.v1";
 const claims = "flame.knowledgebase/list-claims.v1";
 const readClaim = "flame.knowledgebase/read-claim.v1";
 const accept = "flame.knowledgebase/accept-claim.v1";
-type Citation = MethodInputs[typeof accept]["citations"][number];
 type Messages = ReturnType<typeof useTranslator>;
 
 export function ProjectResearch({ context, locale }: PluginComponentProps) {
@@ -344,6 +346,9 @@ function Research({
     end <= lines.length &&
     lines.slice(start - 1, end).some((line) => line.trim() !== "");
   const mutable = busy || !!retry || project.archived === true;
+  const canCite = !mutable && citations.length < 8;
+  const addCitation = (citation: Citation) =>
+    setCitations((existing) => [...existing, citation]);
   const projectDocument =
     document?.document.project === project.id ? document.document : undefined;
   const exactLink = (value: ResearchTarget) =>
@@ -525,7 +530,15 @@ function Research({
                       selected && index + 1 === start ? citedLine : undefined
                     }
                   >
-                    {selected ? <mark>{line}</mark> : line}
+                    {selected ? (
+                      <CitedLine
+                        line={line}
+                        firstColumn={target.firstColumn}
+                        lastColumn={target.lastColumn}
+                      />
+                    ) : (
+                      line
+                    )}
                   </li>
                 );
               })}
@@ -566,23 +579,35 @@ function Research({
               />
             </FormField>
             <Button
-              disabled={!validLines || citations.length >= 8 || mutable}
+              disabled={!validLines || !canCite}
               onClick={() =>
-                setCitations((existing) => [
-                  ...existing,
-                  {
-                    documentId: document.document.id,
-                    revision: document.document.revision,
-                    page,
-                    firstLine: start,
-                    lastLine: end,
-                  },
-                ])
+                addCitation({
+                  documentId: document.document.id,
+                  revision: document.document.revision,
+                  page,
+                  firstLine: start,
+                  lastLine: end,
+                })
               }
             >
               {t("cite")}
             </Button>
           </RecordGroup>
+        )}
+        {material && (
+          <MaterialTable
+            key={material.id}
+            operations={operations}
+            project={project.id}
+            material={
+              document?.document.id === material.id
+                ? document.document
+                : undefined
+            }
+            canCite={canCite}
+            onCite={addCitation}
+            t={t}
+          />
         )}
       </PanelSection>
       <WorkReview
@@ -617,17 +642,18 @@ function Research({
             {claim.evidence.map((item, index) => (
               <RecordGroup key={index}>
                 <Button
-                  onClick={() =>
-                    setMaterial({
-                      ...scope,
-                      id: item.documentId,
-                      revision: item.revision,
-                      page: item.page,
-                    })
+                  onClick={(event) =>
+                    context.views?.open(
+                      context.component.componentId,
+                      researchTarget(citationTarget(project.id, item)),
+                      event.currentTarget,
+                    )
                   }
                 >
                   {item.title} · {item.source} · {String(item.page)}:
                   {String(item.firstLine)}–{String(item.lastLine)}
+                  {item.firstColumn !== undefined &&
+                    ` · ${item.firstColumn}–${item.lastColumn}`}
                 </Button>
                 <RecordBody>{item.excerpt}</RecordBody>
                 {item.needsRecheck && <Metadata>{t("recheck")}</Metadata>}
@@ -670,12 +696,16 @@ function Research({
                             page,
                             firstLine,
                             lastLine,
+                            firstColumn,
+                            lastColumn,
                           }) => ({
                             documentId,
                             revision,
                             page,
                             firstLine,
                             lastLine,
+                            firstColumn,
+                            lastColumn,
                           }),
                         ),
                     );
@@ -713,6 +743,8 @@ function Research({
               {t("remove")} · {item.documentId} · v{String(item.revision)} ·{" "}
               {String(item.page)}:{String(item.firstLine)}–
               {String(item.lastLine)}
+              {item.firstColumn !== undefined &&
+                ` · ${item.firstColumn}–${item.lastColumn}`}
             </Button>
           ))}
         </RecordGroup>
@@ -752,6 +784,27 @@ function Research({
           </Button>
         </FormActions>
       </PanelSection>
+    </>
+  );
+}
+
+function CitedLine({
+  line,
+  firstColumn,
+  lastColumn,
+}: {
+  line: string;
+  firstColumn?: number;
+  lastColumn?: number;
+}) {
+  if (firstColumn === undefined || lastColumn === undefined)
+    return <mark>{line}</mark>;
+  const columns = Array.from(line);
+  return (
+    <>
+      {columns.slice(0, firstColumn - 1).join("")}
+      <mark>{columns.slice(firstColumn - 1, lastColumn).join("")}</mark>
+      {columns.slice(lastColumn).join("")}
     </>
   );
 }
