@@ -460,4 +460,5 @@ export const ko = {
   "handoff.stale": "대화가 바뀌어 참조를 추가하지 않았습니다. 다시 시도하세요.",
   "research.copySource": "조사 참조 복사",
   "research.sourceCopied": "참조를 복사했습니다. 프로젝트 조사에 붙여넣으세요.",
+  "sales.publish": "판매 분석 게시",
 } satisfies Record<keyof typeof en, string>;

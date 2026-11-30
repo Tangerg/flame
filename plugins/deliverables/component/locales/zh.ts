@@ -441,4 +441,5 @@ export const zh = {
   "handoff.stale": "对话已切换，引用没有放入。请再试一次。",
   "research.copySource": "复制研究引用",
   "research.sourceCopied": "已复制引用，可粘贴到项目研究。",
+  "sales.publish": "发布销售分析",
 } satisfies Record<keyof typeof en, string>;

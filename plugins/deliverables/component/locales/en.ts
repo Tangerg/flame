@@ -465,4 +465,5 @@ export const en = {
     "The conversation changed, so the reference was not added. Try again.",
   "research.copySource": "Copy research reference",
   "research.sourceCopied": "Reference copied. Paste it in Project Research.",
+  "sales.publish": "Publish sales analysis",
 } as const;

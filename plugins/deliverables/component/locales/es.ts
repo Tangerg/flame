@@ -467,4 +467,5 @@ export const es = {
   "research.copySource": "Copiar referencia de investigación",
   "research.sourceCopied":
     "Referencia copiada. Pégala en la investigación del proyecto.",
+  "sales.publish": "Publicar el análisis de ventas",
 } satisfies Record<keyof typeof en, string>;

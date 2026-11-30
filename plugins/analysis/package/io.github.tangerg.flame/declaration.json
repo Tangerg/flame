@@ -1,0 +1,25 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "contributions": [
+    {
+      "id": "sales-analysis",
+      "server": "analysis",
+      "export": "sales-analysis",
+      "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    }
+  ],
+  "components": [
+    {
+      "id": "sales-analysis",
+      "title": "Sales analysis",
+      "localizedTitles": {
+        "zh": "销售分析"
+      },
+      "scope": "client",
+      "placement": "projectView",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "SalesAnalysis",
+      "contribution": "sales-analysis"
+    }
+  ]
+}

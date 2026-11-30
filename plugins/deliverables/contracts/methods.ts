@@ -8,6 +8,7 @@ export const METHODS = Object.freeze({
   sheets: "flame.deliverables/sheets.v1",
   blocks: "flame.deliverables/blocks.v1",
   create: "flame.deliverables/create.v1",
+  publishSales: "flame.deliverables/publish-sales-analysis.v1",
   edit: "flame.deliverables/edit.v1",
   upload: "flame.deliverables/upload.v1",
   uploads: "flame.deliverables/uploads.v1",

@@ -466,4 +466,5 @@ export const ja = {
   "research.copySource": "調査参照をコピー",
   "research.sourceCopied":
     "参照をコピーしました。プロジェクト調査に貼り付けてください。",
+  "sales.publish": "売上分析を発行",
 } satisfies Record<keyof typeof en, string>;

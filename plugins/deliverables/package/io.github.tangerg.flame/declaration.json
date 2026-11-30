@@ -18,7 +18,14 @@
       "id": "deliverables",
       "server": "deliverables",
       "export": "deliverables",
-      "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+      "contract": "io.github.tangerg.flame/contracts/capability.generated.json",
+      "requires": [
+        {
+          "id": "sales-analysis",
+          "contract": "io.github.tangerg.flame/sales-analysis/analysis.generated.json",
+          "optional": true
+        }
+      ]
     }
   ],
   "components": [

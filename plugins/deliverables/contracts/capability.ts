@@ -3,12 +3,16 @@ import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk/mcp";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 import { STAGED_OPERATIONS, formatSchema, officeFormatSchema } from "./content";
 import { authorSchema } from "./evidence";
+import { publishSales } from "./sales";
 
 import { METHODS } from "./methods";
 export { METHODS } from "./methods";
 
 const stagedEdits = Object.entries(STAGED_OPERATIONS)
-  .map(([format, operations]) => `${format.toUpperCase()} ${operations.join(", ")}`)
+  .map(
+    ([format, operations]) =>
+      `${format.toUpperCase()} ${operations.join(", ")}`,
+  )
   .join(". ");
 
 const id = z.string().regex(/^[a-f0-9]{64}$/);
@@ -204,6 +208,7 @@ export const schemas = Object.freeze({
     provenance,
     project: project.optional(),
   }),
+  publishSales,
   edit: expected.extend({ operationsJSON: json }),
   restore: expected.extend({ revision: id }),
   copy: selected.extend({ title, project: project.optional() }),
@@ -312,6 +317,14 @@ function method(
 }
 
 export const definitions = [
+  method(
+    "publishSales",
+    "command",
+    "Publish an editable workbook or report from the current retained sales analysis result, or regenerate the inspected original publication in the same Project.",
+    schemas.publishSales,
+    schemas.revision,
+    "host",
+  ),
   method(
     "catalog",
     "query",

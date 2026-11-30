@@ -16,6 +16,7 @@ import type { DeliverablesState } from "./useDeliverables";
 // The label of the control that starts each command.
 const COMMAND_LABELS: Record<CommandMethod, string> = {
   [METHODS.create]: "author.create",
+  [METHODS.publishSales]: "sales.publish",
   [METHODS.edit]: "edit.apply",
   [METHODS.upload]: "import.submit",
   [METHODS.append]: "import.submit",

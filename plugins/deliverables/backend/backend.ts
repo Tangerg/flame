@@ -25,6 +25,7 @@ import {
   toolResult,
 } from "./model";
 import { Application, decodeInput } from "./application";
+import { salesReader } from "./sales";
 import { Engine } from "./engine";
 import { Formats } from "./format-process";
 import manifest from "../package/plugin.json";
@@ -76,7 +77,12 @@ export function createBackend(
     context.defer(() => archive.close());
     const engine = new Engine(environment, data);
     const formats = new Formats(formatEntry);
-    application = new Application(archive, engine, formats);
+    application = new Application(
+      archive,
+      engine,
+      formats,
+      salesReader(context),
+    );
     return {
       close: async () => {
         const results = await Promise.allSettled([

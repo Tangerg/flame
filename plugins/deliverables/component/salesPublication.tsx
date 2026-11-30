@@ -1,0 +1,203 @@
+import { useEffect, useState } from "react";
+import { failureText } from "@flame/component-sdk";
+import {
+  Button,
+  Disclosure,
+  FormActions,
+  FormField,
+  Metadata,
+  Select,
+  TextArea,
+  TextField,
+} from "@flame/ui";
+import { METHODS } from "../contracts/methods";
+import {
+  publishSales,
+  salesProcessing,
+  salesDependency,
+  salesSourceFromURI,
+} from "../contracts/sales";
+import type { DocumentRead } from "./types";
+import type { DeliverablesState } from "./useDeliverables";
+
+const en = {
+  title: "Publish a sales analysis",
+  source: "Paste the delivery reference from Sales analysis",
+  documentTitle: "Deliverable title",
+  format: "Format",
+  create: "Create from result",
+  update: "Regenerate this publication",
+  open: "Open original sales result",
+  invalid: "Enter a valid reference and deliverable title.",
+};
+const zh: typeof en = {
+  title: "发布销售分析",
+  source: "粘贴销售分析中的交付引用",
+  documentTitle: "成果标题",
+  format: "格式",
+  create: "从结果创建",
+  update: "重新生成这份成果",
+  open: "打开原始销售分析结果",
+  invalid: "请输入有效的交付引用和成果标题。",
+};
+
+export function SalesPublication({
+  state,
+  document,
+  locale,
+}: {
+  state: DeliverablesState;
+  document?: DocumentRead;
+  locale: string;
+}) {
+  const { context, signal } = state;
+  const t = locale.startsWith("zh") ? zh : en;
+  const [available, setAvailable] = useState(false);
+  const [reference, setReference] = useState("");
+  const [title, setTitle] = useState("");
+  const [format, setFormat] = useState<"docx" | "xlsx">("xlsx");
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    const binding = context.binding;
+    if (!binding) return;
+    void context
+      .track(() =>
+        context.runtime.plugins.resolveRequirements(
+          {
+            installationId: binding.installationId,
+            digest: binding.digest,
+            contribution: binding.contribution,
+          },
+          signal,
+        ),
+      )
+      .then(
+        (result) => {
+          if (!signal.aborted)
+            setAvailable(
+              !!result.data.find(({ id }) => id === salesDependency)?.bindings
+                .length,
+            );
+        },
+        (cause) => {
+          if (!signal.aborted) setError(failureText(cause));
+        },
+      );
+  }, [context, signal]);
+  const retained = salesProcessing.safeParse(
+    document?.processingJSON ? JSON.parse(document.processingJSON) : undefined,
+  );
+  const basis = retained.data?.salesAnalysis;
+  const original = document?.revision.provenance.sources
+    .map((source) => salesSourceFromURI(source.uri))
+    .find((source) => source !== undefined);
+  const selectedFormat = document?.revision.format;
+  const update =
+    document &&
+    basis &&
+    document.document.head === document.revision.id &&
+    (selectedFormat === "docx" || selectedFormat === "xlsx")
+      ? {
+          format: selectedFormat,
+          update: {
+            id: document.document.id,
+            expectedRevision: document.revision.id,
+          },
+        }
+      : undefined;
+
+  async function submit(regenerate: boolean) {
+    const target = regenerate ? update : { format, title: title.trim() };
+    if (!target || state.blocked) return;
+    setError(undefined);
+    let source: unknown;
+    try {
+      source = JSON.parse(reference);
+    } catch (cause) {
+      if (!(cause instanceof SyntaxError)) throw cause;
+      setError(t.invalid);
+      return;
+    }
+    const input = publishSales.safeParse({ ...target, source });
+    if (
+      !input.success ||
+      (context.project && input.data.source.project !== context.project.id)
+    ) {
+      setError(t.invalid);
+      return;
+    }
+    const selection = state.selection;
+    await state.run(METHODS.publishSales, input.data, (revision) =>
+      state.selectRevision(revision, selection),
+    );
+  }
+  if (!available && !original && !error) return null;
+  return (
+    <Disclosure title={t.title}>
+      {available && (
+        <>
+          <FormField label={t.source}>
+            <TextArea
+              value={reference}
+              rows={2}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </FormField>
+          <FormField label={t.documentTitle}>
+            <TextField
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </FormField>
+          <FormField label={t.format}>
+            <Select
+              label={t.format}
+              value={format}
+              onValueChange={(value) =>
+                setFormat(value === "xlsx" ? "xlsx" : "docx")
+              }
+              options={[
+                { value: "xlsx", label: "Excel (.xlsx)" },
+                { value: "docx", label: "Word (.docx)" },
+              ]}
+            />
+          </FormField>
+          <FormActions label={t.title}>
+            <Button
+              disabled={!reference.trim() || !title.trim() || state.blocked}
+              onClick={() => void submit(false)}
+            >
+              {t.create}
+            </Button>
+            {update && (
+              <Button
+                disabled={!reference.trim() || state.blocked}
+                onClick={() => void submit(true)}
+              >
+                {t.update}
+              </Button>
+            )}
+          </FormActions>
+        </>
+      )}
+      {original && context.views?.openRelated && (
+        <Button
+          onClick={(event) => {
+            void context.views!.openRelated!(
+              salesDependency,
+              original.installationId,
+              "sales-analysis",
+              original.project + "/" + original.resultId,
+              event.currentTarget,
+            ).catch((cause) => {
+              if (!signal.aborted) setError(failureText(cause));
+            });
+          }}
+        >
+          {t.open}
+        </Button>
+      )}
+      {error && <Metadata role="alert">{error}</Metadata>}
+    </Disclosure>
+  );
+}

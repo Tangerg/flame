@@ -474,4 +474,5 @@ export const de = {
   "research.copySource": "Rechercheverweis kopieren",
   "research.sourceCopied":
     "Verweis kopiert. Füge ihn in die Projektrecherche ein.",
+  "sales.publish": "Verkaufsanalyse veröffentlichen",
 } satisfies Record<keyof typeof en, string>;

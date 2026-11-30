@@ -112,6 +112,14 @@
     "output": "schema.json#/$defs/ListV1Output"
   },
   {
+    "name": "flame.deliverables/publish-sales-analysis.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Publish an editable workbook or report from the current retained sales analysis result, or regenerate the inspected original publication in the same Project.",
+    "input": "schema.json#/$defs/PublishSalesAnalysisV1Input",
+    "output": "schema.json#/$defs/PublishSalesAnalysisV1Output"
+  },
+  {
     "name": "flame.deliverables/read.v1",
     "kind": "query",
     "target": "installation",

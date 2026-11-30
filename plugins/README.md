@@ -13,6 +13,10 @@ reviews Plan revisions and contributes the composer progress view. Runtime
 commits the accepted state and preserves the original provider binding. See
 [Goals](goals/README.md) and [Plans](plans/README.md).
 
+Sales Analysis (`analysis`) owns source CSV revisions, reproducible monthly
+calculations and retained results. Deliverables publishes the same result to
+native editable Excel and Word revisions. See [Sales Analysis](analysis/README.md).
+
 Code intelligence (`codeintel`) owns language-server queries and version-bound
 formatting and diagnostics. Runtime retains the only file mutation path; the
 provider computes against supplied snapshots and never commits those transformations.

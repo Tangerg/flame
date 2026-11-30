@@ -35,6 +35,7 @@ import { catalogs } from "./catalogs";
 import { Capabilities, inspectRevision, readCatalog } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
 import { Inspector } from "./inspector";
+import { SalesPublication } from "./salesPublication";
 import type { DraftFormat, DraftOperation } from "../contracts/content";
 import { DraftStore } from "./draft-storage";
 import type { DraftUpdate } from "./live-draft";
@@ -180,6 +181,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
       <Disclosure title={t("import.open")} keepMounted>
         <ImportForm state={state} t={t} />
       </Disclosure>
+      <SalesPublication state={state} document={document} locale={locale} />
       <ArchiveList
         state={state}
         dateTime={dateTime}

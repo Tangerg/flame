@@ -88,7 +88,8 @@ For imported PDF revisions, the render report retains embedded text in page
 order. When Tesseract is configured, it also reads pages where Poppler found
 no embedded text. Each such page carries an OCR, empty or failure observation
 beside the original preview. The extracted text uses a form-feed separator
-between pages, including empty pages. Use the original preview to verify text
+between pages, including empty pages. OCR preserves multiple interword spaces
+for fixed-layout table inspection. Use the original preview to verify text
 and placement before citing it. Rendering leaves the native revision intact.
 In a Project, copy the research reference from a retained render to import its
 extraction in Knowledgebase. The reference selects the native revision, render
@@ -98,6 +99,23 @@ Configure Poppler text extraction, an absolute Tesseract executable and the
 read-only directory that contains `eng.traineddata`. Admit the binary, library and trained-data roots
 through the existing installation settings. OCR shares the renderer's
 confinement, limits, cancellation and scratch cleanup.
+
+### Sales analysis publications
+
+Enable Sales Analysis and Deliverables, then paste a current result's delivery
+reference under **Publish sales analysis**. The installed Analysis dependency
+supplies the exact Project result. Deliverables projects its existing values
+into editable Word or Excel bytes, including a monthly chart in Excel.
+
+Regenerate a selected publication with a newer result for the same dataset.
+The command requires the inspected native head and records a new revision
+of that document with the new result, input checksum and SQL evidence. If a
+person has edited the previous publication, continue in the native editor or
+create a new publication with the updated figures. Earlier revisions and their
+sources remain available in the history.
+Changing Analysis enablement withdraws the old dependency binding. Reconnect
+the Deliverables backend in MCP settings to read its archive under the new
+binding. Reading a saved Office revision does not require Analysis to run.
 
 ## Interaction
 

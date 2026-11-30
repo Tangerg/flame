@@ -15,6 +15,12 @@ import { Engine } from "./engine";
 import { encodeArchive, type Format } from "./formats";
 import { Formats } from "./format-process";
 import { refusal } from "./refusal";
+import {
+  salesProcessing,
+  type SalesPublication,
+  type SalesResult,
+} from "../contracts/sales";
+import { salesPublication } from "./sales";
 
 export function asset(
   command: string,
@@ -51,6 +57,7 @@ interface RevisionSource {
 interface Derived {
   bytes: Uint8Array;
   processing?: unknown;
+  provenance?: Provenance;
 }
 
 // Builds each revision's bytes and evidence before the archive commits it; the
@@ -113,6 +120,80 @@ export class RevisionPreparation {
       operation: "create",
       bytes,
     });
+  }
+
+  async prepareSalesPublication(
+    context: CallContext,
+    value: SalesPublication,
+    result: SalesResult,
+    command: string,
+    now: string,
+  ) {
+    if ("title" in value) {
+      const { contentJSON, basis, provenance } = salesPublication(
+        value,
+        result,
+        value.title,
+      );
+      const bytes = await this.#formats.create(
+        value.format,
+        contentJSON,
+        context.signal,
+      );
+      return this.#initial(context, command, now, {
+        title: value.title,
+        format: value.format,
+        project: basis.project,
+        bytes,
+        operation: "create",
+        provenance,
+        processing: { salesAnalysis: basis },
+      });
+    }
+    const header = this.#archive.document(value.update.id).snapshot();
+    if (
+      header.project !== value.source.project ||
+      header.format !== value.format
+    )
+      throw refusal(
+        "document_not_found",
+        "no matching sales publication in this project",
+      );
+    const previous = this.#archive.revision(
+      header.id,
+      value.update.expectedRevision,
+    );
+    const retained = salesProcessing.safeParse(previous.processing);
+    if (
+      !retained.success ||
+      retained.data.salesAnalysis.installationId !==
+        value.source.installationId ||
+      retained.data.salesAnalysis.datasetId !== result.dataset.datasetId
+    )
+      throw refusal(
+        "publication_changed",
+        "the inspected revision is not a generated publication from this dataset",
+      );
+    const { contentJSON, basis, provenance } = salesPublication(
+      value,
+      result,
+      header.title,
+    );
+    return this.prepareRevision(
+      context,
+      value.update,
+      command,
+      now,
+      async () => ({
+        bytes: await this.#formats.create(
+          value.format,
+          contentJSON,
+          context.signal,
+        ),
+        provenance,
+        processing: { salesAnalysis: basis },
+      }),
+    );
   }
 
   async prepareImport(
@@ -198,7 +279,7 @@ export class RevisionPreparation {
     base.requireHead(value.expectedRevision);
     const header = base.snapshot();
     const source = this.#archive.revision(value.id, value.expectedRevision);
-    const { bytes, processing } = await derive({
+    const { bytes, processing, provenance } = await derive({
       id: source.metadata.id,
       sha256: source.metadata.sha256,
       format: header.format,
@@ -218,7 +299,7 @@ export class RevisionPreparation {
       ...origin,
       createdAt: now,
       bytes,
-      provenance: source.metadata.provenance,
+      provenance: provenance ?? source.metadata.provenance,
     });
     const prepared = { metadata, bytes, inspection, processing };
     return () => this.#archive.reviseDocument(prepared);
