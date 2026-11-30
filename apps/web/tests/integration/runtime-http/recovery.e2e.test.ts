@@ -2,7 +2,14 @@ import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
-import { asRunId, asSessionId, createSidecarClient, type FlameClient } from "@flame/runtime-client";
+import {
+  asRunId,
+  asSessionId,
+  createFlameClient,
+  createHttpTransport,
+  createSidecarClient,
+  type FlameClient,
+} from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -47,6 +54,7 @@ import {
   within,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
+import { MemoryMutationStorage } from "./mutationStorage";
 import { openWebSession } from "./webSessionFixture";
 import { faultUnaryResponse } from "./transportFaults";
 
@@ -382,6 +390,79 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       web.dispose();
       await client.close();
       await fixture.client.sessions.delete(sourceId);
+    }
+  }, 30_000);
+
+  it("recovers an unconfirmed import after reloading the installed command", async () => {
+    const source = await fixture.client.sessions.create({
+      title: "Original export",
+      workspace: { path: fixture.root },
+    });
+    const sessionId = asSessionId(source.id);
+    const { artifact } = await fixture.client.sessions.export(sessionId, "json");
+    if (!artifact) throw new Error("JSON export omitted its Session artifact");
+    const storage = new MemoryMutationStorage();
+    const keys: string[] = [];
+    const client = (loseReceipt: boolean) =>
+      createFlameClient(
+        createHttpTransport({
+          baseUrl: fixture.baseUrl,
+          fetch: async (url, init) => {
+            const response = await fetch(url, init);
+            const headers = new Headers(init?.headers);
+            if (headers.get(HTTP_HEADERS.method) === "sessions.import") {
+              const key = headers.get(HTTP_HEADERS.idempotencyKey);
+              if (!key) throw new Error("the import command omitted its key");
+              keys.push(key);
+              if (loseReceipt && response.ok) {
+                await response.arrayBuffer();
+                throw new Error("the original import reply was lost");
+              }
+            }
+            return response;
+          },
+        }),
+        { capabilities: () => fixture.negotiated, mutationStorage: storage },
+      );
+    const first = client(true);
+    const reopened = client(false);
+    const importFromPicker = (runtime: FlameClient) => {
+      const { signal } = new AbortController();
+      return createSessionImport()(
+        { runtime, track: (start) => start(signal) },
+        { signal, pickTextFile: async () => JSON.stringify(artifact) },
+        (key) => key,
+      );
+    };
+    const rename = async (title: string) => {
+      const current = await fixture.client.sessions.get(sessionId);
+      return fixture.client.sessions.update({
+        sessionId,
+        title,
+        expectedRevision: current.revision,
+      });
+    };
+    try {
+      await rename("Awaiting imported history");
+      await expect(importFromPicker(first)).rejects.toThrow("import.unconfirmed");
+      await first.close();
+      expect(storage.size).toBe(1);
+      expect(JSON.stringify(storage.snapshot())).not.toContain(source.title);
+      await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
+        title: source.title,
+      });
+      await rename("Edited after the original import");
+      const beforeRecovery = keys.length;
+      await expect(importFromPicker(reopened)).resolves.toBe("import.success");
+      expect(keys).toHaveLength(beforeRecovery + 1);
+      expect(new Set(keys).size).toBe(1);
+      expect(storage.size).toBe(0);
+      await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
+        title: "Edited after the original import",
+      });
+    } finally {
+      await Promise.all([first.close(), reopened.close()]);
+      await fixture.client.sessions.delete(sessionId);
     }
   }, 30_000);
 

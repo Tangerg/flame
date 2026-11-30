@@ -393,11 +393,17 @@ export function openDurableMutationJournal(
             "Runtime mutation key belongs to a different command",
           );
         }
-        if (claimed({ namespace: scope.namespace, idempotencyKey: requestedKey })) {
-          throw new MutationJournalOwnershipError(
-            "Runtime mutation identity is already owned by an active command",
-          );
-        }
+      } else if (method === "sessions.import") {
+        // Reselecting the archive supplies the original bytes after a client reload.
+        entry = entries.find((pending) =>
+          matchesCommand(pending, method, params, pending.requestMeta),
+        );
+      }
+      const key = entry?.idempotencyKey ?? requestedKey;
+      if (key !== undefined && claimed({ namespace: scope.namespace, idempotencyKey: key })) {
+        throw new MutationJournalOwnershipError(
+          "Runtime mutation identity is already owned by an active command",
+        );
       }
       if (!entry) {
         if (entries.length >= MAX_ENTRIES) {
