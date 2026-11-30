@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useComposer } from "@/features/composer/public/composer";
-import { DropdownMenu } from "@/ui/atoms/menu";
+import { DropdownMenu } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { captureComposerSelectionQuote } from "@/features/composer/public/selectionQuote";
 interface QuoteIntent {

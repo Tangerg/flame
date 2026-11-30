@@ -1,0 +1,512 @@
+import {
+  failureText,
+  type CapturedWorkspaceFiles,
+  type DirectoryEntry,
+  type Translate,
+  type WorkspaceTreeChange,
+} from "@flame/component-sdk";
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  File,
+  Folder,
+  FolderOpen,
+} from "@flame/icons/react";
+import {
+  Button,
+  ContextMenu,
+  Icon,
+  handoffFocus,
+  isImeKey,
+  useContentVisible,
+  useCopy,
+} from "@flame/ui";
+import {
+  color,
+  fontSize,
+  layout,
+  radius,
+  space,
+  surface,
+} from "@flame/ui/tokens.stylex";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefObject,
+  createContext,
+  useContext,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  TreeButton,
+  Collection,
+  I18nProvider,
+  type Key,
+  ListLayout,
+  Tree,
+  TreeItem,
+  TreeItemContent,
+  TreeLoadMoreItem,
+  Virtualizer,
+} from "@flame/ui/virtual-tree";
+
+const styles = {
+  tree: {
+    flex: "1 1 0",
+    minHeight: 0,
+    overflow: "auto",
+    paddingBlock: space.s2,
+  },
+  row: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s1_5,
+    minHeight: "2rem",
+    marginInline: `calc(${layout.compactGutter} - ${space.s3})`,
+    paddingInline: space.s3,
+    paddingBlock: space.s1,
+    fontSize: fontSize.uiSm,
+    color: color.fg,
+    borderRadius: radius.sm,
+  },
+  chevron: { display: "flex", flexShrink: 0, width: "var(--icon-xs)" },
+  name: { flex: 1, overflowWrap: "anywhere" },
+  mark: {
+    width: "0.375rem",
+    height: "0.375rem",
+    borderRadius: "50%",
+    background: "currentColor",
+  },
+  statuses: {
+    flexShrink: 0,
+    maxHeight: "40vh",
+    overflow: "auto",
+    paddingInline: layout.compactGutter,
+  },
+} satisfies Record<string, CSSProperties>;
+
+class FileTreeLayout extends ListLayout<unknown> {
+  protected override shouldInvalidateEverything(
+    context: Parameters<ListLayout<unknown>["update"]>[0],
+  ): boolean {
+    const { heightChanged, widthChanged } = context;
+    return super.shouldInvalidateEverything(
+      heightChanged && !widthChanged
+        ? { ...context, sizeChanged: false }
+        : context,
+    );
+  }
+}
+
+type TreeContext = {
+  files: CapturedWorkspaceFiles;
+  t: Translate;
+  changes: ReadonlyMap<string, WorkspaceTreeChange>;
+  changedFolders: ReadonlySet<string>;
+};
+const Source = createContext<TreeContext | null>(null);
+
+function useTree() {
+  const value = useContext(Source);
+  if (!value) throw new Error("File tree requires a workspace");
+  return value;
+}
+
+function useDirectory(path: string, enabled: boolean) {
+  const { files } = useTree();
+  const visible = useContentVisible();
+  const directory = files.useDirectory(path, enabled && visible);
+  const entries = new Map<string, DirectoryEntry>();
+  for (const page of directory.pages ?? [])
+    for (const entry of page.data) entries.set(entry.path, entry);
+  return {
+    ...directory,
+    entries: [...entries.values()].sort(
+      (left, right) =>
+        Number(right.type === "dir") - Number(left.type === "dir") ||
+        left.name.localeCompare(right.name),
+    ),
+    last: directory.pages?.at(-1),
+  };
+}
+
+type Directory = ReturnType<typeof useDirectory>;
+
+function More({ directory }: { directory: Directory }) {
+  const { t } = useTree();
+  if (
+    !directory.hasNextPage ||
+    directory.isError ||
+    directory.last?.coverage.budgetExhausted
+  ) {
+    return null;
+  }
+  return (
+    <TreeLoadMoreItem
+      isLoading={directory.isFetchingNextPage}
+      onLoadMore={() => void directory.fetchNextPage()}
+    >
+      <span role="status">{t("loading")}</span>
+    </TreeLoadMoreItem>
+  );
+}
+
+function DirectoryFeedback({
+  directory,
+  focusTarget,
+}: {
+  directory: Directory;
+  focusTarget: RefObject<HTMLDivElement | null>;
+}) {
+  const { t } = useTree();
+  const { isError, isFetchNextPageError, hasNextPage, last, pages } = directory;
+  if (isError)
+    return (
+      <div role="alert">
+        <p>
+          {failureText(
+            directory.error,
+            t(pages?.length ? "refreshFailed" : "readFailed"),
+          )}
+        </p>
+        <Button
+          onClick={(event) => {
+            handoffFocus(event.currentTarget, focusTarget.current);
+            void (isFetchNextPageError
+              ? directory.fetchNextPage()
+              : directory.refetch());
+          }}
+        >
+          {t("retry")}
+        </Button>
+      </div>
+    );
+  if (hasNextPage && last?.coverage.budgetExhausted)
+    return (
+      <Button
+        onClick={(event) => {
+          handoffFocus(event.currentTarget, focusTarget.current);
+          void directory.fetchNextPage();
+        }}
+      >
+        {t("more")}
+      </Button>
+    );
+  return null;
+}
+
+const marks = { add: "A", del: "D", mod: "M", renamed: "R" } as const;
+
+function Item({
+  entry,
+  expanded,
+  ancestorsExpanded,
+  currentPath,
+}: {
+  id: string;
+  entry: DirectoryEntry;
+  expanded: ReadonlySet<Key>;
+  ancestorsExpanded: boolean;
+  currentPath: string | null;
+}) {
+  const { files, t, changes, changedFolders } = useTree();
+  const origin = useRef<HTMLDivElement>(null);
+  const changeId = useId();
+  const folder = entry.type === "dir";
+  const open = folder && ancestorsExpanded && expanded.has(entry.path);
+  const directory = useDirectory(entry.path, open);
+  const change = changes.get(entry.path);
+  const changedBelow = folder && !change && changedFolders.has(entry.path);
+  const current = !folder && entry.path === currentPath;
+  return (
+    <TreeItem
+      ref={origin}
+      id={entry.path}
+      textValue={entry.name}
+      aria-label={entry.name}
+      aria-describedby={change || changedBelow ? changeId : undefined}
+      data-file-path={entry.path}
+      data-focus-inset=""
+      hasChildItems={folder}
+      onAction={
+        folder
+          ? undefined
+          : () => {
+              if (origin.current) files.open(entry.path, origin.current);
+            }
+      }
+    >
+      <TreeItemContent>
+        {({ isExpanded, level }) => (
+          <div
+            aria-current={current ? "true" : undefined}
+            aria-busy={folder && directory.isFetching ? true : undefined}
+            title={
+              change?.previousPath
+                ? `${change.previousPath} → ${entry.path}`
+                : entry.path
+            }
+            style={{
+              ...styles.row,
+              paddingInlineStart: `calc(${space.s3} + ${level - 1} * (var(--icon-xs) + ${space.s1_5}))`,
+              backgroundColor: current ? surface.selected : undefined,
+            }}
+          >
+            {folder ? (
+              <TreeButton slot="chevron" style={styles.chevron}>
+                <Icon
+                  glyph={isExpanded ? ChevronDown : ChevronRight}
+                  size="xs"
+                />
+              </TreeButton>
+            ) : (
+              <span aria-hidden="true" style={styles.chevron} />
+            )}
+            <Icon glyph={folder ? Folder : File} size="sm" />
+            <span style={styles.name}>
+              {entry.name}
+              {change?.previousPath && <> ← {change.previousPath}</>}
+            </span>
+            {(change || changedBelow) && (
+              <span hidden id={changeId}>
+                {change
+                  ? t(change.change, {
+                      path: change.previousPath ?? entry.path,
+                    })
+                  : t("below")}
+              </span>
+            )}
+            {change && <span aria-hidden="true">{marks[change.change]}</span>}
+            {changedBelow && <span aria-hidden="true" style={styles.mark} />}
+          </div>
+        )}
+      </TreeItemContent>
+      {folder && (
+        <Collection
+          items={directory.entries}
+          dependencies={[expanded, open, currentPath]}
+        >
+          {(child) => (
+            <Item
+              id={child.path}
+              entry={child}
+              expanded={expanded}
+              ancestorsExpanded={open}
+              currentPath={currentPath}
+            />
+          )}
+        </Collection>
+      )}
+      {open && <More directory={directory} />}
+    </TreeItem>
+  );
+}
+
+function ExpandedDirectoryFeedback({
+  path,
+  focusTarget,
+}: {
+  path: string;
+  focusTarget: RefObject<HTMLDivElement | null>;
+}) {
+  const { t } = useTree();
+  const directory = useDirectory(path, true);
+  if (!directory.isError && !directory.last?.coverage.budgetExhausted) {
+    return directory.last?.complete && !directory.entries.length ? (
+      <p role="status" aria-label={path}>
+        {path} · {t("empty")}
+      </p>
+    ) : null;
+  }
+  return (
+    <div aria-label={path}>
+      <strong>{path}</strong>
+      <DirectoryFeedback directory={directory} focusTarget={focusTarget} />
+    </div>
+  );
+}
+
+function workingTree(data: readonly WorkspaceTreeChange[] | undefined) {
+  const changes = new Map<string, WorkspaceTreeChange>();
+  const changedFolders = new Set<string>();
+  for (const change of data ?? []) {
+    changes.set(change.path, change);
+    for (const path of [change.path, change.previousPath]) {
+      if (!path) continue;
+      const parts = path.split("/");
+      for (let depth = 1; depth < parts.length; depth++)
+        changedFolders.add(parts.slice(0, depth).join("/"));
+    }
+  }
+  return { changes, changedFolders };
+}
+
+export function FileTree({
+  files,
+  locale,
+  t,
+}: {
+  files: CapturedWorkspaceFiles;
+  locale: string;
+  t: Translate;
+}) {
+  const data = files.useChanges();
+  const source = useMemo(
+    () => ({ files, t, ...workingTree(data) }),
+    [files, t, data],
+  );
+  return (
+    <I18nProvider locale={locale}>
+      <Source value={source}>
+        <TreeViewport />
+      </Source>
+    </I18nProvider>
+  );
+}
+
+function TreeViewport() {
+  const { files, t } = useTree();
+  const directory = useDirectory("", true);
+  const tree = useRef<HTMLDivElement>(null);
+  const [menuPath, setMenuPath] = useState("");
+  const [failure, setFailure] = useState<string>();
+  const copy = useCopy(menuPath, t("copy"));
+  const { lastFilePath, expandedDirs } = files.useNavigation();
+  const expanded = useMemo(() => new Set<Key>(expandedDirs), [expandedDirs]);
+  const statusPaths = expandedDirs.filter((path) =>
+    path
+      .split("/")
+      .slice(0, -1)
+      .every((_, index, parents) =>
+        expanded.has(parents.slice(0, index + 1).join("/")),
+      ),
+  );
+  const onTreeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      isImeKey(event.nativeEvent) ||
+      !["Enter", "ArrowLeft", "ArrowRight"].includes(event.key)
+    )
+      return;
+    const row = event.target;
+    if (
+      row instanceof HTMLElement &&
+      row.ownerDocument.activeElement === row &&
+      tree.current?.contains(row) &&
+      row.matches('[role="row"][data-file-path]') &&
+      !(event.key === "Enter" && row.hasAttribute("data-has-child-items"))
+    ) {
+      event.preventDefault();
+    }
+  };
+  return (
+    <ContextMenu.Root>
+      {failure && (
+        <div role="alert" style={styles.statuses}>
+          {failure}
+          <Button
+            onClick={(event) => {
+              handoffFocus(event.currentTarget, tree.current);
+              setFailure(undefined);
+            }}
+          >
+            {t("close")}
+          </Button>
+        </div>
+      )}
+      <ContextMenu.Trigger
+        onKeyDownCapture={onTreeKey}
+        style={{
+          display: "flex",
+          flex: "1 1 0",
+          minHeight: 0,
+          flexDirection: "column",
+        }}
+        onContextMenu={(event) => {
+          const row =
+            event.target instanceof Element
+              ? event.target.closest<HTMLElement>("[data-file-path]")
+              : null;
+          if (!row?.dataset.filePath || !event.currentTarget.contains(row)) {
+            event.preventBaseUIHandler();
+            return;
+          }
+          setMenuPath(row.dataset.filePath);
+        }}
+      >
+        <Virtualizer layout={FileTreeLayout} shouldObserveItemSize>
+          <Tree
+            ref={tree}
+            aria-label={t("title")}
+            expandedKeys={expanded}
+            onExpandedChange={(keys) =>
+              files.setExpandedDirs([...keys].map(String))
+            }
+            selectionMode="none"
+            renderEmptyState={() =>
+              directory.isError ? null : (
+                <span role="status">
+                  {t(directory.last?.complete ? "empty" : "loading")}
+                </span>
+              )
+            }
+            style={styles.tree}
+          >
+            <Collection
+              items={directory.entries}
+              dependencies={[expanded, lastFilePath]}
+            >
+              {(entry) => (
+                <Item
+                  id={entry.path}
+                  entry={entry}
+                  expanded={expanded}
+                  ancestorsExpanded
+                  currentPath={lastFilePath}
+                />
+              )}
+            </Collection>
+            <More directory={directory} />
+          </Tree>
+        </Virtualizer>
+        <div style={styles.statuses}>
+          <DirectoryFeedback directory={directory} focusTarget={tree} />
+          {statusPaths.map((path) => (
+            <ExpandedDirectoryFeedback
+              key={path}
+              path={path}
+              focusTarget={tree}
+            />
+          ))}
+        </div>
+      </ContextMenu.Trigger>
+      <ContextMenu.Content aria-label={menuPath}>
+        <ContextMenu.IconItem glyph={Copy} onSelect={() => void copy()}>
+          {t("copy")}
+        </ContextMenu.IconItem>
+        {files.reveal && (
+          <ContextMenu.IconItem
+            glyph={FolderOpen}
+            onSelect={() =>
+              void files
+                .reveal?.(menuPath)
+                .catch((error: unknown) =>
+                  setFailure(failureText(error, t("revealFailed"))),
+                )
+            }
+          >
+            {t("reveal")}
+          </ContextMenu.IconItem>
+        )}
+      </ContextMenu.Content>
+    </ContextMenu.Root>
+  );
+}

@@ -6,6 +6,8 @@ import { queryClient } from "@/lib/queryClient";
 import webPackageContent from "../../package.json?raw";
 import { type NotificationLevel } from "@/features/notifications/public/types";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
+import { FileBrowser } from "../../../../plugins/file-browser/component/component";
+import fileBrowserDeclaration from "../../../../plugins/file-browser/package/io.github.tangerg.flame/declaration.json";
 import { WorkspaceChangesAction } from "@/features/plugins/ui/WorkspaceChangesAction";
 import { Schedules } from "../../../../plugins/schedules/component/component";
 import { Hooks } from "../../../../plugins/hooks/component/component";
@@ -465,6 +467,22 @@ function workspaceDataPlugin(
             entry: Trajectory,
           }),
       });
+      const browserLifetime = ctx.contributions.child("visual-file-browser");
+      const browser = publishedComponent(fileBrowserDeclaration, "files");
+      const browserSources = visualComponentProps(runtimeClient(), browserLifetime, browser.id);
+      browserLifetime.add(WORKSPACE_VIEW, {
+        id: "package:visual:files",
+        title: { text: browser.title },
+        localizedTitles: browser.localizedTitles,
+        dock: "workspace",
+        component: () =>
+          createElement(InstalledComponent, {
+            ...browserSources,
+            scope: "workspace",
+            placement: "workspaceView",
+            entry: FileBrowser,
+          }),
+      });
       const diffLifetime = ctx.contributions.child("visual-diff");
       const diffSources = visualComponentProps(runtimeClient(), diffLifetime, "diff");
       const diffView = publishedComponent(diffDeclaration, "diff");
@@ -871,7 +889,8 @@ export async function installVisualWorkspaceFixture(
         ? []
         : [
             ...(OPENED_BY_ITS_OWN_STATE.has(dockViewId) ? [dockViewId] : []),
-            "file",
+            "package:visual:files",
+            ...(fileViewer ? ["file"] : []),
             "package:visual:diff",
             "package:visual:trajectory",
           ],

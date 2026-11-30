@@ -1,5 +1,5 @@
 {
-  "profile": "io.github.tangerg.flame/component-runtime@10",
+  "profile": "io.github.tangerg.flame/component-runtime@11",
   "browserTargets": [
     "chrome137",
     "safari26"
@@ -23,6 +23,7 @@
     "@flame/ui/tone-ink",
     "@flame/ui/tooltip",
     "@flame/ui/typography",
+    "@flame/ui/virtual-tree",
     "@flame/ui/vocabulary",
     "@flame/ui/well-surface",
     "@frame/sdk",

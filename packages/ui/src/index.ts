@@ -175,6 +175,7 @@ export { toneInk } from "./tone-ink";
 export { Segmented, type SegmentedOption } from "./segmented";
 export { Tabs } from "./tabs";
 export { ActionMenu, type ActionMenuItem } from "./action-menu";
+export { ContextMenu, DropdownMenu } from "./menu";
 export { ARTIFACT_SURFACE } from "./artifact-surface";
 export { HoverTrack, ItemHighlight, useHoverTrackItem } from "./item-highlight";
 export { selectionTransition } from "./selection-motion";

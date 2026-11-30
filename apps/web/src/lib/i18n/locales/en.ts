@@ -1,7 +1,6 @@
 export const en = {
   "common.copied": "Copied",
   "common.copyFailed": "Couldn’t copy",
-  "file.loadMore": "Load more files",
   "message.image.fit": "Fit image",
   "link.openFailed": "Couldn’t open the link.",
   "packages.installTitle": "Install a plugin",
@@ -409,7 +408,8 @@ export const en = {
   "shape.opt.slow": "Slow",
   "shape.radius.default": "Default",
   "shape.motion.default": "Default",
-  "workspace.view.title.file": "Files",
+  "workspace.view.title.filePreview": "File preview",
+  "workspace.view.filePreview.empty": "Open a file to preview it.",
   "contextDock.group.workspace": "Workspace",
   "contextDock.group.run": "Run",
   "contextDock.group.session": "Session",
@@ -615,11 +615,7 @@ export const en = {
   "role.assistant": "Assistant",
   "role.system": "System",
   "composer.removeImage": "Remove image",
-  "file.backToFiles": "Back to files",
-  "file.empty.title": "No files",
 
-  "file.refreshError.title": "Couldn’t refresh files",
-  "file.refreshError.sub": "Showing the last loaded files.",
 
   "file.readRefreshError.title": "Couldn’t refresh file",
   "file.readRefreshError.sub": "Showing the last loaded content.",
@@ -938,11 +934,6 @@ export const en = {
   "file.openFailed": "Couldn’t open {{path}}. Try again.",
   "file.revealFailed": "Couldn’t show {{path}} in Finder. Try again.",
   "file.localUnavailable": "Local files are unavailable for the connected Runtime.",
-  "file.change.add": "Added in the working tree",
-  "file.change.mod": "Modified in the working tree",
-  "file.change.del": "Deleted in the working tree",
-  "file.change.renamed": "Renamed from {{path}}",
-  "file.change.below": "Contains working-tree changes",
   "packages.module.selectSession": "Select a session to view this page.",
   "packages.loading": "Loading…",
   "packages.trust":

@@ -104,6 +104,11 @@
       "stylex": "./src/select.tsx",
       "types": "./dist/select.d.ts",
       "import": "./dist/select.js"
+    },
+    "./virtual-tree": {
+      "stylex": "./src/virtual-tree.ts",
+      "types": "./dist/virtual-tree.d.ts",
+      "import": "./dist/virtual-tree.js"
     }
   },
   "scripts": {
@@ -123,6 +128,7 @@
     "@stylexjs/stylex": "^0.19.1",
     "@types/mdast": "^4.0.4",
     "clsx": "^2.1.1",
+    "react-aria-components": "1.22.1",
     "react-zoom-pan-pinch": "4.2.0",
     "unist-util-visit": "^5.2.0"
   },
