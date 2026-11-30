@@ -92,7 +92,7 @@ func encodeCheckpointIdentity(checkpoint runs.ExecutorCheckpoint) ([]byte, error
 	}
 	bindings := make([]string, len(checkpoint.Bindings))
 	for index, activation := range checkpoint.Bindings {
-		bindings[index] = activation.Canonical().String()
+		bindings[index] = activation.Identity().String()
 	}
 	resources := make([]contentSource, len(checkpoint.Resources))
 	for index, dependency := range checkpoint.Resources {

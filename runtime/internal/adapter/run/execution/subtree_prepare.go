@@ -134,7 +134,7 @@ func (i *interactionSession) claimSubtreePreparation(
 		return scoperun.ProcessID{}, nil, fmt.Errorf("%w: Interaction tree is crossing another execution boundary", runs.ErrExecutionClaimed)
 	case i.state.observer != nil:
 		return scoperun.ProcessID{}, nil, fmt.Errorf("%w: Interaction tree has an active observer", runs.ErrExecutionClaimed)
-	case !executorCheckpointsEqual(i.state.waitingCheckpoint, expectedCheckpoint):
+	case !i.state.waitingCheckpoint.Equal(expectedCheckpoint):
 		return scoperun.ProcessID{}, nil, fmt.Errorf(
 			"%w: live Interaction checkpoint differs from the waiting subtree request",
 			runs.ErrInvalidExecutorCheckpoint,

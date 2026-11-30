@@ -20,12 +20,12 @@ func (s *ExecutorCheckpointStore) replaceReferences(ctx context.Context, checkpo
 	if _, err := db.ExecContext(ctx, `DELETE FROM executor_checkpoint_bindings WHERE root_member_id=?`, checkpoint.RootMemberID); err != nil {
 		return err
 	}
-	for index, activation := range checkpoint.Bindings {
+	for _, activation := range checkpoint.Bindings {
 		digest, err := recordPluginBinding(ctx, db, activation)
 		if err != nil {
 			return err
 		}
-		if _, err := db.ExecContext(ctx, `INSERT INTO executor_checkpoint_bindings(root_member_id,position,binding_digest) VALUES(?,?,?)`, checkpoint.RootMemberID, index, digest.String()); err != nil {
+		if _, err := db.ExecContext(ctx, `INSERT INTO executor_checkpoint_bindings(root_member_id,binding_digest) VALUES(?,?)`, checkpoint.RootMemberID, digest.String()); err != nil {
 			return err
 		}
 	}
@@ -79,7 +79,7 @@ func checkpointBindings(ctx context.Context, db *database, root string) ([]plugi
 	rows, err := db.connection(ctx).QueryContext(ctx, `SELECT record.digest,record.canonical
 		FROM executor_checkpoint_bindings binding
 		JOIN plugin_binding_records record ON record.digest=binding.binding_digest
-		WHERE binding.root_member_id=? ORDER BY binding.position`, root)
+		WHERE binding.root_member_id=? ORDER BY binding.binding_digest`, root)
 	if err != nil {
 		return nil, err
 	}

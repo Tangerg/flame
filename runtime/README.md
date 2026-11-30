@@ -951,8 +951,10 @@ from the canonical union of owner-provided dependency projections: the installat
 release digest set of every owned executable manifest, the direct resource references
 of each pending execution checkpoint, and the original Frame Units retained by
 checkpoints and unresolved commands. Each captured binding is stored once by digest
-with its exact Unit references. Checkpoints and commands retain it in their own
-transactions. Installation admission queries releases for the addressed installation.
+with its exact Unit references. Checkpoints retain a set of binding digests in their
+own transaction. Live Resume and subtree cancellation compare the complete checkpoint,
+including its retained bindings and resources. Installation admission queries releases
+for the addressed installation.
 Activation retains an immutable Frame graph in memory. Its release dependencies
 and canonical encoding are derived when the graph is admitted, and recovery
 decodes the stored original before constructing the same value. This schema

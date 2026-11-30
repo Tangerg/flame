@@ -261,7 +261,7 @@ func makeCheckpointBindingUnreadable(t *testing.T, directory string) {
 	var digest, original string
 	if err := db.QueryRowContext(t.Context(), `SELECT record.digest,record.canonical
 		FROM executor_checkpoint_bindings binding JOIN plugin_binding_records record ON record.digest=binding.binding_digest
-		ORDER BY binding.root_member_id,binding.position LIMIT 1`).Scan(&digest, &original); err != nil {
+		ORDER BY binding.root_member_id,binding.binding_digest LIMIT 1`).Scan(&digest, &original); err != nil {
 		t.Fatal(err)
 	}
 	const updateBinding = `UPDATE plugin_binding_records SET canonical=? WHERE digest=?`

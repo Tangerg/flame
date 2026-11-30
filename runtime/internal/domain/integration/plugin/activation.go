@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
@@ -84,4 +85,16 @@ func (a Activation) HasRoot(source framehost.UnitRef) bool {
 
 func (a Activation) Equal(b Activation) bool {
 	return a.Canonical() == b.Canonical()
+}
+
+func CompactActivations(activations []Activation) []Activation {
+	byDigest := make(map[string]Activation, len(activations))
+	for _, activation := range activations {
+		byDigest[activation.Identity().String()] = activation
+	}
+	result := make([]Activation, 0, len(byDigest))
+	for _, digest := range slices.Sorted(maps.Keys(byDigest)) {
+		result = append(result, byDigest[digest])
+	}
+	return result
 }

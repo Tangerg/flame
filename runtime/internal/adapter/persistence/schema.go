@@ -617,9 +617,8 @@ func currentSchema() []string {
 		)`,
 		`CREATE TABLE IF NOT EXISTS executor_checkpoint_bindings (
 			root_member_id TEXT NOT NULL REFERENCES executor_checkpoints(root_member_id) ON DELETE CASCADE,
-			position INTEGER NOT NULL CHECK(position >= 0),
 			binding_digest TEXT NOT NULL REFERENCES plugin_binding_records(digest),
-			PRIMARY KEY(root_member_id, position)
+			PRIMARY KEY(root_member_id, binding_digest)
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_binding ON executor_checkpoint_bindings(binding_digest)`,
 		`CREATE TRIGGER IF NOT EXISTS discard_unreferenced_checkpoint_binding

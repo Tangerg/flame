@@ -1,7 +1,6 @@
 package execution
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 
@@ -67,10 +66,19 @@ func (i *interactionSession) publishWaitingBoundary() bool {
 	})
 }
 
-func (i *interactionSession) stageAcceptedContinuation(checkpoint runs.ExecutorCheckpoint) error {
-	if err := checkpoint.Validate(); err != nil {
-		return err
+func (i *interactionSession) verifyWaitingCheckpoint(checkpoint runs.ExecutorCheckpoint) error {
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
+	if i.state.phase == interactionFinished || i.state.process == nil {
+		return runs.ErrExecutorNotLive
 	}
+	if !i.state.waitingCheckpoint.Equal(checkpoint) {
+		return fmt.Errorf("%w: live Interaction checkpoint differs from the claimed waiting boundary", runs.ErrInvalidExecutorCheckpoint)
+	}
+	return nil
+}
+
+func (i *interactionSession) stageAcceptedContinuation() error {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	if i.state.phase == interactionFinished || i.state.process == nil {
@@ -78,9 +86,6 @@ func (i *interactionSession) stageAcceptedContinuation(checkpoint runs.ExecutorC
 	}
 	if i.state.boundary != interactionBoundaryWaiting || i.state.observer != nil {
 		return runs.ErrExecutionClaimed
-	}
-	if !executorCheckpointsEqual(i.state.waitingCheckpoint, checkpoint) {
-		return fmt.Errorf("%w: live Interaction checkpoint differs from the claimed waiting boundary", runs.ErrInvalidExecutorCheckpoint)
 	}
 	i.state.boundary = interactionBoundaryAccepted
 	return nil
@@ -139,10 +144,4 @@ func (i *interactionState) releaseBoundary() {
 func (i *interactionState) continueExecution() {
 	i.waitingCheckpoint = runs.ExecutorCheckpoint{}
 	i.releaseBoundary()
-}
-
-func executorCheckpointsEqual(left, right runs.ExecutorCheckpoint) bool {
-	return left.RootMemberID == right.RootMemberID && left.BuildID == right.BuildID &&
-		left.SessionID == right.SessionID &&
-		bytes.Equal(left.Payload, right.Payload)
 }

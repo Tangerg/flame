@@ -44,10 +44,16 @@ func (e ExecutorCheckpoint) Validate() error {
 	if err := plugin.ValidateDependencies(e.Resources); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)
 	}
+	var previousBinding string
 	for _, binding := range e.Bindings {
 		if err := binding.Validate(); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)
 		}
+		digest := binding.Identity().String()
+		if digest <= previousBinding {
+			return fmt.Errorf("%w: bindings are not canonical", ErrInvalidExecutorCheckpoint)
+		}
+		previousBinding = digest
 	}
 	if err := ValidateMember(e.RootMemberID); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)

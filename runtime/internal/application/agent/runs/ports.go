@@ -68,7 +68,8 @@ type ExecutionContinuer interface {
 		answers []InterruptAnswer,
 		candidates []RememberedRuleCandidate,
 	) ([]approval.RememberRequest, error)
-	// A live executor keeps its waiting boundary until the acceptance commits.
+	// Live continuation proves its checkpoint before acceptance while its writer
+	// stays parked until the acceptance commits.
 	StageColdContinuation(ctx context.Context, continuation ExecutionContinuation) (*ExecutorRef, error)
 	StageAcceptedContinuation(ctx context.Context, continuation ExecutionContinuation) (ExecutorRef, error)
 	BeginContinuation(

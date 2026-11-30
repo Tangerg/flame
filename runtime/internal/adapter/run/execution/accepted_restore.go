@@ -25,7 +25,7 @@ func (i *InteractionExecutor) StageAcceptedContinuation(ctx context.Context, con
 		return runs.ExecutorRef{}, err
 	}
 	if !restored {
-		if err := session.stageAcceptedContinuation(continuation.Checkpoint); err != nil {
+		if err := session.stageAcceptedContinuation(); err != nil {
 			return runs.ExecutorRef{}, err
 		}
 	}
@@ -42,6 +42,9 @@ func (i *InteractionExecutor) continuationSession(ctx context.Context, continuat
 	ref := runs.ExecutorRef{SessionID: continuation.SessionID, ExecutorID: continuation.ExecutorID}
 	session, err := i.session(ref)
 	if err == nil {
+		if err := session.verifyWaitingCheckpoint(continuation.Checkpoint); err != nil {
+			return nil, false, err
+		}
 		return session, false, nil
 	}
 	if !errors.Is(err, runs.ErrExecutorNotLive) {

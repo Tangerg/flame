@@ -53,15 +53,11 @@ func (i *interactionSession) checkpointPluginReferences() ([]plugin.Activation, 
 	var resources []plugin.Dependency
 	if deployments != nil {
 		for _, group := range deployments.toolGroups {
-			for _, activation := range group.manifest.Bindings {
-				if !slices.ContainsFunc(bindings, activation.Equal) {
-					bindings = append(bindings, activation)
-				}
-			}
+			bindings = append(bindings, group.manifest.Bindings...)
 			resources = append(resources, group.manifest.Resources...)
 		}
 	}
-	return bindings, plugin.CompactDependencies(resources)
+	return plugin.CompactActivations(bindings), plugin.CompactDependencies(resources)
 }
 
 func installationDependencies(dependencies []plugin.Dependency) []installationDependencyWire {
