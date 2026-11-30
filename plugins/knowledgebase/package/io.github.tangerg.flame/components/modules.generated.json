@@ -7,6 +7,7 @@
       "path": "component.js",
       "imports": [
         "@flame/component-sdk",
+        "@flame/runtime-client",
         "@flame/ui",
         "@frame/sdk/json",
         "react",
@@ -14,12 +15,14 @@
       ],
       "dynamicImports": [],
       "exports": [
-        "ProjectResearch"
+        "ProjectResearch",
+        "WorkInbox"
       ]
     }
   ],
   "sharedSpecifiers": [
     "@flame/component-sdk",
+    "@flame/runtime-client",
     "@flame/ui",
     "@frame/sdk/json",
     "react",

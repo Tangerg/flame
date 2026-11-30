@@ -1,0 +1,24 @@
+import { useMemo } from "react";
+import { bindOperations, type ComponentContext } from "@flame/component-sdk";
+import {
+  CAPABILITY_JSON,
+  type MethodInputs,
+  type MethodOutputs,
+} from "../package/io.github.tangerg.flame/contracts/methods.generated";
+
+export function useResearchOperations(context: ComponentContext) {
+  return useMemo(() => {
+    if (!context.binding)
+      throw new Error("Project Research requires its own contribution");
+    return bindOperations<MethodInputs, MethodOutputs>(
+      context,
+      CAPABILITY_JSON,
+      {
+        scope: "installation",
+        reference: context.binding.installationId,
+      },
+    );
+  }, [context]);
+}
+
+export type ResearchOperations = ReturnType<typeof useResearchOperations>;

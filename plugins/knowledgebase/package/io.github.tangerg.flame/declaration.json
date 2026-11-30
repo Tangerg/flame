@@ -44,6 +44,24 @@
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "ProjectResearch",
       "contribution": "knowledgebase-operations"
+    },
+    {
+      "id": "work-inbox",
+      "title": "Work inbox",
+      "localizedTitles": {
+        "zh": "工作收件箱",
+        "zh-TW": "工作收件匣",
+        "de": "Aufgabeneingang",
+        "es": "Bandeja de trabajo",
+        "fr": "Boîte de suivi",
+        "ja": "作業受信箱",
+        "ko": "작업 받은편지함"
+      },
+      "scope": "client",
+      "placement": "workspaceView",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "WorkInbox",
+      "contribution": "knowledgebase-operations"
     }
   ]
 }

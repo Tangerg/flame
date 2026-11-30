@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   failureText,
   mutationSettlementIsUnknown,
-  type bindOperations,
   type ComponentContext,
 } from "@flame/component-sdk";
 import { projectNumber } from "@frame/sdk/json";
@@ -23,18 +22,17 @@ import type {
   MethodInputs,
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import { citationTarget, researchTarget } from "./researchTarget";
+import { citationTarget, researchTarget, researchView } from "./researchTarget";
+import type { ResearchOperations } from "./operations";
 import { researchArtifacts } from "./pdfMaterial";
 
-const listWork = "flame.knowledgebase/list-work.v1";
-const readWork = "flame.knowledgebase/read-work.v1";
+export const listWork = "flame.knowledgebase/list-work.v1";
+export const readWork = "flame.knowledgebase/read-work.v1";
 const acceptWork = "flame.knowledgebase/accept-work.v1";
 type Work = MethodOutputs[typeof readWork];
 type Receipt = MethodOutputs[typeof acceptWork];
-type Operations = ReturnType<
-  typeof bindOperations<MethodInputs, MethodOutputs>
->;
 type Claim = MethodOutputs["flame.knowledgebase/list-claims.v1"][number];
+type WorkSelection = Pick<MethodInputs[typeof readWork], "id" | "revision">;
 
 const english = {
   title: "Research deliverables",
@@ -97,17 +95,18 @@ export function WorkReview({
   project,
   claims,
   refresh,
+  selection,
 }: {
-  operations: Operations;
+  operations: ResearchOperations;
   context: ComponentContext;
   locale: string;
   project: string;
   claims: Claim[];
   refresh: number;
+  selection?: WorkSelection;
 }) {
   const t = locale.startsWith("zh") ? chinese : english;
   const [items, setItems] = useState<Receipt[]>([]);
-  const [id, setID] = useState("");
   const [visible, setVisible] = useState<Work>();
   const [providers, setProviders] = useState<string[]>([]);
   const [draft, setDraft] = useState(empty);
@@ -115,6 +114,16 @@ export function WorkReview({
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [recover, setRecover] = useState<MutationPromise<Receipt>>();
+  const reviewed = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (
+      selection &&
+      visible?.id === selection.id &&
+      (selection.revision === undefined ||
+        projectNumber(visible.revision) === projectNumber(selection.revision))
+    )
+      reviewed.current?.scrollIntoView({ block: "nearest" });
+  }, [selection, visible]);
   useEffect(() => {
     const owner = context.binding;
     if (!owner) return;
@@ -153,8 +162,8 @@ export function WorkReview({
         const scope = AbortSignal.any([reader.signal, signal]);
         return Promise.all([
           operations.query(listWork, { project }, scope),
-          id
-            ? operations.query(readWork, { project, id }, scope)
+          selection
+            ? operations.query(readWork, { project, ...selection }, scope)
             : Promise.resolve(undefined),
         ]);
       })
@@ -170,20 +179,31 @@ export function WorkReview({
         },
       );
     return () => reader.abort();
-  }, [context, id, operations, project, refresh, reload, t.error]);
+  }, [context, selection, operations, project, refresh, reload, t.error]);
 
   const chosen = claims.filter(
     (claim) => claim.state === "current" && draft.claims.includes(claim.id),
   );
+  function openWork(work: Receipt, origin?: HTMLElement) {
+    context.views?.open(
+      researchView,
+      researchTarget({
+        project,
+        work: work.id,
+        revision: projectNumber(work.revision),
+      }),
+      origin,
+    );
+  }
+
   async function commit(command: MutationPromise<Receipt>) {
     setBusy(true);
     setError(undefined);
     try {
       const original = await command;
-      setID(original.id);
       setDraft(empty);
       setRecover(undefined);
-      setReload((value) => value + 1);
+      if (!context.signal.aborted) openWork(original);
     } catch (cause) {
       setError(failureText(cause) ?? t.error);
       setRecover(mutationSettlementIsUnknown(cause) ? command : undefined);
@@ -233,8 +253,8 @@ export function WorkReview({
           <Button
             key={item.id}
             size="sm"
-            variant={item.id === id ? "primary" : "ghost"}
-            onClick={() => setID(item.id)}
+            variant={item.id === selection?.id ? "primary" : "ghost"}
+            onClick={(event) => openWork(item, event.currentTarget)}
           >
             {item.id}
           </Button>
@@ -250,7 +270,7 @@ export function WorkReview({
         </Button>
       </FormActions>
       {visible && (
-        <section>
+        <section ref={reviewed}>
           <p>
             {visible.title || visible.id} ·{" "}
             {visible.state === "current" ? t.current : t.recheck}
@@ -270,7 +290,7 @@ export function WorkReview({
                   variant="ghost"
                   onClick={(event) =>
                     context.views?.open(
-                      "project-research",
+                      researchView,
                       researchTarget(citationTarget(project, item)),
                       event.currentTarget,
                     )
@@ -302,7 +322,16 @@ export function WorkReview({
               </Button>
               <Button
                 size="sm"
-                disabled={busy || !!recover}
+                disabled={
+                  busy ||
+                  !!recover ||
+                  !items.some(
+                    (item) =>
+                      item.id === visible.id &&
+                      projectNumber(item.revision) ===
+                        projectNumber(visible.revision),
+                  )
+                }
                 onClick={() => editAcceptance(visible)}
               >
                 {t.edit}

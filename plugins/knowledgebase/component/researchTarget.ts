@@ -4,10 +4,13 @@ import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/
 export type Citation =
   MethodInputs["flame.knowledgebase/accept-claim.v1"]["citations"][number];
 
+export const researchView = "project-research";
+
 export type ResearchTarget = {
   project: string;
   material?: MethodInputs["flame.knowledgebase/read.v1"]["id"];
   claim?: string;
+  work?: string;
   revision?: number;
   page?: number;
   firstLine?: number;
@@ -61,6 +64,7 @@ export function readResearchTarget(value: string): ResearchTarget | undefined {
       material:
         typeof selection.material === "string" ? selection.material : undefined,
       claim: typeof selection.claim === "string" ? selection.claim : undefined,
+      work: typeof selection.work === "string" ? selection.work : undefined,
       revision: number(selection.revision),
       page: number(selection.page),
       firstLine: number(selection.firstLine),

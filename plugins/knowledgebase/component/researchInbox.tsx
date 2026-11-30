@@ -1,15 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   failureText,
-  watchRuntimeTopics,
   type ComponentContext,
   type Translate,
 } from "@flame/component-sdk";
-import type { ProjectBackgroundActivity } from "@flame/runtime-client/wire";
 import { Button, Metadata, PanelSection, RecordGroup } from "@flame/ui";
 import { projectNumber } from "@frame/sdk/json";
 import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import { researchTarget, type ResearchTarget } from "./researchTarget";
+import { researchTarget, researchView } from "./researchTarget";
+import { projectRunTopics, useInboxRead } from "./inboxRead";
 
 type Claims = MethodOutputs["flame.knowledgebase/list-claims.v1"];
 type Materials = MethodOutputs["flame.knowledgebase/list.v1"];
@@ -18,6 +17,108 @@ const needsAttention = new Map([
   ["timedOut", "inboxTimedOut"],
   ["lost", "inboxLost"],
 ]);
+
+export function runAttention(status: string, outcome?: string) {
+  return status === "waiting"
+    ? "inboxWaiting"
+    : needsAttention.get(outcome ?? "");
+}
+
+type ResearchNotice = { target: string; title: string; status?: string };
+
+export function researchNotices(
+  project: string,
+  claims: Claims,
+  materials: Materials,
+  t: Translate,
+): ResearchNotice[] {
+  return [
+    ...claims
+      .filter(({ state }) => state !== "current")
+      .map((claim) => ({
+        target: researchTarget({
+          project,
+          claim: claim.id,
+          revision: projectNumber(claim.revision),
+        }),
+        title: claim.statement ?? claim.id,
+        status: t(claim.state),
+      })),
+    ...materials.flatMap((material) =>
+      (material.pdf?.gaps ?? []).map((value) => {
+        const page = projectNumber(value);
+        return {
+          target: researchTarget({
+            project,
+            material: material.id,
+            revision: projectNumber(material.revision),
+            page,
+          }),
+          title: material.title,
+          status: t("inboxGap", { page }),
+        };
+      }),
+    ),
+  ];
+}
+
+export function ResearchNoticeRows({
+  context,
+  notices,
+}: {
+  context: ComponentContext;
+  notices: ResearchNotice[];
+}) {
+  return notices.map(({ target, title, status }) => (
+    <RecordGroup key={target}>
+      <Button
+        onClick={(event) =>
+          context.views?.open(researchView, target, event.currentTarget)
+        }
+      >
+        {title}
+      </Button>
+      {status && <Metadata>{status}</Metadata>}
+    </RecordGroup>
+  ));
+}
+
+export function InboxSessionLink({
+  context,
+  sessionId,
+  label,
+  t,
+}: {
+  context: ComponentContext;
+  sessionId: string;
+  label: string;
+  t: Translate;
+}) {
+  const { openSession, signal } = context;
+  const [error, setError] = useState<string>();
+  return (
+    <>
+      <Button
+        disabled={!openSession}
+        onClick={() => {
+          setError(undefined);
+          void openSession?.(sessionId, { refreshHistory: true }).then(
+            (outcome) => {
+              if (outcome === "missing" && !signal.aborted)
+                setError(t("inboxSessionMissing"));
+            },
+            (cause) => {
+              if (!signal.aborted) setError(failureText(cause));
+            },
+          );
+        }}
+      >
+        {label}
+      </Button>
+      {error && <Metadata role="alert">{error}</Metadata>}
+    </>
+  );
+}
 
 export function ResearchInbox({
   context,
@@ -32,70 +133,27 @@ export function ResearchInbox({
   materials: Materials;
   t: Translate;
 }) {
-  const [reload, setReload] = useState(0);
-  const [activity, setActivity] = useState<ProjectBackgroundActivity>();
-  const [readError, setReadError] = useState<string>();
-  const [navigationError, setNavigationError] = useState<string>();
-  useEffect(() => {
-    const subscription = new AbortController();
-    const signal = AbortSignal.any([subscription.signal, context.signal]);
-    void context.track(() =>
-      watchRuntimeTopics(
-        context.runtime,
-        { topics: ["runs.changed", "projects.changed"] },
-        signal,
-        () => setReload((revision) => revision + 1),
-      ).catch((cause) => {
-        if (!signal.aborted) setReadError(failureText(cause));
-      }),
-    );
-    return () => subscription.abort();
-  }, [context]);
-  useEffect(() => {
-    const reader = new AbortController();
-    const signal = AbortSignal.any([reader.signal, context.signal]);
-    void context
-      .track(() => context.runtime.projects.background.get(project, signal))
-      .then(
-        (snapshot) => {
-          if (signal.aborted) return;
-          setReadError(undefined);
-          setActivity(snapshot);
-        },
-        (cause) => {
-          if (signal.aborted) return;
-          setActivity(undefined);
-          setReadError(failureText(cause));
-        },
-      );
-    return () => reader.abort();
-  }, [context, project, reload]);
+  const read = useCallback(
+    (signal: AbortSignal) =>
+      context.runtime.projects.background.get(project, signal),
+    [context.runtime, project],
+  );
+  const { value: activity, error: readError } = useInboxRead(
+    context,
+    projectRunTopics,
+    read,
+  );
 
   const pending =
     activity?.recent.flatMap((run) => {
-      const state =
-        run.status === "waiting"
-          ? "inboxWaiting"
-          : needsAttention.get(run.outcome ?? "");
+      const state = runAttention(run.status, run.outcome);
       return state ? [{ ...run, state }] : [];
     }) ?? [];
-  const decisions = claims.filter((claim) => claim.state !== "current");
-  const sources = materials.flatMap((material) =>
-    (material.pdf?.gaps ?? []).map((page) => ({
-      material,
-      page: projectNumber(page),
-    })),
-  );
-  const { views, component, openSession } = context;
-  function open(target: ResearchTarget, origin: HTMLElement) {
-    views?.open(component.componentId, researchTarget(target), origin);
-  }
+  const notices = researchNotices(project, claims, materials, t);
   if (
     !readError &&
-    !navigationError &&
     !activity?.policy.paused &&
-    !decisions.length &&
-    !sources.length &&
+    !notices.length &&
     !pending.length
   )
     return null;
@@ -103,66 +161,16 @@ export function ResearchInbox({
   return (
     <PanelSection title={t("inboxTitle")}>
       {readError && <Metadata role="alert">{readError}</Metadata>}
-      {navigationError && <Metadata role="alert">{navigationError}</Metadata>}
       {activity?.policy.paused && <Metadata>{t("inboxPaused")}</Metadata>}
-      {decisions.map((claim) => (
-        <RecordGroup key={claim.id}>
-          <Button
-            onClick={(event) =>
-              open(
-                {
-                  project,
-                  claim: claim.id,
-                  revision: projectNumber(claim.revision),
-                },
-                event.currentTarget,
-              )
-            }
-          >
-            {claim.statement ?? claim.id}
-          </Button>
-          <Metadata>{t(claim.state)}</Metadata>
-        </RecordGroup>
-      ))}
-      {sources.map(({ material, page }) => (
-        <RecordGroup key={`${material.id}:${page}`}>
-          <Button
-            onClick={(event) =>
-              open(
-                {
-                  project,
-                  material: material.id,
-                  revision: projectNumber(material.revision),
-                  page,
-                },
-                event.currentTarget,
-              )
-            }
-          >
-            {material.title} · {t("inboxGap", { page })}
-          </Button>
-        </RecordGroup>
-      ))}
+      <ResearchNoticeRows context={context} notices={notices} />
       {pending.map(({ runId, sessionId, source, state }) => (
         <RecordGroup key={runId}>
-          <Button
-            disabled={!openSession}
-            onClick={() => {
-              setNavigationError(undefined);
-              void openSession?.(sessionId, { refreshHistory: true }).then(
-                (outcome) => {
-                  if (outcome === "missing" && !context.signal.aborted)
-                    setNavigationError(t("inboxSessionMissing"));
-                },
-                (cause) => {
-                  if (!context.signal.aborted)
-                    setNavigationError(failureText(cause));
-                },
-              );
-            }}
-          >
-            {source.title}
-          </Button>
+          <InboxSessionLink
+            context={context}
+            sessionId={sessionId}
+            label={source.title}
+            t={t}
+          />
           <Metadata>
             {t(state)} · {source.name} · {runId}
           </Metadata>

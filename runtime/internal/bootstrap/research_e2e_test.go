@@ -69,6 +69,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	waitCallContributorState(t, r, deliverables.ID, protocol.MCPServerConnected)
 	deliverables = r.pluginInstallation(deliverables.ID)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
+	if !slices.ContainsFunc(installed.Selected.Components, func(component protocol.PluginClientComponent) bool {
+		return component.ID == "work-inbox" && component.Placement == extension.ComponentPlacementWorkspaceView &&
+			component.Contribution == "knowledgebase-operations"
+	}) {
+		t.Fatal("the installed research package did not admit its workspace inbox")
+	}
 	contract, err := plugincontract.ParseCapability([]byte(testsupport.KnowledgebaseCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
@@ -716,6 +722,15 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			final.Artifact == nil || final.Artifact.Revision != report.ID || len(final.Claims) != 1 || len(final.Claims[0].Evidence) != 1 ||
 			final.Claims[0].Evidence[0].Excerpt != "A1" {
 			t.Fatalf("the updated report lost its accepted evidence: %+v", output)
+		}
+		historical := call(testsupport.KnowledgebaseReadWorkV1Method, map[string]any{
+			"id": "quote-report", "project": first.ID, "revision": 1,
+		}, "")
+		var archived testsupport.KnowledgebaseWorkView
+		if historical.Failure != nil || json.Unmarshal([]byte(historical.Output), &archived) != nil ||
+			archived.State != "recheck" || archived.Artifact == nil || archived.Artifact.Revision != priorReport ||
+			len(archived.Claims) != 1 || len(archived.Claims[0].Evidence) != 1 || archived.Claims[0].Evidence[0].Excerpt != part {
+			t.Fatalf("the exact prior review did not retain its report and evidence: %+v", historical)
 		}
 	})
 }

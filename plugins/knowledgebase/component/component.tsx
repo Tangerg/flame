@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  bindOperations,
   failureText,
   mutationSettlementIsUnknown,
   useTranslator,
@@ -26,7 +25,6 @@ import {
   useCopy,
 } from "@flame/ui";
 import {
-  CAPABILITY_JSON,
   type MethodInputs,
   type MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
@@ -41,6 +39,8 @@ import {
 import { MaterialTable } from "./materialTable";
 import { QuoteReview } from "./quoteReview";
 import { ResearchInbox } from "./researchInbox";
+import { WorkspaceInbox } from "./workInbox";
+import { useResearchOperations } from "./operations";
 import {
   PDFImport,
   PDFPageActions,
@@ -65,6 +65,11 @@ const claims = "flame.knowledgebase/list-claims.v1";
 const readClaim = "flame.knowledgebase/read-claim.v1";
 const accept = "flame.knowledgebase/accept-claim.v1";
 type Messages = ReturnType<typeof useTranslator>;
+
+export function WorkInbox({ context, locale }: PluginComponentProps) {
+  const t = useTranslator(catalogs, locale);
+  return <WorkspaceInbox context={context} t={t} />;
+}
 
 function CopySourceLink({
   context,
@@ -159,16 +164,13 @@ function Research({
   target?: ResearchTarget;
   t: Messages;
 }) {
-  const operations = useMemo(() => {
-    if (!context.binding)
-      throw new Error("Project Research requires its own contribution");
-    return bindOperations<MethodInputs, MethodOutputs>(
-      context,
-      CAPABILITY_JSON,
-      { scope: "installation", reference: context.binding.installationId },
-    );
-  }, [context]);
+  const operations = useResearchOperations(context);
   const scope = useMemo(() => ({ project: project.id }), [project.id]);
+  const workSelection = useMemo(
+    () =>
+      target?.work ? { id: target.work, revision: target.revision } : undefined,
+    [target?.work, target?.revision],
+  );
   const [sources, setSources] = useState<MethodOutputs[typeof library]>([]);
   const [results, setResults] = useState<MethodOutputs[typeof claims]>([]);
   const [material, setMaterial] = useState<
@@ -648,6 +650,7 @@ function Research({
         project={project.id}
         claims={results}
         refresh={refresh}
+        selection={workSelection}
       />
       <PanelSection title={t("claims")}>
         <RecordGroup>
