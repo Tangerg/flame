@@ -8,3 +8,10 @@ An enabled release contributes Plan progress above the composer. The view
 observes Runtime's Plan for the captured Session and reads the current revision
 when it opens or the Plan changes. Disabling the package withdraws its progress
 view. Plan history remains accessible from Runtime and the conversation.
+
+Install and enable `flame.plans`, then select its `plan-workflow` contribution
+under `flame.plan-workflow.v1`. A new Plan requires an available selected
+provider. Review and revisions of an existing Plan use its captured author.
+Existing entries and active review evidence remain readable through Runtime.
+
+A replacement provider implements the same [Plan workflow contract](../../packages/go-sdk/plugin/planworkflow/mcp/contract.go).

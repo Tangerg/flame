@@ -1,0 +1,14 @@
+# Session goals
+
+`flame.goals` supplies the Goal lifecycle policy for starting, updating,
+pausing, completing and continuing the pursuit of an objective. Runtime
+captures the author with each Goal and commits transitions, Run links and
+consumption against the current Session state.
+
+Install and enable the package, then select its `goal-workflow` contribution
+under `flame.goal-workflow.v1`. Starting a Goal requires an available selected
+provider. Existing Goals and their history remain readable. Decisions for an
+existing Goal use its captured author, while a new Goal uses the current
+selection.
+
+A replacement provider implements the same [Goal workflow contract](../../packages/go-sdk/plugin/goalworkflow/mcp/contract.go).

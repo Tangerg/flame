@@ -1,19 +1,17 @@
 # First-party portable packages
 
-Memory, Schedules, Knowledge base, GitHub, Model router, Guardrails, Web research,
-Saved usage reports, Plans (`plans`) authors Session Plan revisions and contributes the Plan progress
-view to the composer. Runtime records accepted revisions. See
-[`plans/README.md`](plans/README.md).
-
-Generated interfaces, Deliverables, Computer use, Native sandbox,
-File watch, Code intelligence, Code Mode, Remote agents, ACP sessions, Skill learning,
-Model providers, MCP and Hooks have optional backends. Their optional components
-use the public component SDK. Brand, icon gallery, Notifications and the
-presentation packages are client-only.
+First-party packages can declare backends, component modules, terminal views
+and content. Packages such as Brand, the icon gallery and Notifications run
+only in the client.
 The `locale-*` content packages supply optional workbench translations without
 executing component or backend code. English remains the Host's base language.
 MCP model Tools and human Runtime commands
 enter the same existing backend owners. A component does not create a second store.
+
+Goals (`goals`) supplies Goal lifecycle policy. Plans (`plans`) authors and
+reviews Plan revisions and contributes the composer progress view. Runtime
+commits the accepted state and preserves the original provider binding. See
+[Goals](goals/README.md) and [Plans](plans/README.md).
 
 Code intelligence (`codeintel`) owns language-server queries and version-bound
 formatting and diagnostics. Runtime retains the only file mutation path; the
