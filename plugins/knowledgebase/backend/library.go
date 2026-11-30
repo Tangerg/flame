@@ -33,7 +33,7 @@ func remoteEmbedding(ctx context.Context) (embed, error) {
 
 type library struct {
 	bindingsMu sync.RWMutex
-	artifacts  artifactBindings
+	bindings   map[string]map[string]pluginmcp.SetupBinding
 	store      *store
 	resolve    resolveEmbedding
 }

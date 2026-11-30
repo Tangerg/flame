@@ -1,0 +1,72 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/Tangerg/flame/plugins/analysis/quotes"
+	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
+	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
+)
+
+var errAnalysisUnavailable = errors.New("knowledge base: enable and select an Analysis installation to compare supplier quotes")
+var errQuoteSelection = errors.New("knowledge base: choose a label and an exact price cell for each supplier offer")
+
+func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonInput) (wire.QuoteComparison, error) {
+	var empty wire.QuoteComparison
+	if err := checkClaimProject(input.Project); err != nil {
+		return empty, err
+	}
+	binding, ok := l.dependency(quotes.Export, input.AnalysisInstallation)
+	if !ok {
+		return empty, errAnalysisUnavailable
+	}
+	view := wire.QuoteComparison{Basis: input.Basis, Rows: make([]wire.SupplierComparison, len(input.Offers))}
+	calculation := quotes.Input{Basis: input.Basis}
+	positions := make([]int, 0, len(input.Offers))
+	err := l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
+		for index, offer := range input.Offers {
+			if strings.TrimSpace(offer.Label) == "" || offer.Price.FirstLine != offer.Price.LastLine || offer.Price.FirstColumn == 0 {
+				return errQuoteSelection
+			}
+			row := &view.Rows[index]
+			row.Label, row.State = offer.Label, wire.ClaimUnavailable
+			evidence, err := l.store.readEvidence(ctx, input.Project, offer.Price)
+			if errors.Is(err, knowledge.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			row.Evidence = &evidence
+			if evidence.NeedsRecheck {
+				row.State = wire.ClaimRecheck
+				continue
+			}
+			row.State = wire.ClaimCurrent
+			calculation.Quotes = append(calculation.Quotes, quotes.Quote{Price: evidence.Excerpt, Terms: offer.Terms})
+			positions = append(positions, index)
+		}
+		return nil
+	})
+	if err != nil || len(positions) == 0 {
+		return view, err
+	}
+	published, normalize, err := quotes.Contract()
+	if err != nil {
+		return empty, err
+	}
+	result, err := callDependency(ctx, binding, published, normalize, calculation)
+	if err != nil {
+		return empty, err
+	}
+	if len(result.Lines) != len(positions) {
+		return empty, errors.New("knowledge base: Analysis returned the wrong number of quote results")
+	}
+	for index, position := range positions {
+		view.Rows[position].Calculation = &result.Lines[index]
+	}
+	view.Rule, view.Summary = result.Rule, result.Summary
+	return view, nil
+}

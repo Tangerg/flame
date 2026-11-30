@@ -13,9 +13,9 @@ schemas. A2UI parses the messages and validates their graph before acceptance.
 
 `ui_catalog` with `kind: "catalog"` returns the official protocol schema and the
 complete trusted catalog. Its identity is `https://flame.app/a2ui/catalog/v1`.
-The catalog currently supports Text, Row, Column, List, Card, Divider, Button,
-TextField, CheckBox, Tabs, and a trusted Dialog component. Dynamic functions are
-restricted to the registered basic functions; external navigation is excluded.
+The catalog supports Text, Row, Column, List, Card, Divider, Button,
+TextField, CheckBox, Tabs, Dialog, Slider, DataTable, BarChart and Evidence.
+Dynamic functions are restricted to the registered basic functions.
 
 `ui_present` accepts `{title, messages, operations}`. Messages must use version
 `1.0`. Each initial `createSurface` names the trusted catalog and sets
@@ -58,6 +58,24 @@ installation. The card reads command availability from the SDK journal and stays
 locked while an original claim is active or recoverable, including across views.
 Recovery reads the original receipt. The card publishes operation output when
 its own attempt or recovery observes that output.
+
+### Analysis and source review
+
+Discover the selected `sales-analysis` contribution with `ui_catalog`. Capture
+`flame.analysis/read-sales-result.v1` as a query and bind `DataTable.rows` and
+`BarChart.rows` to `/data/operations/<read id>/data/result/months`. Use the
+published `month` and `scenarioMargin` fields. Label monetary values in USD cents.
+Bind a `Slider` to `/draft/costBasisPoints` and include that numeric value at
+`parameters.costBasisPoints` in the explicit event context of a captured
+`flame.analysis/run-sales.v1` command. The command also takes the exact Project,
+dataset ID, and revision. Its receipt publishes rows at
+`/data/operations/<command id>/data/months`.
+
+Use `Evidence` for a title, exact revision and location, and a source excerpt from
+a material or claim query. Its optional child is a trusted component, such as a
+button invoking a captured Knowledgebase read. In the component Lab, open
+`/lab/a2ui.html?scenario=analysis` to inspect the portable table, chart, source
+card, and numeric draft.
 
 ## Lifetime and scrolling
 

@@ -13,7 +13,7 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import { A2UI_VERSION, CATALOG_ID } from "../contracts/catalog";
 import { limits, Presentation } from "../contracts/document";
-import { interfaceRequest } from "../contracts/fixture";
+import { dataReviewRequest, interfaceRequest } from "../contracts/fixture";
 
 const presentationTool = "ui_present";
 const backendTestTimeout = 60_000;
@@ -133,6 +133,25 @@ it(
         ...request,
         contributions: [],
       });
+      const analysis = dataReviewRequest();
+      const acceptedAnalysis = await client.callTool({
+        name: presentationTool,
+        arguments: analysis,
+      });
+      expect(acceptedAnalysis.structuredContent).toEqual({
+        ...analysis,
+        contributions: [],
+      });
+      const slider = analysis.messages[0].createSurface.components.find(
+        (component) => component.id === "parameter",
+      );
+      slider.value = { "@path": "/data/months/0/margin" };
+      const invalidAnalysis = await client.callTool({
+        name: presentationTool,
+        arguments: analysis,
+      });
+      expect(invalidAnalysis.isError).toBe(true);
+      expect(invalidAnalysis.content[0].text).toContain("/draft");
 
       const initialResult = structuredClone(request);
       initialResult.messages[0].createSurface.dataModel.data.operations = {

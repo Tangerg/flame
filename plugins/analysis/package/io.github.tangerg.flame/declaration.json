@@ -6,6 +6,12 @@
       "server": "analysis",
       "export": "sales-analysis",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    },
+    {
+      "id": "quote-comparison",
+      "server": "analysis",
+      "export": "quote-comparison",
+      "contract": "io.github.tangerg.flame/contracts/quotes.generated.json"
     }
   ],
   "components": [

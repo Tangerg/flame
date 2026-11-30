@@ -19,4 +19,6 @@ export const en: Record<string, string> = {
   "code.copy": "Copy code",
   "code.wrap": "Enable word wrap",
   "code.unwrap": "Disable word wrap",
+  "data.empty": "No data to display",
+  "slider.label": "Parameter value",
 };

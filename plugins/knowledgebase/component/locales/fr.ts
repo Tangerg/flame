@@ -49,4 +49,25 @@ export const fr = {
   tableEmpty: "Aucune ligne de tableau dans ces plages.",
   tableNoText: "Aucun texte lisible dans cette plage.",
   tableColumnCount: "Le nombre de colonnes diffère de celui de l’en-tête.",
+  quoteTitle: "Comparer les offres des fournisseurs",
+  quoteEnableAnalysis: "Activez l’extension Analysis pour comparer les prix.",
+  quoteProvider: "Installation d’Analysis",
+  quoteTargetCurrency: "Devise de comparaison (code ISO)",
+  quoteUnit: "Unité commune",
+  quoteOffer: "Fournisseur et offre",
+  quoteSourceCurrency: "Devise de l’offre (code ISO)",
+  quoteRate: "Taux de change vers la devise de comparaison",
+  quoteQuantity: "Quantité dans l’unité commune",
+  quoteTax: "Taxe (points de base)",
+  quoteTaxIncluded: "Taxe comprise",
+  quoteTaxExcluded: "Hors taxe",
+  quoteCompare: "Comparer les prix",
+  quoteInvalidPrice:
+    "La cellule sélectionnée ne contient pas de prix décimal simple.",
+  quoteInvalidTerms: "Vérifiez le taux de change et la quantité.",
+  quoteSpread:
+    "{{lowest}}–{{highest}} {{currency}}/{{unit}} · Écart {{spread}}",
+  quoteUse: "Ajouter la comparaison à la justification",
+  quoteBasisLine:
+    "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, {{tax}} pb ({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
 } as const;

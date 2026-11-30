@@ -49,4 +49,25 @@ export const es = {
   tableEmpty: "No hay filas de tabla en estos intervalos.",
   tableNoText: "Este intervalo no contiene texto legible.",
   tableColumnCount: "El número de columnas no coincide con el encabezado.",
+  quoteTitle: "Comparar ofertas de proveedores",
+  quoteEnableAnalysis: "Activa el complemento Analysis para comparar precios.",
+  quoteProvider: "Instalación de Analysis",
+  quoteTargetCurrency: "Moneda de comparación (código ISO)",
+  quoteUnit: "Unidad común",
+  quoteOffer: "Proveedor y oferta",
+  quoteSourceCurrency: "Moneda de la oferta (código ISO)",
+  quoteRate: "Tipo de cambio a la moneda de comparación",
+  quoteQuantity: "Cantidad en la unidad común",
+  quoteTax: "Impuesto (puntos básicos)",
+  quoteTaxIncluded: "Impuesto incluido",
+  quoteTaxExcluded: "Impuesto excluido",
+  quoteCompare: "Comparar precios",
+  quoteInvalidPrice:
+    "La celda seleccionada no contiene un precio decimal simple.",
+  quoteInvalidTerms: "Comprueba el tipo de cambio y la cantidad.",
+  quoteSpread:
+    "{{lowest}}–{{highest}} {{currency}}/{{unit}} · Diferencia {{spread}}",
+  quoteUse: "Añadir la comparación al fundamento",
+  quoteBasisLine:
+    "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, {{tax}} pb ({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
 } as const;

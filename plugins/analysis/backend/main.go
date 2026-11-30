@@ -13,6 +13,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	published "github.com/Tangerg/flame/plugins/analysis/contracts"
 	"github.com/Tangerg/flame/plugins/analysis/internal/wire"
+	"github.com/Tangerg/flame/plugins/analysis/quotes"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
 )
@@ -69,6 +70,10 @@ func serve(ctx context.Context, data string) (err error) {
 	if err := methods.Err(); err != nil {
 		return err
 	}
+	quoteCapability, normalize, err := quotes.Contract()
+	if err != nil {
+		return err
+	}
 	server := sdk.NewServer(&sdk.Implementation{Name: "flame.analysis", Version: "1.0.0"}, nil)
 	backend, err := pluginmcp.NewBackend(server)
 	if err != nil {
@@ -90,7 +95,11 @@ func serve(ctx context.Context, data string) (err error) {
 		read.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ResultInput]) (wire.ResultView, error) {
 			return store.result(ctx, command.Input)
 		}),
+		normalize.RegisterServer(backend, nil, func(_ context.Context, _ *sdk.ServerSession, command pluginmcp.Command[quotes.Input]) (quotes.Result, error) {
+			return normalizeQuotes(command.Input), nil
+		}),
 		backend.BindCapability("sales-analysis", capability),
+		backend.BindCapability(quotes.Export, quoteCapability),
 	); err != nil {
 		return err
 	}

@@ -7,20 +7,16 @@ import (
 	"encoding/hex"
 	json "encoding/json/v2"
 	"errors"
-	"io"
 	"strings"
 
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	storage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/plugins/researchartifact"
-	framecall "github.com/Tangerg/frame/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -41,25 +37,6 @@ type workVersion struct {
 	SHA256   string           `json:"sha256"`
 }
 
-type artifactBindings map[string]pluginmcp.SetupBinding
-
-func researchBindings(setup pluginmcp.Setup) artifactBindings {
-	bindings := artifactBindings{}
-	for _, contribution := range setup.Contributions() {
-		if contribution.ID != "knowledgebase-operations" {
-			continue
-		}
-		for _, dependency := range contribution.Requires {
-			if dependency.ID == "research-artifacts" {
-				for _, binding := range dependency.Bindings {
-					bindings[binding.InstallationID] = binding
-				}
-			}
-		}
-	}
-	return bindings
-}
-
 func (l *library) readArtifact(ctx context.Context, project string, selected wire.ArtifactRef) (researchartifact.Evidence, error) {
 	published, methods, err := researchartifact.Contract()
 	if err != nil {
@@ -70,31 +47,12 @@ func (l *library) readArtifact(ctx context.Context, project string, selected wir
 	})
 }
 
-func callArtifact[Input, Output any](ctx context.Context, l *library, installation string, published *plugincontract.Capability, method *pluginmcp.Method[Input, Output], input Input) (result Output, resultErr error) {
-	l.bindingsMu.RLock()
-	binding, present := l.artifacts[installation]
-	l.bindingsMu.RUnlock()
+func callArtifact[Input, Output any](ctx context.Context, l *library, installation string, published *plugincontract.Capability, method *pluginmcp.Method[Input, Output], input Input) (result Output, err error) {
+	binding, present := l.dependency("research-artifacts", installation)
 	if !present {
 		return result, nil
 	}
-	ref, err := pluginmcp.CallbackFromContext(ctx)
-	if err != nil {
-		return result, err
-	}
-	client, err := runtimeclient.ConnectCallback(ctx, ref)
-	if err != nil {
-		return result, err
-	}
-	defer func() { resultErr = errors.Join(resultErr, client.Close()) }()
-	read, err := runtimeclient.BindPluginMethod(client, runtimeclient.PluginBinding{
-		InstallationID: binding.InstallationID, Digest: binding.Digest,
-		Contribution: binding.Contribution, Contract: published,
-		Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID},
-	}, method)
-	if err != nil {
-		return result, err
-	}
-	return read.Call(ctx, input, protocol.PluginCallOptions{})
+	return callDependency(ctx, binding, published, method, input)
 }
 
 func (l *library) acceptWork(ctx context.Context, command pluginmcp.Command[wire.WorkAccept]) (wire.WorkReceipt, error) {
@@ -287,12 +245,6 @@ func (s *store) listWork(ctx context.Context, input wire.ListInput) ([]wire.Work
 
 func (l *library) registerWork(backend *pluginmcp.Backend, methods workMethods) error {
 	return errors.Join(
-		backend.OnSetup(func(_ context.Context, setup pluginmcp.Setup) (io.Closer, error) {
-			l.bindingsMu.Lock()
-			l.artifacts = researchBindings(setup)
-			l.bindingsMu.Unlock()
-			return nil, nil
-		}),
 		methods.accept.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, in pluginmcp.Command[wire.WorkAccept]) (wire.WorkReceipt, error) {
 			return l.acceptWork(ctx, in)
 		}),

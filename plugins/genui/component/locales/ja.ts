@@ -19,4 +19,6 @@ export const ja: Record<string, string> = {
   "code.copy": "コードをコピー",
   "code.wrap": "折り返しを有効にする",
   "code.unwrap": "折り返しを無効にする",
+  "data.empty": "表示するデータがありません",
+  "slider.label": "パラメーター値",
 };

@@ -19,4 +19,6 @@ export const ko: Record<string, string> = {
   "code.copy": "코드 복사",
   "code.wrap": "자동 줄 바꿈 사용",
   "code.unwrap": "자동 줄 바꿈 사용 안 함",
+  "data.empty": "표시할 데이터가 없습니다",
+  "slider.label": "매개변수 값",
 };

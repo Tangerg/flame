@@ -17,6 +17,7 @@ import { type Translate } from "@flame/component-sdk";
 import {
   Button,
   Checkbox,
+  Metadata,
   ModalDialog,
   RecordGroup,
   Tabs,
@@ -25,6 +26,7 @@ import {
 } from "@flame/ui";
 import { createCatalog, trustedComponentApis } from "../contracts/catalog";
 import { type InteractionController } from "./interactionController";
+import { BarChart, DataTable, dataRecords } from "./dataViews";
 
 export const CatalogDisplay = createContext<{
   controller: InteractionController;
@@ -295,4 +297,84 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       </>
     );
   },
+  slider: ({ props }) => {
+    const { t } = useDisplay();
+    const min = props.min ?? 0;
+    return (
+      <label
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) max-content",
+          gap: token.space.s2,
+          alignItems: "center",
+          maxWidth: "24rem",
+        }}
+      >
+        <span style={{ gridColumn: "1 / -1" }}>
+          {props.label === undefined ? t("slider.label") : text(props.label)}
+        </span>
+        <input
+          type="range"
+          min={min}
+          max={props.max}
+          step={props.steps ? (props.max - min) / props.steps : "any"}
+          value={props.value ?? min}
+          aria-invalid={props.isValid === false}
+          style={{ width: "100%", accentColor: "currentColor" }}
+          onChange={(event) =>
+            props.setValue(event.currentTarget.valueAsNumber)
+          }
+        />
+        <output style={{ fontVariantNumeric: "tabular-nums" }}>
+          {props.value ?? min}
+        </output>
+      </label>
+    );
+  },
+  dataTable: ({ props }) => {
+    const { t } = useDisplay();
+    return (
+      <DataTable
+        label={text(props.label)}
+        columns={props.columns.map(({ field, label }) => ({
+          field,
+          label: text(label),
+        }))}
+        rows={dataRecords(props.rows)}
+        empty={t("data.empty")}
+      />
+    );
+  },
+  barChart: ({ props }) => {
+    const { t } = useDisplay();
+    return (
+      <BarChart
+        label={text(props.label)}
+        categoryField={props.categoryField}
+        valueField={props.valueField}
+        rows={dataRecords(props.rows)}
+        empty={t("data.empty")}
+      />
+    );
+  },
+  evidence: ({ props, buildChild }) => (
+    <RecordGroup>
+      {props.title !== undefined && <strong>{text(props.title)}</strong>}
+      {props.location !== undefined && (
+        <Metadata>{text(props.location)}</Metadata>
+      )}
+      {props.excerpt !== undefined && (
+        <blockquote
+          style={{
+            margin: 0,
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {text(props.excerpt)}
+        </blockquote>
+      )}
+      {props.child && buildChild(props.child)}
+    </RecordGroup>
+  ),
 });

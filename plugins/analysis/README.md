@@ -49,3 +49,13 @@ The installed `sales-analysis` contribution publishes the
 `flame.analysis.v1` collection. Its generated API reference and typed
 descriptors are in `package/io.github.tangerg.flame/contracts`. Build and install
 it with the ordinary first-party package builder.
+
+## Supplier quote normalization
+
+The optional `quote-comparison` contribution normalizes decimal quote prices
+to one selected currency and common unit. Each offer supplies the observed
+price, currency, exchange rate to the comparison currency, covered quantity in
+the common unit, and tax terms. Arithmetic is exact until each unit price is
+rounded half up to two decimal places. The spread is computed from the rounded
+prices in the result. Invalid prices or terms are reported per offer.
+Knowledgebase supplies the cited prices from their original material revisions.

@@ -4,6 +4,7 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
+	"io"
 	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
@@ -56,6 +57,10 @@ func newServer(library *library) (*sdk.Server, error) {
 		return nil, err
 	}
 	if err := errors.Join(
+		backend.OnSetup(func(_ context.Context, setup pluginmcp.Setup) (io.Closer, error) {
+			library.captureBindings(setup)
+			return nil, nil
+		}),
 		pluginstorage.RegisterReceipts(backend, library.store.db),
 		library.registerWork(backend, workMethods{contracts.AcceptWork, contracts.ReadWork, contracts.ListWork}),
 		pluginstorage.RegisterCommand(backend, library.store.db, contracts.Move, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
@@ -108,6 +113,9 @@ func newServer(library *library) (*sdk.Server, error) {
 		}),
 		contracts.ReadTable.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.TableInput]) (wire.TableRead, error) {
 			return library.readTable(ctx, command.Input)
+		}),
+		contracts.CompareQuotes.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.QuoteComparisonInput]) (wire.QuoteComparison, error) {
+			return library.compareQuotes(ctx, command.Input)
 		}),
 		contracts.Search.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.SearchInput]) ([]knowledge.Match, error) {
 			return library.search(ctx, command.Input)

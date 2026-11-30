@@ -11,6 +11,11 @@
           "id": "research-artifacts",
           "contract": "io.github.tangerg.flame/contracts/research-artifact.generated.json",
           "optional": true
+        },
+        {
+          "id": "quote-comparison",
+          "contract": "io.github.tangerg.flame/contracts/quotes.generated.json",
+          "optional": true
         }
       ]
     },

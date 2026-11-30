@@ -48,4 +48,25 @@ export const en = {
   tableEmpty: "No table rows in these ranges.",
   tableNoText: "No readable text in this range.",
   tableColumnCount: "Column count differs from the header.",
+  quoteTitle: "Compare supplier quotes",
+  quoteEnableAnalysis: "Enable the Analysis plugin to compare prices.",
+  quoteProvider: "Analysis installation",
+  quoteTargetCurrency: "Comparison currency (ISO code)",
+  quoteUnit: "Common unit",
+  quoteOffer: "Supplier and quote label",
+  quoteSourceCurrency: "Quoted currency (ISO code)",
+  quoteRate: "Exchange rate to comparison currency",
+  quoteQuantity: "Quantity in the common unit",
+  quoteTax: "Tax (basis points)",
+  quoteTaxIncluded: "Tax included",
+  quoteTaxExcluded: "Tax excluded",
+  quoteCompare: "Compare prices",
+  quoteInvalidPrice:
+    "The selected cell does not contain a plain decimal price.",
+  quoteInvalidTerms: "Check the exchange rate and quantity.",
+  quoteSpread:
+    "{{lowest}}–{{highest}} {{currency}}/{{unit}} · Spread {{spread}}",
+  quoteUse: "Add comparison to claim reason",
+  quoteBasisLine:
+    "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, {{tax}} bp ({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
 } as const;

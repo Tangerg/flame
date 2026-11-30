@@ -19,4 +19,6 @@ export const de: Record<string, string> = {
   "code.copy": "Code kopieren",
   "code.wrap": "Zeilenumbruch aktivieren",
   "code.unwrap": "Zeilenumbruch deaktivieren",
+  "data.empty": "Keine Daten zur Anzeige",
+  "slider.label": "Parameterwert",
 };

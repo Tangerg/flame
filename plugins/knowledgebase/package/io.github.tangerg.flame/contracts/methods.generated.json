@@ -16,6 +16,14 @@
     "output": "schema.json#/$defs/AcceptWorkV1Output"
   },
   {
+    "name": "flame.knowledgebase/compare-quotes.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Compare current supplier price cells in a Project using the selected Analysis installation and explicit currency, quantity, and tax terms.",
+    "input": "schema.json#/$defs/CompareQuotesV1Input",
+    "output": "schema.json#/$defs/CompareQuotesV1Output"
+  },
+  {
     "name": "flame.knowledgebase/correct-pdf-page.v1",
     "kind": "command",
     "target": "installation",

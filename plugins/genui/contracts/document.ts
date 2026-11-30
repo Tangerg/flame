@@ -194,7 +194,8 @@ function admitComponent(
 ): void {
   if (
     component.component === trustedComponentApis.textField.name ||
-    component.component === trustedComponentApis.checkbox.name
+    component.component === trustedComponentApis.checkbox.name ||
+    component.component === trustedComponentApis.slider.name
   )
     assertDraftBinding(component.value);
   if (component.action !== undefined) {
@@ -239,7 +240,8 @@ function admit(document: UiDocument): void {
       )
         throw new InvalidPresentation("invalid surface admission");
       const data: unknown = surface.dataModel?.[PRESENTATION_DATA_FIELD];
-      const record = data !== null && typeof data === "object" && !Array.isArray(data);
+      const record =
+        data !== null && typeof data === "object" && !Array.isArray(data);
       if (record && Object.hasOwn(data, OPERATION_RESULTS_FIELD))
         throw new InvalidPresentation(
           `${OPERATION_RESULTS_PATH} holds Runtime operation results`,

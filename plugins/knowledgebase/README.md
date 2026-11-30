@@ -168,3 +168,23 @@ package and client projections. Handwritten DTOs and schema hooks in
 exported author implementation bind the published contract with `pluginmcp.Implement`;
 an author's local `go generate` refreshes projections without redefining identity
 from relocated Go types.
+
+## Compare supplier quotes
+
+Enable Analysis before connecting Knowledgebase and Deliverables. Reconnect
+the consumers after changing an already captured optional provider.
+Open **Project research** and cite
+the complete decimal price cell from each offer using the table inspector.
+After two cells are selected, enter a label for each offer to include. Enter
+the comparison currency and unit, the quantity covered by each price expressed
+in that unit, and the tax and exchange-rate terms you verified. An offer in
+the comparison currency uses a rate of 1. For example, a 10% tax is 1,000
+basis points. Select **Compare prices** to see the normalized prices, spread,
+and exact excerpts. Use the source button to open the cited revision.
+
+An unavailable source returns no excerpt or price. A changed price cell keeps
+the historical excerpt and requires recheck before it can enter the calculation.
+An unchanged cell remains usable after changes elsewhere on the page. Use
+**Add comparison to claim reason** to retain the reviewed prices, supplied
+terms, and calculation rule in the existing claim draft. Accept the claim with
+its original citations through the Project's research workflow.

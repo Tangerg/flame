@@ -50,4 +50,26 @@ export const de = {
   tableEmpty: "In diesen Bereichen gibt es keine Tabellenzeilen.",
   tableNoText: "Dieser Bereich enthält keinen lesbaren Text.",
   tableColumnCount: "Die Spaltenzahl weicht von der Kopfzeile ab.",
+  quoteTitle: "Lieferantenangebote vergleichen",
+  quoteEnableAnalysis:
+    "Aktivieren Sie das Analysis-Plug-in, um Preise zu vergleichen.",
+  quoteProvider: "Analysis-Installation",
+  quoteTargetCurrency: "Vergleichswährung (ISO-Code)",
+  quoteUnit: "Gemeinsame Einheit",
+  quoteOffer: "Lieferant und Angebot",
+  quoteSourceCurrency: "Angebotswährung (ISO-Code)",
+  quoteRate: "Wechselkurs zur Vergleichswährung",
+  quoteQuantity: "Menge in der gemeinsamen Einheit",
+  quoteTax: "Steuer (Basispunkte)",
+  quoteTaxIncluded: "Steuer enthalten",
+  quoteTaxExcluded: "Ohne Steuer",
+  quoteCompare: "Preise vergleichen",
+  quoteInvalidPrice:
+    "Die ausgewählte Zelle enthält keinen reinen Dezimalpreis.",
+  quoteInvalidTerms: "Prüfen Sie Wechselkurs und Menge.",
+  quoteSpread:
+    "{{lowest}}–{{highest}} {{currency}}/{{unit}} · Spanne {{spread}}",
+  quoteUse: "Vergleich zur Begründung hinzufügen",
+  quoteBasisLine:
+    "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}, {{tax}} Bp ({{taxIncluded}}) → {{unitPrice}} {{currency}}/{{unit}}",
 } as const;

@@ -48,4 +48,25 @@ export const ja = {
   tableEmpty: "選択した範囲に表のデータ行がありません。",
   tableNoText: "この範囲には読み取れるテキストがありません。",
   tableColumnCount: "列数が見出しと一致しません。",
+  quoteTitle: "仕入先の見積もりを比較",
+  quoteEnableAnalysis:
+    "価格を比較するには Analysis プラグインを有効にしてください。",
+  quoteProvider: "Analysis のインストール",
+  quoteTargetCurrency: "比較通貨（ISO コード）",
+  quoteUnit: "共通単位",
+  quoteOffer: "仕入先と見積もり名",
+  quoteSourceCurrency: "見積もり通貨（ISO コード）",
+  quoteRate: "比較通貨への換算レート",
+  quoteQuantity: "共通単位での数量",
+  quoteTax: "税率（ベーシスポイント）",
+  quoteTaxIncluded: "税込",
+  quoteTaxExcluded: "税別",
+  quoteCompare: "価格を比較",
+  quoteInvalidPrice: "選択したセルには単純な十進数の価格がありません。",
+  quoteInvalidTerms: "換算レートと数量を確認してください。",
+  quoteSpread:
+    "{{lowest}}～{{highest}} {{currency}}/{{unit}} · 価格差 {{spread}}",
+  quoteUse: "比較を採用理由に追加",
+  quoteBasisLine:
+    "{{label}} · {{price}} {{sourceCurrency}} × {{rate}} ÷ {{quantity}}、税率 {{tax}} bp（{{taxIncluded}}）→ {{unitPrice}} {{currency}}/{{unit}}",
 } as const;

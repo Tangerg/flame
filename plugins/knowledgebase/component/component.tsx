@@ -38,6 +38,7 @@ import {
   type ResearchTarget,
 } from "./researchTarget";
 import { MaterialTable } from "./materialTable";
+import { QuoteReview } from "./quoteReview";
 import {
   PDFImport,
   PDFPageActions,
@@ -748,6 +749,17 @@ function Research({
             </Button>
           ))}
         </RecordGroup>
+        <QuoteReview
+          context={context}
+          operations={operations}
+          project={project.id}
+          citations={citations}
+          refresh={refresh}
+          t={t}
+          onUse={(basis) =>
+            setReason((draft) => (draft ? `${draft}\n\n${basis}` : basis))
+          }
+        />
         <FormActions label={t("claims")}>
           <Button
             disabled={

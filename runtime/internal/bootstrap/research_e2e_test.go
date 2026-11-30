@@ -42,6 +42,9 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		APIKey:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &token},
 	}, "research-embedding-endpoint")
 	r.must(delivery.ModelsSetEmbeddingRole, protocol.EmbeddingRole{Provider: "openai", Model: "text-embedding-3-small"}, "research-embedding")
+	analysis := r.installAndInspect(filepath.Join(firstPartyPackages, "analysis"), "install-quote-analysis")
+	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: analysis.ID, Enabled: true}, "enable-quote-analysis")
+	waitCallContributorState(t, r, analysis.ID, protocol.MCPServerConnected)
 	deliverables := r.installAndInspect(filepath.Join(firstPartyPackages, "deliverables"), "install-research-deliverables")
 	if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") == "1" {
 		values := map[string]protocol.PluginValueChange{}
@@ -459,6 +462,53 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			t.Fatalf("another Project read the original table: %+v", denied)
 		}
 		price := table.Rows[1].Cells[2]
+		importSource("quote-b", first.ID, "Supply quote B-203\n310.00 CAD for 10 units, excluding tax", 0, "import-quote-b")
+		compareQuotes := func(project string) testsupport.KnowledgebaseQuoteComparison {
+			t.Helper()
+			reply := call(testsupport.KnowledgebaseCompareQuotesV1Method, map[string]any{
+				"project": project, "analysisInstallation": analysis.ID, "basis": map[string]string{"unit": "unit", "currency": "USD"},
+				"offers": []map[string]any{
+					{
+						"label": "Supplier A", "price": map[string]any{"documentId": "quote", "revision": 1, "page": 2,
+							"firstLine": scanLine, "lastLine": scanLine, "firstColumn": price.FirstColumn, "lastColumn": price.LastColumn},
+						"terms": map[string]any{"currency": "USD", "rate": "1", "commonQuantity": "12", "taxBasisPoints": 1000, "taxIncluded": true},
+					},
+					{
+						"label": "Supplier B", "price": map[string]any{"documentId": "quote-b", "revision": 1, "page": 1,
+							"firstLine": 2, "lastLine": 2, "firstColumn": 1, "lastColumn": 6},
+						"terms": map[string]any{"currency": "CAD", "rate": "0.8", "commonQuantity": "10", "taxBasisPoints": 1000, "taxIncluded": false},
+					},
+				},
+			}, "")
+			var comparison testsupport.KnowledgebaseQuoteComparison
+			if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &comparison) != nil {
+				t.Fatalf("cannot compare exact quotes: %+v", reply)
+			}
+			return comparison
+		}
+		comparison := compareQuotes(first.ID)
+		if len(comparison.Rows) != 2 || comparison.Rule == nil || comparison.Summary == nil ||
+			comparison.Summary.Lowest != "27.28" || comparison.Summary.Highest != "35.00" || comparison.Summary.Spread != "7.72" {
+			t.Fatalf("supplier terms were not normalized on the same basis: %+v", comparison)
+		}
+		for index, want := range []string{"420.00", "310.00"} {
+			row := comparison.Rows[index]
+			if row.State != "current" || row.Evidence == nil || row.Evidence.Excerpt != want || row.Calculation == nil ||
+				row.Calculation.State != "comparable" || row.Calculation.UnitPrice == nil {
+				t.Fatalf("offer %d did not retain the source price and calculation: %+v", index, row)
+			}
+		}
+		hidden := compareQuotes(second.ID)
+		if hidden.Summary != nil || hidden.Rows[0].State != "unavailable" || hidden.Rows[1].State != "unavailable" ||
+			hidden.Rows[0].Evidence != nil || hidden.Rows[1].Evidence != nil {
+			t.Fatalf("comparison leaked another Project's quotes: %+v", hidden)
+		}
+		importSource("quote-b", first.ID, "Supply quote B-203\n330.00 CAD for 10 units, excluding tax", 1, "replace-quote-b")
+		changed := compareQuotes(first.ID)
+		if changed.Summary != nil || changed.Rows[0].Calculation == nil || changed.Rows[1].Calculation != nil ||
+			changed.Rows[1].State != "recheck" || changed.Rows[1].Evidence == nil || changed.Rows[1].Evidence.Excerpt != "310.00" {
+			t.Fatalf("changing a price did not isolate the affected offer: %+v", changed)
+		}
 		part := table.Rows[1].Cells[0].Text
 		if len([]rune(part)) != 2 || part == "A1" {
 			t.Fatalf("original part needs an equal-width correction: %q", part)

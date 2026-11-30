@@ -64,3 +64,88 @@ export function interfaceRequest() {
     ],
   };
 }
+
+export function dataReviewRequest() {
+  return {
+    title: "Sales evidence",
+    operations: [],
+    messages: [
+      {
+        version: A2UI_VERSION,
+        createSurface: {
+          surfaceId: "sales-evidence",
+          catalogId: CATALOG_ID,
+          sendDataModel: false,
+          dataModel: {
+            data: {
+              months: [
+                { month: "2026-01", margin: "6731" },
+                { month: "2026-02", margin: "-4970" },
+              ],
+              excerpt: "A1   120   420.00",
+            },
+            draft: { costBasisPoints: 12500 },
+          },
+          components: [
+            {
+              id: "root",
+              component: "Column",
+              children: ["table", "chart", "source", "parameter", "submit"],
+            },
+            {
+              id: "table",
+              component: "DataTable",
+              label: "Monthly sales",
+              columns: [
+                { field: "month", label: "Month" },
+                { field: "margin", label: "Margin (USD cents)" },
+              ],
+              rows: { "@path": "/data/months" },
+            },
+            {
+              id: "chart",
+              component: "BarChart",
+              label: "Scenario margin (USD cents)",
+              categoryField: "month",
+              valueField: "margin",
+              rows: { "@path": "/data/months" },
+            },
+            {
+              id: "source",
+              component: "Evidence",
+              title: "Supplier A",
+              location: "Revision 1 · page 2 · line 4",
+              excerpt: { "@path": "/data/excerpt" },
+            },
+            {
+              id: "parameter",
+              component: "Slider",
+              label: "Cost scenario (basis points)",
+              min: 0,
+              max: 20000,
+              steps: 20000,
+              value: { "@path": "/draft/costBasisPoints" },
+            },
+            {
+              id: "submit",
+              component: "Button",
+              child: "caption",
+              action: {
+                event: {
+                  name: "followup",
+                  context: {
+                    message: "Review this scenario",
+                    payload: {
+                      costBasisPoints: { "@path": "/draft/costBasisPoints" },
+                    },
+                  },
+                },
+              },
+            },
+            { id: "caption", component: "Text", text: "Review scenario" },
+          ],
+        },
+      },
+    ],
+  };
+}

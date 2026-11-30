@@ -39,13 +39,29 @@ func checkClaimProject(project string) error {
 	return nil
 }
 
+func (s *store) readEvidence(ctx context.Context, project string, citation wire.MaterialCitation) (wire.ClaimEvidence, error) {
+	current, original, err := s.resolveSource(ctx, project, citation.DocumentID, citation.Revision)
+	if err != nil {
+		return wire.ClaimEvidence{}, err
+	}
+	before, valid := citation.Excerpt(original.Text)
+	if !valid {
+		return wire.ClaimEvidence{}, errClaimInvalid
+	}
+	after, present := citation.Excerpt(current.Text)
+	return wire.ClaimEvidence{
+		MaterialCitation: citation, Title: original.Header.Title, Source: original.Header.Source,
+		Excerpt: before, NeedsRecheck: !present || before != after,
+	}, nil
+}
+
 func (s *store) renderClaim(ctx context.Context, project, id string, revision int64, source claimVersion) (wire.ClaimRead, error) {
 	view := wire.ClaimRead{
 		ClaimSummary: wire.ClaimSummary{ID: id, Revision: revision, State: wire.ClaimCurrent, Statement: source.Statement},
 		AcceptedAt:   source.AcceptedAt, Reason: source.Reason, Evidence: []wire.ClaimEvidence{},
 	}
 	for _, citation := range source.Citations {
-		current, original, err := s.resolveSource(ctx, project, citation.DocumentID, citation.Revision)
+		evidence, err := s.readEvidence(ctx, project, citation)
 		if errors.Is(err, knowledge.ErrNotFound) {
 			// The statement and reason may quote revoked material.
 			view.State, view.Statement, view.Reason, view.Evidence = wire.ClaimUnavailable, "", "", []wire.ClaimEvidence{}
@@ -54,19 +70,10 @@ func (s *store) renderClaim(ctx context.Context, project, id string, revision in
 		if err != nil {
 			return wire.ClaimRead{}, err
 		}
-		before, valid := citation.Excerpt(original.Text)
-		if !valid {
-			return wire.ClaimRead{}, errClaimInvalid
-		}
-		after, present := citation.Excerpt(current.Text)
-		recheck := !present || before != after
-		if recheck {
+		if evidence.NeedsRecheck {
 			view.State = wire.ClaimRecheck
 		}
-		view.Evidence = append(view.Evidence, wire.ClaimEvidence{
-			MaterialCitation: citation, Title: original.Header.Title, Source: original.Header.Source,
-			Excerpt: before, NeedsRecheck: recheck,
-		})
+		view.Evidence = append(view.Evidence, evidence)
 	}
 	return view, nil
 }

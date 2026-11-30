@@ -491,6 +491,482 @@
       }
     },
     {
+      "name": "flame.knowledgebase/compare-quotes.v1",
+      "kind": "query",
+      "target": "installation",
+      "description": "Compare current supplier price cells in a Project using the selected Analysis installation and explicit currency, quantity, and tax terms.",
+      "input": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM": {
+            "additionalProperties": false,
+            "properties": {
+              "currency": {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              "unit": {
+                "maxLength": 48,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "unit"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.VGVybXM": {
+            "additionalProperties": false,
+            "properties": {
+              "commonQuantity": {
+                "description": "Quantity covered by the cited amount, expressed in the selected comparison unit",
+                "maxLength": 24,
+                "minLength": 1,
+                "type": "string"
+              },
+              "currency": {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              "rate": {
+                "description": "Target currency per source currency unit",
+                "maxLength": 24,
+                "minLength": 1,
+                "type": "string"
+              },
+              "taxBasisPoints": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "taxIncluded": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "currency",
+              "rate",
+              "commonQuantity",
+              "taxBasisPoints",
+              "taxIncluded"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg": {
+            "additionalProperties": false,
+            "properties": {
+              "documentId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "firstColumn": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "firstLine": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "lastColumn": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "lastLine": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "page": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "revision": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "documentId",
+              "revision",
+              "page",
+              "firstLine",
+              "lastLine"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              "price": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg"
+              },
+              "terms": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.VGVybXM"
+              }
+            },
+            "required": [
+              "label",
+              "price",
+              "terms"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UXVvdGVDb21wYXJpc29uSW5wdXQ": {
+            "additionalProperties": false,
+            "properties": {
+              "analysisInstallation": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "basis": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM"
+              },
+              "offers": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ"
+                },
+                "maxItems": 8,
+                "minItems": 2,
+                "type": "array"
+              },
+              "project": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "analysisInstallation",
+              "basis",
+              "offers"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "analysisInstallation": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "basis": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ"
+            },
+            "maxItems": 8,
+            "minItems": 2,
+            "type": "array"
+          },
+          "project": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "analysisInstallation",
+          "basis",
+          "offers"
+        ],
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM": {
+            "additionalProperties": false,
+            "properties": {
+              "currency": {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              "unit": {
+                "maxLength": 48,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "unit"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.TGluZQ": {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "comparable",
+                      "invalid_price",
+                      "invalid_terms"
+                    ]
+                  }
+                ],
+                "type": "string"
+              },
+              "unitPrice": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.U3VtbWFyeQ": {
+            "additionalProperties": false,
+            "properties": {
+              "highest": {
+                "type": "string"
+              },
+              "lowest": {
+                "type": "string"
+              },
+              "spread": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "lowest",
+              "highest",
+              "spread"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ": {
+            "additionalProperties": false,
+            "properties": {
+              "documentId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "excerpt": {
+                "type": "string"
+              },
+              "firstColumn": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "firstLine": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "lastColumn": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "lastLine": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "needsRecheck": {
+                "type": "boolean"
+              },
+              "page": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "revision": {
+                "allOf": [
+                  {
+                    "maximum": 9223372036854775807,
+                    "minimum": -9223372036854775808
+                  }
+                ],
+                "minimum": 1,
+                "type": "integer"
+              },
+              "source": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "documentId",
+              "revision",
+              "page",
+              "firstLine",
+              "lastLine",
+              "title",
+              "source",
+              "excerpt",
+              "needsRecheck"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u": {
+            "additionalProperties": false,
+            "properties": {
+              "calculation": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.TGluZQ"
+              },
+              "evidence": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ"
+              },
+              "label": {
+                "type": "string"
+              },
+              "state": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "current",
+                      "recheck",
+                      "unavailable"
+                    ]
+                  }
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "state"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UXVvdGVDb21wYXJpc29u": {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM"
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u"
+                },
+                "type": "array"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "summary": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.U3VtbWFyeQ"
+              }
+            },
+            "required": [
+              "basis",
+              "rows"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.QmFzaXM"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u"
+            },
+            "type": "array"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvcXVvdGVz.U3VtbWFyeQ"
+          }
+        },
+        "required": [
+          "basis",
+          "rows"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "flame.knowledgebase/correct-pdf-page.v1",
       "kind": "command",
       "target": "installation",

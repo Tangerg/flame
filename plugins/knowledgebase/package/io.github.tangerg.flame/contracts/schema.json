@@ -4,6 +4,84 @@
     "AcceptClaimV1Input": {
       "$ref": "#/$defs/ClaimAcceptInput"
     },
+    "AcceptClaimV1InputWireMaterialCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "documentId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "firstColumn": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "firstLine": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastColumn": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastLine": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "documentId",
+        "revision",
+        "page",
+        "firstLine",
+        "lastLine"
+      ],
+      "type": "object"
+    },
     "AcceptClaimV1Output": {
       "$ref": "#/$defs/ClaimReceipt"
     },
@@ -93,7 +171,7 @@
       "properties": {
         "citations": {
           "items": {
-            "$ref": "#/$defs/MaterialCitation"
+            "$ref": "#/$defs/AcceptClaimV1InputWireMaterialCitation"
           },
           "maxItems": 8,
           "minItems": 1,
@@ -254,6 +332,222 @@
         "id",
         "revision",
         "state"
+      ],
+      "type": "object"
+    },
+    "CompareQuotesV1Input": {
+      "$ref": "#/$defs/QuoteComparisonInput"
+    },
+    "CompareQuotesV1InputQuotesBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "unit": {
+          "maxLength": 48,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "currency",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "CompareQuotesV1InputWireMaterialCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "documentId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "firstColumn": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "firstLine": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastColumn": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastLine": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "documentId",
+        "revision",
+        "page",
+        "firstLine",
+        "lastLine"
+      ],
+      "type": "object"
+    },
+    "CompareQuotesV1Output": {
+      "$ref": "#/$defs/QuoteComparison"
+    },
+    "CompareQuotesV1OutputQuotesBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "unit": {
+          "maxLength": 48,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "currency",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "CompareQuotesV1OutputWireClaimEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "documentId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "firstColumn": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "firstLine": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastColumn": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastLine": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "needsRecheck": {
+          "type": "boolean"
+        },
+        "page": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "documentId",
+        "revision",
+        "page",
+        "firstLine",
+        "lastLine",
+        "title",
+        "source",
+        "excerpt",
+        "needsRecheck"
       ],
       "type": "object"
     },
@@ -800,6 +1094,30 @@
       ],
       "type": "object"
     },
+    "Line": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "allOf": [
+            {
+              "enum": [
+                "comparable",
+                "invalid_price",
+                "invalid_terms"
+              ]
+            }
+          ],
+          "type": "string"
+        },
+        "unitPrice": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
     "LineRange": {
       "additionalProperties": false,
       "properties": {
@@ -1037,84 +1355,6 @@
       ],
       "type": "object"
     },
-    "MaterialCitation": {
-      "additionalProperties": false,
-      "properties": {
-        "documentId": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "firstColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "lastColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "documentId",
-        "revision",
-        "page",
-        "firstLine",
-        "lastLine"
-      ],
-      "type": "object"
-    },
     "MoveInput": {
       "additionalProperties": false,
       "properties": {
@@ -1301,6 +1541,63 @@
       "required": [
         "page",
         "line"
+      ],
+      "type": "object"
+    },
+    "QuoteComparison": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/CompareQuotesV1OutputQuotesBasis"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/SupplierComparison"
+          },
+          "type": "array"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/Summary"
+        }
+      },
+      "required": [
+        "basis",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "QuoteComparisonInput": {
+      "additionalProperties": false,
+      "properties": {
+        "analysisInstallation": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "basis": {
+          "$ref": "#/$defs/CompareQuotesV1InputQuotesBasis"
+        },
+        "offers": {
+          "items": {
+            "$ref": "#/$defs/SupplierQuote"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "type": "array"
+        },
+        "project": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "analysisInstallation",
+        "basis",
+        "offers"
       ],
       "type": "object"
     },
@@ -2148,6 +2445,79 @@
       ],
       "type": "object"
     },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "highest": {
+          "type": "string"
+        },
+        "lowest": {
+          "type": "string"
+        },
+        "spread": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lowest",
+        "highest",
+        "spread"
+      ],
+      "type": "object"
+    },
+    "SupplierComparison": {
+      "additionalProperties": false,
+      "properties": {
+        "calculation": {
+          "$ref": "#/$defs/Line"
+        },
+        "evidence": {
+          "$ref": "#/$defs/CompareQuotesV1OutputWireClaimEvidence"
+        },
+        "label": {
+          "type": "string"
+        },
+        "state": {
+          "allOf": [
+            {
+              "enum": [
+                "current",
+                "recheck",
+                "unavailable"
+              ]
+            }
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "state"
+      ],
+      "type": "object"
+    },
+    "SupplierQuote": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/CompareQuotesV1InputWireMaterialCitation"
+        },
+        "terms": {
+          "$ref": "#/$defs/Terms"
+        }
+      },
+      "required": [
+        "label",
+        "price",
+        "terms"
+      ],
+      "type": "object"
+    },
     "TableCell": {
       "additionalProperties": false,
       "properties": {
@@ -2341,6 +2711,49 @@
         "page",
         "line",
         "cells"
+      ],
+      "type": "object"
+    },
+    "Terms": {
+      "additionalProperties": false,
+      "properties": {
+        "commonQuantity": {
+          "description": "Quantity covered by the cited amount, expressed in the selected comparison unit",
+          "maxLength": 24,
+          "minLength": 1,
+          "type": "string"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "rate": {
+          "description": "Target currency per source currency unit",
+          "maxLength": 24,
+          "minLength": 1,
+          "type": "string"
+        },
+        "taxBasisPoints": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "taxIncluded": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "currency",
+        "rate",
+        "commonQuantity",
+        "taxBasisPoints",
+        "taxIncluded"
       ],
       "type": "object"
     },
