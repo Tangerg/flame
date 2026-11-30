@@ -5,8 +5,7 @@ import {
   type PluginContribution,
   type PluginInstallation,
 } from "@flame/runtime-client/wire";
-import { Button, ListRow, Metadata, PanelSection, RecordGroup } from "@flame/ui";
-import { SystemMessage } from "@/ui/index";
+import { Button, ListRow, Metadata, PanelSection, RecordGroup, SystemMessage } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { type PackageOperations } from "@/features/plugins/adapters/packages";
 type Read = {

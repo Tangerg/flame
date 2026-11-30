@@ -11,4 +11,9 @@ provider. Existing Goals and their history remain readable. Decisions for an
 existing Goal use its captured author, while a new Goal uses the current
 selection.
 
+The package also supplies the objective editor in the graphical workbench.
+It opens from the current Goal and edits that captured incarnation through
+Runtime's existing Goal command owner. The workbench continues to display Goal
+status, reasons and recorded history when its editor is unavailable.
+
 A replacement provider implements the same [Goal workflow contract](../../packages/go-sdk/plugin/goalworkflow/mcp/contract.go).

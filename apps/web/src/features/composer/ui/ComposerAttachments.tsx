@@ -11,9 +11,8 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { chipPresence } from "@/lib/motion";
 import { Chip } from "@/ui/index";
-import { LightboxDialog, ButtonPrimitive, ModalDialog } from "@flame/ui";
+import { LightboxDialog, ButtonPrimitive, ModalDialog, TextEditorDialog } from "@flame/ui";
 
-import { TextEditorDialog } from "@/ui/index";
 import { reveal } from "@/ui/index";
 import { IconButton } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";

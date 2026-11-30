@@ -3,7 +3,7 @@ import type { AgentActivityDisclosure, AgentRow } from "@/ui/agent/index";
 import type { ReasoningBlock } from "@/features/chat/message/ui/cards/ReasoningBlock";
 import type { ComposerImageAttachment } from "@/features/composer/public/attachments";
 import type { DotTone } from "@/lib/tone";
-import type { SystemMessage } from "@/ui/atoms/system-message";
+import type { SystemMessage } from "@flame/ui";
 import type { LabVariant } from "./story";
 import { businessMessages as messages } from "./businessMessages";
 

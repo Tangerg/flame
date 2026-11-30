@@ -4,9 +4,11 @@ import { contributeLayout } from "@/extensions/contributeHelpers";
 import { InstalledComponent, RenderingComponent } from "@/features/plugins/ui/InstalledComponent";
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
+import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
+import goalWorkflowContract from "../../../../plugins/goals/package/io.github.tangerg.flame/contracts/capability.generated.json?raw";
 import { visualComponentProps } from "./installedComponentProps";
 import { visualFilePage } from "./filePage";
-import { GOAL_WORKFLOW } from "@/features/plugins/public/workflows";
+import { GOAL_WORKFLOW, type WorkflowAuthor } from "@/features/plugins/public/workflows";
 import { mutationResult } from "@/test/runtimeClient";
 import { type VisualClient } from "./client";
 import { type FlameClient } from "@flame/runtime-client";
@@ -113,8 +115,14 @@ const ConversationSearch = Object.values(
     { eager: true },
   ),
 )[0]!.ConversationSearch;
+const GoalEditor = Object.values(
+  import.meta.glob<{ GoalEditor: PluginComponent }>(
+    "../../../../plugins/goals/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.GoalEditor;
 
-function visualConversationExtensions(client: FlameClient) {
+function visualConversationExtensions(client: FlameClient, goalAuthor: WorkflowAuthor) {
   return definePlugin({
     name: "flame.visual.conversation-extensions",
     setup(ctx) {
@@ -148,6 +156,17 @@ function visualConversationExtensions(client: FlameClient) {
             entry: ConversationSearch,
             placement: "transcriptSearch",
           }),
+      });
+      const editor = visualComponentProps(client, ctx.contributions, "edit-objective", {
+        installationId: goalAuthor.installationId,
+        digest: goalAuthor.release,
+        contribution: goalAuthor.contribution,
+        contract: goalWorkflowContract,
+      });
+      contributeLayout(ctx.contributions, "goal.editor", {
+        id: "edit-objective",
+        component: () =>
+          createElement(InstalledGoalEditor, { ...editor, entry: GoalEditor, placement: "goalEditor" }),
       });
     },
   });
@@ -522,7 +541,7 @@ export async function installVisualAgentFixture(
     composerToolbar,
     contextUsage,
     composerSend,
-    visualConversationExtensions(runtimeClient()),
+    visualConversationExtensions(runtimeClient(), goalAuthor),
     workbenchChat,
     workbenchSettings(visual.workspace.access),
     shortcutsSettings(visual.workspace.access),

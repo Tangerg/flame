@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
-import { SystemMessage } from "@/ui/index";
-import { isImeKey, TextField, vocab } from "@flame/ui";
+import { isImeKey, TextField, vocab, SystemMessage } from "@flame/ui";
 import { useActiveSession } from "@/features/agent/public/session";
 import { useRelocateSession } from "@/features/agent/public/session";
 import { BannerAction } from "@/features/shell/workbench/panel/BannerAction";

@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { Alert, Refresh } from "@flame/icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
@@ -6,8 +7,7 @@ import { useMotion } from "@/lib/motion";
 import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
-import { SystemMessage } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { SystemMessage, vocab } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
@@ -35,7 +35,7 @@ export function RuntimeConnectionNotice() {
         >
           <SystemMessage
             variant={unavailable ? "error" : "warning"}
-            icon={unavailable ? "alert" : "loop"}
+            icon={unavailable ? Alert : Refresh}
             role={unavailable ? "alert" : "status"}
             aria-live={unavailable ? "assertive" : "polite"}
             className={stylex.props(vocab.pretty).className}

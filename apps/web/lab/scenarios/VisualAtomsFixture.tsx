@@ -13,12 +13,11 @@ import { Kbd } from "@/ui/index";
 import { Loader } from "@/ui/index";
 import { ProgressBar } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
-import { Segmented, Slider, Switch } from "@flame/ui";
+import { Segmented, Slider, Switch, SystemMessage } from "@flame/ui";
 import { SelectTrigger } from "@/ui/index";
 import { SkeletonList } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
 import { StepMark } from "@/ui/index";
-import { SystemMessage } from "@/ui/index";
 import { TextButton } from "@/ui/index";
 import { Well } from "@/ui/index";
 import {

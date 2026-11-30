@@ -78,6 +78,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		"flame.coding-prompts":      extension.ComponentPlacementSharedClientEffect,
 		"flame.conversation-search": extension.ComponentPlacementTranscriptSearch,
 		"flame.custom-theme-editor": extension.ComponentPlacementCustomThemeEditor,
+		"flame.goals":               extension.ComponentPlacementGoalEditor,
 		"flame.selection-quote":     extension.ComponentPlacementSharedClientEffect,
 		"flame.turn-navigation":     extension.ComponentPlacementTranscriptRail,
 	} {

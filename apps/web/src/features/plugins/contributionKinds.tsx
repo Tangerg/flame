@@ -2,6 +2,7 @@ import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAc
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
 import { InstalledCustomThemeEditor } from "@/features/plugins/ui/InstalledCustomThemeEditor";
+import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
 import { SHARED_CLIENT_EFFECT } from "./ui/SharedEffects";
 import { tupleKey } from "@/lib/tupleKey";
 import { WorkspaceChangesAction } from "./ui/WorkspaceChangesAction";
@@ -207,6 +208,7 @@ const SURFACELESS_PLACEMENTS = new Set<ComponentEntry["placement"]>([
   "messageAction",
   "workspaceChangesAction",
   "composerStatus",
+  "goalEditor",
   "transcriptRail",
   "transcriptSearch",
   "customThemeEditor",
@@ -228,6 +230,8 @@ function contributePlacedComponent(
         return { default: () => <InstalledTranscriptSearch {...rendering} /> };
       case "customThemeEditor":
         return { default: () => <InstalledCustomThemeEditor {...rendering} /> };
+      case "goalEditor":
+        return { default: () => <InstalledGoalEditor {...rendering} /> };
       case "workspaceChangesAction":
         return {
           default: () => (
@@ -259,6 +263,9 @@ function contributePlacedComponent(
   switch (placement) {
     case "composerStatus":
       contributeLayout(lifetime, "composer.overlay.top", { id, component: PlacedComponent });
+      return;
+    case "goalEditor":
+      contributeLayout(lifetime, "goal.editor", { id, component: PlacedComponent });
       return;
     case "transcriptRail":
       contributeLayout(lifetime, "chat.rail.start", { id, component: PlacedComponent });

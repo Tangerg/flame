@@ -1,9 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ComponentProps, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { color, layout, leading, radius, space, surface, type } from "@flame/ui/tokens.stylex";
-import { Icon, type IconName } from "@/ui/icons/index";
-import { Button, type ButtonProps } from "@flame/ui/button";
+import { Alert, CircleCheck, CircleInfo, CircleX } from "@flame/icons/react";
+import {
+  color,
+  layout,
+  leading,
+  radius,
+  space,
+  surface,
+  type,
+} from "./tokens.stylex";
+import { Icon, type IconGlyph } from "./font-scale";
+import { Button, type ButtonProps } from "./button";
 type SystemMessageVariant = "info" | "warning" | "error" | "success";
 
 type SystemMessageShape = "sentence" | "form";
@@ -67,19 +76,23 @@ const INK = {
   success: styles.successInk,
 } as const;
 
-const DEFAULT_ICON: Record<SystemMessageVariant, IconName> = {
-  info: "info",
-  warning: "alert",
-  error: "circle-x",
-  success: "circle-check",
+const DEFAULT_ICON: Record<SystemMessageVariant, IconGlyph> = {
+  info: CircleInfo,
+  warning: Alert,
+  error: CircleX,
+  success: CircleCheck,
 };
 
 type SystemMessageProps = ComponentProps<"div"> & {
   variant?: SystemMessageVariant;
   shape?: SystemMessageShape;
-  icon?: IconName;
+  icon?: IconGlyph;
   hideIcon?: boolean;
-  action?: { label: string; onClick?: () => void; variant?: ButtonProps["variant"] };
+  action?: {
+    label: string;
+    onClick?: () => void;
+    variant?: ButtonProps["variant"];
+  };
   children: ReactNode;
 };
 
@@ -93,19 +106,28 @@ export function SystemMessage({
   children,
   ...props
 }: SystemMessageProps) {
-  const iconName = icon ?? DEFAULT_ICON[variant];
-  const role = variant === "error" || variant === "warning" ? "alert" : "status";
+  const glyph = icon ?? DEFAULT_ICON[variant];
+  const role =
+    variant === "error" || variant === "warning" ? "alert" : "status";
   const styled = stylex.props(styles.banner, styles[shape], TONE[variant]);
 
   return (
-    <div role={role} {...styled} className={clsx(styled.className, className)} {...props}>
+    <div
+      role={role}
+      {...styled}
+      className={clsx(styled.className, className)}
+      {...props}
+    >
       <div {...stylex.props(styles.body)}>
         {!hideIcon && (
           <span {...stylex.props(styles.glyph, INK[variant])}>
-            <Icon name={iconName} size="md" />
+            <Icon glyph={glyph} size="md" />
           </span>
         )}
-        <div data-slot="system-message-copy" {...stylex.props(styles.copy, type.uiMd)}>
+        <div
+          data-slot="system-message-copy"
+          {...stylex.props(styles.copy, type.uiMd)}
+        >
           {children}
         </div>
       </div>

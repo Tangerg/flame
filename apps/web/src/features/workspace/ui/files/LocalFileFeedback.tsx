@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
-import { SystemMessage } from "@/ui/index";
+import { SystemMessage } from "@flame/ui";
 
 const styles = stylex.create({
   feedback: { flexShrink: 0, maxHeight: "40dvh", overflowY: "auto", overscrollBehavior: "contain" },

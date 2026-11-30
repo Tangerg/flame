@@ -32,6 +32,7 @@ const (
 	ComponentPlacementClientEffect           ComponentPlacement = "clientEffect"
 	ComponentPlacementMessageAction          ComponentPlacement = "messageAction"
 	ComponentPlacementComposerStatus         ComponentPlacement = "composerStatus"
+	ComponentPlacementGoalEditor             ComponentPlacement = "goalEditor"
 	ComponentPlacementTranscriptRail         ComponentPlacement = "transcriptRail"
 	ComponentPlacementTranscriptSearch       ComponentPlacement = "transcriptSearch"
 	ComponentPlacementSessionAction          ComponentPlacement = "sessionAction"
@@ -45,7 +46,8 @@ func (ComponentPlacement) Values() []string {
 		string(ComponentPlacementExport), string(ComponentPlacementWorkspaceView), string(ComponentPlacementProjectView),
 		string(ComponentPlacementSettingsPane), string(ComponentPlacementCustomThemeEditor),
 		string(ComponentPlacementClientEffect), string(ComponentPlacementMessageAction),
-		string(ComponentPlacementComposerStatus), string(ComponentPlacementTranscriptRail), string(ComponentPlacementTranscriptSearch),
+		string(ComponentPlacementComposerStatus), string(ComponentPlacementGoalEditor),
+		string(ComponentPlacementTranscriptRail), string(ComponentPlacementTranscriptSearch),
 		string(ComponentPlacementSessionAction), string(ComponentPlacementFileRenderer), string(ComponentPlacementToolResultRenderer),
 	}
 }

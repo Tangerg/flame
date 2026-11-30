@@ -1,5 +1,4 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { isErrorType } from "@flame/runtime-client";
 import { useGoalAuthorAvailable } from "@/features/plugins/public/workflows";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
@@ -10,16 +9,8 @@ import * as stylex from "@stylexjs/stylex";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { useCallback, useRef, useState } from "react";
 import { Icon } from "@/ui/index";
-import { TextEditorDialog } from "@/ui/index";
-import {
-  Button,
-  Disclosure,
-  IconButton,
-  Metadata,
-  ModalDialog,
-  ScrollRegion,
-  vocab,
-} from "@flame/ui";
+import { Slot } from "@/extensions/host/Slot";
+import { Button, Disclosure, IconButton, ModalDialog, ScrollRegion, vocab } from "@flame/ui";
 import { AgentComposerTopTraySurface } from "@/ui/agent/index";
 import { color, edge, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
@@ -29,6 +20,7 @@ import { useCommandAction } from "@/features/command/public/commandAction";
 import { useComposer } from "@/features/composer/public/composer";
 import { focusComposer } from "@/features/composer/public/focus";
 import { useGoalCommands } from "@/features/goal/public/goals";
+import { GoalEditorTarget } from "@/features/goal/public/editorTarget";
 import {
   GOAL_STATUS_I18N,
   goalReasonLabel,
@@ -43,7 +35,6 @@ import {
   type GoalReadModel,
 } from "@/features/goal/application/goalReadModel";
 import { GOAL_RUNTIME_FEATURE } from "@/features/goal/application/goalCommands";
-import type { GoalTarget } from "@flame/runtime-client/wire";
 import {
   runtimeCommandsAvailable,
   useRuntimeCommandsAvailable,
@@ -117,7 +108,6 @@ const gs = stylex.create({
     overflowWrap: "anywhere",
     lineHeight: leading.body,
   },
-  conflictReader: { maxHeight: "20dvh" },
 });
 
 export function GoalStatusSurface() {
@@ -158,11 +148,17 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
   );
   const readerRef = useRef<HTMLDivElement>(null);
   const [readerOpen, setReaderOpen] = useState(false);
+  const openEditor = useRef<(() => void) | null>(null);
+  const registerEditor = useCallback((open: () => void) => {
+    openEditor.current = open;
+    return () => {
+      if (openEditor.current === open) openEditor.current = null;
+    };
+  }, []);
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const active = goalIsActive(goal);
   const canChangeStatus = goalCanChangeStatus(goal);
   const canEdit = writable && goalCanEdit(goal);
-  const editor = useGoalEditor(goal, canEdit);
   const clearAction = useCommandAction({
     wasRetired: wasGenerationRetired,
     fallback: t("goal.error.clear"),
@@ -172,7 +168,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
     wasRetired: wasGenerationRetired,
     fallback: statusFallback,
   });
-  const busy = clearAction.busy || statusAction.busy || editor.busy;
+  const busy = clearAction.busy || statusAction.busy;
   const controlsDisabled = busy || !runtimeAvailable;
 
   const admitted = (fallback: string) => {
@@ -205,12 +201,14 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
             data-goal="summary"
             variant="bare"
             size="xs"
-            disabled={writable && !canEdit}
             pending={busy}
             flex="fill"
             title={goal.objective}
             styles={gs.summary}
-            onClick={writable ? editor.begin : () => setReaderOpen(true)}
+            onClick={() => {
+              if (openEditor.current) openEditor.current();
+              else setReaderOpen(true);
+            }}
           >
             <span {...stylex.props(vocab.min, vocab.truncate, vocab.ink, typeStep.uiSm)}>
               {goal.objective}
@@ -236,8 +234,14 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
                   ? { active, busy: statusAction.busy, onChange: changeStatus }
                   : undefined
               }
-              onEdit={canEdit ? editor.begin : undefined}
             />
+            {canEdit && goal.author && (
+              <GoalEditorTarget
+                value={{ goal, disabled: controlsDisabled, registerOpen: registerEditor }}
+              >
+                <Slot name="goal.editor" />
+              </GoalEditorTarget>
+            )}
           </div>
         )}
       </div>
@@ -253,12 +257,6 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
       >
         {goal.objective}
       </ModalDialog>
-      <GoalEditorDialog
-        editor={editor}
-        open={editor.open && canEdit}
-        latestObjective={goal.objective}
-        disabled={controlsDisabled}
-      />
     </>
   );
 }
@@ -269,14 +267,12 @@ function GoalActions({
   clearBusy,
   onClear,
   status,
-  onEdit,
 }: {
   createdAt: number | null;
   disabled: boolean;
   clearBusy: boolean;
   onClear: () => void;
   status: { active: boolean; busy: boolean; onChange: () => void } | undefined;
-  onEdit: (() => void) | undefined;
 }) {
   const t = useT();
   return (
@@ -304,137 +300,7 @@ function GoalActions({
           onClick={status.onChange}
         />
       )}
-      {onEdit && (
-        <IconButton
-          type="button"
-          size="xs"
-          icon={iconGlyph("edit")}
-          quiet
-          aria-label={t("goal.action.edit")}
-          disabled={disabled}
-          onClick={onEdit}
-        />
-      )}
     </>
-  );
-}
-
-// A revision conflict stays for the editing session so the latest objective
-// remains readable; other failures clear once the draft changes.
-function useGoalEditor(goal: GoalReadModel, canEdit: boolean) {
-  const runtimeAccess = useRuntime();
-  const t = useT();
-  const { update: updateGoal } = useGoalCommands();
-  const [editing, setEditing] = useState<GoalTarget & { draft: string }>();
-  const [failure, setFailure] = useState<
-    { type: "conflict" } | { type: "error"; message: string }
-  >();
-  const action = useCommandAction({
-    wasRetired: wasGenerationRetired,
-    fallback: t("goal.error.update"),
-    onError: (message, error) => {
-      setFailure(
-        isErrorType(error, "revision_conflict") ? { type: "conflict" } : { type: "error", message },
-      );
-    },
-  });
-  const draft = editing?.draft ?? goal.objective;
-  const objective = draft.trim();
-  const conflict =
-    editing !== undefined &&
-    (editing.incarnationId !== goal.incarnationId || failure?.type === "conflict");
-  const canSave =
-    canEdit &&
-    editing !== undefined &&
-    !conflict &&
-    objective.length > 0 &&
-    objective !== goal.objective;
-  const changeOpen = (next: boolean) => {
-    if (!next) {
-      setEditing(undefined);
-      setFailure(undefined);
-    }
-  };
-  return {
-    open: editing !== undefined,
-    draft,
-    conflict,
-    error: conflict
-      ? t("goal.edit.conflict")
-      : failure?.type === "error"
-        ? failure.message
-        : undefined,
-    busy: action.busy,
-    canSave,
-    changeOpen,
-    begin: () => {
-      const { sessionId, incarnationId, objective } = goal;
-      setEditing({ sessionId, incarnationId, draft: objective });
-      setFailure(undefined);
-    },
-    edit: (value: string) => {
-      if (editing) setEditing({ ...editing, draft: value });
-      if (failure?.type === "error") setFailure(undefined);
-    },
-    save: () => {
-      if (!editing || !canSave) return;
-      if (!runtimeCommandsAvailable(runtimeAccess)) {
-        setFailure({ type: "error", message: t("goal.error.update") });
-        return;
-      }
-      setFailure(undefined);
-      action.run(async () => {
-        const { sessionId, incarnationId } = editing;
-        await updateGoal({ sessionId, incarnationId, objective });
-        changeOpen(false);
-      });
-    },
-  };
-}
-
-function GoalEditorDialog({
-  editor,
-  open,
-  latestObjective,
-  disabled,
-}: {
-  editor: ReturnType<typeof useGoalEditor>;
-  open: boolean;
-  latestObjective: string;
-  disabled: boolean;
-}) {
-  const t = useT();
-  const latestObjectiveLabel = t("goal.edit.latestObjective");
-  return (
-    <TextEditorDialog
-      open={open}
-      onOpenChange={editor.changeOpen}
-      title={t("goal.edit.title")}
-      closeLabel={t("common.close")}
-      value={editor.draft}
-      onChange={editor.edit}
-      cancelLabel={t("common.cancel")}
-      saveLabel={t("goal.edit.save")}
-      savingLabel={t("goal.edit.saving")}
-      busy={editor.busy}
-      error={editor.error}
-      feedbackBody={
-        editor.conflict && (
-          <div>
-            <Metadata>{latestObjectiveLabel}</Metadata>
-            <ScrollRegion
-              label={latestObjectiveLabel}
-              styles={[gs.objectiveReader, gs.conflictReader]}
-              data-focus-inset=""
-            >
-              {latestObjective}
-            </ScrollRegion>
-          </div>
-        )
-      }
-      saveDisabled={!editor.canSave || disabled}
-      onSave={editor.save}
-    />
   );
 }
 

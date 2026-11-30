@@ -1,5 +1,16 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "components": [
+    {
+      "id": "edit-objective",
+      "title": "Edit goal",
+      "scope": "session",
+      "placement": "goalEditor",
+      "contribution": "goal-workflow",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "GoalEditor"
+    }
+  ],
   "contributions": [
     {
       "id": "goal-workflow",

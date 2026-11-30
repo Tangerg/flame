@@ -15,7 +15,7 @@ import { fileKind } from "@/lib/fileKind";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";
 import { DataError, DataView, SkeletonList } from "@/ui/index";
-import { Segmented } from "@flame/ui";
+import { Segmented, SystemMessage } from "@flame/ui";
 import { Icon, fileIconName } from "@/ui/index";
 import {
   BackButton,
@@ -35,7 +35,6 @@ import { closeWorkspaceFile } from "@/features/workspace/public/navigation";
 import { type WorkspaceFileViewer } from "@/features/workspace/application/navigationState";
 import { useRendererChoice } from "@/features/plugins/public/renderers";
 import { fileRendererCandidates } from "@/features/workspace/application/fileRenderer";
-import { SystemMessage } from "@/ui/index";
 import { isUnsupportedMethod } from "@/lib/rpcErrors";
 import {
   type LocalFileActions,

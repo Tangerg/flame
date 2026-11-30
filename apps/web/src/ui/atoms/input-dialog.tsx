@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { Button, FormField, ModalDialog, TextField } from "@flame/ui";
-import { SystemMessage } from "@/ui/atoms/system-message";
+import { Button, FormField, ModalDialog, TextField, SystemMessage } from "@flame/ui";
 interface InputDialogProps {
   title: ReactNode;
   label: string;
