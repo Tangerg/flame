@@ -20,7 +20,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	t.Setenv(mcpfixture.HostEnvironment, "private")
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
-	contract, method, err := mcpfixture.IsolationContract()
+	contract, methods, err := mcpfixture.IsolationContract()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	request := protocol.CallPluginRequest{
 		Route: protocol.PluginCallRoute{
 			InstallationID: receipt.InstallationID, Digest: receipt.Digest, Contribution: "inspect",
-			Contract: contract.Identity().String(), Method: method.Name(),
+			Contract: contract.Identity().String(), Method: methods.Inspect.Name(),
 			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: receipt.InstallationID},
 		},
 		Input: string(input),
@@ -87,16 +87,45 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		assertRefusal(delivery.PluginsCall, request, "", protocol.ErrPluginUnavailable)
 		return
 	}
-	result := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
-	var observed mcpfixture.IsolationResult
-	if err := json.Unmarshal([]byte(result.Output), &observed); err != nil {
-		t.Fatal(err)
+	inspect := func() mcpfixture.IsolationResult {
+		t.Helper()
+		result := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
+		var observed mcpfixture.IsolationResult
+		if result.Failure != nil {
+			t.Fatal(result.Failure)
+		}
+		if err := json.Unmarshal([]byte(result.Output), &observed); err != nil {
+			t.Fatal(err)
+		}
+		return observed
 	}
+	observed := inspect()
 	if !observed.ReleaseRead || !observed.ReleaseReadOnly || !observed.PrivateWritable || !observed.OutsideDenied ||
-		!observed.NetworkDenied || !observed.ProcessDenied || !observed.EnvironmentSafe || !observed.NoHostCallback {
+		!observed.NetworkDenied || !observed.ProcessDenied || !observed.EnvironmentSafe || !observed.NoHostCallback || observed.Revision != 0 {
 		t.Fatalf("kernel isolation observations: %+v", observed)
 	}
 	if body, err := os.ReadFile(outside); err != nil || string(body) != "outside" {
 		t.Fatalf("host file changed: %q, %v", body, err)
+	}
+	write := request
+	write.Route.Method = methods.Write.Name()
+	write.Input = `{"loseReply":true}`
+	const originalWrite = "isolated-write-lost-reply"
+	lost := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, write, protocol.CallMetadata{
+		RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: originalWrite,
+	})
+	if reply, ok := lost.Value.(*protocol.CallPluginResponse); lost.Failure == nil && (!ok || reply.Failure == nil) {
+		t.Fatal("the isolated backend returned the deliberately lost acknowledgement")
+	}
+	r = reopenPluginRuntime(t, r, &cfg)
+	if recovered := r.must(delivery.PluginsCall, write, originalWrite).(*protocol.CallPluginResponse); recovered.Failure != nil || recovered.Output != "1" {
+		t.Fatalf("the original isolated write receipt was lost: %+v", recovered)
+	}
+	if retained := inspect(); retained.Revision != 1 {
+		t.Fatalf("replaying the original write advanced the private revision again: %+v", retained)
+	}
+	write.Input = `{}`
+	if next := r.must(delivery.PluginsCall, write, "isolated-new-write").(*protocol.CallPluginResponse); next.Failure != nil || next.Output != "2" {
+		t.Fatalf("the next isolated command did not advance the private revision: %+v", next)
 	}
 }

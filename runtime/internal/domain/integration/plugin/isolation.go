@@ -10,14 +10,14 @@ import (
 
 func (d Declaration) validateIsolation() error {
 	if len(d.Servers) != 1 || len(d.Contributions) == 0 {
-		return fmt.Errorf("%w: isolated release requires one native backend and at least one query contribution", ErrInvalid)
+		return fmt.Errorf("%w: isolated release requires one native backend and at least one contribution", ErrInvalid)
 	}
 	server := d.Servers[0]
 	if _, packaged := server.PackagedCommand(); !packaged || len(server.stdio().Env) > 0 {
 		return fmt.Errorf("%w: isolated backend requires a packaged executable and a host-owned environment", ErrInvalid)
 	}
 	if len(d.Inputs)+len(d.Components)+len(d.TerminalViews)+len(d.Points)+len(d.PointValues)+len(d.Themes)+len(d.Locales)+len(d.Skills)+len(d.Diagnostics) > 0 {
-		return fmt.Errorf("%w: isolated release may declare only its backend and explicit queries", ErrInvalid)
+		return fmt.Errorf("%w: isolated release may declare only its backend and explicit operations", ErrInvalid)
 	}
 	for _, contribution := range d.Contributions {
 		if contribution.Background || contribution.AfterRun || len(contribution.Requires)+len(contribution.ModelProviders) > 0 {
@@ -32,8 +32,8 @@ func (d Declaration) validateIsolation() error {
 			return fmt.Errorf("%w: isolated contribution %q requires an installation-scoped collection", ErrInvalid, contribution.ID)
 		}
 		for _, method := range descriptor.Methods {
-			if method.Kind != frame.Query || method.Target != extension.ScopeInstallation {
-				return fmt.Errorf("%w: isolated contribution %q requires installation-scoped queries", ErrInvalid, contribution.ID)
+			if method.Target != extension.ScopeInstallation || (method.Kind != frame.Query && method.Kind != frame.Command) {
+				return fmt.Errorf("%w: isolated contribution %q requires installation-scoped queries or commands", ErrInvalid, contribution.ID)
 			}
 		}
 	}
