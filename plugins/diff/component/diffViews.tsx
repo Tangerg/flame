@@ -1,3 +1,4 @@
+import * as token from "@flame/ui/tokens.stylex";
 import { type ReactNode, type RefObject } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
@@ -162,16 +163,18 @@ export function DiffOverview({
   );
 }
 
-export function DiffReadStatus({
+export function DiffReadFeedback({
   t,
   read,
   query,
   showingReader,
+  partial,
 }: {
   t: Translate;
   read: Read;
   query: Query;
   showingReader: boolean;
+  partial: boolean;
 }) {
   const accepted = read.accepted;
   const settled = !read.loading && !read.error;
@@ -179,8 +182,19 @@ export function DiffReadStatus({
     !showingReader && accepted?.query.mode === query.mode
       ? "sr-only"
       : undefined;
+  const hasVisibleFeedback =
+    read.loading ||
+    Boolean(read.error) ||
+    partial ||
+    (accepted !== undefined && acceptedStatusClass === undefined);
   return (
-    <>
+    <div
+      style={
+        hasVisibleFeedback
+          ? { display: "grid", gap: token.layout.controlGap, minWidth: 0 }
+          : { display: "contents" }
+      }
+    >
       {read.loading && (
         <Metadata role="status">{t(`status.reading.${query.mode}`)}</Metadata>
       )}
@@ -201,7 +215,8 @@ export function DiffReadStatus({
           {t(`status.loaded.${accepted.query.mode}`)}
         </Metadata>
       )}
-    </>
+      {partial && <Metadata role="note">{t("partial")}</Metadata>}
+    </div>
   );
 }
 
@@ -393,7 +408,6 @@ export function DiffManifestNotices({
     );
   return (
     <>
-      {truncated && hasFiles && <Metadata role="note">{t("partial")}</Metadata>}
       {!hasFiles && (
         <EmptyState
           icon={FileDiffIcon}

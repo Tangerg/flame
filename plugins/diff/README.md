@@ -75,9 +75,9 @@ tracking collaborator and comparison query. Actual replacement, query changes
 and retirement retain their cancellation boundaries.
 Failures retain their original cause. Error and RPC detail text stays literal;
 a missing or unsupported cause uses the current display locale's fallback.
-Full read feedback belongs to scrolling content. The persistent toolbar keeps a
-compact failure cue and Refresh; verbose feedback cannot consume the reading
-viewport beside a long filename at large font sizes or zoom.
+Reading and failure messages, the accepted comparison and partial-read notes
+share a compact group in the scrolling body. The persistent toolbar keeps a
+compact failure cue and Refresh, leaving room to read at large font sizes or zoom.
 The persistent filename takes at most two lines. The complete current path and
 rename provenance remain selectable in the scrolling content for text, binary
 and metadata-only files. The changed-file filter searches current and previous

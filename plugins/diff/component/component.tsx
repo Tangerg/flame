@@ -37,7 +37,7 @@ import {
   DiffFileReader,
   DiffOverview,
   DiffManifestNotices,
-  DiffReadStatus,
+  DiffReadFeedback,
   DiffReaderNavigation,
   DiffReaderHeading,
   DiffReaderToolbar,
@@ -279,11 +279,12 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
         </>
       }
     >
-      <DiffReadStatus
+      <DiffReadFeedback
         t={t}
         read={read}
         query={query}
         showingReader={showingReader}
+        partial={hasFiles && truncated}
       />
       {accepted && (
         <>
