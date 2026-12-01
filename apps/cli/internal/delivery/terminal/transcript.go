@@ -340,9 +340,6 @@ func (t *transcriptView) Scroll(action keymap.Action) bool { return t.scroll.Do(
 
 func (t *transcriptView) Close() {
 	if t != nil {
-		if t.media != nil {
-			t.media.workers.Close()
-		}
 		t.Reset()
 		t.content.Close()
 		t.search.Close()

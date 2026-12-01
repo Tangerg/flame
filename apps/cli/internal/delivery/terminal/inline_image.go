@@ -3,7 +3,6 @@ package terminal
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"image"
 	_ "image/gif"
@@ -14,27 +13,24 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/graphics"
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type terminalImagePresenter struct {
-	transport terminalImageTransport
+	transport program.ImageHost
 }
 
-type terminalImageTransport interface {
-	Protocol() graphics.Protocol
-	CellSize() (image.Point, bool)
-	Transmit(context.Context, []byte) (<-chan graphics.UploadResult, error)
-	Release(graphics.Resource) error
-}
-
-func newTerminalImagePresenter(transport terminalImageTransport) *terminalImagePresenter {
+func newTerminalImagePresenter(transport program.ImageHost) *terminalImagePresenter {
+	if transport == nil {
+		return nil
+	}
 	return &terminalImagePresenter{transport: transport}
 }
 
 func (t *terminalImagePresenter) Present(theme kit.Theme, image conversation.InlineImage) base.Block {
 	fallback := fallbackInlineImage(theme, image)
-	if t == nil || !t.transport.Protocol().Supports(graphics.Live) {
+	if t == nil || !t.transport.Graphics().Supports(graphics.Live) {
 		return fallback
 	}
 	_, available := t.transport.CellSize()
@@ -63,9 +59,6 @@ func (t *terminalImagePresenter) transmit(ctx context.Context, theme kit.Theme, 
 	if result.Err != nil {
 		return nil, fmt.Errorf("transmit %s: %w", alt, result.Err)
 	}
-	if cause := context.Cause(ctx); cause != nil {
-		return nil, errors.Join(cause, t.transport.Release(result.Resource))
-	}
 	return &terminalImageBlock{transport: t.transport, handle: result.Resource, alt: alt, theme: theme}, nil
 }
 
@@ -81,41 +74,39 @@ func (t *transcriptView) prepareImage(id transcriptEntryID, pending *terminalIma
 		t.settleEntry(id)
 		return
 	}
-	owner, dispatch := t.media.workers, t.media.dispatch
-	slot := exclusiveSlot(fmt.Sprintf("image-%p", pending))
-	started := owner.Go(slot, func(ctx context.Context, lease operationLease) {
-		image, err := t.images.transmit(ctx, pending.theme, pending.data, pending.alt)
-		transferred := false
-		delivery := post(ctx, dispatch, func() {
-			if !owner.Current(lease) || !owner.Release(lease) || t.entries[id] != entry {
-				return
-			}
+	data := pending.data
+	cancel, err := t.media.startTask(program.Work[*terminalImageBlock]{
+		Run: func(ctx context.Context) (*terminalImageBlock, error) {
+			return t.images.transmit(ctx, pending.theme, data, pending.alt)
+		},
+		Apply: func(image *terminalImageBlock, err error) {
 			pending.cancel = nil
 			if err != nil {
 				entry.content = presentError(t.theme, err.Error())
 			} else {
 				entry.content = image
-				transferred = true
 			}
 			t.projectEntry(id)
 			t.settleEntry(id)
-		})
-		owner.failDelivery(delivery)
-		if image != nil && !transferred {
-			owner.failDelivery(image.Close())
-		}
+		},
+		Discard: func(image *terminalImageBlock, _ error) error {
+			if image != nil {
+				return image.Close()
+			}
+			return nil
+		},
 	})
-	if !started {
-		entry.content = presentError(t.theme, "inline image worker is unavailable")
+	if err != nil {
+		entry.content = presentError(t.theme, err.Error())
 		t.projectEntry(id)
 		t.settleEntry(id)
 		return
 	}
-	pending.cancel = func() { owner.Cancel(slot) }
+	pending.cancel = cancel
 }
 
 type terminalImageBlock struct {
-	transport terminalImageTransport
+	transport program.ImageHost
 	handle    graphics.Resource
 	data      []byte
 	cancel    func()
@@ -136,7 +127,7 @@ func (t *terminalImageBlock) Close() error {
 	if !t.handle.Live() {
 		return nil
 	}
-	err := t.transport.Release(t.handle)
+	err := t.transport.ReleaseImage(t.handle)
 	if err == nil {
 		t.handle = graphics.Resource{}
 	}

@@ -117,6 +117,7 @@ type app struct {
 }
 
 type appConfig struct {
+	images           program.ImageHost
 	context          context.Context
 	runtime          Runtime
 	workspaces       Workspaces
@@ -238,7 +239,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 			a.operations.failDelivery(err)
 		}
 	})
-	a.transcript.images = newTerminalImagePresenter(loop.Images())
+	a.transcript.images = newTerminalImagePresenter(cfg.images)
 	diagramTheme := "dark"
 	if loop.Environment().Ground().Light() {
 		diagramTheme = "default"
