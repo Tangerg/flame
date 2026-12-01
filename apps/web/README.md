@@ -416,8 +416,10 @@ mounted, and a mounted editor then presents the result. References therefore
 survive every command, and an unchanged checkpoint is not an edit, so recall keeps
 its place. Composer key bindings receive submission only, never a text writer.
 Source changes remount with the captured checkpoint. Submission captures a content
-revision, so a late acceptance cannot clear newer edits. Enter inserts a newline,
-Mod+Enter submits, and Mod+ArrowUp/Down explicitly recalls history.
+revision, so a late acceptance cannot clear newer edits. In the focused editor,
+Enter inserts a newline, Mod+Enter submits, and Mod+ArrowUp/Down recalls history.
+When focus moves into the workspace, a retained editor selection still provides
+the return position. Native line breaks directed at that selection leave the draft intact.
 TanStack Hotkeys owns shortcut parsing, recording, matching and display. Commands
 run in the bubble phase and respect defaultPrevented and editable ownership.
 

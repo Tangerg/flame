@@ -31,6 +31,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   $setSelection,
+  BEFORE_INPUT_COMMAND,
   BLUR_COMMAND,
   COMMAND_PRIORITY_LOW,
   KEY_DOWN_COMMAND,
@@ -361,6 +362,22 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
       release();
       if (!root) return;
       let blurredSelection: { range: RangeSelection; revision: object } | null = null;
+      const releaseBreak = editor.registerCommand(
+        BEFORE_INPUT_COMMAND,
+        (event) => {
+          // WebKit can send a line break to the retained editor selection after focus leaves.
+          if (
+            (event.inputType !== "insertParagraph" && event.inputType !== "insertLineBreak") ||
+            root.contains(root.ownerDocument.activeElement) ||
+            event.isComposing ||
+            editor.isComposing()
+          )
+            return false;
+          event.preventDefault();
+          return true;
+        },
+        COMMAND_PRIORITY_LOW,
+      );
       const releaseBlur = editor.registerCommand(
         BLUR_COMMAND,
         (event) => {
@@ -413,6 +430,7 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
         releaseFocus();
         releaseEditor();
         releaseBlur();
+        releaseBreak();
       };
     });
     return () => {

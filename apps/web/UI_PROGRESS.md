@@ -2318,9 +2318,63 @@ listeners closed and removed the app registration, profiles, private
 sessions, temporary reference copies, logs and worktree build outputs.
 
 The Files package now hands the workbench a row element when opening a
-preview. The former host tree restored a virtualized row by file path. Next
-check a long directory after a preview and window resize. This pass covered
-a single-row directory.
+preview. The former host tree restored a virtualized row by file path.
+The single-row sample led to the [long-directory and draft check](#file-previews-preserve-the-conversation-draft-2026-12-01).
+
+### File previews preserve the conversation draft (2026-12-01)
+
+The signed Wails app opened chapter 75 from a private directory of 90
+Markdown files. Escape returned to the same file row. After the Dock narrowed
+from 480 to 320 px, Back still focused chapter 75 with all three lines of its
+name visible. Within the tree, Down moved to chapter 76 and one Return with
+ordered keydown and keyup opened it. This follows the active-file return path
+in ZCode's workspace tree and ChatGPT's mounted review file pane.
+
+Once the preview held focus, another Return inserted a newline in the
+conversation draft. A private diagnostic build traced a 100 ms Return to the
+Dock region and the ensuing `beforeinput(insertParagraph)` to the Composer's
+retained selection. Lexical handled the edit while the region still had focus.
+Separately, one untimed native input request delivered keyup 20 ms before
+keydown on the file row. That row canceled the editing default and kept the
+draft intact. The [earlier tree check](#return-opens-the-focused-file-row-2026-11-19)
+records the same delivery order.
+
+`ComposerEditor.tsx` now handles a native paragraph or line break at Lexical's
+public `BEFORE_INPUT_COMMAND` before its default handler when focus is outside
+the editor. Lexical retains its selection for the return to writing. Active
+composition continues through the editor's existing command path.
+
+- In the clean production build, the Composer held `24|68`. Clicking a file
+  opened its preview. Return and Shift+Return kept the preview focused and
+  the draft at `2468`. Escape returned to the clicked row. End, Up and a
+  single Return opened chapter 89. Command+L and typing `5` produced
+  `24568`. Shift+Return in the focused editor inserted one line break before
+  `68`.
+- In the 1120 × 949 macOS tile, Chinese at 18 px with dark appearance and
+  blue accent `#0485F7` retained the filename and reading controls. Go to
+  line 75 accepted Return and displayed `reference 089.075.`. Back from the
+  scrolled source focused chapter 89. A backward selection of `3` in
+  `1357` survived opening the preview and pressing Return. Command+L and
+  typing `8` produced `1857`.
+
+Web typechecking, all 84 Web contract tests, `make check-native`, the strict
+macOS signature check and `git diff --check` passed. The release candidate
+was built at `0e8260985` with the editor change. The subsequent research
+backend commit kept the tested frontend and native sources identical. A
+whole-file Prettier check reports two pre-existing lines in the suggestions
+menu. VoiceOver speech and live IME composition were outside this sample.
+
+All three private Wails hosts exited normally and their registrations were
+removed. The private Runtime exited 130 after a second interrupt during
+shutdown. Its single session had zero Runs and the loopback provider recorded
+zero requests. All three listeners closed. Cleanup removed the private
+profiles, repository fixture, diagnostic copy, signed bundles, logs and
+checkout build outputs.
+
+The next batch audits UI dependencies. The installed component host currently
+imports the Workspace Files adapter directly, and two public Workspace modules
+forward concrete adapter exports. Files and Diff provide the native
+acceptance path for repairing those boundaries.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
