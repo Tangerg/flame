@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/frame"
 )
 
 const liveHeadroom = 256
@@ -250,7 +251,7 @@ func (j *journal) attachLocked(ctx context.Context, backlog []chargedEvent, head
 		subscriber.abort(cause)
 		j.mu.Unlock()
 	}
-	stop := context.AfterFunc(ctx, func() { detach(ctx.Err()) })
+	stop := context.AfterFunc(ctx, func() { detach(frame.ContextError(ctx)) })
 	cancel := func() {
 		stop()
 		detach(nil)
@@ -258,7 +259,7 @@ func (j *journal) attachLocked(ctx context.Context, backlog []chargedEvent, head
 	return subscription{
 		Events: func(yield func(Event, error) bool) {
 			defer cancel()
-			subscriber.observe(yield)
+			subscriber.observe(ctx, yield)
 		},
 		Cancel:     cancel,
 		HeadCursor: head,
@@ -366,9 +367,12 @@ func (j *journalSubscriber) abortLocked(cause error) {
 	j.ready.Broadcast()
 }
 
-func (j *journalSubscriber) observe(yield func(Event, error) bool) {
+func (j *journalSubscriber) observe(ctx context.Context, yield func(Event, error) bool) {
 	for {
 		ev, err, ok := j.next()
+		if ok {
+			err = frame.ContextError(ctx)
+		}
 		if err != nil {
 			yield(Event{}, err)
 			return

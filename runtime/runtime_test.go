@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,8 +33,10 @@ func TestFreshRuntimeSubscriptionObservesFirstSkill(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
+	deadline, stop := context.WithTimeout(t.Context(), 5*time.Second)
+	defer stop()
+	ctx, cancel := context.WithCancelCause(deadline)
+	defer cancel(nil)
 	_, events, err := rt.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
 		Topics: []protocol.RuntimeTopic{protocol.TopicSkillsChanged, protocol.TopicSessionsChanged},
 	}, protocol.SubscriptionOptions{})
@@ -47,15 +50,22 @@ func TestFreshRuntimeSubscriptionObservesFirstSkill(t *testing.T) {
 	if err := os.WriteFile(file, []byte("---\nname: first\ndescription: First skill\n---\nUse the first skill.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	detached := errors.New("first skill observed")
 	for event, err := range events {
+		if context.Cause(ctx) == detached {
+			if !errors.Is(err, context.Canceled) || !errors.Is(err, detached) || errors.Is(err, protocol.ErrInternalError) {
+				t.Fatalf("canceled subscription delivered %+v, %v", event, err)
+			}
+			return
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		if event.Type == protocol.RuntimeSkillsChanged {
-			return
+			cancel(detached)
 		}
 	}
-	t.Fatal("subscription ended before the first skill became observable")
+	t.Fatal("subscription ended without its cancellation cause", context.Cause(ctx))
 }
 
 func TestRuntimeRestartDoesNotUndoAStoredProviderClear(t *testing.T) {

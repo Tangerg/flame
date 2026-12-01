@@ -213,7 +213,10 @@ func validateEvents(ctx context.Context, eventType reflect.Type, events iter.Seq
 	return func(yield func(any, error) bool) {
 		for event, err := range events {
 			if err != nil {
-				yield(nil, projectError(err))
+				if ctx.Err() == nil {
+					err = projectError(err)
+				}
+				yield(nil, err)
 				return
 			}
 			if actual := reflect.TypeOf(event); actual != eventType {

@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/frame"
 )
 
 func (s *Handler) watchFiles(watches []protocol.WatchSpec, subscription *runtimeSubscription, report func(error)) (io.Closer, error) {
@@ -119,6 +120,7 @@ func (s *Handler) SubscribeRuntime(ctx context.Context, request protocol.Runtime
 		return releaseSubscription()
 	}
 	return &protocol.RuntimeSubscribeResponse{}, subscriptionEventSequence(
+		ctx,
 		events,
 		observationErrors,
 		subscription.exhausted,
@@ -139,6 +141,7 @@ func subscribedAuthoredResources(topics map[protocol.RuntimeTopic]bool) []worksp
 }
 
 func subscriptionEventSequence(
+	ctx context.Context,
 	events <-chan protocol.RuntimeEvent,
 	failures <-chan error,
 	exhausted <-chan struct{},
@@ -147,7 +150,7 @@ func subscriptionEventSequence(
 ) iter.Seq2[protocol.RuntimeEvent, error] {
 	return func(yield func(protocol.RuntimeEvent, error) bool) {
 		defer stopSubscription()
-		completed, err := consumeSubscription(events, failures, exhausted, queueDrained, yield)
+		completed, err := consumeSubscription(ctx, events, failures, exhausted, queueDrained, yield)
 		cleanupErr := stopSubscription()
 		if !completed {
 			return
@@ -157,13 +160,14 @@ func subscriptionEventSequence(
 			err = errors.Join(err, pending)
 		default:
 		}
-		if err = errors.Join(err, cleanupErr); err != nil {
+		if err = errors.Join(err, cleanupErr, frame.ContextError(ctx)); err != nil {
 			yield(protocol.RuntimeEvent{}, wireWorkspaceError(fmt.Errorf("runtime subscription ended: %w", err)))
 		}
 	}
 }
 
 func consumeSubscription(
+	ctx context.Context,
 	events <-chan protocol.RuntimeEvent,
 	failures <-chan error,
 	exhausted <-chan struct{},
@@ -172,10 +176,12 @@ func consumeSubscription(
 ) (completed bool, err error) {
 	for {
 		select {
+		case <-ctx.Done():
+			return true, nil
 		case err := <-failures:
 			return true, err
 		case event, open := <-events:
-			if !open {
+			if !open || ctx.Err() != nil {
 				return true, nil
 			}
 			queueDrained()
@@ -183,18 +189,18 @@ func consumeSubscription(
 				return false, nil
 			}
 		case <-exhausted:
-			return drainBufferedEvents(events, yield), nil
+			return drainBufferedEvents(ctx, events, yield), nil
 		}
 	}
 }
 
 // An exhausted source publishes nothing new, so only events already buffered
 // remain deliverable.
-func drainBufferedEvents(events <-chan protocol.RuntimeEvent, yield func(protocol.RuntimeEvent, error) bool) (completed bool) {
+func drainBufferedEvents(ctx context.Context, events <-chan protocol.RuntimeEvent, yield func(protocol.RuntimeEvent, error) bool) (completed bool) {
 	for {
 		select {
 		case event, open := <-events:
-			if !open {
+			if !open || ctx.Err() != nil {
 				return true
 			}
 			if !yield(event, nil) {

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -20,6 +21,33 @@ import (
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
+
+func TestNativeSubscriptionReportsCancellationAfterCleanup(t *testing.T) {
+	rt, _, _ := remoteRuntime(t, testsupport.TempDirectory(t))
+	ctx, cancel := context.WithCancelCause(t.Context())
+	defer cancel(nil)
+	_, events, err := rt.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
+		Topics: []protocol.RuntimeTopic{protocol.TopicSessionsChanged},
+	}, protocol.SubscriptionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	detached := errors.New("observer detached")
+	cancel(detached)
+	if err := rt.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var observationErr error
+	for event, err := range events {
+		if err == nil {
+			t.Fatalf("canceled subscription delivered %+v", event)
+		}
+		observationErr = err
+	}
+	if !errors.Is(observationErr, context.Canceled) || !errors.Is(observationErr, detached) || errors.Is(observationErr, protocol.ErrInternalError) {
+		t.Fatalf("canceled subscription returned %v", observationErr)
+	}
+}
 
 func TestDeclarativeQueriesUseTheSameRuntimeProjection(t *testing.T) {
 	runtime, server, _ := remoteRuntime(t, testsupport.TempDirectory(t))

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"iter"
 	"sync"
+
+	"github.com/Tangerg/frame"
 )
 
 type invocationGroup struct {
@@ -109,9 +111,8 @@ func ownStream(
 		mu      sync.Mutex
 		claimed bool
 	)
-	finish := sync.OnceFunc(release)
 	run := func(yield func(any, error) bool) {
-		defer finish()
+		defer release()
 		events(yield)
 	}
 
@@ -128,6 +129,11 @@ func ownStream(
 
 	return func(yield func(any, error) bool) {
 		mu.Lock()
+		if err := frame.ContextError(ctx); err != nil {
+			mu.Unlock()
+			yield(nil, err)
+			return
+		}
 		if claimed {
 			mu.Unlock()
 			return
