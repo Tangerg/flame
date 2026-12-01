@@ -6,7 +6,7 @@ import { useRuntimeFixture } from "./fixture";
 import { crashAfterGit, gitIn } from "./gitCrash";
 
 describe("task worktree creation after Runtime exit", () => {
-  const fixture = useRuntimeFixture("creation-crash");
+  const fixture = useRuntimeFixture("creation-crash", { packages: [] });
 
   it("uses the admitted base when the writer could not launch", async () => {
     const source = join(fixture.root, "pending-source");
@@ -29,7 +29,7 @@ describe("task worktree creation after Runtime exit", () => {
         )
         .then((response) => response.json());
 
-    const writer = join(fixture.environmentRoot, "flame-worktree-writer");
+    const writer = fixture.worktreeWriterExecutable;
     const offline = `${writer}.offline`;
     await rename(writer, offline);
     try {
