@@ -195,6 +195,8 @@ native Deliverables revision. An optional presentation chart element anchors the
 link to that object. The Deliverables dependency checks the Project, the native
 bytes and the chart from its own archive. The research procedure has an
 immutable content version that can be reused by another work item.
+Repeating an acceptance command returns its original receipt, including the reason
+for a refused submission. Submit corrected input under a new command identity.
 
 Revalidate to check the original page lines and current native head. Work with
 changed inputs needs a new acceptance. If a cited material is moved out of the

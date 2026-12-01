@@ -4,14 +4,12 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 )
 
-var errHumanPDF = errors.New("knowledge base: a person must import or correct PDF material")
 var errPDFTruncated = errors.New("knowledge base: the selected render has truncated text")
 
 func (l *library) importPDF(ctx context.Context, command pluginmcp.Command[wire.ImportPDFInput]) (knowledge.Header, error) {
@@ -21,7 +19,7 @@ func (l *library) importPDF(ctx context.Context, command pluginmcp.Command[wire.
 	}
 	return l.indexDocument(ctx, wire.ImportPDF, string(command.ID), original, func(ctx context.Context) (knowledge.Draft, int64, error) {
 		input := command.Input
-		if err := requireHumanPDF(ctx); err != nil {
+		if err := requireHuman(ctx); err != nil {
 			return knowledge.Draft{}, 0, err
 		}
 		if err := checkClaimProject(input.Project); err != nil {
@@ -62,7 +60,7 @@ func (l *library) correctPDF(ctx context.Context, command pluginmcp.Command[wire
 	}
 	return l.indexDocument(ctx, wire.CorrectPDF, string(command.ID), original, func(ctx context.Context) (knowledge.Draft, int64, error) {
 		input := command.Input
-		if err := requireHumanPDF(ctx); err != nil {
+		if err := requireHuman(ctx); err != nil {
 			return knowledge.Draft{}, 0, err
 		}
 		current, err := l.store.read(ctx, input.ID)
@@ -72,15 +70,4 @@ func (l *library) correctPDF(ctx context.Context, command pluginmcp.Command[wire
 		draft, err := current.PreparePDFCorrection(input.Project, input.ExpectedRevision, input.Page, input.Text)
 		return draft, input.ExpectedRevision, err
 	})
-}
-
-func requireHumanPDF(ctx context.Context) error {
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return err
-	}
-	if invocation.Origin != extension.Human {
-		return errHumanPDF
-	}
-	return nil
 }

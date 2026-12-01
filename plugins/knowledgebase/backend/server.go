@@ -62,14 +62,16 @@ func newServer(library *library) (*sdk.Server, error) {
 			return nil, nil
 		}),
 		pluginstorage.RegisterReceipts(backend, library.store.db),
-		library.registerWork(backend, workMethods{contracts.AcceptWork, contracts.ReadWork, contracts.ListWork}),
+		contracts.AcceptWork.RegisterServer(backend, nil, library.acceptWork),
+		contracts.ReadWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.WorkRead]) (wire.WorkView, error) {
+			return library.readWork(ctx, command.Input)
+		}),
+		contracts.ListWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) ([]wire.WorkReceipt, error) {
+			return library.store.listWork(ctx, command.Input)
+		}),
 		pluginstorage.RegisterCommand(backend, library.store.db, contracts.Move, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
-			call, err := pluginmcp.InvocationFromContext(ctx)
-			if err != nil {
+			if err := requireHuman(ctx); err != nil {
 				return pluginstorage.CommandPlan[knowledge.Header]{}, err
-			}
-			if call.Origin != extension.Human {
-				return pluginstorage.CommandPlan[knowledge.Header]{}, errHumanMove
 			}
 			return library.store.prepareMove(ctx, input)
 		}),
@@ -187,6 +189,17 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 		return nil, err
 	}
 	return []tool.Tool{search, list, read, table, work}, nil
+}
+
+func requireHuman(ctx context.Context) error {
+	invocation, err := pluginmcp.InvocationFromContext(ctx)
+	if err != nil {
+		return err
+	}
+	if invocation.Origin != extension.Human {
+		return errHumanRequired
+	}
+	return nil
 }
 
 func runProject(ctx context.Context) (string, error) {

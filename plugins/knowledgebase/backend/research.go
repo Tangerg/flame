@@ -8,10 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/instant"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	storage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
@@ -20,7 +18,6 @@ import (
 const researchSchema = `CREATE TABLE IF NOT EXISTS research_claims (project TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, claim TEXT NOT NULL CHECK(json_valid(claim)), PRIMARY KEY(project, id, revision))`
 
 var errClaimInvalid = errors.New("knowledge base: a Project, statement, reason and valid material citations are required")
-var errHumanClaim = errors.New("knowledge base: a person must accept the research claim")
 
 type claimVersion struct {
 	Statement  string                  `json:"statement"`
@@ -88,12 +85,8 @@ func (s *store) renderClaim(ctx context.Context, project, id string, revision in
 
 func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (storage.CommandPlan[wire.ClaimReceipt], error) {
 	var empty storage.CommandPlan[wire.ClaimReceipt]
-	invocation, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
+	if err := requireHuman(ctx); err != nil {
 		return empty, err
-	}
-	if invocation.Origin != extension.Human {
-		return empty, errHumanClaim
 	}
 	if err := checkClaimProject(input.Project); err != nil {
 		return empty, err

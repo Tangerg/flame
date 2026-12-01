@@ -57,7 +57,6 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	r.must(delivery.ModelsSetEmbeddingRole, protocol.EmbeddingRole{Provider: "openai", Model: "text-embedding-3-small"}, "research-embedding")
 	analysis := r.installAndInspect(filepath.Join(firstPartyPackages, "analysis"), "install-quote-analysis")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: analysis.ID, Enabled: true}, "enable-quote-analysis")
-	waitCallContributorState(t, r, analysis.ID, protocol.MCPServerConnected)
 	deliverables := r.installAndInspect(filepath.Join(firstPartyPackages, "deliverables"), "install-research-deliverables")
 	if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") == "1" {
 		values := map[string]protocol.PluginValueChange{}
@@ -76,7 +75,6 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: deliverables.ID, Digest: deliverables.Selected.Digest, ValueChanges: values}, "configure-research-render")
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: deliverables.ID, Enabled: true}, "enable-research-deliverables")
-	waitCallContributorState(t, r, deliverables.ID, protocol.MCPServerConnected)
 	deliverables = r.pluginInstallation(deliverables.ID)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	for _, name := range []string{"review-supplier-quotes", "review-research-evidence"} {
@@ -251,13 +249,24 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	}
 	element := layout.Slides[0].Elements[chartIndex]
 	method := map[string]string{"name": "Two-source verification", "instructions": "Compare the original page lines, then update the native chart."}
-	acceptWork := func(id string) testsupport.KnowledgebaseAcceptWorkV1OutputWireWorkReceipt {
-		t.Helper()
-		result := call(testsupport.KnowledgebaseAcceptWorkV1Method, map[string]any{
+	workInput := func(id string) map[string]any {
+		return map[string]any{
 			"project": first.ID, "id": id, "expectedRevision": 0, "title": "Limit is 30",
 			"method": method, "claims": []map[string]any{{"id": "limit", "revision": 1}},
 			"artifact": map[string]string{"installationId": deliverables.ID, "id": documentID, "revision": revision, "object": element.ID},
-		}, "accept-work-"+id)
+		}
+	}
+	untitled := workInput("limit-work")
+	untitled["title"] = " "
+	for range 2 {
+		result := call(testsupport.KnowledgebaseAcceptWorkV1Method, untitled, "accept-untitled")
+		if result.Failure == nil || result.Failure.Code != "invalid_work" {
+			t.Fatalf("expected the original refusal for untitled research work: %+v", result)
+		}
+	}
+	acceptWork := func(id string) testsupport.KnowledgebaseAcceptWorkV1OutputWireWorkReceipt {
+		t.Helper()
+		result := call(testsupport.KnowledgebaseAcceptWorkV1Method, workInput(id), "accept-work-"+id)
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
@@ -347,7 +356,6 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	importSource("limit", first.ID, "Overview\fLimit 20\nIndependent metric 12\f", 1, "research-update-limit")
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	if changed := readWork(); changed.State != "recheck" || changed.Artifact == nil || changed.Evidence == nil ||
 		changed.Artifact.Revision != revision || changed.Evidence.Head == nil || *changed.Evidence.Head != updatedRevision ||
 		!changed.Evidence.ObjectAtHead || changed.Claims[0].State != "recheck" {

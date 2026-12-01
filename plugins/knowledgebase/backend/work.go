@@ -9,7 +9,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
@@ -29,7 +28,7 @@ const workSchema = `CREATE TABLE IF NOT EXISTS research_work (
 	FOREIGN KEY(project, method_version) REFERENCES research_methods(project, version),
 	PRIMARY KEY (project, id, revision))`
 
-var errWorkInvalid = errors.New("research work requires a method, current claim revisions, and an exact Project deliverable revision")
+var errWorkInvalid = errors.New("knowledge base: research work requires a title, a method, current claims and an exact Project deliverable revision")
 
 type workVersion struct {
 	Claims   []wire.ClaimRef  `json:"claims"`
@@ -55,48 +54,52 @@ func callArtifact[Input, Output any](ctx context.Context, l *library, installati
 	return callDependency(ctx, binding, published, method, input)
 }
 
-func (l *library) acceptWork(ctx context.Context, command pluginmcp.Command[wire.WorkAccept]) (wire.WorkReceipt, error) {
-	var empty wire.WorkReceipt
-	call, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return empty, err
-	}
-	if call.Origin != extension.Human {
-		return empty, errHumanClaim
-	}
-	request := command.Input
-	if err := checkClaimProject(request.Project); err != nil {
-		return empty, err
-	}
-	if _, err := identity.ParseInstallation(request.Artifact.InstallationID); err != nil ||
-		strings.TrimSpace(request.Title) == "" || strings.TrimSpace(request.Method.Name) == "" ||
-		strings.TrimSpace(request.Method.Instructions) == "" {
-		return empty, errWorkInvalid
-	}
+func (l *library) acceptWork(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.WorkAccept]) (wire.WorkReceipt, error) {
 	admitted, err := command.RequestInput()
 	if err != nil {
-		return empty, err
+		return wire.WorkReceipt{}, err
 	}
 	prepared, receipt, err := storage.AdmitCommand(ctx, l.store.db, wire.AcceptWork, string(command.ID), admitted, nil)
 	if err != nil {
-		return empty, err
+		return wire.WorkReceipt{}, err
 	}
 	if prepared == nil {
 		return pluginmcp.DecodeReply[wire.WorkReceipt](receipt)
 	}
-	evidence, artifactErr := l.readArtifact(ctx, request.Project, request.Artifact)
+	if !prepared.NewlyAdmitted() {
+		return wire.WorkReceipt{}, storage.ErrCommandUnconfirmed
+	}
+	digest, err := l.reviewWorkArtifact(ctx, command.Input)
 	return storage.CompleteExternalCommand(ctx, prepared, classify, func(tx context.Context) (storage.CommandPlan[wire.WorkReceipt], error) {
-		if artifactErr != nil {
-			return storage.CommandPlan[wire.WorkReceipt]{}, artifactErr
+		if err != nil {
+			return storage.CommandPlan[wire.WorkReceipt]{}, err
 		}
-		if !evidence.Available {
-			return storage.CommandPlan[wire.WorkReceipt]{}, errWorkInvalid
-		}
-		if evidence.Head != request.Artifact.Revision || !evidence.ObjectAtHead {
-			return storage.CommandPlan[wire.WorkReceipt]{}, knowledge.ErrRevisionConflict
-		}
-		return l.store.prepareWork(tx, request, evidence.AcceptedSHA256)
+		return l.store.prepareWork(tx, command.Input, digest)
 	})
+}
+
+func (l *library) reviewWorkArtifact(ctx context.Context, request wire.WorkAccept) (string, error) {
+	if err := requireHuman(ctx); err != nil {
+		return "", err
+	}
+	if err := checkClaimProject(request.Project); err != nil {
+		return "", err
+	}
+	if _, err := identity.ParseInstallation(request.Artifact.InstallationID); err != nil ||
+		strings.TrimSpace(request.Title) == "" || strings.TrimSpace(request.Method.Name) == "" || strings.TrimSpace(request.Method.Instructions) == "" {
+		return "", errWorkInvalid
+	}
+	evidence, err := l.readArtifact(ctx, request.Project, request.Artifact)
+	if err != nil {
+		return "", err
+	}
+	if !evidence.Available {
+		return "", errWorkInvalid
+	}
+	if evidence.Head != request.Artifact.Revision || !evidence.ObjectAtHead {
+		return "", knowledge.ErrRevisionConflict
+	}
+	return evidence.AcceptedSHA256, nil
 }
 
 func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, documentSHA string) (storage.CommandPlan[wire.WorkReceipt], error) {
@@ -241,24 +244,4 @@ func (s *store) listWork(ctx context.Context, input wire.ListInput) ([]wire.Work
 		return rows.Err()
 	})
 	return result, err
-}
-
-func (l *library) registerWork(backend *pluginmcp.Backend, methods workMethods) error {
-	return errors.Join(
-		methods.accept.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, in pluginmcp.Command[wire.WorkAccept]) (wire.WorkReceipt, error) {
-			return l.acceptWork(ctx, in)
-		}),
-		methods.read.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, in pluginmcp.Command[wire.WorkRead]) (wire.WorkView, error) {
-			return l.readWork(ctx, in.Input)
-		}),
-		methods.list.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, in pluginmcp.Command[wire.ListInput]) ([]wire.WorkReceipt, error) {
-			return l.store.listWork(ctx, in.Input)
-		}),
-	)
-}
-
-type workMethods struct {
-	accept *pluginmcp.Method[wire.WorkAccept, wire.WorkReceipt]
-	read   *pluginmcp.Method[wire.WorkRead, wire.WorkView]
-	list   *pluginmcp.Method[wire.ListInput, []wire.WorkReceipt]
 }
