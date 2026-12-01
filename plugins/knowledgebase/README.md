@@ -50,15 +50,17 @@ installed contribution's exact release and contract.
 - `flame.knowledgebase/reindex.v1` accepts `id` and `expectedRevision`, rebuilds the
   index from that exact stored revision and advances the document revision. A
   concurrent edit or deletion refuses publication without replacing its result.
-- `flame.knowledgebase/search.v2` accepts `query`, `limit` (1–8) and an optional
+- `flame.knowledgebase/search.v2` accepts a nonblank `query`, `limit` (1–8) and an optional
   `project` and returns chunks with the document header, one-based chunk number,
   starting page, line and Unicode code-point column, and cosine score.
 - `flame.knowledgebase/delete.v1` accepts `id` and `expectedRevision`. Deletion
   removes content/index and retires the identity permanently. Import a new ID to
   recreate a document; an old inspected revision cannot authorize a later incarnation.
 
-A document with a `project` belongs to that Project; one without is shared. Every
-read sees the shared documents plus, when it names a Project, that Project's own.
+Document queries include shared material and the named Project's own documents.
+Omitting `project` selects the shared library. Listing research claims or accepted
+Work requires a `project`. A malformed Project ID returns `invalid_project`,
+and a whitespace-only search returns `invalid_search`.
 Another Project's document is reported as not found. Runtime owns the Project itself,
 so archiving one changes no document. Model Tools and the context contribution read
 within the calling Run's captured Project and never accept one from model arguments.

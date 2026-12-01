@@ -45,7 +45,7 @@ func (s *store) readSource(ctx context.Context, project, id string, revision int
 // historical revision from a different Project does not inherit that grant.
 func (s *store) resolveSource(ctx context.Context, project, id string, revision int64) (current, source materialSource, err error) {
 	if _, err := identity.ParseOptionalProject(project); err != nil {
-		return current, source, err
+		return current, source, errInvalidProject
 	}
 	document, err := s.read(ctx, id)
 	if err != nil {

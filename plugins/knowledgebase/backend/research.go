@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/instant"
 	storage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
@@ -17,23 +16,13 @@ import (
 
 const researchSchema = `CREATE TABLE IF NOT EXISTS research_claims (project TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, claim TEXT NOT NULL CHECK(json_valid(claim)), PRIMARY KEY(project, id, revision))`
 
-var errClaimInvalid = errors.New("knowledge base: a Project, statement, reason and valid material citations are required")
+var errClaimInvalid = errors.New("knowledge base: a statement, reason and valid material citations are required")
 
 type claimVersion struct {
 	Statement  string                  `json:"statement"`
 	Reason     string                  `json:"reason"`
 	Citations  []wire.MaterialCitation `json:"citations"`
 	AcceptedAt instant.Timestamp       `json:"acceptedAt"`
-}
-
-func checkClaimProject(project string) error {
-	if _, err := identity.ParseOptionalProject(project); err != nil {
-		return errClaimInvalid
-	}
-	if project == "" {
-		return errClaimInvalid
-	}
-	return nil
 }
 
 func (s *store) readEvidence(ctx context.Context, project string, citation wire.MaterialCitation) (wire.ClaimEvidence, error) {
@@ -88,7 +77,7 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (s
 	if err := requireHuman(ctx); err != nil {
 		return empty, err
 	}
-	if err := checkClaimProject(input.Project); err != nil {
+	if err := requireProject(input.Project); err != nil {
 		return empty, err
 	}
 	if strings.TrimSpace(input.Statement) == "" || strings.TrimSpace(input.Reason) == "" || len(input.Citations) == 0 {
@@ -139,7 +128,7 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (s
 }
 
 func (s *store) readClaim(ctx context.Context, input wire.ClaimReadInput) (result wire.ClaimRead, err error) {
-	if err := checkClaimProject(input.Project); err != nil {
+	if err := requireProject(input.Project); err != nil {
 		return result, err
 	}
 	err = s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
@@ -168,8 +157,8 @@ func (s *store) decodeClaim(ctx context.Context, project, id string, revision in
 	return s.renderClaim(ctx, project, id, revision, source)
 }
 
-func (s *store) listClaims(ctx context.Context, input wire.ListInput) ([]wire.ClaimSummary, error) {
-	if err := checkClaimProject(input.Project); err != nil {
+func (s *store) listClaims(ctx context.Context, input wire.ProjectScope) ([]wire.ClaimSummary, error) {
+	if err := requireProject(input.Project); err != nil {
 		return nil, err
 	}
 	result := []wire.ClaimSummary{}

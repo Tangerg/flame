@@ -22,8 +22,8 @@ func (l *library) importPDF(ctx context.Context, command pluginmcp.Command[wire.
 		if err := requireHuman(ctx); err != nil {
 			return knowledge.Draft{}, 0, err
 		}
-		if err := checkClaimProject(input.Project); err != nil {
-			return knowledge.Draft{}, 0, knowledge.ErrInvalidDocument
+		if err := requireProject(input.Project); err != nil {
+			return knowledge.Draft{}, 0, err
 		}
 		contract, methods, err := researchartifact.Contract()
 		if err != nil {

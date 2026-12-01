@@ -5,6 +5,10 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 )
 
+type ProjectScope struct {
+	Project string `json:"project" jsonschema:"minLength=1"`
+}
+
 type MaterialCitation struct {
 	DocumentID string `json:"documentId" jsonschema:"minLength=1,maxLength=128"`
 	Revision   int64  `json:"revision" jsonschema:"minimum=1"`

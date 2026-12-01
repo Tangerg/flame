@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +25,68 @@ import (
 	framecall "github.com/Tangerg/frame/call"
 	framevalue "github.com/Tangerg/frame/value"
 )
+
+func knowledgebaseRequests(t *testing.T, installation *protocol.PluginInstallation) func(string, any) protocol.CallPluginRequest {
+	t.Helper()
+	contract, err := plugincontract.ParseCapability([]byte(testsupport.KnowledgebaseCapabilityJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := protocol.PluginCallRoute{
+		InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: "knowledgebase-operations",
+		Contract: contract.Identity().String(), Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
+	}
+	return func(method string, input any) protocol.CallPluginRequest {
+		t.Helper()
+		encoded, err := framevalue.EncodeJSON(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := protocol.CallPluginRequest{Route: route, Input: encoded.String()}
+		request.Route.Method = method
+		return request
+	}
+}
+
+func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
+	r := poMCPOpen(t, poMCPConfig(t))
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
+	request := knowledgebaseRequests(t, installed)
+	for _, tc := range []struct {
+		method string
+		input  any
+		code   string
+	}{
+		{testsupport.KnowledgebaseListV1Method, map[string]string{"project": "two words"}, "invalid_project"},
+		{testsupport.KnowledgebaseReadV2Method, map[string]string{"project": "two words", "id": "sample"}, "invalid_project"},
+		{testsupport.KnowledgebaseListWorkV1Method, map[string]string{"project": "two words"}, "invalid_project"},
+		{testsupport.KnowledgebaseListClaimsV1Method, map[string]string{"project": "two words"}, "invalid_project"},
+		{testsupport.KnowledgebaseSearchV2Method, map[string]any{"query": "  ", "limit": 1}, "invalid_search"},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request(tc.method, tc.input), protocol.CallMetadata{})
+			reply, err := result.Response[*protocol.CallPluginResponse](tc.method)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if reply.Failure == nil || reply.Failure.Code != tc.code {
+				t.Fatalf("expected %s, got %+v", tc.code, reply.Failure)
+			}
+		})
+	}
+	for _, method := range []string{testsupport.KnowledgebaseListClaimsV1Method, testsupport.KnowledgebaseListWorkV1Method} {
+		result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request(method, struct{}{}), protocol.CallMetadata{})
+		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+			t.Errorf("%s admitted a missing Project: %+v", method, result)
+		}
+	}
+	for _, project := range []string{"", "research"} {
+		result := r.must(delivery.PluginsCall, request(testsupport.KnowledgebaseListV1Method, map[string]string{"project": project}), "").(*protocol.CallPluginResponse)
+		if result.Failure != nil || result.Output != "[]" {
+			t.Fatalf("could not list empty library for Project %q: %+v", project, result)
+		}
+	}
+}
 
 func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore(t *testing.T) {
 	kb := &knowledgeProvider{t: t, toolArguments: `{"query":"apple","limit":2}`, referenced: map[string]string{}, retrieved: map[string]string{}}
@@ -61,27 +124,10 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	if kb.toolName.Load().(string) == "" {
 		t.Fatal("knowledge search Tool missing")
 	}
-	contracts, err := plugincontract.ParseCapability([]byte(testsupport.KnowledgebaseCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
+	request := knowledgebaseRequests(t, installed)
 	call := func(method string, input any, key string) *protocol.CallPluginResponse {
 		t.Helper()
-		admitted, err := framevalue.EncodeJSON(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		response := r.must(delivery.PluginsCall, protocol.CallPluginRequest{
-			Route: protocol.PluginCallRoute{
-				InstallationID: installed.ID,
-				Digest:         installed.Selected.Digest,
-				Contribution:   "knowledgebase-operations",
-				Contract:       contracts.Identity().String(),
-				Method:         method,
-				Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-			},
-			Input: admitted.String(),
-		}, key).(*protocol.CallPluginResponse)
+		response := r.must(delivery.PluginsCall, request(method, input), key).(*protocol.CallPluginResponse)
 		if response.Failure != nil {
 			t.Fatalf("knowledge operation: %+v", response.Failure)
 		}

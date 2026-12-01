@@ -201,7 +201,7 @@ func (d Document) Move(expected int64, from, to string) (Document, error) {
 	if d.draft.pdf != nil {
 		return Document{}, ErrPDFProject
 	}
-	if _, err := identity.ParseOptionalProject(to); err != nil || to == "" || from == to {
+	if _, err := identity.ParseProject(to); err != nil || from == to {
 		return Document{}, ErrInvalidDocument
 	}
 	d.draft.content.Project = to

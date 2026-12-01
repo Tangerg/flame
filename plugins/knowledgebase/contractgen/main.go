@@ -84,7 +84,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	claimList, err := pluginmcp.NewMethod[wire.ListInput, []wire.ClaimSummary](frame.MethodConfig{
+	claimList, err := pluginmcp.NewMethod[wire.ProjectScope, []wire.ClaimSummary](frame.MethodConfig{
 		Name: "flame.knowledgebase/list-claims.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "List a Project's latest research decisions and current evidence status.",
 	})
@@ -99,7 +99,7 @@ func define() (*plugincontract.Capability, error) {
 		Name: wire.ReadWork, Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck.",
 	})
-	listWork, e3 := pluginmcp.NewMethod[wire.ListInput, []wire.WorkReceipt](frame.MethodConfig{
+	listWork, e3 := pluginmcp.NewMethod[wire.ProjectScope, []wire.WorkReceipt](frame.MethodConfig{
 		Name: wire.ListWork, Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "List saved Work identities and immutable method versions in one Project.",
 	})

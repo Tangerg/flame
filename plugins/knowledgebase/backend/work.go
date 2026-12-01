@@ -82,7 +82,7 @@ func (l *library) reviewWorkArtifact(ctx context.Context, request wire.WorkAccep
 	if err := requireHuman(ctx); err != nil {
 		return "", err
 	}
-	if err := checkClaimProject(request.Project); err != nil {
+	if err := requireProject(request.Project); err != nil {
 		return "", err
 	}
 	if _, err := identity.ParseInstallation(request.Artifact.InstallationID); err != nil ||
@@ -156,7 +156,7 @@ func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, document
 
 func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkView, error) {
 	view := wire.WorkView{State: "current", Claims: []wire.ClaimRead{}}
-	if err := checkClaimProject(input.Project); err != nil {
+	if err := requireProject(input.Project); err != nil {
 		return view, err
 	}
 	view.ID = input.ID
@@ -221,9 +221,9 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 	return view, nil
 }
 
-func (s *store) listWork(ctx context.Context, input wire.ListInput) ([]wire.WorkReceipt, error) {
+func (s *store) listWork(ctx context.Context, input wire.ProjectScope) ([]wire.WorkReceipt, error) {
 	result := []wire.WorkReceipt{}
-	if err := checkClaimProject(input.Project); err != nil {
+	if err := requireProject(input.Project); err != nil {
 		return result, err
 	}
 	err := s.db.RunReadSnapshot(ctx, func(tx context.Context) error {

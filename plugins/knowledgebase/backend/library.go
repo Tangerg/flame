@@ -183,7 +183,7 @@ func (l *library) list(ctx context.Context, input wire.ListInput) ([]knowledge.H
 
 func (l *library) visible(ctx context.Context, project string) ([]knowledge.Document, error) {
 	if _, err := identity.ParseOptionalProject(project); err != nil {
-		return nil, err
+		return nil, errInvalidProject
 	}
 	documents, err := l.store.documents(ctx)
 	if err != nil {
@@ -194,7 +194,7 @@ func (l *library) visible(ctx context.Context, project string) ([]knowledge.Docu
 
 func (l *library) search(ctx context.Context, input wire.SearchInput) ([]knowledge.Match, error) {
 	if strings.TrimSpace(input.Query) == "" || utf8.RuneCountInString(input.Query) > knowledge.MaxQueryRunes || input.Limit < 1 || input.Limit > knowledge.MaxResults {
-		return nil, errors.New("knowledge base: a bounded query and result limit are required")
+		return nil, errInvalidSearch
 	}
 	documents, err := l.visible(ctx, input.Project)
 	if err != nil {

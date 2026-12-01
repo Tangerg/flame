@@ -10,14 +10,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
 )
 
 func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
@@ -103,24 +99,12 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 			kb.toolName.Store(tool.ModelName)
 		}
 	}
-	contract, err := plugincontract.ParseCapability([]byte(testsupport.KnowledgebaseCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
+	request := knowledgebaseRequests(t, installed)
 	invoke := func(method string, input any, key string) protocol.OperationResult {
 		t.Helper()
-		admitted, err := framevalue.EncodeJSON(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return r.endpoint.Invoke(t.Context(), delivery.PluginsCall, protocol.CallPluginRequest{
-			Route: protocol.PluginCallRoute{
-				InstallationID: installed.ID, Digest: installed.Selected.Digest, Contribution: "knowledgebase-operations",
-				Contract: contract.Identity().String(), Method: method,
-				Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-			},
-			Input: admitted.String(),
-		}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key})
+		return r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request(method, input), protocol.CallMetadata{
+			RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key,
+		})
 	}
 	call := func(method string, input any, key string) string {
 		t.Helper()

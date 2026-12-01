@@ -90,24 +90,10 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	}) {
 		t.Fatal("the installed research package did not admit its workspace inbox")
 	}
-	contract, err := plugincontract.ParseCapability([]byte(testsupport.KnowledgebaseCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
+	request := knowledgebaseRequests(t, installed)
 	call := func(method string, input any, key string) *protocol.CallPluginResponse {
 		t.Helper()
-		encoded, err := framevalue.EncodeJSON(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return r.must(delivery.PluginsCall, protocol.CallPluginRequest{
-			Route: protocol.PluginCallRoute{
-				InstallationID: installed.ID, Digest: installed.Selected.Digest, Contribution: "knowledgebase-operations",
-				Contract: contract.Identity().String(), Method: method,
-				Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
-			},
-			Input: encoded.String(),
-		}, key).(*protocol.CallPluginResponse)
+		return r.must(delivery.PluginsCall, request(method, input), key).(*protocol.CallPluginResponse)
 	}
 	nativeCall := func(t *testing.T, method string, input any, key string, out any) {
 		t.Helper()

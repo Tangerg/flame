@@ -1807,13 +1807,17 @@
       "description": "List a Project's latest research decisions and current evidence status.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TGlzdElucHV0": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UHJvamVjdFNjb3Bl": {
             "additionalProperties": false,
             "properties": {
               "project": {
+                "minLength": 1,
                 "type": "string"
               }
             },
+            "required": [
+              "project"
+            ],
             "type": "object"
           }
         },
@@ -1821,9 +1825,13 @@
         "additionalProperties": false,
         "properties": {
           "project": {
+            "minLength": 1,
             "type": "string"
           }
         },
+        "required": [
+          "project"
+        ],
         "type": "object"
       },
       "output": {
@@ -1881,13 +1889,17 @@
       "description": "List saved Work identities and immutable method versions in one Project.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TGlzdElucHV0": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UHJvamVjdFNjb3Bl": {
             "additionalProperties": false,
             "properties": {
               "project": {
+                "minLength": 1,
                 "type": "string"
               }
             },
+            "required": [
+              "project"
+            ],
             "type": "object"
           }
         },
@@ -1895,9 +1907,13 @@
         "additionalProperties": false,
         "properties": {
           "project": {
+            "minLength": 1,
             "type": "string"
           }
         },
+        "required": [
+          "project"
+        ],
         "type": "object"
       },
       "output": {

@@ -1169,15 +1169,19 @@
       "type": "object"
     },
     "ListClaimsV1Input": {
-      "$ref": "#/$defs/ListClaimsV1InputWireListInput"
+      "$ref": "#/$defs/ListClaimsV1InputWireProjectScope"
     },
-    "ListClaimsV1InputWireListInput": {
+    "ListClaimsV1InputWireProjectScope": {
       "additionalProperties": false,
       "properties": {
         "project": {
+          "minLength": 1,
           "type": "string"
         }
       },
+      "required": [
+        "project"
+      ],
       "type": "object"
     },
     "ListClaimsV1Output": {
@@ -1186,10 +1190,7 @@
       },
       "type": "array"
     },
-    "ListV1Input": {
-      "$ref": "#/$defs/ListV1InputWireListInput"
-    },
-    "ListV1InputWireListInput": {
+    "ListInput": {
       "additionalProperties": false,
       "properties": {
         "project": {
@@ -1197,6 +1198,9 @@
         }
       },
       "type": "object"
+    },
+    "ListV1Input": {
+      "$ref": "#/$defs/ListInput"
     },
     "ListV1Output": {
       "items": {
@@ -1291,15 +1295,19 @@
       "type": "object"
     },
     "ListWorkV1Input": {
-      "$ref": "#/$defs/ListWorkV1InputWireListInput"
+      "$ref": "#/$defs/ListWorkV1InputWireProjectScope"
     },
-    "ListWorkV1InputWireListInput": {
+    "ListWorkV1InputWireProjectScope": {
       "additionalProperties": false,
       "properties": {
         "project": {
+          "minLength": 1,
           "type": "string"
         }
       },
+      "required": [
+        "project"
+      ],
       "type": "object"
     },
     "ListWorkV1Output": {

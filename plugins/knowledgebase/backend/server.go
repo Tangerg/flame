@@ -66,7 +66,7 @@ func newServer(library *library) (*sdk.Server, error) {
 		contracts.ReadWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.WorkRead]) (wire.WorkView, error) {
 			return library.readWork(ctx, command.Input)
 		}),
-		contracts.ListWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) ([]wire.WorkReceipt, error) {
+		contracts.ListWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ProjectScope]) ([]wire.WorkReceipt, error) {
 			return library.store.listWork(ctx, command.Input)
 		}),
 		pluginstorage.RegisterCommand(backend, library.store.db, contracts.Move, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
@@ -81,7 +81,7 @@ func newServer(library *library) (*sdk.Server, error) {
 		contracts.ReadClaim.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ClaimReadInput]) (wire.ClaimRead, error) {
 			return library.store.readClaim(ctx, command.Input)
 		}),
-		contracts.ListClaims.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) ([]wire.ClaimSummary, error) {
+		contracts.ListClaims.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ProjectScope]) ([]wire.ClaimSummary, error) {
 			return library.store.listClaims(ctx, command.Input)
 		}),
 		contracts.Import.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ImportInput]) (knowledge.Header, error) {

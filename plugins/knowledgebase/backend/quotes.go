@@ -15,7 +15,7 @@ var errQuoteSelection = errors.New("knowledge base: choose a label, a complete p
 
 func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonInput) (wire.QuoteComparison, error) {
 	var empty wire.QuoteComparison
-	if err := checkClaimProject(input.Project); err != nil {
+	if err := requireProject(input.Project); err != nil {
 		return empty, err
 	}
 	binding, ok := l.dependency(quotes.Export, input.AnalysisInstallation)
