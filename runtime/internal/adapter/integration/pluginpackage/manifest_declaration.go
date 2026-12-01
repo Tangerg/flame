@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -39,7 +38,7 @@ func contributionMember[T any](release *plugin.Builder, kind plugin.ComponentKin
 	}}
 }
 
-func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Context, root *os.Root, nativeServers []string, hasQuery func(string) bool) error {
+func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Context, root packageFiles, nativeServers []string, hasQuery func(string) bool) error {
 	resources := declarationResources{root: root}
 	contributions := []declarationMember{
 		contributionMember(release, plugin.ComponentContribution, "contributions", func(w wireContribution) error {
@@ -198,7 +197,7 @@ func onlyMembers(members map[string]jsontext.Value, declared []declarationMember
 	return true
 }
 
-type declarationResources struct{ root *os.Root }
+type declarationResources struct{ root packageFiles }
 
 func (r declarationResources) readWithin(ctx context.Context, resource string, limit int64) ([]byte, error) {
 	if !plugin.ValidResourcePath(resource) || !strings.HasPrefix(resource, plugin.Namespace+"/") {

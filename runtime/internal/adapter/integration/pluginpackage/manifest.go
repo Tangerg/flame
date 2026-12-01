@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
@@ -20,7 +21,7 @@ const jsonNull = "null"
 
 const MCPSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 
-func parse(ctx context.Context, root *os.Root, digest framevalue.Digest, hasQuery func(string) bool) (plugin.Release, error) {
+func parse(ctx context.Context, root packageFiles, digest framevalue.Digest, hasQuery func(string) bool) (plugin.Release, error) {
 	builder, err := parseMetadata(ctx, root, hasQuery)
 	if err != nil {
 		return plugin.Release{}, err
@@ -28,7 +29,7 @@ func parse(ctx context.Context, root *os.Root, digest framevalue.Digest, hasQuer
 	return builder.Release(digest)
 }
 
-func parseMetadata(ctx context.Context, root *os.Root, hasQuery func(string) bool) (*plugin.Builder, error) {
+func parseMetadata(ctx context.Context, root packageFiles, hasQuery func(string) bool) (*plugin.Builder, error) {
 	body, err := read(ctx, root, packagefile.ManifestName, maxManifestBytes)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errResourceLimit) {
@@ -68,7 +69,7 @@ func parseMetadata(ctx context.Context, root *os.Root, hasQuery func(string) boo
 	return release, nil
 }
 
-func admitManagedBackends(raw jsontext.Value, release *plugin.Builder, root *os.Root, nativeServers []string) error {
+func admitManagedBackends(raw jsontext.Value, release *plugin.Builder, root packageFiles, nativeServers []string) error {
 	var values []wireManagedBackend
 	if err := framevalue.DecodeValue(raw, &values, "plugin declaration"); err != nil {
 		return fmt.Errorf("%w: managed backend declarations: %w", plugin.ErrInvalid, err)
@@ -86,4 +87,34 @@ func admitManagedBackends(raw jsontext.Value, release *plugin.Builder, root *os.
 		}
 	}
 	return nil
+}
+
+// Authoring reads a mutable source tree through the checked OS file opener.
+// Distribution has already captured and verified every file in an imported tree.
+type packageFiles struct {
+	fs.FS
+	openRegular func(string, int64) (fs.File, error)
+}
+
+func authoredFiles(root *os.Root) packageFiles {
+	return packageFiles{FS: root.FS(), openRegular: func(name string, limit int64) (fs.File, error) {
+		file, _, err := filesystem.OpenFileAt(root, name, limit)
+		return file, err
+	}}
+}
+
+func capturedFiles(files fs.FS) packageFiles {
+	return packageFiles{FS: files, openRegular: func(name string, limit int64) (fs.File, error) {
+		info, err := fs.Stat(files, name)
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			return nil, filesystem.ErrNotRegular
+		}
+		if info.Size() > limit {
+			return nil, filesystem.FileSizeLimitError{Size: info.Size(), Limit: limit}
+		}
+		return files.Open(name)
+	}}
 }

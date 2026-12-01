@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"os"
 	"path"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -15,11 +14,11 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-func parseSkills(ctx context.Context, root *os.Root, release *plugin.Builder) error {
+func parseSkills(ctx context.Context, root packageFiles, release *plugin.Builder) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
-	dir, err := fs.ReadDir(root.FS(), skillsDirectory)
+	dir, err := fs.ReadDir(root.FS, skillsDirectory)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

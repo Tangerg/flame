@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -29,7 +28,7 @@ type moduleEntry struct {
 	Exports        []string `json:"exports"`
 }
 
-func componentModule(ctx context.Context, root *os.Root, component plugin.ClientComponent) (*distribution.Module, error) {
+func componentModule(ctx context.Context, root packageFiles, component plugin.ClientComponent) (*distribution.Module, error) {
 	directory := path.Dir(component.Entry)
 	encoded, err := read(ctx, root, path.Join(directory, moduleGraphFilename), maxManifestBytes)
 	if err != nil {
