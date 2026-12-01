@@ -1413,8 +1413,9 @@ when its value is empty.
 The installed-package catalog retains this query's accepted, nonempty result after
 a failed refresh and identifies it as the last load beside Retry. Find installed
 packages filters this catalog by package name. The accessible names for Configure
-inputs and the Package actions menu include the selected name and version when
-available. Open Release tracking in a package's actions to follow an HTTPS catalog.
+and the Package actions menu include the selected name and version when available.
+Configure changes input values and server and skill enablement for the captured
+release. Open Release tracking in a package's actions to follow an HTTPS catalog.
 Clear the URL to pin the reviewed release. Package details show the catalog and
 whether a staged release has paused automatic updates.
 

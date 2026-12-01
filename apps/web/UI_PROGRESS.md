@@ -4322,6 +4322,61 @@ server. Its opened editor includes `serverChanges` and `skillChanges`
 as well as `valueChanges`. Check the action, dialog and field names
 against the full configuration command.
 
+### Name the whole installed plugin configuration (2026-12-02)
+
+The installed release action is Configure. It opens Configuration changes
+(JSON), which covers input values and server and skill enablement. The
+object-validation message describes the required JSON shape. The dialog
+still presents the captured name, version and digest. Better Writing's
+action and field naming guidance follows the existing Runtime delta.
+All eight catalogs retain their established keys. An older selected
+locale release can keep supplying its translated values until that
+release is updated.
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 connected to a fresh packaged Runtime with 51
+  installations. The Runtime distribution's Chinese dictionary matched
+  the edited catalog. `flame.filewatch 1.0.0` declared one server and
+  zero inputs or skills. `flame.codeintel 1.0.0` declared two inputs
+  and one server.
+- In Chinese dark at 18 px with Flame Orange and native left tiling,
+  the initial key sequence went to Settings search. Clearing it and
+  starting from the focused Plugins tab reached the installed filter.
+  Tab and Return opened **配置：flame.filewatch 1.0.0** and focused
+  **配置变更 (JSON)**. A draft targeting the filewatch server remained
+  visible beside the release digest and footer. Escape returned to the
+  same named action. Reopening showed an empty `serverChanges` object.
+- In English light at the default size with native Fill, Plugins
+  retained its previous query. Filtering to `flame.codeintel` and
+  clicking Configure opened Configuration changes (JSON) for that exact
+  release. Submitting `[]` with Cmd+Return showed **Use a JSON object.**
+  with the invalid draft and field focus intact. Pointer Cancel returned
+  to that Configure button. Wheel scrolling and closing Settings kept
+  the original Session available. The Composer accepted a continuation
+  of its unsent draft.
+
+#### Repository checks
+
+Scoped Prettier, Web types, 89 Web contracts, dependency boundaries,
+927 host keys across eight locales, five Lab documents, bootstrap,
+component resources, 26 bundle checks, production module linkage,
+`git diff --check`, native checks, both production builds and strict
+signatures passed. All eight catalog key sets match their base.
+Selected releases and configuration facts matched their initial Runtime
+read. The local provider answered one catalog request. Accepted
+configuration writes, old locale installations, VoiceOver speech,
+physical IME, separate Runtime HTTP suites, browser suites and benchmarks
+were outside the native check. The documented second interrupt stopped
+the draining Runtime. All 23 scoped processes, both listeners, the
+private app registration and profile, fixtures, logs, build outputs and
+the private cache were removed.
+
+Opening Tools & plugins from the same Session reached MCP servers, and
+Cancel from Add server returned to its entry. The blank Timeout (seconds)
+field showed No limit. Check that promise against the actual default and
+the configuration saved by the form.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:
