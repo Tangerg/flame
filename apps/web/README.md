@@ -1400,8 +1400,12 @@ A failed refresh identifies retained selections as the last read. Candidate draf
 explicit selection and command recovery keep their existing owners.
 
 The installed-package catalog retains this query's accepted, nonempty result after
-a failed refresh and identifies it as the last load beside Retry. Independent
-Configure/Stage editors remain mounted with their captured identity, draft and
+a failed refresh and identifies it as the last load beside Retry. Open Release
+tracking in a package's actions to follow an HTTPS catalog. Clear the URL to pin
+the reviewed release. Package details show the catalog and whether a staged
+release has paused automatic updates.
+
+Package editors remain mounted with their captured identity, draft and
 caret through refresh failure and retry. Retry hands its own focus to the installed
 packages heading before replacing the notice. A successful empty catalog or data
 provider retirement still removes obsolete installations and their editors; no

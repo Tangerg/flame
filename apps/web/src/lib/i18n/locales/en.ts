@@ -594,7 +594,6 @@ export const en = {
   "role.system": "System",
   "composer.removeImage": "Remove image",
 
-
   "file.readRefreshError.title": "Couldn’t refresh file",
   "file.readRefreshError.sub": "Showing the last loaded content.",
   "file.error.title": "Couldn’t open file",
@@ -905,7 +904,7 @@ export const en = {
   "packages.module.selectSession": "Select a session to view this page.",
   "packages.loading": "Loading…",
   "packages.trust":
-    "Approving a release trusts its exact code. Local executables run with your OS permissions. Review its source, digest and inputs before approval. Selecting another release requires a new approval.",
+    "Review the source, digest and inputs before trusting a release. Local executables run with your OS permissions. Following a catalog authorizes its future updates.",
   "packages.source": "Absolute package directory or ZIP path on the Runtime",
   "packages.source.label": "Source",
   "packages.install": "Install",
@@ -916,6 +915,13 @@ export const en = {
   "packages.enable": "Enable",
   "packages.stage": "Stage update",
   "packages.select": "Select staged release",
+  "packages.releaseTracking": "Release tracking",
+  "packages.releaseCatalog": "HTTPS catalog URL",
+  "packages.releaseTrackingContext":
+    "Authorize stable updates in this major version from the catalog you enter. Clear the URL to pin the reviewed release.",
+  "packages.releasePinned": "Pinned",
+  "packages.releaseFollowing": "Following {{catalog}}",
+  "packages.releasePaused": "Paused while a release is staged · {{catalog}}",
   "packages.uninstall": "Uninstall",
   "packages.editTitle": "{{action}}: {{name}}",
   "packages.editTitleVersion": "{{action}}: {{name}} {{version}}",

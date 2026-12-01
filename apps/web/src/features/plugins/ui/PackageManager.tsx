@@ -66,21 +66,26 @@ const styles = stylex.create({
 // The dialog presents the identity captured when the edit opened, so a live
 // catalog replacement cannot relabel a task that still submits the old target.
 type PackageEdit = { name: string; version?: string; value: string; validationError?: string } & (
-  { type: "configure"; target: PluginReleaseRef } | { type: "stage"; target: PluginRequest }
+  | { type: "configure"; target: PluginReleaseRef }
+  | { type: "tracking"; target: PluginReleaseRef }
+  | { type: "stage"; target: PluginRequest }
 );
 
 const EDIT_LABEL: Record<PackageEdit["type"], MessageKey> = {
   configure: "packages.configure",
+  tracking: "packages.releaseTracking",
   stage: "packages.stage",
 };
 
 const EDIT_INPUT: Record<PackageEdit["type"], MessageKey> = {
   configure: "packages.configureInput",
+  tracking: "packages.releaseCatalog",
   stage: "packages.source",
 };
 
 const EDIT_SAVE: Record<PackageEdit["type"], MessageKey> = {
   configure: "packages.save",
+  tracking: "packages.save",
   stage: "packages.stage",
 };
 
@@ -284,9 +289,14 @@ function editTitle(t: Translate, edit: PackageEdit): string {
 }
 
 function editContext(t: Translate, edit: PackageEdit): string {
-  return edit.type === "configure"
-    ? t("packages.configureContext", { digest: edit.target.digest })
-    : t("packages.stageContext");
+  switch (edit.type) {
+    case "configure":
+      return t("packages.configureContext", { digest: edit.target.digest });
+    case "tracking":
+      return t("packages.releaseTrackingContext");
+    case "stage":
+      return t("packages.stageContext");
+  }
 }
 
 function PackageRow({
@@ -306,6 +316,10 @@ function PackageRow({
   const error = feedback.state === "error" ? feedback.reason : "";
   const request = { installationId: installation.id, digest: installation.selected.digest };
   const identity = { name: installation.selected.name, version: installation.selected.version };
+  const { followCatalog, staged } = installation;
+  const tracking = followCatalog
+    ? t(staged ? "packages.releasePaused" : "packages.releaseFollowing", { catalog: followCatalog })
+    : t("packages.releasePinned");
   const enabled = installation.enabled;
   const { inputs, servers, skills } = installation.selected;
   const configurable = inputs.length + servers.length + skills.length > 0;
@@ -325,6 +339,12 @@ function PackageRow({
       return run(t("packages.stage"), () =>
         operations.stage({ ...edit.target, source: edit.value }),
       );
+    if (edit.type === "tracking") {
+      const catalog = edit.value.trim() || undefined;
+      return run(t("packages.releaseTracking"), () =>
+        operations.setReleaseTracking({ ...edit.target, catalog }),
+      );
+    }
     try {
       const changes = z.record(z.string(), z.unknown()).parse(parseJSON(edit.value));
       for (const field of Object.keys(edit.target)) {
@@ -408,7 +428,7 @@ function PackageRow({
                     });
                   },
                 },
-                ...(installation.staged
+                ...(staged
                   ? [
                       {
                         label: t("packages.select"),
@@ -416,12 +436,24 @@ function PackageRow({
                           void run(t("packages.select"), () =>
                             operations.select({
                               installationId: installation.id,
-                              digest: installation.staged!.digest,
+                              digest: staged.digest,
                             }),
                           ),
                       },
                     ]
                   : []),
+                {
+                  label: t("packages.releaseTracking"),
+                  onSelect: () => {
+                    reset();
+                    setEdit({
+                      type: "tracking",
+                      target: request,
+                      ...identity,
+                      value: followCatalog ?? "",
+                    });
+                  },
+                },
                 {
                   label: t("packages.uninstall"),
                   tone: "negative",
@@ -437,6 +469,7 @@ function PackageRow({
           values={[
             [t("packages.digest"), request.digest],
             [t("packages.source.label"), installation.source],
+            [t("packages.releaseTracking"), tracking],
           ]}
         />
         <ContributionRequirements installation={installation} operations={operations} />
