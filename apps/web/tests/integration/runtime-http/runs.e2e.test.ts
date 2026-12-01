@@ -1,5 +1,5 @@
 import { parseJSON, stringifyJSON, type JSONValue } from "@frame/sdk/json";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   asRunId,
   asSegmentId,
@@ -123,65 +123,77 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     }
   });
 
-  it("settles overlapping Start attempts from the Runtime's accepted receipt", async () => {
-    const session = await fixture.client.sessions.create({ title: "Overlapping start attempts" });
-    const sessionId = asSessionId(session.id);
+  describe("with an incumbent Run awaiting its model", () => {
     const gate = createProviderGate("E2E_OVERLAPPING_START");
-    fixture.providerGate = gate;
-    const refusalReady = Promise.withResolvers<void>();
-    const releaseRefusal = Promise.withResolvers<void>();
-    const retryReady = Promise.withResolvers<void>();
-    const releaseRetry = Promise.withResolvers<void>();
-    let starts = 0;
-    const client = fixture.createRuntimeClient(async (input, init) => {
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.start")
-        return fetch(input, init);
-      if (++starts === 1) {
-        const response = await fetch(input, init);
-        refusalReady.resolve();
-        await releaseRefusal.promise;
-        return response;
-      }
-      retryReady.resolve();
-      await releaseRetry.promise;
-      return fetch(input, init);
-    });
-    try {
-      const incumbent = await fixture.client.runs.start({
+    let sessionId: ReturnType<typeof asSessionId>;
+    let incumbent: Awaited<ReturnType<typeof fixture.client.runs.start>>;
+
+    beforeEach(async () => {
+      fixture.providerGate = gate;
+      const session = await fixture.client.sessions.create({ title: "Overlapping start attempts" });
+      sessionId = asSessionId(session.id);
+      incumbent = await fixture.client.runs.start({
         sessionId,
         input: [{ type: "text", text: "E2E_OVERLAPPING_START hold the incumbent Run." }],
       });
-      const first = client.runs.start({
-        sessionId,
-        input: [{ type: "text", text: "Start after the incumbent finishes." }],
-      });
-      const refusal = first.catch((error: unknown) => error);
-      await within(refusalReady.promise, "the Runtime's original Start refusal");
-      gate.release.resolve();
-      const retry = first.retry();
-      expect(retry.idempotencyKey).toBe(first.idempotencyKey);
-      await within(retryReady.promise, "the overlapping Start to reach dispatch");
-      releaseRefusal.resolve();
-      await expect(refusal).resolves.toMatchObject({
-        data: { type: "session_has_active_run" },
-        recordedOutcome: false,
-      });
-      await collectRunEvents(originalOpeningEvents(incumbent));
-      releaseRetry.resolve();
-      const accepted = await retry;
-      await expect(first.retry()).resolves.toMatchObject({ result: accepted.result });
-      expect(starts).toBe(2);
-      const { data: runs } = await fixture.client.runs.list({ sessionId });
-      expect(runs.map((run) => run.id).sort()).toEqual(
-        [incumbent.result.runId, accepted.result.runId].sort(),
-      );
-    } finally {
-      releaseRefusal.resolve();
-      releaseRetry.resolve();
+      await within(gate.arrived.promise, "the incumbent Run's model request");
+    });
+
+    afterEach(() => {
       gate.release.resolve();
       fixture.providerGate = undefined;
-      await client.close();
-    }
+    });
+
+    it("settles overlapping Start attempts from the Runtime's accepted receipt", async () => {
+      const refusalReady = Promise.withResolvers<void>();
+      const releaseRefusal = Promise.withResolvers<void>();
+      const retryReady = Promise.withResolvers<void>();
+      const releaseRetry = Promise.withResolvers<void>();
+      let starts = 0;
+      const client = fixture.createRuntimeClient(async (input, init) => {
+        if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.start")
+          return fetch(input, init);
+        if (++starts === 1) {
+          const response = await fetch(input, init);
+          refusalReady.resolve();
+          await releaseRefusal.promise;
+          return response;
+        }
+        retryReady.resolve();
+        await releaseRetry.promise;
+        return fetch(input, init);
+      });
+      try {
+        const first = client.runs.start({
+          sessionId,
+          input: [{ type: "text", text: "Start after the incumbent finishes." }],
+        });
+        const refusal = first.catch((error: unknown) => error);
+        await within(refusalReady.promise, "the Runtime's original Start refusal");
+        gate.release.resolve();
+        const retry = first.retry();
+        expect(retry.idempotencyKey).toBe(first.idempotencyKey);
+        await within(retryReady.promise, "the overlapping Start to reach dispatch");
+        releaseRefusal.resolve();
+        await expect(refusal).resolves.toMatchObject({
+          data: { type: "session_has_active_run" },
+          recordedOutcome: false,
+        });
+        await collectRunEvents(originalOpeningEvents(incumbent));
+        releaseRetry.resolve();
+        const accepted = await retry;
+        await expect(first.retry()).resolves.toMatchObject({ result: accepted.result });
+        expect(starts).toBe(2);
+        const { data: runs } = await fixture.client.runs.list({ sessionId });
+        expect(runs.map((run) => run.id).sort()).toEqual(
+          [incumbent.result.runId, accepted.result.runId].sort(),
+        );
+      } finally {
+        releaseRefusal.resolve();
+        releaseRetry.resolve();
+        await client.close();
+      }
+    });
   });
 
   it("streams a complete run and reconciles its durable state", async () => {
