@@ -343,8 +343,8 @@ func registerCancelControlGate(t *testing.T, root bool) cancelControlGate {
 
 func (cancelControlGate) install(t *testing.T, home string) {
 	t.Helper()
-	questionCrashDatabase(t, home, `CREATE TRIGGER gate_original_cancel_control BEFORE UPDATE ON execution_trees
-		BEGIN SELECT test_gate_cancel_control(NEW.payload); END`)
+	questionCrashDatabase(t, home, `CREATE TRIGGER gate_original_cancel_control AFTER INSERT ON execution_tree_commits
+		BEGIN SELECT test_gate_cancel_control((`+testScopeBatches+` WHERE root_id=NEW.root_id)); END`)
 }
 
 func (cancelControlGate) drop(t *testing.T, home string) {

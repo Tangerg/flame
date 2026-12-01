@@ -119,7 +119,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	questionCrashDatabase(t, home, `CREATE TRIGGER gate_natural_exit_before_cancel BEFORE UPDATE OF outcome ON runs
 		WHEN NEW.outcome = 'completed'
 		BEGIN SELECT test_gate_natural_exit_before_cancel(
-			(SELECT payload FROM execution_trees WHERE session_id = NEW.session_id)
+			(`+testSessionScopeBatches+`)
 		); END`)
 	if refuseWrite {
 		questionCrashDatabase(t, home, `CREATE TRIGGER refuse_live_cancellation_response

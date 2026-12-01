@@ -2,8 +2,6 @@ package execution
 
 import (
 	"context"
-	json "encoding/json/v2"
-	"errors"
 	"strconv"
 	"sync"
 
@@ -12,51 +10,31 @@ import (
 )
 
 type executionLogCache struct {
-	mu          sync.Mutex
-	digest      string
-	log         scoperun.Log
-	view        *scoperun.TreeInspection
-	entriesJSON string
+	mu     sync.Mutex
+	commit string
+	log    scoperun.Log
+	view   *scoperun.TreeInspection
 }
 
-func (c *executionLogCache) decode(head runs.ExecutionTreeHead, root scoperun.ProcessID) (scoperun.Log, error) {
-	if scoperun.ComputeDigest(head.Payload).String() != head.Digest {
-		return scoperun.Log{}, errors.New("execution: execution log storage digest mismatch")
-	}
+func (c *executionLogCache) decode(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, root scoperun.ProcessID) (scoperun.Log, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.digest == head.Digest && c.log.Root == root && uint64(c.log.Head()) == head.Sequence && strconv.FormatUint(uint64(c.log.Epoch()), 10) == head.Writer {
-		return c.log, nil
+	if c.commit == head.CommitID && c.log.Root == root && uint64(c.log.Head()) == head.Sequence && strconv.FormatUint(uint64(c.log.Epoch()), 10) == head.Writer {
+		history := c.log
+		c.mu.Unlock()
+		return history, nil
 	}
-	history, err := decodeExecutionTree(head, root)
-	if err != nil {
-		return scoperun.Log{}, err
-	}
-	c.digest, c.log, c.view = head.Digest, history, nil
-	c.entriesJSON = ""
-	return history, nil
-}
-
-func (c *executionLogCache) remember(head runs.ExecutionTreeHead, history scoperun.Log, entriesJSON string) {
-	c.mu.Lock()
-	c.digest, c.log, c.view = head.Digest, history, nil
-	c.entriesJSON = entriesJSON
 	c.mu.Unlock()
+	history, err := readExecutionTree(ctx, store, head, root)
+	if err == nil {
+		c.remember(head, history)
+	}
+	return history, err
 }
 
-func (c *executionLogCache) encodedEntries(head runs.ExecutionTreeHead, history scoperun.Log) (string, error) {
+func (c *executionLogCache) remember(head runs.ExecutionTreeHead, history scoperun.Log) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	current := c.digest == head.Digest && c.log.Root == history.Root && c.log.Head() == history.Head() && c.log.Epoch() == history.Epoch()
-	if current && c.entriesJSON != "" {
-		return c.entriesJSON, nil
-	}
-	encoded, err := json.Marshal(history.Entries, json.Deterministic(true))
-	immutable := string(encoded)
-	if err == nil && current {
-		c.entriesJSON = immutable
-	}
-	return immutable, err
+	c.commit, c.log, c.view = head.CommitID, history, nil
+	c.mu.Unlock()
 }
 
 func (i *interactionSession) inspectCommittedTree(ctx context.Context) (scoperun.TreeInspection, error) {

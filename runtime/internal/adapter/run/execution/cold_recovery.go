@@ -108,7 +108,7 @@ func (i *InteractionExecutor) loadRetainedRootCheckpoint(ctx context.Context, ro
 	if !found {
 		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, rootID, false, errors.New("execution: retained context has no acknowledged tree")
 	}
-	checkpoint.tree, err = decodeExecutionTree(head, rootID)
+	checkpoint.tree, err = readExecutionTree(ctx, i.config.ExecutionTrees, head, rootID)
 	if err != nil {
 		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, rootID, false, err
 	}
