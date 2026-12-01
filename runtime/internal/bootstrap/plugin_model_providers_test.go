@@ -162,6 +162,7 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
 	first := activateModelProviders(r)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Work with the available provider"}, "provider-session").(*protocol.Session)
 	other := r.installAndInspect(filepath.Join(firstPartyPackages, "providers"), "other-install")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: other.ID, Enabled: true}, "other-enable")
 	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: extension.ModelProviderRole("openai"), InstallationID: other.ID, Contribution: "model-provider"}, "other-openai")
@@ -170,6 +171,28 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	if len(result.Data) != 1 || result.Data[0].ID != "openai" {
 		t.Fatalf("available providers after withdrawal = %+v", result.Data)
 	}
+	upstream := httptest.NewServer(http.HandlerFunc(serveCompletedResponses))
+	t.Cleanup(upstream.Close)
+	r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
+		Provider: "openai",
+		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("test-key")},
+		BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &upstream.URL},
+	}, "configure-available-provider")
+	memory := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
+	ctx := protocolLifecycleContext(t.Context())
+	started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
+		SessionID: session.ID, Provider: "openai", Model: completedResponsesModel,
+		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Finish this run."}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForRunEvents(t, collectRunEvents(events), "Run with the utility provider withdrawn")
+	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		t.Fatalf("Run using the available provider = %+v, %v", finished, err)
+	}
+	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: memory.ID}, "remove-memory-after-run")
 }
 
 func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {

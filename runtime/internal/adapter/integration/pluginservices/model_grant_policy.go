@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"sync"
 
+	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	framecall "github.com/Tangerg/frame/call"
 	framevalue "github.com/Tangerg/frame/value"
 	"github.com/Tangerg/scope/core/chat"
@@ -12,14 +13,9 @@ import (
 // Anything beyond one system and one user text message, an output cap and text
 // output could select tools, a model or provider options the callback was never
 // granted.
-type auxiliaryTextRequest struct {
-	maxOutputTokens int64
-	maxInputBytes   int
-}
-
-func (a auxiliaryTextRequest) admits(request chat.Request) bool {
+func admitsAuxiliaryText(request chat.Request, budget modeladapter.AuxiliaryBudget) bool {
 	options := request.Options
-	if options.MaxOutputTokens == nil || *options.MaxOutputTokens <= 0 || *options.MaxOutputTokens > a.maxOutputTokens {
+	if options.MaxOutputTokens == nil || *options.MaxOutputTokens <= 0 || *options.MaxOutputTokens > budget.MaxOutputTokens {
 		return false
 	}
 	if options.OutputFormat == nil || options.OutputFormat.Type != chat.OutputFormatText {
@@ -37,7 +33,7 @@ func (a auxiliaryTextRequest) admits(request chat.Request) bool {
 			return false
 		}
 	}
-	return len(request.Messages[0].Text())+len(request.Messages[1].Text()) <= a.maxInputBytes
+	return len(request.Messages[0].Text())+len(request.Messages[1].Text()) <= budget.MaxInputBytes
 }
 
 // Providers issue no receipt, so an identity is admitted once: a repeat is refused

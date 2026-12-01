@@ -4,13 +4,11 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +25,6 @@ const (
 	rollbackCrashMethod   = delivery.Name("sessions.rollback")
 	rollbackCrashKey      = "rollback-acknowledgement-crash"
 	rollbackCrashProvider = "openai"
-	rollbackCrashModel    = "gpt-5.6-sol"
 	rollbackReceiptWrite  = "receipt write"
 	rollbackReceiptCommit = "receipt commit"
 )
@@ -60,7 +57,7 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 	defer stores.Close()
 	cfg := protocolRuntimeConfig(t, stores, newReplyStub("unused"))
 	cfg.modelProviders = nil
-	cfg.defaultSelection = testsupport.MustModelSelection(rollbackCrashProvider, rollbackCrashModel)
+	cfg.defaultSelection = testsupport.MustModelSelection(rollbackCrashProvider, completedResponsesModel)
 	host, api := buildProtocolRuntime(t, cfg, home)
 	defer host.Close()
 	endpoint := host.Endpoint()
@@ -113,7 +110,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	const originalFile = "Retained checkpoint\n"
 	const laterFile = "Later working-tree edit\n"
 	const newFile = "Edit after the rollback committed\n"
-	upstream := httptest.NewServer(http.HandlerFunc(serveRollbackCrashUpstream))
+	upstream := httptest.NewServer(http.HandlerFunc(serveCompletedResponses))
 	t.Cleanup(upstream.Close)
 	cfg := poMCPConfig(t)
 	cfg.maintenance = noMaintenance{}
@@ -122,7 +119,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		material = prepareRollbackWorkspace(t, &cfg, originalFile)
 	}
 	cfg.modelProviders = nil
-	cfg.defaultSelection = testsupport.MustModelSelection(rollbackCrashProvider, rollbackCrashModel)
+	cfg.defaultSelection = testsupport.MustModelSelection(rollbackCrashProvider, completedResponsesModel)
 	runtime := poMCPOpen(t, cfg)
 	provider := activateModelProviders(runtime)
 	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
@@ -242,22 +239,6 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		if got, err := os.ReadFile(material); err != nil || string(got) != newFile {
 			t.Fatalf("a receipt replay performed another checkout: %q, %v", got, err)
 		}
-	}
-}
-
-// serveRollbackCrashUpstream is a Responses API provider that completes every
-// turn with the same short answer.
-func serveRollbackCrashUpstream(w http.ResponseWriter, r *http.Request) {
-	switch {
-	case strings.HasSuffix(r.URL.Path, "/responses/input_tokens"):
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, `{"object":"response.input_tokens","input_tokens":16}`)
-	case strings.HasSuffix(r.URL.Path, "/responses"):
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = fmt.Fprintf(w, "data: %s\n\n", `{"type":"response.output_text.delta","item_id":"message","output_index":0,"content_index":0,"delta":"completed"}`)
-		_, _ = fmt.Fprintf(w, "data: %s\n\n", fmt.Sprintf(`{"type":"response.completed","response":{"id":"response","model":%q,"status":"completed","output":[{"type":"message","id":"message","role":"assistant","content":[{"type":"output_text","text":"completed"}]}],"usage":{"input_tokens":7,"output_tokens":3}}}`, rollbackCrashModel))
-	default:
-		http.NotFound(w, r)
 	}
 }
 

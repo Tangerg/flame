@@ -43,11 +43,11 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	}
 
 	budget := modeladapter.AuxiliaryBudget{MaxInputBytes: pluginsdk.SessionTitleModelBytes, MaxOutputTokens: pluginsdk.SessionTitleModelTokens}
-	policy := auxiliaryTextRequest{maxInputBytes: budget.MaxInputBytes, maxOutputTokens: budget.MaxOutputTokens}
+	model := utility.Model(budget)
 	admission := newExternalCallLedger("session title", 1)
-	callback, err := pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[scopewire.Request]) (_ *chat.Response, returned error) {
+	callback, err := pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[scopewire.Request]) (*chat.Response, error) {
 		request := chat.Request(command.Input)
-		if !policy.admits(request) {
+		if !admitsAuxiliaryText(request, budget) {
 			return nil, &framecall.Refusal{Code: refusalModelEnvelope, Message: "session title: model envelope refused"}
 		}
 		input, err := command.RequestInput()
@@ -57,12 +57,7 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 		if err := admission.admit(string(command.ID), externalModelCall, input); err != nil {
 			return nil, err
 		}
-		selected, release, err := utility(ctx, budget)
-		if err != nil {
-			return nil, err
-		}
-		defer func() { returned = errors.Join(returned, release()) }()
-		return selected.Model().Call(ctx, &request)
+		return model.Call(ctx, &request)
 	})
 	if err != nil {
 		return "", err

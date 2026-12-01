@@ -38,7 +38,7 @@ func GrantMemoryModels(ctx context.Context, callbacks *pluginmcp.Callbacks, sess
 func memoryModelCallback(model chat.Model, admission *externalCallLedger) (pluginmcp.Callback, error) {
 	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[scopewire.Request]) (*chat.Response, error) {
 		request := chat.Request(command.Input)
-		if lo.IsNil(model) || !memoryModelRequests.admits(request) {
+		if lo.IsNil(model) || !admitsAuxiliaryText(request, memoryModelBudget) {
 			return nil, &framecall.Refusal{Code: refusalModelEnvelope, Message: "memory: model envelope refused"}
 		}
 		input, err := command.RequestInput()
@@ -70,4 +70,4 @@ func memoryEmbeddingCallback(embed *modeladapter.Embedder, admission *externalCa
 	})
 }
 
-var memoryModelRequests = auxiliaryTextRequest{maxOutputTokens: memorycontract.MaxModelOutputTokens, maxInputBytes: memorycontract.MaxModelInputBytes}
+var memoryModelBudget = modeladapter.AuxiliaryBudget{MaxOutputTokens: memorycontract.MaxModelOutputTokens, MaxInputBytes: memorycontract.MaxModelInputBytes}

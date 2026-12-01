@@ -28,6 +28,25 @@ import (
 
 type AuxiliaryResolver func(context.Context, AuxiliaryBudget) (SelectedChat, func() error, error)
 
+// Each model call owns its lease. A plugin can settle its command without
+// requesting a model, even when the configured utility provider is unavailable.
+func (r AuxiliaryResolver) Model(budget AuxiliaryBudget) chat.Model {
+	return chat.ModelFunc(func(ctx context.Context, request *chat.Request) (_ *chat.Response, err error) {
+		selected, release, err := r(ctx, budget)
+		if err != nil {
+			return nil, err
+		}
+		if release == nil {
+			return nil, errors.New("auxiliary model: captured model release is required")
+		}
+		defer func() { err = errors.Join(err, release()) }()
+		if lo.IsNil(selected.Model()) {
+			return nil, errors.New("auxiliary model: model is required")
+		}
+		return selected.Model().Call(ctx, request)
+	})
+}
+
 type AuxiliaryBudget struct {
 	MaxInputBytes   int
 	MaxOutputTokens int64

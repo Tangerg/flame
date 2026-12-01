@@ -2,7 +2,10 @@ package bootstrap
 
 import (
 	"context"
+	"fmt"
 	"iter"
+	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -10,6 +13,22 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/invocation"
 )
+
+const completedResponsesModel = "gpt-5.6-sol"
+
+func serveCompletedResponses(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/responses/input_tokens"):
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"object":"response.input_tokens","input_tokens":16}`)
+	case strings.HasSuffix(r.URL.Path, "/responses"):
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(w, "data: %s\n\n", `{"type":"response.output_text.delta","item_id":"message","output_index":0,"content_index":0,"delta":"completed"}`)
+		_, _ = fmt.Fprintf(w, "data: %s\n\n", fmt.Sprintf(`{"type":"response.completed","response":{"id":"response","model":%q,"status":"completed","output":[{"type":"message","id":"message","role":"assistant","content":[{"type":"output_text","text":"completed"}]}],"usage":{"input_tokens":7,"output_tokens":3}}}`, completedResponsesModel))
+	default:
+		http.NotFound(w, r)
+	}
+}
 
 type replyStub struct {
 	reply string

@@ -77,6 +77,9 @@ callback endpoint, shared by concurrent calls. Memory publishes its caller budge
 from the Go business owner as `contracts/caller-policy.generated.json`; the same
 generation emits the Core caller's compiled projection. The calling operation
 allocates two calls for extraction plus curation or query plus corpus embedding.
+Each admitted generation request resolves and releases its utility model. A Run
+that needs no extraction or curation can settle its Memory receipt while the
+utility provider is unavailable.
 The published `SearchToolName` identifies the only model Tool that receives this
 embedding grant. Memory management receives its captured workspace without model
 authority and does not resolve an embedder. Its component lists and adds project

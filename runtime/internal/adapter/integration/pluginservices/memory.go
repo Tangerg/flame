@@ -130,26 +130,16 @@ func (m *Memory) maintain(ctx context.Context, binding plugins.ContributionBindi
 		Conversation: &memorycontract.Conversation{MessageCount: count, Transcript: plan.Transcript},
 	}
 	_, err = invokeResolvedCommand[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, plan, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, original *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
-		model, releaseModel, err := m.utility(ctx, modeladapter.AuxiliaryBudget{MaxInputBytes: memorycontract.MaxModelInputBytes, MaxOutputTokens: memorycontract.MaxModelOutputTokens})
+		grant, release, err := GrantMemoryModels(ctx, m.callbacks, original, m.utility.Model(memoryModelBudget), nil)
 		if err != nil {
 			return sdk.ParamsBase{}, nil, err
-		}
-		if releaseModel == nil {
-			return sdk.ParamsBase{}, nil, errors.New("memory: captured utility model release is required")
-		}
-		grant, release, err := GrantMemoryModels(ctx, m.callbacks, original, model.Model(), nil)
-		if err != nil {
-			return sdk.ParamsBase{}, nil, errors.Join(err, releaseModel())
 		}
 		metadata, err := pluginmcp.CallbackMetadata(grant)
 		if err != nil {
 			release()
-			return sdk.ParamsBase{}, nil, errors.Join(err, releaseModel())
+			return sdk.ParamsBase{}, nil, err
 		}
-		return metadata, func() error {
-			release()
-			return releaseModel()
-		}, nil
+		return metadata, func() error { release(); return nil }, nil
 	})
 	return err
 }

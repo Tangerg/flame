@@ -21,7 +21,6 @@ import (
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	skillspec "github.com/Tangerg/scope/skills"
-	"github.com/samber/lo"
 )
 
 type learningSourceRevision struct{ name, revision string }
@@ -89,8 +88,6 @@ func (s *SkillLearning) grant(ctx context.Context, session *sdk.ClientSession, p
 	return s.callbacks.Open(ctx, session, pluginmcp.CallbackLimits{MaxRequestBytes: skilllearning.MaxCallbackBytes, MaxResponseBytes: skilllearning.MaxCallbackBytes}, conversation, read, model, admit)
 }
 
-var learningModelRequests = auxiliaryTextRequest{maxOutputTokens: skilllearning.MaxModelOutputTokens, maxInputBytes: skilllearning.MaxModelInputBytes}
-
 func (a *learningAdmission) admitDraft(candidate skilllearning.Proposal, sessionID identity.SessionID) (skilllearning.Admission, error) {
 	read, err := a.outcome()
 	if err != nil {
@@ -131,9 +128,11 @@ func (s *SkillLearning) conversationCallback(plan runs.MaintenancePlan, state *l
 }
 
 func (s *SkillLearning) modelCallback(state *learningAdmission) (pluginmcp.Callback, error) {
+	budget := modeladapter.AuxiliaryBudget{MaxOutputTokens: skilllearning.MaxModelOutputTokens, MaxInputBytes: skilllearning.MaxModelInputBytes}
+	model := s.utility.Model(budget)
 	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[scopewire.Request]) (response *chat.Response, err error) {
 		defer func() { state.remember(learningSourceRevision{}, err) }()
-		if !learningModelRequests.admits(chat.Request(command.Input)) {
+		if !admitsAuxiliaryText(chat.Request(command.Input), budget) {
 			return nil, &framecall.Refusal{Code: refusalModelEnvelope, Message: "skill learning: model envelope refused"}
 		}
 		input, err := command.RequestInput()
@@ -143,18 +142,7 @@ func (s *SkillLearning) modelCallback(state *learningAdmission) (pluginmcp.Callb
 		if err := state.models.admit(string(command.ID), externalModelCall, input); err != nil {
 			return nil, err
 		}
-		captured, release, err := s.utility(ctx, modeladapter.AuxiliaryBudget{MaxInputBytes: skilllearning.MaxModelInputBytes, MaxOutputTokens: skilllearning.MaxModelOutputTokens})
-		if err != nil {
-			return nil, err
-		}
-		if release == nil {
-			return nil, errors.New("skill learning: model release is required")
-		}
-		defer func() { err = errors.Join(err, release()) }()
-		if lo.IsNil(captured.Model()) {
-			return nil, errors.New("skill learning: model is required")
-		}
-		return captured.Model().Call(ctx, (*chat.Request)(&command.Input).Clone())
+		return model.Call(ctx, (*chat.Request)(&command.Input).Clone())
 	})
 }
 
