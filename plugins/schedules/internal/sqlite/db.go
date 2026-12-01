@@ -10,6 +10,11 @@ import (
 	"github.com/Tangerg/frame/sqlite"
 )
 
+const (
+	firingPending  = "pending"
+	firingAccepted = "accepted"
+)
+
 const runtimeTargetReference = `runtime_target_id INTEGER NOT NULL DEFAULT 1 REFERENCES runtime_target(id)`
 
 func Open(ctx context.Context, path string) (sqlite.Database, error) {
@@ -53,15 +58,15 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			invocation_json TEXT NOT NULL CHECK(json_valid(invocation_json)),
 			state       TEXT    NOT NULL CHECK(state IN ('%s', '%s')),
 			CHECK (id = schedule_id || ':' || CAST(due_at AS TEXT))
-		)`, scheduleFiringPending.databaseValue(), scheduleFiringAccepted.databaseValue()),
+		)`, firingPending, firingAccepted),
 		`CREATE TRIGGER IF NOT EXISTS immutable_schedule_invocation BEFORE UPDATE OF invocation_json ON schedule_firings
 		 BEGIN SELECT RAISE(ABORT,'captured invocation is immutable'); END`,
-		`CREATE TRIGGER IF NOT EXISTS immutable_manual_request BEFORE UPDATE OF captured_request_json ON manual_firings
+		`CREATE TRIGGER IF NOT EXISTS immutable_manual_request BEFORE UPDATE OF run_id,captured_request_json ON manual_firings
 		 BEGIN SELECT RAISE(ABORT,'captured request is immutable'); END`,
 		`CREATE INDEX IF NOT EXISTS idx_schedule_firings_pending
 			ON schedule_firings(state, due_at, id)`,
 		// One pending occurrence prevents unavailable Run admission from accumulating a new firing on each cron tick.
 		fmt.Sprintf(`CREATE UNIQUE INDEX IF NOT EXISTS idx_schedule_firings_schedule_pending
-			ON schedule_firings(schedule_id) WHERE state = '%s'`, scheduleFiringPending.databaseValue()),
+			ON schedule_firings(schedule_id) WHERE state = '%s'`, firingPending),
 	})
 }

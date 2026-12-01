@@ -2,11 +2,8 @@ package scheduling
 
 import (
 	"context"
-	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/samber/lo"
 )
 
 type RunReference struct {
@@ -23,37 +20,14 @@ type RunAdmission interface {
 }
 
 type DispatchStore interface {
-	CapturedRun(context.Context, identity.RunID) (schedule.RunRequest, error)
-	AcceptRun(context.Context, identity.RunID) error
+	AcceptRun(context.Context, schedule.RunRequest) error
 }
 
-type Dispatcher struct {
-	store DispatchStore
-	runs  RunAdmission
-}
-
-func NewDispatcher(store DispatchStore, runs RunAdmission) (*Dispatcher, error) {
-	if lo.IsNil(store) || lo.IsNil(runs) {
-		return nil, errors.New("schedules: dispatch store and Run admission are required")
-	}
-	return &Dispatcher{store: store, runs: runs}, nil
-}
-
-func (d *Dispatcher) Dispatch(ctx context.Context, id identity.RunID) (RunReference, error) {
-	request, err := d.store.CapturedRun(ctx, id)
-	if err != nil {
+func Dispatch(ctx context.Context, request schedule.RunRequest, runs RunAdmission, store DispatchStore) (RunReference, error) {
+	if err := runs.Admit(ctx, request); err != nil {
 		return RunReference{}, err
 	}
-	if err := request.Validate(); err != nil {
-		return RunReference{}, err
-	}
-	if request.RunID() != id {
-		return RunReference{}, errors.New("schedules: captured dispatch identity disagrees")
-	}
-	if err := d.runs.Admit(ctx, request); err != nil {
-		return RunReference{}, err
-	}
-	if err := d.store.AcceptRun(ctx, id); err != nil {
+	if err := store.AcceptRun(ctx, request); err != nil {
 		return RunReference{}, err
 	}
 	return NewRunReference(request), nil

@@ -49,9 +49,9 @@ additional persisted output representation is introduced.
 
 Before dispatch, the backend persists the exact instructions, title, workspace,
 model selection, stable Session/Run identities and original calling-owner
-invocation (origin, parent and concrete target). Editing or deleting the
-original definition does not rewrite that captured work. Fresh and resumed cron
-dispatch read the same captured occurrence, including its Project. Manual dispatch
+invocation (origin, parent and concrete target). Captured work survives edits
+and deletion. Fresh and resumed dispatch pass the committed manual request or
+cron occurrence directly to Runtime, including its original Project. Manual dispatch
 enters this durable queue before Runtime is called, so a lost reply or canceled caller
 can be reconciled by the next dispatch. Pending scans return this original
 evidence; a scanner cannot replace a human or model trigger with a new automatic
@@ -59,11 +59,13 @@ origin. The backend restores each captured invocation in its activation callback
 Runtime validates original human/model evidence against already dispatched routing
 and the authenticated Actor. A new automatic trigger belongs only to this installation.
 
-Cron occurrences retain `invocation_json`; manual work retains the complete
-`captured_request_json`. Their immutable SQL guards prevent rewriting captured
-caller evidence. Former tables are refused before schema creation or data
-mutation; keep them separately and use a fresh Schedules directory. No callback
-credential or mutable Run state is stored in these records.
+Cron occurrences retain `invocation_json`. Each manual firing owns its Run ID
+as the row key and retains the original command, Session, firing time and
+execution input in `captured_request_json`. Both paths mark that firing accepted
+and advance the surviving definition in one transaction. Concurrent acknowledgements
+of the same firing advance the definition once. SQL guards protect the captured
+caller evidence. A database with the previous manual firing schema requires a
+fresh Schedules directory. Keep the original directory separately.
 
 Runtime rechecks installation authority inside the atomic Session/Run opening and
 records acceptance in the same transaction. Its receipt names the accepted Run;
@@ -162,13 +164,9 @@ which do not claim execution has completed. Creation, edits, deletion and manual
 Runs retain original raw inputs and private receipts. Outcome queries do not
 reissue mutations or read a later definition to reconstruct a historical result.
 
-The private manual capture now retains `CommandID` separately from its original
-caller invocation: a Tool's receipt uses its qualified command identity while
-Runtime attribution keeps the actual logical caller. Restart resumes that exact
-command and captured execution, including after definition deletion. The previous
-manual table without this invariant is refused before mutation; retain that data
-directory separately and use a fresh Schedules directory. No implicit conversion
-or command-identity inference is performed.
+The private manual capture retains the qualified command ID for the Tool receipt
+and the original caller invocation for Runtime attribution. Restart resumes that
+command and its captured execution, including after definition deletion.
 
 Runtime retains the installed model caller's original routing evidence before
 tool dispatch. A lost Core opening acknowledgement can therefore be reconciled

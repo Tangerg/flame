@@ -91,9 +91,6 @@ func report(lifetime context.Context, stage string, err error) {
 }
 
 func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.RunRequest) (scheduling.RunReference, error) {
-	if err := request.Validate(); err != nil {
-		return scheduling.RunReference{}, err
-	}
 	invocation, err := pluginmcp.InvocationFromContext(ctx)
 	if err != nil {
 		return scheduling.RunReference{}, err
@@ -101,13 +98,13 @@ func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, h
 	if invocation != request.Invocation() {
 		return scheduling.RunReference{}, errors.New("schedules: recovery caller differs from original capture")
 	}
-	if _, manual := request.ManualRecord(); manual {
-		return resumeManual(ctx, db, store, host, request)
+	if manual, ok := request.(schedule.ManualRun); ok {
+		return resumeManual(ctx, db, store, host, manual)
 	}
-	return dispatchCaptured(ctx, store, host, request)
+	return scheduling.Dispatch(ctx, request, host, store)
 }
 
-func resumeManual(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.RunRequest) (scheduling.RunReference, error) {
+func resumeManual(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.ManualRun) (scheduling.RunReference, error) {
 	prepared, input, original, err := pluginstorage.ResumeCommand(ctx, db, wire.RunNow, request.CommandID())
 	if err != nil {
 		return scheduling.RunReference{}, err
@@ -126,13 +123,5 @@ func resumeManual(ctx context.Context, db framesqlite.Database, store store, hos
 		}
 		return reference, err
 	}
-	return dispatchCaptured(ctx, dispatchCommit{DispatchStore: store, db: db, command: prepared}, host, request)
-}
-
-func dispatchCaptured(ctx context.Context, dispatchStore scheduling.DispatchStore, host remoteRuns, request schedule.RunRequest) (scheduling.RunReference, error) {
-	dispatcher, err := scheduling.NewDispatcher(dispatchStore, host)
-	if err != nil {
-		return scheduling.RunReference{}, err
-	}
-	return dispatcher.Dispatch(ctx, request.RunID())
+	return scheduling.Dispatch(ctx, request, host, dispatchCommit{store: store, db: db, command: prepared})
 }

@@ -20,7 +20,7 @@ type WorkerStore interface {
 }
 
 type ManualQueue interface {
-	PendingManual(context.Context, identity.RunID, int) ([]schedule.RunRequest, error)
+	PendingManual(context.Context, identity.RunID, int) ([]schedule.ManualRun, error)
 }
 
 type Scanner struct {
@@ -82,9 +82,12 @@ func (s *Scanner) Scan(ctx context.Context, now time.Time, invocation framecall.
 		s.afterDue = last.DueAt()
 		s.afterID = last.ID()
 	}
-	requests := append([]schedule.RunRequest(nil), manual...)
+	var requests []schedule.RunRequest
+	for _, run := range manual {
+		requests = append(requests, run)
+	}
 	for _, occurrence := range pending {
-		requests = append(requests, occurrence.RunRequest())
+		requests = append(requests, occurrence)
 	}
 	due, err := s.store.Due(ctx, now, schedule.MaximumDispatchBatch-len(requests))
 	if err != nil {
@@ -107,7 +110,7 @@ func (s *Scanner) Scan(ctx context.Context, now time.Time, invocation framecall.
 			return nil, err
 		}
 		if claimed {
-			requests = append(requests, claim.Occurrence().RunRequest())
+			requests = append(requests, claim.Occurrence())
 		}
 	}
 	return requests, nil

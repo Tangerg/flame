@@ -2,33 +2,29 @@ package sqlite
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 )
 
-func (s *ScheduleStore) CapturedRun(ctx context.Context, id identity.RunID) (schedule.RunRequest, error) {
-	var result schedule.RunRequest
-	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		occurrence, err := scanOccurrence(s.db.Executor(ctx).QueryRowContext(ctx,
-			`SELECT `+occurrenceColumns+` FROM schedule_firings WHERE run_id = ?`, id).Scan)
-		if err == nil {
-			result = occurrence.RunRequest()
+func (s *ScheduleStore) AcceptRun(ctx context.Context, request schedule.RunRequest) error {
+	table := "schedule_firings"
+	if _, manual := request.(schedule.ManualRun); manual {
+		table = "manual_firings"
+	}
+	return s.db.RunInTx(ctx, func(ctx context.Context) error {
+		connection := s.db.Executor(ctx)
+		var accepted bool
+		err := connection.QueryRowContext(ctx, `SELECT state = ? FROM `+table+` WHERE run_id = ?`, firingAccepted, request.RunID()).Scan(&accepted)
+		if err != nil {
+			return fmt.Errorf("sqlite: load captured firing %q: %w", request.RunID(), err)
+		}
+		if accepted {
 			return nil
 		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("sqlite: read captured schedule occurrence for Run %q: %w", id, err)
+		if _, err := connection.ExecContext(ctx, `UPDATE `+table+` SET state = ? WHERE run_id = ?`, firingAccepted, request.RunID()); err != nil {
+			return fmt.Errorf("sqlite: accept captured firing %q: %w", request.RunID(), err)
 		}
-		var encoded string
-		if err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT captured_request_json FROM manual_firings WHERE run_id=?`, id).Scan(&encoded); err != nil {
-			return err
-		}
-		var scopeErr error
-		result, scopeErr = restoreManual(id, encoded)
-		return scopeErr
+		return s.recordAcceptedRun(ctx, request.ScheduleID(), request.FiredAt())
 	})
-	return result, err
 }

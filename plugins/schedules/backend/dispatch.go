@@ -4,27 +4,23 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 
 	framesqlite "github.com/Tangerg/frame/sqlite"
 )
 
 type dispatchCommit struct {
-	scheduling.DispatchStore
+	store   scheduling.DispatchStore
 	db      framesqlite.Database
 	command *pluginstorage.PreparedCommand
 }
 
-func (s dispatchCommit) AcceptRun(ctx context.Context, id identity.RunID) error {
+func (s dispatchCommit) AcceptRun(ctx context.Context, request schedule.RunRequest) error {
 	err := s.db.RunInTx(ctx, func(ctx context.Context) error {
-		request, err := s.CapturedRun(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := s.DispatchStore.AcceptRun(ctx, id); err != nil {
+		if err := s.store.AcceptRun(ctx, request); err != nil {
 			return err
 		}
 		result, err := pluginmcp.EncodeReply(scheduling.NewRunReference(request), nil, nil)

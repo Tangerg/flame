@@ -24,10 +24,10 @@ import (
 type store interface {
 	scheduling.ManagementStore
 	scheduling.WorkerStore
-	QueueManual(context.Context, schedule.RunRequest) error
-	PendingManual(context.Context, identity.RunID, int) ([]schedule.RunRequest, error)
-	AcceptRun(context.Context, identity.RunID) error
-	CapturedRun(context.Context, identity.RunID) (schedule.RunRequest, error)
+	scheduling.ManualQueue
+	scheduling.DispatchStore
+	QueueManual(context.Context, schedule.ManualRun) error
+	CapturedManual(context.Context, identity.RunID) (schedule.ManualRun, error)
 }
 
 func registerServer(server *sdk.Server, db framesqlite.Database, store store, paths scheduling.CWDResolver) (*pluginmcp.Backend, error) {

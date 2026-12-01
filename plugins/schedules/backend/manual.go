@@ -78,11 +78,7 @@ func captureManual(ctx context.Context, db framesqlite.Database, store store, co
 	if captured.Invocation() != invocation || captured.CommandID() != command.id || captured.ScheduleID() != input.ID || captured.SessionID() != sessionID {
 		return result, errors.New("schedules: manual request differs from its original capture")
 	}
-	dispatcher, err := scheduling.NewDispatcher(dispatchCommit{DispatchStore: store, db: db, command: admission.prepared}, runs)
-	if err != nil {
-		return result, err
-	}
-	return dispatcher.Dispatch(ctx, captured.RunID())
+	return scheduling.Dispatch(ctx, captured, runs, dispatchCommit{store: store, db: db, command: admission.prepared})
 }
 
 func manualRunIdentity(invocation framecall.Invocation, commandID string) (identity.SessionID, identity.RunID, error) {
@@ -108,7 +104,7 @@ type manualAdmission struct {
 	sessionID  identity.SessionID
 	runID      identity.RunID
 
-	captured schedule.RunRequest
+	captured schedule.ManualRun
 	prepared *pluginstorage.PreparedCommand
 	original []byte
 }
@@ -125,7 +121,7 @@ func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) er
 		return err
 	}
 	if !prepared.NewlyAdmitted() {
-		m.captured, err = m.store.CapturedRun(ctx, m.runID)
+		m.captured, err = m.store.CapturedManual(ctx, m.runID)
 		return err
 	}
 	definition, err := m.store.Get(ctx, m.scheduleID)

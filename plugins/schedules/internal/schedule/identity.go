@@ -88,9 +88,4 @@ func parseOccurrenceIdentity(text string) (occurrenceIdentity, error) {
 	return occurrenceIdentity{text: text, scheduleID: scheduleID, dueMillis: dueMillis}, nil
 }
 
-func (i occurrenceIdentity) validate() error {
-	_, err := parseOccurrenceIdentity(i.text)
-	return err
-}
-
 func (i occurrenceIdentity) String() string { return i.text }

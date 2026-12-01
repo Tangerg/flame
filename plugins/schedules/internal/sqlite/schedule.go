@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 
@@ -131,7 +130,7 @@ func (s *ScheduleStore) Due(ctx context.Context, now time.Time, limit int) ([]sc
 		 WHERE next_run_at IS NOT NULL AND next_run_at <= ?
 		   AND NOT EXISTS (SELECT 1 FROM schedule_firings WHERE schedule_id = schedules.id AND state = ?)
 		 ORDER BY next_run_at, id
-		 LIMIT ?`, now.UnixMilli(), scheduleFiringPending.databaseValue(), limit)
+		 LIMIT ?`, now.UnixMilli(), firingPending, limit)
 }
 
 func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claimed bool, err error) {
@@ -156,7 +155,7 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 						 WHERE schedule_id = ? AND state = ?
 				   )`,
 			state.NextRunAt().UnixMilli(), state.Revision(), state.ID(), expectedRevision,
-			occurrence.DueAt().UnixMilli(), occurrence.ScheduleID(), scheduleFiringPending.databaseValue())
+			occurrence.DueAt().UnixMilli(), occurrence.ScheduleID(), firingPending)
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: claim schedule occurrence: %w", execContextErr)
 		}
@@ -175,7 +174,7 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 			snapshot.ID, occurrence.ScheduleID(), execution.Title, execution.Instructions,
 			execution.CWD, execution.ProjectID, execution.ModelSelection.Provider(), execution.ModelSelection.Model(), execution.ModelSelection.ReasoningEffort(),
 			occurrence.DueAt().UnixMilli(), snapshot.FiredAt.UnixMilli(), snapshot.NextRunAt.UnixMilli(), snapshot.SessionID, snapshot.RunID,
-			string(invocation), scheduleFiringPending.databaseValue())
+			string(invocation), firingPending)
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: persist schedule occurrence: %w", execContextErr)
 		}
@@ -192,7 +191,7 @@ func (s *ScheduleStore) Pending(ctx context.Context, afterDueAt time.Time, after
 			return errors.New("sqlite: schedule pending limit must be positive")
 		}
 		query := `SELECT ` + occurrenceColumns + ` FROM schedule_firings WHERE state = ?`
-		args := []any{scheduleFiringPending.databaseValue()}
+		args := []any{firingPending}
 		if !afterDueAt.IsZero() || afterID != "" {
 			query += ` AND (due_at > ? OR (due_at = ? AND id > ?))`
 			args = append(args, afterDueAt.UnixMilli(), afterDueAt.UnixMilli(), afterID)
@@ -219,57 +218,6 @@ func (s *ScheduleStore) Pending(ctx context.Context, afterDueAt time.Time, after
 		return nil
 	})
 	return result, err
-}
-
-func (s *ScheduleStore) accept(ctx context.Context, acceptance schedule.Acceptance) error {
-	if err := acceptance.Validate(); err != nil {
-		return fmt.Errorf("sqlite: invalid schedule acceptance: %w", err)
-	}
-	occurrenceID, runID := acceptance.OccurrenceID(), acceptance.RunID()
-	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		res, err := s.db.Executor(ctx).ExecContext(ctx,
-			`UPDATE schedule_firings SET state = ?
-			  WHERE id = ? AND run_id = ? AND state = ?`,
-			scheduleFiringAccepted.databaseValue(), occurrenceID, runID,
-			scheduleFiringPending.databaseValue())
-		if err != nil {
-			return fmt.Errorf("sqlite: accept schedule occurrence: %w", err)
-		}
-		changed, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("sqlite: inspect schedule occurrence acceptance: %w", err)
-		}
-		if changed != 0 {
-			var scheduleID string
-			var firedAt int64
-			if scanErr := s.db.Executor(ctx).QueryRowContext(ctx,
-				`SELECT schedule_id, fired_at FROM schedule_firings WHERE id = ? AND run_id = ?`, occurrenceID, runID).Scan(&scheduleID, &firedAt); scanErr != nil {
-				return fmt.Errorf("sqlite: load accepted schedule occurrence: %w", scanErr)
-			}
-			return s.recordAcceptedRun(ctx, scheduleID, time.UnixMilli(firedAt).UTC())
-		}
-		var storedRunID identity.RunID
-		var rawState string
-		err = s.db.Executor(ctx).QueryRowContext(ctx,
-			`SELECT run_id, state FROM schedule_firings WHERE id = ?`, occurrenceID).Scan(&storedRunID, &rawState)
-		if errors.Is(err, sql.ErrNoRows) {
-			return errors.New("sqlite: schedule occurrence not found")
-		}
-		if err != nil {
-			return fmt.Errorf("sqlite: inspect schedule occurrence acceptance: %w", err)
-		}
-		state, restoreErr := restoreScheduleFiringState(rawState)
-		if restoreErr != nil {
-			return restoreErr
-		}
-		if storedRunID == runID && state == scheduleFiringAccepted {
-			return nil
-		}
-		if storedRunID != runID {
-			return errors.New("sqlite: schedule occurrence is owned by another run")
-		}
-		return errors.New("sqlite: schedule occurrence could not be accepted")
-	})
 }
 
 func (s *ScheduleStore) recordAcceptedRun(ctx context.Context, id string, ranAt time.Time) error {
