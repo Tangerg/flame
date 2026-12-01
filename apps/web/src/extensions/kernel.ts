@@ -1,5 +1,12 @@
 import { useSyncExternalStore } from "react";
-import { disposeSymbol, type ContributionView, type Host, type HostSnapshot } from "dougong";
+import {
+  disposeSymbol,
+  retainContributions,
+  type Disposable,
+  type Host,
+  type HostSnapshot,
+  type RetainedContributions,
+} from "dougong";
 import { SnapshotPublisher } from "dougong/advanced";
 import { type Contribution } from "@/extensions/contracts";
 import { type ExtensionPoint } from "@/extensions/types/extensionPoint";
@@ -17,30 +24,18 @@ const publication = new SnapshotPublisher(
   (error) => reportPluginError("kernel", "events", error),
 );
 
-let views = new Map<string, ContributionView<Contribution<unknown>>>();
-
-let releases: Array<() => void> = [];
-
-let entries = new Map<string, ReadonlyArray<Contribution<unknown>>>();
-let borrowed = new Map<string, Array<() => void>>();
-
-function releasePoint(id: string): void {
-  const release = borrowed.get(id);
-  borrowed.delete(id);
-  entries.delete(id);
-  for (const end of release ?? []) end();
-}
+const views = new Map<string, RetainedContributions<Contribution<unknown>>>();
+let diagnostics: Disposable | undefined;
 
 function announce(): void {
   publication.invalidate();
 }
 
 function retractViews(): void {
-  for (const id of borrowed.keys()) releasePoint(id);
-  for (const release of releases) release();
-  releases = [];
-  views = new Map();
-  entries = new Map();
+  diagnostics?.[disposeSymbol]();
+  diagnostics = undefined;
+  for (const view of views.values()) view[disposeSymbol]();
+  views.clear();
   installations = undefined;
 }
 
@@ -48,11 +43,10 @@ export function publishKernel(next: Host): void {
   retractViews();
   host = next;
   installedSnapshot();
-  const subscription = next.diagnostics.subscribe(() => {
+  diagnostics = next.diagnostics.subscribe(() => {
     const previous = installations?.names;
     if (installedSnapshot() !== previous) announce();
   });
-  releases.push(() => subscription[disposeSymbol]());
   announce();
 }
 
@@ -68,63 +62,33 @@ export function publishedKernel(): Host | undefined {
   return publication.view.get();
 }
 
-function viewOf<T>(point: ExtensionPoint<T>): ContributionView<Contribution<T>> | undefined {
-  const owner = host;
-  if (!owner) return undefined;
-  const cached = views.get(point.id);
-  if (cached) return cached as ContributionView<Contribution<T>>;
-  const view = owner.contributions(point.token);
-  views.set(point.id, view as ContributionView<Contribution<unknown>>);
-  const subscription = view.subscribe(() => {
-    if (host !== owner) return;
-    releasePoint(point.id);
-    announce();
-  });
-  releases.push(() => subscription[disposeSymbol]());
-  return view;
-}
-
 function sortKey(entry: Contribution<unknown>): number {
   return (entry.item as { order?: number } | null)?.order ?? 100;
 }
 
-function resolve<T>(
+function selectContributions<T>(
   point: ExtensionPoint<T>,
-  view: ContributionView<Contribution<T>>,
-): ReadonlyArray<Contribution<T>> {
-  if (!host) return NOTHING;
-  const all: Contribution<T>[] = [];
-  const close: Array<() => void> = [];
-  for (const id of view.get()) {
-    // An id whose withdrawal is not yet published cannot be lent; the view's
-    // next notification re-resolves this point.
-    try {
-      const lease = view.retain(id);
-      close.push(() => lease[disposeSymbol]());
-      all.push(lease.value);
-    } catch (error) {
-      reportPluginError("kernel", "events", error);
-    }
-  }
-  borrowed.set(point.id, close);
-  const kept =
+  values: ReadonlyMap<string, Contribution<T>>,
+): string[] {
+  const all = [...values];
+  const visible =
     point.keying === "multi"
       ? all
-      : [
-          ...all
-            .reduce((byKey, e) => byKey.set(e.key, e), new Map<string, Contribution<T>>())
-            .values(),
-        ];
-  return kept.sort((a, b) => sortKey(a) - sortKey(b));
+      : [...new Map(all.map((entry) => [entry[1].key, entry])).values()];
+  return visible.sort(([, a], [, b]) => sortKey(a) - sortKey(b)).map(([id]) => id);
 }
 
 export function contributionsTo<T>(point: ExtensionPoint<T>): ReadonlyArray<Contribution<T>> {
-  const cached = entries.get(point.id);
-  if (cached) return cached as ReadonlyArray<Contribution<T>>;
-  const view = viewOf(point);
-  const resolved = view ? resolve(point, view) : NOTHING;
-  entries.set(point.id, resolved as ReadonlyArray<Contribution<unknown>>);
-  return resolved as ReadonlyArray<Contribution<T>>;
+  if (!host) return NOTHING;
+  const cached = views.get(point.id);
+  if (cached) return cached.get() as ReadonlyArray<Contribution<T>>;
+  const view = retainContributions(
+    host.contributions(point.token),
+    (values) => selectContributions(point, values),
+    announce,
+  );
+  views.set(point.id, view);
+  return view.get();
 }
 
 export function subscribeContributions(onChange: () => void): () => void {
