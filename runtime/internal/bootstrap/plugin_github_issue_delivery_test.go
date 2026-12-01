@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	goruntime "runtime"
 	"slices"
 	"strconv"
@@ -37,6 +38,7 @@ import (
 const (
 	githubIssueFixtureRepo   = "owner/repo"
 	githubIssueFixtureToken  = "test-github-issue-token"
+	githubRotatedIssueToken  = "rotated-github-issue-token"
 	githubIssueFixtureSecret = "test-issue-signing-secret"
 	githubIssueFixtureTime   = "2026-11-28T00:00:00Z"
 )
@@ -286,6 +288,13 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	}
 	t.Log("the approved body, original comment ID and retained workspace survived restart and head drift")
 
+	beforeRotation := list()
+	rotateIssueCredential(r, installed)
+	waitForConnector()
+	if after := list(); !reflect.DeepEqual(after, beforeRotation) || fixture.rotatedReads.Load() == 0 {
+		t.Fatalf("credential rotation hid or replaced the original deliveries: %+v", after.Items)
+	}
+
 	fixture.revokeLabel.Store(true)
 	fixture.webhook(t, port, "changed-label", githubIssueFixtureSecret, http.StatusNoContent)
 	if page := list(); len(page.Items) != 1 || page.Items[0].Id != first.Id {
@@ -301,6 +310,13 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 		t.Fatal("revocation, refresh or restart caused a new external write or admission")
 	}
 	t.Log("label removal and repository permission loss hid evidence and refused publication")
+}
+
+func rotateIssueCredential(r *poMCPRuntime, installation *protocol.PluginInstallation) {
+	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
+		InstallationID: installation.ID, Digest: installation.Selected.Digest,
+		ValueChanges: map[string]protocol.PluginValueChange{"token": {Type: protocol.PluginValueSet, Value: new(githubRotatedIssueToken)}},
+	}, "rotate-issue-credential")
 }
 
 func waitForIssueRun(t *testing.T, r *poMCPRuntime, id string) {
@@ -425,7 +441,7 @@ type issueDeliveryFixture struct {
 	t                                                                           *testing.T
 	head, next                                                                  string
 	reconcileSecond, completeChecks, headChanged, revokeLabel, revokeRepository atomic.Bool
-	secondPage, posts                                                           atomic.Int32
+	secondPage, posts, rotatedReads                                             atomic.Int32
 	advanceHeadAfterRead                                                        atomic.Bool
 	checkedWithdrawnLabel                                                       atomic.Bool
 	checkedAfterWithdrawal                                                      chan struct{}
@@ -477,7 +493,11 @@ func (f *issueDeliveryFixture) issue(number int, labeled bool) string {
 
 func (f *issueDeliveryFixture) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	if request.Header.Get("Authorization") != "Bearer "+githubIssueFixtureToken {
+	switch request.Header.Get("Authorization") {
+	case "Bearer " + githubIssueFixtureToken:
+	case "Bearer " + githubRotatedIssueToken:
+		f.rotatedReads.Add(1)
+	default:
 		f.t.Error("GitHub fixture request omitted its installation credential")
 		w.WriteHeader(http.StatusUnauthorized)
 		return

@@ -16,10 +16,10 @@ import (
 )
 
 func (c *connector) advanceIssueDeliveries(ctx context.Context, client *runtimeclient.Client, refreshCI bool, announce func()) {
-	scope := c.issueScope()
+	p := c.issuePolicy
 	var repoID, before int64
 	for {
-		items, err := c.store.issueDeliveries(ctx, scope, before, true)
+		items, err := c.store.issueDeliveries(ctx, p.ProjectID, p.Repository, before, true)
 		if err != nil || len(items) == 0 {
 			if err != nil && ctx.Err() == nil {
 				slog.WarnContext(ctx, "github: read issue work queue", "error", err)
@@ -48,7 +48,7 @@ func (c *connector) advanceIssueDeliveries(ctx context.Context, client *runtimec
 				}
 			}
 			if changed {
-				if err := c.store.saveIssueDelivery(ctx, scope, item); err != nil {
+				if err := c.store.saveIssueDelivery(ctx, item); err != nil {
 					slog.WarnContext(ctx, "github: retain issue delivery", "work", item.ID, "error", err)
 				} else {
 					announce()
@@ -169,11 +169,11 @@ func (c *connector) startIssueRun(ctx context.Context, client *runtimeclient.Cli
 	start := protocol.StartRunRequest{
 		NewSession: &protocol.RunSessionOpening{
 			SessionID: session.String(), RunID: run.String(), Title: title,
-			ProjectID: p.ProjectID, Workspace: &protocol.WorkspaceRef{Path: work.Workspace},
+			ProjectID: work.ProjectID, Workspace: &protocol.WorkspaceRef{Path: work.Workspace},
 		},
 		Provider: p.Provider, Model: p.Model,
 		Background: &protocol.BackgroundTrigger{
-			BackgroundEvent: protocol.BackgroundEvent{ProjectID: p.ProjectID, Name: "github", ID: work.ID, Version: work.Source, Title: title},
+			BackgroundEvent: protocol.BackgroundEvent{ProjectID: work.ProjectID, Name: "github", ID: work.ID, Version: work.Source, Title: title},
 			Restrictions:    &background.Restrictions{Tools: []background.ToolAccess{}},
 		},
 		Input: []protocol.ContentBlock{

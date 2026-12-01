@@ -54,10 +54,9 @@ cannot borrow another scope's cached response. Authentication, transport and sto
 failures never return stale cached content. The cache retains at most 64 MiB of
 response data/metadata, excluding SQLite overhead; eviction affects projections only.
 
-This release replaces the former cache-only private schema. It refuses that old
-directory without converting it or creating command tables in it. Retain the old
-installation and private directory separately, then use a fresh installation/data
-directory with this complete release. Re-enter its token for the new executable.
+This release changes the private Issue delivery schema. Finish any pending work
+with its original installation and keep its data directory. Use a fresh private
+data directory with this release and configure the token for its executable.
 
 ## Pull request reviews
 
@@ -175,7 +174,10 @@ signed webhook endpoint. Open, labeled, and reopened Issues are eligible when
 they carry the configured label. Reconciliation also walks the repository’s
 open, labeled Issues and recovers missed events. An Issue has one delivery
 identity per project and repository, including after duplicate deliveries or a
-restart.
+restart. Rotating the installation token preserves the original Run, evidence and
+publication receipt. Reads and publication check the current credential's access
+to the original repository and Issue. Team invitations remain bound to the
+credential and verification policy that issued them.
 
 Open **Issue deliveries** from Project Home to see the queue before
 the first Run starts. Issue Runs share the project’s pause and admission limits.

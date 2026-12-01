@@ -16,7 +16,7 @@ import (
 func (c *connector) prepareIssueWorktree(ctx context.Context, work issueDeliveryRecord) (checkout string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, reviewGitTimeout)
 	defer cancel()
-	if len(work.ID) != 64 || work.ID != issueKey(c.issuePolicy.ProjectID, work.RepoID, work.IssueID) {
+	if len(work.ID) != 64 || work.ID != issueKey(work.ProjectID, work.RepoID, work.IssueID) {
 		return "", errors.New("github: invalid issue worktree identity")
 	}
 	path := filepath.Join(c.store.data, "issue-worktrees")

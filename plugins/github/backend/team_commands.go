@@ -106,7 +106,7 @@ func (c *connector) teamProject(project string) bool {
 }
 
 func (c *connector) teamScope() string {
-	return c.issueScope() + ":" + c.issuePolicy.digest
+	return c.credential.cacheKey("team grants\n" + c.issuePolicy.digest)
 }
 
 func (c *connector) projectTeam(ctx context.Context, request wire.TeamProject) (wire.TeamBoard, error) {
@@ -204,7 +204,7 @@ func (c *connector) teamWork(ctx context.Context, host *runtimeclient.Client, pr
 	if active.Archived {
 		return zero, refused(refusalNotAllowed, "the project is archived")
 	}
-	work, err := c.store.readIssueDelivery(ctx, c.issueScope(), delivery)
+	work, err := c.store.readIssueDelivery(ctx, project, c.issuePolicy.Repository, delivery)
 	if err != nil {
 		return zero, err
 	}

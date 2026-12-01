@@ -285,4 +285,10 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	}) {
 		t.Fatalf("the original approval did not name its team grant: %+v", after.Audit)
 	}
+	rotateIssueCredential(r, installed)
+	waitConnected()
+	mobile(signer, http.MethodGet, "/evidence", "", http.StatusUnauthorized)
+	if board := readBoard(project.ID); len(board.Grants) != 0 {
+		t.Fatal("the replacement credential inherited the previous team invitations")
+	}
 }

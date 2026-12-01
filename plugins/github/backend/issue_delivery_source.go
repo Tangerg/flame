@@ -85,11 +85,6 @@ func validIssueBranch(branch string) bool {
 	return true
 }
 
-func (c *connector) issueScope() string {
-	p := c.issuePolicy
-	return c.credential.cacheKey("issue delivery\n" + p.Repository + "\n" + p.ProjectID)
-}
-
 func (p *issueDeliveryPolicy) matchesCapture(work issueDeliveryRecord) bool {
 	return work.Rule == p.digest
 }
@@ -106,9 +101,9 @@ func (c *connector) enqueueIssue(ctx context.Context, repositoryID, issueID, num
 			ID: issueKey(p.ProjectID, repositoryID, issueID), IssueInput: wire.IssueInput{Repository: p.Repository, Number: number},
 			Status: issueQueued, Branch: p.Branch,
 		},
-		RepoID: repositoryID, IssueID: issueID, Rule: p.digest,
+		ProjectID: p.ProjectID, RepoID: repositoryID, IssueID: issueID, Rule: p.digest,
 	}
-	return c.store.enqueueIssue(ctx, c.issueScope(), item)
+	return c.store.enqueueIssue(ctx, item)
 }
 
 func (c *connector) receiveIssueDelivery(w http.ResponseWriter, r *http.Request, raw []byte) {

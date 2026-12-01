@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	issuePublishing             = "publishing"
 	issuePublished              = "published"
 	issuePublicationRefused     = "publicationRefused"
 	issuePublicationUnconfirmed = "publicationUnconfirmed"
@@ -26,11 +25,11 @@ const (
 
 func (c *connector) listIssueDeliveries(ctx context.Context, input wire.IssueDeliveriesInput, method *frame.Method) (wire.IssueDeliveryPage, error) {
 	page := wire.IssueDeliveryPage{Items: []wire.IssueDelivery{}}
-	if p := c.issuePolicy; p == nil || p.ProjectID != input.ProjectID {
+	p := c.issuePolicy
+	if p == nil || p.ProjectID != input.ProjectID {
 		return page, nil
 	}
-	scope := c.issueScope()
-	rows, err := c.store.issueDeliveries(ctx, scope, input.Before, false)
+	rows, err := c.store.issueDeliveries(ctx, p.ProjectID, p.Repository, input.Before, false)
 	if err != nil || len(rows) == 0 {
 		return page, err
 	}
@@ -146,8 +145,7 @@ func (c *connector) publishAuthorizedIssue(ctx context.Context, key string, admi
 	if err := admitted.Decode(&input); err != nil {
 		return zero, err
 	}
-	scope := c.issueScope()
-	work, err := c.store.readIssueDelivery(ctx, scope, input.ID)
+	work, err := c.store.readIssueDelivery(ctx, c.issuePolicy.ProjectID, c.issuePolicy.Repository, input.ID)
 	if err != nil {
 		return zero, err
 	}
@@ -160,7 +158,7 @@ func (c *connector) publishAuthorizedIssue(ctx context.Context, key string, admi
 		return zero, err
 	}
 	if work.Publication != nil {
-		if work.Publication.Key != key || work.Publication.Digest != input.Digest {
+		if work.Publication.Key != key || work.Digest != input.Digest {
 			return zero, refused(refusalConflict, "the report already has an original publication command")
 		}
 		return c.issuePublication(ctx, work, method)
@@ -180,9 +178,8 @@ func (c *connector) publishAuthorizedIssue(ctx context.Context, key string, admi
 				return err
 			}
 		}
-		work.Publication = &issueApproval{Key: key, Digest: input.Digest, Approved: time.Now().UTC()}
-		work.Status = issuePublishing
-		return c.store.saveIssueDelivery(ctx, scope, work)
+		work.Publication = &issueApproval{Key: key, Approved: time.Now().UTC()}
+		return c.store.saveIssueDelivery(ctx, work)
 	})
 	if err != nil {
 		return zero, err

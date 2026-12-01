@@ -14,10 +14,14 @@ import (
 )
 
 const issueDeliveriesSchema = `CREATE TABLE IF NOT EXISTS issue_deliveries (
-	id TEXT PRIMARY KEY, scope TEXT NOT NULL, number INTEGER NOT NULL,
-	revision INTEGER NOT NULL, status TEXT NOT NULL, record BLOB NOT NULL
+	record TEXT NOT NULL CHECK (json_valid(record)),
+	id TEXT GENERATED ALWAYS AS (json_extract(record, '$.id')) VIRTUAL NOT NULL UNIQUE,
+	project TEXT GENERATED ALWAYS AS (json_extract(record, '$.projectId')) VIRTUAL NOT NULL,
+	repository TEXT GENERATED ALWAYS AS (json_extract(record, '$.repository')) VIRTUAL NOT NULL,
+	number INTEGER GENERATED ALWAYS AS (json_extract(record, '$.number')) VIRTUAL NOT NULL,
+	revision INTEGER GENERATED ALWAYS AS (json_extract(record, '$.revision')) VIRTUAL NOT NULL
 );
-CREATE INDEX IF NOT EXISTS issue_deliveries_scope ON issue_deliveries(scope, number DESC);`
+CREATE INDEX IF NOT EXISTS issue_deliveries_project ON issue_deliveries(project,repository,number DESC);`
 
 const (
 	issueQueued   = "queued"
@@ -31,6 +35,7 @@ const issueDeliveryPageSize = 24
 
 type issueDeliveryRecord struct {
 	wire.IssueDelivery
+	ProjectID   string         `json:"projectId"`
 	Revision    int64          `json:"revision"`
 	RepoID      int64          `json:"repoId"`
 	IssueID     int64          `json:"issueId"`
@@ -43,7 +48,6 @@ type issueDeliveryRecord struct {
 
 type issueApproval struct {
 	Key      string    `json:"key"`
-	Digest   string    `json:"digest"`
 	Approved time.Time `json:"approved"`
 }
 
@@ -53,15 +57,15 @@ func issueKey(project string, repoID, issueID int64) string {
 
 func digestText(value string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(value))) }
 
-func (s *store) enqueueIssue(ctx context.Context, scope string, work issueDeliveryRecord) (bool, error) {
+func (s *store) enqueueIssue(ctx context.Context, work issueDeliveryRecord) (bool, error) {
 	data, err := json.Marshal(work)
 	if err != nil {
 		return false, err
 	}
 	var created bool
 	err = s.db.RunInTx(ctx, func(ctx context.Context) error {
-		result, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO issue_deliveries(id,scope,number,revision,status,record)
-			VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, work.ID, scope, work.Number, work.Revision, work.Status, data)
+		result, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO issue_deliveries(record) VALUES(?)
+			ON CONFLICT(id) DO NOTHING`, string(data))
 		if err != nil {
 			return err
 		}
@@ -78,11 +82,11 @@ func readIssueRecord(raw []byte) (issueDeliveryRecord, error) {
 	return work, err
 }
 
-func (s *store) readIssueDelivery(ctx context.Context, scope, id string) (issueDeliveryRecord, error) {
+func (s *store) readIssueDelivery(ctx context.Context, project, repository, id string) (issueDeliveryRecord, error) {
 	var work issueDeliveryRecord
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
 		var raw []byte
-		if err := reader.QueryRowContext(ctx, `SELECT record FROM issue_deliveries WHERE id=? AND scope=?`, id, scope).Scan(&raw); err != nil {
+		if err := reader.QueryRowContext(ctx, `SELECT record FROM issue_deliveries WHERE id=? AND project=? AND repository=?`, id, project, repository).Scan(&raw); err != nil {
 			return err
 		}
 		var err error
@@ -95,13 +99,13 @@ func (s *store) readIssueDelivery(ctx context.Context, scope, id string) (issueD
 	return work, err
 }
 
-func (s *store) issueDeliveries(ctx context.Context, scope string, before int64, activeOnly bool) ([]issueDeliveryRecord, error) {
+func (s *store) issueDeliveries(ctx context.Context, project, repository string, before int64, activeOnly bool) ([]issueDeliveryRecord, error) {
 	items := make([]issueDeliveryRecord, 0)
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		query := `SELECT record FROM issue_deliveries WHERE scope=? AND (?=0 OR number<?)
-			AND (?=0 OR status IN (?,?,?,?)) ORDER BY number DESC LIMIT ?`
-		rows, err := reader.QueryContext(ctx, query, scope, before, before, activeOnly,
-			issueQueued, issueRunning, issueChecking, issueReady, issueDeliveryPageSize+1)
+		query := `SELECT record FROM issue_deliveries WHERE project=? AND repository=? AND (?=0 OR number<?)
+			AND (?=0 OR (json_type(record,'$.publication') IS NULL AND json_extract(record,'$.status') != ?))
+			ORDER BY number DESC LIMIT ?`
+		rows, err := reader.QueryContext(ctx, query, project, repository, before, before, activeOnly, issueBlocked, issueDeliveryPageSize+1)
 		if err != nil {
 			return err
 		}
@@ -122,7 +126,7 @@ func (s *store) issueDeliveries(ctx context.Context, scope string, before int64,
 	return items, err
 }
 
-func (s *store) saveIssueDelivery(ctx context.Context, scope string, work issueDeliveryRecord) error {
+func (s *store) saveIssueDelivery(ctx context.Context, work issueDeliveryRecord) error {
 	expected := work.Revision
 	work.Revision++
 	raw, err := json.Marshal(work)
@@ -130,8 +134,8 @@ func (s *store) saveIssueDelivery(ctx context.Context, scope string, work issueD
 		return err
 	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		updated, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE issue_deliveries SET revision=?,status=?,record=?
-			WHERE id=? AND scope=? AND revision=?`, work.Revision, work.Status, raw, work.ID, scope, expected)
+		updated, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE issue_deliveries SET record=?
+			WHERE id=? AND revision=?`, string(raw), work.ID, expected)
 		if err != nil {
 			return err
 		}
