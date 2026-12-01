@@ -1,3 +1,4 @@
+export { readConfiguredModelCatalog, type ModelCatalog } from "./modelCatalog";
 export {
   isErrorType,
   OperationFailure,

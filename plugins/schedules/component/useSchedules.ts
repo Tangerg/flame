@@ -8,7 +8,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { PluginCommandChange } from "@flame/runtime-client";
+import {
+  readConfiguredModelCatalog,
+  type PluginCommandChange,
+} from "@flame/runtime-client";
 import {
   type CommandActivity,
   mutationSettlementIsUnknown,
@@ -43,7 +46,12 @@ import {
   type ModelRead,
 } from "./types";
 import { isConcealed } from "@flame/ui";
-import { AUTHORING_LABELS, METHODS, isAuthoringMethod, type AuthoringMethod } from "./methods";
+import {
+  AUTHORING_LABELS,
+  METHODS,
+  isAuthoringMethod,
+  type AuthoringMethod,
+} from "./methods";
 import { ScheduleCatalog } from "./scheduleCatalog";
 import { bindScheduleOperations } from "./scheduleCommands";
 export const enabled = (item: Schedule) => item.nextRunAt !== undefined;
@@ -70,10 +78,13 @@ export const SCHEDULE_FILTERS = [UNFILTERED, "enabled", "disabled"] as const;
 export type ScheduleFilter = (typeof SCHEDULE_FILTERS)[number];
 
 type ScheduleTask =
-  | { kind: "edit"; edit: Edit }
-  | { kind: "delete"; schedule: Schedule };
+  { kind: "edit"; edit: Edit } | { kind: "delete"; schedule: Schedule };
 
-type RetainedTask = { task: ScheduleTask; idempotencyKey: string; label: string };
+type RetainedTask = {
+  task: ScheduleTask;
+  idempotencyKey: string;
+  label: string;
+};
 
 function targetsExistingSchedule(task: ScheduleTask): boolean {
   return task.kind === "delete" || task.edit.basis !== undefined;
@@ -95,10 +106,11 @@ export function useSchedules(
   );
   const operations = useMemo(() => bindScheduleOperations(context), [context]);
   const catalog = useMemo(
-    () => new ScheduleCatalog(
-      (cursor, signal) => operations.query(METHODS.list, { cursor }, signal),
-      context.signal,
-    ),
+    () =>
+      new ScheduleCatalog(
+        (cursor, signal) => operations.query(METHODS.list, { cursor }, signal),
+        context.signal,
+      ),
     [context.signal, operations],
   );
   const read = useSyncExternalStore(catalog.subscribe, catalog.snapshot);
@@ -191,31 +203,22 @@ export function useSchedules(
     }));
     const readModels = async () => {
       try {
-        const page = await modelSource.runtime.providers.list(signal);
-        if (signal.aborted) return;
-        const providers = page.data.filter((provider) => provider.configured);
-        const results = await Promise.allSettled(
-          providers.map((provider) =>
-            modelSource.runtime.models.list(provider.id, signal),
-          ),
+        const { models, failures } = await readConfiguredModelCatalog(
+          modelSource.runtime,
+          signal,
         );
         if (signal.aborted) return;
         setModelRead((previous) => {
-          const catalogs = new Map<string, Model[]>();
-          const errors: string[] = [];
-          for (const [index, provider] of providers.entries()) {
-            const result = results[index]!;
-            if (result.status === "fulfilled")
-              catalogs.set(provider.id, result.value.data);
-            else {
-              const retained =
-                previous?.source === modelSource
-                  ? previous.catalogs.get(provider.id)
-                  : undefined;
-              if (retained) catalogs.set(provider.id, retained);
-              errors.push(`${provider.id}: ${failure(result.reason)}`);
+          const catalogs = Map.groupBy(models, (model) => model.provider);
+          if (previous?.source === modelSource) {
+            for (const { provider } of failures) {
+              const retained = previous.catalogs.get(provider);
+              if (retained) catalogs.set(provider, retained);
             }
           }
+          const errors = failures.map(
+            ({ provider, error }) => `${provider}: ${failure(error)}`,
+          );
           return {
             source: modelSource,
             catalogs,
@@ -240,7 +243,10 @@ export function useSchedules(
 
   const resolveTask = useEffectEvent((change: PluginCommandChange) => {
     const retained = retainedTask.current;
-    if (change.type !== "resolved" || retained?.idempotencyKey !== change.idempotencyKey)
+    if (
+      change.type !== "resolved" ||
+      retained?.idempotencyKey !== change.idempotencyKey
+    )
       return;
     retainedTask.current = undefined;
     const { resolution } = change;
@@ -249,7 +255,8 @@ export function useSchedules(
       if (!observation.snapshot()) setNotice(undefined);
       return;
     }
-    const stale = resolution.type === "refused" && resolution.code === REVISION_CONFLICT;
+    const stale =
+      resolution.type === "refused" && resolution.code === REVISION_CONFLICT;
     if (resolution.type === "confirmed")
       closeTask(retained.task, targetsExistingSchedule(retained.task));
     else if (stale) closeTask(retained.task, true);
@@ -314,11 +321,7 @@ export function useSchedules(
     label: string,
     owner?: ScheduleTask,
   ) {
-    observe(
-      { method, label },
-      () => operations.submit(method, input),
-      owner,
-    );
+    observe({ method, label }, () => operations.submit(method, input), owner);
   }
   function reconcile(key: string) {
     if (context.signal.aborted) return;
@@ -327,20 +330,17 @@ export function useSchedules(
       return;
     const { method } = original;
     if (!isAuthoringMethod(method)) return;
-    observe(
-      { method, label: t(AUTHORING_LABELS[method]) },
-      () => {
-        const feedback = feedbackElement.current;
-        if (
-          feedback &&
-          !isConcealed(feedback) &&
-          (feedback.contains(feedback.ownerDocument.activeElement) ||
-            feedback.ownerDocument.activeElement === feedback.ownerDocument.body)
-        )
-          feedback.focus({ preventScroll: true });
-        return original.recover();
-      },
-    );
+    observe({ method, label: t(AUTHORING_LABELS[method]) }, () => {
+      const feedback = feedbackElement.current;
+      if (
+        feedback &&
+        !isConcealed(feedback) &&
+        (feedback.contains(feedback.ownerDocument.activeElement) ||
+          feedback.ownerDocument.activeElement === feedback.ownerDocument.body)
+      )
+        feedback.focus({ preventScroll: true });
+      return original.recover();
+    });
   }
   function beginTask(opener: HTMLElement, next: ScheduleTask) {
     if (busy) return;
@@ -353,7 +353,7 @@ export function useSchedules(
     if (owned !== task) return;
     if (focusSearch) taskOpener.current = searchElement.current;
     if (retainedTask.current?.task === owned) retainedTask.current = undefined;
-    setTask((current) => current === owned ? undefined : current);
+    setTask((current) => (current === owned ? undefined : current));
   }
   function add(opener: HTMLElement, template?: (typeof templates)[number]) {
     beginTask(opener, {
@@ -427,7 +427,10 @@ export function useSchedules(
       current?.kind === "edit"
         ? {
             ...current,
-            edit: { ...current.edit, draft: { ...current.edit.draft, [key]: value } },
+            edit: {
+              ...current.edit,
+              draft: { ...current.edit.draft, [key]: value },
+            },
           }
         : current,
     );

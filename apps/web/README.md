@@ -791,7 +791,11 @@ their independent selection-read state and available candidates; model roles,
 approval mode, drafts and commands keep their existing owners.
 
 The shared models query owns candidate-catalog readiness independently of the
-current Composer preference and auxiliary role. Both pickers retain their known
+current Composer preference and auxiliary role. Composer, provider settings and
+Schedules discover models from configured providers. When one catalog fails,
+its provider is identified and the other models remain selectable. Schedules
+also retains that provider's last catalog for the same component source.
+Both pickers retain their known
 identity while the first read is pending or fails, show read feedback in the open
 picker and offer Refresh models. Composer keeps one search/trigger/footer across
 unread, failed, empty and populated results; only an accepted catalog can establish

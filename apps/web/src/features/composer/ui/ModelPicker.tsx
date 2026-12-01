@@ -1,3 +1,4 @@
+import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import { useMemo } from "react";
 import { fmtTokens } from "@/lib/format";
@@ -10,7 +11,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
 import { type SelectableModel } from "@/features/providers/public/queries";
-import { useModels } from "@/features/providers/public/queries";
+import { useModelCatalog } from "@/features/providers/public/queries";
 import { useRecentModelsStore, type RecentModel } from "@/features/composer/adapters/recentModels";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { useSetComposerModelPreference } from "@/features/composer/public/modelPreference";
@@ -113,21 +114,28 @@ export function ModelPicker() {
   const providersPane = useSettingsPaneForIntent("model-providers");
   const t = useT();
   const workspace = useWorkspace();
-  const { data, isPending, isError, isFetching, refetch } = useModels();
+  const { data: catalog, isPending, isError, isFetching, refetch } = useModelCatalog();
+  const models = catalog?.models;
   const setModel = useSetComposerModelPreference();
   const selection = useSelectedModelSelection();
   const selected = selection?.model;
   const recent = useRecentModelsStore((state) => state.recent);
   const remember = useRecentModelsStore((state) => state.remember);
   const groups = useMemo(
-    () => modelGroups(data ?? [], selection, recent, t),
-    [data, recent, selection, t],
+    () => modelGroups(models ?? [], selection, recent, t),
+    [models, recent, selection, t],
   );
   const modelsByItemId = useMemo(
-    () => new Map((data ?? []).map((model) => [modelItemId(model), model])),
-    [data],
+    () => new Map((models ?? []).map((model) => [modelItemId(model), model])),
+    [models],
   );
 
+  const selectionUnavailable =
+    selection &&
+    !selected &&
+    catalog &&
+    !isError &&
+    !catalog.failures.some(({ provider }) => provider === selection.provider);
   const label = selected?.label ?? selection?.modelId ?? t("composer.switchModel");
 
   return (
@@ -141,20 +149,28 @@ export function ModelPicker() {
       label={t("composer.switchModel")}
       placeholder={t("composer.model.search.placeholder")}
       emptyLabel={
-        data === undefined
+        catalog === undefined
           ? isPending
             ? t("common.loading")
             : null
-          : t("composer.model.search.empty")
+          : !models?.length && catalog.failures.length > 0
+            ? null
+            : t("composer.model.search.empty")
       }
       feedback={
         isError ? (
           <SystemMessage variant="warning">{t("composer.models.error")}</SystemMessage>
-        ) : undefined
+        ) : (
+          catalog?.failures.map(({ provider, error }) => (
+            <SystemMessage key={provider} variant="warning">
+              {providerDisplayName(provider)} · {failureText(error, t("composer.models.error"))}
+            </SystemMessage>
+          ))
+        )
       }
       footer={
         <FormActions label={t("composer.switchModel")}>
-          {data?.length === 0 && (
+          {models?.length === 0 && (
             <Button
               variant="ghost"
               size="sm"
@@ -187,7 +203,7 @@ export function ModelPicker() {
           actionLabel={t("composer.switchModel")}
           title={
             selection
-              ? `${label} · ${providerDisplayName(selection.provider)}${selected || data === undefined ? "" : ` · ${t("composer.model.unavailable")}`}`
+              ? `${label} · ${providerDisplayName(selection.provider)}${selectionUnavailable ? ` · ${t("composer.model.unavailable")}` : ""}`
               : undefined
           }
           shrink="gives"

@@ -4,10 +4,14 @@ import {
   type ComponentSource,
   watchRuntimeTopics,
 } from "@flame/component-sdk";
-import type { FlameClient, MutationPromise } from "@flame/runtime-client";
+import {
+  readConfiguredModelCatalog,
+  type FlameClient,
+  type ModelCatalog,
+  type MutationPromise,
+} from "@flame/runtime-client";
 import type {
   EmbeddingRole,
-  Model,
   Provider,
   ProviderTestResult,
   UtilityRole,
@@ -31,7 +35,7 @@ export type Read<T> =
   | { readonly phase: "ready"; readonly data: T };
 interface Results {
   providers: Provider[];
-  models: Model[];
+  models: ModelCatalog;
   utility: UtilityRole;
   embedding: EmbeddingRole;
 }
@@ -45,7 +49,7 @@ function isRoleKind(resource: string): resource is RoleKind {
 }
 interface Snapshot {
   readonly providers: Read<Provider[]>;
-  readonly models: Read<Model[]>;
+  readonly models: Read<ModelCatalog>;
   readonly utility: Read<UtilityRole>;
   readonly embedding: Read<EmbeddingRole>;
   readonly observationFailure?: { readonly error: unknown };
@@ -443,15 +447,7 @@ const readers: {
 } = {
   providers: async (client, signal) =>
     (await client.providers.list(signal)).data,
-  models: async (client, signal) => {
-    const providers = (await client.providers.list(signal)).data.filter(
-      (provider) => provider.configured,
-    );
-    const pages = await Promise.all(
-      providers.map((provider) => client.models.list(provider.id, signal)),
-    );
-    return pages.flatMap((page) => page.data);
-  },
+  models: readConfiguredModelCatalog,
   utility: (client, signal) => client.models.getUtilityRole(signal),
   embedding: (client, signal) => client.models.getEmbeddingRole(signal),
 };

@@ -1,3 +1,4 @@
+import type { ModelCatalog } from "@flame/runtime-client";
 import * as token from "@flame/ui/tokens.stylex";
 import { useId, useSyncExternalStore, type CSSProperties } from "react";
 import {
@@ -59,7 +60,8 @@ const ROLES = {
 // A utility role may use any listed model; an embedding role uses the preset
 // embedding model of a configured provider that can embed.
 function roleChoices(kind: RoleKind, state: Snapshot): Choice[] {
-  if (kind === "utility") return (state.models.data ?? []).map(modelChoice);
+  if (kind === "utility")
+    return (state.models.data?.models ?? []).map(modelChoice);
   return (state.providers.data ?? [])
     .filter(
       (provider) =>
@@ -281,19 +283,27 @@ function ModelCatalogStatus({
   refresh,
   t,
 }: {
-  read: Read<Model[]>;
+  read: Read<ModelCatalog>;
   refresh(): void;
   t: Translate;
 }) {
   if (read.data === undefined && read.phase === "loading")
     return <p role="status">{t("reading")}</p>;
-  if (read.phase !== "failed") return null;
+  const issue =
+    read.phase === "failed"
+      ? failureText(read.error)
+      : read.data?.failures
+          .map(({ provider, error }) => `${provider}: ${failureText(error)}`)
+          .join("\n");
+  if (!issue) return null;
   return (
     <div role="alert">
       <RecordBody>
-        {t("providers.models.error")} {failureText(read.error)}
+        {t("providers.models.error")} {issue}
       </RecordBody>
-      {read.data !== undefined && <Metadata>{t("read.retained")}</Metadata>}
+      {read.phase === "failed" && read.data !== undefined && (
+        <Metadata>{t("read.retained")}</Metadata>
+      )}
       <Button onClick={refresh}>{t("retry")}</Button>
     </div>
   );

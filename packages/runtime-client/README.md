@@ -5,6 +5,10 @@ mutation identity, uncertain-response reconciliation and persistent command
 journals. Runtime's registry and protocol own operation shapes and semantics;
 `make generate` emits the package's `src/generated` projection.
 
+`readConfiguredModelCatalog` queries the providers that Runtime marks as configured.
+It returns their models and identifies each failed provider. A failure to read the
+provider list or cancellation rejects the read.
+
 ```ts
 import { createFlameClient, createHttpTransport } from "@flame/runtime-client";
 const client = createFlameClient(createHttpTransport({ baseUrl: "http://127.0.0.1:17171" }));

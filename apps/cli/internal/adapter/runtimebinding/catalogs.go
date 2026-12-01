@@ -11,25 +11,18 @@ import (
 )
 
 func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
-	providers, err := r.client.ListProviders(ctx, r.callOptions())
-	if err != nil {
-		return nil, classifyError(err)
-	}
-	providerValues, err := requireCompletePage("list providers", providers)
+	providers, err := r.Providers(ctx)
 	if err != nil {
 		return nil, err
 	}
-
 	var models []protocol.Model
 	var discoveryErrors []error
-	seenProviders := make(map[string]struct{}, len(providerValues))
-	seenModels := make(map[string]struct{})
-	for _, provider := range providerValues {
-		if _, duplicate := seenProviders[provider.ID]; duplicate {
-			return nil, runtimeContractViolation("model catalog repeats provider %q", provider.ID)
+	for _, provider := range providers {
+		if !provider.Configured() {
+			continue
 		}
-		seenProviders[provider.ID] = struct{}{}
-		page, err := r.client.ListModels(ctx, protocol.ListModelsRequest{Provider: provider.ID}, r.callOptions())
+		id := provider.ID()
+		page, err := r.client.ListModels(ctx, protocol.ListModelsRequest{Provider: id}, r.callOptions())
 		if err != nil {
 			err = classifyError(err)
 			if ctx.Err() != nil {
@@ -39,22 +32,22 @@ func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
 				errors.Is(err, conversation.ErrDisconnected) || errors.Is(err, conversation.ErrIncompatibleRuntime) {
 				return nil, err
 			}
-			discoveryErrors = append(discoveryErrors, fmt.Errorf("%s: %w", provider.ID, err))
+			discoveryErrors = append(discoveryErrors, fmt.Errorf("%s: %w", id, err))
 			continue
 		}
-		values, err := requireCompletePage("list models for "+provider.ID, page)
+		values, err := requireCompletePage("list models for "+id, page)
 		if err != nil {
 			return nil, err
 		}
+		seenModels := make(map[string]struct{}, len(values))
 		for _, value := range values {
-			if value.Provider != provider.ID {
-				return nil, runtimeContractViolation("models for provider %q returned model %q from %q", provider.ID, value.ID, value.Provider)
+			if value.Provider != id {
+				return nil, runtimeContractViolation("models for provider %q returned model %q from %q", id, value.ID, value.Provider)
 			}
-			identity := value.Provider + "\x00" + value.ID
-			if _, duplicate := seenModels[identity]; duplicate {
-				return nil, runtimeContractViolation("models for provider %q repeats model %q", provider.ID, value.ID)
+			if _, duplicate := seenModels[value.ID]; duplicate {
+				return nil, runtimeContractViolation("models for provider %q repeats model %q", id, value.ID)
 			}
-			seenModels[identity] = struct{}{}
+			seenModels[value.ID] = struct{}{}
 			models = append(models, value)
 		}
 	}

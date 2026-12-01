@@ -9,12 +9,38 @@ import {
 import { HTTP_HEADERS, type RunEvent } from "@flame/runtime-client/wire";
 import { ProviderCredentialsDraft } from "../../../../../plugins/providers/component/draft";
 import { ProviderSettings } from "../../../../../plugins/providers/component/settings";
+import { readModelCatalog } from "@/features/providers/adapters/runtimeDataProviders";
 import { createProviderGate } from "./fakeProvider";
 import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
   const fixture = useRuntimeFixture("providers");
+
+  it("keeps working models selectable when another configured catalog fails, then recovers on refresh", async () => {
+    const client = fixture.client;
+    await client.providers.update({
+      provider: "anthropic",
+      apiKey: { type: "set", value: "catalog-test-key" },
+    });
+    const compatible = "openai-compatible";
+    await client.providers.update({
+      provider: compatible,
+      baseUrl: { type: "set", value: new URL("/missing-catalog/v1", fixture.baseUrl).href },
+    });
+    const partial = await readModelCatalog(client);
+    expect(partial.models.some((model) => model.provider === "anthropic")).toBe(true);
+    expect(partial.failures.map(({ provider }) => provider)).toEqual([compatible]);
+    await client.providers.update({
+      provider: compatible,
+      baseUrl: { type: "set", value: fixture.providerBaseUrl },
+    });
+    const recovered = await readModelCatalog(client);
+    expect(recovered.failures).toEqual([]);
+    expect(recovered.models).toContainEqual(
+      expect.objectContaining({ provider: compatible, id: "e2e-model" }),
+    );
+  });
 
   it("applies provider credentials and model roles through the live resolvers", async () => {
     const providerId = "openai-compatible";

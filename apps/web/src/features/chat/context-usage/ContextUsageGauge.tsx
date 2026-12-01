@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n/index";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useAgentSessions } from "@/features/agent/public/session";
-import { useModels } from "@/features/providers/public/queries";
+import { useModelCatalog } from "@/features/providers/public/queries";
 import { contextUsageReadout } from "@/features/chat/context-usage/contextUsageReadout";
 import { color, motion, radius, space, surface } from "@flame/ui/tokens.stylex";
 import { chatStyles as ct } from "@/ui/agent/chatStyles";
@@ -34,10 +34,10 @@ export function ContextUsageGauge() {
   const currentRun = useCurrentRootMaterial();
   const activeSessionId = useActiveSessionId();
   const { data: sessions } = useAgentSessions();
-  const { data: models = [] } = useModels();
+  const { data: catalog } = useModelCatalog();
   const servedSelection =
     currentRun.modelSelection ?? sessions?.find((session) => session.id === activeSessionId);
-  const servedModel = models.find(
+  const servedModel = catalog?.models.find(
     (model) => model.provider === servedSelection?.provider && model.id === servedSelection?.model,
   );
   const readout = contextUsageReadout(

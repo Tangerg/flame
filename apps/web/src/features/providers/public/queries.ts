@@ -2,7 +2,7 @@ export { needsProviderSetup } from "@/features/providers/application/providerSet
 export {
   MODELS_KEY,
   PROVIDERS_KEY,
-  useModels,
+  useModelCatalog,
   useProviders,
 } from "@/features/providers/application/providerQueries";
 export { SelectableModel } from "@/features/providers/application/selectableModel";

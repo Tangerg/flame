@@ -280,6 +280,8 @@ binary, oversized, or unpageable files or promise complete coverage.
 
 Provider selection is either an exact provider/model pair or absent. Absence means that Runtime applies the active Session selection; CLI never infers a provider from a model name.
 
+The terminal model picker and catalog list models from configured providers. A failed provider discovery names the provider and leaves the other available models selectable.
+
 ## Architecture
 
 [`ARCHITECTURE.md`](ARCHITECTURE.md) defines ownership, dependency direction, Runtime isolation, command construction, terminal state, and local authoring. Mandatory module rules live in [Module instructions](#module-instructions) below.
