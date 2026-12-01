@@ -11,7 +11,7 @@ import (
 
 func (i *interactionSession) endingForProcess(owner scoperun.ProcessID, termination scoperun.Termination) run.Ending {
 	if termination.Status() == scoperun.StatusFailed ||
-		termination.Cause() == scoperun.TerminationCauseHostCancellation && termination.Reason() == modelProcessStopReason {
+		termination.Cause() == scoperun.TerminationCauseHostCancellation && termination.CorrelationID() == modelStopCorrelation {
 		if classified, found := i.modelFailures.lookup(owner); found {
 			return run.Failed{Failure: classified}
 		}
@@ -29,7 +29,7 @@ func terminationEnding(termination scoperun.Termination) run.Ending {
 	case scoperun.TerminationCauseParentDeadline, scoperun.TerminationCauseHostDeadline:
 		return run.TimedOut{Detail: "executor deadline reached"}
 	case scoperun.TerminationCauseParentCancellation, scoperun.TerminationCauseHostCancellation:
-		if termination.Cause() == scoperun.TerminationCauseHostCancellation && termination.Reason() == unresolvedEffectsStopReason {
+		if termination.Cause() == scoperun.TerminationCauseHostCancellation && termination.CorrelationID() == unresolvedEffectsCorrelation {
 			return run.Lost{Loss: run.Loss{Reason: run.LossUnresolvedEffects}}
 		}
 		return run.Canceled{}

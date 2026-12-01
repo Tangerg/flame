@@ -39,13 +39,9 @@ func (i *InteractionExecutor) CancelRunningSubtree(
 		return err
 	}
 	defer session.releaseSubtreeCancellation()
-	process, found := session.engine.Process(processID)
-	if !found || process.ID().Root() != root.ID() {
-		return runs.ErrExecutorNotLive
-	}
-	if err := process.Cancel(
-		runExecutionContext(ctx, session.scope, session.start), cancellationControlPrefix+cancellation.String(),
-	); err != nil {
+	if err := root.Cancel(runExecutionContext(ctx, session.scope, session.start), scoperun.Cancellation{
+		Target: processID, Reason: "run cancellation requested", CorrelationID: cancellation.String(),
+	}); err != nil {
 		return fmt.Errorf("execution: cancel running Interaction member %s: %w", processID, err)
 	}
 	return nil
@@ -70,8 +66,8 @@ func (i *interactionSession) claimSubtreeCancellation(ctx context.Context, proce
 	switch {
 	case i.state.phase == interactionFinished || root == nil:
 		return nil, runs.ErrExecutorNotLive
-	case i.state.delegateChildren[processID] == nil || processID == root.ID():
-		return nil, errors.New("execution: running subtree target is not a managed Delegate")
+	case processID == root.ID() || !root.ID().Contains(processID):
+		return nil, errors.New("execution: running subtree target must be a descendant of the executor root")
 	case i.state.boundary == interactionBoundaryWaiting:
 		return nil, runs.ErrExecutorParking
 	case i.state.boundary != interactionBoundaryInactive:

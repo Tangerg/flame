@@ -100,7 +100,7 @@ func (i *interactionSession) reportUnknownEffects() bool {
 	i.state.unknownReported = true
 	process := i.state.process
 	i.state.mu.Unlock()
-	if err := process.Cancel(ctx, unresolvedEffectsStopReason); err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
+	if err := process.Cancel(ctx, scoperun.Cancellation{Target: process.ID(), Reason: unresolvedEffectsStopReason, CorrelationID: unresolvedEffectsCorrelation}); err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
 		i.reportProjectionFailure(err)
 	}
 	return true

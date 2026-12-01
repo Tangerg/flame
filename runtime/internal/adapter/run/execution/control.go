@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -18,7 +17,8 @@ import (
 )
 
 const modelProcessStopReason = "model call cannot continue"
-const cancellationControlPrefix = "run cancel command "
+const modelStopCorrelation = "flame.model-stop"
+const unresolvedEffectsCorrelation = "flame.unresolved-effects"
 
 func steerSignalID(itemID identity.ItemID) (scoperun.SignalID, error) {
 	if err := itemID.Validate(); err != nil {
@@ -27,10 +27,15 @@ func steerSignalID(itemID identity.ItemID) (scoperun.SignalID, error) {
 	return scoperun.ParseSignalID("steer:" + itemID.String())
 }
 
-// Scope receives a bounded diagnostic in a separate namespace so user text cannot
-// impersonate an executor stop.
-func scopeCancellationReason(reason string) string {
-	return run.Diagnostic(errors.New("run cancellation: " + reason))
+// A waiting Run can be retired once. Its durable product ID identifies that
+// transition when an accepted cancellation is restored after a restart.
+func waitingControl(request runs.WaitingSubtreeCancellationRequest) (scoperun.Cancellation, error) {
+	runID, member := request.Target()
+	target, err := scoperun.ParseProcessID(member)
+	if err != nil {
+		return scoperun.Cancellation{}, err
+	}
+	return scoperun.Cancellation{Target: target, Reason: run.Diagnostic(errors.New(request.Reason())), CorrelationID: "waiting:" + runID.String()}, nil
 }
 
 func cancellationFromTermination(termination scoperun.Termination) (runs.CancellationID, bool) {
@@ -39,11 +44,7 @@ func cancellationFromTermination(termination scoperun.Termination) (runs.Cancell
 	default:
 		return runs.CancellationID{}, false
 	}
-	token, ok := strings.CutPrefix(termination.Reason(), cancellationControlPrefix)
-	if !ok {
-		return runs.CancellationID{}, false
-	}
-	return runs.ParseCancellationID(token)
+	return runs.ParseCancellationID(termination.CorrelationID())
 }
 
 func (i *interactionSession) awaitDispatchSegment(ctx context.Context) error {
@@ -72,7 +73,7 @@ func (i *interactionSession) stopModelProcess(ctx context.Context, processID sco
 	}
 	controlCtx, cancel := i.lifetime.publicationContext(ctx)
 	defer cancel()
-	if err := process.Cancel(controlCtx, modelProcessStopReason); err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
+	if err := process.Cancel(controlCtx, scoperun.Cancellation{Target: processID, Reason: modelProcessStopReason, CorrelationID: modelStopCorrelation}); err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
 		return fmt.Errorf("execution: stop model process: %w", err)
 	}
 	return nil

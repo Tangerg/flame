@@ -10,8 +10,7 @@ import (
 )
 
 type subtreeCancellationRestore struct {
-	targetID    scoperun.ProcessID
-	reason      string
+	control     scoperun.Cancellation
 	disposition runs.WaitingSubtreeDisposition
 }
 
@@ -23,7 +22,7 @@ func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionConti
 	retired := s.retiredProcesses(checkpoint)
 	if _, _, err := acceptedReleaseBoundary(checkpoint.handoff, inspection, retired); err != nil {
 		if s.disposition == runs.WaitingSubtreeResumesRunning && checkpoint.handoff.rootID == inspection.Root {
-			admitted, afterExit, evidenceErr := recordedWaitingSubtreeCancellation(checkpoint.tree, s.targetID, scopeCancellationReason(s.reason))
+			admitted, afterExit, evidenceErr := recordedWaitingSubtreeCancellation(checkpoint.tree, s.control)
 			if evidenceErr != nil {
 				return runs.ExecutionContinuation{}, evidenceErr
 			}
@@ -59,7 +58,7 @@ func survivedScopeResume(cut interactionHandoff, retired map[scoperun.ProcessID]
 }
 
 func (s subtreeCancellationRestore) retiredProcesses(checkpoint interactionCheckpointState) map[scoperun.ProcessID]bool {
-	return retiredHandoffProcesses(checkpoint.handoff, checkpoint.tree, map[scoperun.ProcessID]bool{s.targetID: true})
+	return retiredHandoffProcesses(checkpoint.handoff, checkpoint.tree, map[scoperun.ProcessID]bool{s.control.Target: true})
 }
 
 func (s subtreeCancellationRestore) retireProjection(session *interactionSession, checkpoint interactionCheckpointState) {
@@ -77,8 +76,7 @@ func (s subtreeCancellationRestore) retireProjection(session *interactionSession
 
 type stagedSubtreeCancellation struct {
 	session     *interactionSession
-	targetID    scoperun.ProcessID
-	reason      string
+	control     scoperun.Cancellation
 	disposition runs.WaitingSubtreeDisposition
 }
 
@@ -97,7 +95,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
 		return nil, fmt.Errorf("%w: accepted subtree cancellation belongs to another build", runs.ErrExecutorStateLost)
 	}
-	targetID, err := scoperun.ParseProcessID(request.TargetMemberID())
+	control, err := waitingControl(request)
 	if err != nil {
 		return nil, err
 	}
@@ -106,12 +104,12 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	if disposition == runs.WaitingSubtreeResumesRunning {
 		boundary = interactionBoundaryAccepted
 	}
-	restore := subtreeCancellationRestore{targetID: targetID, reason: request.Reason(), disposition: disposition}
+	restore := subtreeCancellationRestore{control: control, disposition: disposition}
 	session, err := i.restoreContinuationTree(ctx, ref, continuation, boundary, &restore)
 	if err != nil {
 		return nil, err
 	}
-	return stagedSubtreeCancellation{session: session, targetID: targetID, reason: request.Reason(), disposition: disposition}, nil
+	return stagedSubtreeCancellation{session: session, control: control, disposition: disposition}, nil
 }
 
 func (s stagedSubtreeCancellation) Settle(ctx context.Context) error {
@@ -124,7 +122,7 @@ func (s stagedSubtreeCancellation) Settle(ctx context.Context) error {
 	if err := s.session.recoverInputHandoff(ctx); err != nil {
 		return err
 	}
-	if err := s.session.settleWaitingSubtree(ctx, s.targetID, s.reason); err != nil {
+	if err := s.session.settleWaitingSubtree(ctx, s.control); err != nil {
 		return err
 	}
 	if s.disposition == runs.WaitingSubtreeStaysWaiting {

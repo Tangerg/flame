@@ -28,19 +28,17 @@ func (i *InteractionExecutor) PrepareWaitingSubtreeCancellation(
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
-	return session.prepareWaitingSubtreeCancellation(
-		ctx,
-		continuation.Checkpoint,
-		request.TargetMemberID(),
-		request.Reason(),
-	)
+	control, err := waitingControl(request)
+	if err != nil {
+		return runs.PreparedWaitingSubtreeCancellation{}, err
+	}
+	return session.prepareWaitingSubtreeCancellation(ctx, continuation.Checkpoint, control)
 }
 
 func (i *interactionSession) prepareWaitingSubtreeCancellation(
 	ctx context.Context,
 	expectedCheckpoint runs.ExecutorCheckpoint,
-	memberID string,
-	reason string,
+	control scoperun.Cancellation,
 ) (_ runs.PreparedWaitingSubtreeCancellation, err error) {
 	if ctx == nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, errors.New(
@@ -52,13 +50,7 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 			"execution: waiting subtree preparation requires a deadline",
 		)
 	}
-	targetID, err := scoperun.ParseProcessID(memberID)
-	if err != nil {
-		return runs.PreparedWaitingSubtreeCancellation{}, fmt.Errorf(
-			"execution: parse waiting subtree member: %w",
-			err,
-		)
-	}
+	targetID := control.Target
 	rootID, preparedSignal, err := i.claimSubtreePreparation(expectedCheckpoint, targetID)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
@@ -107,7 +99,7 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 	})
 	change := &interactionWaitingSubtreeChange{
 		session: i, checkpoint: checkpoint.Clone(),
-		targetID: targetID, reason: reason,
+		control:  control,
 		canceled: slices.Clone(canceled),
 	}
 	prepared, err := runs.NewPreparedWaitingSubtreeCancellation(canceledMembers, interruptions, checkpoint, change)
