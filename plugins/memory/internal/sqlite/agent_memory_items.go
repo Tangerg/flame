@@ -58,25 +58,14 @@ func (a *AgentMemoryStore) reconcileItems(ctx context.Context, publication agent
 			return fmt.Errorf("sqlite: prune agent memory item: %w", execContextErr)
 		}
 	}
-	visible, err := a.countVisibleItems(ctx, agentmemory.ScopeProject, project)
-	if err != nil {
-		return err
-	}
 	for _, content := range plan.InsertContents {
-		if visible >= agentmemory.MaxVisiblePerTarget {
-			break
-		}
 		id := newMemoryItemID()
 		item, err := agentmemory.NewProposal(id, project, content, now)
 		if err != nil {
 			return err
 		}
-		inserted, err := a.insertItem(ctx, item)
-		if err != nil {
+		if err := a.insertItem(ctx, item); err != nil {
 			return err
-		}
-		if inserted {
-			visible++
 		}
 	}
 	return nil
@@ -124,22 +113,18 @@ func (a *AgentMemoryStore) GenerationItems(ctx context.Context, project string) 
 	return result, err
 }
 
-func (a *AgentMemoryStore) insertItem(ctx context.Context, item agentmemory.Item) (bool, error) {
-	result, err := a.db.Executor(ctx).ExecContext(ctx,
-		`INSERT OR IGNORE INTO agent_memory_items(
+func (a *AgentMemoryStore) insertItem(ctx context.Context, item agentmemory.Item) error {
+	_, err := a.db.Executor(ctx).ExecContext(ctx,
+		`INSERT INTO agent_memory_items(
 			id, scope, project, content, digest, origin, status, pinned, session_id, day, created_at, updated_at, revision
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		item.ID().String(), item.Scope().String(), item.Project(), item.Content(), agentmemory.Digest(item.Content()),
 		item.Origin().String(), item.Status().String(), boolToInt(item.Pinned()), item.SessionID(), item.Day(),
 		item.CreatedAt().UnixNano(), item.UpdatedAt().UnixNano(), item.Revision())
 	if err != nil {
-		return false, fmt.Errorf("sqlite: insert agent memory item: %w", err)
+		return fmt.Errorf("sqlite: insert agent memory item: %w", err)
 	}
-	inserted, err := result.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("sqlite: inspect agent memory insert: %w", err)
-	}
-	return inserted == 1, nil
+	return nil
 }
 
 const agentMemoryItemColumns = `id, scope, project, content, origin, status, pinned, session_id, day, created_at, updated_at, revision`

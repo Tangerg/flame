@@ -11,10 +11,11 @@ Extraction and curation use the exact same target. Workspace-scoped facts keep
 the resolved directory name, including spaces. The ledger records the local
 calendar day of capture alongside the capture instant.
 
-Generation Fold receives the complete current project target, including user
-items, pinned proposals and rejection tombstones. The Domain alone decides
-pruning: only absent, unpinned automatic pending proposals are eligible. Storage
-applies that plan inside publication; it does not preselect pruning candidates.
+Publication reads the complete current project, including user items, pinned
+proposals and rejection tombstones. The domain selects obsolete proposals for
+pruning and admits new proposals in model order up to the remaining capacity.
+Storage applies the complete plan in the same transaction as the watermark and
+receipt. A failed insert rolls back every item change in that publication.
 
 Curation reads pending and active automatic predecessors independently of the
 active-only prompt/search view. Each publication captures the IDs and revisions

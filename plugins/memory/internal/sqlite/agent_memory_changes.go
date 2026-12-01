@@ -136,14 +136,7 @@ func (a *AgentMemoryStore) PrepareAdd(ctx context.Context, scope agentmemory.Sco
 		return management.Mutation{}, err
 	}
 	return management.New(item, func(ctx context.Context) error {
-		inserted, err := a.insertItem(ctx, item)
-		if err != nil {
-			return err
-		}
-		if !inserted {
-			return errors.New("sqlite: agent memory insert lost digest identity inside transaction")
-		}
-		return nil
+		return a.insertItem(ctx, item)
 	}), nil
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	json "encoding/json/v2"
 	"errors"
 	"path/filepath"
@@ -35,7 +36,8 @@ func textResponseModel(call func(context.Context, *chat.Request) (string, error)
 }
 
 func TestBackendMinesAndPublishesOnlyItsPrivateMemoryThroughCapturedModels(t *testing.T) {
-	store, session, _ := connectMemoryBackend(t, filepath.Join(t.TempDir(), "memory.db"))
+	path := filepath.Join(t.TempDir(), "memory.db")
+	store, session, _ := connectMemoryBackend(t, path)
 	project, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +52,7 @@ func TestBackendMinesAndPublishesOnlyItsPrivateMemoryThroughCapturedModels(t *te
 		t.Fatal(err)
 	}
 	var calls atomic.Int32
-	grant, release, err := openTestModel(t.Context(), broker, session, textResponseModel(func(_ context.Context, request *chat.Request) (string, error) {
+	model := textResponseModel(func(_ context.Context, request *chat.Request) (string, error) {
 		if len(request.Messages) != 2 {
 			return "", errors.New("expected system and user messages")
 		}
@@ -59,7 +61,7 @@ func TestBackendMinesAndPublishesOnlyItsPrivateMemoryThroughCapturedModels(t *te
 			if request.Messages[1].Text() != "captured conversation" {
 				return "", errors.New("extraction did not receive the captured conversation")
 			}
-		case 2:
+		case 2, 3:
 			if !strings.Contains(request.Messages[1].Text(), "use local workspace mode") {
 				return "", errors.New("curation did not receive the extracted facts")
 			}
@@ -67,7 +69,8 @@ func TestBackendMinesAndPublishesOnlyItsPrivateMemoryThroughCapturedModels(t *te
 			return "", errors.New("unexpected model call")
 		}
 		return `["use local workspace mode", "verify backend restart"]`, nil
-	}))
+	})
+	grant, release, err := openTestModel(t.Context(), broker, session, model)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,11 +79,38 @@ func TestBackendMinesAndPublishesOnlyItsPrivateMemoryThroughCapturedModels(t *te
 	if _, err := callMemoryCapability[rpc.MaintenanceInput, rpc.MaintenanceResult](t.Context(), session, memoryContract(t), "memory", rpc.Maintain, "mine", input, sdk.ParamsBase{}); err == nil {
 		t.Fatal("fresh compacted maintenance accepted missing callback metadata")
 	}
-	_, err = invokeMaintenance(t, t.Context(), session, "mine", input, grant)
+	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls.Load() != 2 {
+	defer db.Close()
+	if _, err := db.ExecContext(t.Context(), "CREATE UNIQUE INDEX refuse_second_proposal ON agent_memory_items(project)"); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := invokeMaintenance(t, t.Context(), session, "mine", input, grant); err == nil || result.Published {
+		t.Fatalf("partially stored proposals acknowledged publication: %+v, %v", result, err)
+	}
+	release()
+	before, err := store.State(t.Context(), project)
+	if err != nil || before.Watermark != 0 {
+		t.Fatalf("failed publication advanced the watermark: %+v, %v", before, err)
+	}
+	if items, err := store.GenerationItems(t.Context(), project); err != nil || len(items) != 0 {
+		t.Fatalf("failed publication retained partial items: %+v, %v", items, err)
+	}
+	if _, err := db.ExecContext(t.Context(), "DROP INDEX refuse_second_proposal"); err != nil {
+		t.Fatal(err)
+	}
+	retryGrant, releaseRetry, err := openTestModel(t.Context(), broker, session, model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer releaseRetry()
+	input.Conversation = rpc.Conversation{}
+	if result, err := invokeMaintenance(t, t.Context(), session, "publish-pending", input, retryGrant); err != nil || !result.Published {
+		t.Fatalf("pending ledger publication = %+v, %v", result, err)
+	}
+	if calls.Load() != 3 {
 		t.Fatalf("model calls=%d", calls.Load())
 	}
 	state, err := store.State(t.Context(), project)
@@ -96,7 +126,7 @@ func TestBackendMinesAndPublishesOnlyItsPrivateMemoryThroughCapturedModels(t *te
 			t.Fatalf("proposal skipped human review=%+v", item)
 		}
 	}
-	release()
+	releaseRetry()
 
 	_, err = callMemoryCapability[rpc.MaintenanceInput, rpc.MaintenanceResult](t.Context(), session, memoryContract(t), "memory", rpc.Maintain, "no-compaction", rpc.MaintenanceInput{SessionID: "ses_mining", Project: project, Compacted: false, Conversation: rpc.Conversation{MessageCount: 4}}, sdk.ParamsBase{})
 	if err != nil {

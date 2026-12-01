@@ -3,18 +3,15 @@ package agentmemory
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
-
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
 )
 
 type Publication struct {
-	project  string
-	expected State
-	state    State
-	contents []string
-	basis    map[ItemID]uint64
+	project           string
+	expectedWatermark int64
+	state             State
+	contents          []string
+	basis             map[ItemID]uint64
 }
 
 func NewPublication(
@@ -25,7 +22,14 @@ func NewPublication(
 	contents []string,
 	now time.Time,
 ) (Publication, error) {
-	normalized, err := normalizeGeneration(contents)
+	if err := ValidateTarget(ScopeProject, project); err != nil {
+		return Publication{}, err
+	}
+	state, err := expected.advance(through, now)
+	if err != nil {
+		return Publication{}, err
+	}
+	normalized, err := normalizeFactList(contents, MaxCurationProposals, "curation result")
 	if err != nil {
 		return Publication{}, err
 	}
@@ -42,67 +46,35 @@ func NewPublication(
 		}
 		basis[item.id] = item.Revision()
 	}
-	publication := Publication{
-		project: project, expected: expected,
-		state:    State{Watermark: through, UpdatedAt: now.UTC()},
-		contents: normalized, basis: basis,
-	}
-	if err := publication.Validate(); err != nil {
-		return Publication{}, err
-	}
-	return publication, nil
+	return Publication{
+		project: project, expectedWatermark: expected.Watermark, state: state, contents: normalized, basis: basis,
+	}, nil
 }
 
 func (p Publication) Project() string { return p.project }
 
-func (p Publication) ExpectedState() State { return p.expected }
+func (p Publication) ExpectedWatermark() int64 { return p.expectedWatermark }
 
 func (p Publication) State() State { return p.state }
 
-func (p Publication) Contents() []string { return slices.Clone(p.contents) }
-
-func (p Publication) Validate() error {
-	if err := ValidateTarget(ScopeProject, p.project); err != nil {
-		return err
+func (s State) advance(through int64, now time.Time) (State, error) {
+	if err := s.Validate(); err != nil {
+		return State{}, fmt.Errorf("agentmemory: publication expected state: %w", err)
 	}
-	if err := p.expected.Validate(); err != nil {
-		return fmt.Errorf("agentmemory: publication expected state: %w", err)
+	next := State{Watermark: through, UpdatedAt: now.UTC()}
+	if err := next.Validate(); err != nil {
+		return State{}, fmt.Errorf("agentmemory: publication state: %w", err)
 	}
-	if err := p.state.Validate(); err != nil {
-		return fmt.Errorf("agentmemory: publication state: %w", err)
+	if through <= s.Watermark {
+		return State{}, fmt.Errorf("agentmemory: publication watermark %d does not follow %d", through, s.Watermark)
 	}
-	if p.state.Watermark <= p.expected.Watermark {
-		return fmt.Errorf(
-			"agentmemory: publication watermark %d does not follow %d",
-			p.state.Watermark,
-			p.expected.Watermark,
-		)
+	if !s.UpdatedAt.IsZero() && next.UpdatedAt.Before(s.UpdatedAt) {
+		return State{}, errors.New("agentmemory: publication update time precedes expected state")
 	}
-	if !p.expected.UpdatedAt.IsZero() && p.state.UpdatedAt.Before(p.expected.UpdatedAt) {
-		return errors.New("agentmemory: publication update time precedes expected state")
-	}
-	normalized, err := normalizeGeneration(p.contents)
-	if err != nil {
-		return err
-	}
-	if !slices.Equal(normalized, p.contents) {
-		return errors.New("agentmemory: publication contents are not canonical")
-	}
-	for id, revision := range p.basis {
-		if err := id.validate(); err != nil {
-			return err
-		}
-		if _, err := exactint.Restore(revision); err != nil {
-			return fmt.Errorf("agentmemory: curation basis revision: %w", err)
-		}
-	}
-	return nil
+	return next, nil
 }
 
 func validateGenerationItem(project string, item Item) error {
-	if err := item.validate(); err != nil {
-		return fmt.Errorf("agentmemory: generation item: %w", err)
-	}
 	if item.scope != ScopeProject || item.project != project {
 		return errors.New("agentmemory: generation item belongs to another target")
 	}

@@ -130,11 +130,8 @@ func (a *AgentMemoryStore) Reconcile(
 	ctx context.Context,
 	publication agentmemory.Publication,
 ) (published bool, err error) {
-	if err := publication.Validate(); err != nil {
-		return false, fmt.Errorf("sqlite: validate agent memory publication: %w", err)
-	}
 	project := publication.Project()
-	expectedWatermark := publication.ExpectedState().Watermark
+	expectedWatermark := publication.ExpectedWatermark()
 	state := publication.State()
 	through := state.Watermark
 	err = a.db.RunInTx(ctx, func(ctx context.Context) error {
@@ -148,7 +145,7 @@ func (a *AgentMemoryStore) Reconcile(
 			return fmt.Errorf("sqlite: verify agent memory watermark: %w", scanErr)
 		}
 		if _, execContextErr := a.db.Executor(ctx).ExecContext(ctx,
-			`INSERT OR IGNORE INTO agent_memory_state(project, watermark, updated_at) VALUES (?, 0, 0)`,
+			`INSERT INTO agent_memory_state(project, watermark, updated_at) VALUES (?, 0, 0) ON CONFLICT(project) DO NOTHING`,
 			project); execContextErr != nil {
 			return fmt.Errorf("sqlite: initialize agent memory state: %w", execContextErr)
 		}

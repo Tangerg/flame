@@ -6,42 +6,39 @@ type FoldPlan struct {
 }
 
 func (p Publication) Fold(existing []Item) (FoldPlan, error) {
-	if err := p.Validate(); err != nil {
-		return FoldPlan{}, err
+	additions := make(map[string]struct{}, len(p.contents))
+	for _, content := range p.contents {
+		additions[content] = struct{}{}
 	}
-	contents := p.contents
-	present := make(map[string]struct{}, len(existing))
+	var plan FoldPlan
+	available := MaxVisiblePerTarget
 	for _, item := range existing {
 		if err := validateGenerationItem(p.project, item); err != nil {
 			return FoldPlan{}, err
 		}
-		present[Digest(item.content)] = struct{}{}
-	}
-
-	var plan FoldPlan
-	desired := make(map[string]struct{}, len(contents))
-	for _, content := range contents {
-		digest := Digest(content)
-		desired[digest] = struct{}{}
-		if _, seen := present[digest]; !seen {
-			plan.InsertContents = append(plan.InsertContents, Content{text: content})
-		}
-	}
-
-	for _, item := range existing {
-		if item.origin != OriginAuto || item.status != StatusPending || item.pinned {
-			continue
-		}
-		if revision, observed := p.basis[item.id]; !observed || revision != item.Revision() {
-			continue
-		}
-		if _, keep := desired[Digest(item.content)]; !keep {
+		if _, proposed := additions[item.content]; proposed {
+			delete(additions, item.content)
+		} else if p.canPrune(item) {
 			plan.PruneIDs = append(plan.PruneIDs, item.id)
+			continue
+		}
+		if item.status != StatusRejected {
+			available--
+		}
+	}
+	for _, content := range p.contents {
+		if available <= 0 {
+			break
+		}
+		if _, needed := additions[content]; needed {
+			plan.InsertContents = append(plan.InsertContents, Content{text: content})
+			available--
 		}
 	}
 	return plan, nil
 }
 
-func normalizeGeneration(contents []string) ([]string, error) {
-	return normalizeFactList(contents, MaxCurationProposals, "curation result")
+func (p Publication) canPrune(item Item) bool {
+	revision, observed := p.basis[item.id]
+	return observed && revision == item.Revision() && item.origin == OriginAuto && item.status == StatusPending && !item.pinned
 }
