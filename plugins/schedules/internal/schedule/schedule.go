@@ -71,17 +71,6 @@ type Schedule struct {
 	revision       exactint.Counter
 }
 
-type Patch struct {
-	ProjectID    *string
-	Title        *string
-	Instructions *string
-	CWD          *string
-	Selection    *flamemodel.Selection
-	Cron         *string
-	TimeZone     *string
-	Enabled      *bool
-}
-
 func New(id string, draft Draft, createdAt time.Time) (Schedule, error) {
 	parsedID, err := parseScheduleID(id)
 	if err != nil {
@@ -100,7 +89,13 @@ func New(id string, draft Draft, createdAt time.Time) (Schedule, error) {
 		modelSelection: draft.ModelSelection, recurrence: recurrence,
 		createdAt: createdAt, revision: exactint.First(),
 	}
-	return value.scheduledAfter(draft.Enabled, createdAt)
+	if err := value.Validate(); err != nil {
+		return Schedule{}, err
+	}
+	if err := value.reschedule(draft.Enabled, createdAt); err != nil {
+		return Schedule{}, err
+	}
+	return value, nil
 }
 
 func Restore(snapshot Snapshot) (Schedule, error) {
@@ -129,72 +124,6 @@ func Restore(snapshot Snapshot) (Schedule, error) {
 	return value, nil
 }
 
-func (s Schedule) Edit(p Patch, expectedRevision uint64, after time.Time) (Schedule, error) {
-	if err := s.id.validate(); err != nil {
-		return Schedule{}, err
-	}
-	if err := s.CheckRevision(expectedRevision); err != nil {
-		return Schedule{}, err
-	}
-	if p.Title != nil {
-		s.title = *p.Title
-	}
-	if p.Instructions != nil {
-		s.instructions = *p.Instructions
-	}
-	if p.ProjectID != nil {
-		s.projectID = *p.ProjectID
-	}
-	if p.CWD != nil {
-		s.cwd = *p.CWD
-	}
-	if p.Selection != nil {
-		s.modelSelection = *p.Selection
-	}
-	recurrence, recurrenceChanged, err := s.recurrence.patched(p.Cron, p.TimeZone)
-	if err != nil {
-		return Schedule{}, err
-	}
-	s.recurrence = recurrence
-	enabled := s.Enabled()
-	if p.Enabled != nil {
-		enabled = *p.Enabled
-	}
-	next, err := s.advanceRevision()
-	if err != nil {
-		return Schedule{}, err
-	}
-	if enabled != s.Enabled() || (enabled && recurrenceChanged) {
-		return next.scheduledAfter(enabled, after)
-	}
-	return next, next.Validate()
-}
-
-func (s Schedule) CheckRevision(expected uint64) error {
-	if expected == 0 {
-		return ErrRevisionRequired
-	}
-	if s.Revision() != expected {
-		return ErrRevisionConflict
-	}
-	return nil
-}
-
-func (r Recurrence) patched(cron, timeZone *string) (Recurrence, bool, error) {
-	nextCron, nextZone := r.Cron(), r.TimeZone()
-	if cron != nil {
-		nextCron = *cron
-	}
-	if timeZone != nil {
-		nextZone = *timeZone
-	}
-	if nextCron == r.Cron() && nextZone == r.TimeZone() {
-		return r, false, nil
-	}
-	recurrence, err := newRecurrence(nextCron, nextZone)
-	return recurrence, err == nil, err
-}
-
 func (s Schedule) advanceRevision() (Schedule, error) {
 	if s.revision.IsZero() {
 		return Schedule{}, ErrRevisionRequired
@@ -208,8 +137,14 @@ func (s Schedule) advanceRevision() (Schedule, error) {
 }
 
 func (s Schedule) Validate() error {
-	if err := s.validateProduct(); err != nil {
+	if err := s.id.validate(); err != nil {
 		return err
+	}
+	if err := s.execution().validate(); err != nil {
+		return err
+	}
+	if s.recurrence.zone == nil {
+		return ErrInvalidCron
 	}
 	if s.revision.IsZero() {
 		return ErrRevisionRequired
@@ -223,19 +158,6 @@ func (s Schedule) Validate() error {
 	return nil
 }
 
-func (s Schedule) validateProduct() error {
-	if _, err := parseScheduleID(s.id.String()); err != nil {
-		return err
-	}
-	if err := s.execution().validate(); err != nil {
-		return err
-	}
-	if s.recurrence.zone == nil {
-		return ErrInvalidCron
-	}
-	return nil
-}
-
 func validateInstructions(instructions string) error {
 	if strings.TrimSpace(instructions) == "" {
 		return ErrInstructionsRequired
@@ -243,20 +165,17 @@ func validateInstructions(instructions string) error {
 	return nil
 }
 
-func (s Schedule) scheduledAfter(enabled bool, after time.Time) (Schedule, error) {
-	if err := s.validateProduct(); err != nil {
-		return Schedule{}, err
-	}
+func (s *Schedule) reschedule(enabled bool, after time.Time) error {
 	if !enabled {
 		s.nextRunAt = time.Time{}
-		return s, s.Validate()
+		return nil
 	}
 	next, err := s.recurrence.next(after)
 	if err != nil {
-		return Schedule{}, err
+		return err
 	}
 	s.nextRunAt = next
-	return s, s.Validate()
+	return nil
 }
 
 func (s Schedule) Snapshot() Snapshot {

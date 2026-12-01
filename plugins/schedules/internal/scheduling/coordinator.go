@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/samber/lo"
@@ -40,20 +39,9 @@ type Dependencies struct {
 	NewScheduleID func() string
 }
 
-type Patch struct {
-	ProjectID      *string
-	Title          *string
-	Instructions   *string
-	CWD            *string
-	ModelSelection flamemodel.Patch
-	Cron           *string
-	TimeZone       *string
-	Enabled        *bool
-}
-
 type UpdateCommand struct {
 	ID               string
-	Patch            Patch
+	Patch            schedule.Patch
 	ExpectedRevision uint64
 }
 
@@ -139,35 +127,11 @@ func (c *Coordinator) admit(draft schedule.Draft) (schedule.Schedule, error) {
 }
 
 func (c *Coordinator) PrepareUpdate(ctx context.Context, cmd UpdateCommand) (ScheduleMutation, error) {
-	if err := schedule.ValidateID(cmd.ID); err != nil {
+	current, err := c.reviewedSchedule(ctx, cmd.ID, cmd.ExpectedRevision)
+	if err != nil {
 		return ScheduleMutation{}, err
 	}
-	if cmd.ExpectedRevision == 0 {
-		return ScheduleMutation{}, schedule.ErrRevisionRequired
-	}
-	existing, err := c.store.Get(ctx, cmd.ID)
-	if err != nil {
-		return ScheduleMutation{}, fmt.Errorf("schedules: get %q for update: %w", cmd.ID, err)
-	}
-	patch := schedule.Patch{
-		ProjectID: cmd.Patch.ProjectID, Title: cmd.Patch.Title, Instructions: cmd.Patch.Instructions, CWD: cmd.Patch.CWD,
-		Cron: cmd.Patch.Cron, TimeZone: cmd.Patch.TimeZone, Enabled: cmd.Patch.Enabled,
-	}
-	if !cmd.Patch.ModelSelection.Empty() {
-		selection, selectionErr := cmd.Patch.ModelSelection.Apply(existing.ModelSelection())
-		if selectionErr != nil {
-			return ScheduleMutation{}, selectionErr
-		}
-		patch.Selection = &selection
-	}
-	return c.prepareUpdate(existing, patch, cmd.ExpectedRevision)
-}
-
-func (c *Coordinator) prepareUpdate(
-	existing schedule.Schedule,
-	patch schedule.Patch,
-	expectedRevision uint64,
-) (ScheduleMutation, error) {
+	patch := cmd.Patch
 	if patch.CWD != nil {
 		resolved, err := c.resolveCWD(*patch.CWD)
 		if err != nil {
@@ -175,39 +139,40 @@ func (c *Coordinator) prepareUpdate(
 		}
 		patch.CWD = &resolved
 	}
-	updated, err := existing.Edit(patch, expectedRevision, c.now())
+	replacement, err := current.Edit(patch, c.now())
 	if err != nil {
 		return ScheduleMutation{}, err
 	}
-	replacement, err := schedule.NewReplacement(existing, updated)
-	if err != nil {
-		return ScheduleMutation{}, fmt.Errorf("schedules: prepare update %q: %w", existing.ID(), err)
-	}
-	return ScheduleMutation{state: updated, persist: func(ctx context.Context) error {
+	return ScheduleMutation{state: replacement.State(), persist: func(ctx context.Context) error {
 		return c.store.Update(ctx, replacement)
 	}}, nil
 }
 
 func (c *Coordinator) PrepareDelete(ctx context.Context, id string, expectedRevision uint64) (ScheduleMutation, error) {
-	if err := schedule.ValidateID(id); err != nil {
-		return ScheduleMutation{}, err
-	}
-	if expectedRevision == 0 {
-		return ScheduleMutation{}, schedule.ErrRevisionRequired
-	}
-	current, err := c.store.Get(ctx, id)
-	if errors.Is(err, schedule.ErrNotFound) {
-		return ScheduleMutation{}, schedule.ErrRevisionConflict
-	}
+	current, err := c.reviewedSchedule(ctx, id, expectedRevision)
 	if err != nil {
-		return ScheduleMutation{}, fmt.Errorf("schedules: get %q for deletion: %w", id, err)
-	}
-	if err := current.CheckRevision(expectedRevision); err != nil {
 		return ScheduleMutation{}, err
 	}
 	return ScheduleMutation{state: current, persist: func(ctx context.Context) error {
 		return c.store.Delete(ctx, current.ID(), current.Revision())
 	}}, nil
+}
+
+func (c *Coordinator) reviewedSchedule(ctx context.Context, id string, expectedRevision uint64) (schedule.Schedule, error) {
+	if expectedRevision == 0 {
+		return schedule.Schedule{}, schedule.ErrRevisionRequired
+	}
+	current, err := c.store.Get(ctx, id)
+	if errors.Is(err, schedule.ErrNotFound) {
+		return schedule.Schedule{}, schedule.ErrRevisionConflict
+	}
+	if err != nil {
+		return schedule.Schedule{}, fmt.Errorf("schedules: load reviewed definition %q: %w", id, err)
+	}
+	if current.Revision() != expectedRevision {
+		return schedule.Schedule{}, schedule.ErrRevisionConflict
+	}
+	return current, nil
 }
 
 func (c *Coordinator) resolveCWD(cwd string) (string, error) {

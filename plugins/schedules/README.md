@@ -135,7 +135,8 @@ revision. Updates require that observed `expected_revision` and enter the same
 Coordinator/Domain edit as typed operations. Omitted fields are retained; explicit
 empty title/workspace or `enabled: false` are real patches. Pausing stops future
 cron claims without deleting identity or rewriting captured/accepted work. A
-revision conflict requires a fresh read and a new edit decision.
+changed or deleted definition returns a revision conflict before the edit resolves
+its workspace or applies its fields. The caller must read again and review a new edit.
 
 Deletion requires the inspected ID and revision. The component command is
 `flame.schedules/delete.v3` and the model supplies `expected_revision`. A changed

@@ -19,7 +19,7 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestScheduleDeletionRefusesAnOutdatedReview(t *testing.T) {
+func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
@@ -37,6 +37,12 @@ func TestScheduleDeletionRefusesAnOutdatedReview(t *testing.T) {
 	if reply := r.must(delivery.PluginsCall, update, "edit-schedule").(*protocol.CallPluginResponse); reply.Failure != nil {
 		t.Fatal(reply.Failure)
 	}
+	staleEdit := scheduleUpdateRequest(r, testsupport.SchedulesUpdateInput{
+		Id: saved.Id, ExpectedRevision: saved.Revision, Cwd: new(filepath.Join(t.TempDir(), "removed-workspace")),
+	})
+	if reply := r.must(delivery.PluginsCall, staleEdit, "edit-old-definition").(*protocol.CallPluginResponse); reply.Failure == nil || reply.Failure.Code != "revision" {
+		t.Errorf("stale edit evaluated fields against a newer definition: %+v", reply.Failure)
+	}
 	deletion := scheduleDeleteRequest(r, saved.Id, saved.Revision)
 	refused := r.must(delivery.PluginsCall, deletion, "delete-reviewed-schedule").(*protocol.CallPluginResponse)
 	if refused.Failure == nil || refused.Failure.Code != "revision" {
@@ -53,6 +59,9 @@ func TestScheduleDeletionRefusesAnOutdatedReview(t *testing.T) {
 	}
 	if page := readSchedulePage(r, protocol.PageQuery{}); len(page.Data) != 0 {
 		t.Fatalf("confirmed deletion retained schedule: %+v", page)
+	}
+	if reply := r.must(delivery.PluginsCall, update, "edit-deleted-definition").(*protocol.CallPluginResponse); reply.Failure == nil || reply.Failure.Code != "revision" {
+		t.Errorf("edit of a deleted definition did not retire the stale draft: %+v", reply.Failure)
 	}
 }
 

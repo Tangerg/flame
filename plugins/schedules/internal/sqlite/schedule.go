@@ -54,8 +54,7 @@ func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule)
 func (s *ScheduleStore) Update(ctx context.Context, replacement schedule.Replacement) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
 		expectedRevision := replacement.ExpectedRevision()
-		sc := replacement.State()
-		snapshot := sc.Snapshot()
+		snapshot := replacement.State().Snapshot()
 		res, err := s.db.Executor(ctx).ExecContext(ctx,
 			`UPDATE schedules
 		 SET title = ?, instructions = ?, cwd = ?, project_id = ?, provider = ?, model = ?, reasoning_effort = ?, cron = ?, time_zone = ?, next_run_at = ?, revision = ?
@@ -71,9 +70,6 @@ func (s *ScheduleStore) Update(ctx context.Context, replacement schedule.Replace
 			return fmt.Errorf("sqlite: inspect schedule update: %w", err)
 		}
 		if changed == 0 {
-			if _, getErr := s.Get(ctx, sc.ID()); getErr != nil {
-				return getErr
-			}
 			return schedule.ErrRevisionConflict
 		}
 		return nil

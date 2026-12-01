@@ -192,7 +192,14 @@ func (s *scheduleManagementTools) update(ctx context.Context, in updateScheduleA
 }
 
 func (in updateScheduleArgs) command() scheduling.UpdateCommand {
-	return scheduling.UpdateCommand{ID: in.ScheduleID, ExpectedRevision: in.ExpectedRevision, Patch: scheduling.Patch{ProjectID: in.ProjectID, Title: in.Title, Instructions: in.Instructions, CWD: in.WorkspacePath, Cron: in.Cron, TimeZone: in.TimeZone, Enabled: in.Enabled, ModelSelection: flamemodel.Patch{Provider: in.Provider, Model: in.Model, ReasoningEffort: in.ReasoningEffort}}}
+	return scheduling.UpdateCommand{
+		ID: in.ScheduleID, ExpectedRevision: in.ExpectedRevision,
+		Patch: schedule.Patch{
+			ProjectID: in.ProjectID, Title: in.Title, Instructions: in.Instructions, CWD: in.WorkspacePath,
+			Cron: in.Cron, TimeZone: in.TimeZone, Enabled: in.Enabled,
+			ModelSelection: flamemodel.Patch{Provider: in.Provider, Model: in.Model, ReasoningEffort: in.ReasoningEffort},
+		},
+	}
 }
 
 func (s *scheduleManagementTools) run(ctx context.Context, in wire.ItemInput) (scheduling.RunReference, error) {
