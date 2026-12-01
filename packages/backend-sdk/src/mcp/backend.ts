@@ -12,7 +12,8 @@ import {
   ToolSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { parseJSON } from "@frame/sdk/json";
+import { canonicalJSON, freezeJSON, parseJSON } from "@frame/sdk/json";
+import { compareTokens, exactFields } from "@frame/sdk/node";
 import { Lifetime, validName, FrameError, type CloseOutcome } from "@frame/sdk";
 import {
   Capability,
@@ -20,10 +21,6 @@ import {
   declareMethod,
   type Method,
   PROTOCOL,
-  canonicalJSON,
-  compareTokens,
-  exactFields,
-  freezeJSON,
 } from "./contract.ts";
 import { callbackRef, Refusal } from "./callback.ts";
 import wire from "./protocol.generated.json";

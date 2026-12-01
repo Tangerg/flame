@@ -5,7 +5,8 @@ import {
   type Cleanup,
   type Release,
 } from "@frame/sdk";
-import { Capability, exactFields } from "./contract.ts";
+import { exactFields } from "@frame/sdk/node";
+import { Capability } from "./contract.ts";
 import {
   InvocationScope,
   type CallbackRef,

@@ -3,14 +3,14 @@ export {
   declareMethod,
   type Method,
   PROTOCOL,
-  canonicalJSON,
-  digestJSON,
-  freezeJSON,
   type CapabilityDescriptor,
   type MethodDescriptor,
 } from "./contract.ts";
+export { digestJSON } from "@frame/sdk/node";
 export {
+  canonicalJSON,
   ExactNumber,
+  freezeJSON,
   parseJSON,
   stringifyJSON,
   type JSONNumber,

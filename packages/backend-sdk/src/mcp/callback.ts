@@ -2,14 +2,9 @@ import { request as httpRequest, type IncomingMessage } from "node:http";
 import { constants as httpStatus } from "node:http2";
 import { Readable } from "node:stream";
 import { FrameError } from "@frame/sdk";
-import { parseJSON, stringifyJSON } from "@frame/sdk/json";
-import {
-  exactFields,
-  freezeJSON,
-  declareMethod,
-  type Method,
-  PROTOCOL,
-} from "./contract.ts";
+import { freezeJSON, parseJSON, stringifyJSON } from "@frame/sdk/json";
+import { exactFields } from "@frame/sdk/node";
+import { declareMethod, type Method, PROTOCOL } from "./contract.ts";
 import wire from "./protocol.generated.json";
 
 const callbackEndpointSyntax = new RegExp(
