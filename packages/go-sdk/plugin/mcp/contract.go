@@ -62,9 +62,6 @@ func Implement[P, R any](set *MethodSet, name string) *Method[P, R] {
 func (s *MethodSet) Err() error { return errors.Join(s.errs...) }
 
 func NewMethod[P, R any](config frame.MethodConfig) (*Method[P, R], error) {
-	if err := validateMethodCodecs[P, R](config.Name); err != nil {
-		return nil, err
-	}
 	if config.Description == "" || !utf8.ValidString(config.Description) {
 		return nil, errors.New("plugin: method description is required")
 	}

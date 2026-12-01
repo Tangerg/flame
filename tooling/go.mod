@@ -4,12 +4,12 @@ go 1.27.4
 
 require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
-	github.com/Tangerg/scope/agent v0.64.0 // indirect
-	github.com/Tangerg/scope/core v0.64.0 // indirect
+	github.com/Tangerg/scope/agent v0.64.1-0.20261201150646-67a2767e7e24 // indirect
+	github.com/Tangerg/scope/core v0.64.1-0.20261201134940-44d4cde7d4b3 // indirect
 	github.com/Tangerg/scope/mcp v0.64.0 // indirect
 	github.com/Tangerg/scope/models/catalog v0.64.0 // indirect
 	github.com/Tangerg/scope/otel v0.64.0 // indirect
-	github.com/Tangerg/scope/otel/agent v0.64.0 // indirect
+	github.com/Tangerg/scope/otel/agent v0.64.1-0.20261201140242-cd184d4a02b1 // indirect
 	github.com/Tangerg/scope/skills v0.64.0 // indirect
 	github.com/Tangerg/scope/tools v0.64.0 // indirect
 	github.com/Tangerg/scope/tools/skills v0.64.0 // indirect
@@ -65,10 +65,10 @@ require (
 )
 
 require (
-	github.com/Tangerg/flame/packages/go-sdk v0.1.134-dev.20261201.td7ecc43855db
+	github.com/Tangerg/flame/packages/go-sdk v0.1.135-dev.20261201.t13cf765224aa
 	github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4
-	github.com/Tangerg/flame/runtime v0.1.328-dev.20261201.t6be0e4381588
-	github.com/Tangerg/frame v0.7.0
+	github.com/Tangerg/flame/runtime v0.1.329-dev.20261201.t3c2fc1a1afeb
+	github.com/Tangerg/frame v0.7.1-0.20261201154124-eab7c145eb35
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
 	golang.org/x/mod v0.43.0
 	golang.org/x/sys v0.50.0

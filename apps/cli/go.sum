@@ -4,12 +4,12 @@ codeberg.org/go-latex/latex v0.3.0 h1:LKTaDHFbEC2PH1sh0sYv6PZ1pzs/g2aoeV1HItWj/b
 codeberg.org/go-latex/latex v0.3.0/go.mod h1:8ETijTpK2bFtwRAXLXe1RZJrYxnc5pibibZfQBj+Lk4=
 github.com/Tangerg/acp v0.4.0 h1:MA3hTqJ3EKp5NZPygV+N1qDE8BkWwkgFGOmmTTLQDQY=
 github.com/Tangerg/acp v0.4.0/go.mod h1:/Yg/2UzV5oCkn7k85oQOBzXorhEiD5ACt2hCCgdIUDc=
-github.com/Tangerg/flame/packages/go-sdk v0.1.134-dev.20261201.td7ecc43855db h1:5yNGi31NKzXTx9kcnMRziZ/4P9fg20QZCqCQ7VIpxls=
-github.com/Tangerg/flame/packages/go-sdk v0.1.134-dev.20261201.td7ecc43855db/go.mod h1:7MuFQsmKdjXAlSzqfbfYoAHhgMvgI2fWU9OryVA1lxA=
+github.com/Tangerg/flame/packages/go-sdk v0.1.135-dev.20261201.t13cf765224aa h1:ztZDg2xvGPZwF5RXim7uA/V5P11SvB32hJIHTpxgZH0=
+github.com/Tangerg/flame/packages/go-sdk v0.1.135-dev.20261201.t13cf765224aa/go.mod h1:Gbk+9exMGQkMmcZJh8TyDUo18+P3NF9ovFf5BKM59sM=
 github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4 h1:C0QhBohB4fjFOEtuIVRQZ9t2/pkULrC/V9NRLmLhvwo=
 github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4/go.mod h1:k7GImwPntRgT/FNYEO+2Bx351W/ULxJUH2cU0y3zKRg=
-github.com/Tangerg/frame v0.7.0 h1:ayJErgsvhWi6qkVjk0NfHNaorBuCpkUwsO+E85NNPCE=
-github.com/Tangerg/frame v0.7.0/go.mod h1:2iXMRID1itNFttSj8IgjueDRel0cSNolx6CI9oMcRhQ=
+github.com/Tangerg/frame v0.7.1-0.20261201143214-0c84a74f204a h1:z+dL9HDKZuptYWGB8mH+uJiZud+xeNC4I8dpAdStZ6g=
+github.com/Tangerg/frame v0.7.1-0.20261201143214-0c84a74f204a/go.mod h1:7tzuue0Ame1KVBrDLC5nQ2aonLrcXGB3FaWwoBdUcVw=
 github.com/Tangerg/go-sdk v1.9.0-scope.1 h1:2cV13pDEdGqNGfunLoeFxHw9Fb2IFk5x9d4EwxSmVjs=
 github.com/Tangerg/go-sdk v1.9.0-scope.1/go.mod h1:9ZBcxdycY3/8/I1dCH3Uo5rCY3Run9Y4ZmEmiQIulUw=
 github.com/Tangerg/oolong/extensions/highlight v0.27.2 h1:NhUnr7yn+C4+Jv9xZNVKbLDV5GW2zZF/Tswi9pmvXM8=
@@ -22,8 +22,8 @@ github.com/Tangerg/oolong/extensions/mermaid v0.29.0 h1:lDFwsXoU2eapEC3Q7fsFXjLc
 github.com/Tangerg/oolong/extensions/mermaid v0.29.0/go.mod h1:5dGuynEBiXw+d3sNInI1t8eb2+C3Ri3t+UzB/O1w4Kk=
 github.com/Tangerg/oolong/ui v0.30.2-0.20261201145708-73c4cc2e24dd h1:ci5KAlHlOzORO8RxOXLHknJ9kywlzQa5kBEBBWv0xNk=
 github.com/Tangerg/oolong/ui v0.30.2-0.20261201145708-73c4cc2e24dd/go.mod h1:FJu71l8ji9ykCrdMqVrsYGZXvN+0VffoN7W2K/+BdVY=
-github.com/Tangerg/scope/core v0.64.0 h1:iyXNOMqXn7YVVq2J7r94rvqJpk7Lk2uf0BxdlBHZj6A=
-github.com/Tangerg/scope/core v0.64.0/go.mod h1:pzBzmt8hi7nhM0lfH9qvNXONyt3L9f5p6mzAYL742Pc=
+github.com/Tangerg/scope/core v0.64.1-0.20261201134940-44d4cde7d4b3 h1:KlTIOmynvhIBEhiLT7Id3eQwAjwECYWf6Qlv16LRaTc=
+github.com/Tangerg/scope/core v0.64.1-0.20261201134940-44d4cde7d4b3/go.mod h1:pzBzmt8hi7nhM0lfH9qvNXONyt3L9f5p6mzAYL742Pc=
 github.com/Tangerg/scope/tools v0.64.0 h1:R6VSCIVp8XrJorou5ojc2BHO5jO1ygV4Rjs4GhAd33w=
 github.com/Tangerg/scope/tools v0.64.0/go.mod h1:njyyvizsuX4Qk+LYbJgKL6NLl4qbtia3o5r+95MHAIw=
 github.com/Tangerg/sse v0.0.6 h1:8/Sf/fI6uNQzFms7VKYt02fs9p/cmOJKJl1lYdljC6I=
