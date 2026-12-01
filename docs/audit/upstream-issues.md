@@ -20,28 +20,40 @@ Oolong UI v0.30.1 resolves both defects. [Fix commit](https://github.com/Tangerg
 - **Modal input after a completed write.** A real Flame PTY review stalled after sending approval navigation or a text answer. A standalone program reproduced a completed modal write followed by a key delivered before the program handled the writer's change notification. The frame contained the prompt and the writer had advanced, but the scene still discarded the key using its earlier completion projection. Refresh the scene's projection from the writer before routing input to a modal whose frame is pending. The same probe verifies that input sent before the writer completes still stays out of the new modal. [Input dispatch](https://github.com/Tangerg/oolong/blob/948bc888e5229c9b4e88b4feb784312e9c60cb9e/ui/core/program/run.go) [Modal input](https://github.com/Tangerg/oolong/blob/948bc888e5229c9b4e88b4feb784312e9c60cb9e/ui/core/scene/event.go)
 - **Screen decoding across resize.** A separate Flame PTY review stalled with a malformed UTF-8 error after resizing. The assertion harness starts decoding at the current byte count when requesting a new size. A standalone probe splits a valid renderer frame inside a border character at that point. The complete byte stream is valid UTF-8, yet the decoder keeps failing after a full redraw. Preserve parser continuity across the resize and make the completed replacement frame the evidence for assertions at the new geometry. [Transcript geometry](https://github.com/Tangerg/oolong/blob/948bc888e5229c9b4e88b4feb784312e9c60cb9e/ui/uitest/ptytest/transcript.go)
 
-## Frame browser control over HTTP/1.1 (Frame v0.5.0)
+## Frame browser control over HTTP/1.1
 
-Browsers open at most six HTTP/1.1 connections per origin, and the Realm's control requests share that pool with every other Runtime request.
+On 2026-11-24 concurrent component acquisitions exhausted the shared HTTP/1.1
+connection pool. Each acquisition waited for work the same page needed another
+connection to prepare. Idle short polling also sent approximately ten requests
+per second at a 100 ms interval.
 
-- **Idle polling.** `ControlPump` only short-polls: each `POST /v2/frame` returns at once, so an idle Realm polls at its host-chosen interval for as long as it lives (100 ms in Flame, about ten requests per second with no work). The smallest framework change is a poll that waits, up to a bounded duration, for pending plans or fences.
-- **Acquisition depends on the caller's own poll.** `Bridge.AcquirePlan` returns only after the browser pump has prepared the plan, so every pending acquisition holds a connection while it waits for another request from the same page. Under the connection limit, concurrent acquisitions starved the pump and stalled for about 80 s until the client's health timeout tore the connection down (reproduced 2026-11-24). Flame admits one acquisition per Realm at a time (`apps/web/src/features/plugins/adapters/componentModules.ts`). The smallest framework change is to deliver the grant through the control channel, or to state the one-at-a-time requirement in the browser contract.
+Frame now serializes acquisition on the original Realm control channel, including
+product-selected grants. Its bounded poll wakes when plans or fences change. The
+transport regression completed eight concurrent grants and an unrelated request
+through two HTTP/1.1 connections. Flame's Web consumer requires the SDK containing
+this change before removing its private admission queue. [Frame control change](https://github.com/Tangerg/frame/commit/5ba0a8e)
 
-## Frame browser Realms that end without a controlled close (Frame v0.5.0 and v0.7.0)
+## Frame browser Realms that end without a controlled close
 
-A browser Realm's executions and Uses are released only by the original page's `CloseProof`, which needs the execution, scope and instance identities that live in that page's Frame `Runtime`. A page that reloads, closes or crashes never sends them, and no successor document can construct them. `ResumeRealm` grants cleanup authority only to a page that still holds those objects.
+Chrome reload with an active component left an approved attempt after Runtime
+restart on 2026-12-01 with Frame v0.7.0. The old JavaScript heap held the exact
+execution, scope, and instance identities required for its normal close proof.
+Flame admits new plugin work after process recovery and binding settlement.
+Outstanding browser executions and Uses still protect their own release contents.
 
-- **Recovery barrier.** `sqlite` raises the admission barrier at open while any attempt or Use is unsettled, and the Frame document example keeps it closed until every Realm proves its exits. Flame previously copied that policy, so one ordinary reload followed by any Runtime restart withheld every plugin and stalled Run recovery permanently (reproduced 2026-11-24). Flame now clears the barrier after Process recovery and its own binding settlement, because a Realm from an earlier authority epoch is fenced to cleanup and cannot admit work (`runtime/internal/bootstrap/framework.go`).
-- **Retained protection.** The abandoned attempts and Uses stay unsettled in the store, so `ExecutionDependencies` keeps their release content retained indefinitely.
-- **Shutdown wait.** The Bridge still holds the abandoned Realm's executions. The foreground Runtime waits for their exit proofs until another interrupt forces the process to exit.
+Frame's native document host retains a destruction handle when it creates a new
+Realm. The development host submits the original child process's completed
+Wait. Frame fences that Realm, persists its exact ID and epoch, settles its Uses
+and executions, and continues an interrupted settlement on reconstruction. Other
+windows sharing the same installation retain their original Uses. The handler
+for business commands continues to own their receipts. [Frame document ownership](https://github.com/Tangerg/frame/commit/eab7c14)
 
-Reproduced on 2026-12-01 with Frame v0.7.0, the installed Runtime and Chrome.
-After a page with an active component reloaded, interrupting the Runtime left
-the shutdown sequence waiting in the framework owner's `WaitReleased`. After
-restart, the previous epoch's `browser-js` attempt still had state `approved`
-and no exit proof.
-
-The smallest framework change is an explicit Realm-loss settlement: an authenticated, idempotent request through which the trusted host or a successor document holding the Realm's resume credential attests that the Realm's JavaScript heap no longer exists, after which the Bridge releases that Realm's executions and Uses with a distinct abandonment exit kind.
+Ordinary Web refresh, disconnection and background suspension supply no evidence
+of destruction to the Runtime. The desktop shell's window-closing notification
+precedes destruction and carries no identity for the remote JavaScript heap.
+These hosts retain the outstanding obligations. The Runtime query
+`plugins.listBrowserRetention` identifies their Realm, execution, Use, and release.
+The resume credential authorizes the original document to reconnect.
 
 ## Frame process retirement after a close timeout (Frame v0.5.0)
 
@@ -69,36 +81,30 @@ cleanup. The Host close path has no continuation that advances these original
 attempts when the runner becomes reachable again, and startup `Recover` is for
 earlier authority epochs.
 
-Have the driver retain ownership of the original close and continue acquiring
-its exact exit proof after an observer's deadline. Publish that proof through
-the original resource handle so dependent retirements can finish. When the
-runner conclusively refuses a launch before creating a child, return a terminal
-proof for that attempt in the same authority. `ProveAbsent` depends on a later
-creation fence and belongs to recovery of earlier epochs.
+The process driver now continues reconciliation on the original runner and
+resource handle after the observer's deadline. A product regression restores the
+same runner socket while the attempt is still approved. It verifies retirement
+of the original instance and Use, preservation of the diagnostic, and the single
+SQLite attempt bearing the runner's proof. [Frame process settlement](https://github.com/Tangerg/frame/commit/b6183b0)
 
 ## Frame validation before content publication (Frame v0.5.0)
 
 A neutral-only archive passed Frame verification and its bytes became visible
 at the release digest before Flame refused the missing product declaration
-(reproduced 2026-11-30 through the Runtime Go binding). The trust callback sees
-detached manifest metadata. Flame evaluates the exact product files through the
-returned lease and offers refused content for retirement after closing it.
+(reproduced 2026-11-30 through the Runtime Go binding). Frame now supplies the read-only verified capture to Flame's product
+inspection before publishing the release. A refused declaration leaves no new
+visible content. A valid holder of the same digest continues using it. Browser
+activation reads the module profile admitted with the immutable release.
+[Frame capture admission](https://github.com/Tangerg/frame/commit/5ed7910)
 
-Expose a read-only handle to the verified staging tree, with publication and
-disposal on that same handle. Flame can validate its declaration and prepare
-the installation from the captured bytes before asking Frame to publish.
+## Frame method projections and descriptor identity
 
-## Frame method projections and descriptor identity (Frame v0.5.0)
-
-`contractgen.Generate` emits portable identity constants together with the
-Go and TypeScript method projections. Flame uses a portable projection with
-readable schema names and supplies the admitted Flame descriptor identity to
-its generated bindings. The adapter currently rewrites declarations in the
-generated source before publishing.
-
-Expose method projections independently from identity declarations. Flame
-could then compose those projections with its canonical capability metadata
-and submit the complete output set to one publisher.
+Scope publishes the source of each schema definition. Frame generates method
+projections using the host-supplied contract identity and publishes the complete
+file set atomically. Flame's generator uses those two owners directly. Memory and
+the independently defined Reviews plugin exercise the generated bindings.
+[Scope definition source](https://github.com/Tangerg/scope/commit/44d4cde7d)
+[Frame contract publication](https://github.com/Tangerg/frame/commit/0c84a74)
 
 ## Scope retries inside model calls (Scope v0.64.0)
 
@@ -118,9 +124,10 @@ OpenAI embedding binding has no field for it. [DeepSeek chat builder](https://gi
 [Perplexity Responses builder](https://github.com/Tangerg/scope/blob/da8f279591bdb46459dcae26b15ca0b76de083f1/models/perplexity/responses.go)
 [OpenAI embedding configuration](https://github.com/Tangerg/scope/blob/379b392eca5226a01761810c1ff28c3c2ab26d68/models/protocol/openai/embedding.go)
 
-Expose the transport attempt policy through the vendor chat and embedding
-configurations. Flame can then select one request per recorded attempt while
-each Scope binding continues to own its vendor request dialect.
+The affected Scope bindings now expose the retry budget; the Azure binding owns
+its own endpoint dialect. The installed providers plugin regression exercises
+429 and 503 with real protocol libraries over loopback, counts HTTP requests per
+receipt, and checks replay. [Scope provider bindings](https://github.com/Tangerg/scope/commit/dfe4f02fd)
 
 ## Scope child cancellation at publication (Scope Agent v0.64.0)
 
@@ -128,13 +135,16 @@ Flame commits a child Run together with Scope's `Started` record. A Runtime
 probe held that transaction's acknowledgement after SQLite committed it
 (2026-11-26). `runs.list` returned the child as running and `runs.cancel` failed
 because its live Delegate binding was still being installed. Scope applies the
-same `Started` record locally after the append returns. Its public cancellation
-method currently requires a handle for the child process. [Scope append](https://github.com/Tangerg/scope/blob/379b392eca5226a01761810c1ff28c3c2ab26d68/agent/run/tree_runtime.go#L85-L104) [Process lookup](https://github.com/Tangerg/scope/blob/379b392eca5226a01761810c1ff28c3c2ab26d68/agent/run/runtime.go#L274-L296) [Cancellation handle](https://github.com/Tangerg/scope/blob/379b392eca5226a01761810c1ff28c3c2ab26d68/agent/run/handle.go#L146-L162)
+same `Started` record locally after the append returns. The v0.64.0 cancellation
+method required a handle for the child process. [Scope append](https://github.com/Tangerg/scope/blob/379b392eca5226a01761810c1ff28c3c2ab26d68/agent/run/tree_runtime.go#L85-L104) [Process lookup](https://github.com/Tangerg/scope/blob/379b392eca5226a01761810c1ff28c3c2ab26d68/agent/run/runtime.go#L274-L296) [Cancellation handle](https://github.com/Tangerg/scope/blob/379b392eca5226a01761810c1ff28c3c2ab26d68/agent/run/handle.go#L146-L162)
 
-Let the live root handle submit a descendant cancellation by Process ID. Scope's
-tree queue can order the control after the in-progress append and resolve the
-target there. Flame can address the child using its durable start binding and
-use the Scope response as the control acknowledgement.
+The Scope root handle accepts a committed descendant's Process ID. The owning
+scheduler orders the cancellation and persists its reason and correlation
+identity through the cascade. A quiescent tree inspection uses the observed head
+and authority epoch to pause waiting members in one transaction. Product
+regressions delay the child-start acknowledgement and recover parallel human
+inputs after abrupt restart. [Scope cancellation](https://github.com/Tangerg/scope/commit/a0e96a827)
+[Scope quiescent inspection](https://github.com/Tangerg/scope/commit/67a2767e7)
 
 ## A2UI schema dependency (A2UI v0.16.1)
 
