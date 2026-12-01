@@ -7,8 +7,8 @@ export const zhTW: Record<string, string> = {
   "mcp.delete": "刪除",
   "mcp.delete.title": "刪除這個伺服器？",
   "mcp.delete.body": "「{{server}}」及其工具都會移除。之後可以重新新增。",
-  "mcp.test": "測試",
-  "mcp.testing": "正在測試…",
+  "mcp.test": "測試連線",
+  "mcp.testing": "正在測試連線…",
   "mcp.connectionOk": "連線正常",
   "mcp.toolCount_other": "{{count}} 個工具",
   "mcp.empty": "沒有 MCP 伺服器",
@@ -78,7 +78,8 @@ export const zhTW: Record<string, string> = {
   "mcp.error.loadTools": "無法載入工具",
   "mcp.error.loadToolVisibility": "無法載入工具可見性",
   "mcp.error.loadAutoApproveRules": "無法載入自動核准規則",
-  "mcp.testOutcome.timedOut": "伺服器未在時限內回應，請檢查命令或 URL 後重試。",
+  "mcp.testOutcome.timedOut":
+    "連線測試逾時。請檢查伺服器，並確認交握逾時設定。",
   "mcp.testOutcome.failed":
     "伺服器未能連線，或未提供有效的工具清單。請檢查其設定後重試。",
   "mcp.import.config": "JSON 設定",

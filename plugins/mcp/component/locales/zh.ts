@@ -5,8 +5,8 @@ export const zh: Record<string, string> = {
   "mcp.delete": "删除",
   "mcp.delete.title": "删除这个服务器？",
   "mcp.delete.body": "“{{server}}”及其工具都会移除。之后可以重新添加。",
-  "mcp.test": "测试",
-  "mcp.testing": "测试中…",
+  "mcp.test": "测试连接",
+  "mcp.testing": "正在测试连接…",
   "mcp.connectionOk": "连接正常",
   "mcp.toolCount_other": "{{count}} 个工具",
   "mcp.empty": "暂无 MCP 服务器",
@@ -78,7 +78,7 @@ export const zh: Record<string, string> = {
   "mcp.error.loadToolVisibility": "无法加载工具可见性",
   "mcp.error.loadAutoApproveRules": "无法加载自动批准规则",
   "mcp.testOutcome.timedOut":
-    "服务器未在限定时间内响应，请检查命令或 URL 后重试。",
+    "连接测试超时。请检查服务器，并核对握手超时设置。",
   "mcp.testOutcome.failed":
     "服务器未能连接，或未提供有效的工具列表。请检查其设置后重试。",
   "mcp.tools.nameConflict":

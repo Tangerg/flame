@@ -8,8 +8,8 @@ export const es: Record<string, string> = {
   "mcp.delete.title": "¿Eliminar este servidor?",
   "mcp.delete.body":
     "«{{server}}» y sus herramientas se eliminan. Puedes volver a añadirlo más tarde.",
-  "mcp.test": "Probar",
-  "mcp.testing": "Probando…",
+  "mcp.test": "Probar conexión",
+  "mcp.testing": "Probando la conexión…",
   "mcp.connectionOk": "Conexión correcta",
   "mcp.toolCount_one": "{{count}} herramienta",
   "mcp.toolCount_many": "{{count}} herramientas",
@@ -84,7 +84,7 @@ export const es: Record<string, string> = {
   "mcp.error.loadAutoApproveRules":
     "No se pudieron cargar las reglas de aprobación automática",
   "mcp.testOutcome.timedOut":
-    "El servidor no respondió a tiempo: revisa el comando o la URL y vuelve a intentarlo.",
+    "La prueba de conexión superó el tiempo límite. Revisa el servidor y el tiempo de espera de la negociación.",
   "mcp.testOutcome.failed":
     "El servidor no se conectó o no ofreció una lista de herramientas válida. Revisa su configuración y vuelve a intentarlo.",
   "mcp.import.config": "Configuración JSON",

@@ -8,8 +8,8 @@ export const de: Record<string, string> = {
   "mcp.delete.title": "Diesen Server löschen?",
   "mcp.delete.body":
     "„{{server}}“ und seine Tools werden entfernt. Du kannst ihn später wieder hinzufügen.",
-  "mcp.test": "Testen",
-  "mcp.testing": "Test läuft…",
+  "mcp.test": "Verbindung testen",
+  "mcp.testing": "Verbindung wird getestet…",
   "mcp.connectionOk": "Verbindung OK",
   "mcp.toolCount_one": "{{count}} Tool",
   "mcp.toolCount_other": "{{count}} Tools",
@@ -91,7 +91,7 @@ export const de: Record<string, string> = {
   "mcp.error.loadAutoApproveRules":
     "Regeln für automatische Genehmigung konnten nicht geladen werden",
   "mcp.testOutcome.timedOut":
-    "Der Server hat nicht rechtzeitig geantwortet – prüfe Befehl oder URL und versuche es erneut.",
+    "Zeitüberschreitung beim Verbindungstest. Prüfe den Server und das Handshake-Timeout.",
   "mcp.testOutcome.failed":
     "Der Server hat keine Verbindung hergestellt oder keine gültige Tool-Liste geliefert. Prüfe die Einstellungen und versuche es erneut.",
   "mcp.import.config": "JSON-Konfiguration",

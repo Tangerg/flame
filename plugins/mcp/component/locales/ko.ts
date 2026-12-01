@@ -8,8 +8,8 @@ export const ko: Record<string, string> = {
   "mcp.delete.title": "이 서버를 삭제할까요?",
   "mcp.delete.body":
     "“{{server}}”와(과) 그 도구가 제거됩니다. 나중에 다시 추가할 수 있습니다.",
-  "mcp.test": "테스트",
-  "mcp.testing": "테스트 중…",
+  "mcp.test": "연결 테스트",
+  "mcp.testing": "연결 테스트 중…",
   "mcp.connectionOk": "연결 정상",
   "mcp.toolCount_other": "도구 {{count}}개",
   "mcp.empty": "MCP 서버가 없습니다",
@@ -72,7 +72,7 @@ export const ko: Record<string, string> = {
   "mcp.error.loadToolVisibility": "도구 표시 설정을 불러올 수 없습니다",
   "mcp.error.loadAutoApproveRules": "자동 승인 규칙을 불러올 수 없습니다",
   "mcp.testOutcome.timedOut":
-    "서버가 제때 응답하지 않았습니다. 명령 또는 URL을 확인하고 다시 시도하세요.",
+    "연결 테스트 시간이 초과되었습니다. 서버와 핸드셰이크 타임아웃 설정을 확인하세요.",
   "mcp.testOutcome.failed":
     "서버에 연결하지 못했거나 유효한 도구 목록을 받지 못했습니다. 설정을 확인한 뒤 다시 시도하세요.",
   "mcp.import.config": "JSON 구성",

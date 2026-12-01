@@ -6,8 +6,8 @@ export const en: Record<string, string> = {
   "mcp.saving": "Saving…",
   "mcp.delete": "Delete",
   "mcp.delete.title": "Delete this server?",
-  "mcp.test": "Test",
-  "mcp.testing": "Testing…",
+  "mcp.test": "Test connection",
+  "mcp.testing": "Testing connection…",
   "mcp.connectionOk": "Connection OK",
   "mcp.toolCount_one": "{{count}} tool",
   "mcp.toolCount_other": "{{count}} tools",
@@ -74,7 +74,7 @@ export const en: Record<string, string> = {
   "mcp.error.loadToolVisibility": "Couldn’t load tool visibility",
   "mcp.error.loadAutoApproveRules": "Couldn’t load auto-approve rules",
   "mcp.testOutcome.timedOut":
-    "The server didn’t respond in time — check the command or URL and retry.",
+    "Connection test timed out. Check the server and review the handshake timeout.",
   "mcp.testOutcome.failed":
     "The server didn’t connect or didn’t offer a valid tool list. Check its settings and retry.",
   "mcpStatus.mcp_authorization_required":

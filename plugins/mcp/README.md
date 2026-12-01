@@ -55,7 +55,8 @@ resizing, and the same element, value and selection survive window resizes.
 The server editor accepts a handshake timeout in positive whole seconds. Leave
 the field blank or omit `timeout` from imported JSON for an unbounded handshake.
 Connection attempts observe parent cancellation, and Tool requests have their
-own lifetimes.
+own lifetimes. The connection test opens a temporary session and discovers the
+server's Tools.
 
 After a successful JSON import, the unavailable submit action stays focusable
 through the shared Button contract. It retains its current keyboard focus without

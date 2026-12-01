@@ -8,8 +8,8 @@ export const ja: Record<string, string> = {
   "mcp.delete.title": "このサーバーを削除しますか？",
   "mcp.delete.body":
     "「{{server}}」とそのツールが削除されます。後で再び追加できます。",
-  "mcp.test": "テスト",
-  "mcp.testing": "テスト中…",
+  "mcp.test": "接続をテスト",
+  "mcp.testing": "接続をテスト中…",
   "mcp.connectionOk": "接続は正常です",
   "mcp.toolCount_other": "{{count}} 個のツール",
   "mcp.empty": "MCP サーバーがありません",
@@ -86,7 +86,7 @@ export const ja: Record<string, string> = {
   "mcp.error.loadToolVisibility": "ツールの表示設定を読み込めませんでした",
   "mcp.error.loadAutoApproveRules": "自動承認ルールを読み込めませんでした",
   "mcp.testOutcome.timedOut":
-    "サーバーが時間内に応答しませんでした。コマンドまたは URL を確認して再試行してください。",
+    "接続テストがタイムアウトしました。サーバーとハンドシェイクのタイムアウト設定を確認してください。",
   "mcp.testOutcome.failed":
     "サーバーに接続できないか、有効なツール一覧が返されませんでした。設定を確認して再試行してください。",
   "mcp.import.config": "JSON 設定",
