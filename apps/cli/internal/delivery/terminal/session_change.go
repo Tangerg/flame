@@ -48,7 +48,7 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source ses
 	l.runSessionChangeStep(text.working, command, func(committed sessionMutationResult, err error) {
 		if err != nil {
 			l.root.message(text.working + " failed: " + err.Error())
-			l.settleSessionChange()
+			l.settleSessionChange(err)
 			return
 		}
 		receipt := &sessionChangeReceipt{session: committed.session, action: text.committed}
@@ -76,7 +76,7 @@ func (l *sessionLifecycle) finishSessionOpening(snapshot conversation.SessionSna
 	if err != nil {
 		l.abandonSessionOpening("could not open: " + err.Error())
 	}
-	l.settleSessionChange()
+	l.settleSessionChange(err)
 }
 
 func (l *sessionLifecycle) runSessionChange[T any](label string, work func(context.Context) (T, error), apply func(T) error) {
@@ -90,7 +90,7 @@ func (l *sessionLifecycle) runSessionChange[T any](label string, work func(conte
 		if err != nil {
 			l.root.message(label + " failed: " + err.Error())
 		}
-		l.settleSessionChange()
+		l.settleSessionChange(err)
 	})
 }
 
@@ -148,7 +148,7 @@ func (l *sessionLifecycle) cancelSessionChange() bool {
 	} else {
 		l.abandonSessionOpening("opening canceled")
 	}
-	l.settleSessionChange()
+	l.settleSessionChange(nil)
 	return true
 }
 
@@ -160,8 +160,11 @@ func (l *sessionLifecycle) abandonSessionOpening(reason string) {
 	l.root.message(receipt.summary() + " · " + reason)
 }
 
-func (l *sessionLifecycle) settleSessionChange() {
+func (l *sessionLifecycle) settleSessionChange(err error) {
 	l.state.change = nil
+	if errors.Is(err, conversation.ErrRevisionConflict) {
+		l.state.invalidate()
+	}
 	if l.state.freshness == sessionStale && l.runs.conversation().Phase() != conversation.Running &&
 		!l.runs.following() && !l.runs.cancelPending() {
 		l.refreshInvalidatedSession(refreshAfterChange)

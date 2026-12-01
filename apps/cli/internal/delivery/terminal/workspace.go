@@ -136,15 +136,11 @@ func (l *sessionLifecycle) RelocateSession(path string) error {
 		l.root.message("session already uses " + path)
 		return nil
 	}
-	sessionID := l.state.current.ID
+	target := l.state.current
 	text := sessionChangeText{working: "relocating session", committed: "relocated session"}
 	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
-		latest, err := l.runtime.GetSession(ctx, sessionID)
-		if err != nil {
-			return sessionMutationResult{}, err
-		}
 		updated, err := l.runtime.UpdateSession(ctx, conversation.UpdateSession{
-			SessionID: sessionID, Workspace: &path, ExpectedRevision: latest.Session.Revision,
+			SessionID: target.ID, Workspace: &path, ExpectedRevision: target.Revision,
 		})
 		return sessionMutationResult{session: updated}, err
 	})

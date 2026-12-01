@@ -162,6 +162,65 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 	}
 }
 
+func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T) {
+	connection, source := openSessionNavigationRuntime(t)
+	notifications := make(chan struct{})
+	defer close(notifications)
+	config := sessionNavigationConfig(connection, connection, source)
+	config.Changes = delayedSessionNotifications{connection, notifications}
+	host, _, _ := runUIFromConfig(t, config)
+	host.Shows(t, "Ask flame")
+
+	otherWorkspace := t.TempDir()
+	other, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
+		SessionID: source.ID, Workspace: &otherWorkspace, ExpectedRevision: source.Revision,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	invokeTerminalAction(t, host, "/relocate "+t.TempDir())
+	host.Shows(t, "session refreshed after runtime change")
+	stored, err := connection.GetSession(t.Context(), source.ID)
+	if err != nil || !stored.Session.Equal(other) {
+		t.Fatalf("stale relocation replaced the committed session: %+v, %v", stored.Session, err)
+	}
+	invokeTerminalAction(t, host, "/model")
+	host.Shows(t, "search models")
+	if !host.Type("deepseek/deepseek-v4-pro") {
+		t.Fatal("terminal refused to filter the model catalog")
+	}
+	host.Shows(t, "DeepSeek V4 Pro")
+	title := "Other client"
+	other, err = connection.UpdateSession(t.Context(), conversation.UpdateSession{
+		SessionID: source.ID, Title: &title, ExpectedRevision: other.Revision,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !host.Press(input.Enter) {
+		t.Fatal("terminal refused the model selection")
+	}
+	host.Shows(t, "session refreshed after runtime change")
+	stored, err = connection.GetSession(t.Context(), source.ID)
+	if err != nil || !stored.Session.Equal(other) {
+		t.Fatalf("stale terminal edits replaced the committed session: %+v, %v", stored.Session, err)
+	}
+}
+
+type delayedSessionNotifications struct {
+	*runtimebinding.Connection
+	resume <-chan struct{}
+}
+
+func (s delayedSessionNotifications) Subscribe(ctx context.Context, subscription changefeed.Subscription) (changefeed.EventStream, error) {
+	select {
+	case <-s.resume:
+		return s.Connection.Subscribe(ctx, subscription)
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
+	}
+}
+
 func openSessionNavigationRuntime(t *testing.T) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

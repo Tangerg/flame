@@ -55,17 +55,13 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 }
 
 func (o *runOptionScreens) selectSessionModel(model protocol.Model) {
-	sessionID := o.lifecycle.state.current.ID
+	target := o.lifecycle.state.current
 	o.lifecycle.runSessionChange("selecting model",
 		func(ctx context.Context) (conversation.Session, error) {
-			latest, err := o.service.GetSession(ctx, sessionID)
-			if err != nil {
-				return conversation.Session{}, err
-			}
 			return o.service.UpdateSession(ctx, conversation.UpdateSession{
-				SessionID:        sessionID,
+				SessionID:        target.ID,
 				Model:            &conversation.ModelRef{Provider: model.Provider, Model: model.ID},
-				ExpectedRevision: latest.Session.Revision,
+				ExpectedRevision: target.Revision,
 			})
 		},
 		func(updated conversation.Session) error {
