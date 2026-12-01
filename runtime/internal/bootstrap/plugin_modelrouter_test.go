@@ -65,24 +65,29 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	requireDisconnectedBackend(t, r, installed.ID)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, "router-session").(*protocol.Session)
 	input := protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run with the selected model."}}}
-	start := func() *protocol.StartRunResponse {
+	start := func() protocol.OperationResult {
 		t.Helper()
 		result := r.endpoint.Invoke(t.Context(), delivery.RunsStart, input, protocol.CallMetadata{IdempotencyKey: "routed-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
-		for _, err := range result.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		return result.Value.(*protocol.StartRunResponse)
+		return result
 	}
-	started := start()
+	opening := start()
+	if opening.Events == nil {
+		t.Fatal("new routed Run did not open an observation")
+	}
+	for _, err := range opening.Events {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	started := opening.Value.(*protocol.StartRunResponse)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	replace(2, `[]`, "clear-routing")
-	if retried := start(); retried.RunID != started.RunID {
-		t.Fatal("accepted retry reran mutable routing")
+	retried := start()
+	if retried.Events != nil || *retried.Value.(*protocol.StartRunResponse) != *started {
+		t.Fatalf("routed Run redelivery returned %+v, want the original receipt %+v without an observation", retried.Value, started)
 	}
 	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
 	preference := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: session.ID}, "").(*protocol.Session)
