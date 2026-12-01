@@ -8,8 +8,13 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from "react";
+import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
+import { Refresh } from "@flame/icons/react";
+import { SystemMessage } from "@flame/ui";
 import { Button } from "@flame/ui/button";
+import { usePanelHostDensity } from "@flame/ui/panel";
+import { layout, space } from "@flame/ui/tokens.stylex";
 import { FrameError } from "@frame/sdk";
 import { FailureDetails } from "@/ui/index";
 import { failureDiagnostics } from "@/lib/diagnostics";
@@ -44,6 +49,7 @@ import {
 import { tupleKey } from "@/lib/tupleKey";
 import { useWorkspaceFileFocus } from "@/features/workspace/public/navigation";
 import { useAgent, type AgentAccess } from "@/features/agent/public/agent";
+import { readingColumn } from "@/features/chat/public/message/rendering";
 import { useActiveSessionProject } from "@/features/projects/public/projects";
 import {
   useNotifications,
@@ -145,6 +151,12 @@ export function ComponentLoading() {
   return <p role="status">{t("packages.module.loading")}</p>;
 }
 
+const recoveryStyles = stylex.create({
+  notice: { display: "flex", flexDirection: "column", gap: layout.contentGap },
+  compact: { paddingInline: layout.compactGutter, paddingBlock: layout.compactGutter },
+  page: { paddingBlock: space.s4 },
+});
+
 function ComponentRecovery({
   failure,
   reload,
@@ -153,14 +165,9 @@ function ComponentRecovery({
   reload?: () => Promise<void>;
 }) {
   const t = useT();
+  const density = usePanelHostDensity();
   const [pending, setPending] = useState(false);
   const [diagnostics, setDiagnostics] = useState<string>();
-  const reloadRequired = failure === "reload_required";
-  const message = reloadRequired
-    ? "packages.reloadRequired"
-    : failure === "render"
-      ? "packages.module.failed"
-      : "packages.module.unavailable";
   const retry = async () => {
     if (!reload || pending) return;
     setPending(true);
@@ -172,17 +179,37 @@ function ComponentRecovery({
       setPending(false);
     }
   };
-  return (
-    <div role={reloadRequired && !diagnostics ? "status" : "alert"}>
-      <p>{t(message)}</p>
-      {reload && (
-        <Button
-          pending={pending}
-          onClick={() => {
-            void retry();
-          }}
+  const action = reload
+    ? { label: t("packages.module.reload"), onClick: () => void retry(), pending }
+    : undefined;
+  if (failure === "reload_required") {
+    return (
+      <div
+        role={diagnostics ? "alert" : "status"}
+        {...stylex.props(
+          recoveryStyles.notice,
+          density === "compact" && recoveryStyles.compact,
+          density === "page" && [readingColumn.box, readingColumn.gutter, recoveryStyles.page],
+        )}
+      >
+        <SystemMessage
+          variant={diagnostics ? "error" : "warning"}
+          icon={diagnostics ? undefined : Refresh}
+          role="presentation"
+          action={action}
         >
-          {t("packages.module.reload")}
+          {t("packages.reloadRequired")}
+        </SystemMessage>
+        {diagnostics && <FailureDetails diagnostics={diagnostics} />}
+      </div>
+    );
+  }
+  return (
+    <div role="alert">
+      <p>{t(failure === "render" ? "packages.module.failed" : "packages.module.unavailable")}</p>
+      {action && (
+        <Button pending={action.pending} onClick={action.onClick}>
+          {action.label}
         </Button>
       )}
       {diagnostics && <FailureDetails diagnostics={diagnostics} />}

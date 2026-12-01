@@ -3572,8 +3572,8 @@ An absent view while connected shows the short View unavailable state.
 
 The retained labels are window memory. The native sample uses one Session and
 store. It covers a genuine transport outage and an explicit installation
-change. The next check concerns the focus and alignment of the reload action
-that replaces the connection notice inside a full-width panel.
+change. The [panel reload inset check](#give-the-required-reload-the-panels-reading-inset-2026-12-02)
+covers the action that replaces the connection notice.
 
 #### Repository checks
 
@@ -3589,6 +3589,61 @@ browser visual suites and performance benchmarks were outside this batch.
 The restored Runtime used the documented second interrupt during drain. The
 app, registration, profile, both Runtime instances, provider, ports, fixtures,
 logs, outputs and package cache were removed.
+
+### Give the required reload the panel's reading inset (2026-12-02)
+
+The installed Files pane previously drew its required-reload sentence
+against the panel border and placed a quiet text button underneath.
+The full-width connection notice before it used Flame's inset reading
+column and a recovery action on the trailing edge.
+
+The typed reload state now uses the shared `SystemMessage` warning and
+refresh glyph. The Dock uses its compact inset and full width uses the
+connection notice's reading column. The shared action forwards the existing
+pending value to `Button`. Expected reload is a status. A failed attempt
+uses the alert tone and keeps its diagnostic controls and retry action.
+[HeroUI Alert](https://heroui.com/en/docs/react/components/alert) · [WAI-ARIA status](https://www.w3.org/TR/wai-aria-1.2/#status)
+
+#### Embedded Wails and private Runtime
+
+- At `b8580a0b6`, the signed Wails v3.1.0 candidate opened Files in a
+  Chinese dark, 18 px, Flame Orange window tiled left. Native Tab reached
+  the separator. Home moved it to the conversation minimum and End set
+  the Dock to its 320 px minimum. The unsent draft kept input focus during
+  a genuine Runtime shutdown and reconnection.
+- The new Runtime instance used the same endpoint and store. Its Files
+  notice used the Dock inset, wrapped the Chinese sentence into two
+  lines and placed the filled Reload window action on the trailing side
+  below it. In full width, Tab reached the local action. After switching
+  to English, light and default type size, the full-width warning
+  matched the connection notice's reading inset with its action beside
+  the sentence. Closing Settings returned to the Files region.
+- Tab and Return reloaded the window. Pointer and Return opened
+  `reload-layout.md`. Wheel reading kept the preview focused, and Escape
+  returned to the exact Files row. Opening Files beside the conversation
+  and pressing Command-L resumed the draft, which ended with
+  `Draft resumed.`.
+
+The restarted window briefly presented View unavailable as its title and
+region before Files arrived. The next check concerns the package admission
+state at this point in startup.
+
+#### Repository checks
+
+The independent packed UI and icons consumer passed, including the pending
+action's `aria-disabled` and focusable native button markup. Web types, 88
+Web contracts, dependency boundaries, five Lab documents, eight locales,
+bootstrap, installed resources, 26 bundle checks, production plugin
+linkage, scoped formatting and `make check-native` passed. Runtime and
+desktop production builds passed, and the private bundle passed strict
+macOS signature verification.
+
+The provider served three catalog reads and received zero generation
+requests. The restored Runtime used the documented second interrupt during
+drain. Refused reload, VoiceOver speech, system IME, separate Runtime HTTP
+tests, browser visual suites and performance benchmarks were outside this
+batch. The app, profile, registration, both Runtime instances, provider,
+ports, fixtures, logs, outputs and package cache were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

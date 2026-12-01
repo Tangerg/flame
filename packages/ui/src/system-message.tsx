@@ -92,6 +92,7 @@ type SystemMessageProps = ComponentProps<"div"> & {
     label: string;
     onClick?: () => void;
     variant?: ButtonProps["variant"];
+    pending?: ButtonProps["pending"];
   };
   children: ReactNode;
 };
@@ -136,6 +137,7 @@ export function SystemMessage({
           variant={action.variant ?? "soft"}
           size="sm"
           styles={styles.action}
+          pending={action.pending}
           onClick={action.onClick}
         >
           {action.label}
