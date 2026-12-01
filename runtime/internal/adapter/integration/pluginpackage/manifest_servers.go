@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
@@ -19,7 +17,7 @@ import (
 	framevalue "github.com/Tangerg/frame/value"
 )
 
-func parseMCP(ctx context.Context, root *os.Root, release *plugin.Builder) ([]string, error) {
+func parseMCP(ctx context.Context, root packageFiles, release *plugin.Builder) ([]string, error) {
 	body, err := read(ctx, root, mcpManifestFile, maxManifestBytes)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -70,7 +68,7 @@ func requirePackagedServer(name string, server plugin.Server) error {
 	return nil
 }
 
-func admitPackagedServer(root *os.Root, release *plugin.Builder, server plugin.Server) error {
+func admitPackagedServer(root packageFiles, release *plugin.Builder, server plugin.Server) error {
 	if err := inspectServerFiles(root, server); err != nil {
 		return err
 	}
@@ -132,7 +130,7 @@ func portableServer(name string, raw jsontext.Value) (plugin.Server, error) {
 	return server, nil
 }
 
-func inspectServerFiles(root *os.Root, s plugin.Server) error {
+func inspectServerFiles(root packageFiles, s plugin.Server) error {
 	packaged, found := s.PackagedCommand()
 	if managed, ok := s.Startup.(plugin.ManagedBackend); ok {
 		packaged, found = managed.Entry, true
@@ -141,7 +139,7 @@ func inspectServerFiles(root *os.Root, s plugin.Server) error {
 		}
 	}
 	if found {
-		f, _, err := filesystem.OpenFileAt(root, packaged, maxPackageBytes)
+		f, err := root.openRegular(packaged, maxPackageBytes)
 		if err != nil {
 			return fmt.Errorf("pluginpackage: open server command: %w", packageInputError(err))
 		}
@@ -155,7 +153,7 @@ func inspectServerFiles(root *os.Root, s plugin.Server) error {
 	}
 	if workingDirectory.Base() == plugin.ReleaseBase {
 		_, relative := locate(workingDirectory, "", "")
-		info, err := root.Stat(relative)
+		info, err := fs.Stat(root.FS, relative)
 		if err != nil {
 			return fmt.Errorf("%w: server working directory: %w", plugin.ErrInvalid, err)
 		}

@@ -2,15 +2,16 @@ package pluginpackage
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
 	"github.com/Tangerg/flame/packages/go-sdk/capture"
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -94,27 +95,6 @@ func (r *Releases) discardCandidate(ctx context.Context, lease distribution.Leas
 	return r.Reclaim(context.WithoutCancel(ctx), digest)
 }
 
-func (r *Releases) importSource(ctx context.Context, source string, info os.FileInfo) (distribution.Lease, error) {
-	var lease distribution.Lease
-	var err error
-	switch {
-	case info.IsDir():
-		lease, err = r.content.ImportDirectory(ctx, source)
-	case info.Mode().IsRegular():
-		var digest framevalue.Digest
-		digest, err = localArchiveDigest(ctx, source, info)
-		if err == nil {
-			lease, err = r.content.ImportArchive(ctx, source, digest)
-		}
-	default:
-		return lease, fmt.Errorf("%w: package source must be a directory or regular archive: %w", plugin.ErrInvalid, filesystem.ErrNotRegular)
-	}
-	if err != nil {
-		return lease, packageInputError(err)
-	}
-	return lease, nil
-}
-
 func (r *Releases) Materialize(ctx context.Context, source string) (plugins.Candidate, error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
@@ -126,43 +106,49 @@ func (r *Releases) Materialize(ctx context.Context, source string) (plugins.Cand
 	if err != nil {
 		return nil, err
 	}
-	lease, err := r.importSource(ctx, source, info)
-	if err != nil {
-		return nil, err
+	switch {
+	case info.IsDir():
+		return r.capture(ctx, source, true, nil)
+	case info.Mode().IsRegular():
+		return r.capture(ctx, source, false, nil)
+	default:
+		return nil, fmt.Errorf("%w: package source must be a directory or regular archive: %w", plugin.ErrInvalid, filesystem.ErrNotRegular)
 	}
-	return r.materializeLease(ctx, lease)
 }
 
-func (r *Releases) materializeLease(ctx context.Context, lease distribution.Lease) (candidate plugins.Candidate, err error) {
-	neutral := lease.Snapshot()
-	digest := neutral.Digest
-	defer func() {
-		if err != nil {
-			candidate = nil
-			err = errors.Join(err, r.discardCandidate(ctx, lease, digest))
+func (r *Releases) capture(ctx context.Context, source string, directory bool, entry *releasecatalog.Entry) (plugins.Candidate, error) {
+	var release plugin.Release
+	inspect := func(ctx context.Context, neutral distribution.Release, files fs.FS) error {
+		if entry != nil && (entry.Digest != neutral.Digest || entry.Package != neutral.Manifest.Package || entry.Version != neutral.Manifest.Version) {
+			return fmt.Errorf("%w: archive differs from the catalog release", plugin.ErrInvalid)
 		}
-	}()
-	directory, err := lease.Directory()
+		root := capturedFiles(files)
+		var err error
+		release, err = r.catalog.Get(ctx, neutral.Digest)
+		if errors.Is(err, plugin.ErrNotFound) {
+			release, err = parse(ctx, root, neutral.Digest, r.hasQuery)
+		}
+		if err != nil {
+			return err
+		}
+		if release.Name() != neutral.Manifest.Package || release.Version() != neutral.Manifest.Version {
+			return fmt.Errorf("%w: Flame metadata disagrees with its neutral manifest", plugin.ErrInvalid)
+		}
+		return validateProjection(release, neutral.Manifest)
+	}
+	var lease distribution.Lease
+	var err error
+	if directory {
+		lease, err = r.content.ImportDirectory(ctx, source, inspect)
+	} else {
+		var pin *framevalue.Digest
+		if entry != nil {
+			pin = &entry.ArchiveSHA256
+		}
+		lease, err = r.content.ImportArchive(ctx, source, pin, inspect)
+	}
 	if err != nil {
-		return nil, err
-	}
-	root, err := os.OpenRoot(directory)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	release, err := r.catalog.Get(ctx, digest)
-	if errors.Is(err, plugin.ErrNotFound) {
-		release, err = parse(ctx, root, digest, r.hasQuery)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if release.Name() != neutral.Manifest.Package || release.Version() != neutral.Manifest.Version {
-		return nil, fmt.Errorf("%w: Flame metadata disagrees with its neutral manifest", plugin.ErrInvalid)
-	}
-	if err := validateProjection(ctx, root, release, neutral.Manifest); err != nil {
-		return nil, err
+		return nil, packageInputError(err)
 	}
 	return &Candidate{releases: r, lease: lease, release: release}, nil
 }
@@ -228,11 +214,11 @@ func packageInputError(err error) error {
 	return err
 }
 
-func read(ctx context.Context, root *os.Root, name string, limit int64) (body []byte, err error) {
+func read(ctx context.Context, root packageFiles, name string, limit int64) (body []byte, err error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return nil, cause
 	}
-	file, _, err := filesystem.OpenFileAt(root, name, limit)
+	file, err := root.openRegular(name, limit)
 	if err != nil {
 		if errors.Is(err, filesystem.ErrFileTooLarge) {
 			return nil, errors.Join(errResourceLimit, err)
@@ -257,24 +243,4 @@ func read(ctx context.Context, root *os.Root, name string, limit int64) (body []
 		return nil, errResourceLimit
 	}
 	return body, frame.ContextError(ctx)
-}
-
-func localArchiveDigest(ctx context.Context, path string, expected os.FileInfo) (_ framevalue.Digest, err error) {
-	file, opened, err := filesystem.OpenFileExpected(path, expected, distribution.DefaultLimits().MaxArchiveBytes)
-	if err != nil {
-		return framevalue.Digest{}, err
-	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	reader, err := capture.NewReader(ctx, file)
-	if err != nil {
-		return framevalue.Digest{}, err
-	}
-	hash := sha256.New()
-	if _, err := io.Copy(hash, io.LimitReader(reader, distribution.DefaultLimits().MaxArchiveBytes+1)); err != nil {
-		return framevalue.Digest{}, err
-	}
-	if err := filesystem.VerifyPathVersion(file, opened, path); err != nil {
-		return framevalue.Digest{}, err
-	}
-	return framevalue.DigestOf([sha256.Size]byte(hash.Sum(nil))), nil
 }

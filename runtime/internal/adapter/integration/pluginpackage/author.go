@@ -47,11 +47,7 @@ func BuildRelease(ctx context.Context, source string, target BuildTarget, archiv
 		return distribution.Release{}, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	builder, err := parseMetadata(ctx, root, hasQuery)
-	if err != nil {
-		return distribution.Release{}, err
-	}
-	declaration, err := builder.Declaration()
+	declaration, err := readDeclaration(ctx, authoredFiles(root), hasQuery)
 	if err != nil {
 		return distribution.Release{}, err
 	}
@@ -59,7 +55,7 @@ func BuildRelease(ctx context.Context, source string, target BuildTarget, archiv
 	if err != nil {
 		return distribution.Release{}, err
 	}
-	manifest, err := authorManifest(ctx, root, declaration, projection, target)
+	manifest, err := authorManifest(declaration, projection, target)
 	if err != nil {
 		return distribution.Release{}, err
 	}
@@ -127,7 +123,7 @@ func writeRecord(root *os.Root, name string, record any) error {
 	return root.WriteFile(name, append(encoded, '\n'), filesystem.PrivateFileMode)
 }
 
-func authorManifest(ctx context.Context, root *os.Root, declaration plugin.Declaration, projection plugins.FrameworkDefinition, target BuildTarget) (distribution.Manifest, error) {
+func authorManifest(declaration plugin.Declaration, projection plugins.FrameworkDefinition, target BuildTarget) (distribution.Manifest, error) {
 	manifest := distribution.Manifest{Package: declaration.Name, Version: declaration.Version, Artifacts: []distribution.Artifact{}, Units: []distribution.Unit{}}
 	if manifest.Version == "" {
 		return manifest, fmt.Errorf("%w: a release version is required", plugin.ErrInvalid)
@@ -150,7 +146,7 @@ func authorManifest(ctx context.Context, root *os.Root, declaration plugin.Decla
 			if index < 0 {
 				return manifest, plugin.ErrInvalid
 			}
-			module, err := componentModule(ctx, root, declaration.Components[index])
+			module, err := componentModule(declaration.Components[index])
 			if err != nil {
 				return manifest, err
 			}
@@ -224,7 +220,7 @@ func pointContributions(declaration plugin.Declaration, unit distribution.Unit) 
 	return contributions
 }
 
-func validateProjection(ctx context.Context, root *os.Root, release plugin.Release, manifest distribution.Manifest) error {
+func validateProjection(release plugin.Release, manifest distribution.Manifest) error {
 	projection, err := plugins.ProjectFrameworkDeclaration(release.Declaration(), pluginmcp.ProcessProfile)
 	if err != nil {
 		return err
@@ -248,7 +244,7 @@ func validateProjection(ctx context.Context, root *os.Root, release plugin.Relea
 			target = current
 		}
 	}
-	expected, err := authorManifest(ctx, root, release.Declaration(), projection, target)
+	expected, err := authorManifest(release.Declaration(), projection, target)
 	if err != nil {
 		return err
 	}

@@ -75,6 +75,9 @@ type storedPointValue struct {
 }
 
 type storedComponent struct {
+	RuntimeProfile  string                       `json:"runtimeProfile"`
+	LocalModules    []string                     `json:"localModules"`
+	SharedModules   []string                     `json:"sharedModules"`
 	ToolCategory    builtin.ToolCategory         `json:"toolCategory"`
 	TargetView      string                       `json:"targetView"`
 	Selector        *storedRendererSelector      `json:"selector,omitzero"`
@@ -317,6 +320,7 @@ func (s storedServer) server() (plugin.Server, error) {
 
 func storeComponent(component plugin.ClientComponent) storedComponent {
 	stored := storedComponent{
+		RuntimeProfile: component.Module.Profile, LocalModules: component.Module.Local, SharedModules: component.Module.Shared,
 		ToolCategory: component.ToolCategory, TargetView: component.TargetView, ID: component.ID, Title: component.Title,
 		LocalizedTitles: component.LocalizedTitles, Scope: component.Scope, Placement: component.Placement, Entry: component.Entry,
 		Export: component.Export, Contribution: component.Contribution, Material: component.Material, SettingsIntent: component.SettingsIntent, InlineResult: component.InlineResult,
@@ -330,6 +334,7 @@ func storeComponent(component plugin.ClientComponent) storedComponent {
 
 func (s storedComponent) component() plugin.ClientComponent {
 	component := plugin.ClientComponent{
+		Module:       plugin.ComponentModule{Profile: s.RuntimeProfile, Local: s.LocalModules, Shared: s.SharedModules},
 		ToolCategory: s.ToolCategory, TargetView: s.TargetView, ID: s.ID, Title: s.Title,
 		LocalizedTitles: s.LocalizedTitles, Scope: s.Scope, Placement: s.Placement, Entry: s.Entry,
 		Export: s.Export, Contribution: s.Contribution, Material: s.Material, SettingsIntent: s.SettingsIntent, InlineResult: s.InlineResult,
