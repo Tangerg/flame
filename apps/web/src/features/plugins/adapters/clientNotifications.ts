@@ -5,7 +5,6 @@ import {
   type SystemNotificationChannel,
 } from "@flame/component-sdk";
 import { type ContributionScope } from "@/extensions/definePlugin";
-import { trackContributionIO } from "@/extensions/contributionIO";
 import { reportPluginError } from "@/extensions/errors";
 import { type AgentAccess } from "@/features/agent/public/agent";
 import { type NotificationAccess } from "@/features/notifications/public/notifier";
@@ -38,7 +37,7 @@ export function createComponentNotifications(
   const notifier = access.notifier;
   const run = <T>(operation: () => Promise<T>): Promise<T> => {
     signal.throwIfAborted();
-    return trackContributionIO(lifetime, async () => {
+    return lifetime.lifetime.track(async () => {
       const result = await operation();
       signal.throwIfAborted();
       return result;
@@ -82,7 +81,7 @@ export function createComponentSettlementSubscription(
     ownSubscription(signal, (active) =>
       subscribe((settlement) => {
         if (!active()) return;
-        const work = trackContributionIO(lifetime, async () => {
+        const work = lifetime.lifetime.track(async () => {
           signal.throwIfAborted();
           await listener(
             Object.freeze({

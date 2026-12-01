@@ -6,7 +6,6 @@ import { agentTextInput } from "@/features/agent/public/input";
 import { submitCapturedAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { captureToolInteraction } from "@/features/plugins/adapters/toolInteraction";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
-import { trackContributionIO } from "@/extensions/contributionIO";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { useRuntimeFixture } from "./fixture";
 import { collectRunEvents, originalOpeningEvents, within } from "./observation";
@@ -82,7 +81,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         (id, input, signal) => submitCapturedAgentInput(web.agent.dependencies, id, input, signal),
         { runId: seed.result.runId, itemId: tool.item.id },
         scope.lifetime.signal,
-        (operation) => trackContributionIO(scope, operation),
+        (operation) => scope.lifetime.track(operation),
       );
       const refresh = web.agent.dependencies.view.getSession(sessionId)?.synchronize;
       if (!refresh) throw new Error("session command binding was not installed");

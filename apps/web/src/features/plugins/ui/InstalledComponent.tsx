@@ -54,7 +54,6 @@ import {
   type PluginClientComponent,
   type PluginOperationBinding,
 } from "@flame/runtime-client/wire";
-import { trackContributionIO } from "@/extensions/contributionIO";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { useSubmitCapturedAgentInput } from "@/features/agent/public/input";
@@ -281,7 +280,7 @@ class ComponentInstance {
       this.sources.resources,
     ]);
     const track: ComponentContext["track"] = (operation) =>
-      trackContributionIO(this.sources.lifetime, () => operation(signal));
+      this.sources.lifetime.lifetime.track(() => operation(signal));
     const { captureFocusReturn, openSession } = this.sources;
     const component = Object.freeze({ ...this.sources.component });
     const runtime = this.sources.runtime;
