@@ -52,8 +52,7 @@ import { GOAL_MATERIAL, type GoalMaterial } from "@/features/goal/application/go
 import { workbenchChat, workbenchSettings } from "@/features/shell/workbench/index";
 import shortcutsSettings from "@/features/command/shortcuts/index";
 import { workspaceKeymap } from "@/features/workspace/keymap";
-import { MODELS_KEY } from "@/features/providers/public/queries";
-import { SelectableModel } from "@/features/providers/public/queries";
+import { createProviderCatalogPlugin } from "@/features/providers/index";
 import { queryClient } from "@/lib/queryClient";
 import { loadPluginsForTest } from "@/test/kernel";
 import { createToolRenderingPlugins } from "@/app/builtinPlugins";
@@ -505,20 +504,8 @@ export async function installVisualAgentFixture(
   visual.navigation.go({ session: projectless ? "" : VISUAL_SESSION_ID });
   queryClient.setQueryDefaults([AGENT_SESSIONS_KEY], { staleTime: Infinity });
   queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { staleTime: Infinity });
-  queryClient.setQueryDefaults([MODELS_KEY], { staleTime: Infinity });
   queryClient.setQueryDefaults([APPROVAL_MODE_KEY], { staleTime: Infinity });
   queryClient.setQueryData<WorkspaceFolderSummary[]>([WORKSPACE_FOLDERS_KEY], []);
-  queryClient.setQueryData(
-    [MODELS_KEY],
-    VISUAL_MODELS.map(
-      (model) =>
-        new SelectableModel({
-          ...model,
-          ...model.capabilities,
-          label: model.displayName ?? model.id,
-        }),
-    ),
-  );
   queryClient.setQueryData<ApprovalModeResult>(
     [APPROVAL_MODE_KEY],
     await runtimeClient().approval.getMode(),
@@ -530,6 +517,7 @@ export async function installVisualAgentFixture(
     customTheme(visual.theme.access.preference),
     ...builtinVisualStyles,
     visualAgentSessions(visual, runtimeClient, sessions),
+    createProviderCatalogPlugin(runtimeClient),
     visualRuntimeStream(visual),
     visualNavigationBootstrap(visual),
     createComposerBootstrap(visual.composer),
