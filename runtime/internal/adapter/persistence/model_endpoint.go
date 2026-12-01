@@ -96,7 +96,9 @@ func encodeEndpointOutcome(outcome modelref.EndpointOutcome) (*string, error) {
 }
 
 func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invocation modelref.EndpointInvocation, ownerCallID string) error {
-	return m.db.write(ctx, func(ctx context.Context) error {
+	// An endpoint can leave the process as soon as this admission returns.
+	// The counted reservation must commit, or roll back, in this transaction.
+	return m.db.independent(ctx, func(ctx context.Context) error {
 		if err := invocation.Validate(); err != nil {
 			return err
 		}
@@ -148,6 +150,32 @@ func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invo
 		}
 		if changed != 1 {
 			return errors.New("sqlite: endpoint has no matching active execution owner or Session")
+		}
+		if ownerCallID == "" {
+			return nil
+		}
+		var limit int64
+		var admitted int64
+		err = m.db.connection(ctx).QueryRowContext(ctx, `
+			SELECT root.max_model_calls, CASE WHEN root.max_model_calls > 0 THEN (
+				SELECT COUNT(*)
+				FROM model_invocations AS recorded
+				WHERE recorded.endpoint_json IS NOT NULL AND recorded.run_id IN (
+					SELECT root.run_id
+					UNION ALL
+					SELECT child.run_id FROM runs AS child
+					WHERE child.root_run_id = root.run_id AND child.root_run_id != ''
+				)
+			) ELSE 0 END
+			FROM model_invocations AS admitted
+			JOIN runs AS member ON member.run_id = admitted.run_id
+			JOIN runs AS root ON root.run_id = COALESCE(NULLIF(member.root_run_id, ''), member.run_id)
+			WHERE admitted.call_id = ?`, invocation.ID).Scan(&limit, &admitted)
+		if err != nil {
+			return fmt.Errorf("sqlite: inspect endpoint admission against Run limit: %w", err)
+		}
+		if admitted > limit {
+			return &rundomain.FailureError{Kind: rundomain.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this Run tree", limit)}
 		}
 		return nil
 	})

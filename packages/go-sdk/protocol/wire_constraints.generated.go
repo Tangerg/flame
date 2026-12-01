@@ -315,6 +315,11 @@ func (s StartRunRequest) validateWire(object wireObject) []FieldError {
 	violations.add(
 		nonEmptyItems("input", s.Input),
 	)
+	if object.present("maxModelCalls") {
+		violations.add(
+			positiveNumber("maxModelCalls", *s.MaxModelCalls),
+		)
+	}
 	if object.present("provider") {
 		violations.add(
 			identity("provider", s.Provider),
@@ -1085,7 +1090,7 @@ func (p ProblemData) validateWire(object wireObject) []FieldError {
 		)
 	}
 	violations.add(
-		unionTag("type", string(p.Type), []string{"agent_stuck", "capability_not_negotiated", "checkpoint_conflict", "checkpoint_unavailable", "child_run_canceled", "denied_by_user", "export_too_large", "idempotency_conflict", "idempotency_in_progress", "idempotency_store_mismatch", "internal_error", "interrupt_not_open", "invalid_credentials", "invalid_params", "invalid_protocol_version", "invalid_request", "item_not_found", "mcp_authorization_attempt_not_found", "mcp_owned_by_installation", "mcp_server_already_exists", "mcp_server_disabled", "mcp_server_not_found", "method_not_found", "path_outside_root", "plugin_changed", "plugin_command_retired", "plugin_disabled", "plugin_in_use", "plugin_not_found", "plugin_stale", "plugin_unavailable", "project_not_found", "prompt_rejected", "prompt_source_too_large", "provider_error", "provider_rejected", "provider_unavailable", "rate_limited", "replay_cursor_invalid", "replay_unavailable", "revision_conflict", "run_finished", "run_not_found", "run_not_root", "run_waiting", "session_busy", "session_has_active_run", "session_not_found", "shell_not_found", "skill_not_found", "skill_unavailable", "stale_segment", "timeout", "tool_canceled", "tool_failed", "unsupported_mime", "vcs_unavailable", "workspace_file_not_found", "workspace_unavailable"}, "^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"),
+		unionTag("type", string(p.Type), []string{"agent_stuck", "capability_not_negotiated", "checkpoint_conflict", "checkpoint_unavailable", "child_run_canceled", "denied_by_user", "export_too_large", "idempotency_conflict", "idempotency_in_progress", "idempotency_store_mismatch", "internal_error", "interrupt_not_open", "invalid_credentials", "invalid_params", "invalid_protocol_version", "invalid_request", "item_not_found", "mcp_authorization_attempt_not_found", "mcp_owned_by_installation", "mcp_server_already_exists", "mcp_server_disabled", "mcp_server_not_found", "method_not_found", "model_call_limit", "path_outside_root", "plugin_changed", "plugin_command_retired", "plugin_disabled", "plugin_in_use", "plugin_not_found", "plugin_stale", "plugin_unavailable", "project_not_found", "prompt_rejected", "prompt_source_too_large", "provider_error", "provider_rejected", "provider_unavailable", "rate_limited", "replay_cursor_invalid", "replay_unavailable", "revision_conflict", "run_finished", "run_not_found", "run_not_root", "run_waiting", "session_busy", "session_has_active_run", "session_not_found", "shell_not_found", "skill_not_found", "skill_unavailable", "stale_segment", "timeout", "tool_canceled", "tool_failed", "unsupported_mime", "vcs_unavailable", "workspace_file_not_found", "workspace_unavailable"}, "^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"),
 		forbiddenWhen(object.equals("type", "agent_stuck"), "requiredCapabilities", object),
 		forbiddenWhen(object.equals("type", "agent_stuck"), "retryAfterSeconds", object),
 		forbiddenWhen(object.equals("type", "agent_stuck"), "errors", object),
@@ -1177,6 +1182,10 @@ func (p ProblemData) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "method_not_found"), "retryAfterSeconds", object),
 		forbiddenWhen(object.equals("type", "method_not_found"), "errors", object),
 		forbiddenWhen(object.equals("type", "method_not_found"), "activeRun", object),
+		forbiddenWhen(object.equals("type", "model_call_limit"), "requiredCapabilities", object),
+		forbiddenWhen(object.equals("type", "model_call_limit"), "retryAfterSeconds", object),
+		forbiddenWhen(object.equals("type", "model_call_limit"), "errors", object),
+		forbiddenWhen(object.equals("type", "model_call_limit"), "activeRun", object),
 		forbiddenWhen(object.equals("type", "path_outside_root"), "requiredCapabilities", object),
 		forbiddenWhen(object.equals("type", "path_outside_root"), "retryAfterSeconds", object),
 		forbiddenWhen(object.equals("type", "path_outside_root"), "errors", object),
@@ -2337,7 +2346,7 @@ func (a ArtifactOutcome) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "failed"), "error", object),
 		forbiddenWhen(object.equals("type", "failed"), "detail", object),
 		forbiddenWhen(object.equals("type", "failed"), "loss", object),
-		allowedValuesWhen(object.equals("type", "failed"), "error.type", object, []string{"internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected"}),
+		allowedValuesWhen(object.equals("type", "failed"), "error.type", object, []string{"internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit"}),
 		forbiddenWhen(object.equals("type", "canceled"), "error", object),
 		forbiddenWhen(object.equals("type", "canceled"), "loss", object),
 		requiredWhen(object.equals("type", "lost"), "loss", object),
@@ -2811,6 +2820,11 @@ func (r RunRef) validateWire(object wireObject) []FieldError {
 			nonNegativeNumber("contextTokens", r.ContextTokens),
 		)
 	}
+	if object.present("maxModelCalls") {
+		violations.add(
+			positiveNumber("maxModelCalls", r.MaxModelCalls),
+		)
+	}
 	violations.add(
 		nonEmptyText("id", r.ID),
 		identity("id", r.ID),
@@ -2871,6 +2885,7 @@ func (r RunRef) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("status", "waiting"), "activeSegmentId", object),
 		forbiddenWhen(object.equals("status", "finished"), "activeSegmentId", object),
 		forbiddenWhen(object.present("spawnedByItemId"), "capabilities", object),
+		forbiddenWhen(object.present("spawnedByItemId"), "maxModelCalls", object),
 	)
 	return violations
 }
@@ -3255,11 +3270,17 @@ func (a ArtifactRun) validateWire(object wireObject) []FieldError {
 			nonNegativeNumber("contextTokens", a.ContextTokens),
 		)
 	}
+	if object.present("maxModelCalls") {
+		violations.add(
+			positiveNumber("maxModelCalls", a.MaxModelCalls),
+		)
+	}
 	violations.add(
 		required("createdAt", object),
 		required("finishedAt", object),
 		required("updatedAt", object),
 		forbiddenWhen(object.present("spawnedByItemId"), "capabilities", object),
+		forbiddenWhen(object.present("spawnedByItemId"), "maxModelCalls", object),
 		forbiddenWhen(object.present("spawnedByItemId"), "messageMark", object),
 		requiredWhen(object.present("spawnedByItemId"), "parentRunId", object),
 		requiredWhen(object.present("spawnedByItemId"), "rootRunId", object),
@@ -3323,6 +3344,7 @@ func (a ArtifactProblem) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "agent_stuck"), "retryAfterSeconds", object),
 		forbiddenWhen(object.equals("type", "invalid_credentials"), "retryAfterSeconds", object),
 		forbiddenWhen(object.equals("type", "provider_rejected"), "retryAfterSeconds", object),
+		forbiddenWhen(object.equals("type", "model_call_limit"), "retryAfterSeconds", object),
 		forbiddenWhen(object.equals("type", "denied_by_user"), "retryAfterSeconds", object),
 		forbiddenWhen(object.equals("type", "tool_failed"), "retryAfterSeconds", object),
 		forbiddenWhen(object.equals("type", "child_run_canceled"), "retryAfterSeconds", object),
@@ -3422,8 +3444,8 @@ func (s SessionTrajectory) validateWire(object wireObject) []FieldError {
 func (s SessionArtifact) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		minimumNumber("version", s.Version, 32),
-		maximumNumber("version", s.Version, 32),
+		minimumNumber("version", s.Version, 33),
+		maximumNumber("version", s.Version, 33),
 	)
 	return violations
 }

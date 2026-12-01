@@ -44,6 +44,7 @@ func presentRun(run rundomain.Run) protocol.RunRef {
 		ActiveSegmentID: run.ActiveSegmentID().String(),
 		Metrics:         presentMetrics(run.Metrics()),
 		ContextTokens:   run.ContextTokens(),
+		MaxModelCalls:   run.MaxModelCalls(),
 	}
 	if run.Lineage().IsRoot() {
 		capabilities := presentRunCapabilities(run.Capabilities())
@@ -131,6 +132,7 @@ var runFailureKinds = wireVocabulary[rundomain.FailureKind, protocol.ArtifactPro
 	{rundomain.FailureTimeout, protocol.ArtifactProblemTimeout},
 	{rundomain.FailureProviderUnavailable, protocol.ArtifactProblemProviderUnavailable},
 	{rundomain.FailureProviderRejected, protocol.ArtifactProblemProviderRejected},
+	{rundomain.FailureModelCallLimit, protocol.ArtifactProblemModelCallLimit},
 }
 
 var toolFailureKinds = wireVocabulary[tool.FailureKind, protocol.ArtifactProblemType]{

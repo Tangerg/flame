@@ -321,6 +321,15 @@ unresolved Effect evidence. After clean terminal settlement, cancellation report
 pauses its own drive and preserves that Run's unknown consumption for an explicit
 resume.
 
+Set a positive `maxModelCalls` on `runs.start` to limit the model endpoint calls
+attributed to that root and its delegated Runs. The original acceptance fixes the
+limit, and continuation keeps the same budget. In-flight and unknown endpoint
+attempts consume slots. An endpoint proved unexecuted releases its slot. An
+admission that would exceed the limit is refused before contacting the provider.
+A conversation that encounters the refusal ends with `model_call_limit`.
+`runs.get` and Session exports include the root's captured limit. Reported usage
+and prices still come from the original provider evidence.
+
 Goal commands commit the workflow author's decision against its captured Goal
 version before retiring the previous drive. A rejected or superseded decision
 leaves the drive running. A replacement waits for the previous drive to finish
@@ -1918,9 +1927,9 @@ instructions. Media and text blocks with citations or opaque metadata retain
 their original semantics; they are not flattened into an unreconstructable text
 blob. All reads, forks and exports preserve the same reference. Markdown export
 hydrates plain text before invoking the renderer and leaves structured results
-intact. Session artifact version 32 carries `modelOnly` explicitly. The private
-history schema also changes; use a fresh development data directory and rebuild
-all consumers, without a migration or former-format reader.
+intact. Session artifact version 33 carries the captured model call limit and
+its terminal failure. Use a fresh development data directory and rebuild
+consumers against the current Runtime Protocol.
 
 Unknown-effect observations retain the Effect IDs and the first available local failure diagnostic. The RunLost record preserves these details while keeping the outcome unknown; diagnostic text is never evidence that an external operation succeeded or failed.
 

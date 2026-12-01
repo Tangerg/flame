@@ -272,7 +272,7 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy) (rundomain.Run, er
 		&r.ActiveSegmentID, &r.Outcome,
 		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, &r.Ending,
 		&r.Steps, &r.DurationNs, &r.Usage, &r.ContextTokens, &r.UnresolvedEffects,
-		&r.Capabilities,
+		&r.Capabilities, &r.MaxModelCalls,
 		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.InterruptsSuspended,
 	); err != nil {
 		return rundomain.Run{}, fmt.Errorf("scan run row: %w", err)
@@ -313,6 +313,7 @@ type runRow struct {
 
 	MessageMark         sql.NullInt64
 	Capabilities        string
+	MaxModelCalls       int64
 	DurationNs          int64
 	CreatedAt           int64
 	FinishedAt          int64
@@ -349,8 +350,9 @@ func encodeTerminalRun(value rundomain.Run) (runRow, error) {
 		GoalIncarnationID: value.GoalIncarnationID().String(), Ending: encodedEnding,
 		Steps: metrics.steps, DurationNs: metrics.durationNs, Usage: metrics.usage,
 		ContextTokens: value.ContextTokens(), UnresolvedEffects: effects, Capabilities: capabilities,
-		MessageMark: messageMarkValue(value.MessageMark()),
-		CreatedAt:   value.CreatedAt().UnixNano(), FinishedAt: value.FinishedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
+		MaxModelCalls: value.MaxModelCalls(),
+		MessageMark:   messageMarkValue(value.MessageMark()),
+		CreatedAt:     value.CreatedAt().UnixNano(), FinishedAt: value.FinishedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
 	}, nil
 }
 
@@ -383,7 +385,8 @@ func (r runRow) snapshot() (rundomain.Snapshot, error) {
 		SessionID: r.SessionID, ID: r.ID, Lineage: lineage, ModelSelection: selection,
 		GoalIncarnationID: goalIncarnationID, Lifecycle: lifecycle,
 		Metrics: metrics, ContextTokens: r.ContextTokens, Capabilities: capabilities,
-		CreatedAt: time.Unix(0, r.CreatedAt).UTC(), UpdatedAt: time.Unix(0, r.UpdatedAt).UTC(),
+		MaxModelCalls: r.MaxModelCalls,
+		CreatedAt:     time.Unix(0, r.CreatedAt).UTC(), UpdatedAt: time.Unix(0, r.UpdatedAt).UTC(),
 	}, nil
 }
 

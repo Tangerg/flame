@@ -58,6 +58,7 @@ type PortableRun struct {
 	Metrics           run.Metrics
 	ContextTokens     int64
 	Capabilities      *run.Capabilities
+	MaxModelCalls     int64
 	CreatedAt         time.Time
 	FinishedAt        time.Time
 	UpdatedAt         time.Time
@@ -133,6 +134,7 @@ func (p PortableSnapshot) CanonicalSnapshot() (Snapshot, error) {
 			Metrics:       portable.Metrics,
 			ContextTokens: portable.ContextTokens,
 			Capabilities:  capabilitySets[portable.ID],
+			MaxModelCalls: portable.MaxModelCalls,
 			CreatedAt:     portable.CreatedAt,
 			UpdatedAt:     portable.UpdatedAt,
 		})
@@ -252,6 +254,7 @@ func (s Snapshot) PortableSnapshot() (PortableSnapshot, error) {
 			UnresolvedEffects: run.UnresolvedEffects(),
 			Metrics:           run.Metrics(),
 			ContextTokens:     run.ContextTokens(),
+			MaxModelCalls:     run.MaxModelCalls(),
 			CreatedAt:         run.CreatedAt(),
 			FinishedAt:        run.FinishedAt(),
 			UpdatedAt:         run.UpdatedAt(),

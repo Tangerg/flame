@@ -24,8 +24,9 @@ type Draft struct {
 	GoalIncarnationID goalref.IncarnationID
 	// Admission is its only writer, which keeps it immutable for the Run's life by
 	// construction.
-	Capabilities Capabilities
-	CreatedAt    time.Time
+	Capabilities  Capabilities
+	MaxModelCalls int64
+	CreatedAt     time.Time
 }
 
 func (d Draft) Validate() error {
@@ -54,13 +55,7 @@ func (d Draft) Validate() error {
 	if err := d.Capabilities.Validate(); err != nil {
 		return err
 	}
-	if lineage.IsChild() && !d.GoalIncarnationID.IsZero() {
-		return errors.New("run: child carries a root Goal incarnation")
-	}
-	if lineage.IsChild() && !d.Capabilities.IsEmpty() {
-		return errors.New("run: child carries capabilities its root owns")
-	}
-	return nil
+	return validateRootOwnership(lineage, d.GoalIncarnationID, d.Capabilities, d.MaxModelCalls)
 }
 
 func (d Draft) Lineage() Lineage {

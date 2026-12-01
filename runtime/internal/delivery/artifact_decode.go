@@ -217,6 +217,7 @@ func portableRunFromArtifact(path string, artifact protocol.ArtifactRun) (sessio
 		Metrics:           metrics,
 		ContextTokens:     artifact.ContextTokens,
 		Capabilities:      capabilities,
+		MaxModelCalls:     artifact.MaxModelCalls,
 		CreatedAt:         artifact.CreatedAt, FinishedAt: artifact.FinishedAt,
 		UpdatedAt: artifact.UpdatedAt, MessageMark: portableMessageMark(artifact.MessageMark),
 	}, nil

@@ -296,6 +296,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 			ConversationInput: &conversationInput,
 			ModelOnlyInput:    modelOnlyInput,
 			Capabilities:      cmd.Capabilities,
+			MaxModelCalls:     cmd.MaxModelCalls,
 		},
 		CommandAcceptance: cmd.Acceptance,
 		admission:         &runAdmission,

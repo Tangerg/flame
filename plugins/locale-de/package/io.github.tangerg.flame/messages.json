@@ -639,6 +639,7 @@
   "rpcError.timeout": "Die Anfrage an den Modellanbieter hat das Zeitlimit überschritten — Verbindung prüfen und erneut versuchen.",
   "rpcError.provider_unavailable": "Der Modellanbieter ist vorübergehend nicht erreichbar — versuche es in Kürze erneut.",
   "rpcError.provider_rejected": "Der Modellanbieter hat die Anfrage als ungültig abgelehnt.",
+  "rpcError.model_call_limit": "Dieser Lauf hat sein Limit für Modellaufrufe erreicht.",
   "rpcError.provider_error": "Der Modellanbieter hat nicht geantwortet — versuche es erneut.",
   "rpcError.agent_stuck": "Der Agent kommt nicht weiter — formuliere um oder grenze die Aufgabe ein.",
   "rpcError.denied_by_user": "Du hast diese Aktion abgelehnt.",

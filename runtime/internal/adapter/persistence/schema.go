@@ -160,6 +160,7 @@ func currentSchema() []string {
 			context_tokens     INTEGER NOT NULL DEFAULT 0 CHECK (context_tokens >= 0),
 			unresolved_effects TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(unresolved_effects) AND json_type(unresolved_effects) = 'array'),
 			capabilities       TEXT    NOT NULL DEFAULT '' CHECK (capabilities = '' OR json_valid(capabilities)),
+			max_model_calls    INTEGER NOT NULL DEFAULT 0 CHECK (max_model_calls >= 0),
 			message_mark       INTEGER CHECK (message_mark IS NULL OR message_mark >= 0),
 			created_at         INTEGER NOT NULL,
 			finished_at        INTEGER NOT NULL DEFAULT 0,
@@ -172,6 +173,7 @@ func currentSchema() []string {
 			),
 			CHECK (root_run_id = '' OR goal_incarnation_id = ''),
 			CHECK (root_run_id = '' OR message_mark IS NULL),
+			CHECK (root_run_id = '' OR max_model_calls = 0),
 			CHECK (outcome = '' OR active_segment_id = ''),
 			CHECK (
 				(commit_segment_id = '' AND commit_id = '') OR

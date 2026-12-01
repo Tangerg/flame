@@ -629,6 +629,7 @@
   "rpcError.timeout": "モデルプロバイダーへのリクエストがタイムアウトしました — 接続を確認して再試行してください。",
   "rpcError.provider_unavailable": "モデルプロバイダーは一時的に利用できません — しばらくしてから再試行してください。",
   "rpcError.provider_rejected": "モデルプロバイダーがリクエストを不正として拒否しました。",
+  "rpcError.model_call_limit": "この実行はモデル呼び出しの上限に達しました。",
   "rpcError.provider_error": "モデルプロバイダーから応答がありませんでした — もう一度お試しください。",
   "rpcError.agent_stuck": "エージェントの進行が止まりました — 表現を変えるか、タスクを絞ってください。",
   "rpcError.denied_by_user": "この操作を拒否しました。",

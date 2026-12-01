@@ -157,7 +157,7 @@ type ExportSessionResponse struct {
 	Markdown string           `json:"markdown,omitempty"`
 }
 
-const SessionArtifactVersion = 32
+const SessionArtifactVersion = 33
 
 const MaximumSessionArtifactBytes = 64 << 20
 
@@ -198,6 +198,7 @@ type ArtifactRun struct {
 	Metrics         RunMetrics       `json:"metrics"`
 	ContextTokens   int64            `json:"contextTokens,omitzero"`
 	Capabilities    *RunCapabilities `json:"capabilities,omitzero"`
+	MaxModelCalls   int64            `json:"maxModelCalls,omitzero"`
 	Outcome         ArtifactOutcome  `json:"outcome"`
 	CreatedAt       time.Time        `json:"createdAt,omitzero"`
 	FinishedAt      time.Time        `json:"finishedAt,omitzero"`
@@ -266,6 +267,7 @@ const (
 	ArtifactProblemTimeout             ArtifactProblemType = ProblemTimeout
 	ArtifactProblemProviderUnavailable ArtifactProblemType = ProblemProviderUnavailable
 	ArtifactProblemProviderRejected    ArtifactProblemType = ProblemProviderRejected
+	ArtifactProblemModelCallLimit      ArtifactProblemType = ProblemModelCallLimit
 	ArtifactProblemDeniedByUser        ArtifactProblemType = ProblemDeniedByUser
 	ArtifactProblemToolFailed          ArtifactProblemType = ProblemToolFailed
 	ArtifactProblemChildRunCanceled    ArtifactProblemType = ProblemChildRunCanceled

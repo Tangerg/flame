@@ -9,10 +9,10 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-01.9";
+export const PROTOCOL_VERSION = "2026-12-01.10";
 
 // The only Session Artifact version this runtime imports or exports.
-export const SESSION_ARTIFACT_VERSION = 32;
+export const SESSION_ARTIFACT_VERSION = 33;
 
 export const GOAL_WORKFLOW = "flame.goal-workflow.v1";
 // The maximum length of one opaque pagination cursor on the public wire.
@@ -222,6 +222,7 @@ export const RUN_PROBLEM_RECOVERY = {
   "denied_by_user": "stop",
   "internal_error": "promptUser",
   "invalid_credentials": "reauthenticate",
+  "model_call_limit": "stop",
   "provider_rejected": "stop",
   "provider_unavailable": "waitRetryAfter",
   "rate_limited": "waitRetryAfter",
@@ -341,7 +342,7 @@ export type ArtifactItem =
 export type ArtifactOutcome =
   | { type: "completed"; unresolvedEffects?: UnresolvedEffect[] }
   | { type: "timedOut"; error: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "timeout" }; unresolvedEffects?: UnresolvedEffect[] }
-  | { type: "failed"; error: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" }; unresolvedEffects?: UnresolvedEffect[] }
+  | { type: "failed"; error: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" | "model_call_limit" }; unresolvedEffects?: UnresolvedEffect[] }
   | { type: "canceled"; detail?: string; unresolvedEffects?: UnresolvedEffect[] }
   | { type: "lost"; loss: RunLoss; unresolvedEffects?: UnresolvedEffect[] };
 
@@ -354,7 +355,7 @@ export interface ArtifactProblem {
   type: ArtifactProblemType;
 }
 
-export type ArtifactProblemType = "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" | "denied_by_user" | "tool_failed" | "child_run_canceled" | "tool_canceled";
+export type ArtifactProblemType = "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" | "model_call_limit" | "denied_by_user" | "tool_failed" | "child_run_canceled" | "tool_canceled";
 
 export interface ArtifactRun {
   capabilities?: RunCapabilities;
@@ -362,6 +363,7 @@ export interface ArtifactRun {
   createdAt: string;
   finishedAt: string;
   id: string;
+  maxModelCalls?: number;
   messageMark?: number;
   metrics: RunMetrics;
   model: string;
@@ -1773,6 +1775,7 @@ export type ProblemData =
   | { type: "mcp_server_disabled"; detail?: string; docUrl?: string }
   | { type: "mcp_server_not_found"; detail?: string; docUrl?: string }
   | { type: "method_not_found"; detail?: string; docUrl?: string }
+  | { type: "model_call_limit"; detail?: string; docUrl?: string }
   | { type: "path_outside_root"; detail?: string; docUrl?: string }
   | { type: "plugin_changed"; detail?: string; docUrl?: string }
   | { type: "plugin_command_retired"; detail?: string; docUrl?: string }
@@ -2074,6 +2077,7 @@ export interface RunRef {
   createdAt: string;
   finishedAt?: string;
   id: string;
+  maxModelCalls?: number;
   metrics: RunMetrics;
   model: string;
   outcome?: RunOutcome;
@@ -2499,6 +2503,7 @@ export interface StartGoalRequest {
 export interface StartRunRequest {
   background?: BackgroundTrigger;
   input: ContentBlock[];
+  maxModelCalls?: number;
   model?: string;
   newSession?: RunSessionOpening;
   params?: GenerationParams;
@@ -2818,7 +2823,7 @@ export const WIRE_ENUMS = {
   ApprovalRuleScope: ["session", "workspace", "global"],
   ApprovalSubjectType: ["all", "exact", "glob"],
   ArtifactOutcomeType: ["completed", "timedOut", "failed", "canceled", "lost"],
-  ArtifactProblemType: ["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"],
+  ArtifactProblemType: ["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"],
   CancelRunResponseType: ["root", "child"],
   CapabilityRequirementType: ["feature", "interruptType", "runtimeTopic"],
   ChangeStatus: ["added", "deleted", "modified", "moved"],

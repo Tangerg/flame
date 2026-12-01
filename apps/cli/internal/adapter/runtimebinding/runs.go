@@ -50,6 +50,9 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 		Provider: input.Options.Provider, Model: input.Options.Model,
 		ReasoningEffort: input.Options.ReasoningEffort,
 	}
+	if input.Options.MaxModelCalls != 0 {
+		request.MaxModelCalls = new(input.Options.MaxModelCalls)
+	}
 	if opening := input.Opening; opening != nil {
 		request.NewSession = &protocol.RunSessionOpening{SessionID: input.SessionID, RunID: opening.RunID.String()}
 		if opening.Workspace != "" {

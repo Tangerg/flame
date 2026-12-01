@@ -78,6 +78,7 @@ const (
 	ProblemTimeout             = "timeout"
 	ProblemProviderUnavailable = "provider_unavailable"
 	ProblemProviderRejected    = "provider_rejected"
+	ProblemModelCallLimit      = "model_call_limit"
 	ProblemDeniedByUser        = "denied_by_user"
 	ProblemToolFailed          = "tool_failed"
 	ProblemToolCanceled        = "tool_canceled"

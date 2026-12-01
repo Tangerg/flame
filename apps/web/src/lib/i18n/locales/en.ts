@@ -679,6 +679,7 @@ export const en = {
     "The request to the model provider timed out — check your connection and retry.",
   "rpcError.provider_unavailable": "The model provider is temporarily unavailable — retry shortly.",
   "rpcError.provider_rejected": "The model provider rejected the request as invalid.",
+  "rpcError.model_call_limit": "This run reached its model call limit.",
   "rpcError.provider_error": "The model provider didn’t respond — try again.",
   "rpcError.agent_stuck":
     "The agent stopped making progress — try rephrasing or narrowing the task.",

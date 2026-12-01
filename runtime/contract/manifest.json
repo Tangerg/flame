@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-01.9",
+  "protocolVersion": "2026-12-01.10",
   "features": [
     "reasoning",
     "multimodal",
@@ -2819,6 +2819,10 @@
         "recoveryAction": "reauthenticate"
       },
       {
+        "type": "model_call_limit",
+        "recoveryAction": "stop"
+      },
+      {
         "type": "provider_rejected",
         "recoveryAction": "stop"
       },
@@ -3939,6 +3943,13 @@
         },
         {
           "tag": "method_not_found",
+          "optional": [
+            "detail",
+            "docUrl"
+          ]
+        },
+        {
+          "tag": "model_call_limit",
           "optional": [
             "detail",
             "docUrl"
@@ -5362,7 +5373,8 @@
                 "invalid_credentials",
                 "timeout",
                 "provider_unavailable",
-                "provider_rejected"
+                "provider_rejected",
+                "model_call_limit"
               ]
             }
           ]
@@ -6289,7 +6301,8 @@
             }
           ],
           "forbidden": [
-            "capabilities"
+            "capabilities",
+            "maxModelCalls"
           ]
         }
       ]
@@ -7488,6 +7501,7 @@
           ],
           "forbidden": [
             "capabilities",
+            "maxModelCalls",
             "messageMark"
           ]
         },
@@ -7595,6 +7609,18 @@
               "field": "type",
               "operator": "equals",
               "value": "provider_rejected"
+            }
+          ],
+          "forbidden": [
+            "retryAfterSeconds"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "type",
+              "operator": "equals",
+              "value": "model_call_limit"
             }
           ],
           "forbidden": [
@@ -8354,6 +8380,10 @@
         {
           "field": "contextTokens",
           "constraint": "nonNegative"
+        },
+        {
+          "field": "maxModelCalls",
+          "constraint": "positive"
         }
       ]
     },
@@ -8428,11 +8458,11 @@
       "rules": [
         {
           "field": "version",
-          "constraint": "minimum(32)"
+          "constraint": "minimum(33)"
         },
         {
           "field": "version",
-          "constraint": "maximum(32)"
+          "constraint": "maximum(33)"
         }
       ]
     },
@@ -8710,6 +8740,10 @@
         {
           "field": "contextTokens",
           "constraint": "nonNegative"
+        },
+        {
+          "field": "maxModelCalls",
+          "constraint": "positive"
         }
       ]
     },
@@ -8812,6 +8846,10 @@
         {
           "field": "input",
           "constraint": "nonEmptyItems"
+        },
+        {
+          "field": "maxModelCalls",
+          "constraint": "positive"
         },
         {
           "field": "provider",

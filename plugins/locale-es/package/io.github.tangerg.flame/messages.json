@@ -649,6 +649,7 @@
   "rpcError.timeout": "La petición al proveedor del modelo agotó el tiempo — comprueba la conexión y reintenta.",
   "rpcError.provider_unavailable": "El proveedor del modelo no está disponible temporalmente — reintenta en breve.",
   "rpcError.provider_rejected": "El proveedor del modelo rechazó la petición por inválida.",
+  "rpcError.model_call_limit": "Esta ejecución alcanzó su límite de llamadas al modelo.",
   "rpcError.provider_error": "El proveedor del modelo no respondió — inténtalo de nuevo.",
   "rpcError.agent_stuck": "El agente dejó de avanzar — reformula o acota la tarea.",
   "rpcError.denied_by_user": "Rechazaste esta acción.",

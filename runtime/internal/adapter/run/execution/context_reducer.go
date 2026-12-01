@@ -14,6 +14,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 
 	framecall "github.com/Tangerg/frame/call"
 
@@ -83,6 +84,9 @@ func (i *interactionModelContextReducer) PrepareContext(
 	}
 	defer func() {
 		if err != nil {
+			if failure, ok := errors.AsType[*run.FailureError](err); ok && failure.Kind == run.FailureModelCallLimit {
+				err = &interaction.ContextFailure{Cause: errors.Join(err, i.session.rememberModelFailure(invocation.process, failure))}
+			}
 			i.session.effectFailures.record(invocation.effect, err)
 			i.session.lifetime.wakeUnknown()
 			return

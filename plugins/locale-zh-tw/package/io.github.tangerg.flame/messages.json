@@ -629,6 +629,7 @@
   "rpcError.timeout": "請求模型供應商逾時——檢查網路後重試。",
   "rpcError.provider_unavailable": "模型供應商暫時無法使用——稍後重試。",
   "rpcError.provider_rejected": "模型供應商認為該請求無效並已拒絕。",
+  "rpcError.model_call_limit": "這次執行已達模型呼叫上限。",
   "rpcError.provider_error": "模型供應商沒有回應——請重試。",
   "rpcError.agent_stuck": "代理不再有進展——換個說法，或縮小任務範圍。",
   "rpcError.denied_by_user": "你拒絕了這個操作。",

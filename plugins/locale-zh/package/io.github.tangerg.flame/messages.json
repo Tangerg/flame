@@ -629,6 +629,7 @@
   "rpcError.timeout": "请求模型提供方超时——检查网络后重试。",
   "rpcError.provider_unavailable": "模型提供方暂时不可用——稍后重试。",
   "rpcError.provider_rejected": "模型提供方认为该请求无效并已拒绝。",
+  "rpcError.model_call_limit": "此次运行已达到模型调用上限。",
   "rpcError.provider_error": "模型提供方没有响应——请重试。",
   "rpcError.agent_stuck": "智能体不再有进展——换个说法，或缩小任务范围。",
   "rpcError.denied_by_user": "你拒绝了这个操作。",

@@ -14,6 +14,7 @@ type RunOptions struct {
 	Model           string                    `json:"model"`
 	ReasoningEffort string                    `json:"reasoningEffort"`
 	Generation      protocol.GenerationParams `json:"generation"`
+	MaxModelCalls   int64                     `json:"maxModelCalls,omitzero"`
 }
 
 func (r RunOptions) Validate() error {
@@ -46,6 +47,7 @@ func (r RunOptions) Clone() RunOptions {
 
 func (r RunOptions) Equal(other RunOptions) bool {
 	return r.Provider == other.Provider && r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
+		r.MaxModelCalls == other.MaxModelCalls &&
 		equalOptional(r.Generation.Temperature, other.Generation.Temperature) &&
 		equalOptional(r.Generation.MaxTokens, other.Generation.MaxTokens) &&
 		equalOptional(r.Generation.TopP, other.Generation.TopP) &&

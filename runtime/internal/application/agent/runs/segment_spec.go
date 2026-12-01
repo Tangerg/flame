@@ -43,6 +43,7 @@ type rootOpening struct {
 	ConversationInput *corechat.Message
 	ModelOnlyInput    bool
 	Capabilities      run.Capabilities
+	MaxModelCalls     int64
 }
 
 type treeResumption struct {
@@ -62,6 +63,7 @@ func (o rootOpening) draft(spec segmentSpec) run.Draft {
 		ModelSelection:    o.ModelSelection,
 		GoalIncarnationID: o.GoalIncarnationID,
 		Capabilities:      o.Capabilities,
+		MaxModelCalls:     o.MaxModelCalls,
 		CreatedAt:         o.CreatedAt,
 	}
 }

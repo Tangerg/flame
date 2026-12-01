@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-01.9` · 121 methods
+Protocol `2026-12-01.10` · 121 methods
 
 ## Methods
 
@@ -203,6 +203,7 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `mcp_server_disabled` | — | `detail`, `docUrl` |
 | `mcp_server_not_found` | — | `detail`, `docUrl` |
 | `method_not_found` | — | `detail`, `docUrl` |
+| `model_call_limit` | — | `detail`, `docUrl` |
 | `path_outside_root` | — | `detail`, `docUrl` |
 | `plugin_changed` | — | `detail`, `docUrl` |
 | `plugin_command_retired` | — | `detail`, `docUrl` |
@@ -714,6 +715,7 @@ TypeScript validator from this single registry projection.
 | `ArtifactRun` | `reasoningEffort` | `identity` |
 | `ArtifactRun` | `reasoningEffort` | `maxLength(32)` |
 | `ArtifactRun` | `contextTokens` | `nonNegative` |
+| `ArtifactRun` | `maxModelCalls` | `positive` |
 | `ArtifactItem` | `id` | `nonEmpty` |
 | `ArtifactItem` | `id` | `identity` |
 | `ArtifactItem` | `id` | `maxLength(256)` |
@@ -728,8 +730,8 @@ TypeScript validator from this single registry projection.
 | `ArtifactToolResult` | `itemId` | `nonEmpty` |
 | `ArtifactToolResult` | `itemId` | `identity` |
 | `ArtifactToolResult` | `itemId` | `maxLength(256)` |
-| `SessionArtifact` | `version` | `minimum(32)` |
-| `SessionArtifact` | `version` | `maximum(32)` |
+| `SessionArtifact` | `version` | `minimum(33)` |
+| `SessionArtifact` | `version` | `maximum(33)` |
 | `ArtifactProblem` | `retryAfterSeconds` | `positive` |
 | `ArtifactProblem` | `retryAfterSeconds` | `maximum(9223372036)` |
 | `ContentBlock` | `text` | `pattern("\\S")` |
@@ -788,6 +790,7 @@ TypeScript validator from this single registry projection.
 | `RunRef` | `activeSegmentId` | `identity` |
 | `RunRef` | `activeSegmentId` | `maxLength(256)` |
 | `RunRef` | `contextTokens` | `nonNegative` |
+| `RunRef` | `maxModelCalls` | `positive` |
 | `RunProgress` | `step` | `nonNegative` |
 | `RunProgress` | `contextTokens` | `nonNegative` |
 | `RunMetrics` | `steps` | `nonNegative` |
@@ -806,6 +809,7 @@ TypeScript validator from this single registry projection.
 | `StartRunRequest` | `sessionId` | `identity` |
 | `StartRunRequest` | `sessionId` | `maxLength(256)` |
 | `StartRunRequest` | `input` | `nonEmptyItems` |
+| `StartRunRequest` | `maxModelCalls` | `positive` |
 | `StartRunRequest` | `provider` | `identity` |
 | `StartRunRequest` | `provider` | `maxLength(64)` |
 | `StartRunRequest` | `model` | `identity` |

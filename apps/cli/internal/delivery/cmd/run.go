@@ -45,11 +45,12 @@ func newRunCommand(provider runtimeProvider, v *viper.Viper) *cobra.Command {
 }
 
 type runFlags struct {
-	output     string
-	asJSON     bool
-	approveAll bool
-	sessionID  string
-	files      []string
+	output        string
+	asJSON        bool
+	approveAll    bool
+	sessionID     string
+	files         []string
+	maxModelCalls int64
 }
 
 func (r *runFlags) register(cmd *cobra.Command) {
@@ -58,6 +59,7 @@ func (r *runFlags) register(cmd *cobra.Command) {
 	cmd.Flags().BoolVar(&r.approveAll, "approve-all", false, "Approve every request the run makes")
 	cmd.Flags().StringVarP(&r.sessionID, sessionFlag, "s", "", "Run inside an existing session instead of a new one")
 	cmd.Flags().StringArrayVarP(&r.files, fileFlag, "f", nil, "Attach a local file (repeatable)")
+	cmd.Flags().Int64Var(&r.maxModelCalls, "max-model-calls", 0, "Limit model calls across this run and its descendants")
 	cmd.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (default: local directory when embedded, Runtime default when remote)")
 	cmd.MarkFlagsMutuallyExclusive(sessionFlag, workspaceFlag)
 }
@@ -75,6 +77,10 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	if err != nil {
 		return err
 	}
+	if cmd.Flags().Changed("max-model-calls") && r.maxModelCalls <= 0 {
+		return errors.New("--max-model-calls must be positive")
+	}
+	runOptions.MaxModelCalls = r.maxModelCalls
 	messageText, err := r.readMessageText(cmd, args)
 	if err != nil {
 		return err

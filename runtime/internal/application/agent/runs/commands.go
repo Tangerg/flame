@@ -88,6 +88,7 @@ type StartCommand struct {
 	ModelSelection    flamemodel.Selection
 	Options           *corechat.Options
 	Capabilities      run.Capabilities
+	MaxModelCalls     int64
 	Input             []transcript.ContentBlock
 	GoalIncarnationID goalref.IncarnationID
 	Acceptance        *CommandIdentity

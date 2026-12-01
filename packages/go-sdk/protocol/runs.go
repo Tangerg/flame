@@ -36,6 +36,7 @@ type RunRef struct {
 	Metrics         RunMetrics       `json:"metrics"`
 	ContextTokens   int64            `json:"contextTokens,omitzero"`
 	Capabilities    *RunCapabilities `json:"capabilities,omitzero"`
+	MaxModelCalls   int64            `json:"maxModelCalls,omitzero"`
 }
 
 type RunCapabilityFeature string
@@ -138,6 +139,7 @@ type StartRunRequest struct {
 	ReasoningEffort string             `json:"reasoningEffort,omitempty"`
 	Params          *GenerationParams  `json:"params,omitzero"`
 	Background      *BackgroundTrigger `json:"background,omitzero"`
+	MaxModelCalls   *int64             `json:"maxModelCalls,omitzero"`
 }
 
 type StartRunResponse struct {

@@ -22,7 +22,7 @@ func registerArtifactUnions(s *Shapes) {
 				AllowedValues: allowedArtifactProblemTypes(protocol.ArtifactProblemTimeout),
 			}, {
 				Tag: string(protocol.ArtifactOutcomeFailed), Required: []string{"error"}, Optional: []string{"unresolvedEffects"},
-				AllowedValues: allowedArtifactProblemTypes(protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemRateLimited, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemTimeout, protocol.ArtifactProblemProviderUnavailable, protocol.ArtifactProblemProviderRejected),
+				AllowedValues: allowedArtifactProblemTypes(protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemRateLimited, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemTimeout, protocol.ArtifactProblemProviderUnavailable, protocol.ArtifactProblemProviderRejected, protocol.ArtifactProblemModelCallLimit),
 			},
 			{Tag: string(protocol.ArtifactOutcomeCanceled), Optional: []string{"detail", "unresolvedEffects"}},
 			{Tag: string(protocol.ArtifactOutcomeLost), Required: []string{"loss"}, Optional: []string{"unresolvedEffects"}},
@@ -70,7 +70,7 @@ func registerArtifactConditions(s *Shapes) {
 			},
 			{
 				When:      whenPresent("spawnedByItemId"),
-				Forbidden: []string{"capabilities", "messageMark"},
+				Forbidden: []string{"capabilities", "maxModelCalls", "messageMark"},
 			},
 		}, childLineageRules()...),
 	})
@@ -92,7 +92,7 @@ func registerArtifactConditions(s *Shapes) {
 }
 
 func artifactProblemRetryRules() []ConditionalRule {
-	withoutRetry := []protocol.ArtifactProblemType{protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemProviderRejected, protocol.ArtifactProblemDeniedByUser, protocol.ArtifactProblemToolFailed, protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled}
+	withoutRetry := []protocol.ArtifactProblemType{protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemProviderRejected, protocol.ArtifactProblemModelCallLimit, protocol.ArtifactProblemDeniedByUser, protocol.ArtifactProblemToolFailed, protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled}
 	rules := make([]ConditionalRule, 0, len(withoutRetry))
 	for _, kind := range withoutRetry {
 		rules = append(rules, ConditionalRule{
@@ -185,6 +185,7 @@ func registerArtifactValues(s *Shapes) {
 			}...),
 			append(modelSelectionIdentities(),
 				FieldConstraint{Field: "contextTokens", Kind: ConstraintNonNegative},
+				FieldConstraint{Field: "maxModelCalls", Kind: ConstraintPositive},
 			)...),
 	})
 	s.valueConstraint(FieldConstraintSpec{

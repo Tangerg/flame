@@ -195,7 +195,10 @@ bindings, and Scope includes them in Deployment identity and resolves them for
 start and restoration. Runtime retains only the lookup needed to attribute
 Delegate calls and Tool children to product Runs; it installs no separate
 DeploymentResolver or child-binding digest. Tree capacity uses Scope's
-`TreeLimits`, while cumulative work uses its unlimited default `Budget`.
+`TreeLimits`. A root Run may capture a model call limit at admission. The
+endpoint journal admits each attributed physical call against that limit in its
+original write transaction. The count comes from the physical records for the
+root and its descendants across all Segments.
 
 Tool manifests, deferred visibility, hook presence, and result-offload policy enter the
 Tool Deployment's configuration digest. Deferred authority is encoded as a canonical

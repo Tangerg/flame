@@ -9467,6 +9467,11 @@
           "value": "\"invalid_credentials\""
         },
         {
+          "name": "ArtifactProblemModelCallLimit",
+          "type": "ArtifactProblemType",
+          "value": "\"model_call_limit\""
+        },
+        {
           "name": "ArtifactProblemProviderRejected",
           "type": "ArtifactProblemType",
           "value": "\"provider_rejected\""
@@ -10482,6 +10487,11 @@
           "value": "\"invalid_request\""
         },
         {
+          "name": "ProblemModelCallLimit",
+          "type": "untyped string",
+          "value": "\"model_call_limit\""
+        },
+        {
           "name": "ProblemProviderRejected",
           "type": "untyped string",
           "value": "\"provider_rejected\""
@@ -10834,7 +10844,7 @@
         {
           "name": "SessionArtifactVersion",
           "type": "untyped int",
-          "value": "32"
+          "value": "33"
         },
         {
           "name": "SessionProjectClear",
@@ -11044,7 +11054,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.9\""
+          "value": "\"2026-12-01.10\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -11904,6 +11914,11 @@
               "name": "Capabilities",
               "type": "*RunCapabilities",
               "tag": "json:\"capabilities,omitzero\""
+            },
+            {
+              "name": "MaxModelCalls",
+              "type": "int64",
+              "tag": "json:\"maxModelCalls,omitzero\""
             },
             {
               "name": "Outcome",
@@ -17715,6 +17730,11 @@
               "name": "Capabilities",
               "type": "*RunCapabilities",
               "tag": "json:\"capabilities,omitzero\""
+            },
+            {
+              "name": "MaxModelCalls",
+              "type": "int64",
+              "tag": "json:\"maxModelCalls,omitzero\""
             }
           ]
         },
@@ -19035,6 +19055,11 @@
               "name": "Background",
               "type": "*BackgroundTrigger",
               "tag": "json:\"background,omitzero\""
+            },
+            {
+              "name": "MaxModelCalls",
+              "type": "*int64",
+              "tag": "json:\"maxModelCalls,omitzero\""
             }
           ]
         },

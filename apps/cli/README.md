@@ -172,6 +172,10 @@ Without `--session`, `flame run` commits the Session, first Run and acceptance
 receipt together. A refusal during Run preparation leaves the Session catalog
 unchanged.
 
+Use `flame run --max-model-calls 8 "review the current changes"` to cap the
+model calls attributed to the Run and its delegates. A parked Run retains its
+original limit when resumed. Runtime reports an exhausted limit in the outcome.
+
 Session export reports the selected file path even if durability confirmation or
 staging cleanup fails after publication. An unconfirmed notice means the file is
 visible but its crash durability was not established; it is not an instruction

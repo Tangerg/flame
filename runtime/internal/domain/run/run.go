@@ -46,6 +46,7 @@ type Run struct {
 	metrics           Metrics
 	contextTokens     int64
 	capabilities      Capabilities
+	maxModelCalls     int64
 	createdAt         time.Time
 	updatedAt         time.Time
 }
@@ -60,6 +61,7 @@ type Snapshot struct {
 	Metrics           Metrics
 	ContextTokens     int64
 	Capabilities      Capabilities
+	MaxModelCalls     int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
@@ -72,7 +74,8 @@ func Admit(draft Draft) (Run, error) {
 		sessionID: draft.SessionID, id: draft.RunID, lineage: draft.Lineage(),
 		modelSelection: draft.ModelSelection, goalIncarnationID: draft.GoalIncarnationID,
 		lifecycle: ActiveSegment{ID: draft.SegmentID}, capabilities: draft.Capabilities.Clone(),
-		createdAt: draft.CreatedAt.UTC(), updatedAt: draft.CreatedAt.UTC(),
+		maxModelCalls: draft.MaxModelCalls,
+		createdAt:     draft.CreatedAt.UTC(), updatedAt: draft.CreatedAt.UTC(),
 	}, nil
 }
 
@@ -81,8 +84,9 @@ func Restore(snapshot Snapshot) (Run, error) {
 		sessionID: snapshot.SessionID, id: snapshot.ID, lineage: snapshot.Lineage,
 		modelSelection: snapshot.ModelSelection, goalIncarnationID: snapshot.GoalIncarnationID,
 		metrics: snapshot.Metrics, contextTokens: snapshot.ContextTokens,
-		capabilities: snapshot.Capabilities.Clone(),
-		createdAt:    snapshot.CreatedAt.UTC(), updatedAt: snapshot.UpdatedAt.UTC(),
+		capabilities:  snapshot.Capabilities.Clone(),
+		maxModelCalls: snapshot.MaxModelCalls,
+		createdAt:     snapshot.CreatedAt.UTC(), updatedAt: snapshot.UpdatedAt.UTC(),
 	}
 	if err := run.validateIdentity(); err != nil {
 		return Run{}, err
@@ -90,7 +94,7 @@ func Restore(snapshot Snapshot) (Run, error) {
 	if err := run.validateAccrual(); err != nil {
 		return Run{}, err
 	}
-	if err := run.validateRootOwnership(); err != nil {
+	if err := validateRootOwnership(run.lineage, run.goalIncarnationID, run.capabilities, run.maxModelCalls); err != nil {
 		return Run{}, err
 	}
 	switch lifecycle := snapshot.Lifecycle.(type) {
@@ -137,7 +141,7 @@ func (r Run) Equal(other Run) bool {
 func (r Run) sameIdentity(other Run) bool {
 	return r.sessionID == other.sessionID && r.id == other.id && r.lineage == other.lineage &&
 		r.modelSelection.Equal(other.modelSelection) && r.goalIncarnationID == other.goalIncarnationID &&
-		r.capabilities.Equal(other.capabilities)
+		r.capabilities.Equal(other.capabilities) && r.maxModelCalls == other.maxModelCalls
 }
 
 func (r Run) sameProgress(other Run) bool {
@@ -185,15 +189,20 @@ func (r Run) validateAccrual() error {
 	return r.capabilities.Validate()
 }
 
-func (r Run) validateRootOwnership() error {
-	if r.lineage.IsRoot() {
+func validateRootOwnership(lineage Lineage, goalIncarnationID goalref.IncarnationID, capabilities Capabilities, maxModelCalls int64) error {
+	if maxModelCalls < 0 {
+		return errors.New("run: model call limit must not be negative")
+	}
+	if lineage.IsRoot() {
 		return nil
 	}
 	switch {
-	case !r.goalIncarnationID.IsZero():
+	case !goalIncarnationID.IsZero():
 		return errors.New("run: child carries a root Goal incarnation")
-	case !r.capabilities.IsEmpty():
+	case !capabilities.IsEmpty():
 		return errors.New("run: child carries capabilities its root owns")
+	case maxModelCalls != 0:
+		return errors.New("run: child carries a model call limit its root owns")
 	}
 	return nil
 }
@@ -399,10 +408,12 @@ func (r Run) Metrics() Metrics     { return r.metrics }
 func (r Run) ContextTokens() int64 { return r.contextTokens }
 
 func (r Run) Capabilities() Capabilities { return r.capabilities.Clone() }
-func (r Run) CreatedAt() time.Time       { return r.createdAt }
-func (r Run) FinishedAt() time.Time      { return r.termination().FinishedAt }
-func (r Run) UpdatedAt() time.Time       { return r.updatedAt }
-func (r Run) MessageMark() MessageMark   { return r.termination().MessageMark }
+
+func (r Run) MaxModelCalls() int64     { return r.maxModelCalls }
+func (r Run) CreatedAt() time.Time     { return r.createdAt }
+func (r Run) FinishedAt() time.Time    { return r.termination().FinishedAt }
+func (r Run) UpdatedAt() time.Time     { return r.updatedAt }
+func (r Run) MessageMark() MessageMark { return r.termination().MessageMark }
 
 func (r Run) UnresolvedEffects() []UnresolvedEffect {
 	return slices.Clone(r.termination().UnresolvedEffects)

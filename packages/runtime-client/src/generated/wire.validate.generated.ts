@@ -779,7 +779,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         detail: absent(),
         error: fields({
-          type: enumOf(["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected"]),
+          type: enumOf(["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit"]),
         }, []),
         loss: absent(),
         type: literal("failed"),
@@ -838,6 +838,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ),
     ifThen(
       fields({
+        type: literal("model_call_limit"),
+      }, ["type"]),
+      fields({
+        retryAfterSeconds: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
         type: literal("denied_by_user"),
       }, ["type"]),
       fields({
@@ -869,7 +877,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
-  ArtifactProblemType: enumOf(["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"]),
+  ArtifactProblemType: enumOf(["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"]),
   ArtifactRun: allOf([
     object({
       capabilities: ref(() => CHECKS.RunCapabilities),
@@ -877,6 +885,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       createdAt: text(),
       finishedAt: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      maxModelCalls: allOf([integer(), minimum("1")]),
       messageMark: integer(),
       metrics: ref(() => CHECKS.RunMetrics),
       model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -893,6 +902,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({}, ["spawnedByItemId"]),
       fields({
         capabilities: absent(),
+        maxModelCalls: absent(),
         messageMark: absent(),
       }, []),
     ),
@@ -3501,6 +3511,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
+        type: literal("model_call_limit"),
+      }, ["type"]),
+      fields({
+        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
         type: literal("path_outside_root"),
       }, ["type"]),
       fields({
@@ -4074,6 +4091,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       createdAt: text(),
       finishedAt: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      maxModelCalls: allOf([integer(), minimum("1")]),
       metrics: ref(() => CHECKS.RunMetrics),
       model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       outcome: ref(() => CHECKS.RunOutcome),
@@ -4147,6 +4165,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({}, ["spawnedByItemId"]),
       fields({
         capabilities: absent(),
+        maxModelCalls: absent(),
       }, []),
     ),
   ]),
@@ -4532,7 +4551,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     runs: array(ref(() => CHECKS.ArtifactRun)),
     session: ref(() => CHECKS.ArtifactSession),
     toolResults: array(ref(() => CHECKS.ArtifactToolResult)),
-    version: allOf([integer(), minimum("32"), maximum("32")]),
+    version: allOf([integer(), minimum("33"), maximum("33")]),
   }, ["items", "messages", "runs", "session", "toolResults", "version"]),
   SessionForkPreview: object({
     destination: ref(() => CHECKS.WorkspaceRef),
@@ -4763,6 +4782,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       background: ref(() => CHECKS.BackgroundTrigger),
       input: allOf([array(ref(() => CHECKS.ContentBlock)), minItems(1)]),
+      maxModelCalls: allOf([integer(), minimum("1")]),
       model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       newSession: ref(() => CHECKS.RunSessionOpening),
       params: ref(() => CHECKS.GenerationParams),

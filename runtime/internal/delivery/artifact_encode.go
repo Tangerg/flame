@@ -87,6 +87,7 @@ func artifactRunFromPortable(run sessions.PortableRun) (protocol.ArtifactRun, er
 		Metrics:         presentMetrics(run.Metrics),
 		ContextTokens:   run.ContextTokens,
 		Capabilities:    presentArtifactCapabilities(run.Capabilities),
+		MaxModelCalls:   run.MaxModelCalls,
 		Outcome:         outcome,
 		CreatedAt:       run.CreatedAt, FinishedAt: run.FinishedAt,
 		UpdatedAt: run.UpdatedAt, MessageMark: artifactMessageMark(run.MessageMark),

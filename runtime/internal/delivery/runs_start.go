@@ -49,6 +49,9 @@ func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*p
 		Input:          input,
 		Acceptance:     runCommandIdentity(ctx),
 	}
+	if in.MaxModelCalls != nil {
+		command.MaxModelCalls = *in.MaxModelCalls
+	}
 	if in.NewSession != nil {
 		runID, err := wireIdentity("newSession.runId", in.NewSession.RunID, identity.ParseRun)
 		if err != nil {

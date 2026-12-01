@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "2026-12-01.9",
+    "version": "2026-12-01.10",
     "description": "Generated from the Contract Registry. Shapes live in schema.json; this document is the method surface."
   },
   "methods": [
@@ -2110,6 +2110,13 @@
           }
         },
         {
+          "name": "maxModelCalls",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
           "name": "_meta",
           "schema": {
             "$ref": "#/components/schemas/RequestMeta"
@@ -2193,6 +2200,7 @@
               "$ref": "#/components/schemas/ContentBlock"
             }
           },
+          "maxModelCalls": {},
           "model": {},
           "newSession": {
             "$ref": "#/components/schemas/RunSessionOpening"
@@ -9895,6 +9903,7 @@
           "createdAt": {},
           "finishedAt": {},
           "id": {},
+          "maxModelCalls": {},
           "messageMark": {},
           "metrics": {
             "$ref": "#/components/schemas/RunMetrics"
@@ -10581,6 +10590,7 @@
               "$ref": "#/components/schemas/ContentBlock"
             }
           },
+          "maxModelCalls": {},
           "model": {},
           "newSession": {
             "$ref": "#/components/schemas/RunSessionOpening"

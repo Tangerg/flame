@@ -629,6 +629,7 @@
   "rpcError.timeout": "모델 제공자 요청이 시간 초과되었습니다 — 연결을 확인하고 다시 시도하세요.",
   "rpcError.provider_unavailable": "모델 제공자를 일시적으로 사용할 수 없습니다 — 잠시 후 다시 시도하세요.",
   "rpcError.provider_rejected": "모델 제공자가 요청을 잘못된 것으로 거부했습니다.",
+  "rpcError.model_call_limit": "이 실행의 모델 호출 한도에 도달했습니다.",
   "rpcError.provider_error": "모델 제공자가 응답하지 않았습니다 — 다시 시도하세요.",
   "rpcError.agent_stuck": "에이전트가 진전을 멈췄습니다 — 표현을 바꾸거나 작업 범위를 좁혀 보세요.",
   "rpcError.denied_by_user": "이 작업을 거부했습니다.",

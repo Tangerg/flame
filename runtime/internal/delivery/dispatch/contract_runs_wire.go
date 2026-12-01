@@ -217,7 +217,7 @@ func registerRunConditions(s *Shapes) {
 			Forbidden: []string{"activeSegmentId"},
 		}, {
 			When:      whenPresent("spawnedByItemId"),
-			Forbidden: []string{"capabilities"},
+			Forbidden: []string{"capabilities", "maxModelCalls"},
 		}},
 	})
 
@@ -290,7 +290,8 @@ func registerRunValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.RunRef](),
 		Constraints: append(resourceIdentity("activeSegmentId"),
-			FieldConstraint{Field: "contextTokens", Kind: ConstraintNonNegative}),
+			FieldConstraint{Field: "contextTokens", Kind: ConstraintNonNegative},
+			FieldConstraint{Field: "maxModelCalls", Kind: ConstraintPositive}),
 	})
 	nonNegative[protocol.RunProgress](s, "step", "contextTokens")
 	s.valueConstraint(FieldConstraintSpec{
@@ -319,6 +320,7 @@ func registerRunValues(s *Shapes) {
 		GoType: typeOf[protocol.StartRunRequest](),
 		Constraints: append(append(resourceIdentity("sessionId"), []FieldConstraint{
 			{Field: "input", Kind: ConstraintNonEmptyItems},
+			{Field: "maxModelCalls", Kind: ConstraintPositive},
 		}...), modelSelectionIdentities()...),
 	})
 	s.valueConstraint(FieldConstraintSpec{
