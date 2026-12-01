@@ -7,7 +7,7 @@ import {
   type ComponentContext,
   type PluginComponentProps,
 } from "@flame/component-sdk";
-import { projectNumber } from "@frame/sdk/json";
+import { projectNumber, type JSONNumber } from "@frame/sdk/json";
 import type { MutationPromise, Project } from "@flame/runtime-client";
 import {
   Button,
@@ -18,7 +18,9 @@ import {
   PanelSection,
   PanelTitle,
   RecordBody,
+  RecordButton,
   RecordGroup,
+  RecordSummary,
   Select,
   TextArea,
   TextField,
@@ -68,6 +70,14 @@ const claims = "flame.knowledgebase/list-claims.v1";
 const readClaim = "flame.knowledgebase/read-claim.v1";
 const accept = "flame.knowledgebase/accept-claim.v1";
 type Messages = ReturnType<typeof useTranslator>;
+type RevisionRef = { id: string; revision: JSONNumber };
+
+function sameRevision(row: RevisionRef, displayed: RevisionRef | undefined) {
+  return (
+    displayed?.id === row.id &&
+    String(displayed.revision) === String(row.revision)
+  );
+}
 
 export function WorkInbox({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
@@ -412,17 +422,25 @@ function Research({
         </FormActions>
       </PanelSection>
       <PanelSection title={t("materials")}>
-        <RecordGroup>
+        <RecordGroup variant="list" hidden={!sources.length}>
           {sources.map((source) => (
-            <Button
+            <RecordButton
               key={source.id}
+              aria-current={
+                sameRevision(source, document?.document) ? "true" : undefined
+              }
               onClick={() => {
                 setError(undefined);
                 setMaterial({ ...scope, id: source.id, page: 1 });
               }}
             >
-              {source.pdf ? source.title : `${source.title} · ${source.source}`}
-            </Button>
+              <RecordSummary
+                title={source.title}
+                description={
+                  source.source !== source.title ? source.source : undefined
+                }
+              />
+            </RecordButton>
           ))}
         </RecordGroup>
         <FormField label={t("file")}>
@@ -659,17 +677,21 @@ function Research({
         selection={workSelection}
       />
       <PanelSection title={t("claims")}>
-        <RecordGroup>
+        <RecordGroup variant="list" hidden={!results.length}>
           {results.map((item) => (
-            <Button
+            <RecordButton
               key={item.id}
+              aria-current={sameRevision(item, claim) ? "true" : undefined}
               onClick={() => {
                 setError(undefined);
                 setOpened({ ...scope, id: item.id });
               }}
             >
-              {item.statement ?? item.id} · {t(item.state)}
-            </Button>
+              <RecordSummary
+                title={item.statement ?? item.id}
+                description={t(item.state)}
+              />
+            </RecordButton>
           ))}
         </RecordGroup>
         {claim && (
@@ -720,11 +742,7 @@ function Research({
             )}
             {claim.statement &&
               claim.reason &&
-              results.some(
-                (item) =>
-                  item.id === claim.id &&
-                  String(item.revision) === String(claim.revision),
-              ) && (
+              results.some((item) => sameRevision(item, claim)) && (
                 <Button
                   disabled={mutable}
                   onClick={() => {

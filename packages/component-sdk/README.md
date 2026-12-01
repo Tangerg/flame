@@ -297,9 +297,10 @@ Session navigation omit it so the receipt remains readable. Opening selects a
 conversation and may retire the source component.
 
 The graphical Host also supplies optional `context.views` for a plugin's own
-workspace views. `open(componentId, target?, origin?)` shows one beside the
-conversation, `href(componentId, target?)` returns a link that opens it on its
-own, and `subscribeTarget(listener)` delivers each target the component's own
+workspace views. `open(componentId, target?, origin?)` opens a view in the
+active Session's Dock or in the main pane when no Session is active.
+`href(componentId, target?)` returns a link that opens the view on its own,
+and `subscribeTarget(listener)` delivers each target the component's own
 view is shown with, the current one first. A target is an opaque string the
 view's component defines and validates, such as a document and an object in
 it; the Host only carries it in the URL and drops it when another view is

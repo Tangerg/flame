@@ -2741,10 +2741,71 @@ providers exited. Both Runtimes required a second interrupt while draining.
 Cleanup verified all four ports closed and removed the private app
 registrations, profiles, fixtures, logs and ten ignored checkout outputs.
 
-Project research's Materials list is the next alignment check. Its entries
-use full-width action buttons for document titles and sources of different
-lengths. A populated Project is needed to judge wrapping and selection as
-the Dock narrows.
+The next [Project research check](#project-research-rows-and-their-reading-context-2026-12-01)
+followed short and long materials into their reader.
+
+### Project research rows and their reading context (2026-12-01)
+
+In a real Project with three materials and two accepted claims, the list
+used ordinary buttons sized to their text. At a 480 px Dock width, material
+names started 10 px farther in than the section heading. The default filename
+read `brief.md · brief.md`. A long document title and its source path ran
+together over five lines. Reading a material left its list row visually
+indistinguishable from the others once the pointer and keyboard focus moved.
+
+The installed Knowledge Base component now renders the Materials and
+Research claims lists with the published `RecordGroup`, `RecordButton` and
+`RecordSummary` from `@flame/ui`. A title appears once, with a distinct source
+path or translated claim status on its own line. Each list identifies its
+current row from the ID and exact revision actually displayed. Opening a
+list row still reads the latest revision. A retained citation can show an
+older revision of the same material.
+
+The Project home action also exposed a placement error. With no active
+Session, it wrote a Dock URL for the Project and displayed an empty
+conversation. With a Session selected, the same action opened the research
+panel. Workspace navigation now directs a foreground Dock request to the
+main pane when no Session owns a Dock. It carries the opaque target and
+captures the originating control through the existing inspection path.
+
+ZCode's `WorkspaceFileTreeRowView` anchors file identity at the leading
+edge. HeroUI's ListBox example groups a label with its secondary identity.
+Flame's Deliverables archive already uses the shared record row and its
+current-item treatment. The research lists use that same public contract.
+
+In the signed Wails app, opening Project research from Project home with
+no Session showed all three materials in the main pane. Escape restored
+focus to the Project research button. With a Session active, the same action
+opened a 480 px Dock. The long material opened at page one and advanced to
+page two. At 320 px, titles, source paths and document text shared a leading
+edge, and the row chevrons stayed aligned. Opening a claim's cited line
+showed the retained first revision without selecting the second revision's
+row. Selecting that row showed the updated line and its full-width selection
+survived moving focus to another control in dark mode. Returning to the
+composer and typing inserted a digit at the draft's original caret.
+
+The plugin and host typechecks, 84 Web contracts, locale checks, installed
+resource checks and serial `make check-native` passed. The private Runtime
+selected the rebuilt Knowledge Base ESM, and all 37 staged components matched
+the package bytes. The UI import check covered 1,248 files. All 492 cross-feature
+references entered public modules. The 34 atoms had no upward dependency.
+All 178 installed-component imports used the host's nine public module entries.
+The host was built at `c0847f4a7`; the intervening GitHub provider change at
+`fbefc0eb3` did not change these UI or desktop inputs.
+
+The isolated Runtime retained three materials across four revisions and two
+claims, one current and one needing recheck. The Session had zero Runs.
+The local provider handled four embeddings and served its catalog five
+times. No external model was used. Both Wails apps, both private Runtimes,
+their plugin processes and the provider exited. The four ports were closed;
+the private app registration, profiles, data and ten build outputs were
+removed.
+
+Two follow-ups were visible on this path. A populated Research inbox notice
+indents its title 10 px past its status in both the narrow Dock and the main
+pane. Returning from cited evidence to Project research also consumed the
+back action while leaving the material target on screen. The next inspection
+should start with the originating notice, claim and evidence in view.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

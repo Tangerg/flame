@@ -138,12 +138,14 @@ export function createWorkspaceNavigation(
     target?: string,
   ): void {
     inspectFrom(id, origin);
+    const targetPatch = target === undefined ? {} : { target };
+    // A Session owns its Dock tabs. Without one, the view opens in the main pane.
+    if (arrival === "alone" && navigation.get().session === "") {
+      navigation.go({ view: id, dock: null, ...targetPatch });
+      return;
+    }
     useContextDockStore.getState().adoptDockLocation(id);
-    navigation.go(
-      arrival === "alone"
-        ? { view: null, dock: id, ...(target === undefined ? {} : { target }) }
-        : { dock: id },
-    );
+    navigation.go(arrival === "alone" ? { view: null, dock: id, ...targetPatch } : { dock: id });
   }
 
   function closeDockView(id: string): void {
