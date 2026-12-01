@@ -3,9 +3,6 @@ package terminal
 import (
 	"context"
 	"fmt"
-	"strings"
-
-	"github.com/Tangerg/oolong/ui/core/text"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -18,22 +15,19 @@ const findPlaceholder = "text"
 
 type transcriptSearch struct {
 	worker   *readingSearch
-	query    string
 	announce bool
-	matches  []base.Match
-	current  int
 	cursor   transcriptSearchCursor
 }
 
 type transcriptSearchCursor struct {
-	blockID           transcriptEntryID
+	blockID           base.BlockID
 	rowOffset, column int
 	index             int
 	present           bool
 }
 
 func newTranscriptSearch() transcriptSearch {
-	return transcriptSearch{worker: newReadingSearch(), current: -1}
+	return transcriptSearch{worker: newReadingSearch()}
 }
 
 func (s *transcriptSearch) Close() {
@@ -42,65 +36,28 @@ func (s *transcriptSearch) Close() {
 	}
 }
 
-func (s *transcriptSearch) Find(view *transcriptView, query string) {
-	s.query = strings.TrimSpace(query)
-	s.announce = s.query != ""
-	s.matches, s.current = nil, -1
-	s.cursor = transcriptSearchCursor{}
-	s.worker.Submit(view.searchRows(), s.query, 0)
+func (t *transcriptView) Find(query string) {
+	t.search.worker.Find(t.content, query)
+	t.search.announce = t.search.worker.query != ""
+	t.search.cursor = transcriptSearchCursor{}
 }
 
-func (s *transcriptSearch) Refresh(view *transcriptView) {
-	if s.query != "" {
-		s.worker.Submit(view.searchRows(), s.query, 0)
+func (t *transcriptView) StepMatch(delta int) bool {
+	index, ok := stepReadingMatch(t.content, delta)
+	if ok {
+		t.search.rememberCursor(t.content.Layout(), t.content.Matches()[index], index)
 	}
+	return ok
 }
 
-func (s *transcriptSearch) Reset() {
-	s.query, s.matches, s.current, s.announce = "", nil, -1, false
-	s.cursor = transcriptSearchCursor{}
-	s.worker.Submit(nil, "", 0)
-}
-
-func (s *transcriptSearch) Results() <-chan readingSearchResult { return s.worker.Results() }
-
-func (s *transcriptSearch) Accept(view *transcriptView, result readingSearchResult) (accepted, announce bool) {
-	if !s.worker.Current(result) {
-		return false, false
-	}
-	next := s.matchIndex(view, result.Matches)
-	s.matches = result.Matches
-	if len(s.matches) > 0 {
-		s.current = next
-		s.rememberCursor(view)
-	} else {
-		s.current = -1
-		s.cursor = transcriptSearchCursor{}
-	}
-	announce, s.announce = s.announce, false
-	return true, announce
-}
-
-func (s *transcriptSearch) Step(view *transcriptView, delta int) bool {
-	if len(s.matches) == 0 {
-		return false
-	}
-	s.current = (s.current + delta) % len(s.matches)
-	if s.current < 0 {
-		s.current += len(s.matches)
-	}
-	s.rememberCursor(view)
-	return true
-}
-
-func (s *transcriptSearch) matchIndex(view *transcriptView, matches []base.Match) int {
+func (s *transcriptSearch) matchIndex(layout base.TranscriptLayout, matches []base.Match) int {
 	if len(matches) == 0 || !s.cursor.present {
 		return 0
 	}
 	best := -1
 	var bestRowDistance, bestColumnDistance uint
 	for index, match := range matches {
-		id, offset, ok := view.entryAtRow(match.Row)
+		id, offset, ok := layout.At(match.Row)
 		if !ok || id != s.cursor.blockID {
 			continue
 		}
@@ -121,24 +78,9 @@ func (s *transcriptSearch) matchIndex(view *transcriptView, matches []base.Match
 	return min(s.cursor.index, len(matches)-1)
 }
 
-func (s *transcriptSearch) rememberCursor(view *transcriptView) {
-	if s.current < 0 || s.current >= len(s.matches) {
-		s.cursor = transcriptSearchCursor{}
-		return
-	}
-	match := s.matches[s.current]
-	id, offset, ok := view.entryAtRow(match.Row)
-	if !ok {
-		s.cursor = transcriptSearchCursor{}
-		return
-	}
-	column := 0
-	if len(match.Spans) > 0 {
-		column = match.Spans[0].Col
-	}
-	s.cursor = transcriptSearchCursor{
-		blockID: id, rowOffset: offset, column: column, index: s.current, present: true,
-	}
+func (s *transcriptSearch) rememberCursor(layout base.TranscriptLayout, match base.Match, index int) {
+	id, offset, ok := layout.At(match.Row)
+	s.cursor = transcriptSearchCursor{blockID: id, rowOffset: offset, column: match.Spans[0].Col, index: index, present: ok}
 }
 
 func unsignedDistance(left, right int) uint {
@@ -146,74 +88,6 @@ func unsignedDistance(left, right int) uint {
 		left, right = right, left
 	}
 	return uint(left) - uint(right)
-}
-
-func (t *transcriptView) Find(query string) { t.search.Find(t, query) }
-
-func (t *transcriptView) refreshSearch() { t.search.Refresh(t) }
-
-func (t *transcriptView) SearchResults() <-chan readingSearchResult { return t.search.Results() }
-
-func (t *transcriptView) AcceptSearch(result readingSearchResult) (accepted, announce bool) {
-	accepted, announce = t.search.Accept(t, result)
-	if accepted && announce {
-		t.revealSearchMatch()
-	}
-	return accepted, announce
-}
-
-func (t *transcriptView) StepMatch(delta int) bool {
-	if !t.search.Step(t, delta) {
-		return false
-	}
-	return t.revealSearchMatch()
-}
-
-func (t *transcriptView) revealSearchMatch() bool {
-	if t.search.current < 0 || t.search.current >= len(t.search.matches) {
-		return false
-	}
-	match := t.search.matches[t.search.current]
-	t.scroll.Reveal(match.Row, match.Row+max(len(match.Spans)-1, 0))
-	return true
-}
-
-func (s *transcriptSearch) presentationFor(layout base.TranscriptLayout) ([]base.Match, int) {
-	if s.query == "" {
-		return nil, -1
-	}
-	result, err := base.Scan(context.Background(), base.ScanConfig{Query: s.query, Rows: layout.Rows(layout.StartRow(), layout.Height()), StartRow: layout.StartRow()})
-	if err != nil {
-		return nil, -1
-	}
-	return result.Matches, min(s.current, len(result.Matches)-1)
-}
-
-func (t *transcriptView) searchRows() []text.Row {
-	width := max(t.projected.Value().Width(), 1)
-	var rows []text.Row
-	for _, id := range t.order {
-		if body := t.entries[id].projection; body != nil {
-			rows = append(rows, body.Rows(width)...)
-		}
-	}
-	return rows
-}
-
-func (t *transcriptView) entryAtRow(row int) (transcriptEntryID, int, bool) {
-	width, top := max(t.projected.Value().Width(), 1), 0
-	for _, id := range t.order {
-		body := t.entries[id].projection
-		if body == nil {
-			continue
-		}
-		height := body.HeightForWidth(width)
-		if row >= top && row < top+height {
-			return id, row - top, true
-		}
-		top += height
-	}
-	return 0, 0, false
 }
 
 type liveSearch struct {
@@ -276,39 +150,32 @@ func (p *liveSearch) step(delta int) {
 }
 
 func (p *liveSearch) listen() {
-	results := p.transcript().SearchResults()
-	operations := p.tasks.operations
-	operations.Go(searchOperation, func(ctx context.Context, lease operationLease) {
-		for {
-			select {
-			case result, ok := <-results:
-				if !ok {
-					return
-				}
-				if err := post(ctx, p.tasks.dispatch, func() {
-					if operations.Current(lease) {
-						p.accept(result)
-					}
-				}); err != nil {
-					return
-				}
-			case <-ctx.Done():
+	view := p.transcript()
+	p.tasks.operations.Go(searchOperation, func(ctx context.Context, lease operationLease) {
+		view.search.worker.listen(ctx, p.tasks, lease, func() *base.Transcript { return view.content }, func(result readingSearchResult) {
+			accepted, err := view.search.worker.accept(view.content, result)
+			if err != nil {
+				p.notify(fmt.Sprintf("search failed: %v", err))
 				return
 			}
-		}
+			if !accepted {
+				return
+			}
+			search := &view.search
+			if len(result.Matches) > 0 {
+				layout := result.request.layout
+				index := search.matchIndex(layout, result.Matches)
+				search.rememberCursor(layout, result.Matches[index], index)
+				if search.announce {
+					view.content.RevealMatch(index)
+				} else {
+					view.content.SelectMatch(index)
+				}
+			}
+			if search.announce {
+				search.announce = false
+				p.notify(fmt.Sprintf("%d match(es) for %q", len(result.Matches), result.Query))
+			}
+		})
 	})
-}
-
-func (p *liveSearch) accept(result readingSearchResult) {
-	if !p.transcript().search.worker.Current(result) {
-		return
-	}
-	if result.Err != nil {
-		p.notify(fmt.Sprintf("search failed: %v", result.Err))
-		return
-	}
-	accepted, announce := p.transcript().AcceptSearch(result)
-	if accepted && announce {
-		p.notify(fmt.Sprintf("%d match(es) for %q", len(result.Matches), result.Query))
-	}
 }

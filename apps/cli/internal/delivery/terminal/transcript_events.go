@@ -93,7 +93,6 @@ func (t *transcriptView) delta(key string, delta conversation.BlockDelta) error 
 	if err := t.prepareLiveText(live); err != nil {
 		return err
 	}
-	t.refreshSearch()
 	return nil
 }
 
@@ -128,7 +127,6 @@ func (t *transcriptView) deltaTool(key string, delta conversation.BlockDelta) er
 		tracked.block.AppendOutput(delta.Text)
 		t.projectEntry(tracked.id)
 	}
-	t.refreshSearch()
 	t.announceSelection()
 	return nil
 }
@@ -167,7 +165,6 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 		id := t.append(t.presentImage(image))
 		t.history.Append(block.RunID, id)
 	}
-	t.refreshSearch()
 	return nil
 }
 
@@ -195,7 +192,6 @@ func (t *transcriptView) completeLiveTool(block conversation.Block) bool {
 	if len(live.blocks) == 0 {
 		return false
 	}
-	t.refreshSearch()
 	t.announceSelection()
 	return true
 }
@@ -225,7 +221,6 @@ func (t *transcriptView) rejectLivePresentation() {
 		delete(t.tools, id)
 	}
 	t.finishPendingQuestions("")
-	t.refreshSearch()
 	t.announceSelection()
 }
 
@@ -234,6 +229,5 @@ func (t *transcriptView) settleRun(runID string) {
 	if t.activeToolGroup != nil && t.activeToolGroup.runID == runID {
 		t.sealToolGroup()
 	}
-	t.refreshSearch()
 	t.announceSelection()
 }

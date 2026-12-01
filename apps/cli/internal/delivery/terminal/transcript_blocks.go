@@ -22,7 +22,6 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 	if block.Kind == conversation.BlockTool {
 		if tool, grouped := groupedTool(rendered); grouped {
 			t.addGroupedTool(block.RunID, tool)
-			t.refreshSearch()
 			return nil
 		}
 	}
@@ -54,7 +53,6 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 			t.toolViews = append(t.toolViews, trackedToolView{id: id, block: mutable})
 		}
 	}
-	t.refreshSearch()
 	return nil
 }
 
@@ -74,7 +72,6 @@ func (t *transcriptView) beginTool(block conversation.Block) error {
 		group := t.addGroupedTool(block.RunID, tool)
 		tracked := trackedTool{id: group.id, block: tool}
 		t.tools[key] = liveTool{blocks: []trackedTool{tracked}, group: group}
-		t.refreshSearch()
 		return nil
 	}
 	t.sealToolGroup()
@@ -94,7 +91,6 @@ func (t *transcriptView) beginTool(block conversation.Block) error {
 		}
 	}
 	t.tools[key] = live
-	t.refreshSearch()
 	return nil
 }
 

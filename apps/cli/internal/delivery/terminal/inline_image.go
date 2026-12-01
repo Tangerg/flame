@@ -99,7 +99,6 @@ func (t *transcriptView) prepareImage(id transcriptEntryID, pending *terminalIma
 			}
 			t.projectEntry(id)
 			t.settleEntry(id)
-			t.refreshSearch()
 		})
 		owner.failDelivery(delivery)
 		if image != nil && !transferred {

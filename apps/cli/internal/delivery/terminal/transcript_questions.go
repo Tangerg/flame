@@ -22,7 +22,6 @@ func (t *transcriptView) revealAnsweredQuestion(block conversation.Block) bool {
 	t.projectEntry(tracked.id)
 	t.settleEntry(tracked.id)
 	delete(t.pendingQuestions, key)
-	t.refreshSearch()
 	t.announceSelection()
 	return true
 }
