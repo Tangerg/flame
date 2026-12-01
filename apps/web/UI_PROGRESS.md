@@ -3165,6 +3165,74 @@ scene then showed a different break. Search completion kept the active
 closed summary. Focus fell to the page and reopening showed an unfiltered
 Read result. That transition supplies the next reading task.
 
+### Read tool evidence while the final reply arrives (2026-12-02)
+
+A signed Wails baseline let a reader filter the installed Read result while
+a sibling Search ran. Search completion kept the query and focus. The
+final reply combined the reasoning and tools into a folded activity wave.
+The Read reader remounted when the wave opened. Its retained expanded flag
+reopened the body, and its lost local query brought back all source rows.
+
+`MessageBlock` now keeps the anchors of activity units that receive native
+focus in the mounted message. `BlockRenderer` keeps the original keyed
+siblings when a proposed wave contains one of those anchors. The installed
+result still owns filtering and scrolling. The tool group still owns its
+automatic and manual disclosure. Reasoning anchors use the recorded Item
+identity. An untouched wave continues to fold after the reply.
+
+ZCode's `ToolCallBlocks/ToolLayout.tsx` associates disclosure with the
+tool identity. ChatGPT's shipped `mcp-tool-item-content` associates result
+and argument reading with the tool call. HeroUI's controlled Disclosure
+and the APG pattern clarify which trigger changes expansion. React's
+tree-position rule explains the lost state. Ace Design's Alpaca chat and
+Marketer workspace screens inform the reading axis and separation of
+working material. The live behavior is checked in Wails.
+[React state preservation](https://react.dev/learn/preserving-and-resetting-state)
+[APG Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+[Alpaca](https://acedesign.io/work/alpaca)
+[Marketer](https://acedesign.io/work/marketer)
+
+#### Native Wails
+
+- English, light, 14 px, Flame Orange and full motion. A mouse opened Read
+  and its Find field. Filtering and scrolling a 96-line capture held the
+  `session` query at a 315 px internal offset. Search completion and the
+  final reply retained the same Read button, result viewport and focused
+  input. The transcript moved the visible field from y=258 to y=208
+  when the reply appeared. Escape returned to the result. Command-L
+  continued `Check current evidence. Continue.` in the original draft.
+- Chinese, dark, 18 px, custom blue and motion off. Native left tiling
+  produced a 1121 × 950 CSS px viewport with a 320 px Dock. Tab and Return
+  entered Read after opening the reasoning. When the final reply arrived,
+  the same Composer held focus and the original draft. The Read viewport
+  retained `中文证据` and its 315 px offset. Opening `reading-guide.md` through
+  the keyboard action showed the installed Markdown reader. Escape focused
+  the source action. Closing and reopening Read and its tool group kept
+  the filter available. The draft continued as `保留阅读后的草稿。继续核对。`.
+- An untouched run folded the tool group at Search completion and the wave
+  at the final reply. Pointer opened the compact summary, exposing the
+  reasoning and both tool rows. Return closed it from the same control.
+
+The loopback fixture delivers canonical events through the client Run
+event fold. The qualification covers the rendered transcript and installed
+readers in real Wails, with the Lab's captured inputs. Live Runtime Tool
+execution, system IME and VoiceOver speech are outside this sample.
+
+#### Repository checks
+
+The clean source passed Web types, 84 contract tests, the repository
+dependency-boundary check, all five Lab documents, eight locales,
+bootstrap, installed resources, 26 bundle checks and production plugin
+linkage. `make check-native` passed Desktop tests, macOS deployment and
+signature verification. The private event driver was removed before the
+clean builds. The Runtime HTTP totals belong to the earlier catalog batch.
+
+Remote main advanced to `d08c018fd` with Runtime history and retirement
+work. The foreground Web, Desktop, shared UI and installed component
+inputs match the native qualification. The signed native gate passed
+again after rebasing. The three private app instances, registration,
+profiles, loopback listener, logs and worktree build outputs were removed.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

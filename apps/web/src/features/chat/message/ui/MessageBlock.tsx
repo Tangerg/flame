@@ -240,6 +240,7 @@ function MessageBlockInner({
   const t = useT();
   const composer = useComposer();
   const columnRef = useRef<HTMLDivElement>(null);
+  const [retainedActivity, setRetainedActivity] = useState<ReadonlySet<string>>(() => new Set());
   const {
     replacement: draftReplacement,
     setReplacement: setDraftReplacement,
@@ -297,7 +298,14 @@ function MessageBlockInner({
     );
   }
 
-  const content = renderMessageBlocks(row, ctx, standaloneToolResult, answerFollows);
+  const content = renderMessageBlocks(row, ctx, standaloneToolResult, answerFollows, {
+    retainedActivity,
+    retainActivity(anchor) {
+      setRetainedActivity((current) =>
+        current.has(anchor) ? current : new Set(current).add(anchor),
+      );
+    },
+  });
 
   const roleLabel = t(isUser ? "role.user" : "role.assistant");
 

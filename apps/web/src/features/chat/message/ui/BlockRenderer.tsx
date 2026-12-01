@@ -119,7 +119,7 @@ export function renderBlock(
       return renderToolBlock(block, facts, ctx, inlineRenderer);
 
     case "reasoning":
-      return <ReasoningBlock key={key} text={block.text} status={block.status} />;
+      return <ReasoningBlock key={block.itemId} text={block.text} status={block.status} />;
 
     case "approval":
       return (
@@ -198,7 +198,14 @@ export function renderMessageBlocks(
   { message, facts }: Pick<TranscriptRow, "message" | "facts">,
   ctx: BlockCtx,
   standaloneToolResult: StandaloneToolResultFor,
-  answerFollows = false,
+  answerFollows: boolean,
+  {
+    retainedActivity,
+    retainActivity,
+  }: {
+    retainedActivity: ReadonlySet<string>;
+    retainActivity(anchor: string): void;
+  },
 ) {
   const blocks = narratedBlocks(message.blocks, facts.toolCalls, standingTool);
   const standaloneResults = new Map<string, StandaloneToolResult>();
@@ -218,14 +225,37 @@ export function renderMessageBlocks(
       const result = standaloneResults.get(tool.id);
       if (result) return result.renderer ? "inline" : "standalone";
     },
-  ).filter((unit) => unit.kind !== "block" || unit.block !== ctx.questionInComposer);
+  )
+    .filter((unit) => unit.kind !== "block" || unit.block !== ctx.questionInComposer)
+    .flatMap((unit) => {
+      // Folding would reparent the visited reader and discard its local state.
+      if (
+        unit.kind === "wave" &&
+        unit.units.some((member) => retainedActivity.has(renderUnitAnchor(message.id, member)))
+      )
+        return unit.units;
+      return [unit];
+    });
   return units.map((unit, index) => {
     const anchor = renderUnitAnchor(message.id, unit);
+    const activity =
+      unit.kind === "toolGroup" ||
+      (unit.kind === "block" &&
+        (unit.block.kind === "reasoning" ||
+          (unit.block.kind === "tool" && !standaloneResults.has(unit.block.itemId))));
     return (
       <motion.div
         key={renderUnitKey(message.id, unit)}
         {...stepEnter}
         {...{ [BLOCK_ANCHOR_ATTR]: anchor }}
+        onFocusCapture={
+          activity
+            ? (event) => {
+                if (event.nativeEvent.composedPath().includes(event.currentTarget))
+                  retainActivity(anchor);
+              }
+            : undefined
+        }
         className={
           stylex.props(styles.arrival, seamStep[unitSeam(units[index - 1], unit) ?? "none"])
             .className
