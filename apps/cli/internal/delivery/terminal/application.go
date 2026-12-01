@@ -217,7 +217,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		report: a.reportWorkbenchIssue, link: a, transcript: func() *transcriptView { return a.transcript },
 		status: a.status, header: a.header, activity: a.activity,
 	}
-	a.tasks = taskRunner{operations: a.operations, dispatch: loop.Dispatcher(), settled: func() { a.runs.drainQueue() }}
+	a.tasks = taskRunner{operations: a.operations, dispatch: loop.Dispatcher(), scene: loop.Scene(), settled: func() { a.runs.drainQueue() }}
 	a.runs.tasks = a.tasks
 	a.composer = &promptComposer{
 		attachments: cfg.attachments, workbench: cfg.workbench, session: &a.lifecycle.state,

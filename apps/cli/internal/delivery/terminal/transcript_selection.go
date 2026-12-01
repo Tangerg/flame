@@ -183,7 +183,7 @@ func (t *transcriptView) revealSelected() {
 	if t.selected == nil {
 		return
 	}
-	top, width := 0, max(t.projected.Value().Width(), 1)
+	top, width := 0, max(t.content.Layout().Width(), 1)
 	for _, id := range t.order {
 		body := t.entries[id].projection
 		if body == nil {
@@ -232,7 +232,6 @@ func (t *transcriptView) mutateSelectedDisclosure(mutate func(toolDisclosure)) b
 	if tool.Expanded() != before {
 		t.projectEntry(*t.selected)
 		t.revealSelected()
-		t.refreshSearch()
 	}
 	t.announceSelection()
 	return true

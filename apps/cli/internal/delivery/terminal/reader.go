@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"context"
 	"fmt"
 	"image"
 	"strings"
@@ -67,13 +66,11 @@ type readerPane struct {
 	selection        *base.Selection
 	group            *scene.Group
 	body             *scene.Group
-	blocks           []base.Block
+	surface          *kit.Transcript
 	viewport         scene.Snapshot[image.Point]
 	selectionGesture readerSelectionGesture
 	search           *readingSearch
-	matches          []base.Match
-	current          int
-	query            string
+	preferredMatch   int
 	problem          string
 	refreshFailure   string
 	title            string
@@ -95,7 +92,7 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 	keys.Bind(readerClose, input.Chord{Code: input.Esc})
 	r := &readerPane{
 		theme: theme, glyphs: glyphs, syntax: syntax, wheel: wheel, clipboard: clipboard,
-		keys: keys, search: newReadingSearch(), current: -1,
+		keys: keys, search: newReadingSearch(), preferredMatch: -1,
 	}
 	r.body = scene.NewGroup(scene.GroupConfig{Overlay: true, Element: scene.ElementConfig{Key: "reader-body", Focusable: func() bool { return true }, Preview: func(event scene.Event) scene.EventResult {
 		if !event.CurrentLayout() {
@@ -126,8 +123,7 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 
 func (r *readerPane) Open(target readerTarget) {
 	r.CloseDocument()
-	r.query, r.problem, r.matches, r.current = "", "", nil, -1
-	r.search.Submit(nil, "", 0)
+	r.Find("")
 	if target.source != nil {
 		r.observingSource = true
 		placement := readerAtTop
@@ -175,9 +171,7 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 	}
 	r.resetContent(blocks, placement)
 	r.selection.Clear()
-	if r.query != "" {
-		r.search.Submit(r.searchRows(), r.query, 0)
-	}
+
 }
 
 func (r *readerPane) resetContent(blocks []base.Block, placement readerPlacement) {
@@ -190,7 +184,7 @@ func (r *readerPane) resetContent(blocks []base.Block, placement readerPlacement
 		r.content.Close()
 	}
 	view := kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys}, Theme: r.theme, Glyphs: r.glyphs})
-	r.content, r.blocks = view.Controller(), blocks
+	r.surface, r.content = view, view.Controller()
 	r.scroll, r.selection = r.content.Scroll(), r.content.Selection()
 	r.scroll.SetWheel(r.wheel)
 	for _, block := range blocks {
@@ -226,28 +220,9 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 	width, height := frame.Size()
 	body := frame.Sub(grid.Area(0, 0, width, max(height-1, 0)))
 	r.viewport.Stage(frame, body.Bounds().Size())
-	window := r.content.StageWindow(body)
-	window.Content.Draw(window.Body, window.BodyFrom)
-	paintReadingSelection(window.Body, window.BodyFrom, window.Content, r.selection, r.theme.Selection)
-	result, err := base.Scan(context.Background(), base.ScanConfig{Query: r.query, Rows: window.Content.Rows(window.Content.StartRow(), window.Content.Height()), StartRow: window.Content.StartRow()})
-	if err == nil {
-		paintReadingMatches(window.Body, window.BodyFrom, result.Matches, r.current, r.theme)
-	}
+	window := r.surface.Draw(body)
 	footer := frame.Sub(grid.Area(0, max(height-1, 0), width, min(height, 1)))
 	kit.Label{Text: r.footerAt(window.Content.Height(), window.BodyFrom-window.Content.StartRow(), max(height-1, 1)), Style: r.theme.Subtle, Align: layout.End, Ellipsis: r.glyphs.Ellipsis}.Draw(footer.View)
-}
-
-func (r *readerPane) searchRows() []text.Row {
-	width := max(r.viewport.Value().X, 1)
-	var rows []text.Row
-	for _, block := range r.blocks {
-		if body, ok := block.(text.Projector); ok {
-			rows = append(rows, body.Rows(width)...)
-		} else {
-			rows = append(rows, make([]text.Row, block.HeightForWidth(width))...)
-		}
-	}
-	return rows
 }
 
 func (r *readerPane) footerAt(total, offset, window int) string {
@@ -264,8 +239,8 @@ func (r *readerPane) footerAt(total, offset, window int) string {
 	last := min(offset+window, total)
 	percent := min((last*100)/total, 100)
 	search := ""
-	if r.query != "" {
-		search = fmt.Sprintf(" · %d matches", len(r.matches))
+	if r.search.query != "" {
+		search = fmt.Sprintf(" · %d matches", r.content.MatchCount(r.content.Layout()))
 	}
 	return fmt.Sprintf("rows %d-%d/%d · %d%%%s · ctrl+f search · alt+c copy · esc close", first, last, total, percent, search)
 }
@@ -370,57 +345,42 @@ func (r *readerPane) interruptSelectionGesture() {
 	r.selection.Done()
 }
 
-func (r *readerPane) Closed() { r.CloseDocument() }
+func (r *readerPane) Closed() { r.CloseDocument(); r.Find("") }
 
 func (r *readerPane) Find(query string) {
-	r.query = strings.TrimSpace(query)
-	r.problem, r.matches, r.current = "", nil, -1
-	r.search.Submit(r.searchRows(), r.query, 0)
+	r.problem, r.preferredMatch = "", -1
+	r.search.Find(r.content, query)
 }
 
-func (r *readerPane) AcceptSearch(result readingSearchResult) bool {
-	if !r.search.Current(result) {
-		return false
+func (r *readerPane) acceptSearch(result readingSearchResult) {
+	accepted, err := r.search.accept(r.content, result)
+	if err != nil {
+		r.problem = "search: " + err.Error()
+		return
 	}
-	if result.Err != nil {
-		r.problem = "search: " + result.Err.Error()
-		r.matches, r.current = nil, -1
-		return true
+	if !accepted {
+		return
 	}
 	r.problem = ""
-	navigate := r.current < 0
-	r.matches = result.Matches
-	r.current = min(r.current, len(r.matches)-1)
-	if len(r.matches) > 0 {
-		r.current = max(r.current, 0)
+	if len(result.Matches) == 0 {
+		return
 	}
-	if navigate {
-		r.revealMatch()
+	index := max(0, min(r.preferredMatch, len(result.Matches)-1))
+	if r.preferredMatch < 0 {
+		r.content.RevealMatch(index)
+	} else {
+		r.content.SelectMatch(index)
 	}
-	return true
+	r.preferredMatch = index
 }
 
 func (r *readerPane) StepMatch(delta int) bool {
-	if len(r.matches) == 0 {
-		return false
+	index, ok := stepReadingMatch(r.content, delta)
+	if ok {
+		r.preferredMatch = index
 	}
-	r.current = (r.current + delta) % len(r.matches)
-	if r.current < 0 {
-		r.current += len(r.matches)
-	}
-	return r.revealMatch()
+	return ok
 }
-
-func (r *readerPane) revealMatch() bool {
-	if r.current < 0 || r.current >= len(r.matches) {
-		return false
-	}
-	match := r.matches[r.current]
-	r.scroll.Reveal(match.Row, match.Row+max(len(match.Spans)-1, 0))
-	return true
-}
-
-func (r *readerPane) SearchResults() <-chan readingSearchResult { return r.search.Results() }
 
 func (r *readerPane) ObservingSource() bool {
 	return r != nil && r.observingSource

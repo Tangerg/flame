@@ -330,6 +330,7 @@ func (o *operationOwner) release(lease operationLease, cancel context.CancelFunc
 }
 
 type taskRunner struct {
+	scene      program.Scene
 	operations *operationOwner
 	dispatch   program.Dispatcher
 	settled    func()

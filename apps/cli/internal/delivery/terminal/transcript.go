@@ -28,6 +28,7 @@ type transcriptView struct {
 	look   markdown.Look
 	syntax highlight.Renderer
 
+	surface   *kit.Transcript
 	content   *base.Transcript
 	scroll    *base.Scroll
 	selection *base.Selection
@@ -36,7 +37,6 @@ type transcriptView struct {
 	nextEntry transcriptEntryID
 
 	nativeEntries map[base.BlockID]transcriptEntryID
-	projected     scene.Snapshot[base.TranscriptLayout]
 	viewport      scene.Snapshot[int]
 
 	search           transcriptSearch
@@ -131,7 +131,6 @@ func (t *transcriptView) ToggleDetails() {
 	if selectedChanged {
 		t.revealSelected()
 	}
-	t.refreshSearch()
 	t.announceSelection()
 }
 
@@ -188,14 +187,9 @@ func newTranscriptView(
 func (t *transcriptView) Element() scene.Element { return t.group.Element() }
 
 func (t *transcriptView) Draw(frame scene.Frame) {
-	window := t.content.StageWindow(frame)
+	window := t.surface.Draw(frame)
 	_, viewportHeight := frame.Size()
 	t.viewport.Stage(frame, viewportHeight)
-	t.projected.Stage(frame, window.Content)
-	window.Content.Draw(window.Body, window.BodyFrom)
-	paintReadingSelection(window.Body, window.BodyFrom, window.Content, t.selection, t.theme.Selection)
-	matches, current := t.search.presentationFor(window.Content)
-	paintReadingMatches(window.Body, window.BodyFrom, matches, current, t.theme)
 	t.paintSelectionMarker(window)
 	if t.content.Len() == 0 && t.entrance != nil {
 		t.entrance.Draw(frame.View)
@@ -374,7 +368,6 @@ func (t *transcriptView) finishMarkdown(id transcriptEntryID, block *markdownBlo
 	if t.media != nil && t.media.start(block, func() {
 		t.projectEntry(id)
 		t.settleEntry(id)
-		t.refreshSearch()
 	}) {
 		t.projectEntry(id)
 		return
@@ -390,7 +383,6 @@ func (t *transcriptView) Append(block base.Block) {
 
 func (t *transcriptView) append(block base.Block) transcriptEntryID {
 	id := t.place(block, settledEntry)
-	t.refreshSearch()
 	return id
 }
 
@@ -487,7 +479,6 @@ func (t *transcriptView) DiscardExcess() {
 		t.syncSelectedEntry()
 		t.announceSelection()
 	}
-	t.refreshSearch()
 }
 
 func (t *transcriptView) Reset() {
@@ -501,7 +492,7 @@ func (t *transcriptView) Reset() {
 		t.releaseEntry(entry)
 	}
 	clear(t.textStreams)
-	t.search.Reset()
+	t.Find("")
 	clear(t.tools)
 	clear(t.pendingQuestions)
 	t.history.Reset()
