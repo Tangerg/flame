@@ -10,8 +10,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
+	"github.com/Tangerg/flame/packages/go-sdk/httpresponse"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
+	scopea2a "github.com/Tangerg/scope/a2a"
 
 	framevalue "github.com/Tangerg/frame/value"
 )
@@ -24,11 +26,9 @@ type agentSpec struct {
 }
 
 type agent struct {
-	info       wire.Agent
-	cardURL    string
-	cardOrigin httporigin.Origin
-	origins    []httporigin.Origin
-	authority  framevalue.Digest
+	info      wire.Agent
+	endpoint  scopea2a.Endpoint
+	authority framevalue.Digest
 }
 
 var agentName = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
@@ -68,22 +68,23 @@ func newAgent(spec agentSpec) (agent, error) {
 	if len(spec.AllowedRPCOrigins) > maxAgentRPCOrigins {
 		return agent{}, fmt.Errorf("a2a: at most %d RPC origins may be configured per agent", maxAgentRPCOrigins)
 	}
-	a := agent{info: wire.Agent{Name: spec.Name, Description: spec.Description}, cardURL: u.String(), cardOrigin: origin, origins: []httporigin.Origin{origin}}
+	origins := []string{origin.String()}
 	for _, raw := range spec.AllowedRPCOrigins {
 		u, origin, err := parseEndpoint(raw)
 		if err != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery {
 			return agent{}, errors.New("a2a: RPC origins must contain only scheme and authority")
 		}
-		a.origins = append(a.origins, origin)
+		origins = append(origins, origin.String())
 	}
-	slices.SortFunc(a.origins, func(a, b httporigin.Origin) int { return strings.Compare(a.String(), b.String()) })
-	a.origins = slices.Compact(a.origins)
-	identityParts := []string{a.cardURL}
-	for _, origin := range a.origins {
-		identityParts = append(identityParts, origin.String())
-	}
-	a.authority = identity.DigestStrings(identityParts...)
-	return a, nil
+	slices.Sort(origins)
+	origins = slices.Compact(origins)
+	client := httpresponse.NewClient(maxResponseBytes, errResponseLimit)
+	client.Timeout = rpcTimeout
+	return agent{
+		info:      wire.Agent{Name: spec.Name, Description: spec.Description},
+		endpoint:  scopea2a.Endpoint{CardURL: u.String(), AllowedRPCOrigins: origins, HTTPClient: client, CardTimeout: discoveryTimeout},
+		authority: identity.DigestStrings(append([]string{u.String()}, origins...)...),
+	}, nil
 }
 
 const maxEndpointBytes = 8192

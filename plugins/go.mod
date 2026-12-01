@@ -73,6 +73,7 @@ require (
 	github.com/Tangerg/flame/packages/go-sdk v0.1.134-dev.20261201.td7ecc43855db
 	github.com/Tangerg/frame v0.7.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
+	github.com/Tangerg/scope/a2a v0.64.1-0.20261201151210-851c23b0fc7e
 	github.com/Tangerg/scope/core v0.64.0
 	github.com/Tangerg/scope/models/alibaba v0.64.0
 	github.com/Tangerg/scope/models/anthropic v0.64.0
@@ -98,7 +99,7 @@ require (
 	github.com/Tangerg/scope/otel v0.64.0
 	github.com/Tangerg/scope/skills v0.64.0
 	github.com/Tangerg/scope/tools v0.64.0
-	github.com/a2aproject/a2a-go/v2 v2.8.0
+	github.com/a2aproject/a2a-go/v2 v2.9.0
 	github.com/google/uuid v1.6.0
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/samber/lo v1.53.0
