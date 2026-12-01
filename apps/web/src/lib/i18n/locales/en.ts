@@ -908,7 +908,11 @@ export const en = {
   "packages.module.selectSession": "Select a session to view this page.",
   "packages.loading": "Loading…",
   "packages.trust":
-    "Review the source, digest and inputs before trusting a release. Local executables run with your OS permissions. Following a catalog authorizes its future updates.",
+    "Review the source, digest and inputs before trusting a release. Standard-profile local executables run with your OS permissions. Following a catalog authorizes its future updates.",
+  "packages.requireIsolation": "Require an isolated release",
+  "packages.profile": "Execution profile",
+  "packages.isolated": "Isolated",
+  "packages.standard": "Standard",
   "packages.source": "Absolute package directory or ZIP path on the Runtime",
   "packages.source.label": "Source",
   "packages.install": "Install",
