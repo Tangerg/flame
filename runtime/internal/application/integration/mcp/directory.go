@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -148,9 +149,8 @@ func (c *Coordinator) completeDirectoryChange(write *mutationScope, settlement *
 	if err := project(write.ownerCtx); err != nil {
 		slog.ErrorContext(write.ownerCtx, "mcp: realize accepted directory change", telemetry.MCPServer(settlement.ServerID().String()), telemetry.Error(err))
 	}
-	event := c.statusQueue.prepare(settlement.ServerID())
 	err := settlement.Complete(write.ownerCtx)
 	write.unlock()
-	c.statusQueue.publish(event)
+	c.invalidations.Notify(invalidation.ForMCP(settlement.ServerID()))
 	return err
 }

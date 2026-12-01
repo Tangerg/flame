@@ -2653,8 +2653,8 @@ For ordinary user-configured sources, the MCP connection supervisor admits every
 attempt before configuration, execution resource or credential I/O. Admission withdraws the previous session and tools and
 publishes connecting from that same owner. Startup, reconnect and authorization
 share this lifecycle; supersession and shutdown cancel and join preparation as well
-as dialing. The application coordinates durable configuration, exposure and ordered
-identity-only invalidations without storing a second connection phase or tombstone.
+as dialing. The application sequences admitted configuration and connection changes.
+Identity-only invalidations lead clients to read the current state from its owner.
 A keyed reconnect commits its acknowledgement before the connection supervisor
 withdraws the previous session. The supervisor publishes the new transport
 outcome under the Runtime lifetime.

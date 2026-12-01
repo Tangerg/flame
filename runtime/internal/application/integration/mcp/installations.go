@@ -118,20 +118,17 @@ func (c *Coordinator) reconcileExternal(ctx context.Context) error {
 func (c *Coordinator) reconcileSources(ctx context.Context, origin mcpserver.OriginKind, servers []mcpserver.ID) error {
 	write, err := c.beginMutation(ctx)
 	if err != nil {
-		return errors.Join(err, c.refuseUnrealized(ctx, servers))
+		return err
 	}
 	defer write.close()
 	var result error
-	var events []*statusEvent
 	start := make(chan struct{})
 	defer close(start)
 	for _, id := range servers {
-		// Read the current owner under the supervisor's sequencing lock. A
-		// delayed reconcile may never dispatch a superseded command snapshot.
+		// A newer directory command may have replaced the configuration before this reconcile.
 		server, found, err := c.registry.Definition(write.ownerCtx, id)
 		if err != nil {
 			result = errors.Join(result, err, c.connections.Refuse(write.ownerCtx, id, mcpserver.FailureConfiguration))
-			events = append(events, c.statusQueue.prepare(id))
 			continue
 		}
 		if found {
@@ -139,31 +136,13 @@ func (c *Coordinator) reconcileSources(ctx context.Context, origin mcpserver.Ori
 		} else {
 			result = errors.Join(result, c.connections.Detach(id))
 		}
-		events = append(events, c.statusQueue.prepare(id))
 	}
 	if origin == mcpserver.OriginUser {
 		c.connections.ConfirmExternalDirectory()
 	}
 	write.unlock()
-	for _, event := range events {
-		c.statusQueue.publish(event)
-	}
-	return result
-}
-
-func (c *Coordinator) refuseUnrealized(ctx context.Context, servers []mcpserver.ID) error {
-	ctx = context.WithoutCancel(ctx)
-	var result error
-	for _, id := range servers {
-		server, found, err := c.registry.Definition(ctx, id)
-		if err != nil {
-			result = errors.Join(result, err)
-			continue
-		}
-		if found && server.Enabled {
-			result = errors.Join(result, c.connections.Refuse(ctx, id, mcpserver.FailureConfiguration))
-		}
-		c.invalidations.Notify(invalidation.ForMCP(id))
+	if len(servers) != 0 {
+		c.invalidations.Notify(invalidation.ForMCP(servers...))
 	}
 	return result
 }

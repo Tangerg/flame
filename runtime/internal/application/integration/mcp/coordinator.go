@@ -82,7 +82,6 @@ type Coordinator struct {
 	toolCatalog   toolCatalog
 	connections   Connections
 	mutationMu    sync.Mutex
-	statusQueue   *statusQueue
 	external      ExternalWorkflow
 	invalidations invalidation.Publish
 
@@ -113,7 +112,7 @@ func New(cfg Config) (*Coordinator, error) {
 			return nil, fmt.Errorf("mcp: %s is required", required.name)
 		}
 	}
-	coordinator := &Coordinator{
+	return &Coordinator{
 		external:      cfg.External,
 		registry:      cfg.Registry,
 		directory:     cfg.Directory,
@@ -121,11 +120,7 @@ func New(cfg Config) (*Coordinator, error) {
 		toolCatalog:   cfg.ToolCatalog,
 		connections:   cfg.Connections,
 		invalidations: cfg.Invalidations,
-	}
-	coordinator.statusQueue = newStatusQueue(func(name mcpserver.ID) {
-		coordinator.invalidations.Notify(invalidation.ForMCP(name))
-	})
-	return coordinator, nil
+	}, nil
 }
 
 func (c *Coordinator) BeginShutdown() {

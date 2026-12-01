@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -108,15 +109,16 @@ func (c *Coordinator) launchAuthorization(write *mutationScope, settlement *Auth
 	}
 	start := make(chan struct{})
 	defer close(start)
-	var event *statusEvent
-	err := c.dispatchConnection(write.ownerCtx, server, begin, start, func() { c.statusQueue.publish(event) }, func(outcome connectionOutcome) { finish(authorizationAttemptStatus(outcome)) })
+	err := c.dispatchConnection(write.ownerCtx, server, begin, start, func(outcome connectionOutcome) {
+		finish(authorizationAttemptStatus(outcome))
+	})
 	if err != nil {
 		slog.ErrorContext(write.ownerCtx, "mcp: start accepted authorization", telemetry.MCPServer(server.String()), telemetry.Error(err))
 		finish(AuthorizationAttemptFailed)
 		return
 	}
-	event = c.statusQueue.prepare(server)
 	write.unlock()
+	c.invalidations.Notify(invalidation.ForMCP(server))
 }
 
 func (c *Coordinator) AuthorizationAttempt(ctx context.Context, id string) (AuthorizationAttempt, error) {

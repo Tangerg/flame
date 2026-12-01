@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -27,16 +27,15 @@ func (c *Coordinator) ReconnectServer(ctx context.Context, name mcpserver.ID, co
 	}
 	start := make(chan struct{})
 	defer close(start)
-	var event *statusEvent
 	begin := func(ctx context.Context) (Attempt, error) {
 		return c.connections.BeginReconnect(ctx, target)
 	}
-	if err := c.dispatchConnection(write.ownerCtx, name, begin, start, func() { c.statusQueue.publish(event) }, nil); err != nil {
+	if err := c.dispatchConnection(write.ownerCtx, name, begin, start, nil); err != nil {
 		slog.ErrorContext(write.ownerCtx, "mcp: accepted reconnect could not start", telemetry.MCPServer(name.String()), telemetry.Error(err))
 		return nil
 	}
-	event = c.statusQueue.prepare(name)
 	write.unlock()
+	c.invalidations.Notify(invalidation.ForMCP(name))
 	return nil
 }
 
@@ -47,7 +46,7 @@ func (c *Coordinator) realizeServer(ctx context.Context, server mcpserver.Server
 	begin := func(ctx context.Context) (Attempt, error) {
 		return c.connections.EnsureConnection(ctx, server)
 	}
-	return c.dispatchConnection(ctx, server.ID(), begin, start, nil, nil)
+	return c.dispatchConnection(ctx, server.ID(), begin, start, nil)
 }
 
 func (c *Coordinator) connectionTarget(ctx context.Context, name mcpserver.ID) (mcpserver.Server, error) {
@@ -80,7 +79,6 @@ func (c *Coordinator) dispatchConnection(
 	name mcpserver.ID,
 	begin func(context.Context) (Attempt, error),
 	start <-chan struct{},
-	notifyAdmission func(),
 	completed func(connectionOutcome),
 ) error {
 	ownerCtx, releaseOwner, ok := c.tasks.Attach(ctx)
@@ -104,9 +102,6 @@ func (c *Coordinator) dispatchConnection(
 			return
 		case <-start:
 		}
-		if notifyAdmission != nil {
-			notifyAdmission()
-		}
 		err := attempt.Run()
 		switch {
 		case err == nil:
@@ -117,74 +112,11 @@ func (c *Coordinator) dispatchConnection(
 			outcome = connectionFailed
 			slog.ErrorContext(ctx, "mcp: connection operation failed", telemetry.MCPServer(name.String()), telemetry.Error(err))
 		}
-		c.mutationMu.Lock()
-		event := c.statusQueue.prepare(name)
-		c.mutationMu.Unlock()
-		c.statusQueue.publish(event)
+		c.invalidations.Notify(invalidation.ForMCP(name))
 	}) {
 		attempt.Close()
 		releaseOwner()
 		return errClosed
 	}
 	return nil
-}
-
-type statusEvent struct {
-	name  mcpserver.ID
-	next  *statusEvent
-	ready bool
-}
-
-type statusQueue struct {
-	mu       sync.Mutex
-	head     *statusEvent
-	tail     *statusEvent
-	draining bool
-	sink     func(mcpserver.ID)
-}
-
-func newStatusQueue(sink func(mcpserver.ID)) *statusQueue {
-	return &statusQueue{sink: sink}
-}
-
-func (s *statusQueue) prepare(name mcpserver.ID) *statusEvent {
-	event := &statusEvent{name: name}
-	s.mu.Lock()
-	if s.tail == nil {
-		s.head = event
-	} else {
-		s.tail.next = event
-	}
-	s.tail = event
-	s.mu.Unlock()
-	return event
-}
-
-// The caller's start gate guarantees prepare assigned event before publish runs.
-func (s *statusQueue) publish(event *statusEvent) {
-	s.mu.Lock()
-	event.ready = true
-	if s.draining {
-		s.mu.Unlock()
-		return
-	}
-	s.draining = true
-	s.mu.Unlock()
-
-	for {
-		s.mu.Lock()
-		event := s.head
-		if event == nil || !event.ready {
-			s.draining = false
-			s.mu.Unlock()
-			return
-		}
-		s.head = event.next
-		event.next = nil
-		if s.head == nil {
-			s.tail = nil
-		}
-		s.mu.Unlock()
-		s.sink(event.name)
-	}
 }
