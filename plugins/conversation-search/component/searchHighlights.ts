@@ -1,4 +1,6 @@
 import type { TranscriptSearchInput } from "@flame/component-sdk";
+import { color, surface } from "@flame/ui/tokens.stylex";
+
 const HIGHLIGHTS_AVAILABLE =
   typeof CSS !== "undefined" &&
   "highlights" in CSS &&
@@ -106,8 +108,8 @@ function paintDiagramMatch(
   marker.setAttribute("aria-hidden", "true");
   marker.setAttribute("vector-effect", "non-scaling-stroke");
   marker.style.pointerEvents = "none";
-  marker.style.fill = "var(--color-accent-wash)";
-  marker.style.stroke = "var(--color-accent-text)";
+  marker.style.fill = surface.accentWash;
+  marker.style.stroke = color.accentText;
   marker.style.strokeWidth = "1.5px";
   marker.style.strokeLinejoin = "round";
   diagramMarkers.add(marker);
@@ -132,12 +134,12 @@ export class SearchHighlights {
 
   stylesheet(): string {
     return `::highlight(${this.#all}) {
-  background-color: var(--wash-selected);
-  color: var(--color-text);
+  background-color: ${surface.selected};
+  color: ${color.fg};
 }
 ::highlight(${this.#active}) {
-  background-color: var(--color-accent);
-  color: var(--color-text-on-accent);
+  background-color: ${color.accent};
+  color: ${color.onAccent};
   text-decoration-line: underline;
   text-decoration-style: double;
 }`;

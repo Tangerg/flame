@@ -246,7 +246,7 @@ function TurnRail({
                     backgroundColor:
                       active || reached === index
                         ? color.fg
-                        : "color-mix(in oklab, var(--color-text-faint) 55%, transparent)",
+                        : `color-mix(in oklab, ${color.fgFaint} 55%, transparent)`,
                   }}
                 />
               </RovingToolbar.Button>

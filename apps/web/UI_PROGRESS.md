@@ -2429,6 +2429,66 @@ listeners closed and removed the app registration, fixtures, profiles, logs
 and checkout build outputs. The isolated HTTP suite removed its own Runtime
 directory.
 
+### Installed readers use the shared appearance tokens (2026-12-01)
+
+Six files in Conversation Search, Turn Navigation and Deliverables read 37
+host CSS variables directly. The installed components now use
+`@flame/ui/tokens.stylex`. In the production import map and stylesheet, all
+20 color, surface, radius and layout roles resolve to the same theme values.
+The shared `rowInset.inline` constant retains its local row override and
+card-padding fallback.
+
+Conversation Search uses the selection wash for other matches and the accent
+fill with on-accent text and a double underline for the current prose match.
+The active diagram label uses the accent wash and outline. The turn rail
+retains its 55% faint-ink mix for inactive ticks. ZCode's mounted conversation
+Find distinguishes the two match states, and ChatGPT's deployed thread rail
+connects its message previews to the conversation scroll controller.
+
+The document reader, spreadsheet grid and revision rows consume those same
+public roles for their respective surfaces, borders and selection states.
+Insertions retain an underline and removals retain a strikethrough. The three
+published ESM files import the shared token module. All 37 component
+resources still match their declared graphs and runtime profile, with 176
+imports across nine shared modules.
+
+In the signed Wails app, the Chinese light-theme document showed both the
+struck-out `amber` and underlined `green`, the full removed paragraph and the
+West pier table row. Selecting the revision selected its paragraph. Returning
+to the document list focused Harbor review notes. In the English dark theme
+at 18 px with a blue accent, Shift+Right selected B2:C2 and the formula bar
+showed `=B2*2`. E2 identified the merged range and directed editing to its
+first cell. Two local edits exposed a separate history bug. After Undo restored
+B3 from 4 to 3, Command+Shift+Z also reverted B2 from 8 to 7. Neither edit
+was saved.
+
+Conversation Find located three occurrences of `lantern` across the three
+replies. Next and Previous reached the SVG label and the last prose match.
+The last match showed the blue accent and double underline. Closing Find
+restored the Composer caret in `436|8`, and typing 5 produced `43658`.
+The rail's second tick selected its turn, and Up and Return reached the first.
+In the tiled light-theme window the rail yielded its space, and searching
+for `Amber lantern` reported one match. Escape in the field closed Find and
+restored focus to the original theme control. The diagram itself exposed a
+separate defect. With Find closed as well as open, wide dark and narrow light
+views showed only slivers of the drawing. The enlarged diagram at 100%
+showed the same defect.
+
+Installed-component and Web typechecks, 84 Web contracts, nine isolated
+Runtime HTTP checks, both plugin resource and module checks, native checks
+and strict signature verification passed. Three completed Runs used a local
+loopback provider. The document and workbook came through the public
+Deliverables authoring and reading paths. System VoiceOver speech, other
+desktop platforms and external providers were outside this run.
+
+Cleanup verified one Session with three completed Runs. A discarded provider
+format probe returned 422 before the successful fixture. The Wails app,
+Runtime, provider and 22 runner processes exited. The Runtime needed a second
+interrupt after 36 seconds of draining. All three listeners closed. The app
+registration, private profiles, fixtures, logs and ten ignored build paths
+were removed. The checkout had no remaining ignored output. The fetched main
+at `e54f04726` kept all exercised Web and installed-component sources intact.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import { Button, isImeKey, Metadata, PanelSection } from "@flame/ui";
+import * as token from "@flame/ui/tokens.stylex";
 import {
   documentLayoutSchema,
   type BlockView,
@@ -303,9 +304,9 @@ export function DocumentStudio({
               gap: 4,
               padding: "16px 12px",
               marginBlockStart: 8,
-              border: "1px solid var(--color-border)",
-              borderRadius: "var(--shape-sm)",
-              background: "var(--color-surface)",
+              border: `1px solid ${token.surface.field}`,
+              borderRadius: token.radius.sm,
+              background: token.surface.surface,
             }}
           >
             {items.map((item) =>

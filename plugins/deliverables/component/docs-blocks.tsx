@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { Badge, Button, Metadata, Segmented, Toolbar } from "@flame/ui";
+import * as token from "@flame/ui/tokens.stylex";
 import {
   DEFAULT_PARAGRAPH_STYLE,
   PARAGRAPH_STYLES,
@@ -144,7 +145,7 @@ function BlockContent({ block, t }: { block: BlockView; t: Translate }) {
                 <td
                   key={column}
                   style={{
-                    border: "1px solid var(--color-border)",
+                    border: `1px solid ${token.surface.field}`,
                     padding: "4px 8px",
                     verticalAlign: "top",
                     whiteSpace: "pre-wrap",
@@ -170,9 +171,7 @@ function BlockContent({ block, t }: { block: BlockView; t: Translate }) {
     <p style={paragraphStyle(block.style, block.alignment)}>
       {block.list && "• "}
       {empty ? (
-        <span style={{ color: "var(--color-text-soft)" }}>
-          {t("docs.empty")}
-        </span>
+        <span style={{ color: token.color.fgSoft }}>{t("docs.empty")}</span>
       ) : (
         <ParagraphText paragraph={block} />
       )}
@@ -207,9 +206,9 @@ function StyleChoice({
 
 const frame = (selected: boolean, deleted: boolean): CSSProperties => ({
   padding: "6px 8px",
-  borderRadius: "var(--shape-sm)",
-  outline: selected ? "2px solid var(--color-accent)" : undefined,
-  background: deleted ? "var(--color-sunken)" : undefined,
+  borderRadius: token.radius.sm,
+  outline: selected ? `2px solid ${token.color.accent}` : undefined,
+  background: deleted ? token.surface.sunken : undefined,
 });
 
 export function SavedBlock({
@@ -388,7 +387,7 @@ export function InsertedBlock({
       role="listitem"
       style={{
         ...frame(selected, false),
-        background: "var(--color-info-wash)",
+        background: token.surface.infoWash,
       }}
     >
       <div
@@ -411,7 +410,7 @@ export function InsertedBlock({
         ) : (
           <p style={paragraphStyle(style)}>
             {paragraph.text || (
-              <span style={{ color: "var(--color-text-soft)" }}>
+              <span style={{ color: token.color.fgSoft }}>
                 {t("docs.empty")}
               </span>
             )}

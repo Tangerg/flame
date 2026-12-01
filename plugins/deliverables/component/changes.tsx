@@ -10,6 +10,7 @@ import {
   RecordSummary,
   Select,
 } from "@flame/ui";
+import * as token from "@flame/ui/tokens.stylex";
 import { PARAGRAPH_STYLES } from "../contracts/content";
 import { LIMITS } from "../contracts/limits";
 import type {
@@ -47,20 +48,20 @@ type ChangeItem<Target> = {
 // Underline and strike-through carry the change without relying on color.
 const MARKS = {
   added: {
-    background: "var(--color-success-badge)",
-    color: "var(--color-success-badge-text)",
+    background: token.surface.successBadge,
+    color: token.color.successBadgeText,
     textDecorationLine: "underline",
   },
   removed: {
-    background: "var(--color-negative-badge)",
-    color: "var(--color-negative-badge-text)",
+    background: token.surface.negativeBadge,
+    color: token.color.negativeBadgeText,
     textDecorationLine: "line-through",
   },
 } satisfies Record<string, CSSProperties>;
-const MUTED = { color: "var(--color-text-muted)" };
+const MUTED = { color: token.color.fgMuted };
 const ROW = {
-  paddingInline: "var(--layout-row-inset, var(--layout-card-padding))",
-  paddingBlock: "var(--layout-row-padding)",
+  paddingInline: token.rowInset.inline,
+  paddingBlock: token.layout.rowPadding,
 };
 
 function Redline({ text }: { text: Segment[] }) {

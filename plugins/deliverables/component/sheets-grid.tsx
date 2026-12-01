@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { isImeKey } from "@flame/ui";
+import * as token from "@flame/ui/tokens.stylex";
 import { type CellValue } from "../contracts/content";
 import {
   type SheetCellView,
@@ -344,8 +345,8 @@ export function Grid({
   const cellStyle = {
     height: ROW_HEIGHT,
     boxSizing: "border-box" as const,
-    borderRight: "1px solid var(--color-border)",
-    borderBottom: "1px solid var(--color-border)",
+    borderRight: `1px solid ${token.surface.field}`,
+    borderBottom: `1px solid ${token.surface.field}`,
     padding: "0 6px",
     whiteSpace: "nowrap" as const,
     overflow: "hidden",
@@ -357,8 +358,8 @@ export function Grid({
   const headerStyle = {
     ...cellStyle,
     position: "sticky" as const,
-    background: "var(--color-surface-2)",
-    color: "var(--color-text-soft)",
+    background: token.surface.surface2,
+    color: token.color.fgSoft,
     fontWeight: 500,
     textAlign: "center" as const,
   };
@@ -392,9 +393,9 @@ export function Grid({
         position: "relative",
         maxHeight: ROW_HEIGHT * (VIEW_ROWS + 1),
         overflow: "auto",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--shape-sm)",
-        background: "var(--color-surface)",
+        border: `1px solid ${token.surface.field}`,
+        borderRadius: token.radius.sm,
+        background: token.surface.surface,
         fontVariantNumeric: "tabular-nums",
         userSelect: "none",
       }}
@@ -498,18 +499,16 @@ export function Grid({
                       style={{
                         ...cellStyle,
                         textAlign: shown.numeric ? "end" : "start",
-                        color: shown.pending
-                          ? "var(--color-text-soft)"
-                          : undefined,
+                        color: shown.pending ? token.color.fgSoft : undefined,
                         background: edited
-                          ? "var(--color-info-wash)"
+                          ? token.surface.infoWash
                           : lock
-                            ? "var(--color-sunken)"
+                            ? token.surface.sunken
                             : selected && !focused
-                              ? "var(--color-surface-2)"
+                              ? token.surface.surface2
                               : undefined,
                         outline: focused
-                          ? "2px solid var(--color-accent)"
+                          ? `2px solid ${token.color.accent}`
                           : undefined,
                         outlineOffset: -2,
                       }}
