@@ -24,7 +24,11 @@ import {
   AgentDockToggle,
 } from "@/ui/agent/index";
 import { useActiveSessionId, useAgentSessionSummary } from "@/features/agent/public/session";
-import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import {
+  useRuntimeCommandsAvailable,
+  useRuntimeServiceStatus,
+} from "@/features/connection/public/serviceStatus";
+import { isInstalledViewId, useInstalledViewsPending } from "@/features/plugins/public/views";
 import { registerComposerFocusPresentation } from "@/features/composer/public/focus";
 import {
   openWorkspaceView,
@@ -133,7 +137,7 @@ function useDockRowWidth() {
 function useDockTabs(
   viewIds: readonly string[],
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>,
-  viewTitle: (id: string) => string | undefined,
+  viewTitle: (id: string) => string,
   activeViewId: string | null,
 ) {
   const t = useT();
@@ -141,7 +145,7 @@ function useDockTabs(
   const navigation = workspaceAccess.navigation;
   return viewIds.map((id) => {
     const view = viewsById.get(id);
-    const title = viewTitle(id) ?? t("workspace.view.unavailable.title");
+    const title = viewTitle(id);
     const Badge = view?.badge;
     return {
       id,
@@ -237,8 +241,18 @@ export function ChatPanel({ ref }: Props) {
   const viewsById = new Map(views.map((view) => [view.id, view]));
   const viewTitle = useWorkspaceViewTitles(viewsById, mountedViewIds, activeSessionId);
   const dockReturn = returnAction(t, inspection, viewTitle, returnToSource);
+  const { phase } = useRuntimeServiceStatus();
+  const installedViewsPending = useInstalledViewsPending();
+  const isViewLoading = (id: string) =>
+    installedViewsPending &&
+    phase !== "reconnecting" &&
+    phase !== "unavailable" &&
+    isInstalledViewId(id);
+  const panelTitle = (id: string) =>
+    viewTitle(id) ??
+    t(isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title");
 
-  const dockTabs = useDockTabs(ownedDockViewIds, viewsById, viewTitle, dock.activeViewId);
+  const dockTabs = useDockTabs(ownedDockViewIds, viewsById, panelTitle, dock.activeViewId);
   const panelSizes = PANEL_SIZES[panelLayout];
 
   return (
@@ -259,7 +273,7 @@ export function ChatPanel({ ref }: Props) {
               title={
                 fullPaneViewId === WORKSPACE_DOCK_CATALOG
                   ? t(CATALOG_VIEW_TITLE)
-                  : (viewTitle(fullPaneViewId) ?? t("workspace.view.unavailable.title"))
+                  : panelTitle(fullPaneViewId)
               }
               dockAvailable={
                 hasDockOwner &&
@@ -329,7 +343,9 @@ export function ChatPanel({ ref }: Props) {
                         : {
                             tabIndex: -1,
                             "aria-label":
-                              viewTitle(dock.activeViewId ?? "") ?? t("dock.tabs.label"),
+                              dock.activeViewId && dock.activeViewId !== WORKSPACE_DOCK_CATALOG
+                                ? panelTitle(dock.activeViewId)
+                                : t("dock.tabs.label"),
                           })}
                       data-focus-inset=""
                       onKeyDown={dockOwnsMaterialKeys ? onMaterialKeyDown : undefined}
@@ -353,7 +369,8 @@ export function ChatPanel({ ref }: Props) {
                         presentationRef={presentationRef}
                         catalog={catalog}
                         viewsById={viewsById}
-                        viewTitle={viewTitle}
+                        viewTitle={panelTitle}
+                        isViewLoading={isViewLoading}
                         openViewIds={openViewIds}
                       />
                     </AgentContextDock>

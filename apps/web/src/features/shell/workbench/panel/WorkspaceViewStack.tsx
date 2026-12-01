@@ -26,6 +26,7 @@ export function WorkspaceViewStack({
   catalog,
   viewsById,
   viewTitle,
+  isViewLoading,
   openViewIds,
 }: {
   presentation: "main" | "dock";
@@ -37,7 +38,8 @@ export function WorkspaceViewStack({
   presentationRef: InspectionFocus["presentationRef"];
   catalog: ReturnType<typeof useContextDockCatalog>;
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
-  viewTitle: (id: string) => string | undefined;
+  viewTitle: (id: string) => string;
+  isViewLoading: (id: string) => boolean;
   openViewIds: ReadonlySet<string>;
 }) {
   const t = useT();
@@ -75,7 +77,8 @@ export function WorkspaceViewStack({
                   ref={viewId === mainViewId ? mainViewRef : undefined}
                   viewId={viewId}
                   component={viewsById.get(viewId)?.component}
-                  title={viewTitle(viewId) ?? t("workspace.view.unavailable.title")}
+                  title={viewTitle(viewId)}
+                  loading={isViewLoading(viewId)}
                   presentation={presentation}
                 />
               </PanelHost>

@@ -4,6 +4,7 @@ import { type PendingPluginCommands } from "./pendingPluginCommands";
 import { createPresentationPreferences } from "./presentationPreferences";
 import { create } from "zustand";
 import { createDataQuery } from "@/extensions/dataQuery";
+import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { type Methods } from "@flame/runtime-client";
 import { type PluginProviderSelection, type PluginInstallation } from "@flame/runtime-client/wire";
 // Package ids namespace an installation's contributions, themes and diagnostics
@@ -43,17 +44,23 @@ export interface PackageRealizationFailure {
   readonly retry?: () => void;
 }
 
+export interface PackageRealizationSettlement {
+  readonly generation: RuntimeConnectionGeneration;
+  readonly failure: PackageRealizationFailure | null;
+}
+
 export function createInstalledPackageState(useStoreNamespace: () => string | null) {
   const useState = create<{
     operations: PackageOperations | null;
-    failure: PackageRealizationFailure | null;
-  }>(() => ({ operations: null, failure: null }));
+    settlement: PackageRealizationSettlement | null;
+  }>(() => ({ operations: null, settlement: null }));
   const workflows = new WorkflowProviders();
   return {
     workflows,
     presentationPreferences: createPresentationPreferences(useStoreNamespace),
     useOperations: () => useState((state) => state.operations),
-    useFailure: () => useState((state) => state.failure),
+    useFailure: () => useState((state) => state.settlement?.failure ?? null),
+    useSettlement: () => useState((state) => state.settlement),
     captureOperations: () => useState.getState().operations,
     publishOperations(operations: PackageOperations) {
       useState.setState({ operations });
@@ -61,11 +68,15 @@ export function createInstalledPackageState(useStoreNamespace: () => string | nu
         if (useState.getState().operations === operations) useState.setState({ operations: null });
       };
     },
-    failure: () => useState.getState().failure,
-    setFailure: (failure: PackageRealizationFailure | null) => useState.setState({ failure }),
+    publishSettlement(settlement: PackageRealizationSettlement) {
+      useState.setState({ settlement });
+    },
+    withdrawSettlement(settlement: PackageRealizationSettlement) {
+      if (useState.getState().settlement === settlement) useState.setState({ settlement: null });
+    },
     clear() {
       workflows.publish([], []);
-      useState.setState({ operations: null, failure: null });
+      useState.setState({ operations: null, settlement: null });
     },
   };
 }

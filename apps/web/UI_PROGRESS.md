@@ -3625,8 +3625,8 @@ uses the alert tone and keeps its diagnostic controls and retry action.
   `Draft resumed.`.
 
 The restarted window briefly presented View unavailable as its title and
-region before Files arrived. The next check concerns the package admission
-state at this point in startup.
+region before Files arrived. The [initial view check](#wait-for-the-first-installed-view-catalog-after-reload-2026-12-02)
+covers the package admission state at this point in startup.
 
 #### Repository checks
 
@@ -3644,6 +3644,61 @@ drain. Refused reload, VoiceOver speech, system IME, separate Runtime HTTP
 tests, browser visual suites and performance benchmarks were outside this
 batch. The app, profile, registration, both Runtime instances, provider,
 ports, fixtures, logs, outputs and package cache were removed.
+
+### Wait for the first installed-view catalog after reload (2026-12-02)
+
+The [reload inset check](#give-the-required-reload-the-panels-reading-inset-2026-12-02)
+showed an installed Files view presented as View unavailable while
+the window was starting. Files opened once the plugin inventory arrived.
+
+The plugin realization task now publishes its first successful registration
+or its existing failure for the owning Runtime generation. A settled failure
+retains the existing plugin-management recovery. The workbench uses this
+generation-scoped result for an absent installed view. An unsettled view
+uses the existing loading title and busy skeleton. Actual Runtime outage
+feedback and a settled missing view have their established presentations.
+[HeroUI Skeleton](https://heroui.com/en/docs/react/components/skeleton) · [WAI-ARIA aria-busy](https://www.w3.org/TR/wai-aria-1.2/#aria-busy)
+
+#### Embedded Wails and private Runtime
+
+- In signed Wails v3.1.0 on `808f1f73e`, the Chinese dark, 18 px, Flame
+  Orange window was tiled left. Files opened full width and showed
+  the real connection warning when the private upstream Runtime stopped.
+  A replacement Runtime became ready on the same endpoint and store.
+- Tab and Return used the actual Reload window action. The isolated
+  loopback relay held the new document's `plugins.list` request. The
+  full-width heading and region said Loading plugin view and showed the
+  busy skeleton. Connection Settings displayed Ready during the hold.
+  The relay then forwarded the original request. The selected Connection
+  tab kept focus, and closing Settings returned to the same Files view.
+- Pointer and Return opened `initial-view.md`. After a wheel page, Escape
+  returned to its row. Moving Files beside the conversation and pressing
+  Command-L resumed the draft.
+- In English light at the default interface size, an explicit File Browser
+  disable produced View unavailable in the same Files tab after an
+  accepted inventory, with the Composer draft and focus intact. Re-enabling
+  offered the existing Reload window action. A second held catalog request
+  showed Loading plugin view in the selected Dock tab and the busy skeleton
+  inside the panel. The pending window accepted new draft text.
+  Forwarding the request restored Files and `initial-view.md` while the
+  same Composer retained focus and the draft ending `Still editing.`.
+
+The relay held and forwarded two real requests. Runtime readiness answered
+throughout both holds and the catalogs were read from the same private store.
+The provider served four catalog reads and received zero generation requests.
+
+#### Repository checks
+
+Web types, 88 Web contracts, dependency boundaries, five Lab documents,
+eight locales, bootstrap, installed resources, 26 bundle checks, production
+plugin linkage, scoped formatting and `make check-native` passed. Runtime and
+desktop production builds passed, and the private bundle passed strict
+macOS signature verification. A rejected catalog read, VoiceOver speech,
+system IME, the separate Runtime HTTP suite, browser visual suites and
+performance benchmarks were outside this native sample. The restored
+Runtime used the documented second interrupt during drain. The app, its
+profile and registration, both Runtime instances, relay, provider, listeners,
+fixtures, logs, build outputs and package cache were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

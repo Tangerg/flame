@@ -25,6 +25,7 @@ import {
   type InstalledPackageState,
   type PackageOperations,
   type PackageRealizationFailure,
+  type PackageRealizationSettlement,
   INSTALLED_PLUGIN_LOADER,
   PACKAGE_ID_PREFIX,
   PACKAGES_KEY,
@@ -192,14 +193,19 @@ export function registerPackageContributions(
     (await scope.lifetime.run((owned) => client.plugins.listProviders(owned), signal)).value.data;
   scope.add(DATA_PROVIDER, { key: PROVIDERS_KEY, fetcher: fetchProviders });
 
-  let failure: PackageRealizationFailure | null = null;
-  const withdrawFailure = () => {
-    if (failure && packages.failure() === failure) packages.setFailure(null);
-    failure = null;
+  let settlement: PackageRealizationSettlement | null = null;
+  const publishSettlement = (failure: PackageRealizationFailure | null) => {
+    settlement = { generation, failure };
+    packages.publishSettlement(settlement);
   };
-  scope.lifetime.defer(withdrawFailure);
+  const withdrawSettlement = () => {
+    const previous = settlement;
+    settlement = null;
+    if (previous) packages.withdrawSettlement(previous);
+  };
+  scope.lifetime.defer(withdrawSettlement);
   const realize = () => {
-    withdrawFailure();
+    withdrawSettlement();
     const contributions = scope.child("package-realization");
     contributions.lifetime.defer(() => packages.workflows.publish([], []));
     const reconcile = createPackageReconciler(
@@ -220,6 +226,7 @@ export function registerPackageContributions(
         if (signal.aborted) return;
         await reconcile(rows);
         if (signal.aborted) return;
+        if (!settlement) publishSettlement(null);
         const authors = workflowAuthors(rows);
         try {
           const choices = await fetchProviders(undefined, signal);
@@ -267,12 +274,11 @@ export function registerPackageContributions(
           reason: reasons.map(failureMessage).join("; "),
           retry: released
             ? () => {
-                if (failure === failed && !scope.lifetime.signal.aborted) realize();
+                if (settlement?.failure === failed && !scope.lifetime.signal.aborted) realize();
               }
             : undefined,
         };
-        failure = failed;
-        packages.setFailure(failure);
+        publishSettlement(failed);
       }
     });
   };

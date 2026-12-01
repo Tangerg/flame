@@ -22,6 +22,7 @@ import { color, edge, layout, type } from "@flame/ui/tokens.stylex";
 interface Props {
   viewId: string;
   component?: ComponentType;
+  loading?: boolean;
   title: string;
   presentation: "dock" | "main";
   ref?: Ref<HTMLDivElement>;
@@ -74,7 +75,14 @@ function UnavailableWorkspaceView({ presentation }: Pick<Props, "presentation">)
   );
 }
 
-export function WorkspaceViewBody({ viewId, component: Body, title, presentation, ref }: Props) {
+export function WorkspaceViewBody({
+  viewId,
+  component: Body,
+  loading,
+  title,
+  presentation,
+  ref,
+}: Props) {
   const t = useT();
   const scroll = useScrollReach();
   const element = useRef<HTMLDivElement>(null);
@@ -88,6 +96,11 @@ export function WorkspaceViewBody({ viewId, component: Body, title, presentation
     [scrollRef],
   );
   useImperativeHandle(ref, () => element.current!, []);
+  const waiting = (
+    <div data-surface-pending="">
+      <SkeletonList count={6} label={t("common.loading")} />
+    </div>
+  );
   return (
     <AgentDockPanel
       value={viewId}
@@ -101,14 +114,14 @@ export function WorkspaceViewBody({ viewId, component: Body, title, presentation
       {...stylex.props(styles.viewport)}
     >
       <PluginBoundary plugin={`workspace:${viewId}`} label={title}>
-        <Suspense
-          fallback={
-            <div data-surface-pending="">
-              <SkeletonList count={6} label={t("common.loading")} />
-            </div>
-          }
-        >
-          {Body ? <Body /> : <UnavailableWorkspaceView presentation={presentation} />}
+        <Suspense fallback={waiting}>
+          {Body ? (
+            <Body />
+          ) : loading ? (
+            waiting
+          ) : (
+            <UnavailableWorkspaceView presentation={presentation} />
+          )}
         </Suspense>
       </PluginBoundary>
     </AgentDockPanel>
