@@ -27,13 +27,19 @@ Browsers open at most six HTTP/1.1 connections per origin, and the Realm's contr
 - **Idle polling.** `ControlPump` only short-polls: each `POST /v2/frame` returns at once, so an idle Realm polls at its host-chosen interval for as long as it lives (100 ms in Flame, about ten requests per second with no work). The smallest framework change is a poll that waits, up to a bounded duration, for pending plans or fences.
 - **Acquisition depends on the caller's own poll.** `Bridge.AcquirePlan` returns only after the browser pump has prepared the plan, so every pending acquisition holds a connection while it waits for another request from the same page. Under the connection limit, concurrent acquisitions starved the pump and stalled for about 80 s until the client's health timeout tore the connection down (reproduced 2026-11-24). Flame admits one acquisition per Realm at a time (`apps/web/src/features/plugins/adapters/componentModules.ts`). The smallest framework change is to deliver the grant through the control channel, or to state the one-at-a-time requirement in the browser contract.
 
-## Frame browser Realms that end without a controlled close (Frame v0.5.0)
+## Frame browser Realms that end without a controlled close (Frame v0.5.0 and v0.7.0)
 
 A browser Realm's executions and Uses are released only by the original page's `CloseProof`, which needs the execution, scope and instance identities that live in that page's Frame `Runtime`. A page that reloads, closes or crashes never sends them, and no successor document can construct them. `ResumeRealm` grants cleanup authority only to a page that still holds those objects.
 
 - **Recovery barrier.** `sqlite` raises the admission barrier at open while any attempt or Use is unsettled, and the Frame document example keeps it closed until every Realm proves its exits. Flame previously copied that policy, so one ordinary reload followed by any Runtime restart withheld every plugin and stalled Run recovery permanently (reproduced 2026-11-24). Flame now clears the barrier after Process recovery and its own binding settlement, because a Realm from an earlier authority epoch is fenced to cleanup and cannot admit work (`runtime/internal/bootstrap/framework.go`).
 - **Retained protection.** The abandoned attempts and Uses stay unsettled in the store, so `ExecutionDependencies` keeps their release content retained indefinitely.
 - **Shutdown wait.** The Bridge still holds the abandoned Realm's executions. The foreground Runtime waits for their exit proofs until another interrupt forces the process to exit.
+
+Reproduced on 2026-12-01 with Frame v0.7.0, the installed Runtime and Chrome.
+After a page with an active component reloaded, interrupting the Runtime left
+the shutdown sequence waiting in the framework owner's `WaitReleased`. After
+restart, the previous epoch's `browser-js` attempt still had state `approved`
+and no exit proof.
 
 The smallest framework change is an explicit Realm-loss settlement: an authenticated, idempotent request through which the trusted host or a successor document holding the Realm's resume credential attests that the Realm's JavaScript heap no longer exists, after which the Bridge releases that Realm's executions and Uses with a distinct abandonment exit kind.
 
