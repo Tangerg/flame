@@ -5,6 +5,8 @@ This optional backend implements `flame.hooks.v1`. It reads global
 repository root and working directory. Runtime supplies that identity and decides
 whether repository configuration may be read. Untrusted repository files cannot break
 otherwise valid global hooks; management inspection can still validate them.
+The backend activates when a Run first resolves its hooks or a user opens an
+operation that reads the rules.
 
 The backend owns bounded shell execution, process-group cancellation, output
 parsing and original command receipts. An admitted command with no known receipt

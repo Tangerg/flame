@@ -126,9 +126,11 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 		t.Fatalf("absent optional hooks prevented execution: %v", result.Failure)
 	}
 	id := activateHookProvider(t, r.api)
+	requireDisconnectedBackend(t, r, id)
 	if result := start("global-policy"); result.Failure == nil {
 		t.Fatal("installed global policy did not block the prompt")
 	}
+	waitCallContributorState(t, r, id, protocol.MCPServerConnected)
 	if content, err := os.ReadFile(filepath.Join(cfg.defaultWorkspacePath, "global-hook-effect")); err != nil || string(content) != "x" {
 		t.Fatalf("untrusted malformed project prevented the global command: %q %v", content, err)
 	}

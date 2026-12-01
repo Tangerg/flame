@@ -74,6 +74,20 @@ func waitCallContributor(t *testing.T, r *poMCPRuntime, installation string) {
 	waitCallContributorState(t, r, installation, protocol.MCPServerConnected)
 }
 
+func requireDisconnectedBackend(t *testing.T, r *poMCPRuntime, installation string) {
+	t.Helper()
+	page := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
+	for _, server := range page.Data {
+		if server.ID.Origin.InstallationID == installation {
+			if server.Status.Type != protocol.MCPServerDisconnected {
+				t.Fatalf("backend activated before its first call: %+v", server)
+			}
+			return
+		}
+	}
+	t.Fatalf("backend for %s is missing from the server catalog", installation)
+}
+
 func waitCallContributorState(t *testing.T, r *poMCPRuntime, installation string, state protocol.MCPServerStateType) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)

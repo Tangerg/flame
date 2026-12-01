@@ -28,7 +28,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	cfg.modelProviders = routerTestResolver{modelProviderAdapters: cfg.modelProviders, calls: &physicalCalls}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "modelrouter"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	requireDisconnectedBackend(t, r, installed.ID)
 	contracts, err := plugincontract.ParseCapability([]byte(testsupport.ModelrouterCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
@@ -61,6 +61,8 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 		}
 	}
 	replace(1, `[{"use":"interaction","selection":{"provider":"openai","model":"gpt-5-mini","reasoningEffort":""}}]`, "route-interaction")
+	r = reopenPluginRuntime(t, r, &cfg)
+	requireDisconnectedBackend(t, r, installed.ID)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, "router-session").(*protocol.Session)
 	input := protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run with the selected model."}}}
 	start := func() *protocol.StartRunResponse {
@@ -77,6 +79,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 		return result.Value.(*protocol.StartRunResponse)
 	}
 	started := start()
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	replace(2, `[]`, "clear-routing")
 	if retried := start(); retried.RunID != started.RunID {
 		t.Fatal("accepted retry reran mutable routing")

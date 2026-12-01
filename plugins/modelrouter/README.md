@@ -7,6 +7,7 @@ tools, provider clients, credentials or host callbacks.
 Install and enable the built package, then explicitly select `modelrouter-selection`
 for `flame.model-selection.v2`. Enabling a package alone does not choose it as the
 model selector. The initial empty policy preserves each caller's exact proposal.
+The backend activates on the first policy operation or selected model query.
 Inspect `flame.model-router/get-policy.v1`, then replace at that revision through
 `flame.model-router/replace-policy.v1` with a command identity. An example input is:
 
