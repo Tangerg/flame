@@ -70,7 +70,7 @@ require (
 
 require (
 	github.com/Tangerg/acp v0.4.0
-	github.com/Tangerg/flame/packages/go-sdk v0.1.125-dev.20261201.tc51f56739aa6
+	github.com/Tangerg/flame/packages/go-sdk v0.1.126-dev.20261201.tc19e03c19c6b
 	github.com/Tangerg/frame v0.5.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
 	github.com/Tangerg/scope/core v0.64.0

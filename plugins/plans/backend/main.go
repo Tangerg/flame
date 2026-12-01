@@ -9,6 +9,7 @@ import (
 	planmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/planworkflow/mcp"
 
 	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/backend"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -59,7 +60,7 @@ func review(document planworkflow.Document) (string, error) {
 }
 
 func run(ctx context.Context, _ string) (err error) {
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.plans", Version: "1.0.0"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "flame.plans", Version: "1.2.0"}, nil)
 	host, err := pluginmcp.NewBackend(server)
 	if err != nil {
 		return err
@@ -88,6 +89,9 @@ func run(ctx context.Context, _ string) (err error) {
 		return err
 	}
 	if err := host.BindCapability("plans", contract); err != nil {
+		return err
+	}
+	if err := plugin.RegisterCompactionInstructions(host, compactionInstructions); err != nil {
 		return err
 	}
 	if err := host.Publish(); err != nil {

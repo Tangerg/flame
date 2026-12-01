@@ -1,0 +1,24 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.compaction.v1",
+  "composition": "selection",
+  "scope": "installation",
+  "methods": [
+    {
+      "name": "flame.compaction/instructions.v1",
+      "kind": "query",
+      "target": "installation",
+      "description": "Provide instructions for summarizing the foldable history. The provider does not receive history.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string"
+      }
+    }
+  ]
+}

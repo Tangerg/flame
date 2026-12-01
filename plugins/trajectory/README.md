@@ -10,6 +10,15 @@ Its scoped grant admits one bounded text exchange with Runtime's utility model.
 Runtime owns model selection, usage and the conditional title commit. If the
 provider is absent, Sessions can be named explicitly.
 
+The `continuity-compaction` contribution supplies summary instructions for long
+Runs. The shipped distribution selects it for `flame.compaction.v1`. Runtime
+reads the selected instructions once per required compaction and keeps them for
+every part of that operation. It owns the utility model call, protected tail,
+capacity checks, and history commit. Strategy providers receive an empty
+request. For an existing installation, stage and select the current release,
+then select `continuity-compaction` for the role. If required compaction has no
+available strategy, it fails with the existing history intact.
+
 When the host is asked for Markdown, it captures one idle Session archive and offers
 a per-call callback for bounded ranges of those immutable bytes. Only the captured
 renderer can read the grant. The renderer verifies its digest, emits bounded UTF-8

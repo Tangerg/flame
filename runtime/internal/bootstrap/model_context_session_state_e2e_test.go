@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"iter"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
+	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -218,7 +220,10 @@ func createSessionWithInitialPlan(
 	title string,
 ) string {
 	t.Helper()
-	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "plans"), "compaction-plan", planworkflow.Reference, "plan-workflow")
+	plans := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "plans"), "compaction-plan", planworkflow.Reference, "plan-workflow")
+	runtime.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{
+		Role: pluginsdk.CompactionReference, InstallationID: plans.ID, Contribution: "plan-compaction",
+	}, "select-plan-compaction")
 	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: title,
 	})
@@ -384,8 +389,11 @@ func (p *planChangingLongContextModel) Call(
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if isCompactionRequest(request) {
+		if !requestContainsText(request, "## Open steps and blockers") {
+			return nil, errors.New("utility request did not use the installed Plan compaction instructions")
+		}
 		p.summaryCalls++
-		return completedTextResponse("## Progress\nThe active Tool loop reached its context boundary."), nil
+		return completedTextResponse("## Open steps and blockers\nThe active Tool loop reached its context boundary."), nil
 	}
 	p.mainCalls++
 	switch {

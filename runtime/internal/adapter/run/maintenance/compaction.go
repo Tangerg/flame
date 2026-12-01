@@ -16,10 +16,11 @@ type compactionStore interface {
 }
 
 type Compactor struct {
-	store     compactionStore
-	client    modeladapter.AuxiliaryResolver
-	liveState LiveStateSnapshotter
-	policy    compactionPolicy
+	instructions func(context.Context) (string, error)
+	store        compactionStore
+	client       modeladapter.AuxiliaryResolver
+	liveState    LiveStateSnapshotter
+	policy       compactionPolicy
 }
 
 type compactionAction uint8
@@ -41,13 +42,14 @@ func NewCompactor(
 	store compactionStore,
 	client modeladapter.AuxiliaryResolver,
 	liveState LiveStateSnapshotter,
+	instructions func(context.Context) (string, error),
 	values CompactionPolicyValues,
 ) (*Compactor, error) {
 	if lo.IsNil(store) {
 		return nil, errors.New("compactor: conversation store is required")
 	}
-	if client == nil || liveState == nil {
-		return nil, errors.New("compactor: utility model resolver and live-state snapshotter are required")
+	if client == nil || liveState == nil || instructions == nil {
+		return nil, errors.New("compactor: utility model resolver, live-state snapshotter and instructions provider are required")
 	}
 	policy, err := newCompactionPolicy(values)
 	if err != nil {
@@ -55,7 +57,7 @@ func NewCompactor(
 	}
 	return &Compactor{
 		store: store, client: client, liveState: liveState,
-		policy: policy,
+		policy: policy, instructions: instructions,
 	}, nil
 }
 

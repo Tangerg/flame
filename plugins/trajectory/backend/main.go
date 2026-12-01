@@ -11,7 +11,7 @@ import (
 )
 
 func run(ctx context.Context, _ string) (err error) {
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.trajectory", Version: "4.0.0"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "flame.trajectory", Version: "4.1.0"}, nil)
 	backend, err := pluginmcp.NewBackend(server)
 	if err != nil {
 		return err
@@ -43,6 +43,9 @@ func run(ctx context.Context, _ string) (err error) {
 		return err
 	}
 	if err := backend.BindCapability("session-title", titleContract); err != nil {
+		return err
+	}
+	if err := plugin.RegisterCompactionInstructions(backend, compactionInstructions); err != nil {
 		return err
 	}
 	if err = backend.Publish(); err != nil {

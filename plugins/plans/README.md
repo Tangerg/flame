@@ -14,4 +14,9 @@ under `flame.plan-workflow.v1`. A new Plan requires an available selected
 provider. Review and revisions of an existing Plan use its captured author.
 Existing entries and active review evidence remain readable through Runtime.
 
+Select `plan-compaction` for `flame.compaction.v1` to summarize long Runs around
+verified progress, the next executable step, and blockers. The Plan workflow
+remains independently selectable. Runtime keeps the current Plan in the live
+model context and owns history replacement.
+
 A replacement provider implements the same [Plan workflow contract](../../packages/go-sdk/plugin/planworkflow/mcp/contract.go).

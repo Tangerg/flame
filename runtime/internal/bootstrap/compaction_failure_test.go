@@ -32,10 +32,11 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 		response.Output.FinishReason = chat.FinishReasonLength
 		return response, nil
 	})}
-	home := t.TempDir()
+	home := testsupport.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	host, _, storage := openProtocolRuntimeWithStores(t, model)
 	stores = storage
+	activateContinuityCompaction(t, host)
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Errorf("close runtime: %v", err)

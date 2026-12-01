@@ -725,6 +725,15 @@ and proves malformed arguments cannot reach approval or mutation. The test's
 provider omits usage: recovery preserves that absence instead of inventing tokens
 or a known price. No graphical component is loaded.
 
+## Compaction strategy
+
+`CompactionContract` declares the selectable `flame.compaction.v1` role.
+An installed backend can use `RegisterCompactionInstructions` to publish a
+summary format and retention instructions. The query receives an empty object.
+Runtime captures its response once for the required compaction, sends only the
+foldable history to the configured utility model, and validates and commits the
+result through the existing compaction owner.
+
 ## Model input transformation
 
 `ModelInputContract` declares ordered `flame.model-input.v1` input transformers.

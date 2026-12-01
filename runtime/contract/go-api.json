@@ -4307,6 +4307,16 @@
       ],
       "constants": [
         {
+          "name": "CompactionExport",
+          "type": "untyped string",
+          "value": "\"compaction\""
+        },
+        {
+          "name": "CompactionReference",
+          "type": "untyped string",
+          "value": "\"flame.compaction.v1\""
+        },
+        {
           "name": "FeedbackReference",
           "type": "untyped string",
           "value": "\"flame.feedback.v1\""
@@ -4379,6 +4389,14 @@
         {
           "name": "CallTextEmbedding",
           "signature": "func(ctx context.Context, ref mcp.CallbackRef, id mcp.CommandID, texts []string) (TextEmbeddings, error)"
+        },
+        {
+          "name": "CompactionContract",
+          "signature": "func() (*contract.Capability, error)"
+        },
+        {
+          "name": "CompactionMethod",
+          "signature": "func() (*mcp.Method[struct{}, CompactionInstructions], error)"
         },
         {
           "name": "DefiniteToolFailure",
@@ -4489,6 +4507,10 @@
           "signature": "func(err error) error"
         },
         {
+          "name": "RegisterCompactionInstructions",
+          "signature": "func(backend *mcp.Backend, instructions CompactionInstructions) error"
+        },
+        {
           "name": "RegisterTools",
           "signature": "func(server *mcp.Server, tools ...tool.Tool) error"
         },
@@ -4570,6 +4592,17 @@
         }
       ],
       "types": [
+        {
+          "name": "CompactionInstructions",
+          "kind": "defined",
+          "underlying": "string",
+          "methods": [
+            {
+              "name": "Validate",
+              "signature": "func() error"
+            }
+          ]
+        },
         {
           "name": "DocumentIdentity",
           "kind": "struct",

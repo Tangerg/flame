@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -19,7 +20,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	const waitingContext = 200
 	const resumedContext = 220
 	const resumedTokens = 5
-	home := t.TempDir()
+	home := testsupport.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	longRun := &longContextModel{}
 	opening := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
@@ -37,6 +38,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 		return chat.NewResponse(response.Output, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: waitingContext, OutputTokens: 10}})
 	})}
 	first, api := openProtocolRuntime(t, opening)
+	activateContinuityCompaction(t, first)
 	t.Cleanup(func() {
 		if err := first.Close(); err != nil {
 			t.Error(err)

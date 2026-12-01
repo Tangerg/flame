@@ -222,6 +222,7 @@ func buildExecutionComposition(
 		conversation.messages,
 		modelServices.utilityModel,
 		maintenance.NewLiveStateSnapshotter(toolRuntime.tools.Shells),
+		toolRuntime.pluginCalls.CompactionInstructions,
 		maintenance.CompactionPolicyValues{},
 	)
 	if err != nil {

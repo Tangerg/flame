@@ -2,6 +2,12 @@
   "protocol": "io.github.tangerg.flame/plugin/1",
   "contributions": [
     {
+      "id": "plan-compaction",
+      "server": "plans",
+      "export": "compaction",
+      "contract": "io.github.tangerg.flame/compaction-contract/capability.generated.json"
+    },
+    {
       "id": "plan-workflow",
       "server": "plans",
       "export": "plans",

@@ -35,7 +35,7 @@ func OverlaySkillSource(ctx context.Context, workspaceRoot, userDir string, pack
 	if err != nil {
 		return nil, nil, err
 	}
-	if selected == nil {
+	if selected == nil || len(selected.byName) == 0 {
 		return nil, nil, nil
 	}
 	if _, err := selected.list(ctx); err != nil {

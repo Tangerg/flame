@@ -1,0 +1,10 @@
+[
+  {
+    "name": "flame.compaction/instructions.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Provide instructions for summarizing the foldable history. The provider does not receive history.",
+    "input": "schema.json#/$defs/InstructionsV1Input",
+    "output": "schema.json#/$defs/InstructionsV1Output"
+  }
+]

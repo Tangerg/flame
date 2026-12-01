@@ -62,6 +62,12 @@
   ],
   "contributions": [
     {
+      "id": "continuity-compaction",
+      "server": "trajectory",
+      "export": "compaction",
+      "contract": "io.github.tangerg.flame/compaction-contract/capability.generated.json"
+    },
+    {
       "id": "markdown-export",
       "server": "trajectory",
       "export": "markdown",

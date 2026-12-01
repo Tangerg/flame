@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
+	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/config"
@@ -28,13 +30,13 @@ const modelCallsBeforeMidRunCompaction = 12
 const longContextCompactionSummary = "## Goal\nKeep the long Run stable.\n\n## Progress\nTool rounds completed."
 
 func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T) {
-	home := t.TempDir()
+	home := testsupport.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := &longContextModel{}
+	model := &longContextModel{expectedInstructions: "## Decisions & constraints"}
 	client, err := chatclient.New(model)
 	if err != nil {
 		t.Fatal(err)
@@ -61,6 +63,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
 		ProtocolVersion: new(protocol.Version),
 	})
+	activateContinuityCompaction(t, host)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
 		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "mid-run compaction",
 	})
@@ -147,19 +150,29 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	}
 }
 
+func activateContinuityCompaction(t *testing.T, host *Instance) {
+	t.Helper()
+	runtime := &poMCPRuntime{t: t, endpoint: host.Endpoint()}
+	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "continuity-compaction", pluginsdk.CompactionReference, "continuity-compaction")
+}
+
 type longContextModel struct {
-	mu                 sync.Mutex
-	mainCalls          int
-	summaryCalls       int
-	compactedMainCalls int
-	summaryAtMainCalls []int
-	catalogs           []string
+	expectedInstructions string
+	mu                   sync.Mutex
+	mainCalls            int
+	summaryCalls         int
+	compactedMainCalls   int
+	summaryAtMainCalls   []int
+	catalogs             []string
 }
 
 func (l *longContextModel) Call(_ context.Context, request *chat.Request) (*chat.Response, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if isCompactionRequest(request) {
+		if !requestContainsText(request, l.expectedInstructions) {
+			return nil, fmt.Errorf("utility request did not use the selected compaction instructions %q", l.expectedInstructions)
+		}
 		for index := range request.Messages {
 			if strings.Contains(request.Messages[index].Text(), poDeferredCatalogMarker) {
 				return nil, errors.New("compaction input folded the per-request deferred catalog")
