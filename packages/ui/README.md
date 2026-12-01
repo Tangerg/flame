@@ -278,6 +278,8 @@ viewport collisions and retains selection and focus ownership. Desktop appearanc
 sizes and portable filters use this same positioning contract. The popup consumes
 the shared focus-managed panel closing rule; selection, focus restoration and
 active-anchor policies remain with the control.
+`Select.label` names the trigger and supplies the default text for a `null`
+value. Set `placeholder` to give that empty value a shorter visible prompt.
 `Select.invalid` exposes the same semantic invalid state and field boundary as
 text input. Its `aria-describedby` links the trigger to field-specific feedback;
 `FormGroup` accepts that description and invalid state for composite choices.

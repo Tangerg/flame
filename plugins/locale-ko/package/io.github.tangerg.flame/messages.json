@@ -23,6 +23,7 @@
   "packages.providers.unread": "선택을 아직 읽지 않았습니다.",
   "packages.providers.stale": "마지막으로 읽은 선택을 표시합니다.",
   "packages.providers.choose": "공급자 선택",
+  "packages.providers.chooseFor": "{{role}}의 공급자 선택",
   "packages.providers.apply": "선택 적용",
   "packages.providers.failed": "선택을 확인할 수 없습니다.",
   "packages.providers.unknown": "확인 결과를 알 수 없습니다. 다른 선택 전에 원래 명령 {{id}}의 결과를 확인하세요.",

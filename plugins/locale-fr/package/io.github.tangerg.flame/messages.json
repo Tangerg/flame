@@ -23,6 +23,7 @@
   "packages.providers.unread": "Sélection non lue.",
   "packages.providers.stale": "Les dernières sélections lues sont affichées.",
   "packages.providers.choose": "Choisir un fournisseur",
+  "packages.providers.chooseFor": "Choisir un fournisseur pour {{role}}",
   "packages.providers.apply": "Appliquer la sélection",
   "packages.providers.failed": "La sélection ne peut pas être confirmée.",
   "packages.providers.unknown": "Confirmation inconnue. Vérifiez la commande initiale {{id}} avant une autre sélection.",

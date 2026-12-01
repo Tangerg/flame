@@ -26,6 +26,7 @@ export const en = {
   "packages.providers.unread": "Selection not read.",
   "packages.providers.stale": "Showing the last read selections.",
   "packages.providers.choose": "Choose provider",
+  "packages.providers.chooseFor": "Choose provider for {{role}}",
   "packages.providers.apply": "Apply selection",
   "packages.providers.failed": "The selection couldn’t be confirmed.",
   "packages.providers.unknown":

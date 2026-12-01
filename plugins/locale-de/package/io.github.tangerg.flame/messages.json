@@ -23,6 +23,7 @@
   "packages.providers.unread": "Auswahl noch nicht eingelesen.",
   "packages.providers.stale": "Die zuletzt gelesene Auswahl wird angezeigt.",
   "packages.providers.choose": "Anbieter wählen",
+  "packages.providers.chooseFor": "Anbieter für {{role}} wählen",
   "packages.providers.apply": "Auswahl anwenden",
   "packages.providers.failed": "Die Auswahl konnte nicht bestätigt werden.",
   "packages.providers.unknown": "Bestätigung unbekannt. Prüfe den ursprünglichen Befehl {{id}} vor einer weiteren Auswahl.",

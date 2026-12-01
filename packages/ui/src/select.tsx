@@ -63,6 +63,7 @@ export function Select<T extends string>({
   onValueChange,
   options,
   label,
+  placeholder = label,
   id,
   disabled,
   focusableWhenDisabled,
@@ -74,6 +75,7 @@ export function Select<T extends string>({
   onValueChange: (value: T) => void;
   options: readonly { value: T; label: string; disabled?: boolean }[];
   label: string;
+  placeholder?: string;
   id?: string;
   disabled?: boolean;
   focusableWhenDisabled?: boolean;
@@ -121,7 +123,7 @@ export function Select<T extends string>({
         aria-describedby={describedBy}
       >
         <SelectPrimitive.Value
-          placeholder={value === null ? label : undefined}
+          placeholder={value === null ? placeholder : undefined}
           {...stylex.props(styles.value)}
         />
         <SelectPrimitive.Icon>

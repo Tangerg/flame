@@ -23,6 +23,7 @@
   "packages.providers.unread": "尚未讀取選擇結果。",
   "packages.providers.stale": "顯示上次讀取的選擇結果。",
   "packages.providers.choose": "選擇提供者",
+  "packages.providers.chooseFor": "為 {{role}} 選擇提供者",
   "packages.providers.apply": "套用選擇",
   "packages.providers.failed": "無法確認本次選擇。",
   "packages.providers.unknown": "確認結果未知。進行其他選擇前，請保留並核對原命令 {{id}}。",

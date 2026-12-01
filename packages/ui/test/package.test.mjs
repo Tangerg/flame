@@ -63,7 +63,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffStat, EvidenceImage, FontScaleProvider, IconButton, ImageViewport, Popover, ProgressBar, Segmented, Slider, Switch, SystemMessage, TooltipProvider, useContentVisible } from '@flame/ui';
+import { Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffStat, EvidenceImage, FontScaleProvider, IconButton, ImageViewport, Popover, ProgressBar, Segmented, Select, Slider, Switch, SystemMessage, TooltipProvider, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 function Visibility() { return createElement('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
 const imageLabels = {fit: 'Fit image', view: 'View image', close: 'Close image preview', description: 'Image description', zoomIn: 'Zoom in image', zoomOut: 'Zoom out image'};
@@ -73,6 +73,9 @@ console.log(renderToStaticMarkup(createElement(CalloutLabelsProvider, {labels: {
 console.log(renderToStaticMarkup(createElement(ProgressBar, {value: 3, max: 4, label: 'Review coverage', labelVisibility: 'visible', locale: 'en'})));
 console.log(renderToStaticMarkup(createElement(Popover.Root, null, createElement(Popover.Trigger, {render: createElement(Button)}, 'Open details'), createElement(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(createElement(SystemMessage, {variant: 'warning', action: {label: 'Reload window', pending: true}}, 'Reload required')));
+const select = {value: null, options: [{value: 'review', label: 'Review'}], onValueChange() {}};
+console.log(renderToStaticMarkup(createElement(Select, {...select, label: 'Choose view'})));
+console.log(renderToStaticMarkup(createElement(Select, {...select, label: 'Choose provider for review.role', placeholder: 'Choose provider'})));
 console.log(renderToStaticMarkup(createElement(FontScaleProvider, {fontSize: 18}, createElement(TooltipProvider, null, createElement(Button, null, 'Review'), createElement(DiffStat, {added: 18, removed: 6}), createElement(IconButton, {icon: Brain, 'aria-label': 'Memory'}), createElement(Segmented, {value: 'list', ariaLabel: 'View mode', options: [{value: 'list', label: 'List'}, {value: 'grid', label: 'Grid'}], onChange() {}}), createElement(Switch, {checked: true, ariaLabel: 'Enable memory', onCheckedChange() {}}), createElement(Checkbox, {checked: true, ariaLabel: 'Select evidence-receipt-7f3c9a1e', onCheckedChange() {}}), createElement(Slider, {value: 40, ariaLabel: 'Contrast', onValueChange() {}}), createElement(Visibility), createElement(ContentVisibility, {visible: false}, createElement(ContentVisibility, {visible: true}, createElement(Visibility)))))));
 `,
     );
@@ -95,6 +98,11 @@ console.log(renderToStaticMarkup(createElement(FontScaleProvider, {fontSize: 18}
     assert.match(html, />\+18</);
     assert.match(html, />−6</);
     assert.match(html, /aria-label="View mode"/);
+    assert.match(html, /aria-label="Choose view"/);
+    assert.match(html, />Choose view</);
+    assert.match(html, /aria-label="Choose provider for review\.role"/);
+    assert.match(html, />Choose provider</);
+    assert.doesNotMatch(html, />Choose provider for review\.role</);
     assert.match(html, /data-slot="item-highlight"/);
     assert.match(html, /aria-label="Enable memory"/);
     assert.match(

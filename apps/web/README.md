@@ -1407,6 +1407,8 @@ selection facts when their independent selection read fails. Until a selection r
 succeeds, each role stays unread; a successful empty read confirms it is unselected.
 A failed refresh identifies retained selections as the last read. Candidate drafts,
 explicit selection and command recovery keep their existing owners.
+Each provider chooser names its canonical role and uses a short visible prompt
+when its value is empty.
 
 The installed-package catalog retains this query's accepted, nonempty result after
 a failed refresh and identifies it as the last load beside Retry. Find installed

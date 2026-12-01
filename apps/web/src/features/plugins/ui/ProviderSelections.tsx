@@ -149,7 +149,8 @@ function ProviderRole({
     >
       <Toolbar label={role}>
         <Select
-          label={t("packages.providers.choose")}
+          label={t("packages.providers.chooseFor", { role })}
+          placeholder={t("packages.providers.choose")}
           value={draft ?? chosenKey}
           options={candidates.map((value) => ({
             value: candidateKey(value),

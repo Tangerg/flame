@@ -4217,6 +4217,58 @@ In the same native pane, separate Provider selections rows exposed the same
 Choose provider name even when their extension points differed. Check which
 point the control names before opening a selection.
 
+### Name the extension point in provider selectors (2026-12-02)
+
+The selector in each Provider selections row names its exact extension
+point. `ProviderSelections` uses the existing short Choose provider prompt
+for an unset value and a localized control name with the role identifier.
+Shared `Select` accepts a separate placeholder and defaults it to the
+control name for existing callers. The selected provider remains visible
+as the value. The name follows Better Accessibility's control naming
+guidance and the short prompt follows Better Writing.
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 connected to a fresh packaged Runtime with selected
+  providers for `flame.code-intelligence.v1` and `flame.external-mcp.v2`,
+  and an unset `flame.model-selection.v2`. In Chinese dark at 18 px with
+  Flame Orange and native left tiling, the native accessibility tree
+  named all three selectors separately. An unmatched installed-package
+  filter left the provider roles available.
+- Tab and Return opened the code intelligence selector and showed the
+  current `flame.codeintel · code-intelligence` option. Pointer opened
+  the external MCP selector and showed `flame.mcp · external-servers`.
+  Escape from each returned to its own named trigger.
+- In English light at the default size with native Fill, wheel scrolling
+  reached the unset model selection row. Its visible prompt was Choose
+  provider, and its accessible name included `flame.model-selection.v2`.
+  A pointer click showed the actual Model Router option. Escape restored
+  focus to that trigger. Closing Settings returned to the same Session
+  and the Composer accepted a continuation of the unsent draft.
+
+#### Repository checks
+
+Shared UI types and the offline packed consumer passed, including the
+default prompt and the separately supplied prompt. Web types, 89 Web
+contracts, dependency boundaries, 927 host keys across eight locales,
+five Lab documents, bootstrap, component resources, 26 bundle checks,
+production module linkage, native checks, both production builds and
+strict signatures passed. Scoped formatting and `git diff --check`
+passed. The existing line wrap in `ProviderSelections.tsx` produces the
+same whole-file Prettier difference as the base.
+
+The Runtime's provider selection records matched their initial read. The
+loopback provider answered one model catalog request. Provider writes,
+VoiceOver speech, physical IME, separate Runtime HTTP suites, browser
+suites and benchmarks were outside this check. The documented second
+interrupt retired the draining Runtime. All 23 scoped process identities,
+both listeners, the private app registration and profile, fixtures, logs,
+build outputs and private cache were removed.
+
+The installed release manifest read in the previous native pass used
+`json` as its only visible header. Check the manifest's identity and its
+return path when reading an expanded release at the narrow Settings width.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:
