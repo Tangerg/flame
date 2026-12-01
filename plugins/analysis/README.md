@@ -5,6 +5,10 @@ Sales Analysis owns exact inputs and completed calculations in its private
 identity and installation. Deliverables owns the editable Office bytes and
 their revisions.
 
+Dataset and result operations take a Runtime Project ID. An invalid ID returns
+`invalid_project`. Looking up an exact revision or result in another Project
+returns `not_found`.
+
 Enable the package and open **Sales analysis** from a Project. Import a UTF-8 CSV
 of up to 64 KiB and 2,000 records with the following header and columns.
 

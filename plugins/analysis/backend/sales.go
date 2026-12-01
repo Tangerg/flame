@@ -30,7 +30,7 @@ var (
 	errNoSales  = errors.New("analysis: the selected CSV has no valid sales rows")
 	errRevision = errors.New("analysis: the dataset changed since it was inspected")
 	errNotFound = errors.New("analysis: sales data or result not found in this project")
-	errProject  = errors.New("analysis: choose a project")
+	errProject  = errors.New("analysis: invalid project")
 	errHuman    = errors.New("analysis: a person must import or run sales analysis")
 	decimalUSD  = regexp.MustCompile(`^[0-9]{1,9}(\.[0-9]{1,2})?$`)
 )

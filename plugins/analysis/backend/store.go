@@ -44,15 +44,21 @@ func openStore(ctx context.Context, path string) (store, error) {
 	return store{db: db}, err
 }
 
+func (s store) readProject(ctx context.Context, id string, query func(sqlite.Reader, identity.ProjectID) error) error {
+	project, err := identity.ParseProject(id)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errProject, err)
+	}
+	return s.db.Read(ctx, func(reader sqlite.Reader) error { return query(reader, project) })
+}
+
 func (s store) ingest(ctx context.Context, input wire.ImportInput) (pluginstorage.CommandPlan[wire.Dataset], error) {
 	var plan pluginstorage.CommandPlan[wire.Dataset]
-	if _, err := identity.ParseProject(input.Project); err != nil {
-		return plan, errProject
-	}
 	var revision int64
-	err := s.db.Executor(ctx).QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(revision), 0) FROM datasets WHERE project=? AND dataset=?`,
-		input.Project, input.DatasetID).Scan(&revision)
+	err := s.readProject(ctx, input.Project, func(reader sqlite.Reader, project identity.ProjectID) error {
+		return reader.QueryRowContext(ctx, `SELECT COALESCE(MAX(revision), 0) FROM datasets WHERE project=? AND dataset=?`,
+			project, input.DatasetID).Scan(&revision)
+	})
 	if err != nil {
 		return plan, err
 	}
@@ -81,9 +87,9 @@ func (s store) ingest(ctx context.Context, input wire.ImportInput) (pluginstorag
 func (s store) source(ctx context.Context, input wire.ExactDataset) (wire.Source, error) {
 	var output wire.Source
 	var header string
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.readProject(ctx, input.Project, func(reader sqlite.Reader, project identity.ProjectID) error {
 		return reader.QueryRowContext(ctx, `SELECT csv, header FROM datasets WHERE project=? AND dataset=? AND revision=?`,
-			input.Project, input.DatasetID, input.Revision).Scan(&output.CSV, &header)
+			project, input.DatasetID, input.Revision).Scan(&output.CSV, &header)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return wire.Source{}, errNotFound
@@ -95,9 +101,9 @@ func (s store) source(ctx context.Context, input wire.ExactDataset) (wire.Source
 	return output, err
 }
 
-func (s store) datasets(ctx context.Context, project string) ([]wire.Dataset, error) {
+func (s store) datasets(ctx context.Context, projectID string) ([]wire.Dataset, error) {
 	headers := []wire.Dataset{}
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.readProject(ctx, projectID, func(reader sqlite.Reader, project identity.ProjectID) error {
 		rows, err := reader.QueryContext(ctx, `SELECT current.header FROM datasets AS current
 			WHERE current.project=? AND current.revision=(
 				SELECT MAX(revision) FROM datasets WHERE project=current.project AND dataset=current.dataset)
@@ -156,10 +162,10 @@ func (s store) calculate(ctx context.Context, input wire.RunInput) (pluginstorag
 
 func (s store) results(ctx context.Context, input wire.DatasetRef) ([]wire.ResultRef, error) {
 	results := []wire.ResultRef{}
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.readProject(ctx, input.Project, func(reader sqlite.Reader, project identity.ProjectID) error {
 		rows, err := reader.QueryContext(ctx, `SELECT id, revision, json_extract(body, '$.parameters.costBasisPoints'),
 			json_extract(body, '$.finishedAt') FROM results WHERE project=? AND dataset=? ORDER BY sequence DESC LIMIT 24`,
-			input.Project, input.DatasetID)
+			project, input.DatasetID)
 		if err != nil {
 			return err
 		}
@@ -179,12 +185,12 @@ func (s store) results(ctx context.Context, input wire.DatasetRef) ([]wire.Resul
 func (s store) result(ctx context.Context, input wire.ResultInput) (wire.ResultView, error) {
 	var output wire.ResultView
 	var body string
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.readProject(ctx, input.Project, func(reader sqlite.Reader, project identity.ProjectID) error {
 		return reader.QueryRowContext(ctx, `SELECT result.body,
 			NOT EXISTS(SELECT 1 FROM datasets WHERE project=result.project AND dataset=result.dataset AND revision>result.revision)
 			AND NOT EXISTS(SELECT 1 FROM results WHERE project=result.project AND dataset=result.dataset
 				AND revision=result.revision AND sequence>result.sequence)
-			FROM results AS result WHERE result.project=? AND result.id=?`, input.Project, input.ResultID).
+			FROM results AS result WHERE result.project=? AND result.id=?`, project, input.ResultID).
 			Scan(&body, &output.Current)
 	})
 	if errors.Is(err, sql.ErrNoRows) {

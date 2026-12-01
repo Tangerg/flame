@@ -3,8 +3,10 @@ package bootstrap
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
 	json "encoding/json/v2"
+	"fmt"
 	"io"
 	"path/filepath"
 	"slices"
@@ -72,7 +74,19 @@ func TestSalesAnalysisPublishesTheSameReviewedResultInNativeFiles(t *testing.T) 
 			t.Fatalf("expected %s, got %+v", code, reply)
 		}
 	}
-	const original = "date,revenue_usd,refund_usd,cost_usd\n2026-01-05,100.10,0.00,40.01\n2026-01-06,50.00,5.00,22.22\n2026-02-05,210.00,10.00,120.24\n2026-02-09,,0.00,40.00\n"
+	refuse(sales("list-sales", map[string]string{"project": project.Name}, ""), "invalid_project")
+	refuse(sales("list-sales-results", map[string]string{"project": project.Name, "datasetId": "sales"}, ""), "invalid_project")
+	refuse(sales("read-sales", map[string]any{"project": project.Name, "datasetId": "sales", "revision": 1}, ""), "invalid_project")
+	refuse(sales("read-sales-result", map[string]string{"project": project.Name, "resultId": "missing"}, ""), "invalid_project")
+	invalidRun := func() *protocol.CallPluginResponse {
+		return sales("run-sales", map[string]any{
+			"project": project.Name, "datasetId": "sales", "revision": 1,
+			"parameters": map[string]int{"costBasisPoints": 10000},
+		}, "invalid-sales-project")
+	}
+	refuse(invalidRun(), "invalid_project")
+	refuse(invalidRun(), "invalid_project")
+	const original = "\ufeffdate,revenue_usd,refund_usd,cost_usd\r\n2026-01-05,100.10,0.00,40.01\r\n2026-01-06,50.00,5.00,22.22\r\n2026-02-05,210.00,10.00,120.24\r\n2026-02-09,,0.00,40.00\r\n"
 	const extended = original + "2026-03-05,80.00,0.00,35.00\n"
 	ingest := func(source string, expected int, key string) *protocol.CallPluginResponse {
 		return sales("import-sales", map[string]any{
@@ -81,13 +95,17 @@ func TestSalesAnalysisPublishesTheSameReviewedResultInNativeFiles(t *testing.T) 
 	}
 	imported := ingest(original, 0, "original-csv")
 	var header struct {
-		Revision int `json:"revision"`
-		Rows     int `json:"rows"`
+		Revision int    `json:"revision"`
+		SHA256   string `json:"sha256"`
+		Rows     int    `json:"rows"`
 		Issues   []struct {
 			Line int `json:"line"`
 		} `json:"issues"`
 	}
 	read(imported, &header)
+	if header.SHA256 != fmt.Sprintf("%x", sha256.Sum256([]byte(original))) {
+		t.Fatalf("the imported revision changed the original CSV digest: %s", header.SHA256)
+	}
 	if header.Revision != 1 || header.Rows != 3 || len(header.Issues) != 1 || header.Issues[0].Line != 5 {
 		t.Fatalf("missing revenue was treated as zero or lost: %+v", header)
 	}
