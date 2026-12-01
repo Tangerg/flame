@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -19,11 +18,6 @@ import (
 	framehost "github.com/Tangerg/frame/host"
 	framevalue "github.com/Tangerg/frame/value"
 )
-
-type FrameworkRelease struct {
-	Plugin    *framehost.Plugin
-	Contracts []framehost.Declaration
-}
 
 const (
 	backendUnitPrefix   = "backend/"
@@ -129,18 +123,6 @@ func portableDataPoint(contract *plugincontract.Point) (framehost.Point[frameval
 type FrameworkDefinition struct {
 	Units     []framehost.Unit
 	Contracts []framehost.Declaration
-}
-
-func ProjectFrameworkRelease(release plugin.Release, backendProfile framehost.Profile) (FrameworkRelease, error) {
-	projection, err := ProjectFrameworkDeclaration(release.Declaration(), backendProfile)
-	if err != nil {
-		return FrameworkRelease{}, err
-	}
-	plugin, err := framehost.Define(framehost.Definition{Revision: release.Digest(), Units: projection.Units})
-	if err != nil {
-		return FrameworkRelease{}, err
-	}
-	return FrameworkRelease{Plugin: plugin, Contracts: projection.Contracts}, nil
 }
 
 func ProjectFrameworkDeclaration(declaration plugin.Declaration, backendProfile framehost.Profile) (FrameworkDefinition, error) {
@@ -306,11 +288,4 @@ func FrameworkError(err error) error {
 	default:
 		return err
 	}
-}
-
-func RegisterFrameworkRelease(host framehost.Host, release FrameworkRelease) error {
-	if !host.Valid() || release.Plugin == nil {
-		return fmt.Errorf("plugins: framework host and release are required")
-	}
-	return host.Register(release.Contracts...)
 }

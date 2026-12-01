@@ -153,4 +153,8 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 	if len(values.Data) != 2 {
 		t.Fatalf("current consumer lost independent point contributors: %+v", values.Data)
 	}
+	r = reopenPluginRuntime(t, r, &cfg)
+	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: consumer.ID, Enabled: true}, "enable-restored-consumer")
+	wait(consumer, "reviews")
+	read(2)
 }

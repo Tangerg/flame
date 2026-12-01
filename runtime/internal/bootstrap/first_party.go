@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	"github.com/Tangerg/frame"
-	framehost "github.com/Tangerg/frame/host"
 )
 
 const distributionPresetFile = "preset.json"
@@ -80,8 +79,8 @@ func readDistributionPreset(directory string) (distributionPreset, error) {
 	}
 }
 
-func initializeFirstPartyPlugins(ctx context.Context, stores *persistence.Bundle, host framehost.Host, packages *pluginpackage.Releases, directory string, preset distributionPreset) error {
-	return plugins.Initialize(ctx, host, stores.Installations, packages, func() (plugins.Distribution, error) {
+func initializeFirstPartyPlugins(ctx context.Context, stores *persistence.Bundle, definitions *plugins.FrameworkDefinitions, packages *pluginpackage.Releases, directory string, preset distributionPreset) error {
+	return plugins.Initialize(ctx, definitions, stores.Installations, packages, func() (plugins.Distribution, error) {
 		return readDistribution(ctx, directory, preset)
 	}, stores.ProviderSelections)
 }

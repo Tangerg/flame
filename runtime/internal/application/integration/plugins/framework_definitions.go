@@ -1,0 +1,97 @@
+package plugins
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	framehost "github.com/Tangerg/frame/host"
+	framevalue "github.com/Tangerg/frame/value"
+)
+
+// Frame identifies native setup callbacks by their original definition, including
+// while a previous installation is draining. Those handles live with this Host.
+type FrameworkDefinitions struct {
+	host    framehost.Host
+	profile framehost.Profile
+	mu      sync.Mutex
+	native  map[framevalue.Digest]*framehost.Plugin
+}
+
+func NewFrameworkDefinitions(host framehost.Host, profile framehost.Profile) (*FrameworkDefinitions, error) {
+	if !host.Valid() {
+		return nil, errors.New("plugins: framework host is required")
+	}
+	if err := profile.Validate(); err != nil {
+		return nil, err
+	}
+	return &FrameworkDefinitions{host: host, profile: profile, native: make(map[framevalue.Digest]*framehost.Plugin)}, nil
+}
+
+func (d *FrameworkDefinitions) definition(release plugin.Release) (*framehost.Plugin, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	digest := release.Digest()
+	if original := d.native[digest]; original != nil {
+		return original, nil
+	}
+	projection, err := ProjectFrameworkDeclaration(release.Declaration(), d.profile)
+	if err != nil {
+		return nil, err
+	}
+	definition, err := framehost.Define(framehost.Definition{Revision: digest, Units: projection.Units})
+	if err != nil {
+		return nil, err
+	}
+	if err := d.host.Register(projection.Contracts...); err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(projection.Units, func(unit framehost.Unit) bool { return unit.Setup != nil }) {
+		d.native[digest] = definition
+	}
+	return definition, nil
+}
+
+func (d *FrameworkDefinitions) Restore(ctx context.Context, records []framehost.InstallationRecord, releases catalog) error {
+	definitions := make([]*framehost.Plugin, 0, len(records))
+	for _, record := range records {
+		if err := record.Release.Validate(); err != nil {
+			return err
+		}
+		release, err := releases.Get(ctx, record.Release)
+		if err != nil {
+			return err
+		}
+		definition, err := d.definition(release)
+		if err != nil {
+			return err
+		}
+		definitions = append(definitions, definition)
+	}
+	return d.host.Restore(ctx, definitions)
+}
+
+func (d *FrameworkDefinitions) installationConfig(installation plugin.Installation, release plugin.Release) (framehost.InstallationConfig, error) {
+	definition, err := d.definition(release)
+	if err != nil {
+		return framehost.InstallationConfig{}, err
+	}
+	configuration, err := EncodeFrameworkConfiguration(installation.Snapshot())
+	if err != nil {
+		return framehost.InstallationConfig{}, err
+	}
+	return framehost.InstallationConfig{
+		ID: installation.ID().Host(), Plugin: definition, Configuration: configuration, Enabled: installation.Enabled(),
+	}, nil
+}
+
+func (d *FrameworkDefinitions) install(ctx context.Context, installation plugin.Installation, release plugin.Release) error {
+	config, err := d.installationConfig(installation, release)
+	if err != nil {
+		return err
+	}
+	_, err = d.host.Install(context.WithValue(ctx, installationReleaseKey{}, release), config)
+	return err
+}

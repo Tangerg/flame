@@ -1,9 +1,9 @@
 # Flame Runtime
 
-Frame v0.5.0 and Scope v0.64.0 require matching Host, runner, backend SDK and
-rebuilt plugin bytes. Releases are one `manifest.json` and its artifacts, binding
-identities use Frame's canonical document, and Scope logs derive Effect intents
-from their Steps. Finish accepted work with its original executable and preserve
+Build the Host, runner, backend SDK and plugins with the Frame and Scope versions
+selected in [the Runtime manifest](go.mod). A release contains one `manifest.json`
+and its artifacts. Binding identities use Frame's canonical document, and Scope
+logs derive Effect intents from their Steps. Finish accepted work with its original executable and preserve
 the old data directory; start the upgraded application with a fresh development
 directory. There is no automatic state migration or old-protocol adapter. Host
 restoration reads its original Authority under maintenance admission and confirms
@@ -909,7 +909,9 @@ second metadata document. Inert content packages need no executable Unit.
 
 Installation and staging commit the verified Flame declaration, reference and
 acknowledgement together. The immutable release catalog retains that accepted
-product interpretation.
+product interpretation. Within each Host, installations of the same release share
+the original native point-value definition. Startup restores those definitions
+from the retained releases before resuming plugin operations.
 An installation selects or stages the original neutral release digest; catalog
 presence is not proof that its bytes remain available. Current resource reads
 and activation acquire the content through the original Store. A candidate keeps

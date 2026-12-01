@@ -266,7 +266,3 @@ func validateProjection(ctx context.Context, root *os.Root, release plugin.Relea
 	}
 	return nil
 }
-
-func (*Releases) Project(release plugin.Release) (plugins.FrameworkRelease, error) {
-	return plugins.ProjectFrameworkRelease(release, pluginmcp.ProcessProfile)
-}

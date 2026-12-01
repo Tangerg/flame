@@ -9,7 +9,6 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framehost "github.com/Tangerg/frame/host"
 	"github.com/google/uuid"
 )
 
@@ -34,8 +33,8 @@ type Distribution struct {
 	Providers []DefaultProvider
 }
 
-func Initialize(ctx context.Context, host framehost.Host, store initializationStore, packages packages, load func() (Distribution, error), selections SelectionStore) error {
-	if !host.Valid() {
+func Initialize(ctx context.Context, framework *FrameworkDefinitions, store initializationStore, packages packages, load func() (Distribution, error), selections SelectionStore) error {
+	if framework == nil {
 		return plugin.ErrInvalid
 	}
 	initialized, err := store.Initialized(ctx)
@@ -49,7 +48,7 @@ func Initialize(ctx context.Context, host framehost.Host, store initializationSt
 	if len(distribution.Packages) > plugin.MaxInstallations {
 		return errors.New("plugins: first-party catalog exceeds the installation limit")
 	}
-	defaults, err := installDistribution(ctx, host, store, packages, distribution)
+	defaults, err := installDistribution(ctx, framework, store, packages, distribution)
 	if err != nil {
 		return err
 	}
@@ -59,7 +58,7 @@ func Initialize(ctx context.Context, host framehost.Host, store initializationSt
 	return store.MarkInitialized(ctx)
 }
 
-func installDistribution(ctx context.Context, host framehost.Host, store Store, packages packages, distribution Distribution) (_ []plugin.SelectionRecord, err error) {
+func installDistribution(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages, distribution Distribution) (_ []plugin.SelectionRecord, err error) {
 	candidates := make([]distributionCandidate, 0, len(distribution.Packages))
 	defer func() {
 		failed := err != nil
@@ -90,7 +89,7 @@ func installDistribution(ctx context.Context, host framehost.Host, store Store, 
 		return nil, err
 	}
 	for _, source := range candidates {
-		if err := source.install(ctx, host, store, packages); err != nil {
+		if err := source.install(ctx, framework, store, packages); err != nil {
 			return nil, fmt.Errorf("plugins: initialize distribution source %q: %w", source.Source, err)
 		}
 	}
@@ -102,7 +101,7 @@ type distributionCandidate struct {
 	candidate Candidate
 }
 
-func (entry distributionCandidate) install(ctx context.Context, host framehost.Host, store Store, packages packages) error {
+func (entry distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages) error {
 	release := entry.candidate.Release()
 	source := entry.Source
 	id, err := firstPartyID(release.Declaration().Name)
@@ -127,7 +126,7 @@ func (entry distributionCandidate) install(ctx context.Context, host framehost.H
 			return err
 		}
 	}
-	if err := installRelease(ctx, host, packages, installation, release); err != nil {
+	if err := framework.install(ctx, installation, release); err != nil {
 		return err
 	}
 	return packages.Prepare(ctx, installation, release)

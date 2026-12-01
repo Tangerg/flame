@@ -51,24 +51,6 @@ func PreparedInstallationRelease(ctx context.Context, digest framevalue.Digest) 
 	return release, nil
 }
 
-func installRelease(ctx context.Context, host framehost.Host, packages packages, installation plugin.Installation, release plugin.Release) error {
-	projection, err := packages.Project(release)
-	if err != nil {
-		return err
-	}
-	if err := RegisterFrameworkRelease(host, projection); err != nil {
-		return err
-	}
-	configuration, err := EncodeFrameworkConfiguration(installation.Snapshot())
-	if err != nil {
-		return err
-	}
-	_, err = host.Install(context.WithValue(ctx, installationReleaseKey{}, release), framehost.InstallationConfig{
-		ID: installation.ID().Host(), Plugin: projection.Plugin, Configuration: configuration, Enabled: installation.Enabled(),
-	})
-	return err
-}
-
 func (c *Coordinator) SetEnablement(ctx context.Context, id identity.InstallationID, enabled bool, reply operation.Reply[bool]) error {
 	before, err := c.installationSnapshot(ctx, id)
 	if err != nil {
@@ -130,7 +112,7 @@ func (c *Coordinator) Uninstall(ctx context.Context, id identity.InstallationID,
 			return struct{}{}, err
 		})
 	})
-	commitErr := c.framework.Uninstall(bound, id.Host())
+	commitErr := c.framework.host.Uninstall(bound, id.Host())
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
 		if errors.Is(commitErr, framehost.ErrUnavailable) {
 			return errors.Join(plugin.ErrNotFound, commitErr)

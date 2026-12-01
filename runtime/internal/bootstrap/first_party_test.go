@@ -29,7 +29,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 			t.Error(err)
 		}
 	})
-	fixture := pluginhost.New(t, stores)
+	definitions := pluginhost.New(t, stores)
 	packages, err := buildPluginPackages(assemblyConfig{stores: stores, deployment: testsupport.CurrentDistribution(t)}, lifetime)
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 		if err != nil {
 			return err
 		}
-		return initializeFirstPartyPlugins(t.Context(), stores, fixture.Host, packages, directory, preset)
+		return initializeFirstPartyPlugins(t.Context(), stores, definitions, packages, directory, preset)
 	}
 	preset := filepath.Join(catalog, distributionPresetFile)
 	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true,"zz-invalid":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {

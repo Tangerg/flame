@@ -3,6 +3,7 @@ module github.com/Tangerg/flame/tooling
 go 1.27.4
 
 require (
+	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/Tangerg/scope/agent v0.64.0 // indirect
 	github.com/Tangerg/scope/core v0.64.0 // indirect
 	github.com/Tangerg/scope/mcp v0.64.0 // indirect
@@ -64,10 +65,10 @@ require (
 )
 
 require (
-	github.com/Tangerg/flame/packages/go-sdk v0.1.132-dev.20261201.t52e7e241a8a1
+	github.com/Tangerg/flame/packages/go-sdk v0.1.133-dev.20261201.tab123af86559
 	github.com/Tangerg/flame/packages/local-runtime v0.1.18-dev.20261201.te9512c3d9c08
-	github.com/Tangerg/flame/runtime v0.1.323-dev.20261201.t0e2f71fb327b
-	github.com/Tangerg/frame v0.5.0
+	github.com/Tangerg/flame/runtime v0.1.324-dev.20261201.tb13e4d332180
+	github.com/Tangerg/frame v0.7.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
 	golang.org/x/mod v0.43.0
 	golang.org/x/sys v0.50.0

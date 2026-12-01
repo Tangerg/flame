@@ -41,10 +41,11 @@ func TestCommandPublishesOneNeutralIdentityWithoutExecutingCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	verified, err := distribution.VerifyArchive(t.Context(), archive, framevalue.Hash(data), distribution.DefaultLimits())
-	if err != nil || verified.Digest != entry.Digest || len(verified.Manifest.Units) != 0 ||
-		entry.Package != verified.Manifest.Package || entry.Version != verified.Manifest.Version ||
-		entry.ArchiveURL != archiveURL || entry.ArchiveSHA256 != framevalue.Hash(data) || entry.OS != "" || entry.Arch != "" {
+	digest := framevalue.Hash(data)
+	verified, err := distribution.VerifyArchive(t.Context(), archive, &digest, distribution.DefaultLimits())
+	if err != nil || verified.Release.Digest != entry.Digest || len(verified.Release.Manifest.Units) != 0 ||
+		entry.Package != verified.Release.Manifest.Package || entry.Version != verified.Release.Manifest.Version ||
+		entry.ArchiveURL != archiveURL || entry.ArchiveSHA256 != verified.ArchiveDigest || entry.OS != "" || entry.Arch != "" {
 		t.Fatalf("neutral release projection: %+v, %v", verified, err)
 	}
 	if err := run([]string{"--source", source, "--archive", archive}, &output); err == nil {

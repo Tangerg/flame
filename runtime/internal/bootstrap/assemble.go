@@ -326,7 +326,7 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 		return integrationAssembly{}, fmt.Errorf("runtime: construct MCP coordinator: %w", err)
 	}
 	lifetime.mcpCoordinator = mcpCoordinator
-	pluginCoordinator, err := plugins.New(lifetime.context, policy.framework.host, cfg.stores.Installations, cfg.stores.PluginReleases, policy.packages, mcpCoordinator, cfg.stores.Transactor, policy.invalidations.publish)
+	pluginCoordinator, err := plugins.New(lifetime.context, policy.framework.definitions, cfg.stores.Installations, cfg.stores.PluginReleases, policy.packages, mcpCoordinator, cfg.stores.Transactor, policy.invalidations.publish)
 	if err != nil {
 		return integrationAssembly{}, err
 	}

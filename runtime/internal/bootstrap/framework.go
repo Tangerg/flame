@@ -38,16 +38,17 @@ const (
 )
 
 type frameworkComposition struct {
-	host      framehost.Host
-	owner     frame.Lifetime
-	pool      *mcpadapter.Pool
-	installed *mcpadapter.Installed
-	registry  *plugins.Registry
-	external  *mcpadapter.ExternalConnector
-	browser   *browseradapter.Service
-	control   http.Handler
-	commands  *plugins.Commands
-	ready     <-chan struct{}
+	definitions *plugins.FrameworkDefinitions
+	host        framehost.Host
+	owner       frame.Lifetime
+	pool        *mcpadapter.Pool
+	installed   *mcpadapter.Installed
+	registry    *plugins.Registry
+	external    *mcpadapter.ExternalConnector
+	browser     *browseradapter.Service
+	control     http.Handler
+	commands    *plugins.Commands
+	ready       <-chan struct{}
 }
 
 func (f *frameworkComposition) close(ctx context.Context) error {
@@ -177,7 +178,11 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	if err := restoreFramework(ctx, cfg.stores, host, profile.Profile()); err != nil {
+	framework.definitions, err = plugins.NewFrameworkDefinitions(host, profile.Profile())
+	if err != nil {
+		return nil, err
+	}
+	if err := restoreFramework(ctx, cfg.stores, framework.definitions); err != nil {
 		return nil, err
 	}
 	recovery := &frameworkRecovery{stores: cfg.stores, process: profile, owner: owner, pending: true, ready: make(chan struct{})}
@@ -185,7 +190,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		return nil, err
 	}
 	if cfg.initializeDistribution {
-		if err := initializeFirstPartyPlugins(ctx, cfg.stores, host, packages, cfg.deployment.PluginDirectory(), cfg.distribution); err != nil {
+		if err := initializeFirstPartyPlugins(ctx, cfg.stores, framework.definitions, packages, cfg.deployment.PluginDirectory(), cfg.distribution); err != nil {
 			return nil, err
 		}
 	}
@@ -209,31 +214,12 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	return framework, nil
 }
 
-func restoreFramework(ctx context.Context, stores *persistence.Bundle, host framehost.Host, backendProfile framehost.Profile) error {
+func restoreFramework(ctx context.Context, stores *persistence.Bundle, definitions *plugins.FrameworkDefinitions) error {
 	records, err := stores.Frame.RecoverInstallations(ctx)
 	if err != nil {
 		return err
 	}
-	definitions := make([]*framehost.Plugin, 0, len(records))
-	for _, record := range records {
-		digest := record.Release
-		if err := digest.Validate(); err != nil {
-			return err
-		}
-		release, err := stores.PluginReleases.Get(ctx, digest)
-		if err != nil {
-			return err
-		}
-		projection, err := plugins.ProjectFrameworkRelease(release, backendProfile)
-		if err != nil {
-			return err
-		}
-		if err := plugins.RegisterFrameworkRelease(host, projection); err != nil {
-			return err
-		}
-		definitions = append(definitions, projection.Plugin)
-	}
-	if err := host.Restore(ctx, definitions); err != nil {
+	if err := definitions.Restore(ctx, records, stores.PluginReleases); err != nil {
 		return fmt.Errorf("plugins: restore original framework records: %w", err)
 	}
 	return stores.RecoverPluginBindings(ctx)

@@ -3,6 +3,7 @@ module github.com/Tangerg/flame/runtime
 go 1.27.4
 
 require (
+	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/bluekeyes/go-gitdiff v0.9.0 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.4 // indirect
@@ -42,9 +43,9 @@ require (
 )
 
 require (
-	github.com/Tangerg/flame/packages/go-sdk v0.1.132-dev.20261201.t52e7e241a8a1
+	github.com/Tangerg/flame/packages/go-sdk v0.1.133-dev.20261201.tab123af86559
 	github.com/Tangerg/flame/packages/local-runtime v0.1.18-dev.20261201.te9512c3d9c08
-	github.com/Tangerg/frame v0.5.0
+	github.com/Tangerg/frame v0.7.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
 	github.com/Tangerg/scope/agent v0.64.0
 	github.com/Tangerg/scope/core v0.64.0

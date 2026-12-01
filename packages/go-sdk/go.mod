@@ -3,7 +3,7 @@ module github.com/Tangerg/flame/packages/go-sdk
 go 1.27.4
 
 require (
-	github.com/Tangerg/frame v0.5.0
+	github.com/Tangerg/frame v0.7.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
 	github.com/Tangerg/scope/core v0.64.0
 	github.com/Tangerg/scope/mcp v0.64.0

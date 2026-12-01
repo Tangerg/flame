@@ -25,7 +25,6 @@ type catalog interface {
 }
 
 type packages interface {
-	Project(plugin.Release) (FrameworkRelease, error)
 	Materialize(context.Context, string) (Candidate, error)
 	Reclaim(context.Context, ...framevalue.Digest) error
 	Prepare(context.Context, plugin.Installation, plugin.Release) error
@@ -53,7 +52,7 @@ type installationStore interface {
 
 type Coordinator struct {
 	lifetime    context.Context
-	framework   framehost.Host
+	framework   *FrameworkDefinitions
 	store       installationStore
 	catalog     catalog
 	packages    packages
@@ -63,9 +62,9 @@ type Coordinator struct {
 	followWake  chan struct{}
 }
 
-func New(lifetime context.Context, host framehost.Host, store installationStore, catalog catalog, packages packages, connections connections, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish) (*Coordinator, error) {
-	if !host.Valid() {
-		return nil, errors.New("plugins: framework host is required")
+func New(lifetime context.Context, framework *FrameworkDefinitions, store installationStore, catalog catalog, packages packages, connections connections, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish) (*Coordinator, error) {
+	if framework == nil {
+		return nil, errors.New("plugins: framework definitions are required")
 	}
 	if lo.IsNil(lifetime) {
 		return nil, errors.New("plugins: runtime lifetime is required")
@@ -81,7 +80,7 @@ func New(lifetime context.Context, host framehost.Host, store installationStore,
 			return nil, fmt.Errorf("plugins: %s is required", required.name)
 		}
 	}
-	return &Coordinator{lifetime: lifetime, framework: host, store: store, catalog: catalog, packages: packages, connections: connections, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
+	return &Coordinator{lifetime: lifetime, framework: framework, store: store, catalog: catalog, packages: packages, connections: connections, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
 }
 
 type Inspection struct {
@@ -187,7 +186,7 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 			return installation, nil
 		})
 	})
-	commitErr := installRelease(bound, c.framework, c.packages, installation, release)
+	commitErr := c.framework.install(bound, installation, release)
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
 		return FrameworkError(commitErr)
 	}
@@ -199,7 +198,7 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 }
 
 func (c *Coordinator) currentFrameworkInstallation(snapshot plugin.Snapshot) (framehost.InstallationRecord, error) {
-	expected, found := c.framework.Installation(snapshot.Installation.ID().Host())
+	expected, found := c.framework.host.Installation(snapshot.Installation.ID().Host())
 	if !found {
 		return framehost.InstallationRecord{}, plugin.ErrNotFound
 	}
@@ -238,18 +237,13 @@ func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugi
 	if err != nil {
 		return nil, err
 	}
-	projection, err := c.packages.Project(after)
+	config, err := c.framework.installationConfig(installation, after)
 	if err != nil {
 		return nil, err
 	}
-	if err := RegisterFrameworkRelease(c.framework, projection); err != nil {
-		return nil, err
-	}
-	configuration, err := EncodeFrameworkConfiguration(installation.Snapshot())
-	if err != nil {
-		return nil, err
-	}
-	err = c.framework.Update(ctx, expected, framehost.InstallationConfig{ID: expected.ID, Plugin: projection.Plugin, Configuration: configuration, Enabled: installation.Enabled()})
+	// The acknowledgement belongs to the committed installation. Each new backend acquisition
+	// joins prior instances before opening a session, so existing Uses can drain independently.
+	_, err = c.framework.host.Update(ctx, expected, config)
 	return reconcile, FrameworkError(err)
 }
 
