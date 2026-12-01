@@ -26,9 +26,10 @@ import {
   useClampedText,
   useContentVisible,
   useCopy,
+  vocab,
 } from "@flame/ui";
 import { face } from "@flame/ui/tokens.stylex";
-import { useT, type Translate } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout";
 import { type ActiveSessionWorkspaceSelection } from "@/features/agent/public/session";
 import { closeWorkspaceFile } from "@/features/workspace/public/navigation";
@@ -41,7 +42,6 @@ import {
   LocalFileFeedback,
 } from "@/features/workspace/ui/files/LocalFileFeedback";
 import {
-  FileJumpStatus,
   FilePageAction,
   FileReadingBody,
   GoToLine,
@@ -57,6 +57,7 @@ import {
 
 const styles = stylex.create({
   directory: { display: "block", overflowWrap: "anywhere" },
+  jumpStatus: { display: "inline-block", maxWidth: "100%" },
   // A bounded basename leaves room for the reading controls in a narrow header.
   identityName: {
     display: "-webkit-box",
@@ -255,28 +256,31 @@ function renderedPresentation({
   };
 }
 
-function fileSubline(
-  t: Translate,
-  {
-    directory,
-    lines,
-    partial,
-    jumpLabel,
-    rejectedJump,
-  }: {
-    directory: string;
-    lines: Parameters<typeof fileRangeSummary>[1] | undefined;
-    partial: boolean;
-    jumpLabel: string | undefined;
-    rejectedJump: boolean;
-  },
-): ReactNode {
-  if (!directory && !lines) return undefined;
+function fileSubline({
+  directory,
+  range,
+  jumpLabel,
+  rejectedJump,
+}: {
+  directory: string;
+  range: string | undefined;
+  jumpLabel: string | undefined;
+  rejectedJump: boolean;
+}): ReactNode {
+  if (!directory && !range && !jumpLabel) return undefined;
   return (
     <>
       {directory && <FileDirectory directory={directory} />}
-      {lines && partial && fileRangeSummary(t, lines)}
-      <FileJumpStatus label={jumpLabel} rejected={rejectedJump} />
+      {range}
+      {range && jumpLabel && " "}
+      {jumpLabel && (
+        <span
+          aria-hidden="true"
+          {...stylex.props(styles.jumpStatus, rejectedJump ? vocab.negative : vocab.accent)}
+        >
+          {jumpLabel}
+        </span>
+      )}
     </>
   );
 }
@@ -302,24 +306,22 @@ function readRecovery({
   };
 }
 
-// Page loading is announced only to assistive technology; a failed refresh
-// keeps the read on screen with its own retry.
+// A line jump needs a mounted live region even when the heading has no visible metadata.
 function FileReadNotice({
-  pagePending,
+  announcement,
   feedback,
   fileActions,
   focusTarget,
 }: {
-  pagePending: boolean;
+  announcement: string | undefined;
   feedback: ComponentProps<typeof FileReadFeedback> | undefined;
   fileActions: LocalFileActions;
   focusTarget: RefObject<HTMLDivElement | null>;
 }) {
-  const t = useT();
   return (
     <>
-      <span role="status" className="sr-only">
-        {pagePending ? t("common.loading") : undefined}
+      <span role="status" aria-atomic="true" className="sr-only">
+        {announcement}
       </span>
       <div role="status">{feedback && <FileReadFeedback {...feedback} />}</div>
       <LocalFileFeedback actions={fileActions} focusTarget={focusTarget} />
@@ -427,7 +429,7 @@ export function FilePreview({
       beforeScroll={
         <>
           <FileReadNotice
-            pagePending={pagePending}
+            announcement={pagePending ? t("common.loading") : jumpLabel}
             feedback={
               refreshFailed
                 ? {
@@ -472,10 +474,9 @@ export function FilePreview({
           </span>
         </Tooltip>
       }
-      sub={fileSubline(t, {
+      sub={fileSubline({
         directory,
-        lines: readable ? data : undefined,
-        partial: moreBefore || moreAfter,
+        range: readable && (moreBefore || moreAfter) ? fileRangeSummary(t, data) : undefined,
         jumpLabel,
         rejectedJump,
       })}

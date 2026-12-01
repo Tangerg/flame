@@ -2981,9 +2981,139 @@ Following a file into its preview exposed another spacing issue. In the
 18 px light theme, `00-card.md` had a blank band below the single line
 of header controls. A wrapped basename and a file with a two-line parent
 path both had a similar band above the controls when they moved onto a
-new line. `fileSubline` still supplies a metadata row and an empty
-line-jump status after a complete file read. Check that quiet state
-alongside an actual jump announcement and a partial read.
+new line. `fileSubline` supplied a metadata row and an empty
+line-jump status after a complete file read. The
+[preview check](#file-preview-metadata-and-line-jump-feedback-2026-12-01)
+follows the same header through a partial read and a line jump.
+
+### File preview metadata and line jump feedback (2026-12-01)
+
+`FilePreview` gave the shared header an empty metadata row for a complete
+root file. Below a directory, an empty inline jump status created a second
+line after the path. The host now supplies metadata only for a directory,
+partial range or actual jump message. Its mounted, polite, atomic read
+notice announces jumps and page loading outside the visible layout.
+ZCode's preview and ChatGPT's conversation view provided references for
+path identity and announcements. [W3C status message technique](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22)
+
+#### Native layout and reading
+
+Two signed Wails builds used the same workspace, window, installed Files
+panel and Markdown renderer. At 480 px Dock width, in the Chinese light
+theme at its default size, the reading area moved up as follows.
+
+| File shown | Approximate space recovered |
+| --- | ---: |
+| `note.md`, single-line root name | 13 logical px |
+| Two-line bilingual root name | 21 logical px |
+| `cedar-card.md` under a two-line directory | 19 logical px |
+
+Both wrapped labels and all their actions remained visible. Pointer and
+arrow keys switched Source and Preview. Escape returned to the Files row.
+
+One real Run through a loopback provider cited lines 1,180 and 1,451 of
+a 1,450-line file. A fresh invalid citation offered **Open from start**,
+which showed line 1. Entering zero in **Go to line** kept the field focused
+with its validation message. Two reads were held at a local relay and
+released with the original Runtime bytes.
+
+- Jumping from 360–560 to 1,180 kept the accepted range and marked line
+  visible. The macOS accessibility tree exposed the pending jump once.
+- Loading the final 70 lines kept 1,180–1,380 readable and exposed one
+  loading message. Focus moved to the composer during each wait and
+  stayed there on arrival. A subsequent rejection of line 1,451 kept
+  1,381–1,450 visible and exposed the error once.
+
+At 320 px the range and rejection wrapped onto separate lines. In the
+wider English dark theme at 18 px, line 1,180 was highlighted. Scrolling
+moved the code within its reader. After resizing the window, Escape
+from the Dock returned to the exact citation. Command-L resumed editing
+at the saved draft caret. The remaining keyboard follow-up is ordinary
+Tab traversal through reply actions, which entered at the start of the
+intact draft in this check and the [Plan keyboard review](#plan-state-and-keyboard-reading).
+VoiceOver speech was not sampled.
+
+#### Return from the file reader
+
+The first candidate reproduced a regression in the
+[earlier citation workflow](#live-file-references-return-to-the-reply-2026-11-27).
+Escape after **Open from start** twice put focus on the standalone
+preview's **Close** button. Clicking inside a valid citation's reader
+reproduced the same failure. Ending an inspection had triggered local
+focus before the shell could restore its source. `FileWorkspace` now
+moves local focus on a new viewer. The shell owns inspection return.
+The line-entry popover returns to its own **Go to line** trigger.
+[Radix popover keyboard interaction](https://www.radix-ui.com/primitives/docs/components/popover#keyboard-interactions)
+
+A signed comparison paired the three final file-preview sources with
+the previously working `5bb4a7282` dependency set. With the reader
+focused, Escape returned to the earlier citation after recovery and
+to the current citation after reading line 1,180. The standalone
+preview kept the selected range when opened full width. Closing the
+file there returned to the Dock panel catalog. From the installed Files
+tree, Escape restored each Markdown file's own row, including a child
+of an expanded directory. Returning to the composer with Command-L
+inserted a character at the saved position inside the draft.
+
+#### UI dependencies and verification
+
+Across 1,236 production sources and 5,751 edges, all 492 cross-feature
+references used public entries. The 94 public modules kept adapters
+private. The host consumes the existing shared UI vocabulary for jump
+feedback. The installed Files and Markdown components use the same SDK
+contracts.
+
+On `5bb4a7282`, the complete Web check passed 252 tests across 36 files,
+26 bundle checks, eight locale catalogs, bootstrap and production plugin
+linkage. Fixture packaging initially ran out of disk space. The check
+restarted from the beginning. The signed native check also passed. Main
+then advanced to `82b4c3264` and Runtime protocol `2026-12-01.12`.
+
+On that revision the final signed Wails build embedded all 644 expected
+assets. Its 29 host modules resolved the imports from all 37 installed
+component bundles. The private .12 store imported the original Session
+and completed Run through the public protocol. With its reader focused,
+recovering line 1,451 and pressing Escape returned to the original
+citation on both the relay and the direct Runtime connection.
+
+At `82b4c3264` the installed Files and Markdown components failed to open
+over either connection. The pinned Frame Host required a `wait` field in
+each control poll. The released `@frame/sdk` 0.7.0 sent an empty poll,
+which the Host rejected with HTTP 400. The full Web run passed 251 of 252
+tests. Its plugin admission test timed out. At `7ef0281fe`, the same test
+failed in isolation while the other four plugin tests, the signed native
+build and the remaining Web checks passed.
+
+At `b4617e6f0`, main pinned a Frame Host that accepts an empty poll and
+lets callers opt into waiting. The signed Wails app connected directly to
+the rebuilt Runtime and reopened the same Session and Run. Files listed the
+workspace, Markdown rendered the heading and body, and the short, long and
+nested names retained their actions. At 320 px in dark mode, the directory
+wrapped to three lines above the controls. The file tree restored the
+selected row. Escape from inside the reader returned to each individual
+citation. Paging to 1,381–1,450 and then requesting 1,451 kept that range
+visible through the pending notice and its rejection. The public retention
+query confirmed live Uses for both Files and the file renderer.
+[Frame poll contract](https://github.com/Tangerg/frame/commit/d09314d)
+
+`make build-runtime` and `make check-native` passed on `b4617e6f0`. The
+full Web run passed 250 of 252 tests, including the previously failing
+plugin admission case. Two independent Runtime tests hit their five-second
+deadline while checking subscription cursors at Run admission and looking
+up command receipts by dispatch key. Both complete suites passed on an
+isolated rerun against a fresh Runtime (50 of 50, original time limits).
+The locale, bootstrap, published resources, 26 bundle checks and
+production plugin linkage checks also passed. Main then advanced to
+`16c466e98` with two test-only changes. All 27 tests in its updated Web
+protocol suite passed. The production sources and dependency locks matched
+those used for native acceptance.
+
+The final workspace held one Session and its original completed Run.
+All six isolated app launches exited and their registrations and profiles
+were removed. The test Runtimes, their children and the local provider
+stopped, and all eight private listener ports closed. The private databases,
+sample repository, logs, tool caches and ten worktree build outputs were
+removed at the milestone.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

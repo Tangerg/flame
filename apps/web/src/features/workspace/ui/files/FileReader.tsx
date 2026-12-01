@@ -57,7 +57,6 @@ const styles = stylex.create({
   gotoError: { margin: 0, color: color.negative, overflowWrap: "anywhere" },
   gotoField: { flexGrow: 1, flexBasis: "6rem", minWidth: 0 },
   gotoRow: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s2 },
-  jumpStatus: { display: "inline-block", maxWidth: "100%" },
   preview: { display: "contents" },
 });
 
@@ -155,26 +154,6 @@ export function useRetiringControlFocus(reader: RefObject<HTMLDivElement | null>
     }
   });
   return controlRef;
-}
-
-export function FileJumpStatus({
-  label,
-  rejected,
-}: {
-  label: string | undefined;
-  rejected: boolean;
-}) {
-  return (
-    <>
-      {label && " "}
-      <span
-        role="status"
-        {...stylex.props(styles.jumpStatus, rejected ? vocab.negative : vocab.accent)}
-      >
-        {label}
-      </span>
-    </>
-  );
 }
 
 export function FileReadingBody({

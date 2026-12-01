@@ -55,6 +55,7 @@ export function FileWorkspace() {
     failure: feedback.state === "error" ? feedback.reason : undefined,
     dismissFeedback: reset,
   };
+  // A new viewer may take local focus. The shell restores focus when inspection ends.
   useLayoutEffect(() => {
     const restarted = restartFrom.current;
     restartFrom.current = null;
@@ -64,8 +65,8 @@ export function FileWorkspace() {
     if (!panel) return;
     const active = panel.ownerDocument.activeElement;
     if (active !== panel.ownerDocument.body && !panel.contains(active)) return;
-    if (viewer && !inspecting) backRef.current?.focus({ preventScroll: true });
-  }, [viewer, inspecting]);
+    backRef.current?.focus({ preventScroll: true });
+  }, [viewer]);
   if (!viewer)
     return (
       <WorkspaceViewLayout>
