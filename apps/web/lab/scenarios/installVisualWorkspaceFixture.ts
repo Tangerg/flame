@@ -76,6 +76,8 @@ import { Skills } from "../../../../plugins/skills/component/component";
 import { fileView } from "@/features/workspace/views";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { contributionsTo } from "@/extensions/kernel";
+import { READY_HANDLER } from "@/extensions/lifecycle";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { settingsGroupForIntent } from "@/features/settings/public/intent";
@@ -784,7 +786,12 @@ const visualShortcuts = definePlugin({
 });
 
 async function loadVisualPlugins(plugins: readonly AnyPlugin[]): Promise<void> {
+  // The fixture starts its kernel before it installs the workspace scene plugins.
+  const existingReadyKeys = new Set(contributionsTo(READY_HANDLER).map((entry) => entry.key));
   await loadPluginsForTest(...plugins);
+  for (const entry of contributionsTo(READY_HANDLER)) {
+    if (!existingReadyKeys.has(entry.key)) entry.item();
+  }
 }
 
 const OPENED_BY_ITS_OWN_STATE = new Set([

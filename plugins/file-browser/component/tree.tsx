@@ -33,6 +33,7 @@ import {
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
   createContext,
   useContext,
@@ -62,8 +63,11 @@ const styles = {
     paddingBlock: space.s2,
   },
   row: {
-    display: "flex",
-    alignItems: "center",
+    display: "grid",
+    gridTemplateColumns: "var(--icon-xs) var(--icon-sm) minmax(0, 1fr)",
+    gridAutoFlow: "column",
+    alignContent: "center",
+    alignItems: "start",
     gap: space.s1_5,
     minHeight: "2rem",
     marginInline: `calc(${layout.compactGutter} - ${space.s3})`,
@@ -72,8 +76,9 @@ const styles = {
     color: color.fg,
     borderRadius: radius.sm,
   },
-  chevron: { display: "flex", flexShrink: 0, width: "var(--icon-xs)" },
-  name: { flex: 1, overflowWrap: "anywhere" },
+  firstLine: { display: "flex", alignItems: "center", height: "1lh" },
+  name: { overflowWrap: "anywhere" },
+  feedback: { gridColumn: "3 / -1", overflowWrap: "anywhere" },
   mark: {
     width: "0.375rem",
     height: "0.375rem",
@@ -142,10 +147,31 @@ function treeRowInsets(inset: string, level = 1): CSSProperties {
   };
 }
 
-function More({ directory }: { directory: Directory }) {
+function DirectoryStatusRow({
+  level,
+  children,
+}: {
+  level: number;
+  children: ReactNode;
+}) {
+  return (
+    <div style={{ ...styles.row, ...treeRowInsets(space.s3, level) }}>
+      <div style={styles.feedback}>{children}</div>
+    </div>
+  );
+}
+
+function DirectoryLoader({
+  directory,
+  branchOpen,
+}: {
+  directory: Directory;
+  branchOpen?: boolean;
+}) {
   const { t } = useTree();
+  const firstPage = branchOpen !== undefined && !directory.last;
   if (
-    !directory.hasNextPage ||
+    (!firstPage && !directory.hasNextPage) ||
     directory.isError ||
     directory.last?.coverage.budgetExhausted
   ) {
@@ -153,13 +179,20 @@ function More({ directory }: { directory: Directory }) {
   }
   return (
     <TreeLoadMoreItem
-      isLoading={directory.isFetchingNextPage}
-      onLoadMore={() => void directory.fetchNextPage()}
+      isLoading={
+        branchOpen !== false &&
+        (firstPage ? directory.isPending : directory.isFetchingNextPage)
+      }
+      onLoadMore={
+        directory.hasNextPage && branchOpen !== false
+          ? () => void directory.fetchNextPage()
+          : undefined
+      }
     >
       {({ level }) => (
-        <div role="status" style={treeRowInsets(layout.compactGutter, level)}>
-          {t("loading")}
-        </div>
+        <DirectoryStatusRow level={level}>
+          <div role="status">{t("loading")}</div>
+        </DirectoryStatusRow>
       )}
     </TreeLoadMoreItem>
   );
@@ -168,45 +201,73 @@ function More({ directory }: { directory: Directory }) {
 function DirectoryFeedback({
   directory,
   focusTarget,
+  path,
 }: {
   directory: Directory;
   focusTarget: RefObject<HTMLDivElement | null>;
+  path?: string;
 }) {
   const { t } = useTree();
-  const { isError, isFetchNextPageError, hasNextPage, last, pages } = directory;
-  if (isError)
-    return (
-      <div role="alert">
-        <p>
+  const { isError, isFetchNextPageError, hasNextPage, last, entries } =
+    directory;
+  const action = isError
+    ? "retry"
+    : hasNextPage && last?.coverage.budgetExhausted
+      ? "more"
+      : undefined;
+  if (!action && !(path !== undefined && last?.complete && !entries.length))
+    return null;
+  const label = t(action ?? "empty");
+  const content = (
+    <>
+      {isError && (
+        <p role="alert">
           {failureText(
             directory.error,
-            t(pages?.length ? "refreshFailed" : "readFailed"),
+            t(last ? "refreshFailed" : "readFailed"),
           )}
         </p>
+      )}
+      {action ? (
         <Button
           onClick={(event) => {
-            handoffFocus(event.currentTarget, focusTarget.current);
-            void (isFetchNextPageError
-              ? directory.fetchNextPage()
-              : directory.refetch());
+            const button = event.currentTarget;
+            if (path === undefined) {
+              handoffFocus(button, focusTarget.current);
+            } else {
+              handoffFocus(
+                button.closest<HTMLElement>('[role="row"]') ?? button,
+                focusTarget.current ??
+                  button.closest<HTMLElement>('[role="treegrid"]'),
+              );
+            }
+            void (isError && !isFetchNextPageError
+              ? directory.refetch()
+              : directory.fetchNextPage());
           }}
         >
-          {t("retry")}
+          {label}
         </Button>
-      </div>
-    );
-  if (hasNextPage && last?.coverage.budgetExhausted)
-    return (
-      <Button
-        onClick={(event) => {
-          handoffFocus(event.currentTarget, focusTarget.current);
-          void directory.fetchNextPage();
-        }}
-      >
-        {t("more")}
-      </Button>
-    );
-  return null;
+      ) : (
+        <p role="status">{label}</p>
+      )}
+    </>
+  );
+  if (path === undefined) return content;
+  return (
+    <TreeItem
+      id={`${path}/`}
+      textValue={label}
+      isDisabled={!action}
+      focusMode={action ? "child" : undefined}
+    >
+      <TreeItemContent>
+        {({ level }) => (
+          <DirectoryStatusRow level={level}>{content}</DirectoryStatusRow>
+        )}
+      </TreeItemContent>
+    </TreeItem>
+  );
 }
 
 const marks = { add: "A", del: "D", mod: "M", renamed: "R" } as const;
@@ -267,16 +328,18 @@ function Item({
             }}
           >
             {folder ? (
-              <TreeButton slot="chevron" style={styles.chevron}>
+              <TreeButton slot="chevron" style={styles.firstLine}>
                 <Icon
                   glyph={isExpanded ? ChevronDown : ChevronRight}
                   size="xs"
                 />
               </TreeButton>
             ) : (
-              <span aria-hidden="true" style={styles.chevron} />
+              <span aria-hidden="true" />
             )}
-            <Icon glyph={folder ? Folder : File} size="sm" />
+            <span style={styles.firstLine}>
+              <Icon glyph={folder ? Folder : File} size="sm" />
+            </span>
             <span style={styles.name}>
               {entry.name}
               {change?.previousPath && <> ← {change.previousPath}</>}
@@ -291,52 +354,39 @@ function Item({
               </span>
             )}
             {change && <span aria-hidden="true">{marks[change.change]}</span>}
-            {changedBelow && <span aria-hidden="true" style={styles.mark} />}
+            {changedBelow && (
+              <span aria-hidden="true" style={styles.firstLine}>
+                <span style={styles.mark} />
+              </span>
+            )}
           </div>
         )}
       </TreeItemContent>
       {folder && (
-        <Collection
-          items={directory.entries}
-          dependencies={[expanded, open, currentPath]}
-        >
-          {(child) => (
-            <Item
-              id={child.path}
-              entry={child}
-              expanded={expanded}
-              ancestorsExpanded={open}
-              currentPath={currentPath}
-            />
-          )}
-        </Collection>
+        <>
+          <Collection
+            items={directory.entries}
+            dependencies={[expanded, open, currentPath]}
+          >
+            {(child) => (
+              <Item
+                id={child.path}
+                entry={child}
+                expanded={expanded}
+                ancestorsExpanded={open}
+                currentPath={currentPath}
+              />
+            )}
+          </Collection>
+          <DirectoryLoader directory={directory} branchOpen={open} />
+          <DirectoryFeedback
+            directory={directory}
+            focusTarget={origin}
+            path={entry.path}
+          />
+        </>
       )}
-      {open && <More directory={directory} />}
     </TreeItem>
-  );
-}
-
-function ExpandedDirectoryFeedback({
-  path,
-  focusTarget,
-}: {
-  path: string;
-  focusTarget: RefObject<HTMLDivElement | null>;
-}) {
-  const { t } = useTree();
-  const directory = useDirectory(path, true);
-  if (!directory.isError && !directory.last?.coverage.budgetExhausted) {
-    return directory.last?.complete && !directory.entries.length ? (
-      <p role="status" aria-label={path}>
-        {path} · {t("empty")}
-      </p>
-    ) : null;
-  }
-  return (
-    <div aria-label={path}>
-      <strong>{path}</strong>
-      <DirectoryFeedback directory={directory} focusTarget={focusTarget} />
-    </div>
   );
 }
 
@@ -387,14 +437,6 @@ function TreeViewport() {
   const copy = useCopy(menuPath, t("copy"));
   const { lastFilePath, expandedDirs } = files.useNavigation();
   const expanded = useMemo(() => new Set<Key>(expandedDirs), [expandedDirs]);
-  const statusPaths = expandedDirs.filter((path) =>
-    path
-      .split("/")
-      .slice(0, -1)
-      .every((_, index, parents) =>
-        expanded.has(parents.slice(0, index + 1).join("/")),
-      ),
-  );
   const onTreeKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
       event.defaultPrevented ||
@@ -462,7 +504,8 @@ function TreeViewport() {
             }
             selectionMode="none"
             renderEmptyState={() =>
-              directory.isError ? null : (
+              directory.isError ||
+              directory.last?.coverage.budgetExhausted ? null : (
                 <div role="status" style={treeRowInsets(layout.compactGutter)}>
                   {t(directory.last?.complete ? "empty" : "loading")}
                 </div>
@@ -484,18 +527,11 @@ function TreeViewport() {
                 />
               )}
             </Collection>
-            <More directory={directory} />
+            <DirectoryLoader directory={directory} />
           </Tree>
         </Virtualizer>
         <div style={styles.statuses}>
           <DirectoryFeedback directory={directory} focusTarget={tree} />
-          {statusPaths.map((path) => (
-            <ExpandedDirectoryFeedback
-              key={path}
-              path={path}
-              focusTarget={tree}
-            />
-          ))}
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Content aria-label={menuPath}>

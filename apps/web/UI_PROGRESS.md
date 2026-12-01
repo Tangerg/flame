@@ -2876,8 +2876,114 @@ All three private apps exited normally. The three serving Runtimes finished
 after a second interrupt; all of their plugin processes exited. The five
 private ports closed. The app registration, both data directories, backup,
 logs, caches, two gate directories and ten worktree build outputs were removed.
-For the next Files check, the first Right-arrow after expanding a newly
-loaded folder still has a native reproduction in the earlier reading pass.
+The [Files check](#wrapped-file-names-and-directory-results-2026-12-01)
+below followed the first Right-arrow into an unread directory.
+
+### Wrapped file names and directory results (2026-12-01)
+
+At a 320 px Dock width in the signed baseline, a modified file name wrapped
+to five lines. Its file icon and M sat on line three, about 40 CSS px below
+the first line. A long directory's chevron, folder icon and change dot sat
+halfway down its four-line name. Right on a focused, unread directory left
+it closed. Clicking an empty folder's chevron displayed its result at the
+bottom of the Dock while the chevron still pointed right. Left did not close
+it.
+
+The installed Files component now puts the disclosure, kind, name and
+working-tree mark on one grid. Each glyph occupies the name's first line
+box. The depth step and the two icon columns follow the published UI icon
+scale. ZCode's file tree uses distinct depth, name and change columns.
+Flame's own wrapping choice rows provide the first-line treatment.
+
+React Aria's installed Tree derives keyboard expansion and the row's
+expanded state from its child collection. An unread directory now contributes
+its initial loader to that collection. The existing Query starts the read
+when the directory opens. Empty results, read failures and manual pagination
+belong to the same branch, with feedback on its children's name edge. Each
+expanded directory has one read subscription. The workbench retains its
+workspace navigation and the tree handles the keys.
+[React Aria asynchronous tree loading](https://react-aria.adobe.com/Tree#asynchronous-loading)
+
+In the production Wails candidate, Right opened an unread folder and its
+nested drawer on their first visits. Down and Return opened `card-index.md`
+and Escape restored that file. Left returned to the parent and folded it.
+Down skipped the empty result. A separate directory's first scan excluded
+all 400 entries it examined. Down focused its own Load more files button,
+Return read the remaining 51 entries and focus returned to the directory.
+Only `visible-card.md` was admitted from that second page.
+
+At 18 px in English in the dark blue-accented theme, the seven-line
+modified name, five-line folder and five-line added name each kept their
+marks on line one. The `No files` message aligned with a child file name in the
+next folder. Switching to light, resizing the window from 1439 to 1280 px
+and widening the Dock from 320 to about 596 px kept those edges. The
+Chinese default-size case covered the same tree. Scrolling to
+`ledger-048.md`, opening it with the pointer, returning and closing its
+context menu restored that row. Returning to the conversation inserted a
+digit at the saved caret, changing `24689` to `246879`.
+
+The signed Wails Lab used the Files author component and a captured
+transport. An initial read error appeared under its folder. Down focused
+Retry, Return recovered the file and Escape from its preview restored its
+row. A pending read showed Loading under the folder. Left withdrew it,
+Right reopened it and Down could move to the next root entry while the
+read was still pending.
+
+The refresh-error scene previously published its notification before
+any workspace event subscriber was listening. The Lab kernel starts
+before the workspace scene installs its plugins. The scene now calls
+the ready handlers added by that installation. After rebuilding the
+Lab, Notify apps change delivered the recorded Runtime event.
+`DockResizer.tsx` remained in the expanded folder with the error and
+Retry immediately below it. Return on Retry restored folder focus,
+removed the error and kept the file. Opening its preview and pressing
+Escape returned to that same file row. The Lab build passed all five
+document checks.
+
+The production dependency check counted 492 cross-feature references, all
+through public entry points. The 94 public modules exposed 454 names and
+kept their adapters private. The 34 atoms and 61 host UI composites kept
+the documented dependency direction. The 37 published components used
+nine host-profile modules across 178 static imports. Files still uses
+the same six module specifiers and 34 imported names. The icon column
+widths follow the variables published by the UI icon scale in both the
+Web and desktop builds.
+
+The complete Web check passed at `8de97f4c7`, including all 252 tests
+across 36 files, the 26 bundle checks, eight locale catalogs, bootstrap,
+published resources and production module linkage. Plugin typechecks,
+30 plugin catalogs across eight locales and the signed native build also
+passed. The private Runtime served the candidate Files bytes
+with SHA-256 `489ebaeb02142710a7320ce9683d96beca6e54bae68cc9aaebb66c62cf781d02`.
+Main then advanced to `1c4f72e4d` with portable model-contract and
+Runtime test changes. On that revision both typechecks, the 37 published
+resources, 84 Web contracts, all nine workspace HTTP tests, production
+module linkage and `make check-native` passed again.
+
+The isolated workspace had one Session and zero Runs. Both product apps
+and all four Lab launches exited normally. The Runtime and its 21 child
+processes, the local model catalog and the Lab server exited. All four
+private ports closed, and both app registrations and their profiles
+were removed. The private data, logs, tool copies, both native gate
+directories and all ten worktree build outputs were removed. Native
+checks used the macOS accessibility tree and direct
+input. Screen-reader speech was outside this sample.
+
+A separate macOS permission failure remains. Both the baseline and the
+candidate entered workspace reconnection when a directory could not be
+observed, even though the Runtime remained healthy. When access was
+restored, the same running app reconnected and could preview the file. Follow-up
+belongs with the Runtime's file observation and the host's handling of
+subscription failures. The Lab read-error cases cover branch feedback
+while the workspace is connected.
+
+Following a file into its preview exposed another spacing issue. In the
+18 px light theme, `00-card.md` had a blank band below the single line
+of header controls. A wrapped basename and a file with a two-line parent
+path both had a similar band above the controls when they moved onto a
+new line. `fileSubline` still supplies a metadata row and an empty
+line-jump status after a complete file read. Check that quiet state
+alongside an actual jump announcement and a partial read.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
