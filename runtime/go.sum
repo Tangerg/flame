@@ -10,8 +10,8 @@ github.com/Tangerg/frame v0.7.1-0.20261201154124-eab7c145eb35 h1:L0MboKHweaZ6/W3
 github.com/Tangerg/frame v0.7.1-0.20261201154124-eab7c145eb35/go.mod h1:7tzuue0Ame1KVBrDLC5nQ2aonLrcXGB3FaWwoBdUcVw=
 github.com/Tangerg/go-sdk v1.9.0-scope.1 h1:2cV13pDEdGqNGfunLoeFxHw9Fb2IFk5x9d4EwxSmVjs=
 github.com/Tangerg/go-sdk v1.9.0-scope.1/go.mod h1:9ZBcxdycY3/8/I1dCH3Uo5rCY3Run9Y4ZmEmiQIulUw=
-github.com/Tangerg/scope/agent v0.64.0 h1:dLOkfzhKg+aCgWp5k3NbrPcBsFPKemrWlo+HPKb9OG4=
-github.com/Tangerg/scope/agent v0.64.0/go.mod h1:8IUVIqRxHp1O3q7BjHzPpRGrTRkb18CE9BmYjr77Sz0=
+github.com/Tangerg/scope/agent v0.64.1-0.20261201150646-67a2767e7e24 h1:zWIKVxXJv35Ri/IcnG7koPvX//2aBZE+og7mLVshSn0=
+github.com/Tangerg/scope/agent v0.64.1-0.20261201150646-67a2767e7e24/go.mod h1:8IUVIqRxHp1O3q7BjHzPpRGrTRkb18CE9BmYjr77Sz0=
 github.com/Tangerg/scope/core v0.64.0 h1:iyXNOMqXn7YVVq2J7r94rvqJpk7Lk2uf0BxdlBHZj6A=
 github.com/Tangerg/scope/core v0.64.0/go.mod h1:pzBzmt8hi7nhM0lfH9qvNXONyt3L9f5p6mzAYL742Pc=
 github.com/Tangerg/scope/core v0.64.1-0.20261201134940-44d4cde7d4b3 h1:KlTIOmynvhIBEhiLT7Id3eQwAjwECYWf6Qlv16LRaTc=
@@ -22,8 +22,8 @@ github.com/Tangerg/scope/models/catalog v0.64.0 h1:P+kWFFV902ABw6CLUlGc2Mk5GTJpA
 github.com/Tangerg/scope/models/catalog v0.64.0/go.mod h1:GU5UzBCqU4lLnnro8+03JuHf+9OziPWyc35Nz0vXy7g=
 github.com/Tangerg/scope/otel v0.64.0 h1:Qe413qyWbBVeja0fYkEyBeGjH7bwXtoLVHsYz/tfHKw=
 github.com/Tangerg/scope/otel v0.64.0/go.mod h1:2yEcl8nHiDjzotQUXTsBS5EMPmSn4sR4jBN50iu1XEE=
-github.com/Tangerg/scope/otel/agent v0.64.0 h1:fvhH+eLp4Ev8BTAsCtsvmlAtyggXUnaR7gA/fHoKIm0=
-github.com/Tangerg/scope/otel/agent v0.64.0/go.mod h1:+nGhejofX4W03S54iRdMie09rDh2Fnq7LZfRWEGxRVo=
+github.com/Tangerg/scope/otel/agent v0.64.1-0.20261201140242-cd184d4a02b1 h1:SE4cDssZ0BkZDMlvhFYPWytVFg0KhpXK0rFPjebeTFI=
+github.com/Tangerg/scope/otel/agent v0.64.1-0.20261201140242-cd184d4a02b1/go.mod h1:EHuEW6wJSbMedbF0JVDgR/s8hqul7b2hUS35vcz2U8k=
 github.com/Tangerg/scope/skills v0.64.0 h1:KOJsRj5eVSt+G5r65sc9M/Z2W41PdMcuJ4dtCMBRtpI=
 github.com/Tangerg/scope/skills v0.64.0/go.mod h1:wRriwbZyyGqslDPITZr3tSi+cjXctw5jjmh/NB5bYHA=
 github.com/Tangerg/scope/tools v0.64.0 h1:R6VSCIVp8XrJorou5ojc2BHO5jO1ygV4Rjs4GhAd33w=
