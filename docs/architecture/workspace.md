@@ -73,10 +73,11 @@ Application/public views carry neutral input, receipt, key and display facts.
 
 Settings composes public feature controls while features contribute Settings
 panes. These are distinct modules and contracts in the same owner directories.
-Compiler guards enforce real module cycles, cross-feature private imports and
-inner-to-outer dependencies; collapsing whole directories to graph nodes would
-incorrectly merge those independent contracts. Resolved Agent public types are
-also checked through aliases, mapped types and method return types for SDK leaks.
+Cross-feature imports go through the owning feature's public modules. Review
+cycles and dependency direction at the module level, including type imports
+and re-exports. Agent public types expose neutral facts. Installed component
+build checks verify their published modules and resources against the host's
+shared module list.
 
 Each plugin keeps executable composition in `backend/`, private Go behavior in
 its feature-local `internal/`, optional browser UI in `component/`, and distributable

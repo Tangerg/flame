@@ -1,4 +1,4 @@
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import { type WorkspaceAccess } from "@/features/workspace/application/workspaceAccess";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 
 import { t, type MessageKey } from "@/lib/i18n/index";

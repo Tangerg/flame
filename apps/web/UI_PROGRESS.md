@@ -2371,10 +2371,63 @@ zero requests. All three listeners closed. Cleanup removed the private
 profiles, repository fixture, diagnostic copy, signed bundles, logs and
 checkout build outputs.
 
-The next batch audits UI dependencies. The installed component host currently
-imports the Workspace Files adapter directly, and two public Workspace modules
-forward concrete adapter exports. Files and Diff provide the native
-acceptance path for repairing those boundaries.
+The [Workspace dependency review](#installed-components-use-public-workspace-contracts-2026-12-01)
+followed the same file and draft through the installed Files and Diff panels.
+
+### Installed components use public Workspace contracts (2026-12-01)
+
+The installed component host imported another feature's private Files adapter.
+Two public Workspace modules also exposed concrete adapters. The plugin host
+now captures the portable Files capability and observes Diff reads for the
+admitted component's directory and lifetime. Workspace owns the exact refresh
+of its full change summary. Its public navigation contract owns the Dock
+source marker used to return to the originating control. The worktree summary
+can cover more files than the open comparison.
+
+At `08fc97029` the source audit counted 1,293 production TypeScript modules,
+including type imports, re-exports and literal dynamic imports. The one
+cross-feature private import and both public re-exports of concrete adapters
+fell to zero. The resulting graph had 5,983 import and re-export edges. The 37
+installed ESM resources had 176 imports of nine distinct shared modules.
+Their dependencies agreed with the published component profiles. The style
+review separately found 37 direct host variable references with existing
+portable token equivalents in Deliverables, Conversation Search and Turn
+Navigation.
+
+The signed Wails app used a private Git directory with a modified Markdown
+file, an untracked file and a nested reference. The Files tree exposed its
+folder change marker, A and M. Both changed files opened their own content.
+In the nested directory, Down and one Return opened `reading-source.md` and
+displayed “Reference shelf: lantern glass.” Back to Files returned focus to
+that row. Before a directory's first read, Right did not expand it. Its
+chevron worked, and after the first read Left and Right worked on the same
+row. This remains a separate Files keyboard issue.
+
+Opening Diff from the conversation showed both files. In the tracked file,
+the numbered hunk showed the old copper bookmark and the new indigo one.
+Editing the fixture on disk and clicking Refresh added the new line about the
+blue cabinet. The file changed from +1/−1 to +2/−1 and the conversation
+summary from +6/−1 to +7/−1. Back focused the tracked file. Returning to the
+conversation focused its original summary button. Command+L and typing
+`5` into the retained draft `248|6` produced `24856`. Opening Diff in the
+main area of the 1120 × 949 dark macOS window retained the counts, file
+identity and new line.
+
+Web typechecking, 84 Web contracts, nine isolated Runtime HTTP workspace
+tests, the published module and resource checks, `make check-native` and
+strict macOS signature verification passed. An initial standalone Web build
+exited during transformation without a diagnostic. The repository's
+`make stage-web` built the candidate successfully. The native run covered
+the default light and dark appearances in Chinese and used a local Runtime.
+The subsequently fetched Knowledgebase change at `4b811fd1c` preserved the
+Files, Diff, component host and Workspace sources exercised here.
+
+The Wails host exited normally. The private Runtime exited 130 on a second
+interrupt after 35 seconds of draining. Its one session had zero Runs, and
+the loopback provider received zero requests. Cleanup verified the three
+listeners closed and removed the app registration, fixtures, profiles, logs
+and checkout build outputs. The isolated HTTP suite removed its own Runtime
+directory.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

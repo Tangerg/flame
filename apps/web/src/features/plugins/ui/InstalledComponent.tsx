@@ -29,8 +29,10 @@ import {
   type SaveFileRequest,
 } from "@flame/component-sdk";
 import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
-import { captureWorkspaceFiles } from "@/features/workspace/adapters/componentFiles";
-import { observeWorkspaceDiffReads } from "@/features/workspace/public/queries";
+import {
+  captureWorkspaceFiles,
+  observeWorkspaceDiffReads,
+} from "@/features/plugins/adapters/componentWorkspace";
 import { packageScopedId } from "@/features/plugins/adapters/packages";
 import {
   isWorkspaceResolving,

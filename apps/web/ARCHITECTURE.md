@@ -50,8 +50,8 @@ derived from that mapping, with every glyph supplied by `@flame/icons/react`.
 `src/lib/fileKind` owns file classification. `src/ui/icons/fileIcon` selects the
 file glyph used by the explorer, preview, and composer references.
 The theme preference owner
-publishes normalized UI font size through `lib/appearance`. `@flame/ui/font-scale`
-owns shared icon sizing; `lib/productIconScale` projects that scale into product
+publishes normalized UI font size through `lib/appearance`. `@flame/ui/icon-scale`
+owns shared icon sizing. `lib/productIconScale` projects that scale into product
 CSS and adds the fixed composer size. `@flame/icons` chooses its optical master
 from those pixels. Composer glyphs use an explicit fixed size,
 without overriding the meaning of a global size token.
@@ -135,7 +135,7 @@ The Goal row retains status and recovery and mounts the editor contributed by
 the Goal's captured author. The editor owns its draft and uses the existing Goal
 command owner to change the captured incarnation.
 `workspace/toolViewOpener.ts` is a single contribution; it needs no wrapper folder.
-Layer checks apply to these flat features as well as larger layered ones.
+The same public import boundaries apply to flat features and larger features.
 
 These UI groups share the existing Workspace owner. They do not each introduce a
 new application, domain, adapter, or navigation stack. Memory's published client consumes its generated feature contract and public
@@ -159,6 +159,13 @@ resource bounds. The captured component target determines the workspace and file
 local React state owns layout, filtering and folding. Navigation resolves admitted
 Workspace view contributions with `material: "diff"` and owns no separate renderer
 registration. The former compiled Diff view and guest carrier are removed.
+
+The installed component host captures the Files SDK capability from Workspace's
+public directory query, change summary, navigation and local file action.
+It observes accepted Diff reads for that component's workspace and lifetime.
+Workspace owns the query that refreshes the worktree summary. Its public
+navigation module owns the Dock source marker used by Shell to identify where
+an inspection should return.
 
 Optional settings pages use installed `settingsPane` components in the Extensions
 group. They share the ordinary component Use, error boundary and captured

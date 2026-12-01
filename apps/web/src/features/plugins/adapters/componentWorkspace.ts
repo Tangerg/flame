@@ -1,12 +1,13 @@
 import type { CapturedWorkspaceFiles, ComponentContext } from "@flame/component-sdk";
+import type { FlameClient } from "@flame/runtime-client";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
-import { revealLocalFile } from "@/features/workspace/application/localFileActions";
 import {
+  refreshWorkspaceFileChanges,
   useWorkspaceDirectory,
   useWorkspaceFileChanges,
-} from "@/features/workspace/application/workspaceQueries";
-import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
+} from "@/features/workspace/public/queries";
+import { revealLocalFile, type WorkspaceAccess } from "@/features/workspace/public/workspace";
 
 export function captureWorkspaceFiles(
   workspace: WorkspaceAccess,
@@ -53,4 +54,36 @@ export function captureWorkspaceFiles(
           })
       : undefined,
   });
+}
+
+export function observeWorkspaceDiffReads(
+  runtime: FlameClient,
+  cwd: string,
+  componentSignal: AbortSignal,
+): FlameClient {
+  return {
+    ...runtime,
+    workspace(ref) {
+      const workspace = runtime.workspace(ref);
+      if (workspace.ref.path !== cwd) return workspace;
+      return {
+        ...workspace,
+        diff: {
+          ...workspace.diff,
+          get(params, signal) {
+            const mode = params?.mode ?? "worktree";
+            const read = workspace.diff.get(params, signal);
+            if (mode !== "worktree") return read;
+            return read.then((diff) => {
+              if (diff.type === "visual" && !componentSignal.aborted && !signal?.aborted) {
+                // The comparison can be scoped or truncated. The summary owns its full read.
+                void refreshWorkspaceFileChanges(cwd);
+              }
+              return diff;
+            });
+          },
+        },
+      };
+    },
+  };
 }

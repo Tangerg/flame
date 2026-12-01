@@ -1,4 +1,5 @@
 import { type FileEntryType } from "@/foundation/protocolValues.generated";
+import { replaceCachedRead } from "@/lib/queryClient";
 import {
   createDataQuery,
   createPagedDataQuery,
@@ -78,6 +79,10 @@ export const useWorkspaceFileChanges = createParameterizedDataQuery<
   WorkspaceFileChangesQuery,
   WorkspaceFileChange[]
 >(WORKSPACE_FILES_CHANGED_KEY);
+
+export function refreshWorkspaceFileChanges(cwd: string): Promise<void> {
+  return replaceCachedRead({ queryKey: [WORKSPACE_FILES_CHANGED_KEY, { cwd }], exact: true });
+}
 
 export const useWorkspaceListFiles = createParameterizedDataQuery<
   WorkspaceListFilesQuery,

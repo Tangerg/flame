@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { type WorkspaceAccess } from "@/features/workspace/application/workspaceAccess";
 export type { WorkspaceAccess } from "@/features/workspace/application/workspaceAccess";
+export { revealLocalFile } from "@/features/workspace/application/localFileActions";
 const WorkspaceContext = createContext<WorkspaceAccess | null>(null);
 export function WorkspaceProvider({
   value,

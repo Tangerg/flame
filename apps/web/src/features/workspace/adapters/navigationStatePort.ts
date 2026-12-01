@@ -1,9 +1,10 @@
 import { type ShellLayoutStore } from "@/features/workspace/adapters/shellLayoutStore";
 import {
+  markedDockViewId,
   resolveInspectionReturnDock,
   WORKSPACE_DOCK_CATALOG,
   WORKSPACE_SETTINGS_VIEW,
-} from "@/features/workspace/application/navigation";
+} from "@/features/workspace/public/navigation";
 import { type ContextDockStore } from "@/features/workspace/adapters/contextDockStore";
 import { type AppLocation, type Navigator } from "@/lib/navigation";
 import { type AgentSessions } from "@/features/agent/public/services";
@@ -12,14 +13,6 @@ import {
   type WorkspaceNavigationPort,
   type WorkspaceChatPresentation,
 } from "@/features/workspace/application/navigationState";
-// The Dock view an element renders in, so an inspection opened from it returns there.
-export function dockViewMarker(viewId: string | undefined): { "data-dock-view-id"?: string } {
-  return viewId === undefined ? {} : { "data-dock-view-id": viewId };
-}
-
-function markedDockViewId(element: HTMLElement): string | null {
-  return element.closest<HTMLElement>("[data-dock-view-id]")?.dataset.dockViewId ?? null;
-}
 
 type SettingsVisit = Pick<AppLocation, "session" | "view" | "target"> & {
   prepareReturn?: () => void;
