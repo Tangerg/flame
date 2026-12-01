@@ -82,14 +82,6 @@ func (r *Registry) lookup(name Name) (*Method, bool) {
 	return method, ok
 }
 
-func (r *Registry) Lookup(name Name) (MethodMeta, bool) {
-	method, ok := r.lookup(name)
-	if !ok {
-		return MethodMeta{}, false
-	}
-	return cloneMethodMeta(method.Meta), true
-}
-
 func (r *Registry) HasUnaryQuery(name string) bool {
 	method, found := r.lookup(Name(name))
 	return found && method.Meta.Kind == kindUnary && method.Meta.Operation == OperationQuery

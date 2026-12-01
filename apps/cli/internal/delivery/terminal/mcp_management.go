@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
@@ -42,15 +41,6 @@ func mcpStatusProblem(problem *protocol.MCPStatusProblem) (string, error) {
 	default:
 		return "", fmt.Errorf("runtime contract violation: unknown MCP status category %q", problem.Type)
 	}
-}
-
-func sortedKeys[V any](values map[string]V) []string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	return keys
 }
 
 func (m *mcpScreens) ShowMCPTools(argument string) {
