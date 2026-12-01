@@ -25,8 +25,8 @@ func NewScheduleStore(db framesqlite.Database) *ScheduleStore {
 
 const scheduleColumns = `id, title, instructions, cwd, project_id, provider, model, reasoning_effort, cron, time_zone, last_run_at, next_run_at, created_at, revision`
 
-const occurrenceColumns = `id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
-	fired_at, next_run_at, session_id, run_id, invocation_json`
+const occurrenceColumns = `schedule_id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
+	due_at, fired_at, session_id, run_id, invocation_json`
 
 func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
@@ -137,8 +137,7 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 	if err := claim.Validate(); err != nil {
 		return false, fmt.Errorf("sqlite: invalid schedule claim: %w", err)
 	}
-	occurrence := claim.Occurrence()
-	snapshot := occurrence.Snapshot()
+	snapshot := claim.Occurrence().Snapshot()
 	expectedRevision := claim.ExpectedRevision()
 	state := claim.State()
 	execution := snapshot.Execution
@@ -152,10 +151,10 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 				 WHERE id = ? AND revision = ? AND next_run_at = ?
 				   AND NOT EXISTS (
 						SELECT 1 FROM schedule_firings
-						 WHERE schedule_id = ? AND state = ?
+						 WHERE schedule_id = schedules.id AND state = ?
 				   )`,
 			state.NextRunAt().UnixMilli(), state.Revision(), state.ID(), expectedRevision,
-			occurrence.DueAt().UnixMilli(), occurrence.ScheduleID(), firingPending)
+			snapshot.DueAt.UnixMilli(), firingPending)
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: claim schedule occurrence: %w", execContextErr)
 		}
@@ -168,12 +167,12 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 		}
 		_, execContextErr = s.db.Executor(ctx).ExecContext(ctx,
 			`INSERT INTO schedule_firings(
-				id, schedule_id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
-				due_at, fired_at, next_run_at, session_id, run_id, invocation_json, state
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			snapshot.ID, occurrence.ScheduleID(), execution.Title, execution.Instructions,
+				schedule_id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
+				due_at, fired_at, session_id, run_id, invocation_json, state
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			snapshot.ScheduleID, execution.Title, execution.Instructions,
 			execution.CWD, execution.ProjectID, execution.ModelSelection.Provider(), execution.ModelSelection.Model(), execution.ModelSelection.ReasoningEffort(),
-			occurrence.DueAt().UnixMilli(), snapshot.FiredAt.UnixMilli(), snapshot.NextRunAt.UnixMilli(), snapshot.SessionID, snapshot.RunID,
+			snapshot.DueAt.UnixMilli(), snapshot.FiredAt.UnixMilli(), snapshot.SessionID, snapshot.RunID,
 			string(invocation), firingPending)
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: persist schedule occurrence: %w", execContextErr)
@@ -184,7 +183,7 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 	return claimed, err
 }
 
-func (s *ScheduleStore) Pending(ctx context.Context, afterDueAt time.Time, afterID string, limit int) ([]schedule.Occurrence, error) {
+func (s *ScheduleStore) Pending(ctx context.Context, after schedule.OccurrenceKey, limit int) ([]schedule.Occurrence, error) {
 	var result []schedule.Occurrence
 	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
 		if limit <= 0 {
@@ -192,11 +191,11 @@ func (s *ScheduleStore) Pending(ctx context.Context, afterDueAt time.Time, after
 		}
 		query := `SELECT ` + occurrenceColumns + ` FROM schedule_firings WHERE state = ?`
 		args := []any{firingPending}
-		if !afterDueAt.IsZero() || afterID != "" {
-			query += ` AND (due_at > ? OR (due_at = ? AND id > ?))`
-			args = append(args, afterDueAt.UnixMilli(), afterDueAt.UnixMilli(), afterID)
+		if !after.DueAt().IsZero() {
+			query += ` AND (due_at, schedule_id) > (?, ?)`
+			args = append(args, after.DueAt().UnixMilli(), after.ScheduleID())
 		}
-		query += ` ORDER BY due_at, id LIMIT ?`
+		query += ` ORDER BY due_at, schedule_id LIMIT ?`
 		args = append(args, limit)
 		rows, err := s.db.Executor(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
@@ -330,12 +329,12 @@ func scanSchedule(scan func(...any) error) (schedule.Schedule, error) {
 
 func scanOccurrence(scan func(...any) error) (schedule.Occurrence, error) {
 	var snapshot schedule.OccurrenceSnapshot
-	var title, instructions, cwd, projectID, provider, model, reasoningEffort string
+	var provider, model, reasoningEffort string
 	var invocation string
-	var firedAt, nextRunAt int64
-	if err := scan(&snapshot.ID, &title, &instructions,
-		&cwd, &projectID, &provider, &model, &reasoningEffort,
-		&firedAt, &nextRunAt, &snapshot.SessionID, &snapshot.RunID, &invocation); err != nil {
+	var dueAt, firedAt int64
+	if err := scan(&snapshot.ScheduleID, &snapshot.Execution.Title, &snapshot.Execution.Instructions,
+		&snapshot.Execution.CWD, &snapshot.Execution.ProjectID, &provider, &model, &reasoningEffort,
+		&dueAt, &firedAt, &snapshot.SessionID, &snapshot.RunID, &invocation); err != nil {
 		return schedule.Occurrence{}, err
 	}
 	if err := json.Unmarshal([]byte(invocation), &snapshot.Invocation, json.RejectUnknownMembers(true)); err != nil {
@@ -345,12 +344,9 @@ func scanOccurrence(scan func(...any) error) (schedule.Occurrence, error) {
 	if err != nil {
 		return schedule.Occurrence{}, fmt.Errorf("decode schedule occurrence model selection: %w", err)
 	}
-	snapshot.Execution = schedule.ExecutionSnapshot{
-		Title: title, Instructions: instructions, CWD: cwd, ProjectID: projectID,
-		ModelSelection: selection,
-	}
+	snapshot.Execution.ModelSelection = selection
+	snapshot.DueAt = time.UnixMilli(dueAt).UTC()
 	snapshot.FiredAt = time.UnixMilli(firedAt).UTC()
-	snapshot.NextRunAt = time.UnixMilli(nextRunAt).UTC()
 	occurrence, err := schedule.RestoreOccurrence(snapshot)
 	if err != nil {
 		return schedule.Occurrence{}, fmt.Errorf("decode schedule occurrence: %w", err)

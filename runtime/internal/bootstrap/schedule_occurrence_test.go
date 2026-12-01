@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,9 +94,9 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	}
 	activate("scan-due-occurrence")
 
-	var occurrenceID, runID, sessionID, capturedProject string
-	if err := db.QueryRowContext(ctx, `SELECT id, run_id, session_id, project_id
-		FROM schedule_firings WHERE schedule_id = ?`, saved.Id).Scan(&occurrenceID, &runID, &sessionID, &capturedProject); err != nil {
+	var runID, sessionID, capturedProject string
+	if err := db.QueryRowContext(ctx, `SELECT run_id, session_id, project_id
+		FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&runID, &sessionID, &capturedProject); err != nil {
 		t.Fatal(err)
 	}
 	if capturedProject != project.ID {
@@ -115,6 +116,7 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 		t.Fatalf("automatic dispatch admitted %d Runs to the captured Project, want one", admitted.Admitted)
 	}
 	entry := admitted.Recent[0]
+	occurrenceID := fmt.Sprintf("%s:%d", saved.Id, due.UnixMilli())
 	if entry.RunID != runID || entry.SessionID != sessionID || entry.Source.Name != "schedule" ||
 		entry.Source.InstallationID != installed.ID || entry.Source.Release != installed.Selected.Digest || entry.Source.Contribution != create.Route.Contribution ||
 		entry.Source.ID != saved.Id || entry.Source.Version != occurrenceID || entry.Source.ProjectID != capturedProject {
@@ -126,7 +128,10 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 		t.Fatalf("captured scheduled Run did not complete: %+v, %v", finished, err)
 	}
 	page := readSchedulePage(r, protocol.PageQuery{})
-	if len(page.Data) != 1 || page.Data[0].Id != saved.Id || page.Data[0].LastRunAt == nil {
+	if len(page.Data) != 1 || page.Data[0].Id != saved.Id || page.Data[0].LastRunAt == nil || page.Data[0].NextRunAt == nil {
 		t.Fatalf("schedule did not retain its firing acceptance: %+v", page)
+	}
+	if next, err := time.Parse(time.RFC3339Nano, string(*page.Data[0].NextRunAt)); err != nil || !next.After(due) {
+		t.Fatalf("schedule did not advance past its accepted occurrence: %v, %v", next, err)
 	}
 }

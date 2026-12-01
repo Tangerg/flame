@@ -16,7 +16,7 @@ import (
 type WorkerStore interface {
 	Due(context.Context, time.Time, int) ([]schedule.Schedule, error)
 	Claim(context.Context, schedule.Claim) (bool, error)
-	Pending(context.Context, time.Time, string, int) ([]schedule.Occurrence, error)
+	Pending(context.Context, schedule.OccurrenceKey, int) ([]schedule.Occurrence, error)
 }
 
 type ManualQueue interface {
@@ -24,13 +24,12 @@ type ManualQueue interface {
 }
 
 type Scanner struct {
-	mu            sync.Mutex
-	store         WorkerStore
-	manual        ManualQueue
-	afterManualID identity.RunID
-	newIdentity   func() (identity.SessionID, identity.RunID, error)
-	afterDue      time.Time
-	afterID       string
+	mu              sync.Mutex
+	store           WorkerStore
+	manual          ManualQueue
+	afterManualID   identity.RunID
+	newIdentity     func() (identity.SessionID, identity.RunID, error)
+	afterOccurrence schedule.OccurrenceKey
 }
 
 func NewScanner(store WorkerStore, manual ManualQueue, newIdentity func() (identity.SessionID, identity.RunID, error)) (*Scanner, error) {
@@ -70,17 +69,14 @@ func (s *Scanner) Scan(ctx context.Context, now time.Time, invocation framecall.
 	} else {
 		s.afterManualID = manual[len(manual)-1].RunID()
 	}
-	pending, err := s.store.Pending(ctx, s.afterDue, s.afterID, pendingBatch)
+	pending, err := s.store.Pending(ctx, s.afterOccurrence, pendingBatch)
 	if err != nil {
 		return nil, err
 	}
 	if len(pending) < pendingBatch {
-		s.afterDue = time.Time{}
-		s.afterID = ""
+		s.afterOccurrence = schedule.OccurrenceKey{}
 	} else {
-		last := pending[len(pending)-1]
-		s.afterDue = last.DueAt()
-		s.afterID = last.ID()
+		s.afterOccurrence = pending[len(pending)-1].Key()
 	}
 	var requests []schedule.RunRequest
 	for _, run := range manual {

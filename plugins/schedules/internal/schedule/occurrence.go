@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/exactint"
@@ -10,19 +11,26 @@ import (
 )
 
 type OccurrenceSnapshot struct {
-	ID         string
+	ScheduleID string
 	Execution  ExecutionSnapshot
+	DueAt      time.Time
 	FiredAt    time.Time
-	NextRunAt  time.Time
 	SessionID  flameidentity.SessionID
 	RunID      flameidentity.RunID
 	Invocation framecall.Invocation
 }
 
+type OccurrenceKey struct {
+	scheduleID scheduleIdentity
+	dueAt      time.Time
+}
+
+func (k OccurrenceKey) ScheduleID() string { return k.scheduleID.String() }
+func (k OccurrenceKey) DueAt() time.Time   { return k.dueAt }
+
 type Occurrence struct {
 	runCapture
-	id        occurrenceIdentity
-	nextRunAt time.Time
+	key OccurrenceKey
 }
 
 type Claim struct {
@@ -37,20 +45,9 @@ func (s Schedule) Claim(sessionID flameidentity.SessionID, runID flameidentity.R
 		return Claim{}, errors.New("schedule: only an enabled due schedule can form an occurrence")
 	}
 	firedAt = canonicalTime(firedAt)
-	if firedAt.IsZero() {
-		return Claim{}, errors.New("schedule: occurrence firing time is required")
-	}
-	nextRunAt, err := s.recurrence.next(firedAt)
-	if err != nil {
-		return Claim{}, err
-	}
-	occurrenceID, err := newOccurrenceIdentity(s.id, s.nextRunAt)
-	if err != nil {
-		return Claim{}, err
-	}
 	occurrence := Occurrence{
 		runCapture: runCapture{execution: s.execution(), firedAt: firedAt, sessionID: sessionID, runID: runID, invocation: invocation},
-		id:         occurrenceID, nextRunAt: nextRunAt,
+		key:        OccurrenceKey{scheduleID: s.id, dueAt: s.nextRunAt},
 	}
 	if err := occurrence.validate(); err != nil {
 		return Claim{}, err
@@ -59,7 +56,9 @@ func (s Schedule) Claim(sessionID flameidentity.SessionID, runID flameidentity.R
 	if err != nil {
 		return Claim{}, err
 	}
-	state.nextRunAt = nextRunAt
+	if err := state.reschedule(true, firedAt); err != nil {
+		return Claim{}, err
+	}
 	return Claim{occurrence: occurrence, expectedRevision: s.revision, state: state}, nil
 }
 
@@ -67,12 +66,11 @@ func (o Occurrence) validate() error {
 	if err := o.validateCapture(); err != nil {
 		return err
 	}
-	dueAt := o.DueAt()
-	if o.firedAt.Before(dueAt) {
-		return errors.New("schedule: occurrence fired before it was due")
+	if o.key.dueAt.IsZero() {
+		return errors.New("schedule: occurrence due time is required")
 	}
-	if !o.nextRunAt.After(o.firedAt) {
-		return errors.New("schedule: occurrence next cursor must follow its history")
+	if o.firedAt.Before(o.key.dueAt) {
+		return errors.New("schedule: occurrence fired before it was due")
 	}
 	return nil
 }
@@ -85,7 +83,7 @@ func (c Claim) Validate() error {
 }
 
 func RestoreOccurrence(snapshot OccurrenceSnapshot) (Occurrence, error) {
-	occurrenceID, err := parseOccurrenceIdentity(snapshot.ID)
+	scheduleID, err := parseScheduleID(snapshot.ScheduleID)
 	if err != nil {
 		return Occurrence{}, err
 	}
@@ -98,7 +96,7 @@ func RestoreOccurrence(snapshot OccurrenceSnapshot) (Occurrence, error) {
 			execution: execution, firedAt: canonicalTime(snapshot.FiredAt), sessionID: snapshot.SessionID,
 			runID: snapshot.RunID, invocation: snapshot.Invocation,
 		},
-		id: occurrenceID, nextRunAt: canonicalTime(snapshot.NextRunAt),
+		key: OccurrenceKey{scheduleID: scheduleID, dueAt: canonicalTime(snapshot.DueAt)},
 	}
 	if err := value.validate(); err != nil {
 		return Occurrence{}, err
@@ -108,17 +106,19 @@ func RestoreOccurrence(snapshot OccurrenceSnapshot) (Occurrence, error) {
 
 func (o Occurrence) Snapshot() OccurrenceSnapshot {
 	return OccurrenceSnapshot{
-		ID: o.id.String(), Execution: o.execution.snapshot(),
-		FiredAt: o.firedAt, NextRunAt: o.nextRunAt,
+		ScheduleID: o.ScheduleID(), Execution: o.execution.snapshot(),
+		DueAt: o.key.dueAt, FiredAt: o.firedAt,
 		SessionID: o.sessionID, RunID: o.runID,
 		Invocation: o.invocation,
 	}
 }
 
-func (o Occurrence) EventVersion() string { return o.id.String() }
-func (o Occurrence) ID() string           { return o.id.String() }
-func (o Occurrence) ScheduleID() string   { return o.id.scheduleID.String() }
-func (o Occurrence) DueAt() time.Time     { return time.UnixMilli(o.id.dueMillis).UTC() }
+func (o Occurrence) EventVersion() string {
+	return fmt.Sprintf("%s:%d", o.ScheduleID(), o.key.dueAt.UnixMilli())
+}
+
+func (o Occurrence) Key() OccurrenceKey { return o.key }
+func (o Occurrence) ScheduleID() string { return o.key.ScheduleID() }
 
 func (c Claim) Occurrence() Occurrence { return c.occurrence }
 

@@ -59,12 +59,14 @@ origin. The backend restores each captured invocation in its activation callback
 Runtime validates original human/model evidence against already dispatched routing
 and the authenticated Actor. A new automatic trigger belongs only to this installation.
 
-Cron occurrences retain `invocation_json`. Each manual firing owns its Run ID
-as the row key and retains the original command, Session, firing time and
+The schedule ID and due time in Unix milliseconds identify each cron occurrence.
+Runtime receives that pair as the event version. The occurrence retains
+`invocation_json` and the definition owns the next cron time. Each manual firing
+owns its Run ID as the row key and retains the original command, Session, firing time and
 execution input in `captured_request_json`. Both paths mark that firing accepted
 and advance the surviving definition in one transaction. Concurrent acknowledgements
 of the same firing advance the definition once. SQL guards protect the captured
-caller evidence. A database with the previous manual firing schema requires a
+caller evidence. A database with an earlier firing schema requires a
 fresh Schedules directory. Keep the original directory separately.
 
 Runtime rechecks installation authority inside the atomic Session/Run opening and
