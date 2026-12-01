@@ -26,7 +26,8 @@ func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distrib
 	}
 	repository := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
 	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", deployment.Directory(),
-		"github.com/Tangerg/frame/cmd/frame-runner", "github.com/Tangerg/flame/runtime/cmd/flame-worktree-writer")
+		"github.com/Tangerg/frame/cmd/frame-runner", "github.com/Tangerg/flame/runtime/cmd/flame-worktree-writer",
+		"github.com/Tangerg/flame/runtime/cmd/flame-runtime", "github.com/Tangerg/flame/runtime/cmd/flame-plugin-sandbox")
 	build.Dir = filepath.Join(repository, "apps", "cli")
 	build.Stdout, build.Stderr = os.Stdout, os.Stderr
 	if err := build.Run(); err != nil {
@@ -72,7 +73,7 @@ func RunWithRuntimeCompanions(tests *testing.M) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	for _, path := range []string{deployment.RunnerExecutable(), filepath.Join(deployment.Directory(), "flame-worktree-writer")} {
+	for _, path := range []string{deployment.RunnerExecutable(), filepath.Join(deployment.Directory(), "flame-worktree-writer"), filepath.Join(deployment.Directory(), "flame-runtime"), filepath.Join(deployment.Directory(), "flame-plugin-sandbox")} {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			fmt.Fprintln(os.Stderr, err)
 			return 1

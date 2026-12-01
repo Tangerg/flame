@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
@@ -14,16 +13,11 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/terminal"
 )
 
-func newRuntimeOwnerAt(flameHome string) (*runtimebinding.Owner, error) {
-	userHome, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("resolve runtime home: %w", err)
-	}
+func newRuntimeOwnerAt(flameHome string) *runtimebinding.Owner {
 	return runtimebinding.NewOwner(runtimebinding.Config{
-		ProductRoot: flameHome, UserHomePath: userHome,
-		ConfigDirectories: runtimeConfigDirectories(), ClientVersion: cmd.Version(),
+		ProductRoot: flameHome, ClientVersion: cmd.Version(),
 		RemoteToken: os.Getenv("FLAME_RUNTIME_TOKEN"),
-	}), nil
+	})
 }
 
 func runtimeDependencies(owner *runtimebinding.Owner, stateDirectory string) cmd.Dependencies {
@@ -61,15 +55,11 @@ func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalR
 		AuthoringContext: connection.AuthoringContext(), Hooks: connection.Hooks(),
 		Feedback:      connection.Feedback(),
 		ClientVersion: cmd.Version(), SessionID: request.SessionID, Workspace: request.Workspace,
-		InitialPrompt: request.InitialPrompt, Settings: configured,
+		InitialPrompt: request.InitialPrompt, Settings: configured, LocalDirectory: request.LocalDirectory,
 		PluginSources: []extensions.Source{sideload.New(configured.Plugins.Directories)},
 		OpenWorkbench: func() (*workbench.Store, error) {
 			return openWorkbench(configured.Runtime, profile.IdempotencyLimits().Namespace)
 		},
-	}
-	if configured.Runtime.Mode == settings.RuntimeRemote {
-		cfg.LocalDirectory = request.LocalDirectory
-		cfg.DetachOnExit = true
 	}
 	return cfg
 }

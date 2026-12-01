@@ -14,9 +14,6 @@ import (
 func workbenchFactory(base string) func(settings.Runtime, string) (*workbench.Store, error) {
 	return func(target settings.Runtime, storeNamespace string) (*workbench.Store, error) {
 		storeDigest := directoryDigest(storeNamespace)
-		if target.Mode == settings.RuntimeEmbedded {
-			return openWorkbenchDirectory(filepath.Join(base, "stores", storeDigest))
-		}
 		endpoint, err := httporigin.ParseEndpoint(target.Endpoint)
 		if err != nil {
 			return nil, err

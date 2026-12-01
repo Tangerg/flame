@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
-	flameruntime "github.com/Tangerg/flame/runtime"
+	"os"
 )
 
 const clientName = "flame-cli"
@@ -31,43 +31,17 @@ func requiredRunEventTypes() []runevent.Kind {
 }
 
 type Config struct {
-	ProductRoot          string
-	DefaultWorkspacePath string
-	UserHomePath         string
-	ConfigDirectories    []string
-	ClientVersion        string
-	RemoteToken          string
+	ProductRoot   string
+	ClientVersion string
+	RemoteToken   string
 }
 
 type discoveryBinding interface {
 	Discover(context.Context, protocol.CallOptions) (*protocol.DiscoverResponse, error)
 }
 
-type runtimeBinding interface {
-	discoveryBinding
-	modelCatalogBinding
-	approvalBinding
-	sessionCatalogBinding
-	snapshotBinding
-	runCatalogBinding
-	runBinding
-	sessionBinding
-	workspaceBinding
-	changeBinding
-	usageBinding
-	modelConfigBinding
-	goalBinding
-	skillBinding
-	mcpBinding
-	pluginBinding
-	diagnosticToolBinding
-	authoringContextBinding
-	hookBinding
-	feedbackBinding
-}
-
 type Connection struct {
-	shutdown         func(context.Context) error
+	client           *runtimeclient.Client
 	discovery        discoveryBinding
 	modelCatalog     modelCatalogBinding
 	approvals        approvalBinding
@@ -95,42 +69,31 @@ type Connection struct {
 
 var _ changefeed.Source = (*Connection)(nil)
 
-func openEmbeddedBinding(ctx context.Context, cfg Config) (*flameruntime.Runtime, error) {
-	dataDirectory, err := localruntime.DataDirectoryUnder(cfg.ProductRoot)
-	if err != nil {
-		return nil, fmt.Errorf("resolve runtime data directory: %w", err)
-	}
-	return flameruntime.Open(ctx, flameruntime.Config{
-		DataDirectory:        dataDirectory.Path(),
-		DefaultWorkspacePath: cfg.DefaultWorkspacePath,
-		UserHomePath:         cfg.UserHomePath,
-		ConfigDirectories:    cfg.ConfigDirectories,
-	})
-}
-
 func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*Connection, error) {
 	if err := target.Validate(); err != nil {
 		return nil, err
 	}
-	var binding runtimeBinding
-	var shutdown func(context.Context) error
-	if target.Mode == settings.RuntimeEmbedded {
-		embedded, err := openEmbeddedBinding(ctx, cfg)
+	token := cfg.RemoteToken
+	if token == "" && target.Endpoint == localruntime.DefaultOrigin {
+		data, err := localruntime.DataDirectoryUnder(cfg.ProductRoot)
 		if err != nil {
-			return nil, classifyError(err)
+			return nil, err
 		}
-		binding, shutdown = embedded, embedded.Shutdown
-	} else {
-		remote, err := runtimeclient.Connect(ctx, runtimeclient.RemoteConfig{Endpoint: target.Endpoint, Token: cfg.RemoteToken})
-		if err != nil {
-			return nil, classifyError(err)
+		local, err := localruntime.ReadToken(data.LocalTokenPath())
+		switch {
+		case err == nil:
+			token = local.Value()
+		case !errors.Is(err, os.ErrNotExist):
+			return nil, fmt.Errorf("read local Runtime token: %w", err)
 		}
-		binding = remote
-		shutdown = func(context.Context) error { return remote.Close() }
+	}
+	binding, err := runtimeclient.Connect(ctx, runtimeclient.RemoteConfig{Endpoint: target.Endpoint, Token: token})
+	if err != nil {
+		return nil, classifyError(err)
 	}
 
 	connection := &Connection{
-		shutdown:         shutdown,
+		client:           binding,
 		discovery:        binding,
 		modelCatalog:     binding,
 		approvals:        binding,
@@ -245,11 +208,11 @@ func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 }
 
 func (r *Connection) close(ctx context.Context) error {
-	return classifyError(r.shutdown(ctx))
+	return classifyError(r.client.Close())
 }
 
 // A failed open may be retried after successful cleanup; incomplete cleanup moves
-// the owner into shutdown so it cannot create a second Runtime.
+// the owner into shutdown until the connection is closed.
 type Owner struct {
 	mu         sync.Mutex
 	config     Config
@@ -259,7 +222,6 @@ type Owner struct {
 }
 
 func NewOwner(config Config) *Owner {
-	config.ConfigDirectories = slices.Clone(config.ConfigDirectories)
 	return &Owner{config: config}
 }
 

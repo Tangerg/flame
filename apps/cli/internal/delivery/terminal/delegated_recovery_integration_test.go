@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"sync"
 	"testing"
@@ -36,11 +37,9 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			t.Setenv("FLAME_BASEURL", provider.URL)
 
 			workspace := t.TempDir()
-			owner := runtimebinding.NewOwner(runtimebinding.Config{
-				ProductRoot: runtimefixture.TempDirectory(t), DefaultWorkspacePath: workspace,
-				UserHomePath: t.TempDir(), ConfigDirectories: []string{t.TempDir()}, ClientVersion: "test",
-			})
-			connection, err := owner.Connection(t.Context(), settings.Runtime{Mode: settings.RuntimeEmbedded})
+			endpoint := runtimefixture.StartService(t, workspace, os.Environ())
+			owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
+			connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: endpoint})
 			if err != nil {
 				t.Fatal(err)
 			}

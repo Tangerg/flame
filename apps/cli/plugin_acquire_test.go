@@ -58,7 +58,7 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 	invoke := func(arguments ...string) ([]byte, error) {
 		t.Helper()
 		args := []string{"-test.run=^TestPluginArchiveProcess$", "--",
-			"--runtime-mode", "remote", "--runtime-url", "http://127.0.0.1:1", "plugins"}
+			"--runtime-url", "http://127.0.0.1:1", "plugins"}
 		command := exec.CommandContext(t.Context(), binary, append(args, arguments...)...)
 		command.Env = environment
 		return command.CombinedOutput()

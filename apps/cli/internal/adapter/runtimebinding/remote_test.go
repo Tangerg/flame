@@ -82,7 +82,7 @@ func remoteDeletionConnection(t *testing.T, malformed bool) (
 			t.Error(err)
 		}
 	})
-	connection, err := owner.Connection(t.Context(), settings.Runtime{Mode: settings.RuntimeRemote, Endpoint: server.URL})
+	connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: server.URL})
 	if err != nil {
 		t.Fatal(err)
 	}

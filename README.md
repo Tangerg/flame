@@ -49,7 +49,9 @@ or automatic conversion is supplied.
 
 ## Connect to a Runtime
 
-CLI defaults to a remote Runtime at `http://127.0.0.1:17171`. Select `--runtime-mode embedded` to host a Runtime in the CLI process. Remote connections use the base URL and `FLAME_RUNTIME_TOKEN`; a failed remote connection remains an error.
+Build one standalone Runtime with `make build-runtime` and a client with `make build-cli`. Start the distribution in the foreground with `make dev-runtime`. On macOS, run the distribution’s `install-user-runtime` once to start it as a per-user LaunchAgent. Keep that distribution in its installed location. Stop it with `launchctl bootout gui/$(id -u)/io.github.tangerg.flame.runtime` before replacing its files, then run the installer again. For an incompatible development store, select a fresh absolute `FLAME_HOME` when starting the service and its clients.
+
+CLI and Desktop attach to `http://127.0.0.1:17171` and read the user's Runtime token. Open that URL in a browser and enter the token from the Runtime data directory in Connection settings. An explicit remote endpoint uses its own `FLAME_RUNTIME_TOKEN`.
 
 ```sh
 ./out/cli/darwin-arm64/flame --runtime-url http://127.0.0.1:17171
@@ -58,7 +60,7 @@ CLI defaults to a remote Runtime at `http://127.0.0.1:17171`. Select `--runtime-
 
 Runtime appends and serves its generated `/v2/rpc` route. Provider configuration and filesystem paths belong to the Runtime host. Closing a client releases its transport and views; explicit cancellation is a Runtime command. Only the host that opened a Runtime owns shutdown.
 
-To serve Web from that Runtime origin, build Web and set `server.webDirectory` (or `FLAME_SERVER_WEBDIRECTORY`) to the absolute `apps/web/dist` path. Static assets are public; RPC retains its token gate.
+The packaged service serves its sibling `web/` directory. To serve a separate Web build, set `server.webDirectory` (or `FLAME_SERVER_WEBDIRECTORY`) to the absolute `apps/web/dist` path. Static assets are public; RPC retains its token gate.
 
 ## Documentation
 

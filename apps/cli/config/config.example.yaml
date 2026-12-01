@@ -15,12 +15,10 @@
 # Runtime-owned settings; inspect or change them from the interactive CLI with
 # /providers, /provider-config, and the related Runtime commands.
 
-# Remote mode connects to an existing Runtime. Explicit embedded mode owns the
-# local data directory until complete teardown. FLAME_CLI_RUNTIME_MODE and
-# FLAME_CLI_RUNTIME_ENDPOINT (or --runtime-mode and --runtime-url) select the target. Supply authentication separately through
-# FLAME_RUNTIME_TOKEN; credentials never belong in this preferences file.
+# The client connects to the selected Runtime. Use FLAME_CLI_RUNTIME_ENDPOINT
+# or --runtime-url to select a server. The default local service publishes its
+# credential under FLAME_HOME. Other endpoints use FLAME_RUNTIME_TOKEN.
 runtime:
-  mode: remote
   endpoint: http://127.0.0.1:17171
 
 # Omit provider/model to inherit the active Session's durable selection. To

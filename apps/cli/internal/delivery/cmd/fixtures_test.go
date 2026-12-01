@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -61,15 +60,6 @@ func executeCommandWithRuntime(
 	root.SetOut(&out)
 	root.SetErr(&errb)
 	root.SetIn(strings.NewReader(stdin))
-	localTarget := true
-	for _, arg := range args {
-		if strings.HasPrefix(arg, "--runtime-") || arg == "--config" {
-			localTarget = false
-		}
-	}
-	if localTarget && os.Getenv("FLAME_CLI_RUNTIME_ENDPOINT") == "" {
-		args = append([]string{"--runtime-mode", "embedded"}, args...)
-	}
 	root.SetArgs(args)
 	err = root.ExecuteContext(t.Context())
 	return out.String(), errb.String(), err

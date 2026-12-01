@@ -69,6 +69,8 @@ func TestProductionACPAgent(t *testing.T) {
 		"FLAME_BASEURL": provider.URL, "FLAME_APIKEY": "test-key",
 		"FLAME_RUNTIME_CONFIG_DIR": t.TempDir(), "FLAME_RUNTIME_TOKEN": "",
 	})
+	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
 	workspace := t.TempDir()
 
 	updates := make(chan *acp.SessionNotification, 128)
@@ -104,7 +106,7 @@ func TestProductionACPAgent(t *testing.T) {
 	}
 	connect := func() *acp.ClientConn {
 		t.Helper()
-		command := exec.Command(binary, "--runtime-mode", "embedded", "acp")
+		command := exec.Command(binary, "acp")
 		command.Dir, command.Env, command.Stderr = workspace, environment, os.Stderr
 		conn, err := client.Connect(ctx, acp.NewCommandTransport(&acp.CommandConfig{Command: command}))
 		if err != nil {

@@ -11,9 +11,7 @@ make build-cli
 ./out/cli/darwin-arm64/flame sessions ls
 ```
 
-The build includes the complete `out/cli/<platform>/plugins` companion distribution required by
-embedded Runtime initialization. Keep that directory beside the executable when
-packaging. An HTTP-only client does not initialize a local Runtime.
+The CLI distribution contains the client executable. Start the independently packaged Runtime with `make dev-runtime` or install its macOS user service before connecting.
 
 Running without a subcommand opens the Oolong interface. The command acquires
 terminal input and output before opening its Runtime binding. Use `flame run`
@@ -27,10 +25,7 @@ Configure an ACP v1 editor to launch the installed `flame` executable with
 `["acp"]` as its arguments. The editor exchanges ACP messages over stdin and
 stdout. Diagnostics go to stderr.
 
-The command uses the same Runtime and model settings as other CLI commands. It
-attaches to the configured Runtime by default. Pass
-`["acp", "--runtime-mode", "embedded"]` to start an embedded Runtime with the
-companion distribution beside `flame`.
+The command uses the same Runtime and model settings as other CLI commands. It attaches to the configured Runtime. Closing the editor releases the connection.
 
 Flame uses the session's ACP `cwd` as a workspace path on the Runtime host.
 Editors can create and list sessions, load their saved transcript, or resume a
@@ -76,7 +71,7 @@ Runtime operation.
 
 The installed Providers, MCP, Hooks and Skills packages supply `/providers`,
 `/mcp`, `/hooks` and `/skill-library`. Each view reads the same Runtime
-projection over an embedded or remote connection. Open the view again after
+projection over the selected Runtime connection. Open the view again after
 using a standalone configuration command to inspect the result.
 
 When `/mcp-auth <server>` loses an acknowledgement, repeat the same command in
@@ -126,18 +121,14 @@ contract for raw pipes; an unsupported descriptor backend is refused before read
 
 ## Connect to a shared Runtime
 
-CLI defaults to remote mode at `http://127.0.0.1:17171`. Use `--runtime-mode embedded`
-to exclusively own the local Runtime data directory until shutdown completes.
-The CLI waits for its embedded Runtime to finish releasing resources before
-exiting. The process reports the signal it received and returns status 130 for
-SIGINT or 143 for SIGTERM. A second process interrupt forces immediate exit.
-An empty or unreachable remote endpoint never selects an embedded Runtime.
+CLI attaches to the local service at `http://127.0.0.1:17171` by default. Closing a terminal view detaches from its accepted Run. An explicit interrupt of a one-shot invocation requests cancellation and retains the Runtime’s resulting outcome. The process returns 130 for SIGINT and 143 for SIGTERM. A second interrupt forces immediate exit.
+
 Set `--runtime-url`, `FLAME_CLI_RUNTIME_ENDPOINT`, or `runtime.endpoint` in user-level
 or explicitly selected `--config` YAML to attach to an already running Runtime
 through its HTTP/SSE binding. The value is the base URL, such as
 `http://127.0.0.1:17171`; the client appends `/v2/rpc`.
 `FLAME_RUNTIME_TOKEN` supplies the bearer credential separately from printable
-preferences. Endpoint failure or protocol incompatibility remains an error; it
+preferences. The default local endpoint can also read the private token published in the Runtime data directory. Endpoint failure or protocol incompatibility remains an error; it
 never starts a replacement Runtime or falls back to local storage.
 
 A configured bearer requires HTTPS outside loopback. A remote Runtime listening on
@@ -332,9 +323,9 @@ Flame CLI owns command routing, process behavior, terminal interaction, renderin
 Read [`../AGENTS.md`](../../AGENTS.md), [`../DEVELOPMENT.md`](../../DEVELOPMENT.md), and [`ARCHITECTURE.md`](ARCHITECTURE.md) before changing this module.
 
 - Runtime remains authoritative for Session, Run, Segment, Item, Goal, Plan, Interrupt, provider/model selection, execution, persistence, compaction, and recovery. Do not mirror their states, validation, errors, feature catalogs, or lifecycle transitions in CLI-owned types.
-- Consume the public embedded or HTTP Runtime binding through narrow interfaces defined by CLI consumers. Use Runtime Protocol values at that boundary instead of translating them into a synonymous CLI data model.
+- Consume the public HTTP Runtime binding through narrow interfaces defined by CLI consumers. Use Runtime Protocol values at that boundary instead of translating them into a synonymous CLI data model.
 - CLI-owned models are limited to presentation and interaction concerns such as Conversation folding, selection, drafts, prompt history, queue intent, stash, rendering, and terminal focus. Give a local aggregate behavior when it owns legal transitions; keep Runtime projections and rendering inputs as data.
-- `main.go` selects one immutable Runtime target, owns signals and streams, and closes its binding once. It owns Runtime shutdown only for the embedded binding. Do not pass a service bag or service locator through commands, workflows, or terminal state.
+- `main.go` selects one immutable Runtime target, owns signals and streams, and closes its binding once. The Runtime service owns its shutdown. Do not pass a service bag or service locator through commands, workflows, or terminal state.
 - Cobra and Viper stay in `cmd` and the process composition path. Commands construct fresh trees, parse typed input, call one CLI use case with `cmd.Context()`, and write through Cobra streams.
 - Oolong and terminal protocols stay in terminal delivery. Rendering reads state; it does not repair or advance Runtime state.
 - Organize packages around cohesive CLI workflows and durable local owners. Prefer several responsibility-named files in `run`, `session`, `command`, `conversation`, or `terminal` over packages for each action, interface, request, or response. Merge single-consumer forwarding packages into that consumer unless they isolate an external boundary.

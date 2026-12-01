@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -142,16 +143,14 @@ func openTerminalIntegrationRuntime(t *testing.T, providerURL string) (*runtimeb
 	t.Setenv("FLAME_APIKEY", "integration-key")
 	t.Setenv("FLAME_BASEURL", providerURL)
 	workspace := t.TempDir()
-	owner := runtimebinding.NewOwner(runtimebinding.Config{
-		ProductRoot: runtimefixture.TempDirectory(t), DefaultWorkspacePath: workspace,
-		UserHomePath: t.TempDir(), ConfigDirectories: []string{t.TempDir()}, ClientVersion: "test",
-	})
+	endpoint := runtimefixture.StartService(t, workspace, os.Environ())
+	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
 	t.Cleanup(func() {
 		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
 			t.Error(err)
 		}
 	})
-	connection, err := owner.Connection(t.Context(), settings.Runtime{Mode: settings.RuntimeEmbedded})
+	connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: endpoint})
 	if err != nil {
 		t.Fatal(err)
 	}

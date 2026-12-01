@@ -83,6 +83,8 @@ func TestFlameProcess(t *testing.T) {
 	os.Exit(runWithDependencies(dependencies, fixtureRuntimeOwner{}))
 }
 
+func TestMain(tests *testing.M) { os.Exit(runtimefixture.RunWithRuntimeCompanions(tests)) }
+
 func buildProductionBinary(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "flame")
@@ -93,21 +95,14 @@ func buildProductionBinary(t *testing.T) string {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build flame: %v\n%s", err, output)
 	}
-	deployment, err := localruntime.DistributionAt(filepath.Dir(binary))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := runtimefixture.BuildRuntimeCompanions(t.Context(), deployment); err != nil {
-		t.Fatal(err)
-	}
 	return binary
 }
 
 func testProcessArguments(arguments ...string) []string {
-	return append([]string{"-test.run=^TestFlameProcess$", "--", "--runtime-mode", "embedded"}, arguments...)
+	return append([]string{"-test.run=^TestFlameProcess$", "--"}, arguments...)
 }
 
-func TestProductionBinaryOpensAnIsolatedRuntimeAndReleasesItsLease(t *testing.T) {
+func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 	binary := buildProductionBinary(t)
 	ambientHome := t.TempDir()
 	t.Setenv("FLAME_HOME", ambientHome)
@@ -125,7 +120,7 @@ func TestProductionBinaryOpensAnIsolatedRuntimeAndReleasesItsLease(t *testing.T)
 	if err := os.Symlink(binary, linked); err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(t.Context(), linked, "--runtime-mode", "embedded", "--workspace", t.TempDir())
+	command := exec.CommandContext(t.Context(), linked, "--workspace", t.TempDir())
 	command.Env = environment
 	output, err := command.CombinedOutput()
 	exit, exited := errors.AsType[*exec.ExitError](err)
@@ -136,21 +131,23 @@ func TestProductionBinaryOpensAnIsolatedRuntimeAndReleasesItsLease(t *testing.T)
 		t.Fatalf("refused interactive command opened the Runtime database: %v", err)
 	}
 
+	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
 	profile := decodeCommandJSON[struct {
 		Discovery protocol.DiscoverResponse `json:"discovery"`
-	}](t, runTestBinary(t, linked, environment, "runtime", "info", "--json"), "in-process runtime profile")
+	}](t, runTestBinary(t, linked, environment, "runtime", "info", "--json"), "remote Runtime profile")
 	if profile.Discovery.ProtocolVersion == "" || profile.Discovery.ServerInfo.Name == "" || len(profile.Discovery.Capabilities.RuntimeTopics) == 0 {
-		t.Fatalf("incomplete in-process runtime profile: %+v", profile)
+		t.Fatalf("incomplete remote Runtime profile: %+v", profile)
 	}
-	if info, err := os.Stat(data.DatabasePath()); err != nil || !info.Mode().IsRegular() {
-		t.Fatalf("runtime database = (%v, %v), want regular file", info, err)
+	if _, err := os.Stat(data.DatabasePath()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("client created a Runtime database: %v", err)
 	}
 
 	sessions := decodeCommandJSON[struct {
 		Items []jsontext.Value `json:"items"`
-	}](t, runTestBinary(t, linked, environment, "sessions", "ls", "--json"), "in-process session page")
+	}](t, runTestBinary(t, linked, environment, "sessions", "ls", "--json"), "remote session page")
 	if len(sessions.Items) != 0 {
-		t.Fatalf("fresh in-process runtime sessions = %d, want 0", len(sessions.Items))
+		t.Fatalf("fresh remote Runtime sessions = %d, want 0", len(sessions.Items))
 	}
 	entries, err := os.ReadDir(ambientHome)
 	if err != nil || len(entries) != 0 {
@@ -183,7 +180,7 @@ func decodeCommandJSON[T any](t *testing.T, output []byte, what string) T {
 
 func runTestBinary(t *testing.T, binary string, environment []string, arguments ...string) []byte {
 	t.Helper()
-	command := exec.CommandContext(t.Context(), binary, append([]string{"--runtime-mode", "embedded"}, arguments...)...)
+	command := exec.CommandContext(t.Context(), binary, arguments...)
 	command.Env = environment
 	var diagnostics bytes.Buffer
 	command.Stderr = &diagnostics
