@@ -22,6 +22,7 @@ type runLink interface {
 }
 
 type runSession interface {
+	supersedeSessionRefresh()
 	refreshInvalidatedSession(sessionRefresh)
 	reconcileRunSnapshot(snapshot conversation.SessionSnapshot, stream conversation.SegmentStream) error
 }

@@ -370,6 +370,7 @@ func (r *runs) dropStream() {
 }
 
 func (r *runs) startFollowing(work func(context.Context, operationLease)) {
+	r.sessions.supersedeSessionRefresh()
 	if r.tasks.operations.GoSession(streamOperation, work) {
 		r.syncAnimation()
 		return

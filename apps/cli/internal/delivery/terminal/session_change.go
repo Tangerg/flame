@@ -124,9 +124,7 @@ func (l *sessionLifecycle) beginSessionChange(label string) bool {
 		return false
 	}
 	l.report(workbenchDraft, nil)
-	if l.tasks.operations.Cancel(sessionInvalidationOperation) {
-		l.state.invalidate()
-	}
+	l.supersedeSessionRefresh()
 	l.state.change = &sessionChange{baseline: baseline}
 	return true
 }

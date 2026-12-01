@@ -120,6 +120,12 @@ const (
 
 func (r sessionRefresh) settles() bool { return r == refreshSettlingRun }
 
+func (l *sessionLifecycle) supersedeSessionRefresh() {
+	if l.tasks.operations.Cancel(sessionInvalidationOperation) {
+		l.state.invalidate()
+	}
+}
+
 func (l *sessionLifecycle) refreshInvalidatedSession(purpose sessionRefresh) {
 	sessionID := l.state.current.ID
 	l.state.freshness = sessionObserved

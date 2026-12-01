@@ -55,11 +55,26 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		t.Fatal(err)
 	}
 	profile := connection.Profile()
+	releaseProvider := sync.OnceFunc(func() { close(allowProvider) })
+	defer releaseProvider()
+	waitingReads := make(chan context.Context, 1)
+	releaseRead := make(chan struct{})
+	releaseWaiting := sync.OnceFunc(func() { close(releaseRead) })
+	defer releaseWaiting()
+	var waitingRefresh context.Context
 	backend := &openingObservationFault{
-		Connection:    connection,
-		starts:        make(chan authoring.CommandID, 8),
-		cancellations: make(chan string, 8),
-		accepted:      make(chan protocol.RunAcceptance, 8),
+		Connection:      connection,
+		starts:          make(chan authoring.CommandID, 8),
+		cancellations:   make(chan string, 8),
+		accepted:        make(chan protocol.RunAcceptance, 8),
+		releaseProvider: releaseProvider,
+		waitingRead:     heldSessionRead{captured: waitingReads, release: releaseRead},
+		beforeResume: func() {
+			if waitingRefresh == nil || waitingRefresh.Err() == nil {
+				t.Error("the previous Session read was still active when the approval reached Runtime")
+			}
+			releaseWaiting()
+		},
 	}
 	host, stop, store := runUIFromConfig(t, Config{
 		Runtime: backend, RuntimeProfile: &profile, Workspace: workspace,
@@ -70,8 +85,9 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		SessionID: session.ID, OpenWorkbench: func() (*workbench.Store, error) { return workbench.OpenMemory(), nil },
 		Settings: settings.Default(),
 	})
-	release := sync.OnceFunc(func() { close(allowProvider) })
-	defer release()
+	if _, err := host.Repaint(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	host.Shows(t, "Ask flame")
 	if !host.Type(runtimefixture.DelegateApprovalProbe) || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the prompt")
@@ -87,8 +103,10 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		t.Fatal("terminal did not reconcile the original Run: ", context.Cause(acceptance))
 	}
 	cancelAcceptance()
-	release()
 	host.Shows(t, "Tool approval")
+	waiting, cancelWaiting := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancelWaiting()
+	waitingRefresh = awaitSessionRead(t, waiting, waitingReads, "waiting Run snapshot")
 	waitForApprovedOpeningRun(t, connection, accepted.RunID, func() {
 		if !host.Press(input.Enter) {
 			t.Fatal("terminal refused the approval")
@@ -149,9 +167,33 @@ func waitForApprovedOpeningRun(t *testing.T, connection *runtimebinding.Connecti
 
 type openingObservationFault struct {
 	*runtimebinding.Connection
-	starts        chan authoring.CommandID
-	cancellations chan string
-	accepted      chan protocol.RunAcceptance
+	starts          chan authoring.CommandID
+	cancellations   chan string
+	accepted        chan protocol.RunAcceptance
+	releaseProvider func()
+	waitingRead     heldSessionRead
+	beforeResume    func()
+}
+
+func (o *openingObservationFault) SubscribeRun(ctx context.Context, request conversation.SubscribeRun) (conversation.SegmentStream, error) {
+	stream, err := o.Connection.SubscribeRun(ctx, request)
+	if err == nil {
+		o.releaseProvider()
+	}
+	return stream, err
+}
+
+func (o *openingObservationFault) GetSession(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
+	snapshot, err := o.Connection.GetSession(ctx, id)
+	if err == nil && len(snapshot.Interrupts) != 0 {
+		return o.waitingRead.wait(ctx, snapshot)
+	}
+	return snapshot, err
+}
+
+func (o *openingObservationFault) ResumeRun(ctx context.Context, request conversation.ResumeRun) (conversation.SegmentStream, error) {
+	o.beforeResume()
+	return o.Connection.ResumeRun(ctx, request)
 }
 
 func (o *openingObservationFault) StartRun(ctx context.Context, request authoring.StartRun) (conversation.SegmentStream, error) {
