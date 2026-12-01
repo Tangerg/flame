@@ -5,14 +5,9 @@ import {
   type Cleanup,
   type Release,
 } from "@frame/sdk";
-import { isJSONNumber } from "@frame/sdk/json";
-import {
-  canonicalJSON,
-  digestJSON,
-  exactFields,
-  freezeJSON,
-  validCommand,
-} from "./contract.ts";
+import { canonicalJSON, freezeJSON, isJSONNumber } from "@frame/sdk/json";
+import { digestJSON, exactFields } from "@frame/sdk/node";
+import { validCommand } from "./contract.ts";
 import {
   callbackRef,
   InvocationOrigin,
