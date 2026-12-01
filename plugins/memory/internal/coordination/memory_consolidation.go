@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,23 +18,13 @@ import (
 )
 
 const (
-	defaultConsolidationMinMessages = 4
-
-	defaultMemoryCurationMinPending = 8
-	defaultMemoryCurationMaxPending = agentmemory.MaxLedgerFoldFacts
-	defaultMemoryCurationMaxTokens  = int(MaximumModelOutputTokens)
-	defaultMemoryCurationMaxAge     = 24 * time.Hour
+	minExtractionMessages = 4
+	minPendingForCuration = 8
+	maxCurationAge        = 24 * time.Hour
 
 	memoryCurationCurrentBytes = 96 * 1024
 	memoryCurationLedgerBytes  = 256 * 1024
 )
-
-type memoryCurationPolicy struct {
-	minPendingFacts int
-	maxPendingFacts int
-	maxTokens       int
-	maxAge          time.Duration
-}
 
 type Conversation struct {
 	MessageCount int
@@ -44,65 +35,50 @@ type completion interface {
 	Complete(context.Context, Prompt) (string, error)
 }
 
-type messageReader interface {
-	Read(ctx context.Context, sessionID identity.SessionID) (Conversation, error)
+type CurationStore interface {
+	AppendLedger(context.Context, agentmemory.FactBatch) ([]agentmemory.LedgerFact, error)
+	PendingLedger(ctx context.Context, project string, watermark int64, limit int) ([]agentmemory.LedgerFact, error)
+	State(ctx context.Context, project string) (agentmemory.State, error)
+	GenerationItems(ctx context.Context, project string) ([]agentmemory.Item, error)
 }
 
 type MemoryConsolidator struct {
-	history messageReader
-	memory  *Curation
-	client  completion
-	policy  memoryCurationPolicy
-	minMsgs int
-	now     func() time.Time
+	memory CurationStore
+	client completion
 }
 
-func NewMemoryConsolidator(store messageReader, memory *Curation, client completion) (*MemoryConsolidator, error) {
-	if lo.IsNil(store) {
-		return nil, errors.New("memory consolidator: conversation reader is required")
-	}
-	if memory == nil {
+func NewMemoryConsolidator(memory CurationStore, client completion) (*MemoryConsolidator, error) {
+	if lo.IsNil(memory) {
 		return nil, errors.New("memory consolidator: memory store is required")
 	}
 	if lo.IsNil(client) {
 		return nil, errors.New("memory consolidator: utility model resolver is required")
 	}
-	return &MemoryConsolidator{
-		history: store,
-		memory:  memory,
-		client:  client,
-		policy: memoryCurationPolicy{
-			minPendingFacts: defaultMemoryCurationMinPending,
-			maxPendingFacts: defaultMemoryCurationMaxPending,
-			maxTokens:       defaultMemoryCurationMaxTokens,
-			maxAge:          defaultMemoryCurationMaxAge,
-		},
-		minMsgs: defaultConsolidationMinMessages,
-		now:     time.Now,
-	}, nil
+	return &MemoryConsolidator{memory: memory, client: client}, nil
 }
 
 // Pending folds must run even when extraction is skipped so an earlier failed publication can recover.
-func (m *MemoryConsolidator) Consolidate(ctx context.Context, sessionID identity.SessionID, project string) (bool, error) {
+func (m *MemoryConsolidator) Prepare(ctx context.Context, sessionID identity.SessionID, project string, messages Conversation) (*agentmemory.Publication, error) {
 	if sessionID.IsZero() || project == "" {
-		return false, nil
+		return nil, nil
 	}
-	messages, err := m.history.Read(ctx, sessionID)
-	if err != nil {
-		return false, fmt.Errorf("memory extraction: read session %q: %w", sessionID, err)
+	now := time.Now()
+	if messages.MessageCount >= minExtractionMessages {
+		if err := m.extract(ctx, sessionID, project, messages, now); err != nil {
+			return nil, err
+		}
 	}
-	now := m.now()
-	if messages.MessageCount < m.minMsgs {
-		return m.maybeCurate(ctx, project, now)
-	}
+	return m.prepareCuration(ctx, project, now)
+}
 
+func (m *MemoryConsolidator) extract(ctx context.Context, sessionID identity.SessionID, project string, messages Conversation, now time.Time) error {
 	response, err := m.askForFacts(ctx, messages)
 	if err != nil {
-		return false, fmt.Errorf("memory extraction: identify facts: %w", err)
+		return fmt.Errorf("memory extraction: identify facts: %w", err)
 	}
 	facts, err := decodeMemoryFacts(response)
 	if err != nil {
-		return false, fmt.Errorf("memory extraction: parse facts: %w", err)
+		return fmt.Errorf("memory extraction: parse facts: %w", err)
 	}
 	appended, err := m.memory.AppendLedger(ctx, agentmemory.FactBatch{
 		Project:    project,
@@ -112,56 +88,49 @@ func (m *MemoryConsolidator) Consolidate(ctx context.Context, sessionID identity
 		CapturedAt: now,
 	})
 	if err != nil {
-		return false, fmt.Errorf("memory extraction: append daily ledger: %w", err)
+		return fmt.Errorf("memory extraction: append daily ledger: %w", err)
 	}
 	recordExtractedFacts(ctx, len(appended))
-	return m.maybeCurate(ctx, project, now)
+	return nil
 }
 
-func (m *MemoryConsolidator) maybeCurate(ctx context.Context, project string, now time.Time) (bool, error) {
+func (m *MemoryConsolidator) prepareCuration(ctx context.Context, project string, now time.Time) (*agentmemory.Publication, error) {
 	state, err := m.memory.State(ctx, project)
 	if err != nil {
-		return false, fmt.Errorf("memory curation: load watermark: %w", err)
+		return nil, fmt.Errorf("memory curation: load watermark: %w", err)
 	}
-	pending, err := m.memory.PendingLedger(ctx, project, state, m.policy.maxPendingFacts)
+	pending, err := m.memory.PendingLedger(ctx, project, state.Watermark, agentmemory.MaxLedgerFoldFacts)
 	if err != nil {
-		return false, fmt.Errorf("memory curation: read ledger after watermark %d: %w", state.Watermark, err)
+		return nil, fmt.Errorf("memory curation: read ledger after watermark %d: %w", state.Watermark, err)
 	}
-	if !m.curationDue(state, len(pending), now) {
-		return false, nil
+	if !curationDue(state, len(pending), now) {
+		return nil, nil
 	}
 	pending = boundedLedgerPrefix(pending, memoryCurationLedgerBytes)
 	if len(pending) == 0 {
-		return false, errors.New("memory curation: pending ledger cannot fit model input envelope")
+		return nil, errors.New("memory curation: pending ledger cannot fit model input envelope")
 	}
 	current, observed, err := m.currentMemory(ctx, project)
 	if err != nil {
-		return false, fmt.Errorf("memory curation: load current items: %w", err)
+		return nil, fmt.Errorf("memory curation: load current items: %w", err)
 	}
 	response, err := m.askForCuration(ctx, current, pending)
 	if err != nil {
-		return false, fmt.Errorf("memory curation: generate memory: %w", err)
+		return nil, fmt.Errorf("memory curation: generate memory: %w", err)
 	}
-	if tokens := flamemodel.EstimateTextTokens(response); tokens > m.policy.maxTokens {
-		return false, fmt.Errorf("memory curation: %w: generated %d estimated tokens; limit is %d", agentmemory.ErrInvalidFacts, tokens, m.policy.maxTokens)
+	if tokens := flamemodel.EstimateTextTokens(response); tokens > int(MaximumModelOutputTokens) {
+		return nil, fmt.Errorf("memory curation: %w: generated %d estimated tokens; limit is %d", agentmemory.ErrInvalidFacts, tokens, MaximumModelOutputTokens)
 	}
 	facts, err := decodeMemoryFacts(response)
 	if err != nil {
-		return false, fmt.Errorf("memory curation: parse facts: %w", err)
+		return nil, fmt.Errorf("memory curation: parse facts: %w", err)
 	}
 	through := pending[len(pending)-1].Sequence
 	publication, err := agentmemory.NewPublication(project, state, through, observed, facts, now)
 	if err != nil {
-		return false, fmt.Errorf("memory curation: prepare publication through watermark %d: %w", through, err)
+		return nil, fmt.Errorf("memory curation: prepare publication through watermark %d: %w", through, err)
 	}
-	published, err := m.memory.PublishGeneration(ctx, publication)
-	if err != nil {
-		return false, fmt.Errorf("memory curation: reconcile through watermark %d: %w", through, err)
-	}
-	if published {
-		recordPublishedMemoryGeneration(ctx)
-	}
-	return published, nil
+	return &publication, nil
 }
 
 func (m *MemoryConsolidator) currentMemory(ctx context.Context, project string) (string, []agentmemory.Item, error) {
@@ -169,6 +138,7 @@ func (m *MemoryConsolidator) currentMemory(ctx context.Context, project string) 
 	if err != nil {
 		return "", nil, err
 	}
+	slices.SortFunc(items, compareActiveItems)
 	var b strings.Builder
 	var observed []agentmemory.Item
 	for _, item := range items {
@@ -204,14 +174,14 @@ func boundedLedgerPrefix(facts []agentmemory.LedgerFact, budget int) []agentmemo
 	return facts
 }
 
-func (m *MemoryConsolidator) curationDue(state agentmemory.State, pending int, now time.Time) bool {
+func curationDue(state agentmemory.State, pending int, now time.Time) bool {
 	if pending == 0 {
 		return false
 	}
-	if state.Watermark == 0 || pending >= m.policy.minPendingFacts {
+	if state.Watermark == 0 || pending >= minPendingForCuration {
 		return true
 	}
-	return !state.UpdatedAt.IsZero() && now.Sub(state.UpdatedAt) >= m.policy.maxAge
+	return now.Sub(state.UpdatedAt) >= maxCurationAge
 }
 
 func (m *MemoryConsolidator) askForFacts(ctx context.Context, messages Conversation) (string, error) {
@@ -230,7 +200,7 @@ most important to least important. Return only the JSON array, without Markdown,
 a preamble, a code fence, or trailing commentary.`
 	return m.client.Complete(ctx, Prompt{
 		SystemPrompt: prompt, UserPrompt: transcript,
-		MaxOutputTokens: int64(m.policy.maxTokens),
+		MaxOutputTokens: MaximumModelOutputTokens,
 	})
 }
 
@@ -246,7 +216,7 @@ one self-contained, standalone fact per string, each stored as an individually
 addressable memory. Output at most ` + strconv.Itoa(agentmemory.MaxCurationProposals) + ` strings,
 ordered from most important to least important. Return only the JSON array,
 without Markdown, a preamble, a code fence, or trailing commentary. Keep the result
-within ` + strconv.Itoa(m.policy.maxTokens) + ` tokens.
+within ` + strconv.FormatInt(MaximumModelOutputTokens, 10) + ` tokens.
 If no facts remain useful, output [].`
 
 	var input strings.Builder
@@ -263,6 +233,6 @@ If no facts remain useful, output [].`
 	}
 	return m.client.Complete(ctx, Prompt{
 		SystemPrompt: systemPrompt, UserPrompt: input.String(),
-		MaxOutputTokens: int64(m.policy.maxTokens),
+		MaxOutputTokens: MaximumModelOutputTokens,
 	})
 }

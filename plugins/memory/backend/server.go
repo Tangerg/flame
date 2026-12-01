@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
@@ -21,11 +20,7 @@ type store interface {
 	coordination.Store
 	coordination.CurationStore
 	coordination.ReadStore
-}
-type capturedHistory struct{ conversation rpc.Conversation }
-
-func (h capturedHistory) Read(context.Context, identity.SessionID) (coordination.Conversation, error) {
-	return coordination.Conversation{MessageCount: h.conversation.MessageCount, Transcript: h.conversation.Transcript}, nil
+	Reconcile(context.Context, agentmemory.Publication) (bool, error)
 }
 
 func registerServer(server *sdk.Server, db framesqlite.Database, store store, roots coordination.RootResolver) error {
@@ -89,62 +84,6 @@ func (m memoryServer) list(ctx context.Context, _ *sdk.ServerSession, command pl
 	}
 	page, err := m.review.List(ctx, coordination.ListInput{Scope: input.Scope, Location: coordination.Location{CWD: input.CWD, Project: input.Project}, Cursor: input.Cursor, Limit: limit})
 	return rpc.Page{Rows: rpc.NewItems(page.Rows), NextCursor: page.NextCursor, Capacity: agentmemory.MaxVisiblePerTarget}, err
-}
-
-func (m memoryServer) maintain(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[rpc.MaintenanceInput]) (rpc.MaintenanceResult, error) {
-	input := command.Input
-	admitted, err := command.RequestInput()
-	if err != nil {
-		return rpc.MaintenanceResult{}, err
-	}
-	var grant pluginmcp.CallbackRef
-	prepared, original, err := pluginstorage.AdmitCommand(ctx, m.db, rpc.Maintain, string(command.ID), admitted, func(ctx context.Context) error {
-		if !input.Compacted {
-			return nil
-		}
-		var err error
-		grant, err = pluginmcp.CallbackFromContext(ctx)
-		return err
-	})
-	if err != nil {
-		return rpc.MaintenanceResult{}, err
-	}
-	if prepared == nil {
-		return pluginmcp.DecodeReply[rpc.MaintenanceResult](original)
-	}
-	if !prepared.NewlyAdmitted() {
-		return rpc.MaintenanceResult{}, pluginstorage.ErrCommandUnconfirmed
-	}
-	if !input.Compacted {
-		reply, err := maintenanceReply(false)
-		if err != nil {
-			return rpc.MaintenanceResult{}, err
-		}
-		return rpc.MaintenanceResult{}, prepared.Complete(ctx, reply)
-	}
-	curation, err := coordination.NewCuration(maintenancePublication{CurationStore: m.store, db: m.db, command: prepared})
-	if err != nil {
-		return rpc.MaintenanceResult{}, err
-	}
-	consolidator, err := coordination.NewMemoryConsolidator(capturedHistory{input.Conversation}, curation, remoteModels{grant: grant})
-	if err != nil {
-		return rpc.MaintenanceResult{}, err
-	}
-	sessionID, err := identity.ParseOptionalSession(input.SessionID)
-	var published bool
-	if err == nil {
-		published, err = consolidator.Consolidate(ctx, sessionID, input.Project)
-	}
-	if err != nil {
-		return pluginstorage.CompleteExternalCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[rpc.MaintenanceResult], error) {
-			return pluginstorage.CommandPlan[rpc.MaintenanceResult]{}, err
-		})
-	}
-	reply, err := maintenanceReply(published)
-	if err != nil {
-		return rpc.MaintenanceResult{}, err
-	}
-	return rpc.MaintenanceResult{Published: published}, prepared.Complete(ctx, reply)
 }
 
 type toolSearch struct {

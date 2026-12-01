@@ -127,6 +127,17 @@ func TestMemoryMaintenanceCommittedReplyLossRecoversWithoutAnotherModelCall(t *t
 	}
 }
 
+func TestMemoryMaintenanceRetainsAnInvalidSessionRefusal(t *testing.T) {
+	r := poMCPOpen(t, poMCPConfig(t))
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
+	request := installedCapabilityRequests(t, installed, "memory-provider", memorycontract.CapabilityJSON)
+	input := memorycontract.MaintenanceInput{
+		Compacted: true, SessionId: "unparsed session", Project: t.TempDir(),
+		Conversation: &memorycontract.Conversation{MessageCount: generatedNumber(t, "4"), Transcript: "captured conversation"},
+	}
+	requireReplayablePluginRefusal(t, r, request(memorycontract.MaintainV2Method, input), pluginmcp.InvalidInputCode)
+}
+
 func memoryContract(t *testing.T) *plugincontract.Capability {
 	t.Helper()
 	contracts, err := plugincontract.ParseCapability([]byte(memorycontract.CapabilityJSON))

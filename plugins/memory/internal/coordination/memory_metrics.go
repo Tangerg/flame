@@ -29,6 +29,6 @@ func recordExtractedFacts(ctx context.Context, count int) {
 	}
 }
 
-func recordPublishedMemoryGeneration(ctx context.Context) {
+func RecordPublishedGeneration(ctx context.Context) {
 	publishedMemoryGenerationCounter().Add(ctx, 1)
 }

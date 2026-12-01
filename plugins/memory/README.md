@@ -135,10 +135,11 @@ reads without claiming success; the next read consults the backend. Disabled cur
 leaves committed extraction pending and resumes its fold after restart. Human edits
 and review remain authoritative throughout.
 
-Maintenance durably binds its original command before model work. An admitted
-command with no final reply remains unconfirmed across backend restart and cannot
-start extraction or curation again. A subsequent maintenance activity has its own
-identity and may fold the retained pending ledger under the existing policy.
+Maintenance durably binds its original command before model work. A malformed
+Session ID on a compaction returns a replayable `invalid_input` refusal before
+model dispatch. An admitted command with no final reply remains unconfirmed across
+restart. A subsequent maintenance command with its own identity may fold the
+retained pending ledger.
 Publication commits watermark, items and the original maintenance reply in one
 short private transaction. Receipt failure rolls publication back and preserves
 the ledger. Model I/O stays outside transactions so human edits and review remain
