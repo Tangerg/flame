@@ -186,12 +186,8 @@ func buildExecutionComposition(
 		return executionComposition{}, fmt.Errorf("runtime: build hook management: %w", err)
 	}
 	modelServices := toolRuntime.models
-	var distributionInstructions string
-	if cfg.firstParty != nil {
-		distributionInstructions = cfg.firstParty.Instructions
-	}
 	workingContexts, err := executionadapter.NewWorkingContextComposer(executionadapter.WorkingContextConfig{
-		DistributionInstructions: distributionInstructions,
+		DistributionInstructions: cfg.distribution.Instructions,
 		UserHome:                 cfg.userHome,
 		Projects:                 cfg.stores.Projects,
 		AgentMemory:              toolRuntime.memory,

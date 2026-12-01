@@ -51,6 +51,7 @@ func protocolRuntimeConfig(t *testing.T, stores *persistence.Bundle, model chat.
 		stores.Providers,
 		"sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		testsupport.CurrentDistribution(t),
+		distributionPreset{WorkspaceTools: workspaceToolsCoding},
 	)
 	cfg.modelProviders = testChatResolver(client)
 	cfg.userHome = stores.DataDirectory

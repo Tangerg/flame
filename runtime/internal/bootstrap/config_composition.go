@@ -10,10 +10,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 )
 
-func composeConfig(cfg config.Settings, stores *persistence.Bundle, providers models.ProviderRegistry, buildID string, deployment localruntime.Distribution) assemblyConfig {
+func composeConfig(cfg config.Settings, stores *persistence.Bundle, providers models.ProviderRegistry, buildID string, deployment localruntime.Distribution, preset distributionPreset) assemblyConfig {
 	return assemblyConfig{
 		stores:                     stores,
 		deployment:                 deployment,
+		distribution:               preset,
 		resources:                  []terminalResource{stores},
 		buildID:                    buildID,
 		skillsUserDir:              filepath.Join(stores.DataDirectory, "skills"),

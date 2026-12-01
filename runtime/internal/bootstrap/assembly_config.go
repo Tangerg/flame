@@ -34,7 +34,9 @@ type assemblyConfig struct {
 	processRunner      process.Runner
 	closeProcessRunner func(context.Context) error
 	deployment         localruntime.Distribution
-	firstParty         *distributionPreset
+
+	distribution           distributionPreset
+	initializeDistribution bool
 
 	buildID string
 

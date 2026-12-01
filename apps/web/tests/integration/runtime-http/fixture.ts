@@ -423,6 +423,7 @@ export function useRuntimeFixture(
       await writeFile(
         join(directory, "preset.json"),
         JSON.stringify({
+          ...preset,
           providers: preset.providers.filter((provider) => names.has(provider.package)),
           instructions: instructions ?? preset.instructions,
         }),

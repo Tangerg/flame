@@ -591,6 +591,12 @@ Foreground Run and Session commands wait, with caller cancellation, while an in-
 
 Process-local authority follows the facts that justify it. Working-context construction requires the user home and the agent-memory, Goal, Plan, and hook readers; absent user content is an owner-provided empty result. Session cleanup requires the working-context, tool, and shell owners at construction. Segment effects require a context invalidator and clear derived Session authority only after confirming the compaction commit. Replacing, rolling back, or compacting effective model context clears that Session's read-before-write evidence. Restoring a working tree clears such evidence for every Session that observed paths below the shared workspace.
 
+The distribution preset chooses the built-in workspace Tool offer for new Runs.
+The root and delegated manifests capture that choice through the execution
+checkpoint, alongside the original background restrictions and installed
+Tool bindings. Restoration uses the captured offer. Runtime owns filesystem
+authority, per-call approval and direct workspace inspection.
+
 Context compaction is decided only at an imminent main-model call from that call's complete request footprint: instructions, durable and transient messages, Tools, model options, provider limits, and provider-native counting when available. Protocol message count and Run completion are not pressure signals. The Compactor computes an immutable proposal through a read-only port. After request preparation succeeds, the Application commits history replacement, exact Run-watermark replacements, and the Compaction Item through one acknowledged execution fact and one storage transaction. Events propagate that confirmed commit. Preparation failure writes nothing; subsequent provider or event-publication failure cannot erase the committed compaction.
 
 The root Exit and successful Run terminal commit include the outstanding

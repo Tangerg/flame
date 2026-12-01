@@ -39,6 +39,8 @@ type BuildConfig struct {
 
 	SandboxShell         bool
 	SandboxReadOnlyPaths []string
+
+	CodingWorkspaceTools bool
 }
 
 type goalReader interface {
@@ -123,6 +125,8 @@ func Build(config BuildConfig) (_ Built, err error) {
 		ReadTracker:         tracker,
 		ListMCPExposure:     config.ListMCPExposure,
 		RestoreInstalledMCP: config.RestoreInstalledMCP,
+
+		CodingWorkspaceTools: config.CodingWorkspaceTools,
 	})
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build resolver: %w", err)

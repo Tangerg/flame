@@ -290,6 +290,17 @@ captures the text and its digest as the first instruction source in new Runs,
 before Project instructions and agent documents. Recovery uses the captured
 instructions from the original Run.
 
+A distribution preset must declare `workspaceTools`. The bundled `coding`
+profile offers the built-in workspace reads, searches, edits, patch and Shell
+Tools. A `read-only` research distribution offers built-in workspace reads and
+searches and can use installed research Tools under their existing policy. The
+profile selects the default model-visible workspace Tools. Installation and
+approval still decide authority for actual calls. New Runs use the selected
+profile. Runtime restores accepted Runs with the choice captured at admission.
+An initialized data directory can open without the distribution catalog; new
+Runs then receive the `read-only` built-in workspace Tools. First initialization
+still requires a preset.
+
 Runtime is not another agent framework. Scope owns process execution, strategies, tools, and provider libraries; Runtime adapts those capabilities to Flame's Session, Run, Goal, Plan, persistence, recovery, and protocol model.
 
 Scope v0.64.0 owns complete Tool failure classification. Runtime uses

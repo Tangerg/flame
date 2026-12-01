@@ -1,0 +1,96 @@
+package bootstrap
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/Tangerg/flame/packages/go-sdk/builtin"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chatclient"
+)
+
+func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) {
+	const newPrompt = "Review new evidence with the read-only workspace profile."
+	checkWorkspaceTools := func(request *chat.Request, coding bool) error {
+		for _, name := range []builtin.Name{builtin.Read, builtin.Glob, builtin.Grep} {
+			if !hasToolDefinition(request.Tools, string(name)) {
+				return fmt.Errorf("request lost the workspace read tool %s", name)
+			}
+		}
+		for _, name := range []builtin.Name{builtin.Edit, builtin.ApplyPatch, builtin.Shell, builtin.ReadShellOutput, builtin.StopShell} {
+			if offered := hasToolDefinition(request.Tools, string(name)); offered != coding {
+				return fmt.Errorf("workspace tool %s offered=%t, want %t", name, offered, coding)
+			}
+		}
+		return nil
+	}
+	cfg := poMCPConfig(t)
+	useModel := func(call chat.ModelFunc) {
+		client, err := chatclient.New(delegateRestartModel{call})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.modelProviders = testChatResolver(client)
+	}
+
+	cfg.distribution.WorkspaceTools = workspaceToolsCoding
+	useModel(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if err := checkWorkspaceTools(request, true); err != nil {
+			return nil, err
+		}
+		return toolCallResponse(chat.ToolCall{
+			ID: "workspace-tools-question", Name: string(builtin.AskUser),
+			Arguments: `{"questions":[{"question":"Continue reviewing the evidence?"}]}`,
+		}), nil
+	})
+	r := poMCPOpen(t, cfg)
+	ctx := protocolLifecycleContext(t.Context())
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Research evidence"}, "research-session").(*protocol.Session)
+	start := func(prompt string) string {
+		t.Helper()
+		started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
+			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: prompt}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitForRunEvents(t, collectRunEvents(events), prompt)
+		return started.RunID
+	}
+	original := start("Review the evidence and ask before continuing.")
+	pending, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: original})
+	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+		t.Fatalf("original Run did not wait for its question: %+v, %v", pending, err)
+	}
+
+	cfg.distribution.WorkspaceTools = workspaceToolsReadOnly
+	useModel(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if err := checkWorkspaceTools(request, !requestContainsText(request, newPrompt)); err != nil {
+			return nil, err
+		}
+		return completedTextResponse("Finished with the admitted workspace tools."), nil
+	})
+	r = reopenPluginRuntime(t, r, &cfg)
+	resumed, events, err := r.api.ResumeRun(ctx, protocol.ResumeRunRequest{
+		RunID: original,
+		Responses: []protocol.InterruptResponse{{
+			ItemID: pending.Data[0].Interrupts[0].ItemID,
+			Response: protocol.InterruptResponseValue{
+				Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Continue."}},
+			},
+		}},
+	})
+	if err != nil || resumed.RunID != original {
+		t.Fatalf("could not resume the original Run: %+v, %v", resumed, err)
+	}
+	waitForRunEvents(t, collectRunEvents(events), "resumed research")
+	for _, id := range []string{original, start(newPrompt)} {
+		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
+		if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+			t.Fatalf("Run %s failed to use its admitted workspace tools: %+v", id, finished)
+		}
+	}
+}

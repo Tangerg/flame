@@ -21,15 +21,23 @@ import (
 
 const distributionPresetFile = "preset.json"
 
+type workspaceToolProfile string
+
+const (
+	workspaceToolsReadOnly workspaceToolProfile = "read-only"
+	workspaceToolsCoding   workspaceToolProfile = "coding"
+)
+
 type distributionPreset struct {
-	Providers    []plugins.DefaultProvider `json:"providers"`
-	Instructions string                    `json:"instructions"`
+	Providers      []plugins.DefaultProvider `json:"providers"`
+	Instructions   string                    `json:"instructions"`
+	WorkspaceTools workspaceToolProfile      `json:"workspaceTools"`
 }
 
 func readDistributionPreset(directory string) (distributionPreset, error) {
 	data, err := os.ReadFile(filepath.Join(directory, distributionPresetFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return distributionPreset{}, nil
+		return distributionPreset{WorkspaceTools: workspaceToolsReadOnly}, nil
 	}
 	if err != nil {
 		return distributionPreset{}, fmt.Errorf("runtime: read distribution preset: %w", err)
@@ -41,7 +49,12 @@ func readDistributionPreset(directory string) (distributionPreset, error) {
 	if preset.Providers == nil {
 		return distributionPreset{}, errors.New("runtime: distribution providers must be an array")
 	}
-	return preset, nil
+	switch preset.WorkspaceTools {
+	case workspaceToolsReadOnly, workspaceToolsCoding:
+		return preset, nil
+	default:
+		return distributionPreset{}, fmt.Errorf("runtime: distribution workspaceTools must be %q or %q", workspaceToolsReadOnly, workspaceToolsCoding)
+	}
 }
 
 func initializeFirstPartyPlugins(ctx context.Context, stores *persistence.Bundle, host framehost.Host, packages *pluginpackage.Releases, directory string, preset distributionPreset) error {

@@ -195,6 +195,8 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		SkillProposals:       environment.skills,
 		SandboxShell:         cfg.sandboxShell,
 		SandboxReadOnlyPaths: cfg.sandboxReadOnlyPaths,
+
+		CodingWorkspaceTools: cfg.distribution.WorkspaceTools == workspaceToolsCoding,
 	}
 	buildConfig.SkillUsage = deps.workspace.skillStore
 	buildConfig.PlanMode = deps.approvalPolicy

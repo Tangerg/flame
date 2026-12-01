@@ -37,6 +37,8 @@ type Resolver struct {
 	staticSpecs   []staticSpec
 	resolveScript ScriptResolver
 
+	codingWorkspaceTools bool
+
 	lateMu     sync.RWMutex
 	createGoal toolcontract.Tool
 
@@ -114,6 +116,8 @@ type resolverDeps struct {
 	ReadTracker         *readTracker
 	ListMCPExposure     func(context.Context) ([]domaintool.Ref, error)
 	RestoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+
+	CodingWorkspaceTools bool
 }
 
 func newResolver(d resolverDeps) (*Resolver, error) {
@@ -161,6 +165,8 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		pathLocker:          keylock.NewSet(),
 		listMCPExposure:     d.ListMCPExposure,
 		restoreInstalledMCP: d.RestoreInstalledMCP,
+
+		codingWorkspaceTools: d.CodingWorkspaceTools,
 	}
 	return resolver, nil
 }
@@ -274,12 +280,18 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 			err = errors.Join(err, release())
 		}
 	}()
-	tools := manifestBuilder{close: localTools.close, workflows: offers}
+	codingWorkspaceTools := r.codingWorkspaceTools
+	if retained != nil {
+		codingWorkspaceTools = retained.CodingWorkspaceTools
+	}
+	tools := manifestBuilder{
+		close: localTools.close, workflows: offers, codingWorkspaceTools: codingWorkspaceTools,
+	}
 	tools.direct(localTools.readSearch...)
+	if codingWorkspaceTools && (restrictions == nil || restrictions.Allows(background.EditWorkspace)) {
+		tools.direct(localTools.edit, localTools.applyPatch)
+	}
 	if restrictions != nil {
-		if restrictions.Allows(background.EditWorkspace) {
-			tools.direct(localTools.edit, localTools.applyPatch)
-		}
 		for _, spec := range r.staticSpecs {
 			if restrictions.Allows(spec.restrictedAccess) && spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows.Plan) {
 				tools.direct(spec.tool)
@@ -287,8 +299,6 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 		}
 		return tools, tools.bindDiscovery()
 	}
-	tools.direct(localTools.edit)
-	tools.direct(localTools.applyPatch)
 	mcpTools, closeMCP, err := r.resolveMCPTools(ctx, retained)
 	if err != nil {
 		return manifestBuilder{}, err
@@ -298,7 +308,9 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 		tools.close = release
 	}
 	tools.deferred = append(tools.deferred, mcpTools...)
-	tools.direct(r.shell...)
+	if codingWorkspaceTools {
+		tools.direct(r.shell...)
+	}
 	if err := r.resolveSkillTools(ctx, cwd, retained, &tools); err != nil {
 		return manifestBuilder{}, err
 	}

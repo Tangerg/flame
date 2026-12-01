@@ -37,6 +37,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	provider := httptest.NewServer(kb)
 	t.Cleanup(provider.Close)
 	cfg := poMCPConfig(t)
+	cfg.distribution.WorkspaceTools = workspaceToolsReadOnly
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")

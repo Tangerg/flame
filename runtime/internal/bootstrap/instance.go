@@ -89,10 +89,10 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
-	assemblyConfig := composeConfig(settings, stores, providers, buildID, deployment)
+	assemblyConfig := composeConfig(settings, stores, providers, buildID, deployment, preset)
 	assemblyConfig.processRunner = processRunner
 	assemblyConfig.closeProcessRunner = processRunner.Close
-	assemblyConfig.firstParty = &preset
+	assemblyConfig.initializeDistribution = true
 	// Persistence and its Frame resources can finish only while this directory is leased.
 	assemblyConfig.resources = append([]terminalResource{directory}, assemblyConfig.resources...)
 	assemblyConfig.userHome = cfg.UserHome

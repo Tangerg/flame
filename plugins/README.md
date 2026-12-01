@@ -147,7 +147,12 @@ the catalog. A distribution that omits a default provider must omit that choice
 from its preset. Runtime applies the provider choices only on first initialization.
 The optional `instructions` text supplies the distribution's persona for new
 Runs. Runtime captures it as the first instruction source, ahead of Project
-instructions and agent documents.
+instructions and agent documents. A preset also declares `workspaceTools`.
+`coding` includes workspace reads, searches, edits, patches and the local Shell
+tools. `read-only` offers workspace reads and searches. A research distribution
+can pair `read-only` with research instructions and the existing Knowledge base,
+Web and Deliverables packages. Installed Tools keep their own admission and
+approval. Accepted Runs retain the workspace Tool choice captured at opening.
 The same build copies each backend's generated contracts and declared resources.
 It invokes the prebuilt `pluginpack` author command to write the neutral
 `manifest.json`, using the same Flame-to-Frame projection as Runtime. Raw source

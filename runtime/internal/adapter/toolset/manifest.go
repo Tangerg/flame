@@ -26,6 +26,8 @@ type Manifest struct {
 	workflows      workflowOffers
 	discovery      *Discovery
 	close          func() error
+
+	codingWorkspaceTools bool
 }
 
 func (m Manifest) Clone() Manifest {
@@ -61,6 +63,8 @@ type manifestBuilder struct {
 	discovery      *Discovery
 	close          func() error
 	err            error
+
+	codingWorkspaceTools bool
 }
 
 func (m *manifestBuilder) direct(tools ...toolcontract.Tool) {
@@ -131,6 +135,8 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 		workflows:      m.workflows,
 		discovery:      m.discovery,
 		close:          m.close,
+
+		codingWorkspaceTools: m.codingWorkspaceTools,
 	}, nil
 }
 

@@ -24,10 +24,15 @@ type Capture struct {
 	InstalledMCP   []domaintool.Ref             `json:"installedMcp,omitempty"`
 	UserMCP        []mcp.UserToolBinding        `json:"userMcp,omitempty"`
 	Workflows      workflowOffers               `json:"workflows,omitzero"`
+
+	CodingWorkspaceTools bool `json:"codingWorkspaceTools"`
 }
 
 func (m Manifest) Capture() (Capture, error) {
-	capture := Capture{SkillDiscovery: m.skillDiscovery, ScriptEngine: m.scriptEngine, Workflows: m.workflows}
+	capture := Capture{
+		CodingWorkspaceTools: m.codingWorkspaceTools,
+		SkillDiscovery:       m.skillDiscovery, ScriptEngine: m.scriptEngine, Workflows: m.workflows,
+	}
 	for _, tools := range [2][]toolcontract.Tool{m.Visible, m.Deferred} {
 		for _, executable := range tools {
 			ref, err := Identify(executable)
