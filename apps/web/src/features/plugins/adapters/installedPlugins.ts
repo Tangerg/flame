@@ -1,9 +1,10 @@
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { type ThemeAccess } from "@/features/theme/public/theme";
-import { asyncDisposeSymbol } from "dougong";
+import { asyncDisposeSymbol, disposeSymbol } from "dougong";
+import { observe, type AsyncDisposable } from "@dougongjs/reactive";
 import { type FlameClient } from "@flame/runtime-client";
 import { type ComponentContext } from "@flame/component-sdk";
-import { type ContributionScope, type PluginContext } from "@/extensions/definePlugin";
+import { type PluginContext } from "@/extensions/definePlugin";
 import { type RuntimeStream, followRuntimeGeneration } from "@/features/connection/public/services";
 import { registerPackageContributions } from "@/features/plugins/contributions";
 import {
@@ -28,10 +29,7 @@ export function createInstalledPlugins(
 ) {
   const access = createInstalledPackageState(connection.useStoreNamespace);
   const modules = new ComponentModules(connection.openBrowserRealmClient, wrap);
-  let current: ContributionScope | undefined;
-  let retiring = Promise.resolve();
-  let latest: object = {};
-  let stop: (() => void) | null = null;
+  let generations: AsyncDisposable | undefined;
   let disposal: Promise<void> | undefined;
   return {
     access,
@@ -39,29 +37,32 @@ export function createInstalledPlugins(
     reloadRequired: modules.reloadRequired,
     subscribeReloadRequired: modules.subscribeReloadRequired,
     report: modules.report,
-    start(
-      ctx: Pick<PluginContext<{}>, "contributions" | "lifetime" | "logger">,
-      runtime: RuntimeStream,
-    ) {
+    start(ctx: Pick<PluginContext<{}>, "contributions" | "lifetime">, runtime: RuntimeStream) {
       if (disposal) throw new Error("Installed plugins are disposed");
-      if (stop) throw new Error("Installed plugins are already started");
-      const replace = () => {
-        const generation = runtime.connectionGeneration();
-        modules.observeHost(generation);
-        const intent = {};
-        latest = intent;
-        const predecessor = current;
-        current = undefined;
-        const release = predecessor?.[asyncDisposeSymbol]() ?? Promise.resolve();
-        retiring = Promise.all([retiring, release]).then(async () => {
-          if (disposal || ctx.lifetime.signal.aborted || latest !== intent || generation === null)
-            return;
-          const owned = ctx.contributions.child("runtime-packages");
-          current = owned;
-          try {
+      if (generations) throw new Error("Installed plugins are already started");
+      modules.observeHost(runtime.connectionGeneration());
+      generations = observe(
+        {
+          child: (label) => ctx.contributions.child(label),
+          defer: ctx.lifetime.defer,
+          spawn: ctx.lifetime.spawn,
+        },
+        {
+          get: runtime.connectionGeneration,
+          subscribe(notify) {
+            // A Frame exit proof can arrive while Dougong is still retiring the old contributions.
+            const stop = followRuntimeGeneration(runtime, (generation) => {
+              modules.observeHost(generation);
+              notify();
+            });
+            return { [disposeSymbol]: stop };
+          },
+        },
+        (generation, scope) => {
+          if (generation) {
             registerPackageContributions(
               access,
-              owned,
+              scope,
               connection.client(),
               modules,
               generation,
@@ -69,43 +70,17 @@ export function createInstalledPlugins(
               themeAccess,
               saveFile,
             );
-          } catch (error) {
-            if (current === owned) current = undefined;
-            try {
-              await owned[asyncDisposeSymbol]();
-            } catch (cleanup) {
-              throw new AggregateError(
-                [error, cleanup],
-                "Installed plugin registration and retirement failed",
-              );
-            }
-            if (disposal || latest !== intent || ctx.lifetime.signal.aborted) return;
-            throw error;
           }
-        });
-        void retiring.catch((error: unknown) => {
-          if (!disposal && !ctx.lifetime.signal.aborted) ctx.logger.error(error);
-        });
-      };
-      stop = followRuntimeGeneration(runtime, replace);
-      replace();
+        },
+      );
     },
     dispose() {
       if (disposal) return disposal;
       // Withdrawn observers can synchronously reenter and must join this same exit.
       const completion = Promise.withResolvers<void>();
       disposal = completion.promise;
-      latest = {};
-      const unsubscribe = stop;
-      stop = null;
-      const owned = current;
-      current = undefined;
-      const releases = [
-        () => unsubscribe?.(),
-        () => owned?.[asyncDisposeSymbol](),
-        () => access.clear(),
-      ];
-      void Promise.allSettled([retiring, ...releases.map(async (release) => release())])
+      const releases = [() => generations?.[asyncDisposeSymbol](), () => access.clear()];
+      void Promise.allSettled(releases.map(async (release) => release()))
         .then(async (retirements) => {
           const failures = retirements.flatMap((result) =>
             result.status === "rejected" ? [result.reason] : [],

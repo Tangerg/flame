@@ -56,11 +56,11 @@ func (r *runs) message(label string) { r.link.message(label) }
 
 func (r *runs) conversation() *conversation.Conversation { return r.execution.conversation }
 
-func (r *runs) observing() bool { return r.execution.observing() }
+func (r *runs) observing() bool { return r.execution.conversation.Busy() || r.following() }
 
-func (r *runs) blocksAdmission() bool { return r.execution.blocksAdmission() }
+func (r *runs) blocksAdmission() bool { return r.observing() || r.execution.pendingCancel != nil }
 
-func (r *runs) following() bool { return r.execution.following() }
+func (r *runs) following() bool { return r.tasks.operations.Active(streamOperation) }
 
 func (r *runs) restoreSnapshot(snapshot conversation.SessionSnapshot) error {
 	return r.execution.conversation.RestoreSnapshot(snapshot)
@@ -72,7 +72,6 @@ func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
 
 func (r *runs) adoptProjection(conversation *conversation.Conversation) {
 	r.execution.conversation = conversation
-	r.execution.trustProjection()
 }
 
 func (r *runs) switchProjection(conversation *conversation.Conversation) {
@@ -104,7 +103,7 @@ type runShutdown struct {
 }
 
 func (r *runs) settleOpeningForShutdown() error {
-	if r.execution.blocksAdmission() || r.execution.opening == nil {
+	if r.blocksAdmission() || r.execution.opening == nil {
 		return nil
 	}
 	opening := r.execution.opening
@@ -144,7 +143,6 @@ func (r *runs) finishShutdown(ctx context.Context, plan runShutdown) error {
 func (r *runs) resumeReconciled(snapshot conversation.SessionSnapshot) (bool, error) {
 	switch r.execution.conversation.Phase() {
 	case conversation.Running:
-		r.execution.observation = observationFollowing
 		r.execution.clock.start(r.execution.conversation.Usage().Duration, time.Now())
 		active, ok := snapshot.ActiveRun()
 		if !ok {
@@ -152,14 +150,14 @@ func (r *runs) resumeReconciled(snapshot conversation.SessionSnapshot) (bool, er
 		}
 		r.showRecoveredRunStatus("reconnected", active)
 	case conversation.Waiting:
-		r.execution.stopFollowing()
+		r.dropStream()
 		if r.prompts.review == nil {
 			r.openInterrupts(r.execution.conversation.Interrupts())
 		}
 		r.observeCurrentRunStatus()
 		r.status.note(statusWaitingForAnswers)
 	case conversation.Idle:
-		r.execution.stopFollowing()
+		r.dropStream()
 		if r.execution.conversation.Outcome().Status != "" {
 			r.settleCurrentRunStatus()
 		}

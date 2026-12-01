@@ -296,8 +296,8 @@ func (s *streamFollower) adoptRecovery(recovered runworkflow.Recovery) bool {
 
 func (s *streamFollower) finish() {
 	_ = s.runs.tasks.deliver(s.ctx, func() {
-		if s.current() {
-			s.runs.finishFollowing()
+		if s.runs.tasks.operations.Release(s.lease) {
+			s.runs.settleObservedRun()
 		}
 	})
 }
@@ -307,10 +307,9 @@ func (s *streamFollower) postFailure(err error) {
 		return
 	}
 	_ = s.runs.tasks.deliver(s.ctx, func() {
-		if !s.current() {
-			return
+		if s.runs.tasks.operations.Release(s.lease) {
+			s.runs.fail(err)
 		}
-		s.runs.fail(err)
 	})
 }
 
@@ -319,7 +318,7 @@ func (s *streamFollower) postOpenFailure(err error) {
 		return
 	}
 	_ = s.runs.tasks.deliver(s.ctx, func() {
-		if !s.current() {
+		if !s.runs.tasks.operations.Release(s.lease) {
 			return
 		}
 		if s.opening.rejected != nil {

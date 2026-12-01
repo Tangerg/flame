@@ -40,7 +40,6 @@ import { createBrowserHost } from "@/platform/browserHost";
 import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
 import { splitFilePath } from "@/lib/path";
 import appearanceSettings from "@/features/settings/appearance";
-import { createProviderCatalogPlugin } from "@/features/providers/index";
 import approvalsSettings from "@/features/approvals/index";
 import connectionSettings from "@/features/connection/settings/index";
 import { createInstalledPluginLoader, pluginManagementPane } from "@/features/plugins/index";
@@ -942,7 +941,6 @@ export async function installVisualWorkspaceFixture(
   await loadVisualPlugins([
     fileView,
     appearanceSettings,
-    createProviderCatalogPlugin(runtimeClient),
     approvalsSettings,
     connectionSettings,
     createInstalledPluginLoader(visual.installedPlugins),

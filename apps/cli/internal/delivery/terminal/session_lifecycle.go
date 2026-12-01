@@ -211,7 +211,6 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	l.prepareSessionProjectionReplacement(s.snapshot.Session, s.projection.conversation)
 	l.root.cancelPluginCommands()
 	l.tasks.operations.CancelScope(sessionOperationScope)
-	l.runs.dropStream()
 	l.root.dismissCompletion()
 	l.setActiveSession(s.snapshot.Session)
 	l.queue.ReleasePreparation(previousSessionID)

@@ -63,7 +63,6 @@ func (r *runs) deliverInterruptResume(
 		return
 	}
 	r.status.active("resuming")
-	r.syncAnimation()
 	r.followOpening(sessionID, func(ctx context.Context) (runworkflow.Opening, error) {
 		opened, err := runworkflow.OpenPendingResume(ctx, r.runtime, r.workbench, pending, r.replayPolicy)
 		if err != nil {
@@ -127,7 +126,6 @@ func (r *runs) restoreRejectedInterruptReview(review *interruptReview, command c
 			return errors.Join(failure, fmt.Errorf("release refused interrupt decisions: %w", err))
 		}
 	}
-	r.execution.stopFollowing()
 	if r.session.freshness == sessionStale {
 		r.status.note("resume refused · refreshing session")
 		r.sessions.refreshInvalidatedSession(refreshAfterChange)
