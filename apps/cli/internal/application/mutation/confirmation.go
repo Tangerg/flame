@@ -54,7 +54,8 @@ func (p ReplayPolicy) Admit(guard authoring.ReplayGuard) error {
 }
 
 func AcknowledgementUncertain(err error) bool {
-	return errors.Is(err, conversation.ErrDisconnected) ||
+	return errors.Is(err, authoring.ErrCommandOutcomeUnknown) ||
+		errors.Is(err, conversation.ErrDisconnected) ||
 		errors.Is(err, conversation.ErrCommandInProgress) ||
 		errors.Is(err, context.Canceled) ||
 		errors.Is(err, context.DeadlineExceeded)
@@ -65,7 +66,6 @@ func OutcomeUnknown(err error) bool {
 		errors.Is(err, conversation.ErrCommandConflict) ||
 		errors.Is(err, authoring.ErrCommandNotDispatched) ||
 		errors.Is(err, authoring.ErrCommandInputUnavailable) ||
-		errors.Is(err, authoring.ErrCommandOutcomeUnknown) ||
 		errors.Is(err, conversation.ErrCommandStoreMismatch) ||
 		errors.Is(err, ErrReplayGuaranteeUnavailable)
 }

@@ -51,7 +51,6 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 		},
 		func(reference mcp.AuthorizationReference, err error) {
 			if mutation.AcknowledgementUncertain(err) ||
-				errors.Is(err, authoring.ErrCommandOutcomeUnknown) ||
 				(recovering && errors.Is(err, authoring.ErrCommandNotDispatched)) {
 				m.pendingAuthorizationStarts[server] = original
 				m.message("MCP authorization outcome unknown · repeat /" + mcpAuthorizationCommand + " " + label + ": " + err.Error())
