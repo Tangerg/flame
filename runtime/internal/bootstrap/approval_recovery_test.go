@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -15,12 +16,99 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 
+	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+func TestRememberedApprovalsFollowTheirInterruptsAcrossDuplicateToolCallIDs(t *testing.T) {
+	const sharedCallID = "call_1"
+	const shellCommand = "printf approved"
+	const editPath = "notes.txt"
+	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		var task string
+		for _, message := range request.Messages {
+			if message.Role == chat.RoleTool {
+				return completedTextResponse("tool decision received"), nil
+			}
+			if message.Role == chat.RoleUser {
+				task = message.Text()
+			}
+		}
+		switch {
+		case strings.Contains(task, "shell branch"):
+			return toolCallResponse(chat.ToolCall{ID: sharedCallID, Name: string(builtin.Shell), Arguments: `{"command":"` + shellCommand + `","description":"Print a message"}`}), nil
+		case strings.Contains(task, "edit branch"):
+			return toolCallResponse(chat.ToolCall{ID: sharedCallID, Name: string(builtin.Edit), Arguments: `{"path":"` + editPath + `","old_string":"before","new_string":"after"}`}), nil
+		default:
+			message := chat.NewAssistantMessage(
+				chat.NewToolCallPart(chat.ToolCall{ID: "delegate_shell", Name: string(builtin.DelegateTask), Arguments: `{"summary":"Shell","instructions":"shell branch"}`}),
+				chat.NewToolCallPart(chat.ToolCall{ID: "delegate_edit", Name: string(builtin.DelegateTask), Arguments: `{"summary":"Edit","instructions":"edit branch"}`}),
+			)
+			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		}
+	})}
+	home := testsupport.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	host, api := openProtocolRuntime(t, model)
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
+		ClientCapabilities: &protocol.ClientCapabilities{
+			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
+			InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval},
+		},
+	})
+	if _, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe}); err != nil {
+		t.Fatal(err)
+	}
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}, Title: "parallel approvals"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "delegate both tools"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForRunEvents(t, collectRunEvents(events), "both approvals")
+	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
+	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 2 {
+		t.Fatalf("waiting tree = %+v, %v", pending, err)
+	}
+	responses := make([]protocol.InterruptResponse, 0, len(pending.Data[0].Interrupts))
+	for _, interrupt := range pending.Data[0].Interrupts {
+		if interrupt.Type != protocol.InterruptApproval || !interrupt.Payload.Rememberable {
+			t.Fatalf("unexpected interrupt: %+v", interrupt)
+		}
+		responses = append(responses, protocol.InterruptResponse{ItemID: interrupt.ItemID, Response: protocol.InterruptResponseValue{
+			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalDeny,
+			Remember: &protocol.RememberScope{Scope: protocol.RememberGlobal},
+		}})
+	}
+	_, events, err = api.ResumeRun(ctx, protocol.ResumeRunRequest{RunID: started.RunID, Responses: responses})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForRunEvents(t, collectRunEvents(events), "both approval decisions")
+	rules, err := api.ListApprovalRules(ctx, protocol.ListApprovalRulesRequest{SessionID: session.ID})
+	if err != nil || len(rules.Rules) != 2 {
+		t.Fatalf("remembered approvals = %+v, %v", rules, err)
+	}
+	want := map[string]string{string(builtin.Shell): shellCommand, string(builtin.Edit): editPath}
+	for _, rule := range rules.Rules {
+		subject, found := want[rule.Tool.Name]
+		if !found || rule.Subject.Type != protocol.ApprovalSubjectExact || rule.Subject.Value != subject || rule.Decision != protocol.ApprovalRuleDecisionDeny {
+			t.Errorf("rule belongs to another interrupt: %+v", rule)
+		}
+		delete(want, rule.Tool.Name)
+	}
+}
 
 func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T) {
 	for _, test := range []struct {

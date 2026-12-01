@@ -5,18 +5,8 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-
-	framevalue "github.com/Tangerg/frame/value"
 	"github.com/google/uuid"
 )
-
-func ToolFingerprint(ref tool.Ref) framevalue.Digest {
-	if ref.Kind() == tool.BuiltInKind {
-		return framevalue.Digest{}
-	}
-	return identity.DigestStrings("source authority")
-}
 
 func InstallationID(t testing.TB) identity.InstallationID {
 	t.Helper()
@@ -25,14 +15,6 @@ func InstallationID(t testing.TB) identity.InstallationID {
 		t.Fatal(err)
 	}
 	return id
-}
-
-func UserMCPServer(name string) mcpserver.ID {
-	return must(mcpserver.NewID(mcpserver.UserOrigin(), ServerName(name)))
-}
-
-func MCPTool(server mcpserver.ID, remote string) tool.Ref {
-	return must(tool.MCP(server, must(mcpserver.ParseRemoteToolName(remote))))
 }
 
 func ServerName(raw string) mcpserver.ServerName {

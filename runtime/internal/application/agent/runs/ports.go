@@ -80,7 +80,7 @@ type ExecutionContinuer interface {
 
 type RememberedRuleCandidate struct {
 	Request            approval.RememberRequest
-	CallID             string
+	RequestID          string
 	EffectiveArguments tool.Arguments
 }
 

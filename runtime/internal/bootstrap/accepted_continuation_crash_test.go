@@ -163,6 +163,9 @@ const (
 	crashAtRollback           acceptedCrashPoint = "rollback"
 )
 
+const committedAnswerCount = `(SELECT count(*) FROM json_each(CAST(OLD.payload AS TEXT), '$.log.entries')
+	WHERE json_extract(value, '$.kind') = 'signal_admitted' AND json_extract(value, '$.body.signal.wait') IS NOT NULL)`
+
 // treePredicate selects the execution-tree write that triggers the crash; an
 // empty predicate leaves the tree untouched.
 func (phase acceptedCrashPoint) treePredicate() string {
@@ -170,7 +173,7 @@ func (phase acceptedCrashPoint) treePredicate() string {
 		WHERE json_extract(value, '$.kind') = 'control_requested' AND json_extract(value, '$.body.kind') = 'resume')`
 	switch phase {
 	case crashAtRelease:
-		return `instr(CAST(OLD.payload AS TEXT), 'answer:') > 0`
+		return committedAnswerCount + ` > 0`
 	case crashAfterResumeCommitted:
 		return resumeCommitted
 	case crashAtToolSettlement:
