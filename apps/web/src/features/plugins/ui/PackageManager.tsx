@@ -20,12 +20,15 @@ import {
   Button,
   Checkbox,
   CodeBlock,
+  ContentVisibility,
   Disclosure,
   Facts,
   Hang,
+  Metadata,
   PanelSection,
   RecordGroup,
   RecordSummary,
+  SearchField,
   TextField,
   Toolbar,
   SystemMessage,
@@ -144,6 +147,10 @@ export function PackageManager() {
   const t = useT();
   const catalog = usePackages();
   const catalogTitle = useRef<HTMLSpanElement>(null);
+  const [filter, setFilter] = useState("");
+  const query = filter.trim();
+  const needle = query.toLowerCase();
+  const filterLabel = t("packages.filter.label");
   const retained = catalog.data !== undefined && catalog.data.length > 0;
   const realization = packages.useFailure();
   const operations = packages.useOperations();
@@ -230,19 +237,44 @@ export function PackageManager() {
           onRetry={catalog.refetch}
           empty={{ icon: "plug", title: t("packages.empty") }}
         >
-          {(rows) => (
-            <RecordGroup variant="list" hidden={!operations}>
-              {operations &&
-                rows.map((installation) => (
-                  <PackageRow
-                    key={installation.id}
-                    installation={installation}
-                    operations={operations}
-                    refresh={catalog.refetch}
+          {(rows) => {
+            if (!operations) return null;
+            const entries = rows.map((installation) => ({
+              installation,
+              visible: installation.selected.name.toLowerCase().includes(needle),
+            }));
+            const hasMatches = entries.some(({ visible }) => visible);
+            return (
+              <>
+                <Hang>
+                  <SearchField
+                    size="sm"
+                    aria-label={filterLabel}
+                    placeholder={filterLabel}
+                    value={filter}
+                    onChange={(event) => setFilter(event.target.value)}
+                    clearLabel={t("packages.filter.clear")}
+                    onClear={() => setFilter("")}
                   />
-                ))}
-            </RecordGroup>
-          )}
+                </Hang>
+                <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>
+                  {!hasMatches && t("packages.filter.empty", { query })}
+                </Metadata>
+                <RecordGroup variant="list" hidden={!hasMatches}>
+                  {entries.map(({ installation, visible }) => (
+                    <ContentVisibility key={installation.id} visible={visible}>
+                      <PackageRow
+                        hidden={!visible}
+                        installation={installation}
+                        operations={operations}
+                        refresh={catalog.refetch}
+                      />
+                    </ContentVisibility>
+                  ))}
+                </RecordGroup>
+              </>
+            );
+          }}
         </DataView>
       </PanelSection>
       {operations && catalog.data && (
@@ -315,10 +347,12 @@ function editContext(t: Translate, edit: PackageEdit): string {
 }
 
 function PackageRow({
+  hidden,
   installation,
   operations,
   refresh,
 }: {
+  hidden: boolean;
   installation: PluginInstallation;
   operations: PackageOperations;
   refresh: () => Promise<unknown>;
@@ -380,7 +414,7 @@ function PackageRow({
     ...(!edit && error ? [error] : []),
   ];
   return (
-    <div>
+    <div hidden={hidden}>
       <Disclosure
         variant="row"
         title={

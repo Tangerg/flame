@@ -4164,6 +4164,59 @@ Entering `flame.diff` in Search settings reported no matching settings and left
 the installed catalog unfiltered, even though the Diff release was present.
 Check how an installed package can be found directly within the catalog.
 
+### Find installed packages by name (2026-12-02)
+
+The installed catalog now has its own SearchField under Installed packages.
+It filters the accepted Runtime inventory by package name and ignores query
+case and surrounding whitespace. Keyed rows remain mounted, preserving their
+disclosure state and operation feedback. The existing visibility boundary
+retires hidden row popups. An unmatched query keeps the control available and
+uses one localized status message. DataView still owns the initial read,
+failure and genuinely empty inventory. Provider selections continue to read
+from the complete catalog. Better Layout and Better Writing guide the scoped
+field and its empty feedback.
+[WAI status messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 connected to a fresh packaged Runtime with 51 real
+  installations. The admitted Chinese catalog matched the updated local
+  resource byte for byte. Runtime inventory identified `flame.diff 2.0.0`
+  and `flame.filewatch 1.0.0`.
+- In Chinese dark at 18 px with Flame Orange and native left tiling, Tab
+  reached the new field. `  FLAME.DIFF  ` exposed one release row while the
+  Settings search remained empty. Return opened the Diff release details and
+  a wheel page moved through its manifest. Reverse Tab reached the filter.
+  `missing.plugin` showed a localized no-match status while keeping the field
+  focused. Escape restored the list. Typing `flame.diff` again restored its
+  expanded release and manifest.
+- In English light at the default size, native Fill and returning from
+  Appearance preserved the `flame.diff` query and its expanded release.
+  Pointer Clear restored the field's focus, and `FILEWATCH` matched only
+  `flame.filewatch 1.0.0`. Escape from Configure restored the query and the
+  exact Configure button. The named Package actions menu also returned to its
+  trigger. Provider selections remained available for the full inventory.
+  Closing Settings returned to the original conversation and the unsent draft
+  continued to `查找已安装插件，已找到需要的发行版。`.
+
+#### Repository checks
+
+Scoped Prettier, Web types, 89 Web contracts, dependency boundaries, 926 host
+keys across eight locales, five Lab documents, bootstrap, component resources,
+26 bundle checks, production module linkage, `git diff --check`, native checks,
+both production builds and strict signatures passed. Package release and
+admission facts matched the original inventory after the native check. The
+provider handled one model catalog read and zero generation requests. Catalog
+outage, package writes, VoiceOver speech, physical IME, separate Runtime HTTP
+tests, browser suites and benchmarks were outside this check. The documented
+Runtime drain and second interrupt retired its process tree. The private app,
+registration, profile, provider, listeners, fixtures, build outputs and private
+cache were removed.
+
+In the same native pane, separate Provider selections rows exposed the same
+Choose provider name even when their extension points differed. Check which
+point the control names before opening a selection.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

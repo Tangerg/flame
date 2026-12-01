@@ -918,6 +918,9 @@ export const en = {
   "packages.source.label": "Source",
   "packages.install": "Install",
   "packages.empty": "No Runtime packages installed",
+  "packages.filter.label": "Find installed packages…",
+  "packages.filter.clear": "Clear installed package filter",
+  "packages.filter.empty": "No installed packages match “{{query}}”.",
   "packages.configure": "Configure inputs",
   "packages.disabled": "Disabled",
   "packages.disable": "Disable",
@@ -942,7 +945,8 @@ export const en = {
   "packages.stageContext":
     "Staging prepares a new release without changing the selected one. Select the staged release separately afterward.",
   "packages.save": "Save",
-  "packages.installed": "Installed {{name}}. Review its release below before enabling it.",
+  "packages.installed":
+    "Installed {{name}}. Review its release in Installed packages before enabling it.",
   "packages.releaseUnavailable":
     "This release’s files failed verification, so its components are unavailable.",
   "packages.backendUnavailable": "Server “{{name}}” can’t start: its backend couldn’t be prepared.",
