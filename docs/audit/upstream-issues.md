@@ -33,6 +33,11 @@ transport regression completed eight concurrent grants and an unrelated request
 through two HTTP/1.1 connections. Flame's Web consumer requires the SDK containing
 this change before removing its private admission queue. [Frame control change](https://github.com/Tangerg/frame/commit/5ba0a8e)
 
+An empty poll reads the pending projection immediately. A caller opts into
+waiting for a change on that same projection. When a workbench stops, its HTTP
+server cancels idle polls and closes browser connections that have not sent
+request headers. [Poll contract](https://github.com/Tangerg/frame/commit/d09314d) [HTTP shutdown](https://github.com/Tangerg/frame/commit/3c8d168)
+
 The independent author workflows exposed a second dependency on polling. A
 completed query could leave the Host protecting the old release until the next
 poll, and an immediate plugin update failed. Recording a close proof now wakes
