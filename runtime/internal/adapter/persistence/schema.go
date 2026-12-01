@@ -71,7 +71,7 @@ func currentSchema() []string {
 			session_id TEXT NOT NULL,
 			installation_id TEXT NOT NULL,
 			release_digest TEXT NOT NULL,
-			backend TEXT NOT NULL,
+			contribution TEXT NOT NULL,
 			source_name TEXT NOT NULL,
 			source_id TEXT NOT NULL,
 			source_version TEXT NOT NULL,

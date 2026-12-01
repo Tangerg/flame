@@ -416,8 +416,11 @@ does not recreate an expired execution member, accounting publisher or next.
 ## Background activation and retained caller projection
 
 A contribution's background declaration supplies `pluginmcp.SetupContribution.Background` with
-its own immutable installation target. An entry declaring background work must
-register `pluginmcp.Backend.OnSetup`. Return owned resources as `io.Closer`; `pluginmcp.Backend.Close` cancels and
+its own immutable installation target. Each backend can declare one background
+contribution because the callback grant is bound to the backend session.
+Runtime records the grant's exact installation, release and contribution with
+each admitted background Run. The plugin supplies the event's name, ID and
+version. An entry declaring background work must register `pluginmcp.Backend.OnSetup`. Return owned resources as `io.Closer`; `pluginmcp.Backend.Close` cancels and
 joins setup lifetimes before private stores close. Setup establishes resources and
 checks availability; it does not advance business facts merely to register them.
 

@@ -149,11 +149,13 @@ func (s *ProcessSource) Configure(ctx context.Context, setup framehost.Setup, se
 		return nil, sdk.ParamsBase{}, err
 	}
 	launch := mcpapp.Launch{Server: server, Requirements: bindings}
-	background := false
+	var background plugin.ContributionID
 	for _, contribution := range snapshot.Selected.Declaration().Contributions {
 		if contribution.Server == serverName {
 			launch.Contributions = append(launch.Contributions, contribution)
-			background = background || contribution.Background
+			if contribution.Background {
+				background = contribution.ID
+			}
 		}
 	}
 	contributions, err := setupContributions(launch)
@@ -161,8 +163,8 @@ func (s *ProcessSource) Configure(ctx context.Context, setup framehost.Setup, se
 		return nil, sdk.ParamsBase{}, err
 	}
 	actor = actor.WithBindings(bindings)
-	if background {
-		actor = actor.WithBackgroundGrant()
+	if background != "" {
+		actor = actor.WithBackgroundGrant(background)
 	}
 	if err := s.admitProcess(setup, session, actor, server); err != nil {
 		return nil, sdk.ParamsBase{}, err

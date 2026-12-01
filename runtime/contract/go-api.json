@@ -11023,7 +11023,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.7\""
+          "value": "\"2026-12-01.8\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -12029,19 +12029,14 @@
               "type": "BackgroundEvent"
             },
             {
-              "name": "InstallationID",
-              "type": "string",
-              "tag": "json:\"installationId\""
-            },
+              "name": "ContributionSource",
+              "type": "extension.ContributionSource"
+            }
+          ],
+          "methods": [
             {
-              "name": "ReleaseDigest",
-              "type": "string",
-              "tag": "json:\"releaseDigest\""
-            },
-            {
-              "name": "Backend",
-              "type": "string",
-              "tag": "json:\"backend\""
+              "name": "Validate",
+              "signature": "func() error"
             }
           ]
         },

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 )
 
@@ -47,9 +48,7 @@ func (s BackgroundEvent) Validate() error {
 
 type BackgroundSource struct {
 	BackgroundEvent
-	InstallationID string
-	ReleaseDigest  string
-	Backend        string
+	extension.ContributionSource
 }
 
 type BackgroundRun struct {

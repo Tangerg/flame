@@ -101,6 +101,11 @@ func (b *Builder) AdmitContribution(value Contribution) error {
 	if server.OnDemand && (value.Background || value.AfterRun) {
 		return refuse(DiagnosticInvalidDeclaration, "on-demand server %q contributes automatic work", server.Name)
 	}
+	if value.Background && slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool {
+		return current.Background && current.Server == value.Server
+	}) {
+		return refuse(DiagnosticInvalidDeclaration, "server %q already has a background contribution", server.Name)
+	}
 	b.declaration.Contributions = append(b.declaration.Contributions, value)
 	return nil
 }

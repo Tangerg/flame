@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-01.7";
+export const PROTOCOL_VERSION = "2026-12-01.8";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 32;
@@ -402,12 +402,12 @@ export interface BackgroundEvent {
 }
 
 export interface BackgroundSource {
-  backend: string;
+  contribution: string;
   id: string;
   installationId: string;
   name: string;
   projectId: string;
-  releaseDigest: string;
+  release: string;
   title: string;
   version: string;
 }

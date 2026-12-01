@@ -929,15 +929,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: text(),
   }, ["id", "name", "projectId", "title", "version"]),
   BackgroundSource: object({
-    backend: text(),
+    contribution: text(),
     id: text(),
     installationId: text(),
     name: text(),
     projectId: text(),
-    releaseDigest: text(),
+    release: text(),
     title: text(),
     version: text(),
-  }, ["backend", "id", "installationId", "name", "projectId", "releaseDigest", "title", "version"]),
+  }, ["contribution", "id", "installationId", "name", "projectId", "release", "title", "version"]),
   BackgroundTrigger: object({
     id: text(),
     name: text(),

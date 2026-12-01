@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,17 +15,44 @@ import (
 )
 
 func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
-	t.Run("new occurrence", func(t *testing.T) { testAutomaticScheduleDispatch(t, false) })
-	t.Run("pending occurrence after backend restart", func(t *testing.T) { testAutomaticScheduleDispatch(t, true) })
+	packaged := filepath.Join(firstPartyPackages, "schedules")
+	t.Run("new occurrence", func(t *testing.T) {
+		testAutomaticScheduleDispatch(t, packaged, "schedules", false)
+	})
+	t.Run("independent trigger recovers a pending occurrence", func(t *testing.T) {
+		source := filepath.Join(t.TempDir(), "project-check")
+		if err := os.CopyFS(source, os.DirFS(packaged)); err != nil {
+			t.Fatal(err)
+		}
+		rename := strings.NewReplacer(
+			`"flame.schedules"`, `"example.project-check"`,
+			`"schedules": {`, `"project-check": {`,
+			`"server": "schedules"`, `"server": "project-check"`,
+			`"schedules-provider"`, `"project-check-trigger"`,
+		)
+		for _, path := range []string{"plugin.json", "mcp.json", "io.github.tangerg.flame/declaration.json"} {
+			file := filepath.Join(source, path)
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte(rename.Replace(string(data))), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		authorPluginPackage(t, source)
+		testAutomaticScheduleDispatch(t, source, "project-check", true)
+	})
 }
 
-func testAutomaticScheduleDispatch(t *testing.T, restart bool) {
+func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, restart bool) {
+	t.Helper()
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
-	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
+	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{
 		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
-		Name:   "schedules",
+		Name:   serverName,
 	}
 	r.poMCPTools(server, scheduleToolsReady)
 	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Automatic schedule project"}, "create-project").(*protocol.Project)
@@ -35,11 +64,12 @@ func testAutomaticScheduleDispatch(t *testing.T, restart bool) {
 		policy.Paused = true
 		policy = *r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "pause-project").(*protocol.ProjectBackgroundPolicy)
 	}
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	create := scheduleCreateRequest(r, testsupport.SchedulesDraft{
 		Enabled: true, ProjectId: &project.ID, Title: "Scheduled project check",
 		Instructions: "Complete the original scheduled work.", Cron: "0 0 1 1 *",
 		TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath,
-	}), "create-schedule")
+	})
+	saved := readScheduleCreate(r, create, "create-schedule")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID}, "stop-before-due")
 	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
 	if err != nil {
@@ -86,7 +116,7 @@ func testAutomaticScheduleDispatch(t *testing.T, restart bool) {
 	}
 	entry := admitted.Recent[0]
 	if entry.RunID != runID || entry.SessionID != sessionID || entry.Source.Name != "schedule" ||
-		entry.Source.InstallationID != installed.ID || entry.Source.ReleaseDigest != installed.Selected.Digest || entry.Source.Backend != server.Name ||
+		entry.Source.InstallationID != installed.ID || entry.Source.Release != installed.Selected.Digest || entry.Source.Contribution != create.Route.Contribution ||
 		entry.Source.ID != saved.Id || entry.Source.Version != occurrenceID || entry.Source.ProjectID != capturedProject {
 		t.Fatalf("automatic dispatch changed its captured occurrence: %+v", entry)
 	}

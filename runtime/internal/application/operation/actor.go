@@ -3,6 +3,7 @@ package operation
 import (
 	"context"
 
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -17,7 +18,7 @@ type Actor struct {
 	authority       framevalue.Digest
 	server          mcpserver.ServerName
 	bindings        *plugin.RequiredBindings
-	backgroundGrant bool
+	backgroundGrant plugin.ContributionID
 	noCallbacks     bool
 	background      *project.BackgroundEvent
 }
@@ -59,23 +60,30 @@ func (a Actor) WithoutCallbacks() Actor {
 
 func (a Actor) AllowsCallbacks() bool { return !a.noCallbacks }
 
-func (a Actor) WithBackgroundGrant() Actor {
-	a.backgroundGrant = true
+func (a Actor) WithBackgroundGrant(contribution plugin.ContributionID) Actor {
+	a.backgroundGrant = contribution
 	return a
 }
 
-func (a Actor) AllowsBackground() bool { return a.backgroundGrant }
+func (a Actor) AllowsBackground() bool { return a.backgroundGrant != "" }
 
 func (a Actor) WithBackground(source project.BackgroundEvent) Actor {
 	a.background = &source
 	return a
 }
 
-func (a Actor) Background() (project.BackgroundEvent, bool) {
+func (a Actor) Background() (project.BackgroundSource, bool) {
 	if a.background == nil {
-		return project.BackgroundEvent{}, false
+		return project.BackgroundSource{}, false
 	}
-	return *a.background, true
+	return project.BackgroundSource{
+		BackgroundEvent: *a.background,
+		ContributionSource: extension.ContributionSource{
+			InstallationID: a.installation.String(),
+			Release:        a.release.String(),
+			Contribution:   a.backgroundGrant.String(),
+		},
+	}, true
 }
 
 func (a Actor) Allows(provider plugin.Dependency, contribution plugin.ContributionID, contract framevalue.JSON) bool {

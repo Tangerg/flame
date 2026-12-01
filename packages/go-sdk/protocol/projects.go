@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/background"
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
 )
 
 type Project struct {
@@ -68,9 +69,7 @@ type BackgroundTrigger struct {
 
 type BackgroundSource struct {
 	BackgroundEvent
-	InstallationID string `json:"installationId"`
-	ReleaseDigest  string `json:"releaseDigest"`
-	Backend        string `json:"backend"`
+	extension.ContributionSource
 }
 
 type ProjectBackgroundPolicy struct {
