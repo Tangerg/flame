@@ -383,6 +383,7 @@ function PackageRow({
       await refresh();
       return { ok: true };
     }, label);
+  const manifestLabel = t("packages.manifest");
   const preview = manifestPreview(installation);
   const save = () => {
     if (!edit) return;
@@ -530,7 +531,12 @@ function PackageRow({
         />
         <ContributionRequirements installation={installation} operations={operations} />
         <PointInspection installation={installation} operations={operations} />
-        <CodeBlock label={t("packages.manifest")} language="json" labels={codeLabels}>
+        <CodeBlock
+          label={manifestLabel}
+          caption={manifestLabel}
+          language="json"
+          labels={codeLabels}
+        >
           {preview}
         </CodeBlock>
       </Disclosure>

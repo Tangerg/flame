@@ -4269,6 +4269,59 @@ The installed release manifest read in the previous native pass used
 `json` as its only visible header. Check the manifest's identity and its
 return path when reading an expanded release at the narrow Settings width.
 
+### Keep the release manifest named while reading it (2026-12-02)
+
+`PackageRow` uses the localized Release manifest name for the code
+region and for its existing `CodeBlock` caption. The caption names
+the content beside its actions and stays outside the scrolling source.
+The reader uses JSON highlighting and the same manifest projection.
+Better Writing guides the content name and Better Layout guides its
+placement in the shared caption.
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 connected to a fresh packaged Runtime with 51
+  installations. In Chinese dark at 18 px with Flame Orange and native
+  left tiling, the keyboard reached the installed-package filter and
+  opened `flame.diff 2.0.0`. The caption and named region showed
+  **发布清单**. Return toggled the existing wrap control and Tab reached
+  the reader with the orange focus perimeter visible.
+- A wheel page reached the `worktree-changes` entry and final manifest
+  fields. The caption and actions stayed above the scrolling source.
+  Reverse Tab reached the wrap control and the same release row.
+  Return collapsed and reopened that release with the same query.
+- In English light at the default size with native Fill, switching
+  back from Appearance retained the query and expanded Diff release.
+  The caption and region both showed **Release manifest**. Filtering
+  to `flame.filewatch 1.0.0` and clicking its release opened its own
+  manifest. Escape from the configuration dialog returned to its
+  exact trigger. Returning to `flame.diff` restored the expanded row.
+  Closing Settings returned to the same Session, where the Composer
+  accepted a continuation of the unsent draft.
+
+#### Repository checks
+
+Scoped Prettier, Web types, 89 Web contracts, dependency boundaries,
+927 host keys across eight locales, five Lab documents, bootstrap,
+component resources, 26 bundle checks, production module linkage,
+`git diff --check`, native checks, both production builds and strict
+signatures passed. The initial private inventory comparison treated
+absent JSON properties differently from in-memory undefined fields.
+Applying the same serialization on both sides confirmed that the Runtime's
+selected releases and configuration facts matched the initial read.
+The provider handled one model catalog read. Clipboard writes, package
+writes, VoiceOver speech, physical IME, separate Runtime HTTP suites,
+browser suites and benchmarks were outside this check. The documented
+second interrupt stopped the draining Runtime. All 23 scoped processes,
+both listeners, the private bundle registration and profile, fixtures,
+build outputs and the private cache were removed.
+
+The file observation release exposes Configure inputs in the native
+pane even though its manifest has an empty `inputs` array and a declared
+server. Its opened editor includes `serverChanges` and `skillChanges`
+as well as `valueChanges`. Check the action, dialog and field names
+against the full configuration command.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:
