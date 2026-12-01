@@ -134,6 +134,7 @@ function rowSkin({
 }
 
 function AgentRowLabel({
+  wrapLabel,
   overflowText,
   onLabelFit,
   trailing,
@@ -141,6 +142,7 @@ function AgentRowLabel({
   detail,
   children,
 }: {
+  wrapLabel: boolean;
   overflowText: string | undefined;
   onLabelFit: (viewport: HTMLSpanElement) => void;
   trailing: ReactNode;
@@ -148,7 +150,7 @@ function AgentRowLabel({
   detail: ReactNode;
   children: ReactNode;
 }) {
-  const label = stylex.props(rowStyles.label);
+  const label = clsx(stylex.props(rowStyles.label).className, !wrapLabel && "truncate-fade");
   const detailBox = stylex.props(rowStyles.detail, typeStep.uiXs);
   return (
     <span {...stylex.props(rowStyles.stack)}>
@@ -156,9 +158,7 @@ function AgentRowLabel({
         {overflowText ? (
           <AgentOverflowLabel text={overflowText} onFit={onLabelFit} />
         ) : (
-          <span {...label} className={clsx(label.className, "truncate-fade")}>
-            {children}
-          </span>
+          <span className={label}>{children}</span>
         )}{" "}
         {trailing && (
           <span
@@ -231,6 +231,7 @@ export function AgentRow({
         />
       )}
       <AgentRowLabel
+        wrapLabel={look === "search"}
         overflowText={overflowText}
         onLabelFit={closeTooltipOnFit}
         trailing={trailing}

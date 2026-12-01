@@ -2261,21 +2261,66 @@ records the next native check.
 
 ### Milestone pause after workspace-aware Session Search
 
-Desktop UI polishing pauses at the maintainer's request.
+Desktop UI polishing paused at the maintainer's request on 2026-11-27
+and [resumed on 2026-12-01](#the-sidebar-search-action-keeps-its-full-name-2026-12-01).
 The published code through `71e127d34` includes the
 [retained sidebar state in Settings](#settings-preserves-sidebar-folds-and-scroll)
 and [workspace paths for identical session titles](#session-search-distinguishes-identical-titles-by-workspace).
 Their sections record the signed Wails verification and
 the 84 passing Web contracts.
 
-The sidebar Search trigger review reached source inspection
-and a strictly signed baseline build. The desktop and Runtime
-launches await resumption. Start by checking the full French
-or German label at the minimum sidebar width and 18 px, then
-compare the fitting width and the keyboard, pointer and
-focus-return paths. The loopback provider, baseline app
-bundle, private fixture and generated checkout outputs were
-removed before the pause.
+The November review reached source inspection and a signed baseline build.
+The loopback provider, baseline app bundle, private fixture and generated
+checkout outputs were removed before the pause.
+
+### The sidebar search action keeps its full name (2026-12-01)
+
+In signed production Wails, the 240 px sidebar at an 18 px interface size
+showed only the beginning of `Rechercher des sessions`. The shortcut
+remained visible. In `apps/web/src/ui/agent/navigation-row.tsx`, the search
+row now lets the shared button wrap its action name at word boundaries.
+The installed Session search command still supplies the name and key binding.
+The two-line label, search icon and shortcut share one hit target and focus ring.
+This follows Better Layout's guidance for translated controls and Alpaca's
+visual hierarchy for an action and its trailing key hint.
+[Alpaca](https://acedesign.io/work/alpaca) · [Radix Dialog keyboard interaction](https://www.radix-ui.com/primitives/docs/components/dialog#keyboard-interactions)
+
+- French, 18 px, light, Flame Orange, at 240 px. The repaired label reads
+  `Rechercher des` and `sessions`. Clicking the second line opens the
+  installed search. After scrolling the list, typing `4820` returns both
+  private sessions with their workspace paths. Down and Return open North.
+  Tab back to the button, Return and Escape restore the whole button's focus
+  ring. Opening with Command+K from the middle of draft `2468` and canceling
+  lets the next key produce `24568`.
+- In dark appearance the separator's End key widens the sidebar to 520 px.
+  The French label fits on one line. A pointer drag focused the separator
+  without changing its value in this run. The Home and End keys changed it.
+  After macOS moved and resized the window to 1120 px wide, German at
+  18 px with blue accent `#0485F7` showed `Sitzungen` and `durchsuchen`
+  in the minimum width. North's draft survived. Opening `note.md` from
+  the installed Files panel displayed `North review`. Escape returned
+  to the same file row, and reopening the preview tab showed the same file.
+
+Web typechecking, all 84 Web contract tests, bootstrap, all eight locale
+catalogs, scoped Prettier, `git diff --check` and `make check-native` passed.
+Native acceptance used the production Web entry, a private Runtime and 16
+sessions. VoiceOver speech and composed input were outside this sample.
+The baseline was built at `691ad88da`. The Web, Wails and Session search
+sources were identical across the two incoming Schedules commits. Web
+typechecking and all 84 contracts passed again on `46a7e1b0a`. The delivery
+parent `5e805492d` updated the research backend and its Runtime test. The
+verified UI sources match that parent.
+
+Both private Wails hosts exited. The private Runtime was still draining
+35 seconds after TERM and exited with status 130 on a second interrupt.
+The loopback provider recorded zero requests. Cleanup verified the three
+listeners closed and removed the app registration, profiles, private
+sessions, temporary reference copies, logs and worktree build outputs.
+
+The Files package now hands the workbench a row element when opening a
+preview. The former host tree restored a virtualized row by file path. Next
+check a long directory after a preview and window resize. This pass covered
+a single-row directory.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
