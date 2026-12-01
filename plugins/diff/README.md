@@ -61,10 +61,12 @@ Pierre owns horizontal panning within a file.
 The localized wrap action beside the layout selector uses the shared page-wide
 code preference in unified and split layouts. The patch caption's copy action
 uses the same accepted patch.
-The accepted comparison, file/workspace scope, real baseline and read time stay
-beside that identity in the reader and overview. Read time records client
-acceptance, not a repository revision. A pending or failed request retains these
-facts with the accepted content; only a successful response advances them.
+The file reader shows the accepted comparison above the patch. The overview
+shows the requested mode in its Comparison control and identifies the accepted
+mode when a different comparison remains on screen. Comparison details holds
+the workspace path, the real baseline and the read time. Read time records
+when the client accepted the response. During a pending or failed request,
+the accepted comparison and details stay with the content they describe.
 Display-locale changes reformat labels and dates without changing those accepted
 facts, selection, filters or layout. They preserve the original pending read and
 issue no request. Read lifetimes follow the captured Runtime, workspace, signal,

@@ -275,7 +275,12 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
         </>
       }
     >
-      <DiffReadStatus t={t} read={read} query={query} />
+      <DiffReadStatus
+        t={t}
+        read={read}
+        query={query}
+        showingReader={showingReader}
+      />
       {accepted && (
         <>
           <DiffManifestNotices

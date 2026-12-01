@@ -166,13 +166,19 @@ export function DiffReadStatus({
   t,
   read,
   query,
+  showingReader,
 }: {
   t: Translate;
   read: Read;
   query: Query;
+  showingReader: boolean;
 }) {
   const accepted = read.accepted;
   const settled = !read.loading && !read.error;
+  const acceptedStatusClass =
+    !showingReader && accepted?.query.mode === query.mode
+      ? "sr-only"
+      : undefined;
   return (
     <>
       {read.loading && (
@@ -186,15 +192,12 @@ export function DiffReadStatus({
         </Metadata>
       )}
       {accepted && (!settled || accepted.query !== query) && (
-        <Metadata
-          role="status"
-          className={accepted.query.mode !== query.mode ? undefined : "sr-only"}
-        >
+        <Metadata role="status" className={acceptedStatusClass}>
           {t(`status.stale.${accepted.query.mode}`)}
         </Metadata>
       )}
       {accepted && settled && accepted.query === query && (
-        <Metadata role="status" className="sr-only">
+        <Metadata role="status" className={acceptedStatusClass}>
           {t(`status.loaded.${accepted.query.mode}`)}
         </Metadata>
       )}

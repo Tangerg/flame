@@ -3857,12 +3857,12 @@ inspection still uses the workbench's Back to Files action.
   Back to Files. Escape focused the exact row, and Command-L continued the
   draft to `Reader closed.`.
 
-The adjacent Workspace diff list displayed Uncommitted changes in the
-Comparison control and Showing uncommitted changes underneath. When
-`exits.md` opened in the Diff reader the control left and the sentence
-identified the displayed comparison. Back to changed files restored the
-exact row and Back to conversation restored the original review trigger.
-The next check traces when the list needs separate scope feedback.
+The adjacent Workspace diff list's accessibility tree included Uncommitted
+changes in the Comparison control and its completed-read status. The
+control left when `exits.md` opened in the Diff reader. Back to changed files
+restored the exact row and Back to conversation restored the original review
+trigger. The [comparison scope check](#show-the-accepted-comparison-in-the-diff-reader-2026-12-02)
+traces the visible presentation in both views.
 
 #### Repository checks
 
@@ -3875,6 +3875,72 @@ system IME, separate Runtime HTTP tests, browser visual suites and performance
 benchmarks were outside this check. Runtime used the documented second
 interrupt during drain. The app, its registration and profile, Runtime and
 child process, provider, listeners, fixture, logs, build outputs and cache
+were removed.
+
+### Show the accepted comparison in the Diff reader (2026-12-02)
+
+Signed Wails at `69469d8df` showed the Branch changes selection in the
+overview. Opening `branch-only.md` hid the selector and kept the accepted
+scope in the accessible status and folded details. The native reader
+picture exposed the file, its line counts and patch without a visible
+comparison label.
+
+`WorkspaceDiff` now supplies its existing reader projection to
+`DiffReadStatus`. The file reader displays the accepted comparison above
+the patch, including when a refresh retains the previous read. The
+overview paints the accepted scope when it differs from the selected
+mode. Its matching resting confirmation remains available through the
+status region. Runtime still supplies the canonical snapshot, baseline
+and original failure. The existing Metadata placement scrolls with the
+read, leaving the sticky controls at their existing height.
+[WAI status messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 used two fresh private Runtime stores. The baseline
+  selected Diff digest `fc5da75cf7e8`. The candidate selected the rebuilt
+  `57d8cd64e45d` release. The repository had one committed branch-only file
+  and one untracked worktree-only file.
+- In Chinese dark 18 px with Flame Orange, a left-tiled window at the
+  320 px Dock minimum selected Branch changes. Its overview showed the
+  selector, the `branch` filter and `branch-only.md`. The reader showed
+  `显示分支更改。` directly above that file's patch. A loopback relay held
+  one original `workspace.diff.get` refresh. The previous patch stayed
+  visible with `显示上次成功读取时的分支更改。` beside the reading status.
+  Command-L moved focus to the Composer. When the relay forwarded the
+  original request, the settled scope returned and the draft kept its
+  focus. A wheel page and Back to changed files restored the exact filtered
+  row. Back to conversation restored the original review action and the
+  draft continued to `分支更改已核对。`.
+- In English light at the default size, the native Fill command widened
+  the window. A second workspace with no default branch showed its genuine
+  branch-read failure and kept `retained.md` from Uncommitted changes. The
+  full-width reader visibly named the last successful uncommitted scope
+  above the patch. Tab and Return went back to the exact retained file row.
+  Selecting Uncommitted changes returned to a settled overview. Back to
+  conversation restored that Session's review action.
+
+The no-base response exposed the literal `workspace: VCS base unknown git:
+cannot resolve base branch` cause to the reader. The next check traces the
+typed failure and its available user-facing wording.
+
+#### Repository checks
+
+Plugin typecheck, component rebuild, resource reproducibility, 54 plugin
+script tests and 26 plugin source tests passed. The source test runner
+skipped eight Linux-only Computer sandbox cases on macOS. Thirty plugin
+catalogs and 923 host keys were complete across eight locales. Web types,
+89 Web contracts, dependency boundaries, five Lab documents, bootstrap,
+26 bundle checks, production module linkage, scoped Prettier, `git diff
+--check`, `make check-native`, both production builds and strict signatures
+passed. The provider served two catalog reads and zero generation requests.
+Existing installations select the rebuilt Diff release through the normal
+package rollout. Native acceptance installed it into the fresh private
+store. VoiceOver speech, system IME, separate Runtime HTTP tests, browser
+visual suites and performance benchmarks were outside this check. Both
+Runtime processes used the documented second interrupt during drain. Both
+apps, registrations, profiles, Runtime processes and children, relay,
+provider, listeners, private repositories, logs, build outputs and cache
 were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
