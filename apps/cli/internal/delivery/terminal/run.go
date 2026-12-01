@@ -100,11 +100,12 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 		return err
 	}
 
+	images, _ := host.(program.ImageHost)
 	var active *app
 	prompts := prepared.workbench.Queue()
 	screen, err := program.NewScreen(program.ScreenConfig{
 		Build: func(loop *program.Runtime) (scene.Element, error) {
-			started, err := startApp(ctx, loop, cfg, prepared, extensionHost, discovered, results, prompts)
+			started, err := startApp(ctx, loop, images, cfg, prepared, extensionHost, discovered, results, prompts)
 			if err != nil {
 				return scene.Element{}, err
 			}
@@ -126,6 +127,7 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 func startApp(
 	ctx context.Context,
 	loop *program.Runtime,
+	images program.ImageHost,
 	cfg Config,
 	prepared preparedSession,
 	extensionHost *extensions.Host,
@@ -141,7 +143,7 @@ func startApp(
 	if err != nil {
 		return nil, fmt.Errorf("activate session authoring state: %w", err)
 	}
-	active, err := newApp(loop, appConfig{
+	active, err := newApp(loop, appConfig{images: images,
 		context: ctx, runtime: cfg.Runtime, runtimeProfile: prepared.runtimeProfile, replayPolicy: prepared.replayPolicy,
 		workspaces: cfg.Workspaces, changes: cfg.Changes, transfers: cfg.Transfers,
 		usage: cfg.Usage, modelConfig: cfg.ModelConfig, goals: cfg.Goals, skills: cfg.Skills,

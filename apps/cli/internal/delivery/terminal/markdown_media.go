@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 
@@ -36,17 +35,16 @@ func prepareMermaid(theme string) diagramPreparation {
 }
 
 type markdownMedia struct {
-	workers  *operationOwner
-	dispatch program.Dispatcher
-	images   *terminalImagePresenter
-	syntax   highlight.Renderer
-	prepare  diagramPreparation
+	runtime *program.Runtime
+	images  *terminalImagePresenter
+	syntax  highlight.Renderer
+	prepare diagramPreparation
 }
 
 func (a *app) configureMarkdown(transcript *transcriptView) {
 	transcript.media = &markdownMedia{
-		workers: newOperationOwner(a.ctx), dispatch: a.loop.Dispatcher(),
-		images: transcript.images, syntax: a.syntax, prepare: a.prepareDiagram,
+		runtime: a.loop,
+		images:  transcript.images, syntax: a.syntax, prepare: a.prepareDiagram,
 	}
 	transcript.onRenderError = func(err error) { a.message(err.Error()) }
 }
@@ -85,24 +83,61 @@ func (m *markdownMedia) start(block *markdownBlock, changed func()) bool {
 	if len(sources) == 0 {
 		return false
 	}
-	slot := exclusiveSlot(fmt.Sprintf("markdown-%p", block))
-	started := m.workers.Go(slot, func(ctx context.Context, lease operationLease) {
-		m.prepareDiagrams(ctx, lease, block, sources, changed)
+	cancel, err := m.startTask(program.Work[map[string]preparedDiagram]{
+		Run: func(ctx context.Context) (map[string]preparedDiagram, error) {
+			return m.prepareDiagrams(ctx, block, sources)
+		},
+		Apply: func(prepared map[string]preparedDiagram, err error) {
+			block.cancel = nil
+			if err != nil {
+				block.setBlocks(nil, err)
+			} else {
+				m.presentDiagrams(block, prepared)
+			}
+			changed()
+		},
+		Discard: func(prepared map[string]preparedDiagram, _ error) error {
+			var err error
+			for _, result := range prepared {
+				if result.image != nil {
+					err = errors.Join(err, result.image.Close())
+				}
+			}
+			return err
+		},
 	})
-	if !started {
-		blocks, err := markdown.Render(block.source, block.look)
-		block.setBlocks(blocks, errors.Join(err, errors.New("mermaid: diagram worker is unavailable")))
+	if err != nil {
+		blocks, renderErr := markdown.Render(block.source, block.look)
+		block.setBlocks(blocks, errors.Join(renderErr, err))
 		return false
 	}
-	block.cancel = func() { m.workers.Cancel(slot) }
+	block.cancel = cancel
 	return true
+}
+
+// An entry's cancellation revokes delivery before it can be removed or replaced.
+func (m *markdownMedia) startTask[T any](work program.Work[T]) (func(), error) {
+	scope, err := m.runtime.NewScope(program.ScopeConfig{})
+	if err != nil {
+		return nil, err
+	}
+	apply := work.Apply
+	work.Apply = func(value T, err error) { defer scope.Close(); apply(value, err) }
+	if _, err := m.runtime.Start(scope, work); err != nil {
+		scope.Close()
+		return nil, err
+	}
+	return scope.Close, nil
 }
 
 func (m *markdownMedia) renderPlaceholders(block *markdownBlock) []string {
 	var sources []string
 	seen := make(map[string]bool)
+	if m.images == nil {
+		return nil
+	}
 	cell, known := m.images.transport.CellSize()
-	available := m.images.transport.Protocol().Supports(graphics.Live) && known && cell.X > 0 && cell.Y > 0
+	available := m.images.transport.Graphics().Supports(graphics.Live) && known && cell.X > 0 && cell.Y > 0
 	look := block.look
 	look.SetRenderer(markdown.FencedCode, markdownFences(m.syntax, func(_ string, source string) (grid.Drawable, error) {
 		if !available {
@@ -122,21 +157,11 @@ func (m *markdownMedia) renderPlaceholders(block *markdownBlock) []string {
 	return sources
 }
 
-func (m *markdownMedia) prepareDiagrams(ctx context.Context, lease operationLease, block *markdownBlock, sources []string, changed func()) {
+func (m *markdownMedia) prepareDiagrams(ctx context.Context, block *markdownBlock, sources []string) (map[string]preparedDiagram, error) {
 	prepared := make(map[string]preparedDiagram, len(sources))
-	transferred := false
-	defer func() {
-		if !transferred {
-			for _, result := range prepared {
-				if result.image != nil {
-					m.workers.failDelivery(result.image.Close())
-				}
-			}
-		}
-	}()
 	for _, source := range sources {
-		if ctx.Err() != nil {
-			return
+		if err := context.Cause(ctx); err != nil {
+			return prepared, err
 		}
 		data, err := m.prepare(ctx, source)
 		var image *terminalImageBlock
@@ -145,29 +170,24 @@ func (m *markdownMedia) prepareDiagrams(ctx context.Context, lease operationLeas
 		}
 		prepared[source] = preparedDiagram{image: image, err: err}
 	}
-	delivery := post(ctx, m.dispatch, func() {
-		if !m.workers.Current(lease) || !m.workers.Release(lease) {
-			return
+	return prepared, nil
+}
+
+func (m *markdownMedia) presentDiagrams(block *markdownBlock, prepared map[string]preparedDiagram) {
+	for _, result := range prepared {
+		if result.image != nil {
+			block.images = append(block.images, result.image)
 		}
-		block.cancel = nil
-		for _, result := range prepared {
-			if result.image != nil {
-				block.images = append(block.images, result.image)
-			}
+	}
+	look := block.look
+	var placement uint32
+	look.SetRenderer(markdown.FencedCode, markdownFences(m.syntax, func(_ string, source string) (grid.Drawable, error) {
+		result := prepared[source]
+		if result.err != nil {
+			return nil, result.err
 		}
-		look := block.look
-		var placement uint32
-		look.SetRenderer(markdown.FencedCode, markdownFences(m.syntax, func(_ string, source string) (grid.Drawable, error) {
-			result := prepared[source]
-			if result.err != nil {
-				return nil, result.err
-			}
-			placement++
-			return diagramPlacement{image: result.image, id: placement}, nil
-		}))
-		block.setBlocks(markdown.Render(block.source, look))
-		transferred = true
-		changed()
-	})
-	m.workers.failDelivery(delivery)
+		placement++
+		return diagramPlacement{image: result.image, id: placement}, nil
+	}))
+	block.setBlocks(markdown.Render(block.source, look))
 }
