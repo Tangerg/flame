@@ -31,11 +31,11 @@ func (s clientSpec) openEmbedding(ctx context.Context, modelID string) (embeddin
 }
 
 func buildOpenAIEmbeddingModel(ctx context.Context, s clientSpec, o embedding.Options) (embedding.Model, error) {
-	return openaimodel.NewEmbeddingModel(ctx, openaimodel.EmbeddingModelConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient})
+	return openaimodel.NewEmbeddingModel(ctx, openaimodel.EmbeddingModelConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 }
 
 func buildAzureOpenAIEmbeddingModel(ctx context.Context, s clientSpec, o embedding.Options) (embedding.Model, error) {
-	return azureopenai.NewEmbeddingModel(ctx, azureopenai.EmbeddingModelConfig{Config: azureopenai.Config{APIKey: s.apiKey, BaseURL: s.baseURL, HTTPClient: s.httpClient}, DefaultOptions: o})
+	return azureopenai.NewEmbeddingModel(ctx, azureopenai.EmbeddingModelConfig{Config: azureopenai.Config{APIKey: s.apiKey, BaseURL: s.baseURL, HTTPClient: s.httpClient}, DefaultOptions: o, MaxRetries: singleAttempt()})
 }
 
 func buildGoogleEmbeddingModel(ctx context.Context, s clientSpec, o embedding.Options) (embedding.Model, error) {
@@ -47,9 +47,9 @@ func buildMistralEmbeddingModel(ctx context.Context, s clientSpec, o embedding.O
 }
 
 func buildZhipuEmbeddingModel(ctx context.Context, s clientSpec, o embedding.Options) (embedding.Model, error) {
-	return zhipu.NewEmbeddingModel(ctx, zhipu.EmbeddingModelConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient})
+	return zhipu.NewEmbeddingModel(ctx, zhipu.EmbeddingModelConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 }
 
 func buildAlibabaEmbeddingModel(ctx context.Context, s clientSpec, o embedding.Options) (embedding.Model, error) {
-	return alibaba.NewEmbeddingModel(ctx, alibaba.EmbeddingModelConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient})
+	return alibaba.NewEmbeddingModel(ctx, alibaba.EmbeddingModelConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 }
