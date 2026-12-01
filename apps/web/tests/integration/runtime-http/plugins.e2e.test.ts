@@ -207,6 +207,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       moduleProfile: hostModuleProfile,
       sharedModules: expect.arrayContaining(["@flame/component-sdk"]),
     });
+    const execution = {
+      realm: session.realm,
+      executionId: grant.execution.id,
+      releases: expect.arrayContaining([
+        { installationId: installation.id, digest: installation.selected.digest },
+      ]),
+    };
+    const obligations = [execution, { ...execution, useId: grant.id }];
+    expect((await fixture.client.plugins.listBrowserRetention()).data).toEqual(
+      expect.arrayContaining(obligations),
+    );
     // A closed or reloaded window sends no exit proof for the component it held.
     windowLifetime.beginClose();
 
@@ -218,6 +229,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     fixture.negotiated = (await fixture.client.runtime.discover()).capabilities;
     await fixture.awaitManagedOwners();
 
+    expect((await fixture.client.plugins.listBrowserRetention()).data).toEqual(
+      expect.arrayContaining(obligations),
+    );
     const readiness = await fetch(`${fixture.baseUrl}/v2/health/ready`);
     expect(await readiness.json()).toMatchObject({ checks: { plugins: "ok" } });
     const restored = (await fixture.client.plugins.list()).data.find(

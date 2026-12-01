@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-01.11";
+export const PROTOCOL_VERSION = "2026-12-01.12";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 33;
@@ -1281,6 +1281,8 @@ export type PageOfModelInvocation = Page<ModelInvocation>;
 
 export type PageOfPendingInterruptSet = Page<PendingInterruptSet>;
 
+export type PageOfPluginBrowserRetention = Page<PluginBrowserRetention>;
+
 export type PageOfPluginCollaborator = Page<PluginCollaborator>;
 
 export type PageOfPluginComposition = Page<PluginComposition>;
@@ -1386,6 +1388,13 @@ export interface PluginBrowserObjectRef {
 export interface PluginBrowserRealm {
   epoch: string;
   id: string;
+}
+
+export interface PluginBrowserRetention {
+  executionId: string;
+  realm: PluginBrowserRealm;
+  releases: PluginReleaseRef[];
+  useId?: string;
 }
 
 export interface PluginBrowserScopeRef {

@@ -94,6 +94,7 @@ var methodMetadata = map[string]methodMeta{
 	"plugins.listCompositions":         {Name: "plugins.listCompositions", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.PluginComposition]](), Event: nil, ResultNullable: false},
 	"plugins.setComposition":           {Name: "plugins.setComposition", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginComposition](), Event: nil, ResultNullable: false},
 	"plugins.resolveComposition":       {Name: "plugins.resolveComposition", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.PluginOperationBinding]](), Event: nil, ResultNullable: false},
+	"plugins.listBrowserRetention":     {Name: "plugins.listBrowserRetention", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.PluginBrowserRetention]](), Event: nil, ResultNullable: false},
 	"plugins.list":                     {Name: "plugins.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.PluginInstallation]](), Event: nil, ResultNullable: false},
 	"plugins.install":                  {Name: "plugins.install", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false},
 	"plugins.stage":                    {Name: "plugins.stage", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false},

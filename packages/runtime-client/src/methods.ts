@@ -2,6 +2,7 @@ import { callPluginCommand, pluginCommandRecovery, type PluginCommand } from "./
 import { callPluginStream, queryPluginStream } from "./pluginStream";
 import type {
   OpenPluginBrowserRealmRequest,
+  PluginBrowserRetention,
   PluginBrowserSession,
   AcquirePluginComponentRequest,
   ClosePluginBrowserRealmRequest,
@@ -374,6 +375,7 @@ export interface Methods {
     };
   };
   plugins: {
+    listBrowserRetention: (signal?: AbortSignal) => Promise<Page<PluginBrowserRetention>>;
     openBrowserRealm: (
       request: OpenPluginBrowserRealmRequest,
       signal?: AbortSignal,
@@ -700,6 +702,7 @@ export function createMethods(
       },
     },
     plugins: {
+      listBrowserRetention: (signal) => call("plugins.listBrowserRetention", {}, { signal }),
       openBrowserRealm: (request, signal) => call("plugins.openBrowserRealm", request, { signal }),
       acquireComponent: (request, signal) => call("plugins.acquireComponent", request, { signal }),
       closeBrowserRealm: (request, signal) =>

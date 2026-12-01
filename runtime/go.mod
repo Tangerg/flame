@@ -45,10 +45,10 @@ require (
 require (
 	github.com/Tangerg/flame/packages/go-sdk v0.1.134-dev.20261201.td7ecc43855db
 	github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4
-	github.com/Tangerg/frame v0.7.1-0.20261201141754-5ed791033076
+	github.com/Tangerg/frame v0.7.1-0.20261201154124-eab7c145eb35
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
 	github.com/Tangerg/scope/agent v0.64.0
-	github.com/Tangerg/scope/core v0.64.0
+	github.com/Tangerg/scope/core v0.64.1-0.20261201134940-44d4cde7d4b3
 	github.com/Tangerg/scope/mcp v0.64.0
 	github.com/Tangerg/scope/models/catalog v0.64.0
 	github.com/Tangerg/scope/otel v0.64.0

@@ -88,3 +88,19 @@ func wireBrowserUse(value framebrowser.UseGrant) protocol.PluginBrowserUseGrant 
 		ScopeID:   value.ScopeID, ScopeGeneration: value.ScopeGeneration, Objects: objects,
 	}
 }
+
+func (s *Handler) ListPluginBrowserRetention(ctx context.Context) (*protocol.Page[protocol.PluginBrowserRetention], error) {
+	retained, err := s.pluginBrowser.Retained(ctx)
+	if err != nil {
+		return nil, wirePluginError(err)
+	}
+	items := make([]protocol.PluginBrowserRetention, 0, len(retained))
+	for _, item := range retained {
+		releases := make([]protocol.PluginReleaseRef, 0, len(item.Releases))
+		for _, release := range item.Releases {
+			releases = append(releases, *presentPluginReleaseRef(release.InstallationID.String(), release.Release))
+		}
+		items = append(items, protocol.PluginBrowserRetention{Realm: wireBrowserRealm(item.Realm), ExecutionID: item.ExecutionID, UseID: item.UseID, Releases: releases})
+	}
+	return protocol.NewPage(items), nil
+}

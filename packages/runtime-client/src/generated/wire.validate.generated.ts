@@ -220,6 +220,7 @@ export type WireTypeName =
   | "PageOfModelEndpointInvocation"
   | "PageOfModelInvocation"
   | "PageOfPendingInterruptSet"
+  | "PageOfPluginBrowserRetention"
   | "PageOfPluginCollaborator"
   | "PageOfPluginComposition"
   | "PageOfPluginInstallation"
@@ -252,6 +253,7 @@ export type WireTypeName =
   | "PluginBrowserLocalExport"
   | "PluginBrowserObjectRef"
   | "PluginBrowserRealm"
+  | "PluginBrowserRetention"
   | "PluginBrowserScopeRef"
   | "PluginBrowserSession"
   | "PluginBrowserUseGrant"
@@ -2629,6 +2631,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     data: array(ref(() => CHECKS.PendingInterruptSet)),
     nextCursor: allOf([text(), maxLength(65536)]),
   }, ["data"]),
+  PageOfPluginBrowserRetention: object({
+    data: array(ref(() => CHECKS.PluginBrowserRetention)),
+    nextCursor: allOf([text(), maxLength(65536)]),
+  }, ["data"]),
   PageOfPluginCollaborator: object({
     data: array(ref(() => CHECKS.PluginCollaborator)),
     nextCursor: allOf([text(), maxLength(65536)]),
@@ -2755,6 +2761,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     epoch: text(),
     id: text(),
   }, ["epoch", "id"]),
+  PluginBrowserRetention: object({
+    executionId: text(),
+    realm: ref(() => CHECKS.PluginBrowserRealm),
+    releases: array(ref(() => CHECKS.PluginReleaseRef)),
+    useId: text(),
+  }, ["executionId", "realm", "releases"]),
   PluginBrowserScopeRef: object({
     scopeGeneration: text(),
     scopeId: text(),
@@ -5373,6 +5385,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "plugins.listCompositions": object({}, []),
   "plugins.setComposition": ref(() => CHECKS.SetPluginCompositionRequest),
   "plugins.resolveComposition": ref(() => CHECKS.ResolvePluginCompositionRequest),
+  "plugins.listBrowserRetention": object({}, []),
   "plugins.list": object({}, []),
   "plugins.install": ref(() => CHECKS.InstallPluginRequest),
   "plugins.stage": ref(() => CHECKS.StagePluginRequest),
@@ -5504,6 +5517,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "plugins.listCompositions": ref(() => CHECKS.PageOfPluginComposition),
   "plugins.setComposition": ref(() => CHECKS.PluginComposition),
   "plugins.resolveComposition": ref(() => CHECKS.PageOfPluginOperationBinding),
+  "plugins.listBrowserRetention": ref(() => CHECKS.PageOfPluginBrowserRetention),
   "plugins.list": ref(() => CHECKS.PageOfPluginInstallation),
   "plugins.install": ref(() => CHECKS.PluginReleaseRef),
   "plugins.stage": ref(() => CHECKS.PluginReleaseRef),

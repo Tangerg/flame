@@ -10,31 +10,32 @@ import (
 )
 
 const (
-	pluginsNotifyChange        Name = "plugins.notifyChange"
-	PluginsList                Name = "plugins.list"
-	PluginsCall                Name = "plugins.call"
-	PluginsGetCommand          Name = "plugins.getCommand"
-	PluginsRetireCommand       Name = "plugins.retireCommand"
-	PluginsStream              Name = "plugins.stream"
-	pluginsResolveRequirements Name = "plugins.resolveRequirements"
-	PluginsResolvePoint        Name = "plugins.resolvePoint"
-	PluginsOpenBrowserRealm    Name = "plugins.openBrowserRealm"
-	PluginsAcquireComponent    Name = "plugins.acquireComponent"
-	PluginsCloseBrowserRealm   Name = "plugins.closeBrowserRealm"
-	PluginsReadResource        Name = "plugins.readResource"
-	PluginsReadLocale          Name = "plugins.readLocale"
-	PluginsListProviders       Name = "plugins.listProviders"
-	PluginsSelectProvider      Name = "plugins.selectProvider"
-	pluginsListCompositions    Name = "plugins.listCompositions"
-	PluginsSetComposition      Name = "plugins.setComposition"
-	pluginsResolveComposition  Name = "plugins.resolveComposition"
-	PluginsInstall             Name = "plugins.install"
-	PluginsStage               Name = "plugins.stage"
-	PluginsSelect              Name = "plugins.select"
-	PluginsSetReleaseTracking  Name = "plugins.setReleaseTracking"
-	PluginsConfigure           Name = "plugins.configure"
-	PluginsSetEnablement       Name = "plugins.setEnablement"
-	PluginsUninstall           Name = "plugins.uninstall"
+	pluginsNotifyChange         Name = "plugins.notifyChange"
+	PluginsList                 Name = "plugins.list"
+	PluginsListBrowserRetention Name = "plugins.listBrowserRetention"
+	PluginsCall                 Name = "plugins.call"
+	PluginsGetCommand           Name = "plugins.getCommand"
+	PluginsRetireCommand        Name = "plugins.retireCommand"
+	PluginsStream               Name = "plugins.stream"
+	pluginsResolveRequirements  Name = "plugins.resolveRequirements"
+	PluginsResolvePoint         Name = "plugins.resolvePoint"
+	PluginsOpenBrowserRealm     Name = "plugins.openBrowserRealm"
+	PluginsAcquireComponent     Name = "plugins.acquireComponent"
+	PluginsCloseBrowserRealm    Name = "plugins.closeBrowserRealm"
+	PluginsReadResource         Name = "plugins.readResource"
+	PluginsReadLocale           Name = "plugins.readLocale"
+	PluginsListProviders        Name = "plugins.listProviders"
+	PluginsSelectProvider       Name = "plugins.selectProvider"
+	pluginsListCompositions     Name = "plugins.listCompositions"
+	PluginsSetComposition       Name = "plugins.setComposition"
+	pluginsResolveComposition   Name = "plugins.resolveComposition"
+	PluginsInstall              Name = "plugins.install"
+	PluginsStage                Name = "plugins.stage"
+	PluginsSelect               Name = "plugins.select"
+	PluginsSetReleaseTracking   Name = "plugins.setReleaseTracking"
+	PluginsConfigure            Name = "plugins.configure"
+	PluginsSetEnablement        Name = "plugins.setEnablement"
+	PluginsUninstall            Name = "plugins.uninstall"
 )
 
 func pluginErrors() []string {
@@ -139,6 +140,11 @@ func registerPlugins(r *Registry) {
 		return s.ResolvePluginComposition(ctx, in)
 	})
 
+	r.query(MethodMeta{Name: PluginsListBrowserRetention, GoName: "ListPluginBrowserRetention", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
+		ListPluginBrowserRetention(context.Context) (*protocol.Page[protocol.PluginBrowserRetention], error)
+	}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.PluginBrowserRetention], error) {
+		return s.ListPluginBrowserRetention(ctx)
+	})
 	r.query(MethodMeta{Name: PluginsList, GoName: "ListPlugins", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
 		ListPlugins(context.Context) (*protocol.Page[protocol.PluginInstallation], error)
 	}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.PluginInstallation], error) {

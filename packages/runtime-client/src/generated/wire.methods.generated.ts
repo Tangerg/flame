@@ -81,6 +81,7 @@ import type {
   PageOfModelEndpointInvocation,
   PageOfModelInvocation,
   PageOfPendingInterruptSet,
+  PageOfPluginBrowserRetention,
   PageOfPluginCollaborator,
   PageOfPluginComposition,
   PageOfPluginInstallation,
@@ -290,6 +291,7 @@ const METHOD_NAMES = [
   "plugins.listCompositions",
   "plugins.setComposition",
   "plugins.resolveComposition",
+  "plugins.listBrowserRetention",
   "plugins.list",
   "plugins.install",
   "plugins.stage",
@@ -419,6 +421,7 @@ const VALUE_METHOD_NAMES = [
   "plugins.listCompositions",
   "plugins.setComposition",
   "plugins.resolveComposition",
+  "plugins.listBrowserRetention",
   "plugins.list",
   "plugins.install",
   "plugins.stage",
@@ -1080,6 +1083,13 @@ export const WIRE_METHOD_POLICY = {
     replayCursor: "none",
     pagination: "none",
   },
+  "plugins.listBrowserRetention": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    replayCursor: "none",
+    pagination: "none",
+  },
   "plugins.list": {
     operation: "query",
     response: "unary",
@@ -1589,6 +1599,9 @@ export const WIRE_CAPABILITY_POLICY: {
   "plugins.resolveComposition": [
     { requires: ["plugins"] },
   ],
+  "plugins.listBrowserRetention": [
+    { requires: ["plugins"] },
+  ],
   "plugins.list": [
     { requires: ["plugins"] },
   ],
@@ -1722,6 +1735,7 @@ export interface WireShapes {
   "plugins.listCompositions": { params: Record<string, never>; result: PageOfPluginComposition };
   "plugins.setComposition": { params: SetPluginCompositionRequest; result: PluginComposition };
   "plugins.resolveComposition": { params: ResolvePluginCompositionRequest; result: PageOfPluginOperationBinding };
+  "plugins.listBrowserRetention": { params: Record<string, never>; result: PageOfPluginBrowserRetention };
   "plugins.list": { params: Record<string, never>; result: PageOfPluginInstallation };
   "plugins.install": { params: InstallPluginRequest; result: PluginReleaseRef };
   "plugins.stage": { params: StagePluginRequest; result: PluginReleaseRef };
