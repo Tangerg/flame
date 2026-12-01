@@ -55,7 +55,7 @@ export const fr: Record<string, string> = {
   "mcp.form.headers.clear": "Supprimer les en-têtes enregistrés",
   "mcp.form.headers.originChanged":
     "L’origine du point de terminaison a changé. Saisissez de nouveaux en-têtes ou supprimez les valeurs enregistrées.",
-  "mcp.form.timeout": "Délai d’expiration (secondes)",
+  "mcp.form.timeout": "Délai de négociation (secondes)",
   "mcp.form.timeout.none": "Aucune limite",
   "mcp.form.timeout.invalid":
     "Saisissez un nombre entier positif de secondes, ou laissez vide pour ne fixer aucune limite de temps.",
@@ -80,7 +80,7 @@ export const fr: Record<string, string> = {
     "Ajoutez une commande pour le serveur « {{server}} ».",
   "mcp.import.missingUrl": "Ajoutez une URL pour le serveur « {{server}} ».",
   "mcp.import.invalidTimeout":
-    "Définissez un délai d’expiration en secondes entières positives pour le serveur « {{server}} », ou omettez-le pour ne fixer aucune limite de temps.",
+    "Définissez un délai de négociation en secondes entières positives pour le serveur « {{server}} », ou omettez-le.",
   "mcp.import.empty": "Ajoutez au moins un serveur sous « mcpServers ».",
   "mcp.tools.enabled": "Activé",
   "mcp.tools.autoApprove": "Approbation automatique",

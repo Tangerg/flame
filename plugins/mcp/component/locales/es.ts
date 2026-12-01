@@ -55,7 +55,7 @@ export const es: Record<string, string> = {
   "mcp.form.headers.clear": "Eliminar las cabeceras guardadas",
   "mcp.form.headers.originChanged":
     "El origen del endpoint cambió. Introduce cabeceras nuevas o elimina los valores guardados.",
-  "mcp.form.timeout": "Tiempo de espera (segundos)",
+  "mcp.form.timeout": "Tiempo de espera de la negociación (segundos)",
   "mcp.form.timeout.none": "Sin límite",
   "mcp.form.timeout.invalid":
     "Introduce un número entero positivo de segundos o déjalo en blanco para no fijar un límite de tiempo.",
@@ -128,5 +128,5 @@ export const es: Record<string, string> = {
     "Añade un comando para el servidor «{{server}}».",
   "mcp.import.missingUrl": "Añade una URL para el servidor «{{server}}».",
   "mcp.import.invalidTimeout":
-    "Define un tiempo de espera en segundos enteros positivos para el servidor «{{server}}», u omítelo para no limitarlo.",
+    "Define un tiempo de espera de la negociación en segundos enteros positivos para el servidor «{{server}}» u omítelo.",
 };

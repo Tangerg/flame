@@ -48,7 +48,7 @@ export const zh: Record<string, string> = {
   "mcp.form.headers.clear": "移除已保存的请求头",
   "mcp.form.headers.originChanged":
     "端点来源已改变，请输入新的请求头或明确移除已保存的值。",
-  "mcp.form.timeout": "超时（秒）",
+  "mcp.form.timeout": "握手超时（秒）",
   "mcp.form.timeout.none": "不限时",
   "mcp.form.timeout.invalid": "请输入正整数秒数，或留空表示不限时。",
   "mcp.form.description.aria": "描述",
@@ -67,7 +67,7 @@ export const zh: Record<string, string> = {
   "mcp.import.missingCommand": "请为服务器“{{server}}”添加命令。",
   "mcp.import.missingUrl": "请为服务器“{{server}}”添加 URL。",
   "mcp.import.invalidTimeout":
-    "请为服务器“{{server}}”设置以秒为单位的正整数超时，或省略此项表示不限时。",
+    "请为服务器“{{server}}”设置以正整数秒为单位的握手超时，或省略此项表示不限时。",
   "mcp.import.empty": "请在“mcpServers”下至少添加一个服务器。",
   "mcp.tools.enabled": "启用",
   "mcp.tools.autoApprove": "自动批准",

@@ -52,6 +52,11 @@ configuration name. A one-line padded minimum keeps editing possible when the
 body is shorter. The textarea keeps native internal scrolling and vertical
 resizing, and the same element, value and selection survive window resizes.
 
+The server editor accepts a handshake timeout in positive whole seconds. Leave
+the field blank or omit `timeout` from imported JSON for an unbounded handshake.
+Connection attempts observe parent cancellation, and Tool requests have their
+own lifetimes.
+
 After a successful JSON import, the unavailable submit action stays focusable
 through the shared Button contract. It retains its current keyboard focus without
 moving focus back from a later control. The completed batch cannot be submitted

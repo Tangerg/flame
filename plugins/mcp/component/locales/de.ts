@@ -55,7 +55,7 @@ export const de: Record<string, string> = {
   "mcp.form.headers.clear": "Gespeicherte Header entfernen",
   "mcp.form.headers.originChanged":
     "Der Ursprung des Endpunkts hat sich geändert. Neue Header eingeben oder die gespeicherten Werte entfernen.",
-  "mcp.form.timeout": "Timeout (Sekunden)",
+  "mcp.form.timeout": "Handshake-Timeout (Sekunden)",
   "mcp.form.timeout.none": "Kein Limit",
   "mcp.form.timeout.invalid":
     "Gib eine positive ganze Zahl an Sekunden ein oder lass das Feld leer für kein Zeitlimit.",
@@ -78,7 +78,7 @@ export const de: Record<string, string> = {
     "Füge für den Server „{{server}}“ einen Befehl hinzu.",
   "mcp.import.missingUrl": "Füge für den Server „{{server}}“ eine URL hinzu.",
   "mcp.import.invalidTimeout":
-    "Lege für den Server „{{server}}“ ein Timeout in positiven ganzen Sekunden fest oder lass es weg für kein Zeitlimit.",
+    "Lege für den Server „{{server}}“ ein Handshake-Timeout in positiven ganzen Sekunden fest oder lass es weg.",
   "mcp.import.empty": "Füge unter „mcpServers“ mindestens einen Server hinzu.",
   "mcp.tools.enabled": "Aktiviert",
   "mcp.tools.autoApprove": "Automatisch genehmigen",

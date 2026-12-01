@@ -52,7 +52,7 @@ export const ja: Record<string, string> = {
   "mcp.form.headers.clear": "保存済みのヘッダーを削除",
   "mcp.form.headers.originChanged":
     "エンドポイントのオリジンが変わりました。新しいヘッダーを入力するか、保存済みの値を削除してください。",
-  "mcp.form.timeout": "タイムアウト（秒）",
+  "mcp.form.timeout": "ハンドシェイクのタイムアウト（秒）",
   "mcp.form.timeout.none": "無制限",
   "mcp.form.timeout.invalid":
     "正の整数で秒数を入力するか、時間制限なしにする場合は空欄のままにしてください。",
@@ -74,7 +74,7 @@ export const ja: Record<string, string> = {
     "サーバー「{{server}}」にコマンドを追加してください。",
   "mcp.import.missingUrl": "サーバー「{{server}}」に URL を追加してください。",
   "mcp.import.invalidTimeout":
-    "サーバー「{{server}}」のタイムアウトを正の整数の秒数で設定するか、時間制限なしにする場合は省略してください。",
+    "サーバー「{{server}}」のハンドシェイクのタイムアウトを正の整数秒で指定するか、省略してください。",
   "mcp.import.empty":
     "「mcpServers」の下にサーバーを 1 つ以上追加してください。",
   "mcp.tools.enabled": "有効",

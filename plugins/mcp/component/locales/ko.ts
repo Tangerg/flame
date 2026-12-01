@@ -52,7 +52,7 @@ export const ko: Record<string, string> = {
   "mcp.form.headers.clear": "저장된 헤더 제거",
   "mcp.form.headers.originChanged":
     "엔드포인트 출처가 변경되었습니다. 새 헤더를 입력하거나 저장된 값을 제거하세요.",
-  "mcp.form.timeout": "타임아웃(초)",
+  "mcp.form.timeout": "핸드셰이크 타임아웃(초)",
   "mcp.form.timeout.none": "제한 없음",
   "mcp.form.timeout.invalid":
     "초 단위의 양의 정수를 입력하거나, 시간 제한을 두지 않으려면 비워 두세요.",
@@ -117,5 +117,5 @@ export const ko: Record<string, string> = {
   "mcp.import.missingCommand": "서버 “{{server}}”에 명령을 추가하세요.",
   "mcp.import.missingUrl": "서버 “{{server}}”에 URL을 추가하세요.",
   "mcp.import.invalidTimeout":
-    "서버 “{{server}}”의 시간 제한을 양의 정수 초로 지정하거나, 제한 없이 두려면 생략하세요.",
+    "서버 “{{server}}”의 핸드셰이크 타임아웃을 양의 정수 초로 지정하거나 생략하세요.",
 };

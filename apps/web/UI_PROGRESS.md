@@ -4377,6 +4377,69 @@ Cancel from Add server returned to its entry. The blank Timeout (seconds)
 field showed No limit. Check that promise against the actual default and
 the configuration saved by the form.
 
+### Identify the MCP handshake timeout (2026-12-02)
+
+The installed MCP settings component names the field Handshake timeout
+(seconds) for Add and Edit. The JSON import validation uses the same
+scope and identifies the server by name. Blank form input or an omitted
+import `timeout` requests an unbounded handshake. An explicit value adds
+the configured limit. The connection observes its parent context, and
+later Tool requests have their own scope. Better Writing guides the
+specific field name and the existing concise empty prompt.
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 connected to a fresh packaged Runtime. Installed
+  `flame.mcp 2.1.0` was admitted as `2a2591074bf6`, and the packaged
+  ESM matched the regenerated resource byte for byte. The private
+  Streamable HTTP fixture waited 1.7 seconds to respond to initialize
+  and exposed zero tools.
+- In Chinese dark at 18 px with Flame Orange and native left tiling,
+  Add showed **握手超时（秒）** with the blank **不限时** prompt.
+  Zero showed its inline error and disabled Test and Add. Up corrected
+  the value to one with the focus ring on the same control. Pointer
+  Test reported a timeout and the fixture recorded a canceled
+  initialize. Clearing only the timeout and testing the same endpoint
+  reported **连接正常**. The fixture answered initialize and the
+  tool-list read.
+- Saving left the timeout blank and returned focus to Add server. The
+  new private server connected. A wheel scroll moved the page. In
+  English light at the default size with native Fill, Edit reopened
+  with **Handshake timeout (seconds)** and **No limit**. Saving three
+  seconds returned focus to **Edit fixture-handshake**. Reopening
+  showed three, and Escape returned to Edit.
+- JSON import with `timeout: 0` named `invalid-handshake` and its
+  handshake limit. Escape returned to Import from JSON. The Runtime's
+  public directory contained only the one private fixture, connected
+  with zero tools and a stored bounded timeout of three seconds.
+  Closing Settings returned to the original Session and its unsent
+  draft accepted a continuation.
+
+#### Repository checks
+
+Scoped Prettier, component build and type check, 54 plugin script tests,
+26 plugin source tests, 30 plugin catalogs across eight locales and
+reproducible resources passed. Eight Linux-only Computer tests were
+skipped on macOS. Web types, 89 Web contracts, dependency boundaries,
+927 host keys across eight locales, five Lab documents, bootstrap,
+26 bundle checks, production linkage, native checks, both distribution
+builds, strict signatures and `git diff --check` passed.
+
+The fixture received one canceled initialize and two successful
+initializations, including the private server's first connection.
+The three-second update persisted on the connected entry. A forced
+reconnect after that update, external tools, OAuth, live inference,
+VoiceOver speech, physical IME, separate Runtime HTTP suites, browser
+suites and benchmarks were outside this check. The documented second
+interrupt stopped the draining Runtime. All 23 scoped processes, both
+listeners, the private app registration and profile, saved fixture,
+logs, build outputs and the private cache were removed.
+
+The one-second probe's timeout message suggested checking the command
+or URL. The same endpoint worked after clearing only the handshake
+limit. Trace the timeout result's scope before revising the recovery
+guidance.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

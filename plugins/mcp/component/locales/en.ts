@@ -51,7 +51,7 @@ export const en: Record<string, string> = {
   "mcp.form.headers.clear": "Remove stored headers",
   "mcp.form.headers.originChanged":
     "The endpoint origin changed. Enter replacement headers or remove the stored values.",
-  "mcp.form.timeout": "Timeout (seconds)",
+  "mcp.form.timeout": "Handshake timeout (seconds)",
   "mcp.form.timeout.none": "No limit",
   "mcp.form.timeout.invalid":
     "Enter positive whole seconds, or leave blank for no time limit.",
@@ -118,5 +118,5 @@ export const en: Record<string, string> = {
   "mcp.import.missingCommand": "Add a command for server “{{server}}”.",
   "mcp.import.missingUrl": "Add a URL for server “{{server}}”.",
   "mcp.import.invalidTimeout":
-    "Set a timeout in positive whole seconds for server “{{server}}”, or leave it out for no time limit.",
+    "Set a handshake timeout in positive whole seconds for server “{{server}}”, or omit the timeout.",
 };
