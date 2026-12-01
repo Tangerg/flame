@@ -4115,6 +4115,55 @@ headings but shared the button names Configure inputs and Package actions.
 The filewatch editor identified its package and Cancel returned to its button.
 Check package identity at the action before entering the editor or menu.
 
+### Name actions by their installed package (2026-12-02)
+
+The installed Packages list exposed multiple Configure inputs buttons and
+Package actions menus with identical names. Each release summary already
+identified its package and version. `PackageRow` now uses the existing localized
+name and version templates for the Configure button, menu trigger and menu.
+The button's visible action text is part of its accessible name. The editor
+uses the same formatter with the identity captured on opening, and the existing
+name-only template covers a release without a version. Better Accessibility and
+Better Writing guide the action and object names.
+[WAI button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/)
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 connected to the packaged Runtime in a fresh private store.
+  Public inventory identified `flame.mcp 2.1.0` and `flame.filewatch 1.0.0` as
+  configurable. The native accessibility tree distinguished the actions for the
+  two adjacent rows. A UI-control session reset during window setup. Reconnecting
+  to the same app resumed inspection and both scenes completed.
+- In Chinese dark at 18 px with Flame Orange and native left tiling, the short
+  visible Configure label fit beside each release. The filewatch button and
+  editor both named `flame.filewatch 1.0.0`. Escape restored its Configure
+  button. Tab and Return entered its named Package actions menu, and Escape
+  returned to that exact menu trigger. A wheel page left its focus intact.
+- In English light at the default size with native Fill, the corresponding
+  MCP label opened the `flame.mcp 2.1.0` editor with initial focus in Input
+  changes. Pointer Cancel restored its Configure button. Stage update from
+  that package's named menu opened the editor for the same release. Escape
+  restored the named menu trigger. Closing Settings returned to the
+  conversation and the unsent draft continued to `检查发行版操作，已核对包名和版本。`.
+  The post-check inventory confirmed the same enabled states and selected and
+  staged releases for both packages.
+
+#### Repository checks
+
+Scoped Prettier, Web types, 89 Web contracts, dependency boundaries, 923 host
+keys across eight locales, five Lab documents, bootstrap, component resources,
+26 bundle checks, production module linkage, `git diff --check`, native checks,
+both production builds and strict signatures passed. The provider served one
+model catalog read and zero generation requests. Package writes, VoiceOver
+speech, physical IME, separate Runtime HTTP tests, browser suites and benchmarks
+were outside this check. The documented Runtime drain and second interrupt
+retired the Runtime and runner. The private app, registration, profile, provider,
+listeners, fixtures, build outputs and private cache were removed.
+
+Entering `flame.diff` in Search settings reported no matching settings and left
+the installed catalog unfiltered, even though the Diff release was present.
+Check how an installed package can be found directly within the catalog.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

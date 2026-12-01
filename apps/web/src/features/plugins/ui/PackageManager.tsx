@@ -293,11 +293,14 @@ function manifestPreview(installation: PluginInstallation): string {
   );
 }
 
-function editTitle(t: Translate, edit: PackageEdit): string {
-  const action = t(EDIT_LABEL[edit.type]);
-  return edit.version
-    ? t("packages.editTitleVersion", { action, name: edit.name, version: edit.version })
-    : t("packages.editTitle", { action, name: edit.name });
+function packageActionLabel(
+  t: Translate,
+  action: string,
+  { name, version }: Pick<PackageEdit, "name" | "version">,
+): string {
+  return version
+    ? t("packages.editTitleVersion", { action, name, version })
+    : t("packages.editTitle", { action, name });
 }
 
 function editContext(t: Translate, edit: PackageEdit): string {
@@ -328,6 +331,8 @@ function PackageRow({
   const error = feedback.state === "error" ? feedback.reason : "";
   const request = { installationId: installation.id, digest: installation.selected.digest };
   const identity = { name: installation.selected.name, version: installation.selected.version };
+  const configureLabel = t("packages.configure");
+  const actionsLabel = t("packages.actions");
   const { followCatalog, staged } = installation;
   const tracking = followCatalog
     ? t(staged ? "packages.releasePaused" : "packages.releaseFollowing", { catalog: followCatalog })
@@ -363,7 +368,7 @@ function PackageRow({
         if (Object.hasOwn(changes, field)) throw new Error(t("packages.reviewedField", { field }));
       }
       const configuration = checkRequest("plugins.configure", { ...edit.target, ...changes });
-      return run(t("packages.configure"), () => operations.configure(configuration));
+      return run(configureLabel, () => operations.configure(configuration));
     } catch (error) {
       const validationError = configurationErrorText(error, t);
       setEdit((current) => current && { ...current, validationError });
@@ -391,11 +396,12 @@ function PackageRow({
             : undefined
         }
         actions={
-          <Toolbar label={t("packages.actions")}>
+          <Toolbar label={actionsLabel}>
             {configurable && (
               <Button
                 variant="soft"
                 size="sm"
+                aria-label={packageActionLabel(t, configureLabel, identity)}
                 pending={busy}
                 onClick={() => {
                   reset();
@@ -411,11 +417,11 @@ function PackageRow({
                   });
                 }}
               >
-                {t("packages.configure")}
+                {configureLabel}
               </Button>
             )}
             <ActionMenu
-              label={t("packages.actions")}
+              label={packageActionLabel(t, actionsLabel, identity)}
               disabled={busy}
               items={[
                 {
@@ -508,7 +514,7 @@ function PackageRow({
         onOpenChange={(open) => {
           if (!open) setEdit(undefined);
         }}
-        title={edit ? editTitle(t, edit) : ""}
+        title={edit ? packageActionLabel(t, t(EDIT_LABEL[edit.type]), edit) : ""}
         description={edit && editContext(t, edit)}
         closeLabel={t("common.close")}
         label={edit ? t(EDIT_INPUT[edit.type]) : ""}
