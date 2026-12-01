@@ -30,8 +30,8 @@ per second at a 100 ms interval.
 Frame now serializes acquisition on the original Realm control channel, including
 product-selected grants. Its bounded poll wakes when plans or fences change. The
 transport regression completed eight concurrent grants and an unrelated request
-through two HTTP/1.1 connections. Flame's Web consumer requires the SDK containing
-this change before removing its private admission queue. [Frame control change](https://github.com/Tangerg/frame/commit/5ba0a8e)
+through two HTTP/1.1 connections. Flame's component loader uses the Realm's
+`acquireFrom` queue to acquire the installation selected by the product. [Frame control change](https://github.com/Tangerg/frame/commit/5ba0a8e)
 
 An empty poll reads the pending projection immediately. A caller opts into
 waiting for a change on that same projection. When a workbench stops, its HTTP
