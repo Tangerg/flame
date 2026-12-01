@@ -1,5 +1,6 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/1",
+  "onDemandServers": ["plans"],
   "contributions": [
     {
       "id": "plan-compaction",

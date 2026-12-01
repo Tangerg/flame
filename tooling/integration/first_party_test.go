@@ -67,7 +67,8 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		}
 		status := protocol.MCPServerConnected
 		switch name {
-		case "flame.feedback", "flame.hooks", "flame.modelrouter", "flame.trajectory":
+		case "flame.feedback", "flame.goals", "flame.guardrails", "flame.hooks",
+			"flame.modelrouter", "flame.plans", "flame.trajectory":
 			status = protocol.MCPServerDisconnected
 		}
 		for _, server := range item.Selected.Servers {

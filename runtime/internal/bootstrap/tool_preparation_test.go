@@ -49,6 +49,7 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 	})
 	r := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "plans"))
+	requireDisconnectedBackend(t, r, installed.ID)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
 	if err != nil {
@@ -67,6 +68,7 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 		}
 	}
 	run()
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	read := func() {
 		t.Helper()
 		current, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionID: session.ID})

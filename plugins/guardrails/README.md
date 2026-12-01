@@ -5,6 +5,7 @@ Its `flame.model-input.v1` decoration inspects the complete composed Scope reque
 before provider dispatch. A matching JSON string token returns `protected_content`;
 an allowed request is returned unchanged. The backend has no UI, model Tools,
 provider client or host callbacks. It does not retain inspected requests.
+The backend activates on its first policy or model-input call.
 
 Install and enable the built package and include `guardrails-input` in the input
 contract's composition order. Inspect `flame.guardrails/get-policy.v1`, then change

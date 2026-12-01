@@ -10,6 +10,7 @@ under `flame.goal-workflow.v1`. Starting a Goal requires an available selected
 provider. Existing Goals and their history remain readable. Decisions for an
 existing Goal use its captured author, while a new Goal uses the current
 selection.
+The backend activates when Runtime first requests a Goal decision.
 
 The package also supplies the objective editor in the graphical workbench.
 It opens from the current Goal and edits that captured incarnation through

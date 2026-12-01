@@ -19,6 +19,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
 	t.Cleanup(runtime.close)
 	author := poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
+	requireDisconnectedBackend(t, runtime, author.ID)
 	ctx := protocolLifecycleContext(t.Context())
 	meta, _ := delivery.RequestMetaFrom(ctx)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
@@ -58,6 +59,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 		t.Fatalf("start Goal = %+v, %v", started, startResult.Failure)
 	}
 	waitForSignal(t, model.firstCallStarted, "original Goal Model call")
+	waitCallContributorState(t, runtime, author.ID, protocol.MCPServerConnected)
 	runs, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID})
 	if err != nil || len(runs.Data) != 1 {
 		t.Fatalf("list Runs = %+v, %v, want the original Goal Run", runs, err)

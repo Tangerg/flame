@@ -43,7 +43,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "guardrails"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	requireDisconnectedBackend(t, r, installed.ID)
 	contracts, err := plugincontract.ParseCapability([]byte(testsupport.GuardrailsCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
@@ -66,6 +66,8 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	if result.Failure != nil || strings.Contains(result.Output, protected) {
 		t.Fatalf("policy result leaked or refused: %+v", result)
 	}
+	r = reopenPluginRuntime(t, r, &cfg)
+	requireDisconnectedBackend(t, r, installed.ID)
 	contract, err := pluginsdk.ModelInputContract()
 	if err != nil {
 		t.Fatal(err)
@@ -110,4 +112,5 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	if protectedCalls.Load() != 0 || publicCalls.Load() == 0 {
 		t.Fatalf("provider admission: protected=%d public=%d", protectedCalls.Load(), publicCalls.Load())
 	}
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 }

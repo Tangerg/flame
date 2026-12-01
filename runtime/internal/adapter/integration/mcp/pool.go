@@ -219,19 +219,6 @@ func (p *Pool) BorrowSession(ctx context.Context, id mcpserver.ID) (_ *BorrowedS
 	return p.inner.borrowSession(ctx, session)
 }
 
-func (p *Pool) InstallationActivation(ctx context.Context, id mcpserver.ID) (_ plugin.Activation, err error) {
-	defer func() { err = connectionError(id, err) }()
-	descriptor, err := available(p.registry.Definition(ctx, id))
-	if err != nil {
-		return plugin.Activation{}, err
-	}
-	session, err := p.inner.serviceSession(ctx, descriptor)
-	if err != nil {
-		return plugin.Activation{}, err
-	}
-	return p.inner.activation(session)
-}
-
 func (p *Pool) AwaitInstallationActivation(ctx context.Context, id mcpserver.ID) (_ plugin.Activation, err error) {
 	defer func() { err = connectionError(id, err) }()
 	descriptor, err := available(p.registry.Definition(ctx, id))

@@ -134,7 +134,8 @@ until the first such call or an explicit reconnect. Concurrent callers reuse
 the same connection attempt. Runtime retains the connection until withdrawal
 or shutdown. Background and after-Run contributions require eager servers.
 On-demand servers do not join MCP Tool discovery. The default distribution
-uses this mode for Feedback, Session investigation, Lifecycle hooks and Model router.
+uses this mode for Feedback, Session investigation, Lifecycle hooks, Model router,
+Goals, Plans and Guardrails.
 
 ### Isolated native operations
 

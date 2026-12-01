@@ -18,5 +18,6 @@ Select `plan-compaction` for `flame.compaction.v1` to summarize long Runs around
 verified progress, the next executable step, and blockers. The Plan workflow
 remains independently selectable. Runtime keeps the current Plan in the live
 model context and owns history replacement.
+The backend activates on its first workflow or compaction call.
 
 A replacement provider implements the same [Plan workflow contract](../../packages/go-sdk/plugin/planworkflow/mcp/contract.go).

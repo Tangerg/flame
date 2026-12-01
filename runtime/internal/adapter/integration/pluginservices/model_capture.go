@@ -30,22 +30,25 @@ func (o *CallComposition) capture(ctx context.Context, resolved modeladapter.Sel
 	if lo.IsNil(resolved.Model()) || admit == nil {
 		return modeladapter.SelectedChat{}, nil, errors.Join(errors.New("model composition: model and admission owner are required"), release())
 	}
+	bindings, err := o.Resolve(ctx)
+	if err != nil {
+		return modeladapter.SelectedChat{}, nil, errors.Join(err, release())
+	}
+	contexts, err := o.ResolveContext(ctx)
+	if err != nil {
+		return modeladapter.SelectedChat{}, nil, errors.Join(err, release())
+	}
+	inputs, err := o.ResolveInput(ctx)
+	if err != nil {
+		return modeladapter.SelectedChat{}, nil, errors.Join(err, release())
+	}
+	activations, err := o.resolveActivations(ctx, modelCompositionBindings(resolved, bindings, contexts, inputs))
+	if err != nil {
+		return modeladapter.SelectedChat{}, nil, errors.Join(err, release())
+	}
 	var capture *modelCapture
-	err := o.admission.Admit(ctx, func(ctx context.Context) error {
-		bindings, err := o.Resolve(ctx)
-		if err != nil {
-			return err
-		}
-		contexts, err := o.ResolveContext(ctx)
-		if err != nil {
-			return err
-		}
-		inputs, err := o.ResolveInput(ctx)
-		if err != nil {
-			return err
-		}
-		activations, err := o.activationsUnder(ctx, modelCompositionBindings(resolved, bindings, contexts, inputs))
-		if err != nil {
+	err = o.admission.Admit(ctx, func(ctx context.Context) error {
+		if err := o.validateActivationsUnder(ctx, activations); err != nil {
 			return err
 		}
 		bindings, err = plugins.BindActivations(bindings, activations)
@@ -84,40 +87,49 @@ func (o *CallComposition) capture(ctx context.Context, resolved modeladapter.Sel
 }
 
 func (o *CallComposition) Activations(ctx context.Context, bindings []plugins.ContributionBinding) ([]plugin.Activation, error) {
-	var activations []plugin.Activation
-	err := o.admission.Admit(ctx, func(ctx context.Context) error {
-		var err error
-		activations, err = o.activationsUnder(ctx, bindings)
-		return err
-	})
-	return activations, err
+	activations, err := o.resolveActivations(ctx, bindings)
+	if err != nil {
+		return nil, err
+	}
+	if err := o.admission.Admit(ctx, func(ctx context.Context) error {
+		return o.validateActivationsUnder(ctx, activations)
+	}); err != nil {
+		return nil, err
+	}
+	return activations, nil
 }
 
-func (o *CallComposition) activationsUnder(ctx context.Context, bindings []plugins.ContributionBinding) ([]plugin.Activation, error) {
+func (o *CallComposition) resolveActivations(ctx context.Context, bindings []plugins.ContributionBinding) ([]plugin.Activation, error) {
 	var activations []plugin.Activation
 	for _, binding := range bindings {
-		var activation plugin.Activation
-		var err error
-		if binding.Activation.Valid() {
-			activation, err = plugins.OriginalActivation([]plugin.Activation{binding.Activation}, binding.InstallationID, binding.Digest, binding.ServerName)
-		} else {
-			activation, err = o.calls.pool.InstallationActivation(ctx, binding.ServerID)
+		activation := binding.Activation
+		if !activation.Valid() {
+			// Starting a backend enters Frame admission. Recheck the selected
+			// activation under that boundary once startup is complete.
+			var err error
+			activation, err = o.calls.pool.AwaitInstallationActivation(ctx, binding.ServerID)
+			if err != nil {
+				return nil, err
+			}
 		}
+		original, err := plugins.OriginalActivation([]plugin.Activation{activation}, binding.InstallationID, binding.Digest, binding.ServerName)
 		if err != nil {
 			return nil, err
 		}
-		if !activation.DependsOn(plugin.Dependency{InstallationID: binding.InstallationID, Digest: binding.Digest}) {
-			return nil, plugin.ErrStale
+		if !slices.ContainsFunc(activations, original.Equal) {
+			activations = append(activations, original)
 		}
-		if slices.ContainsFunc(activations, activation.Equal) {
-			continue
-		}
-		if err := o.calls.framework.ValidateBindingUnder(ctx, activation.Binding()); err != nil {
-			return nil, plugins.FrameworkError(err)
-		}
-		activations = append(activations, activation)
 	}
 	return activations, nil
+}
+
+func (o *CallComposition) validateActivationsUnder(ctx context.Context, activations []plugin.Activation) error {
+	for _, activation := range activations {
+		if err := o.calls.framework.ValidateBindingUnder(ctx, activation.Binding()); err != nil {
+			return plugins.FrameworkError(err)
+		}
+	}
+	return nil
 }
 
 func (o *CallComposition) Pending(bindings []plugins.ContributionBinding) bool {

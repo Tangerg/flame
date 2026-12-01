@@ -247,19 +247,6 @@ func (c *connections) activation(session *sdk.ClientSession) (plugin.Activation,
 	return owned.managed.activation, nil
 }
 
-func (c *connections) serviceSession(ctx context.Context, current mcpserver.Server) (*sdk.ClientSession, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err := c.cancellationErr(ctx); err != nil {
-		return nil, err
-	}
-	configured := c.find(current.ID())
-	if c.closed || configured == nil || configured.session == nil || !configured.config.SameConnection(current) {
-		return nil, ErrUnavailable
-	}
-	return configured.session, nil
-}
-
 func (c *connections) waitSession(ctx context.Context, current mcpserver.Server) (*sdk.ClientSession, error) {
 	for {
 		c.mu.Lock()
