@@ -20,6 +20,9 @@ import (
 const rejectedRemoteToolPlaceholder = "invalid_remote_tool"
 
 func sourceTools(ctx context.Context, owner *connections, descriptor ServerConfig, session *sdk.ClientSession) ([]Executable, error) {
+	if descriptor.OnDemand {
+		return nil, nil
+	}
 	server := descriptor.ID()
 	source := scopemcp.ToolSource{Name: descriptor.Name.String(), Session: session}
 	var remoteNameErr error

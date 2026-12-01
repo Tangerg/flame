@@ -15,7 +15,7 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "feedback"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "new-session").(*protocol.Session)
 	in := protocol.FeedbackRequest{SessionID: session.ID, Rating: protocol.FeedbackPositive, Text: " exact text "}
 	contribution := installed.Selected.Contributions[0]
@@ -27,7 +27,9 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	if res := r.endpoint.Invoke(t.Context(), "feedback.create", stale, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: "stale"}); res.Failure == nil {
 		t.Fatal("action silently rebound to a different release")
 	}
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
 	r.must("feedback.create", in, "vote")
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.must("feedback.create", in, "vote")

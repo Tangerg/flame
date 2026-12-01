@@ -6,7 +6,7 @@ require (
 	github.com/Tangerg/acp v0.4.0
 	github.com/Tangerg/flame/packages/go-sdk v0.1.126-dev.20261201.tc19e03c19c6b
 	github.com/Tangerg/flame/packages/local-runtime v0.1.16-dev.20261130.ta0f7b3ac459f
-	github.com/Tangerg/flame/runtime v0.1.307-dev.20261201.t20c875691ce1
+	github.com/Tangerg/flame/runtime v0.1.308-dev.20261201.tc8b5e4beada4
 	github.com/Tangerg/frame v0.5.0
 	github.com/Tangerg/oolong/extensions/highlight v0.27.2
 	github.com/Tangerg/oolong/extensions/latex v0.30.0

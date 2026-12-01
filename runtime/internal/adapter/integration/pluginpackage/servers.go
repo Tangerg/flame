@@ -196,7 +196,7 @@ func declaredServer(installation plugin.Installation, release plugin.Release, de
 	if declared.Transport() == mcpserver.TransportStreamableHTTP {
 		connection = mcpserver.HTTPConnection{}
 	}
-	return mcpserver.Server{Source: source, Name: declared.Name, Connection: connection, Enabled: installation.ServerEnabled(declared.Name), Description: declaration.Description}, nil
+	return mcpserver.Server{Source: source, Name: declared.Name, Connection: connection, Enabled: installation.ServerEnabled(declared.Name), OnDemand: declared.OnDemand, Description: declaration.Description}, nil
 }
 
 func (r *Releases) dataRoot(id identity.InstallationID) string {

@@ -128,6 +128,14 @@ No separate readiness ledger advances those facts. CLI `plugins compositions`,
 `plugins set-composition` and `plugins resolve-composition` inspect/change these
 existing owners without loading a graphical component.
 
+Use `onDemandServers` in the Flame declaration to name servers that serve
+explicit capability calls. An enabled on-demand server remains disconnected
+until the first such call or an explicit reconnect. Concurrent callers reuse
+the same connection attempt. Runtime retains the connection until withdrawal
+or shutdown. Background and after-Run contributions require eager servers.
+On-demand servers do not join MCP Tool discovery. The default distribution
+uses this mode for Feedback and Session investigation.
+
 Build target-specific packages from the repository's local `go.work`:
 
 ```sh

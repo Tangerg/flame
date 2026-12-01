@@ -52,7 +52,7 @@ func Open(
 	}
 	configs := make([]ServerConfig, 0, len(servers))
 	for _, server := range servers {
-		if server.Enabled {
+		if server.Enabled && !server.OnDemand {
 			configs = append(configs, ServerConfig{Server: server})
 		}
 	}
@@ -76,6 +76,9 @@ func (p *Pool) Statuses() []mcpserver.ConnectionStatus {
 }
 
 func (p *Pool) EnsureConnection(ctx context.Context, target mcpserver.Server) (mcpapp.Attempt, error) {
+	if target.OnDemand {
+		return nil, nil
+	}
 	attempt, err := p.inner.beginConnect(ctx, target, p.connectionLaunch, keepMatchingConnection)
 	if err != nil || attempt == nil {
 		return nil, err
@@ -209,7 +212,7 @@ func (p *Pool) BorrowSession(ctx context.Context, id mcpserver.ID) (_ *BorrowedS
 	if err != nil {
 		return nil, err
 	}
-	session, err := p.inner.waitSession(ctx, descriptor)
+	session, err := p.awaitSession(ctx, descriptor)
 	if err != nil {
 		return nil, err
 	}
@@ -235,11 +238,27 @@ func (p *Pool) AwaitInstallationActivation(ctx context.Context, id mcpserver.ID)
 	if err != nil {
 		return plugin.Activation{}, err
 	}
-	session, err := p.inner.waitSession(ctx, descriptor)
+	session, err := p.awaitSession(ctx, descriptor)
 	if err != nil {
 		return plugin.Activation{}, err
 	}
 	return p.inner.activation(session)
+}
+
+func (p *Pool) awaitSession(ctx context.Context, descriptor mcpserver.Server) (*sdk.ClientSession, error) {
+	if descriptor.OnDemand {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		attempt, err := p.inner.beginConnect(p.inner.lifetime, descriptor, p.connectionLaunch, keepMatchingConnection)
+		if err != nil {
+			return nil, err
+		}
+		if attempt != nil {
+			attempt.startExecution()
+		}
+	}
+	return p.inner.waitSession(ctx, descriptor)
 }
 
 func (p *Pool) SessionActor(ctx context.Context, id mcpserver.ID, expected *sdk.ClientSession) (_ operation.Actor, err error) {

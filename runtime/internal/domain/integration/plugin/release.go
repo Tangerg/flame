@@ -32,8 +32,9 @@ const (
 )
 
 type Server struct {
-	Name    mcpserver.ServerName
-	Startup ServerStartup
+	Name     mcpserver.ServerName
+	Startup  ServerStartup
+	OnDemand bool
 }
 
 type ServerStartup interface {
@@ -286,6 +287,21 @@ func (b *Builder) AdmitServer(server Server) error {
 	}
 	b.declaration.Servers = append(b.declaration.Servers, server.clone())
 	return nil
+}
+
+func (b *Builder) DeferServer(name mcpserver.ServerName) error {
+	for index := range b.declaration.Servers {
+		server := &b.declaration.Servers[index]
+		if server.Name != name {
+			continue
+		}
+		if server.OnDemand {
+			return refuse(DiagnosticInvalidDeclaration, "server %q is already on demand", name)
+		}
+		server.OnDemand = true
+		return nil
+	}
+	return refuse(DiagnosticInvalidDependencies, "on-demand server %q is not declared", name)
 }
 
 func (b *Builder) AdmitInput(input Input) error {

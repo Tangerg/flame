@@ -94,8 +94,12 @@ func (b *Builder) AdmitContribution(value Contribution) error {
 	}) {
 		return refuse(DiagnosticInvalidDeclaration, "contribution %q conflicts with the same server export", value.ID)
 	}
-	if _, found := b.release().server(value.Server); !found {
+	server, found := b.release().server(value.Server)
+	if !found {
 		return refuse(DiagnosticInvalidDependencies, "contribution %q requires a declared server", value.ID)
+	}
+	if server.OnDemand && (value.Background || value.AfterRun) {
+		return refuse(DiagnosticInvalidDeclaration, "on-demand server %q contributes automatic work", server.Name)
 	}
 	b.declaration.Contributions = append(b.declaration.Contributions, value)
 	return nil

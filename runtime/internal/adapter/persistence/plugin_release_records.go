@@ -28,6 +28,7 @@ type storedDeclaration struct {
 }
 
 type storedServer struct {
+	OnDemand  bool                  `json:"onDemand,omitzero"`
 	Name      mcpserver.ServerName  `json:"name"`
 	Managed   *storedManagedBackend `json:"managed,omitzero"`
 	Transport mcpserver.Transport   `json:"transport"`
@@ -280,7 +281,7 @@ func (s storedDeclaration) declaration() (plugin.Declaration, error) {
 }
 
 func storeServer(server plugin.Server) storedServer {
-	record := storedServer{Name: server.Name, Transport: server.Transport()}
+	record := storedServer{Name: server.Name, Transport: server.Transport(), OnDemand: server.OnDemand}
 	switch startup := server.Startup.(type) {
 	case plugin.ManagedBackend:
 		managed := storedManagedBackend(startup)
@@ -297,7 +298,7 @@ func storeServer(server plugin.Server) storedServer {
 }
 
 func (s storedServer) server() (plugin.Server, error) {
-	server := plugin.Server{Name: s.Name}
+	server := plugin.Server{Name: s.Name, OnDemand: s.OnDemand}
 	switch {
 	case s.Managed != nil:
 		server.Startup = plugin.ManagedBackend(*s.Managed)

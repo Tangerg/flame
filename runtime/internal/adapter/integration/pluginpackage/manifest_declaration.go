@@ -12,6 +12,7 @@ import (
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framevalue "github.com/Tangerg/frame/value"
@@ -20,6 +21,7 @@ import (
 const (
 	protocolMember        = "protocol"
 	managedBackendsMember = "managedBackends"
+	onDemandServersMember = "onDemandServers"
 	contributesMember     = "contributes"
 )
 
@@ -111,6 +113,18 @@ func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Co
 			return err
 		}
 	}
+	if raw, found := members[onDemandServersMember]; found {
+		var names []mcpserver.ServerName
+		if err := json.Unmarshal(raw, &names); err != nil || names == nil {
+			report(release, plugin.Component{Kind: plugin.ComponentExtensionField, Name: onDemandServersMember}, plugin.DiagnosticInvalidDeclaration)
+			return nil
+		}
+		for _, name := range names {
+			if err := release.DeferServer(name); err != nil {
+				return err
+			}
+		}
+	}
 	contributes, ok := decodePresentation(members[contributesMember], presentation)
 	if !ok {
 		report(release, plugin.Component{Kind: plugin.ComponentFlameExtension}, plugin.DiagnosticInvalidDeclaration)
@@ -148,7 +162,7 @@ func loadDeclaration(ctx context.Context, raw jsontext.Value, release *plugin.Bu
 	if err == nil {
 		err = json.Unmarshal(body, &members)
 	}
-	if err != nil || members == nil || json.Unmarshal(members[protocolMember], &requiredProtocol) != nil || requiredProtocol != plugincontract.Protocol || !onlyMembers(members, contributions, protocolMember, managedBackendsMember, contributesMember) {
+	if err != nil || members == nil || json.Unmarshal(members[protocolMember], &requiredProtocol) != nil || requiredProtocol != plugincontract.Protocol || !onlyMembers(members, contributions, protocolMember, managedBackendsMember, onDemandServersMember, contributesMember) {
 		report(release, plugin.Component{Kind: plugin.ComponentFlameExtension}, plugin.DiagnosticInvalidDeclaration)
 		return nil, false
 	}
