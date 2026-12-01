@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -74,7 +73,6 @@ func Rollback(
 	store *workbench.Store,
 	preview RollbackPreview,
 	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
 ) (RollbackResult, error) {
 	if store == nil {
 		return RollbackResult{}, workbench.ErrUnavailable
@@ -95,7 +93,11 @@ func Rollback(
 	if err := store.StageSessionRollback(pending); err != nil {
 		return RollbackResult{}, fmt.Errorf("stage session rollback: %w", err)
 	}
-	result, err := settleRollback(ctx, runtime, store, pending, policy, backoff)
+	return SubmitRollback(ctx, runtime, store, pending, policy)
+}
+
+func SubmitRollback(ctx context.Context, runtime rollbackRuntime, store *workbench.Store, pending workbench.PendingSessionRollback, policy mutation.ReplayPolicy) (RollbackResult, error) {
+	result, err := settleRollback(ctx, runtime, store, pending, policy)
 	if err != nil || result.Outcome != mutation.Confirmed {
 		return result, err
 	}
@@ -109,9 +111,8 @@ func settleRollback(
 	store *workbench.Store,
 	pending workbench.PendingSessionRollback,
 	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
 ) (RollbackResult, error) {
-	receipt, err := mutation.ConfirmAdmitted(ctx, backoff, mutation.ReplayAdmission(policy, pending.Replay), func(ctx context.Context) (conversation.RollbackResult, error) {
+	receipt, err := mutation.Submit(ctx, policy, pending.Replay, func(ctx context.Context) (conversation.RollbackResult, error) {
 		if err := store.DispatchReady(); err != nil {
 			return conversation.RollbackResult{}, err
 		}
@@ -152,26 +153,4 @@ func rollbackRefused(err error) bool {
 	return errors.Is(err, conversation.ErrRevisionConflict) || errors.Is(err, conversation.ErrRunNotFound) ||
 		errors.Is(err, conversation.ErrSessionNotFound) || errors.Is(err, conversation.ErrSessionBusy) ||
 		errors.Is(err, protocol.ErrCheckpointUnavailable) || errors.Is(err, protocol.ErrCheckpointConflict)
-}
-
-func RecoverRollback(
-	ctx context.Context,
-	runtime rollbackRuntime,
-	store *workbench.Store,
-	sessionID string,
-	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
-) error {
-	pending, exists := store.PendingSessionRollback(sessionID)
-	if !exists || pending.Restoration != nil {
-		return nil
-	}
-	result, err := settleRollback(ctx, runtime, store, pending, policy, backoff)
-	if err != nil {
-		return errors.Join(result.Refusal, err)
-	}
-	if errors.Is(result.Refusal, conversation.ErrSessionNotFound) {
-		return store.RetireSessionState(sessionID)
-	}
-	return nil
 }

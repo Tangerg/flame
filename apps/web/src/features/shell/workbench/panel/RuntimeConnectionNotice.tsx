@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
+import { useRuntime } from "@/features/connection/public/runtime";
 import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -19,6 +20,7 @@ export function RuntimeConnectionNotice() {
   const workspaceAccess = useWorkspace();
   const t = useT();
   const service = useRuntimeServiceStatus();
+  const endpoint = useRuntime().endpoint.currentRuntimeEndpoint();
   const visible = service.phase === "reconnecting" || service.phase === "unavailable";
   const unavailable = service.phase === "unavailable";
 
@@ -48,7 +50,9 @@ export function RuntimeConnectionNotice() {
                 : undefined
             }
           >
-            {t(unavailable ? "runtime.connection.unavailable" : "runtime.connection.reconnecting")}
+            {t(unavailable ? "runtime.connection.unavailable" : "runtime.connection.reconnecting")}{" "}
+            <code>{endpoint}</code>
+            {unavailable && <> {t("runtime.connection.start", { command: "./flame-runtime" })}</>}
           </SystemMessage>
         </motion.div>
       )}

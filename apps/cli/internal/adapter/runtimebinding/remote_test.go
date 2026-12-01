@@ -31,12 +31,12 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	}
 	store := workbench.OpenMemory()
 	t.Cleanup(func() { _ = store.Close() })
-	result, err := session.Delete(t.Context(), connection, store, created.ID, policy, mutation.AcknowledgementBackoff())
+	result, err := session.Delete(t.Context(), connection, store, created.ID, policy)
 	if err != nil || result.LocalCleanupError != nil {
 		t.Fatalf("remote deletion = %+v, %v", result, err)
 	}
 	keys := attempts()
-	if len(keys) != 2 || keys[0] == "" || keys[1] != keys[0] {
+	if len(keys) != 1 || keys[0] == "" {
 		t.Fatalf("mutation identities across lost reply = %v", keys)
 	}
 	if pending, exists := store.PendingSessionDeletion(created.ID); exists {

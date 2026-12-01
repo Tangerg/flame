@@ -127,6 +127,7 @@ export interface AgentRunView {
   outcome: AgentRunOutcome | null;
   modelSelection?: AgentModelSelection | null;
   metrics: AgentRunMetrics;
+  maxModelCalls?: number;
   progress: Omit<AgentRunProgress, "contextTokens"> | null;
   contextTokens: number | null;
   createdAt: string;

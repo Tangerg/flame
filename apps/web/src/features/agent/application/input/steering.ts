@@ -60,7 +60,7 @@ function unresolvedSteer(command: AgentUnresolvedSteer): ObservedSteer {
     runId: command.runId,
     input: command.input,
     idempotencyKey: command.idempotencyKey,
-    messageId: steerMessageId(command.idempotencyKey, command.userItemId),
+    messageId: steerMessageId(command.idempotencyKey),
     open: command.retry,
   };
 }
@@ -101,7 +101,7 @@ function observeSteer(
   const runtime = agentAccess.runtime;
   const view = agentAccess.view;
   const prepared = structuredClone(input);
-  let localId = messageId;
+  const localId = messageId;
   if (!view.getSession(sessionId)?.view.messages.some((message) => message.id === localId))
     view.appendLocalUserMessage(sessionId, localId, prepared);
   const clearProvisional = () => {
@@ -151,22 +151,6 @@ function observeSteer(
       void rejected.catch(() => {});
       return rejected;
     }
-    void submission.inputIdentity
-      .then(
-        (userItemId) => {
-          if (!owner.isCurrent()) return;
-          view.reconcileMessageIdentity(sessionId, localId, userItemId);
-          localId = userItemId;
-        },
-        () => {},
-      )
-      .catch((error: unknown) => {
-        agentAccess.notifications.notify(
-          "error",
-          describeRpcError(error) ?? t("session.error.steer"),
-          { source: "session" },
-        );
-      });
     const acceptance = owner.settle(submission).then(
       (result): AgentOpeningAcceptance => {
         const accepted: AgentOpeningAcceptance = {

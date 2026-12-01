@@ -111,13 +111,12 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	store := openStore()
 	call, disconnect := context.WithCancel(ctx)
 	defer disconnect()
-	backoff := mutation.AcknowledgementBackoff()
 	interrupted := interruptedRollbackReply{Connection: connection, disconnect: disconnect}
 	const newerDraft = droppedInput + " Include the later evidence."
 	if err := store.SaveDraft(created.ID, authoring.Message{Text: newerDraft}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = sessionworkflow.Rollback(call, interrupted, store, preview, policy, backoff)
+	_, err = sessionworkflow.Rollback(call, interrupted, store, preview, policy)
 	if !errors.Is(err, context.Canceled) && !errors.Is(err, conversation.ErrDisconnected) {
 		t.Fatalf("interrupted rollback = %v; want a lost reply", err)
 	}
@@ -131,7 +130,11 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	}
 	later := startRun("This later prompt must survive recovery.")
 	reopened := openStore()
-	if err := sessionworkflow.RecoverRollback(ctx, connection, reopened, created.ID, policy, backoff); err != nil {
+	pending, ok := reopened.PendingSessionRollback(created.ID)
+	if !ok {
+		t.Fatal("lost the original rollback request")
+	}
+	if _, err := sessionworkflow.SubmitRollback(ctx, connection, reopened, pending, policy); err != nil {
 		t.Fatal(err)
 	}
 	activation := workbench.SessionActivation{SessionID: created.ID, WorkspacePath: committed.Session.Workspace.Path}

@@ -46,110 +46,6 @@ export interface MutationSettler {
   dispose(): void;
 }
 
-interface MutationAttempt {
-  readonly signal: AbortSignal;
-  readonly deadlineExpired: () => boolean;
-  wait<T>(operation: PromiseLike<T>): Promise<T>;
-  accept(): void;
-  dispose(): void;
-}
-
-function createAttempt(ownership: AbortSignal, timeoutMs: number): MutationAttempt {
-  const controller = new AbortController();
-  let expired = false;
-  let deadlineSettled = false;
-  let resolveDeadline!: () => void;
-  let rejectDeadline!: (reason: unknown) => void;
-  const deadline = new Promise<never>((resolve, reject) => {
-    resolveDeadline = () => resolve(undefined as never);
-    rejectDeadline = reject;
-  });
-  // An attempt whose operation never opens is never raced; its rejection is
-  // still delivered to every wait().
-  deadline.catch(() => undefined);
-  let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
-    timer = undefined;
-    deadlineSettled = true;
-    expired = true;
-    const error = new DOMException("Mutation attempt timed out", "TimeoutError");
-    controller.abort(error);
-    rejectDeadline(error);
-  }, timeoutMs);
-
-  function detach() {
-    ownership.removeEventListener("abort", abortFromOwnership);
-  }
-  const releaseDeadline = () => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-    if (deadlineSettled) return;
-    deadlineSettled = true;
-    resolveDeadline();
-  };
-  function abortFromOwnership() {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-    detach();
-    const reason = ownership.reason ?? new MutationSettlementClosedError();
-    if (!controller.signal.aborted) controller.abort(reason);
-    if (deadlineSettled) return;
-    deadlineSettled = true;
-    rejectDeadline(reason);
-  }
-
-  if (ownership.aborted) abortFromOwnership();
-  else ownership.addEventListener("abort", abortFromOwnership, { once: true });
-
-  return {
-    signal: controller.signal,
-    deadlineExpired: () => expired,
-    wait: (operation) => Promise.race([operation, deadline]),
-    accept: () => {
-      releaseDeadline();
-      detach();
-    },
-    dispose: () => {
-      releaseDeadline();
-      detach();
-      if (!controller.signal.aborted) controller.abort();
-    },
-  };
-}
-
-async function driveMutation<T>(
-  mutation: MutationPromise<T>,
-  first: MutationAttempt,
-  ownership: AbortSignal,
-  timeoutMs: number,
-): Promise<T> {
-  try {
-    const value = await first.wait(mutation);
-    first.accept();
-    return value;
-  } catch (error) {
-    first.dispose();
-    if (!first.deadlineExpired() || ownership.aborted) throw error;
-  }
-
-  const retry = createAttempt(ownership, timeoutMs);
-  let replay: MutationPromise<T>;
-  try {
-    replay = mutation.retry({ signal: retry.signal });
-  } catch (error) {
-    retry.dispose();
-    throw new MutationLookupError(error);
-  }
-  try {
-    const value = await retry.wait(replay);
-    retry.accept();
-    return value;
-  } catch (error) {
-    retry.dispose();
-    if (retry.deadlineExpired() && !ownership.aborted) throw new MutationLookupError(error);
-    throw error;
-  }
-}
-
 export function createMutationSettler(): MutationSettler {
   const lifetime = new AbortController();
 
@@ -171,16 +67,35 @@ export function createMutationSettler(): MutationSettler {
       const ownership = options.parent
         ? AbortSignal.any([options.parent, lifetime.signal])
         : lifetime.signal;
-      const first = createAttempt(ownership, timeoutMs);
-      let mutation: MutationPromise<T>;
+      if (ownership.aborted) return Promise.reject(ownership.reason);
+      const controller = new AbortController();
+      const stopped = Promise.withResolvers<never>();
+      // open() can throw synchronously, before there is a mutation to race.
+      void stopped.promise.catch(() => {});
+      const cancel = (reason: unknown) => {
+        controller.abort(reason);
+        stopped.reject(reason);
+      };
+      const onAbort = () => cancel(ownership.reason);
+      ownership.addEventListener("abort", onAbort, { once: true });
+      const timer = setTimeout(() => {
+        const cause = new DOMException("Mutation attempt timed out", "TimeoutError");
+        controller.abort(cause);
+        stopped.reject(new MutationLookupError(cause));
+      }, timeoutMs);
+      const release = () => {
+        clearTimeout(timer);
+        ownership.removeEventListener("abort", onAbort);
+      };
+      let command: MutationPromise<T>;
       try {
-        mutation = open(first.signal);
+        command = open(controller.signal);
       } catch (error) {
-        first.dispose();
+        release();
         return Promise.reject(error);
       }
-      const settlement = driveMutation(mutation, first, ownership, timeoutMs);
-      return projectMutation(settlement, mutation, options.onCommand);
+      const settlement = Promise.race([command, stopped.promise]).finally(release);
+      return projectMutation(settlement, command, options.onCommand);
     },
     dispose(): void {
       if (!lifetime.signal.aborted) lifetime.abort(new MutationSettlementClosedError());

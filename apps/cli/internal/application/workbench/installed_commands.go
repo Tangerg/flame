@@ -195,7 +195,7 @@ func ExecuteInstalledCommand(ctx context.Context, caller InstalledCaller, store 
 		}
 	}
 	var ownerRefusal *framecall.Refusal
-	_, err := mutation.ConfirmAdmitted(ctx, mutation.AcknowledgementBackoff(), mutation.ReplayAdmission(policy, pending.Replay), func(ctx context.Context) (struct{}, error) {
+	_, err := mutation.Submit(ctx, policy, pending.Replay, func(ctx context.Context) (struct{}, error) {
 		if err := store.DispatchReady(); err != nil {
 			return struct{}{}, err
 		}

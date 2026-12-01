@@ -588,7 +588,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     try {
       const opened = await fixture.postRPC(
         "runs.start",
-        { sessionId: session.id, input: [{ type: "text", text: "E2E_RUN use the available key." }] },
+        {
+          sessionId: session.id,
+          input: [{ type: "text", text: "E2E_RUN use the available key." }],
+        },
         {
           Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
           [HTTP_HEADERS.idempotencyKey]: portableKey,
@@ -597,7 +600,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       expect(opened.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.streamMediaType);
       const acknowledgement = /^data: (.+)$/m.exec(await opened.text())?.[1];
       if (!acknowledgement) throw new Error("the admitted Start omitted its acknowledgement");
-      const { result: { runId, segmentId } } = JSON.parse(acknowledgement) as {
+      const {
+        result: { runId, segmentId },
+      } = JSON.parse(acknowledgement) as {
         result: { runId: string; segmentId: string };
       };
       await expect((await lookup(portableKey)).json()).resolves.toMatchObject({
@@ -685,10 +690,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
           },
         );
         try {
-          const created = await faultClient.sessions.create({
+          const original = faultClient.sessions.create({
             workspace: { path: fixture.root },
             title: `HTTP ${cutpoint} replay`,
           });
+          await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
+          expect(fault.attempts()).toBe(1);
+          const created = await original.retry();
           createdIds.push(created.id);
           expect(fault.attempts()).toBe(2);
           await expect(fixture.client.sessions.get(asSessionId(created.id))).resolves.toEqual(
@@ -719,7 +727,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         },
       );
       try {
-        await faultClient.sessions.delete(asSessionId(deletedId));
+        const original = faultClient.sessions.delete(asSessionId(deletedId));
+        await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
+        expect(fault.attempts()).toBe(1);
+        await original.retry();
         expect(fault.attempts()).toBe(2);
       } finally {
         await faultClient.close();
@@ -853,7 +864,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     }
   }, 30_000);
 
-  it("reobserves the same command when an accepted reply reaches its deadline", async () => {
+  it("retains an accepted command at its deadline until an explicit retry", async () => {
     const method = "sessions.create";
     const title = "One Session across a mutation observation deadline";
     let deliveries = 0;
@@ -875,10 +886,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         ({ title: value }) => value === title,
       );
     try {
-      const session = await settler.settle(
-        (signal) => client.sessions.create({ title, workspace: { path: fixture.root } }, signal),
-        { timeoutMs: 2_000 },
-      );
+      await expect(
+        settler.settle(
+          (signal) => client.sessions.create({ title, workspace: { path: fixture.root } }, signal),
+          { timeoutMs: 2_000 },
+        ),
+      ).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(deliveries).toBe(1);
+      expect(await sessions()).toHaveLength(1);
+      const [pending] = client.runtime.pendingCommands();
+      if (pending?.method !== method) throw new Error("missing original Session command");
+      const session = await client.runtime.retryCommand(method, pending, {
+        title,
+        workspace: { path: fixture.root },
+      });
       expect(deliveries).toBe(2);
       expect(await sessions()).toEqual([session]);
       expect(client.runtime.pendingCommands()).toEqual([]);
@@ -959,21 +980,29 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const mutationStorage = new MemoryMutationStorage();
     const title = "Session committed before its observer canceled";
     let attempts = 0;
-    const client = createFlameClient(createHttpTransport({
-      baseUrl: fixture.baseUrl,
-      fetch: async (url, init) => {
-        const response = await fetch(url, init);
-        if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "sessions.create" && ++attempts === 1) {
-          responded.resolve();
-          await release.promise;
-        }
-        return response;
-      },
-    }), { capabilities: () => fixture.negotiated, mutationStorage });
+    const client = createFlameClient(
+      createHttpTransport({
+        baseUrl: fixture.baseUrl,
+        fetch: async (url, init) => {
+          const response = await fetch(url, init);
+          if (
+            new Headers(init?.headers).get(HTTP_HEADERS.method) === "sessions.create" &&
+            ++attempts === 1
+          ) {
+            responded.resolve();
+            await release.promise;
+          }
+          return response;
+        },
+      }),
+      { capabilities: () => fixture.negotiated, mutationStorage },
+    );
     const command = client.sessions.create({ title }, controller.signal);
     const outcome = command.catch((error: unknown) => error);
     const createdSessions = async () =>
-      (await fixture.client.sessions.list().autoPagingToArray()).filter((session) => session.title === title);
+      (await fixture.client.sessions.list().autoPagingToArray()).filter(
+        (session) => session.title === title,
+      );
     try {
       await within(responded.promise, "the committed Session creation response");
       const reason = new Error("the Session creation observer closed");
@@ -982,9 +1011,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const error = await outcome;
       expect(error).toHaveProperty("cause", reason);
       expect(isCancellationReason(controller.signal, error)).toBe(true);
-      expect(client.runtime.pendingCommands()).toContainEqual(expect.objectContaining({
-        method: "sessions.create", idempotencyKey: command.idempotencyKey,
-      }));
+      expect(client.runtime.pendingCommands()).toContainEqual(
+        expect.objectContaining({
+          method: "sessions.create",
+          idempotencyKey: command.idempotencyKey,
+        }),
+      );
 
       const [created] = await createdSessions();
       expect(created).toBeDefined();
@@ -996,7 +1028,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     } finally {
       release.resolve();
       await client.close();
-      for (const session of await createdSessions()) await fixture.client.sessions.delete(asSessionId(session.id));
+      for (const session of await createdSessions())
+        await fixture.client.sessions.delete(asSessionId(session.id));
     }
   }, 30_000);
 

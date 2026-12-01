@@ -49,6 +49,40 @@ function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): str
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
   const fixture = useRuntimeFixture("runs");
 
+  it("directly submits a new Start and Resume once each", async () => {
+    const calls: string[] = [];
+    const client = fixture.createRuntimeClient((url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method) calls.push(method);
+      return fetch(url, init);
+    });
+    const session = await fixture.client.sessions.create();
+    try {
+      const start = await client.runs.start({
+        sessionId: asSessionId(session.id),
+        input: [{ type: "text", text: "E2E_HITL ask once before proceeding." }],
+      });
+      const runId = asRunId(start.result.runId);
+      await collectRunEvents(originalOpeningEvents(start));
+      const [question] =
+        (await fixture.client.interrupts.list({ rootRunId: runId })).data[0]?.interrupts ?? [];
+      if (question?.type !== "question") throw new Error("expected the active question");
+      const resumed = await client.runs.resume({
+        runId,
+        responses: [{ itemId: question.itemId, response: { type: "answer", answers: [["Yes"]] } }],
+      });
+      await collectRunEvents(originalOpeningEvents(resumed));
+      expect(
+        calls.filter((method) =>
+          ["runs.start", "runs.resume", "runs.getAcceptance"].includes(method),
+        ),
+      ).toEqual(["runs.start", "runs.resume"]);
+    } finally {
+      await client.close();
+      await fixture.client.sessions.delete(asSessionId(session.id));
+    }
+  });
+
   it("refuses a subscription cursor before admitting a Run command", async () => {
     const source = await fixture.client.sessions.create();
     const target = await fixture.client.sessions.create();
@@ -664,118 +698,102 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     }
   }, 30_000);
 
-  it.each([
-    { timing: "after its nomination is recorded", waitForOriginalDispatch: true },
-    { timing: "before the original client reads the receipt", waitForOriginalDispatch: false },
-  ])(
-    "recovers a Steer command $timing",
-    async ({ waitForOriginalDispatch }) => {
-      const gate = createProviderGate("E2E_SHARED_STEER");
-      fixture.providerGate = gate;
-      const lookupOpened = Promise.withResolvers<void>();
-      const allowLookup = Promise.withResolvers<void>();
-      const dispatchOpened = Promise.withResolvers<void>();
-      const allowDispatch = Promise.withResolvers<void>();
-      const mutationStorage = new MemoryMutationStorage();
-      const openClient = (fetch?: typeof globalThis.fetch) =>
-        createFlameClient(createHttpTransport({ baseUrl: fixture.baseUrl, fetch }), {
-          capabilities: () => fixture.negotiated,
-          mutationStorage,
-        });
-      const original = openClient(async (input, init) => {
-        const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-        if (method === "runs.getAcceptance") {
-          lookupOpened.resolve();
-          await allowLookup.promise;
-        } else if (method === "runs.steer") {
-          dispatchOpened.resolve();
-          await allowDispatch.promise;
-        }
-        return fetch(input, init);
+  it("recovers the original Steer and keeps a second identical instruction distinct", async () => {
+    const gate = createProviderGate("E2E_SHARED_STEER");
+    fixture.providerGate = gate;
+    const dispatchOpened = Promise.withResolvers<void>();
+    const allowDispatch = Promise.withResolvers<void>();
+    const mutationStorage = new MemoryMutationStorage();
+    const openClient = (fetch?: typeof globalThis.fetch) =>
+      createFlameClient(createHttpTransport({ baseUrl: fixture.baseUrl, fetch }), {
+        capabilities: () => fixture.negotiated,
+        mutationStorage,
       });
-      let receiptAvailable = true;
-      const recovering = openClient((input, init) => {
-        if (
-          !receiptAvailable &&
-          new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.getAcceptance"
-        ) {
-          return Promise.resolve(new Response(null, { status: 503 }));
-        }
-        return fetch(input, init);
-      });
-      try {
-        const session = await fixture.client.sessions.create({ title: "Shared Steer recovery" });
-        const started = await fixture.client.runs.start({
-          sessionId: asSessionId(session.id),
-          input: [{ type: "text", text: "E2E_SHARED_STEER hold the model boundary." }],
-        });
-        await within(gate.arrived.promise, "the held model request");
-        const runId = asRunId(started.result.runId);
-        const steerText = "Apply the recovered instruction once.";
-        const first = original.runs.steer(runId, asSegmentId(started.result.segmentId), [
-          { type: "text", text: steerText },
-        ]);
-        const originalResult = first.then(
-          (value) => ({ value }),
-          (error: unknown) => ({ error }),
-        );
-        await within(lookupOpened.promise, "the original Steer lookup");
-        const pending = (await recovering.runs.recoverCommands()).find(
-          (command) => command.idempotencyKey === first.idempotencyKey,
-        );
-        if (pending?.operation !== "steer") throw new Error("expected the original Steer");
-        expect(pending.userItemId).toBeNull();
-        expect(pending.observation.type).toBe("notRecorded");
-
-        if (waitForOriginalDispatch) {
-          allowLookup.resolve();
-          await within(dispatchOpened.promise, "the original Steer dispatch");
-        }
-        const retry = pending.retry();
-        expect(retry.idempotencyKey).toBe(first.idempotencyKey);
-        const accepted = await retry;
-        const nominated = await within(retry.inputIdentity, "the Runtime's input nomination");
-        expect(accepted).toMatchObject({ type: "accepted", userItemId: nominated });
-        expect(mutationStorage.size).toBe(0);
-
-        allowLookup.resolve();
-        allowDispatch.resolve();
-        expect(await originalResult).toEqual({ value: accepted });
-        await expect(first.inputIdentity).resolves.toBe(nominated);
-        expect(mutationStorage.size).toBe(0);
-
-        receiptAvailable = false;
-        const stale = pending.retry();
-        await expect(stale).rejects.toMatchObject({ name: "MutationLookupError" });
-        const entriesAfterRefusedLookup = mutationStorage.size;
-        receiptAvailable = true;
-        const reobserved = stale.retry();
-        expect(mutationStorage.size).toBe(0);
-        await expect(reobserved).resolves.toEqual(accepted);
-        await expect(reobserved.inputIdentity).resolves.toBe(nominated);
-        expect(mutationStorage.size).toBe(0);
-        expect(entriesAfterRefusedLookup).toBe(0);
-
-        gate.release.resolve();
-        const events = await collectRunEvents(originalOpeningEvents(started));
-        const inputs = events.flatMap(({ event }) =>
-          event.type === "item.completed" &&
-          event.item.type === "userMessage" &&
-          event.item.content?.some((block) => block.type === "text" && block.text === steerText)
-            ? [event.item.id]
-            : [],
-        );
-        expect(inputs).toEqual([nominated]);
-      } finally {
-        allowLookup.resolve();
-        allowDispatch.resolve();
-        gate.release.resolve();
-        fixture.providerGate = undefined;
-        await Promise.all([original.close(), recovering.close()]);
+    const original = openClient(async (input, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "runs.steer") {
+        dispatchOpened.resolve();
+        await allowDispatch.promise;
       }
-    },
-    30_000,
-  );
+      return fetch(input, init);
+    });
+    let receiptAvailable = true;
+    const recovering = openClient((input, init) => {
+      if (
+        !receiptAvailable &&
+        new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.getAcceptance"
+      ) {
+        return Promise.resolve(new Response(null, { status: 503 }));
+      }
+      return fetch(input, init);
+    });
+    try {
+      const session = await fixture.client.sessions.create({ title: "Shared Steer recovery" });
+      const started = await fixture.client.runs.start({
+        sessionId: asSessionId(session.id),
+        input: [{ type: "text", text: "E2E_SHARED_STEER hold the model boundary." }],
+      });
+      await within(gate.arrived.promise, "the held model request");
+      const runId = asRunId(started.result.runId);
+      const steerText = "Apply the recovered instruction once.";
+      const first = original.runs.steer(runId, asSegmentId(started.result.segmentId), [
+        { type: "text", text: steerText },
+      ]);
+      const originalResult = first.then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      );
+      await within(dispatchOpened.promise, "the original Steer dispatch");
+      const pending = (await recovering.runs.recoverCommands()).find(
+        (command) => command.idempotencyKey === first.idempotencyKey,
+      );
+      if (pending?.operation !== "steer") throw new Error("expected the original Steer");
+      expect(pending.observation.type).toBe("notRecorded");
+
+      const retry = pending.retry();
+      expect(retry.idempotencyKey).toBe(first.idempotencyKey);
+      const accepted = await retry;
+      expect(accepted.type).toBe("accepted");
+      expect(mutationStorage.size).toBe(0);
+
+      allowDispatch.resolve();
+      expect(await originalResult).toEqual({ value: accepted });
+      expect(mutationStorage.size).toBe(0);
+
+      receiptAvailable = false;
+      const stale = pending.retry();
+      await expect(stale).rejects.toMatchObject({ name: "MutationLookupError" });
+      const entriesAfterRefusedLookup = mutationStorage.size;
+      receiptAvailable = true;
+      const reobserved = stale.retry();
+      expect(mutationStorage.size).toBe(0);
+      await expect(reobserved).resolves.toEqual(accepted);
+      expect(mutationStorage.size).toBe(0);
+      expect(entriesAfterRefusedLookup).toBe(0);
+
+      const second = original.runs.steer(runId, asSegmentId(started.result.segmentId), [
+        { type: "text", text: steerText },
+      ]);
+      const another = await second;
+      expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
+      expect(another.userItemId).not.toBe(accepted.userItemId);
+      gate.release.resolve();
+      const events = await collectRunEvents(originalOpeningEvents(started));
+      const inputs = events.flatMap(({ event }) =>
+        event.type === "item.completed" &&
+        event.item.type === "userMessage" &&
+        event.item.content?.some((block) => block.type === "text" && block.text === steerText)
+          ? [event.item.id]
+          : [],
+      );
+      expect(inputs).toEqual([accepted.userItemId, another.userItemId]);
+    } finally {
+      allowDispatch.resolve();
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+      await Promise.all([original.close(), recovering.close()]);
+    }
+  }, 30_000);
 
   it("preserves an unconfirmed model outcome when cancellation closes its stream", async () => {
     const gate = createProviderGate("E2E_CANCEL");

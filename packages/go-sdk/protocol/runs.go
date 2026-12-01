@@ -227,13 +227,12 @@ const (
 )
 
 type RunAcceptance struct {
-	CandidateUserItemID string            `json:"candidateUserItemId,omitempty"`
-	Type                RunAcceptanceType `json:"type"`
-	RunID               string            `json:"runId,omitempty"`
-	SegmentID           string            `json:"segmentId,omitempty"`
-	SessionID           string            `json:"sessionId,omitempty"`
-	UserItemID          string            `json:"userItemId,omitempty"`
-	Input               []ContentBlock    `json:"input,omitempty"`
+	Type       RunAcceptanceType `json:"type"`
+	RunID      string            `json:"runId,omitempty"`
+	SegmentID  string            `json:"segmentId,omitempty"`
+	SessionID  string            `json:"sessionId,omitempty"`
+	UserItemID string            `json:"userItemId,omitempty"`
+	Input      []ContentBlock    `json:"input,omitempty"`
 }
 
 type SteerInput struct {

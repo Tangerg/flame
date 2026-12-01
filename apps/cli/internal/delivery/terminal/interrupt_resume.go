@@ -71,7 +71,6 @@ func (r *runs) deliverInterruptResume(
 		}
 		return opened, nil
 	}, streamOpeningObserver{
-		persistent: true,
 		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
 			r.prompts.release()
 			r.settleAcknowledgedResume(command.CommandID)

@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-func (a agent) newSession(ctx context.Context, _ *acp.AgentConn, request *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
+func (a *agent) newSession(ctx context.Context, _ *acp.AgentConn, request *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
 	if err := checkSessionServers(request.McpServers); err != nil {
 		return nil, err
 	}
@@ -21,7 +21,7 @@ func (a agent) newSession(ctx context.Context, _ *acp.AgentConn, request *acp.Ne
 	return &acp.NewSessionResponse{SessionID: acp.SessionID(session.ID)}, nil
 }
 
-func (a agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp.ListSessionsRequest) (*acp.ListSessionsResponse, error) {
+func (a *agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp.ListSessionsRequest) (*acp.ListSessionsResponse, error) {
 	cursor, _ := request.Cursor.Get()
 	query := conversation.SessionQuery{Cursor: cursor, PageSize: conversation.DefaultPageSize()}
 	if cwd, exists := request.Cwd.Get(); exists {
@@ -52,7 +52,7 @@ func (a agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp.
 	return result, nil
 }
 
-func (a agent) loadSession(ctx context.Context, session *acp.AgentSession, request *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
+func (a *agent) loadSession(ctx context.Context, session *acp.AgentSession, request *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
 	snapshot, err := a.openSession(ctx, session.ID(), request.Cwd, request.McpServers)
 	if err != nil {
 		return nil, err
@@ -63,14 +63,14 @@ func (a agent) loadSession(ctx context.Context, session *acp.AgentSession, reque
 	return &acp.LoadSessionResponse{}, nil
 }
 
-func (a agent) resumeSession(ctx context.Context, session *acp.AgentSession, request *acp.ResumeSessionRequest) (*acp.ResumeSessionResponse, error) {
+func (a *agent) resumeSession(ctx context.Context, session *acp.AgentSession, request *acp.ResumeSessionRequest) (*acp.ResumeSessionResponse, error) {
 	if _, err := a.openSession(ctx, session.ID(), request.Cwd, request.McpServers); err != nil {
 		return nil, err
 	}
 	return &acp.ResumeSessionResponse{}, nil
 }
 
-func (a agent) openSession(ctx context.Context, id acp.SessionID, cwd string, servers []acp.McpServer) (conversation.SessionSnapshot, error) {
+func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, servers []acp.McpServer) (conversation.SessionSnapshot, error) {
 	if err := checkSessionServers(servers); err != nil {
 		return conversation.SessionSnapshot{}, err
 	}

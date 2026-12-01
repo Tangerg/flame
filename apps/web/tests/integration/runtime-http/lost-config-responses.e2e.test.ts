@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import {
   createFlameClient,
   type FlameClient,
+  type MutationPromise,
   createHttpTransport,
   mutationSettlementIsUnknown,
   type MutationJournalCleanupError,
@@ -47,7 +48,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
     });
     const callAfterCommitLoss = async <T>(
       method: string,
-      call: (faultClient: FlameClient) => Promise<T>,
+      call: (faultClient: FlameClient) => MutationPromise<T>,
     ): Promise<T> => {
       const fault = faultUnaryResponse(method, "afterCommit");
       const faultClient = createFlameClient(
@@ -58,7 +59,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
         },
       );
       try {
-        const value = await call(faultClient);
+        const original = call(faultClient);
+        await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
+        expect(fault.attempts()).toBe(1);
+        const retried = original.retry();
+        expect(retried.idempotencyKey).toBe(original.idempotencyKey);
+        const value = await retried;
         expect(fault.attempts()).toBe(2);
         return value;
       } finally {
@@ -154,6 +160,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       );
       try {
         await faultClient.runtime.discover();
+        await expect(call(faultClient)).rejects.toSatisfy(mutationSettlementIsUnknown);
+        expect(fault.attempts()).toBe(1);
+        const [original] = faultClient.plugins.commands();
+        expect(original?.state).toBe("recoverable");
         const value = await call(faultClient);
         expect(fault.attempts()).toBe(2);
         return value;
@@ -366,7 +376,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       );
       await original.close();
       const first = await cold.plugins.getCommand({ namespace, key: firstKey });
-      await expect(cold.plugins.call(request, { idempotencyKey: secondKey })).resolves.toMatchObject({
+      await expect(
+        cold.plugins.call(request, { idempotencyKey: secondKey }),
+      ).resolves.toMatchObject({
         output: expect.any(String),
       });
       await expect(cold.plugins.getCommand({ namespace, key: secondKey })).resolves.toEqual(first);
@@ -374,15 +386,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       if (!("idempotencyKey" in fresh)) throw new Error("expected the new plugin command handle");
       await expect(fresh).resolves.toMatchObject({ output: expect.any(String) });
       expect(fresh.idempotencyKey).not.toBe(firstKey);
-      await expect(cold.plugins.getCommand({ namespace, key: fresh.idempotencyKey })).resolves.toEqual(
-        first,
-      );
+      await expect(
+        cold.plugins.getCommand({ namespace, key: fresh.idempotencyKey }),
+      ).resolves.toEqual(first);
       expect(cold.plugins.commands()).toMatchObject([
         { idempotencyKey: firstKey, state: "recoverable", binding: request.route },
       ]);
-      const pending = new PendingPluginCommands(signal, cold.plugins, (run) =>
-        run(signal),
-      );
+      const pending = new PendingPluginCommands(signal, cold.plugins, (run) => run(signal));
       holdLookup = true;
       const checking = pending.observe(firstKey, "recover");
       await within(lookupStarted.promise, "the original plugin receipt lookup");
@@ -401,11 +411,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
         key: firstKey,
         output: expect.any(String),
       });
-      expect(cold.plugins.commands()).toMatchObject([{ idempotencyKey: firstKey, state: "active" }]);
+      expect(cold.plugins.commands()).toMatchObject([
+        { idempotencyKey: firstKey, state: "active" },
+      ]);
       expect(resolutions).toEqual([
         { type: "resolved", idempotencyKey: firstKey, resolution: { type: "confirmed" } },
       ]);
-      if (!cleanupFailure) throw new Error("confirmation did not report the journal cleanup failure");
+      if (!cleanupFailure)
+        throw new Error("confirmation did not report the journal cleanup failure");
       blockCleanup = false;
       cleanupFailure.retryCleanup();
       expect(cold.plugins.commands()).toEqual([]);
@@ -430,7 +443,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
     });
     const callAfterCommitLoss = async <T>(
       method: string,
-      call: (faultClient: FlameClient) => Promise<T>,
+      call: (faultClient: FlameClient) => MutationPromise<T>,
     ): Promise<T> => {
       const fault = faultUnaryResponse(method, "afterCommit");
       const faultClient = createFlameClient(
@@ -441,7 +454,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
         },
       );
       try {
-        const value = await call(faultClient);
+        const original = call(faultClient);
+        await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
+        expect(fault.attempts()).toBe(1);
+        const retried = original.retry();
+        expect(retried.idempotencyKey).toBe(original.idempotencyKey);
+        const value = await retried;
         expect(fault.attempts()).toBe(2);
         return value;
       } finally {

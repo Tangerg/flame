@@ -255,20 +255,16 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	options.IdempotencyKey = "protocol-lifecycle-steer"
 	options.RequestMeta.ClientCapabilities.InterruptTypes = []protocol.InterruptType{protocol.InterruptQuestion}
 	query := protocol.GetRunAcceptanceRequest{Namespace: testsupport.IdempotencyNamespace, Key: options.IdempotencyKey, Operation: protocol.RunCommandSteer}
-	nomination, err := commandEndpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](steerContext, delivery.RunsGetAcceptance, query, protocol.CallMetadata{RequestMeta: options.RequestMeta})
-	if err != nil || nomination.Type != protocol.RunAcceptanceNotRecorded || nomination.CandidateUserItemID == "" {
-		p.t.Fatalf("steer nomination=%+v,%v", nomination, err)
-	}
 	steered := commandEndpoint.Invoke(steerContext, delivery.RunsSteer, protocol.SteerRunRequest{
 		RunID: started.RunID, ExpectedSegmentID: started.SegmentID,
 		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: protocolLifecycleSteeringText}},
 	}, options)
-	if steered.Failure != nil || steered.Value.(*protocol.SteerRunResponse).UserItemID != nomination.CandidateUserItemID {
-		p.t.Fatalf("steer acknowledgement=%+v,%v, nomination=%s", steered.Value, steered.Failure, nomination.CandidateUserItemID)
+	if steered.Failure != nil || steered.Value.(*protocol.SteerRunResponse).UserItemID == "" {
+		p.t.Fatalf("steer acknowledgement=%+v,%v", steered.Value, steered.Failure)
 	}
 	receipt, err := commandEndpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](steerContext, delivery.RunsGetAcceptance, query, protocol.CallMetadata{RequestMeta: options.RequestMeta})
-	if err != nil || receipt.Type != protocol.RunAcceptanceAccepted || receipt.UserItemID != nomination.CandidateUserItemID {
-		p.t.Fatalf("steer receipt=%+v,%v, nomination=%s", receipt, err, nomination.CandidateUserItemID)
+	if err != nil || receipt.Type != protocol.RunAcceptanceAccepted || receipt.UserItemID != steered.Value.(*protocol.SteerRunResponse).UserItemID {
+		p.t.Fatalf("steer receipt=%+v,%v, ack=%+v", receipt, err, steered.Value)
 	}
 	close(p.model.releaseFirstCall)
 	waitForRunEvents(p.t, startEventsDone, "waiting segment")

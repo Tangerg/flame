@@ -83,10 +83,10 @@ func TestOneShotQueriesAcceptedStartAndResumeAfterDeliveryExpiry(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(runtime.starts) != 1 || len(runtime.resumes) != 1 || len(runtime.queries) != 4 || len(runtime.receipts) != 2 {
+	if len(runtime.starts) != 1 || len(runtime.resumes) != 1 || len(runtime.queries) != 2 || len(runtime.receipts) != 2 {
 		t.Fatalf("acceptance recovery redelivered a command: starts=%+v resumes=%+v queries=%+v receipts=%+v", runtime.starts, runtime.resumes, runtime.queries, runtime.receipts)
 	}
-	if runtime.queries[0] != runtime.queries[1] || runtime.queries[2] != runtime.queries[3] || runtime.queries[0].Key != string(command.CommandID) || runtime.queries[2].Key != string(runtime.resumes[0].CommandID) {
+	if runtime.queries[0].Key != string(command.CommandID) || runtime.queries[1].Key != string(runtime.resumes[0].CommandID) {
 		t.Fatalf("lookup changed original identities: %+v", runtime.queries)
 	}
 	for _, query := range runtime.queries {

@@ -122,7 +122,7 @@ func confirmSessionActivationRollback(t *testing.T, ctx context.Context, connect
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := session.Rollback(ctx, connection, store, preview, policy, mutation.AcknowledgementBackoff())
+	result, err := session.Rollback(ctx, connection, store, preview, policy)
 	if err != nil || result.Outcome != mutation.Confirmed {
 		t.Fatalf("Runtime rollback = %+v, %v", result, err)
 	}

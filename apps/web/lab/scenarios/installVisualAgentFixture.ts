@@ -22,10 +22,7 @@ import { type CommandResult, type ServerCapabilities } from "@flame/runtime-clie
 import { subagentsView } from "@/features/chat/message/subagents";
 import { registerApprovalPolicyDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
 import { reduceAgentEvent } from "@/features/agent/application/fold/reducer";
-import {
-  type AgentRuntimeGateway,
-  type AgentSteerSubmission,
-} from "@/features/agent/application/runtimeGateway";
+import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import { type AgentSessionView } from "@/features/agent/public/sessionView";
 import {
@@ -134,7 +131,11 @@ function visualConversationExtensions(client: FlameClient, goalAuthor: WorkflowA
         contributeLayout(ctx.contributions, "app.overlay", {
           id,
           component: () =>
-            createElement(RenderingComponent, { ...sources, entry, placement: "sharedClientEffect" }),
+            createElement(RenderingComponent, {
+              ...sources,
+              entry,
+              placement: "sharedClientEffect",
+            }),
         });
       }
       const turns = visualComponentProps(client, ctx.contributions, "turns");
@@ -166,7 +167,11 @@ function visualConversationExtensions(client: FlameClient, goalAuthor: WorkflowA
       contributeLayout(ctx.contributions, "goal.editor", {
         id: "edit-objective",
         component: () =>
-          createElement(InstalledGoalEditor, { ...editor, entry: GoalEditor, placement: "goalEditor" }),
+          createElement(InstalledGoalEditor, {
+            ...editor,
+            entry: GoalEditor,
+            placement: "goalEditor",
+          }),
       });
     },
   });
@@ -302,16 +307,7 @@ function visualAgentRuntimeGateway(
         document.documentElement.dataset.visualSentInput = JSON.stringify(input);
         return { type: "accepted" as const, userItemId: "item_visual_steer" };
       });
-      const expose = (current: typeof mutation): AgentSteerSubmission =>
-        Object.defineProperties(
-          current.then((value) => value),
-          {
-            idempotencyKey: { value: current.idempotencyKey },
-            inputIdentity: { value: Promise.resolve("item_visual_steer") },
-            retry: { value: () => expose(current.retry()) },
-          },
-        ) as AgentSteerSubmission;
-      return expose(mutation);
+      return mutation;
     },
     isInputReceiptUnknown: () => false,
     isRunGone: () => false,

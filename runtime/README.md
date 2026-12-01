@@ -839,7 +839,7 @@ current Run, and the Session snapshot supplies the retained input and the exact
 committed User Item when it has entered the transcript.
 Retired material retains its original references and cannot be recreated by import.
 
-A Steer acceptance nominates its exact User Item identity before application.
+A Steer receipt identifies its accepted User Item before application.
 `steerInputs` keeps accepted original inputs while their material remains; only
 that committed Item proves application at the next model boundary. Shared-client
 journals preserve request/metadata/item identity across restart. Incompatible
@@ -2199,9 +2199,9 @@ the operation is not an atomic filesystem or filesystem-plus-history transaction
 
 `runs.steer` and `Runtime.SteerRun` return `userItemId`, the identity reserved for that input. Success proves admission to the addressed active Segment, not model consumption. Only the matching committed user Item proves application at a model boundary. Clients reconcile by identity, including when the Item arrives before its receipt; identical text or attachments do not identify a command. A rejected steer must not silently become a new Run.
 
-Steer nomination, admission, and receipt lookup use the same actor-scoped command key. The pending input owns its Item identity and content. Checkpoints retain that input and its original command binding so recovery can derive the Scope Signal identity and the acceptance from the same facts.
+Steer admission and receipt lookup use the same actor-scoped command key. The pending input owns its Item identity and content. Checkpoints retain that input and its original command binding so recovery can derive the Scope Signal identity and the acceptance from the same facts.
 
-Protocol `2026-10-14.1` makes keyed Steer acceptance Run-owned. Its original namespace, key, request fingerprint, reserved Item identity and immutable input commit with the Scope Signal admission head and execution context. `runs.getAcceptance` supports `steer` without redelivery or writer recovery. A consumed Signal receipt is not an applied input: only the exact completed User Item proves application. Protocol `2026-10-14.3` projects those receipts through `sessions.snapshot.steerInputs` while their original material remains present, including after the exact Item commits or the Run finishes. The SDK caches the pure-query Item nomination before dispatch so ACK and Item can arrive in either order. Replaying a recorded command returns its original identity even when the original Run finished or its material was retired; importing the same Run ID never refills a retired receipt. Ordinary active execution still follows its existing crash policy.
+Protocol `2026-10-14.1` makes keyed Steer acceptance Run-owned. Its original namespace, key, request fingerprint, reserved Item identity and immutable input commit with the Scope Signal admission head and execution context. `runs.getAcceptance` supports `steer` without redelivery or writer recovery. A consumed Signal receipt is not an applied input: only the exact completed User Item proves application. Protocol `2026-10-14.3` projects those receipts through `sessions.snapshot.steerInputs` while their original material remains present, including after the exact Item commits or the Run finishes. Until the receipt arrives the client displays its command in the composer. It joins the receipt and committed Item by the returned identity in either arrival order. Replaying a recorded command returns its original identity even when the original Run finished or its material was retired; importing the same Run ID never refills a retired receipt. Ordinary active execution still follows its existing crash policy.
 
 Upgrade Runtime, Desktop and CLI together. The current SQLite command-record shape refuses older data directories without conversion. Retain the old directory separately and use a fresh directory. The SDK journal stores the original request for Start, Resume, Steer and task worktree commands. Omitted original request bodies cannot be recovered from their hash.
 

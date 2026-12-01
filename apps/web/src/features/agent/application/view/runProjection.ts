@@ -21,6 +21,7 @@ export function projectRunRef(run: AgentRunFact): AgentRunView {
     outcome: run.outcome,
     modelSelection: run.modelSelection ? { ...run.modelSelection } : null,
     metrics: projectRunMetrics(run.metrics),
+    maxModelCalls: run.maxModelCalls,
     progress: null,
     contextTokens: run.contextTokens ?? null,
     createdAt: run.createdAt,

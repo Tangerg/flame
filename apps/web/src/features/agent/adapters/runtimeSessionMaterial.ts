@@ -65,7 +65,6 @@ export function runtimeSteerInput({
 export function unresolvedSteer(command: RecoveredSteer): AgentUnresolvedSteer {
   return {
     idempotencyKey: command.idempotencyKey,
-    userItemId: command.userItemId,
     runId: command.params.runId,
     input: contentBlocksToAgentInput(command.params.input),
     retry: () => command.retry(),

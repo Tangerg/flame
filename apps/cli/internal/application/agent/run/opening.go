@@ -38,6 +38,18 @@ func OpenPendingStart(ctx context.Context, source OpeningSource, store *workbenc
 	return openStartCommand(ctx, source, pending.Command, pending.Dispatch.Replay, policy, replayPending(store, pending.ReplayCommand, source.StartRun))
 }
 
+// RecoverPendingStart only observes the original command, including after its replay window.
+func RecoverPendingStart(ctx context.Context, source OpeningSource, pending workbench.PendingRun, policy mutation.ReplayPolicy) (Opening, error) {
+	if pending.Dispatch == nil {
+		return Opening{}, fmt.Errorf("queued prompt %q has no dispatch", pending.EntryID)
+	}
+	return openStartCommand(ctx, source, pending.Command, pending.Dispatch.Replay, policy, nil)
+}
+
+func RecoverPendingResume(ctx context.Context, source OpeningSource, pending workbench.PendingResume, policy mutation.ReplayPolicy) (Opening, error) {
+	return openResumeCommand(ctx, source, pending.Command, pending.Replay, policy, nil)
+}
+
 func replayPending[C any](store *workbench.Store, replay func() (C, error), send func(context.Context, C) (conversation.SegmentStream, error)) func(context.Context) (conversation.SegmentStream, error) {
 	return func(ctx context.Context) (conversation.SegmentStream, error) {
 		if err := store.DispatchReady(); err != nil {
@@ -92,14 +104,17 @@ func openCommand(
 	lookup := func() (protocol.RunAcceptance, error) {
 		return readRunAcceptance(ctx, source, operation, key, guard, policy)
 	}
-	receipt, err := lookup()
-	if err != nil {
-		return Opening{}, err
-	}
-	if receipt.Type != protocol.RunAcceptanceNotRecorded {
+	if dispatch == nil {
+		receipt, err := lookup()
+		if err != nil {
+			return Opening{}, err
+		}
+		if receipt.Type == protocol.RunAcceptanceNotRecorded {
+			return Opening{}, fmt.Errorf("%w: Runtime has not recorded the original %s; use /retry-input %s to submit it again", authoring.ErrCommandOutcomeUnknown, operation, key)
+		}
 		return recordedOpening(receipt, corresponds)
 	}
-	if err := mutation.ReplayAdmission(policy, guard)(); err != nil {
+	if err := policy.Admit(guard); err != nil {
 		return Opening{}, err
 	}
 
@@ -113,16 +128,16 @@ func openCommand(
 		err = errors.Join(conversation.ErrInvalidOpeningObservation, err)
 	}
 	release()
-	if !errors.Is(err, conversation.ErrInvalidOpeningObservation) && !errors.Is(err, protocol.ErrInvalidResponse) {
+	if !mutation.AcknowledgementUncertain(err) && !errors.Is(err, conversation.ErrInvalidOpeningObservation) && !errors.Is(err, protocol.ErrInvalidResponse) {
 		return Opening{}, err
 	}
-	// A malformed observation cannot authorize a second command or a cancellation.
+	// Losing the stream or its acknowledgement can only be resolved by the original receipt.
 	receipt, lookupErr := lookup()
 	if lookupErr != nil {
 		return Opening{}, errors.Join(lookupErr, err)
 	}
 	if receipt.Type == protocol.RunAcceptanceNotRecorded {
-		return Opening{}, errors.Join(authoring.ErrCommandOutcomeUnknown, err)
+		return Opening{}, fmt.Errorf("%w: original %s command %s: %w", authoring.ErrCommandOutcomeUnknown, operation, key, err)
 	}
 	return recordedOpening(receipt, corresponds)
 }

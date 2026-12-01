@@ -207,7 +207,7 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("prepare run cancellation replay guard: %w", err)
 			}
-			result, err := mutation.ConfirmAdmitted(cmd.Context(), mutation.AcknowledgementBackoff(), mutation.ReplayAdmission(replayPolicy, replayGuard), func(ctx context.Context) (conversation.RunCancellation, error) {
+			result, err := mutation.Submit(cmd.Context(), replayPolicy, replayGuard, func(ctx context.Context) (conversation.RunCancellation, error) {
 				return runtime.CancelRun(ctx, request)
 			})
 			if err != nil {

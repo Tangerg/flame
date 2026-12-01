@@ -234,8 +234,8 @@ func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Cont
 	}
 	reopened := openSteerWorkbench(t, s.directory)
 	runtime := &steerRecoveryConnection{Connection: connection}
-	recovered, err := runworkflow.RecoverSteer(ctx, runtime, reopened, sessionID, s.policy, mutation.AcknowledgementBackoff())
-	result, accepted := recovered.Accepted()
+	recovered, err := runworkflow.RecoverSteer(ctx, runtime, reopened, sessionID, s.policy)
+	result, accepted := recovered, recovered.Outcome() == mutation.Confirmed
 	if err != nil || !accepted || result.UserItemID() != itemID || result.Retired() != (wantType == protocol.RunAcceptanceRetired) || runtime.dispatches != 0 {
 		t.Fatalf("recovered steer = %+v, %v; want %s Item %q with no dispatch (got %d)", result, err, wantType, itemID, runtime.dispatches)
 	}

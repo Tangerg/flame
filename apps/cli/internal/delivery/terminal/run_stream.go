@@ -115,7 +115,6 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbenc
 		}
 		return opened, nil
 	}, streamOpeningObserver{
-		persistent: true,
 		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
 			r.acceptStartedRun(input, opened.RunID())
 			return followOpenedStream
@@ -180,9 +179,8 @@ const (
 )
 
 type streamOpeningObserver struct {
-	accepted   func(runworkflow.Opening) streamOpeningDisposition
-	rejected   func(error) error
-	persistent bool
+	accepted func(runworkflow.Opening) streamOpeningDisposition
+	rejected func(error) error
 }
 
 func (r *runs) followOpening(

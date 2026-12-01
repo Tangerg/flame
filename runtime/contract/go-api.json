@@ -11054,7 +11054,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.10\""
+          "value": "\"2026-12-01.11\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -17505,11 +17505,6 @@
           "name": "RunAcceptance",
           "kind": "struct",
           "fields": [
-            {
-              "name": "CandidateUserItemID",
-              "type": "string",
-              "tag": "json:\"candidateUserItemId,omitempty\""
-            },
             {
               "name": "Type",
               "type": "RunAcceptanceType",

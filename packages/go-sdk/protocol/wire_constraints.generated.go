@@ -1371,12 +1371,6 @@ func (r RunAcceptance) validateWire(object wireObject) []FieldError {
 			maxLength("userItemId", r.UserItemID, 256),
 		)
 	}
-	if object.present("candidateUserItemId") {
-		violations.add(
-			identity("candidateUserItemId", r.CandidateUserItemID),
-			maxLength("candidateUserItemId", r.CandidateUserItemID, 256),
-		)
-	}
 	violations.add(
 		forbiddenWhen(object.equals("type", "notRecorded"), "runId", object),
 		forbiddenWhen(object.equals("type", "notRecorded"), "segmentId", object),
@@ -1386,11 +1380,9 @@ func (r RunAcceptance) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "accepted"), "runId", object),
 		requiredWhen(object.equals("type", "accepted"), "segmentId", object),
 		requiredWhen(object.equals("type", "accepted"), "sessionId", object),
-		forbiddenWhen(object.equals("type", "accepted"), "candidateUserItemId", object),
 		requiredWhen(object.equals("type", "retired"), "runId", object),
 		requiredWhen(object.equals("type", "retired"), "segmentId", object),
 		requiredWhen(object.equals("type", "retired"), "sessionId", object),
-		forbiddenWhen(object.equals("type", "retired"), "candidateUserItemId", object),
 	)
 	return violations
 }

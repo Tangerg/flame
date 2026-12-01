@@ -149,16 +149,16 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   it("commits the original input after its Session observer retires", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
     const sessionId = asSessionId(session.id);
-    const lookup = Promise.withResolvers<void>();
-    const releaseLookup = Promise.withResolvers<void>();
+    const dispatched = Promise.withResolvers<void>();
+    const releaseDispatch = Promise.withResolvers<void>();
     let starts = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (method === "runs.getAcceptance") {
-        lookup.resolve();
-        await releaseLookup.promise;
+      if (method === "runs.start") {
+        starts++;
+        dispatched.resolve();
+        await releaseDispatch.promise;
       }
-      if (method === "runs.start") starts++;
       return fetch(url, init);
     });
     const web = openWebSession(client, fixture.baseUrl, sessionId);
@@ -178,10 +178,10 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       const text = "Keep the input submitted before retiring its observer.";
       const opening = entry.send(agentTextInput(text));
       if (!opening) throw new Error("Session refused the submitted input");
-      await within(lookup.promise, "the original receipt lookup");
+      await within(dispatched.promise, "the original request before transmission");
       unbind();
       unbind = undefined;
-      releaseLookup.resolve();
+      releaseDispatch.resolve();
 
       const accepted = await within(opening, "the original Run acceptance");
       if (accepted.status !== "accepted")
@@ -196,7 +196,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         { id: accepted.userItemId, content: [{ type: "text", text }] },
       ]);
     } finally {
-      releaseLookup.resolve();
+      releaseDispatch.resolve();
       unbind?.();
       web.dispose();
       await client.close();
@@ -253,13 +253,17 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     try {
       const synchronize = view.getSession(sessionId)?.synchronize;
       if (!synchronize) throw new Error("Session is not bound");
-      await expect(within(synchronize("after-live"), "waiting Session material")).resolves.toBe(true);
+      await expect(within(synchronize("after-live"), "waiting Session material")).resolves.toBe(
+        true,
+      );
       const ref = { sessionId, rootRunId, itemId: question.itemId };
       const answers = [["Original answer"]];
       expect(interrupts.stage(ref, { type: "answer", answers })).toBe(true);
       await within(dispatching.promise, "the original answer dispatch");
       expect(states).toEqual(["pending"]);
-      expect(interrupts.stage(ref, { type: "answer", answers: [["Replacement answer"]] })).toBe(false);
+      expect(interrupts.stage(ref, { type: "answer", answers: [["Replacement answer"]] })).toBe(
+        false,
+      );
       releaseDispatch.resolve();
       await within(finished.promise, "the resumed Run settling");
       expect(resumeRequests).toBe(1);
@@ -404,7 +408,6 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           { type: "text", text: instruction },
         ]);
         void submitted.catch(() => {});
-        const userItemId = await within(submitted.inputIdentity, "the Steer input identity");
         await within(reachedDispatch.promise, "the held Steer dispatch");
         const events = collectRunEvents(originalOpeningEvents(opening));
         void events.catch(() => {});
@@ -444,6 +447,14 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           await expect(web.agent.access.synchronizeRewrittenSessionView(session.id)).resolves.toBe(
             true,
           );
+          const receipt = await fixture.client.runs.getAcceptance({
+            namespace: fixture.negotiated!.limits.idempotency.namespace,
+            key: submitted.idempotencyKey,
+            operation: "steer",
+          });
+          if (receipt.type === "notRecorded" || !receipt.userItemId)
+            throw new Error("missing committed Steer identity");
+          const userItemId = receipt.userItemId;
           const view = web.agent.dependencies.view.getCurrentView();
           if (retire) {
             expect(view.runsById[runId]).toBeUndefined();

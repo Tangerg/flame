@@ -14,12 +14,10 @@ import {
   captureJournalCommand,
   decodeJournalEntry,
   fingerprintCommand,
-  isSteerCommand,
   matchesCommand,
   mutationIdentity,
   pluginRouteForIntent,
   runtimeCommandMethod,
-  validSteerItem,
   validText,
 } from "./mutationJournalEntry";
 import {
@@ -82,9 +80,10 @@ export interface DurableMutationJournal {
   ): DurableMutationIdentity;
   authorizeDispatch(identity: DurableMutationIdentity): string;
   markDispatched(identity: DurableMutationIdentity): DispatchPhase;
-  lookupNamespace(identity: DurableMutationIdentity): string;
-  steerItemId(identity: DurableMutationIdentity): string | null;
-  bindSteerItem(identity: DurableMutationIdentity, userItemId: string): string;
+  lookup(identity: DurableMutationIdentity): {
+    namespace: string;
+    delivery: JournalEntry["delivery"] | undefined;
+  };
   withdrawBeforeDispatch(identity: DurableMutationIdentity): (() => void) | undefined;
   settle(identity: DurableMutationIdentity): void;
 }
@@ -214,7 +213,7 @@ export function openDurableMutationJournal(
     persistValue(options.storage, mutationEntryKey(entry), entry);
 
   const reserveEntry = (identity: DurableMutationIdentity): JournalEntry => {
-    const entry: JournalEntry = { ...identity, delivery: "reserved", steerItemId: null };
+    const entry: JournalEntry = { ...identity, delivery: "reserved" };
     persistEntry(entry);
     return entry;
   };
@@ -428,27 +427,8 @@ export function openDurableMutationJournal(
       persistEntry({ ...entry, delivery: "dispatched" });
       return "initial";
     },
-    lookupNamespace(identity) {
-      readReservedEntry(identity);
-      return identity.namespace;
-    },
-    steerItemId(identity) {
-      return readReservedEntry(identity)?.steerItemId ?? null;
-    },
-    bindSteerItem(identity, userItemId) {
-      if (!isSteerCommand(identity.command) || !validSteerItem(userItemId))
-        throw new MutationJournalOwnershipError(
-          "Runtime input identity does not belong to a Steer command",
-        );
-      const persisted = readReservedEntry(identity);
-      if (!persisted)
-        throw new MutationJournalOwnershipError("Runtime input identity has no reserved command");
-      if (persisted.steerItemId !== null && persisted.steerItemId !== userItemId)
-        throw new MutationJournalOwnershipError(
-          "Runtime changed the original Steer input identity",
-        );
-      if (persisted.steerItemId === null) persistEntry({ ...persisted, steerItemId: userItemId });
-      return userItemId;
+    lookup(identity) {
+      return { namespace: identity.namespace, delivery: readReservedEntry(identity)?.delivery };
     },
     withdrawBeforeDispatch(identity) {
       const withdrawn = readReservedEntry(identity);

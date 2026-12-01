@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -34,7 +33,6 @@ func Delete(
 	store *workbench.Store,
 	sessionID string,
 	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
 ) (ConfirmedDeletion, error) {
 	if store == nil {
 		return ConfirmedDeletion{}, workbench.ErrUnavailable
@@ -54,7 +52,7 @@ func Delete(
 			return ConfirmedDeletion{}, fmt.Errorf("stage session deletion: %w", err)
 		}
 	}
-	settled := settlePendingDeletion(ctx, runtime, store, pending, policy, backoff)
+	settled := settlePendingDeletion(ctx, runtime, store, pending, policy, true)
 	switch settled.outcome {
 	case mutation.Confirmed:
 		return ConfirmedDeletion{LocalCleanupError: settled.cleanup}, nil
@@ -71,12 +69,12 @@ func settlePendingDeletion(
 	store *workbench.Store,
 	pending workbench.PendingSessionDeletion,
 	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
+	dispatch bool,
 ) (settled deletionSettlement) {
-	if policy.Replayable(pending.Replay) {
-		settled.outcome, settled.failure = settleDeletion(ctx, runtime, store, pending.Request(), pending.Replay, policy, backoff)
+	if dispatch && policy.Replayable(pending.Replay) {
+		settled.outcome, settled.failure = settleDeletion(ctx, runtime, store, pending.Request(), pending.Replay, policy)
 	} else {
-		settled.outcome, settled.failure = resolveExpired(ctx, runtime, pending.SessionID, pending.Replay, policy)
+		settled.outcome, settled.failure = observeDeletion(ctx, runtime, pending.SessionID, pending.Replay, policy)
 	}
 	switch settled.outcome {
 	case mutation.Confirmed:
@@ -94,9 +92,8 @@ func settleDeletion(
 	request conversation.DeleteSession,
 	replayGuard authoring.ReplayGuard,
 	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
 ) (mutation.Outcome, error) {
-	_, err := mutation.ConfirmAdmitted(ctx, backoff, mutation.ReplayAdmission(policy, replayGuard), func(ctx context.Context) (struct{}, error) {
+	_, err := mutation.Submit(ctx, policy, replayGuard, func(ctx context.Context) (struct{}, error) {
 		if err := store.DispatchReady(); err != nil {
 			return struct{}{}, err
 		}
@@ -105,15 +102,12 @@ func settleDeletion(
 	if err == nil || errors.Is(err, conversation.ErrSessionNotFound) {
 		return mutation.Confirmed, nil
 	}
-	if errors.Is(err, mutation.ErrReplayGuaranteeUnavailable) {
-		outcome, resolveErr := resolveExpired(ctx, runtime, request.SessionID, replayGuard, policy)
+	if mutation.OutcomeUnknown(err) {
+		outcome, resolveErr := observeDeletion(ctx, runtime, request.SessionID, replayGuard, policy)
 		if outcome != mutation.Unknown {
 			return outcome, resolveErr
 		}
 		return mutation.Unknown, errors.Join(err, resolveErr)
-	}
-	if mutation.OutcomeUnknown(err) {
-		return mutation.Unknown, err
 	}
 	return mutation.Rejected, err
 }
@@ -124,20 +118,19 @@ func RecoverDeletion(
 	store *workbench.Store,
 	sessionID string,
 	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
 ) error {
 	pending, exists := store.PendingSessionDeletion(sessionID)
 	if !exists {
 		return nil
 	}
-	settled := settlePendingDeletion(ctx, runtime, store, pending, policy, backoff)
+	settled := settlePendingDeletion(ctx, runtime, store, pending, policy, false)
 	if settled.outcome == mutation.Unknown || settled.cleanup != nil {
 		return errors.Join(settled.failure, settled.cleanup)
 	}
 	return nil
 }
 
-func resolveExpired(
+func observeDeletion(
 	ctx context.Context,
 	runtime deletionRuntime,
 	sessionID string,
@@ -153,6 +146,9 @@ func resolveExpired(
 	}
 	if err != nil {
 		return mutation.Unknown, fmt.Errorf("read deletion outcome: %w", err)
+	}
+	if policy.Replayable(replayGuard) {
+		return mutation.Unknown, fmt.Errorf("%w: session still exists; repeat the original deletion to retry", authoring.ErrCommandOutcomeUnknown)
 	}
 	return mutation.Rejected, errors.New("the original deletion can no longer be replayed and the session still exists")
 }

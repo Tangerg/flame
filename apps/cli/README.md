@@ -175,7 +175,7 @@ to export another copy. Export never overwrites different existing content.
 Closing a terminal attached to a shared Runtime detaches its observations and saves
 its authoring state. It leaves accepted Runs running. `Ctrl-C` remains an explicit
 Run cancellation; one-shot `flame run` also cancels its own Run when interrupted.
-Neither action shuts down the shared Runtime. Drafts, outboxes, deletion journals,
+Neither action shuts down the shared Runtime. When a terminal input has an unknown outcome, `/retry-input <original-key>` explicitly submits the saved input. Reopening the session only checks its receipt. Use `/rollback retry` for a saved rollback whose reply was lost. Drafts, outboxes, deletion journals,
 and history belong to a Runtime store. Remote partitions are grouped by canonical
 endpoint beneath `$FLAME_HOME/cli/targets/`. Embedded partitions live beneath
 `$FLAME_HOME/cli/stores/`. Each uses the Runtime's durable idempotency namespace

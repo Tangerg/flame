@@ -46,15 +46,11 @@ func (o Outcome) Valid() bool {
 
 func (o Outcome) String() string { return string(o) }
 
-type Admission func() error
-
-func ReplayAdmission(policy ReplayPolicy, guard authoring.ReplayGuard) Admission {
-	return func() error {
-		if !policy.Replayable(guard) {
-			return ErrReplayGuaranteeUnavailable
-		}
-		return nil
+func (p ReplayPolicy) Admit(guard authoring.ReplayGuard) error {
+	if !p.Replayable(guard) {
+		return ErrReplayGuaranteeUnavailable
 	}
+	return nil
 }
 
 func AcknowledgementUncertain(err error) bool {
@@ -74,33 +70,10 @@ func OutcomeUnknown(err error) bool {
 		errors.Is(err, ErrReplayGuaranteeUnavailable)
 }
 
-// An admission failure is an unknown outcome: an earlier attempt may have
-// committed even though its replay guarantee has since expired.
-func ConfirmAdmitted[T any](
-	ctx context.Context,
-	backoff retry.Backoff,
-	admit Admission,
-	attempt func(context.Context) (T, error),
-) (T, error) {
-	if err := backoff.Validate(); err != nil {
+func Submit[T any](ctx context.Context, policy ReplayPolicy, guard authoring.ReplayGuard, dispatch func(context.Context) (T, error)) (T, error) {
+	if err := policy.Admit(guard); err != nil {
 		var zero T
 		return zero, err
 	}
-	for failures := 0; ; {
-		if admit != nil {
-			if err := admit(); err != nil {
-				var zero T
-				return zero, err
-			}
-		}
-		result, err := attempt(ctx)
-		if err == nil || !AcknowledgementUncertain(err) {
-			return result, err
-		}
-		failures++
-		if err := backoff.Wait(ctx, failures); err != nil {
-			var zero T
-			return zero, err
-		}
-	}
+	return dispatch(ctx)
 }

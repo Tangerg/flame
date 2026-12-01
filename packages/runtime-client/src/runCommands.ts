@@ -4,7 +4,7 @@ import { checkRequest } from "./request";
 import type { RpcCallOptions } from "./client";
 import {
   MutationLookupError,
-  mutationHandle,
+  mutationSettlementIsUnknown,
   observedMutation,
   type MutationPromise,
 } from "./mutation";
@@ -29,7 +29,7 @@ import {
 import type { PendingRunCommand } from "./mutationJournal";
 import { RpcCancellationError, RpcProtocolError } from "./errors";
 
-import type { MutationJournal } from "./mutationJournal";
+import type { MutationJournal, MutationReservation } from "./mutationJournal";
 
 export interface RunOpeningResult<R> {
   result: R;
@@ -40,12 +40,6 @@ export interface RunOpeningResult<R> {
 }
 
 export type SteerCommandResult = SteerRunResponse & { type: "accepted" | "retired" };
-
-export interface SteerMutationPromise extends MutationPromise<SteerCommandResult> {
-  /** An opaque Runtime nomination, cached before dispatch; it is not acceptance. */
-  readonly inputIdentity: Promise<string>;
-  retry(options?: { signal?: AbortSignal }): SteerMutationPromise;
-}
 
 type RecordedAcceptance = Exclude<RunAcceptance, { type: "notRecorded" }>;
 type RecordedInputAcceptance = RecordedAcceptance & { userItemId: string };
@@ -72,8 +66,8 @@ export type RunCommandRecovery = CommandObservation &
         MutationPromise<RunOpeningResult<ResumeRunResponse>>,
         "retry"
       >)
-    | ({ operation: "steer"; params: SteerRunRequest; userItemId: string | null } & Pick<
-        SteerMutationPromise,
+    | ({ operation: "steer"; params: SteerRunRequest } & Pick<
+        MutationPromise<SteerCommandResult>,
         "retry"
       >)
   );
@@ -93,7 +87,7 @@ export interface RunCommands {
     params: ResumeRunRequest,
     signal?: AbortSignal,
   ): MutationPromise<RunOpeningResult<ResumeRunResponse>>;
-  steer(params: SteerRunRequest, signal?: AbortSignal): SteerMutationPromise;
+  steer(params: SteerRunRequest, signal?: AbortSignal): MutationPromise<SteerCommandResult>;
   recover(signal?: AbortSignal): Promise<RunCommandRecovery[]>;
 }
 
@@ -107,31 +101,6 @@ function openingFromReceipt(receipt: RecordedAcceptance): RunOpeningResult<Resum
   };
 }
 
-function requireSteerNomination(receipt: RecordedAcceptance, nominated: string | null): void {
-  if (nominated !== null && nominated !== receipt.userItemId)
-    throw new RpcProtocolError("runs.getAcceptance result", [
-      { path: "$.userItemId", detail: "receipt differs from the nominated input identity" },
-    ]);
-}
-
-function withSteerIdentity(
-  mutation: MutationPromise<SteerCommandResult>,
-  inputIdentity: Promise<string>,
-): SteerMutationPromise {
-  return Object.defineProperty(mutation, "inputIdentity", {
-    enumerable: true,
-    value: inputIdentity,
-  }) as SteerMutationPromise;
-}
-
-function observeRecordedSteer(key: string, receipt: RecordedInputAcceptance): SteerMutationPromise {
-  const result: SteerCommandResult = { type: receipt.type, userItemId: receipt.userItemId };
-  return withSteerIdentity(observedMutation(key, result), Promise.resolve(result.userItemId));
-}
-
-// Run commands carry durable acceptance: start, resume and steer first ask the
-// Runtime whether their original key was accepted, and only an unrecorded
-// command dispatches and attaches its event stream.
 export function createRunCommands(
   {
     callUnkeyed,
@@ -193,6 +162,41 @@ export function createRunCommands(
       });
   };
 
+  async function withAcceptance<T, Operation extends GetRunAcceptanceRequest["operation"]>(
+    operation: Operation,
+    params: WireParams<`runs.${Operation}`>,
+    reservation: MutationReservation,
+    signal: AbortSignal | undefined,
+    dispatch: () => Promise<T>,
+    recorded: (receipt: RecordedAcceptance) => T,
+  ): Promise<T> {
+    const { namespace, delivery } = reservation.lookup();
+    const key = reservation.idempotencyKey;
+    if (delivery !== "reserved") {
+      const receipt = await queryAcceptance(operation, params, namespace, key, signal);
+      if (receipt.type !== "notRecorded") return recorded(receipt);
+    }
+    try {
+      return await dispatch();
+    } catch (error) {
+      const timedOut =
+        signal?.aborted &&
+        signal.reason instanceof DOMException &&
+        signal.reason.name === "TimeoutError";
+      if (!timedOut && (signal?.aborted || !mutationSettlementIsUnknown(error))) throw error;
+      // A delivery deadline ends the write. Receipt observation can still establish its outcome.
+      const receipt = await queryAcceptance(
+        operation,
+        params,
+        namespace,
+        key,
+        timedOut ? undefined : signal,
+      );
+      if (receipt.type === "notRecorded") throw error;
+      return recorded(receipt);
+    }
+  }
+
   function openRun(
     method: "runs.start",
     params: StartRunRequest,
@@ -215,19 +219,22 @@ export function createRunCommands(
       method,
       params,
       async (preparedParams, reservation, attemptSignal) => {
-        const namespace = reservation.lookupNamespace();
-        const acceptance = await queryAcceptance(
+        return withAcceptance<RunOpeningResult<ResumeRunResponse>, "start" | "resume">(
           method === "runs.start" ? "start" : "resume",
           preparedParams,
-          namespace,
-          reservation.idempotencyKey,
+          reservation,
           attemptSignal,
+          async () => {
+            const opened = await attachRunStream<ResumeRunResponse>(attemptSignal, (options) =>
+              dispatchCommand(method, preparedParams, reservation, options),
+            );
+            return {
+              result: opened.result,
+              observation: { type: "stream", events: opened.events },
+            };
+          },
+          openingFromReceipt,
         );
-        if (acceptance.type !== "notRecorded") return openingFromReceipt(acceptance);
-        const opened = await attachRunStream<ResumeRunResponse>(attemptSignal, (options) =>
-          dispatchCommand(method, preparedParams, reservation, options),
-        );
-        return { result: opened.result, observation: { type: "stream", events: opened.events } };
       },
       { signal, original },
     );
@@ -237,80 +244,29 @@ export function createRunCommands(
     params: SteerRunRequest,
     signal?: AbortSignal,
     original?: PendingRunCommand,
-  ): SteerMutationPromise => {
-    let publishedNomination: string | undefined;
-    const observers = new Set<ReturnType<typeof Promise.withResolvers<string>>>();
-    const publishNomination = async (userItemId: string) => {
-      publishedNomination = userItemId;
-      const published = [...observers];
-      for (const observer of observers) observer.resolve(userItemId);
-      observers.clear();
-      await Promise.all(published.map((observer) => observer.promise));
-    };
-    const expose = (mutation: MutationPromise<SteerCommandResult>): SteerMutationPromise => {
-      const identity = Promise.withResolvers<string>();
-      if (publishedNomination !== undefined) identity.resolve(publishedNomination);
-      else observers.add(identity);
-      // Observing nomination is optional; the command still reports every failure.
-      identity.promise.catch(() => undefined);
-      const exposed = mutation.then(
-        (result) => result,
-        (error: unknown) => {
-          observers.delete(identity);
-          identity.reject(error);
-          throw error;
-        },
-      );
-      return withSteerIdentity(
-        mutationHandle(exposed, mutation.idempotencyKey, (options) =>
-          expose(mutation.retry(options)),
-        ),
-        identity.promise,
-      );
-    };
-    const mutation = openMutation(
+  ): MutationPromise<SteerCommandResult> =>
+    openMutation(
       "runs.steer",
       params,
-      async (prepared, reservation, attemptSignal): Promise<SteerCommandResult> => {
-        const boundItem = reservation.steerItemId;
-        if (boundItem !== null) await publishNomination(boundItem);
-        const namespace = reservation.lookupNamespace();
-        const acceptance = await queryAcceptance(
+      (prepared, reservation, attemptSignal) =>
+        withAcceptance<SteerCommandResult, "steer">(
           "steer",
           prepared,
-          namespace,
-          reservation.idempotencyKey,
+          reservation,
           attemptSignal,
-        );
-        const userItemId =
-          acceptance.type === "notRecorded"
-            ? acceptance.candidateUserItemId
-            : acceptance.userItemId;
-        if (!userItemId)
-          throw new RpcProtocolError("runs.getAcceptance result", [
-            { path: "$", detail: "Steer lookup omitted its input identity" },
-          ]);
-        if (acceptance.type !== "notRecorded") {
-          requireSteerNomination(acceptance, boundItem);
-          // The Runtime receipt can outlive the local entry another observer settled.
-          await publishNomination(userItemId);
-          return { type: acceptance.type, userItemId };
-        }
-        const nomination = reservation.bindSteerItem(userItemId);
-        await publishNomination(nomination);
-        const acknowledged = await dispatchCommand("runs.steer", prepared, reservation, {
-          signal: attemptSignal,
-        });
-        if (acknowledged.userItemId !== nomination)
-          throw new RpcProtocolError("runs.steer result", [
-            { path: "$.userItemId", detail: "ACK differs from the nominated input identity" },
-          ]);
-        return { type: "accepted", ...acknowledged };
-      },
+          async () => ({
+            type: "accepted",
+            ...(await dispatchCommand("runs.steer", prepared, reservation, {
+              signal: attemptSignal,
+            })),
+          }),
+          (receipt) => ({
+            type: receipt.type,
+            userItemId: (receipt as RecordedInputAcceptance).userItemId,
+          }),
+        ),
       { signal, original },
     );
-    return expose(mutation);
-  };
 
   const recover = async (signal?: AbortSignal) =>
     Promise.all(
@@ -324,8 +280,6 @@ export function createRunCommands(
             command.idempotencyKey,
             signal,
           );
-          if (command.operation === "steer" && acceptance.type !== "notRecorded")
-            requireSteerNomination(acceptance, command.steerItemId);
           observation =
             acceptance.type === "notRecorded"
               ? acceptance
@@ -366,11 +320,14 @@ export function createRunCommands(
           }
           case "steer": {
             const receipt =
-              recorded && observeRecordedSteer(idempotencyKey, recorded as RecordedInputAcceptance);
+              recorded &&
+              observedMutation<SteerCommandResult>(idempotencyKey, {
+                type: recorded.type,
+                userItemId: (recorded as RecordedInputAcceptance).userItemId,
+              });
             return {
               ...observed,
               operation: "steer",
-              userItemId: command.steerItemId,
               params: checkRequest("runs.steer", cloneJSON(command.params)),
               retry: (options) => receipt ?? openSteer(command.params, options?.signal, command),
             };

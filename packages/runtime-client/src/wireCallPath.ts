@@ -27,7 +27,6 @@ import type { RequestMeta, ServerCapabilities } from "@flame/runtime-client/wire
 import {
   isWireStreamingMethodName,
   wireMethodIsPaginated,
-  wireMethodReplaysResponse,
   wireMethodReturnsValue,
   type WireMethodName,
   type WireMutationMethodName,
@@ -189,7 +188,6 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     } catch (error) {
       if (
         phase === "replay" &&
-        wireMethodReplaysResponse(method) &&
         error instanceof RpcError &&
         !error.recordedOutcome &&
         !mutationSettlementIsUnknown(error)

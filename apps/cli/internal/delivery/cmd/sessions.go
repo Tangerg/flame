@@ -288,7 +288,6 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 			result, err := session.Delete(
 				cmd.Context(), runtime, authoring, args[0],
 				replayPolicy,
-				mutation.AcknowledgementBackoff(),
 			)
 			closeErr := authoring.Close()
 			if err != nil {

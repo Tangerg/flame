@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -17,8 +16,6 @@ type steerRuntime interface {
 	runAcceptanceReader
 	SteerRun(context.Context, authoring.SteerRun) (protocol.SteerRunResponse, error)
 }
-
-var ErrSteerReplayUnavailable = errors.New("steer replay guarantee is unavailable")
 
 func StageSteer(
 	store *workbench.Store,
@@ -103,7 +100,6 @@ func DeliverSteer(
 	store *workbench.Store,
 	pending workbench.PendingSteer,
 	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
 ) (SteerResult, error) {
 	result := SteerResult{Pending: pending}
 	if store == nil {
@@ -116,33 +112,24 @@ func DeliverSteer(
 	lookup := func() (protocol.RunAcceptance, error) {
 		return readRunAcceptance(ctx, runtime, protocol.RunCommandSteer, pending.CommandID(), guard, policy)
 	}
-	acceptance, err := lookup()
-	if err != nil {
-		return result, err
-	}
-	if acceptance.Type != protocol.RunAcceptanceNotRecorded {
-		return result.withAcceptance(acceptance)
-	}
-	admit := mutation.ReplayAdmission(policy, guard)
-	if err := admit(); err != nil {
+	if err := policy.Admit(guard); err != nil {
 		return result, err
 	}
 	command, err := pending.ReplayCommand()
 	if err != nil {
 		return result, err
 	}
-	receipt, err := mutation.ConfirmAdmitted(ctx, backoff, admit, func(ctx context.Context) (protocol.SteerRunResponse, error) {
-		if err := store.DispatchReady(); err != nil {
-			return protocol.SteerRunResponse{}, err
-		}
-		return runtime.SteerRun(ctx, command)
-	})
+	if err := store.DispatchReady(); err != nil {
+		return result, err
+	}
+	receipt, err := runtime.SteerRun(ctx, command)
+
 	if err == nil {
 		result.settlement, result.userItemID = steerAccepted, receipt.UserItemID
 		return result, nil
 	}
 	invalidReceipt := errors.Is(err, conversation.ErrSteerReceiptUnavailable) || errors.Is(err, protocol.ErrInvalidResponse)
-	if invalidReceipt || errors.Is(err, authoring.ErrCommandOutcomeUnknown) || errors.Is(err, mutation.ErrReplayGuaranteeUnavailable) {
+	if invalidReceipt || mutation.AcknowledgementUncertain(err) {
 		acceptance, lookupErr := lookup()
 		if lookupErr != nil {
 			return result, errors.Join(err, lookupErr)
@@ -158,45 +145,27 @@ func DeliverSteer(
 	return result, err
 }
 
-type SteerRecovery struct {
-	accepted SteerResult
-	refusal  error
-}
-
-func (r SteerRecovery) Accepted() (SteerResult, bool) {
-	return r.accepted, r.accepted.Outcome() == mutation.Confirmed
-}
-
-func (r SteerRecovery) Refusal() error { return r.refusal }
-
 func RecoverSteer(
 	ctx context.Context,
 	runtime steerRuntime,
 	store *workbench.Store,
 	sessionID string,
 	policy mutation.ReplayPolicy,
-	backoff retry.Backoff,
-) (SteerRecovery, error) {
+) (SteerResult, error) {
 	pending, exists := store.PendingSteer(sessionID)
 	if !exists {
-		return SteerRecovery{}, nil
+		return SteerResult{}, nil
 	}
-	result, err := DeliverSteer(ctx, runtime, store, pending, policy, backoff)
-	switch result.Outcome() {
-	case mutation.Confirmed:
-		return SteerRecovery{accepted: result}, store.AcknowledgePendingSteer(sessionID, pending.CommandID())
-	case mutation.Rejected:
-		draft, _ := store.Draft(sessionID)
-		if _, rejectErr := store.RejectPendingSteer(sessionID, pending.CommandID(), draft); rejectErr != nil {
-			return SteerRecovery{}, errors.Join(err, rejectErr)
-		}
-		return SteerRecovery{refusal: err}, nil
-	case mutation.Unknown:
-		if errors.Is(err, authoring.ErrCommandInputUnavailable) || errors.Is(err, mutation.ErrReplayGuaranteeUnavailable) {
-			err = errors.Join(ErrSteerReplayUnavailable, err)
-		}
-		return SteerRecovery{}, err
-	default:
-		return SteerRecovery{}, errors.New("steer settlement returned an invalid outcome")
+	receipt, err := readRunAcceptance(ctx, runtime, protocol.RunCommandSteer, pending.CommandID(), pending.Replay(), policy)
+	if err != nil {
+		return SteerResult{}, err
 	}
+	if receipt.Type == protocol.RunAcceptanceNotRecorded {
+		return SteerResult{}, fmt.Errorf("%w: Runtime has not recorded the Steer; use /retry-input %s to submit it again", authoring.ErrCommandOutcomeUnknown, pending.CommandID())
+	}
+	result, err := (SteerResult{Pending: pending}).withAcceptance(receipt)
+	if err != nil {
+		return SteerResult{}, err
+	}
+	return result, store.AcknowledgePendingSteer(sessionID, pending.CommandID())
 }

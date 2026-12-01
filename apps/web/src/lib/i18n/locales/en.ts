@@ -464,6 +464,7 @@ export const en = {
   "agent.command.retry": "Retry original submission",
   "agent.steer.retired":
     "The original run material is unavailable; input application can’t be confirmed.",
+  "agent.run.modelCallLimit": "Model call limit {{limit}}",
   "agent.steer.applied": "Entered model context",
   "agent.steer.notApplied": "The run ended before an accepted instruction entered model context.",
   "agent.inputNotApplied": "Not yet applied",
@@ -471,6 +472,8 @@ export const en = {
   "agent.synchronizationIncomplete":
     "Run synchronization is incomplete. Reopen the session to retry.",
   "runtime.connection.reconnecting": "Runtime connection was lost. Reconnecting…",
+  "runtime.connection.start":
+    "On the Runtime machine, run {{command}} from its distribution directory and reconnect.",
   "runtime.connection.unavailable": "Runtime is unavailable. Flame will keep trying.",
   "runtime.connection.settings": "Connection settings",
   "settings.connection.status.ready": "Ready",

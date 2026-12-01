@@ -14,9 +14,10 @@ import (
 
 type openedSession struct {
 	snapshot      conversation.SessionSnapshot
-	steer         runworkflow.SteerRecovery
+	steer         runworkflow.SteerResult
 	steerIssue    error
 	rollbackIssue error
+	deletionIssue error
 }
 
 func openTerminalSession(
@@ -28,23 +29,23 @@ func openTerminalSession(
 ) (openedSession, error) {
 	var opened openedSession
 	if sessionID != "" {
-		if err := session.RecoverDeletion(ctx, runtime, authoring, sessionID, policy, runtimeRecoveryBackoff); err != nil {
-			return openedSession{}, fmt.Errorf("recover session deletion: %w", err)
+		if err := session.RecoverDeletion(ctx, runtime, authoring, sessionID, policy); err != nil {
+			opened.deletionIssue = fmt.Errorf("recover session deletion: %w", err)
 		}
-		recovered, err := runworkflow.RecoverSteer(ctx, runtime, authoring, sessionID, policy, runtimeRecoveryBackoff)
+		recovered, err := runworkflow.RecoverSteer(ctx, runtime, authoring, sessionID, policy)
 		if err != nil {
 			failure := fmt.Errorf("recover steer command: %w", err)
-			if !errors.Is(err, runworkflow.ErrSteerReplayUnavailable) {
+			if !mutation.OutcomeUnknown(err) {
 				return openedSession{}, failure
 			}
 			opened.steerIssue = failure
 		}
 		opened.steer = recovered
-		if err := session.RecoverRollback(ctx, runtime, authoring, sessionID, policy, runtimeRecoveryBackoff); err != nil {
-			if !errors.Is(err, mutation.ErrReplayGuaranteeUnavailable) {
-				return openedSession{}, fmt.Errorf("recover session rollback: %w", err)
+		if pending, ok := authoring.PendingSessionRollback(sessionID); ok && pending.Restoration == nil {
+			opened.rollbackIssue = policy.Admit(pending.Replay)
+			if opened.rollbackIssue == nil {
+				opened.rollbackIssue = errors.New("use /rollback retry to request the original receipt")
 			}
-			opened.rollbackIssue = err
 		}
 	}
 	snapshot, err := session.Open(ctx, runtime, sessionID, workspace)
@@ -57,10 +58,10 @@ func openTerminalSession(
 
 func (o openedSession) recoveryNotices() []string {
 	var notices []string
-	if refused := o.steer.Refusal(); refused != nil {
-		notices = append(notices, "steer recovery was refused and attachments returned to the draft · "+refused.Error())
+	if o.deletionIssue != nil {
+		notices = append(notices, o.deletionIssue.Error())
 	}
-	if result, confirmed := o.steer.Accepted(); confirmed && result.Retired() {
+	if result := o.steer; result.Outcome() == mutation.Confirmed && result.Retired() {
 		notices = append(notices, retiredSteerNotice(result))
 	}
 	if o.rollbackIssue != nil {

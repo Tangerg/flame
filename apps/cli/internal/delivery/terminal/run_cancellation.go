@@ -8,7 +8,6 @@ import (
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -83,9 +82,7 @@ func (r *runs) stageOpeningCancellation() (workbench.PendingRun, bool, error) {
 
 func (r *runs) reconcileCanceledStart(pending workbench.PendingRun) {
 	r.tasks.operations.GoSession(pendingRunRecoveryOperation, func(ctx context.Context, lease operationLease) {
-		opened, err := openStartRunWithBackoff(
-			ctx, r.runtime, r.workbench, pending, r.replayPolicy, runtimeRecoveryBackoff,
-		)
+		opened, err := runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
 		if context.Cause(ctx) != nil {
 			return
 		}
@@ -117,22 +114,6 @@ func (r *runs) reconcileCanceledStart(pending workbench.PendingRun) {
 			})
 		})
 	})
-}
-
-func openStartRunWithBackoff(
-	ctx context.Context,
-	runtime runworkflow.OpeningSource,
-	store *workbench.Store,
-	pending workbench.PendingRun,
-	replayPolicy mutation.ReplayPolicy,
-	backoff retry.Backoff,
-) (runworkflow.Opening, error) {
-	return mutation.ConfirmAdmitted(
-		ctx, backoff, nil,
-		func(ctx context.Context) (runworkflow.Opening, error) {
-			return runworkflow.OpenPendingStart(ctx, runtime, store, pending, replayPolicy)
-		},
-	)
 }
 
 func (r *runs) retireCanceledStart(pending workbench.PendingRun) error {
@@ -206,8 +187,8 @@ func (r *runs) cancelRootRun(
 	target conversation.CancelRun,
 	replayGuard authoring.ReplayGuard,
 ) error {
-	result, err := mutation.ConfirmAdmitted(
-		ctx, runtimeRecoveryBackoff, mutation.ReplayAdmission(r.replayPolicy, replayGuard),
+	result, err := mutation.Submit(
+		ctx, r.replayPolicy, replayGuard,
 		func(ctx context.Context) (conversation.RunCancellation, error) {
 			if r.workbench != nil {
 				if err := r.workbench.CancellationReady(target.CommandID); err != nil {
@@ -298,8 +279,8 @@ func (r *runs) cancelRuntimeNow(
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ownerCtx), runtimeControlTimeout)
 	defer cancel()
-	result, err := mutation.ConfirmAdmitted(
-		ctx, runtimeRecoveryBackoff, mutation.ReplayAdmission(r.replayPolicy, replayGuard),
+	result, err := mutation.Submit(
+		ctx, r.replayPolicy, replayGuard,
 		func(ctx context.Context) (conversation.RunCancellation, error) {
 			if r.workbench != nil {
 				if err := r.workbench.CancellationReady(target.CommandID); err != nil {
@@ -324,9 +305,7 @@ func (r *runs) cancelRuntimeNow(
 func (r *runs) cancelOpeningRunNow(ownerCtx context.Context, pending workbench.PendingRun) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ownerCtx), runtimeControlTimeout)
 	defer cancel()
-	opened, err := openStartRunWithBackoff(
-		ctx, r.runtime, r.workbench, pending, r.replayPolicy, runtimeRecoveryBackoff,
-	)
+	opened, err := runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
 	if errors.Is(err, conversation.ErrOpeningRetired) {
 		return r.retireCanceledStart(pending)
 	}

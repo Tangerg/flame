@@ -77,14 +77,12 @@ export interface AgentSteerSubmission extends Promise<{
   userItemId: string;
 }> {
   readonly idempotencyKey: string;
-  readonly inputIdentity: Promise<string>;
   retry(): AgentSteerSubmission;
 }
 
 export interface AgentUnresolvedSteer {
   idempotencyKey: string;
   runId: string;
-  userItemId: string | null;
   input: AgentInput;
   retry(): AgentSteerSubmission;
 }

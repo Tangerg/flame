@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-01.10",
+  "protocolVersion": "2026-12-01.11",
   "features": [
     "reasoning",
     "multimodal",
@@ -4248,10 +4248,7 @@
       "discriminator": "type",
       "variants": [
         {
-          "tag": "notRecorded",
-          "optional": [
-            "candidateUserItemId"
-          ]
+          "tag": "notRecorded"
         },
         {
           "tag": "accepted",
@@ -9240,14 +9237,6 @@
         },
         {
           "field": "userItemId",
-          "constraint": "maxLength(256)"
-        },
-        {
-          "field": "candidateUserItemId",
-          "constraint": "identity"
-        },
-        {
-          "field": "candidateUserItemId",
           "constraint": "maxLength(256)"
         }
       ]

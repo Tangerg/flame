@@ -100,6 +100,7 @@ export interface AgentSessionViewPort {
   useCurrentRootRunning(): boolean;
   useHasPrecedingRootRun(runId: string | null): boolean;
   useRootNarrativeMessages(): Message[];
+  useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];
   useProblem(): DisplayedSessionProblem | null;
   useOpeningCommands(): readonly AgentOpeningCommand[];
