@@ -10,27 +10,28 @@ import (
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 )
 
-func (a *AgentMemoryStore) AppendLedger(ctx context.Context, batch agentmemory.FactBatch) ([]agentmemory.LedgerFact, error) {
+func (a *AgentMemoryStore) AppendLedger(ctx context.Context, batch agentmemory.FactBatch) (int64, error) {
 	normalized, err := batch.Normalize()
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	if len(normalized.Facts) == 0 {
-		return nil, nil
+		return 0, nil
 	}
-	var inserted []agentmemory.LedgerFact
+	day := normalized.CapturedAt.Format(time.DateOnly)
+	var inserted int64
 	err = a.db.RunInTx(ctx, func(ctx context.Context) error {
 		for _, fact := range normalized.Facts {
 			result, execContextErr := a.db.Executor(ctx).ExecContext(ctx,
-				`INSERT OR IGNORE INTO agent_memory_ledger(
+				`INSERT INTO agent_memory_ledger(
 					project, day, session_id, fact, digest, captured_at
-				) VALUES (?, ?, ?, ?, ?, ?)`,
+				) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(project, digest) DO NOTHING`,
 				normalized.Project,
-				normalized.Day,
+				day,
 				normalized.SessionID,
 				fact,
 				agentmemory.Digest(fact),
-				normalized.CapturedAt.UTC().UnixNano(),
+				normalized.CapturedAt.UnixNano(),
 			)
 			if execContextErr != nil {
 				return fmt.Errorf("sqlite: append agent memory ledger: %w", execContextErr)
@@ -39,24 +40,12 @@ func (a *AgentMemoryStore) AppendLedger(ctx context.Context, batch agentmemory.F
 			if execContextErr != nil {
 				return fmt.Errorf("sqlite: inspect agent memory append: %w", execContextErr)
 			}
-			if changed == 0 {
-				continue
-			}
-			sequence, execContextErr := result.LastInsertId()
-			if execContextErr != nil {
-				return fmt.Errorf("sqlite: read agent memory sequence: %w", execContextErr)
-			}
-			inserted = append(inserted, agentmemory.LedgerFact{
-				Sequence:   sequence,
-				Day:        normalized.Day,
-				Content:    fact,
-				CapturedAt: normalized.CapturedAt.UTC(),
-			})
+			inserted += changed
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	return inserted, nil
 }

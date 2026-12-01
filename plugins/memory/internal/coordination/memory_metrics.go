@@ -23,9 +23,9 @@ var publishedMemoryGenerationCounter = sync.OnceValue(func() metric.Int64Counter
 	return counter
 })
 
-func recordExtractedFacts(ctx context.Context, count int) {
+func recordExtractedFacts(ctx context.Context, count int64) {
 	if count > 0 {
-		extractedFactCounter().Add(ctx, int64(count))
+		extractedFactCounter().Add(ctx, count)
 	}
 }
 

@@ -25,8 +25,12 @@ import (
 func TestMemoryMaintenanceCommittedReplyLossRecoversWithoutAnotherModelCall(t *testing.T) {
 	source, evidence := managedMessageLossPackage(t, "memory", memorycontract.MaintainV2Method, "response")
 	data := t.TempDir()
-	project, err := filepath.EvalSymlinks(t.TempDir())
+	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
+		t.Fatal(err)
+	}
+	project := filepath.Join(root, "workspace ")
+	if err := os.Mkdir(project, 0700); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -127,15 +131,22 @@ func TestMemoryMaintenanceCommittedReplyLossRecoversWithoutAnotherModelCall(t *t
 	}
 }
 
-func TestMemoryMaintenanceRetainsAnInvalidSessionRefusal(t *testing.T) {
-	r := poMCPOpen(t, poMCPConfig(t))
-	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	request := installedCapabilityRequests(t, installed, "memory-provider", memorycontract.CapabilityJSON)
-	input := memorycontract.MaintenanceInput{
-		Compacted: true, SessionId: "unparsed session", Project: t.TempDir(),
-		Conversation: &memorycontract.Conversation{MessageCount: generatedNumber(t, "4"), Transcript: "captured conversation"},
+func TestMemoryMaintenanceRetainsInvalidInputRefusals(t *testing.T) {
+	for _, test := range []struct{ name, session, project string }{
+		{"session ID", "unparsed session", t.TempDir()},
+		{"blank workspace", "ses_maintenance", " \t"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := poMCPOpen(t, poMCPConfig(t))
+			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
+			request := installedCapabilityRequests(t, installed, "memory-provider", memorycontract.CapabilityJSON)
+			input := memorycontract.MaintenanceInput{
+				Compacted: true, SessionId: test.session, Project: test.project,
+				Conversation: &memorycontract.Conversation{MessageCount: generatedNumber(t, "4"), Transcript: "captured conversation"},
+			}
+			requireReplayablePluginRefusal(t, r, request(memorycontract.MaintainV2Method, input), pluginmcp.InvalidInputCode)
+		})
 	}
-	requireReplayablePluginRefusal(t, r, request(memorycontract.MaintainV2Method, input), pluginmcp.InvalidInputCode)
 }
 
 func memoryContract(t *testing.T) *plugincontract.Capability {

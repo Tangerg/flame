@@ -36,7 +36,7 @@ type completion interface {
 }
 
 type CurationStore interface {
-	AppendLedger(context.Context, agentmemory.FactBatch) ([]agentmemory.LedgerFact, error)
+	AppendLedger(context.Context, agentmemory.FactBatch) (int64, error)
 	PendingLedger(ctx context.Context, project string, watermark int64, limit int) ([]agentmemory.LedgerFact, error)
 	State(ctx context.Context, project string) (agentmemory.State, error)
 	GenerationItems(ctx context.Context, project string) ([]agentmemory.Item, error)
@@ -62,6 +62,9 @@ func (m *MemoryConsolidator) Prepare(ctx context.Context, sessionID identity.Ses
 	if sessionID.IsZero() || project == "" {
 		return nil, nil
 	}
+	if err := agentmemory.ValidateTarget(agentmemory.ScopeProject, project); err != nil {
+		return nil, errors.Join(ErrInvalidInput, err)
+	}
 	now := time.Now()
 	if messages.MessageCount >= minExtractionMessages {
 		if err := m.extract(ctx, sessionID, project, messages, now); err != nil {
@@ -83,14 +86,13 @@ func (m *MemoryConsolidator) extract(ctx context.Context, sessionID identity.Ses
 	appended, err := m.memory.AppendLedger(ctx, agentmemory.FactBatch{
 		Project:    project,
 		SessionID:  sessionID,
-		Day:        now.Format(time.DateOnly),
 		Facts:      facts,
 		CapturedAt: now,
 	})
 	if err != nil {
 		return fmt.Errorf("memory extraction: append daily ledger: %w", err)
 	}
-	recordExtractedFacts(ctx, len(appended))
+	recordExtractedFacts(ctx, appended)
 	return nil
 }
 

@@ -7,6 +7,10 @@ configuration. It supplies a captured conversation and the actual compaction fac
 the backend decides whether extraction and curation are due. Publication uses the
 same watermark compare-and-set and human-review invariants as every other write.
 
+Extraction and curation use the exact same target. Workspace-scoped facts keep
+the resolved directory name, including spaces. The ledger records the local
+calendar day of capture alongside the capture instant.
+
 Generation Fold receives the complete current project target, including user
 items, pinned proposals and rejection tombstones. The Domain alone decides
 pruning: only absent, unpinned automatic pending proposals are eligible. Storage
@@ -136,9 +140,9 @@ leaves committed extraction pending and resumes its fold after restart. Human ed
 and review remain authoritative throughout.
 
 Maintenance durably binds its original command before model work. A malformed
-Session ID on a compaction returns a replayable `invalid_input` refusal before
-model dispatch. An admitted command with no final reply remains unconfirmed across
-restart. A subsequent maintenance command with its own identity may fold the
+Session ID or whitespace-only workspace on a compaction returns a replayable
+`invalid_input` refusal before model dispatch. An admitted command with no final
+reply remains unconfirmed across restart. A subsequent maintenance command may fold the
 retained pending ledger.
 Publication commits watermark, items and the original maintenance reply in one
 short private transaction. Receipt failure rolls publication back and preserves

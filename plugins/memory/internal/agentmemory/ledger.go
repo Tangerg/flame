@@ -3,7 +3,6 @@ package agentmemory
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
@@ -13,22 +12,16 @@ import (
 type FactBatch struct {
 	Project    string
 	SessionID  identity.SessionID
-	Day        string
 	Facts      []string
 	CapturedAt time.Time
 }
 
 func (f FactBatch) Normalize() (FactBatch, error) {
-	f.Project = strings.TrimSpace(f.Project)
-	if f.Project == "" {
-		return FactBatch{}, errors.New("agentmemory: fact batch project is required")
+	if err := ValidateTarget(ScopeProject, f.Project); err != nil {
+		return FactBatch{}, err
 	}
 	if f.SessionID.IsZero() {
 		return FactBatch{}, errors.New("agentmemory: fact batch session is required")
-	}
-	day, err := time.Parse(time.DateOnly, f.Day)
-	if err != nil || day.Format(time.DateOnly) != f.Day {
-		return FactBatch{}, fmt.Errorf("agentmemory: invalid ledger day %q", f.Day)
 	}
 	if f.CapturedAt.IsZero() {
 		return FactBatch{}, errors.New("agentmemory: fact batch capture time is required")
@@ -36,10 +29,11 @@ func (f FactBatch) Normalize() (FactBatch, error) {
 	if err := instant.Validate(f.CapturedAt); err != nil {
 		return FactBatch{}, fmt.Errorf("agentmemory: fact batch capture time: %w", err)
 	}
-	f.Facts, err = normalizeFactList(f.Facts, MaxFactsPerBatch, "fact batch")
+	facts, err := normalizeFactList(f.Facts, MaxFactsPerBatch, "fact batch")
 	if err != nil {
 		return FactBatch{}, err
 	}
+	f.Facts = facts
 	return f, nil
 }
 
