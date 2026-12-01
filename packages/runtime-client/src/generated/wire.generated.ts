@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-01.8";
+export const PROTOCOL_VERSION = "2026-12-01.9";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 32;
@@ -149,6 +149,7 @@ export const PROBLEM_CODES = {
   "session_busy": -32018,
   "session_has_active_run": -32023,
   "session_not_found": -32002,
+  "shell_not_found": -32051,
   "skill_not_found": -32034,
   "skill_unavailable": -32035,
   "stale_segment": -32026,
@@ -204,6 +205,7 @@ export const PROBLEM_RECOVERY = {
   "session_busy": "refetch",
   "session_has_active_run": "promptUser",
   "session_not_found": "refetch",
+  "shell_not_found": "refetch",
   "skill_not_found": "refetch",
   "skill_unavailable": "promptUser",
   "stale_segment": "refetch",
@@ -1297,6 +1299,8 @@ export type PageOfRunRef = Page<RunRef>;
 
 export type PageOfSession = Page<Session>;
 
+export type PageOfSessionShell = Page<SessionShell>;
+
 export type PageOfSkillProposal = Page<SkillProposal>;
 
 export type PageOfTaskWorktree = Page<TaskWorktree>;
@@ -1794,6 +1798,7 @@ export type ProblemData =
   | { type: "session_busy"; detail?: string; docUrl?: string }
   | { type: "session_has_active_run"; activeRun: ActiveRunRef; detail?: string; docUrl?: string }
   | { type: "session_not_found"; detail?: string; docUrl?: string }
+  | { type: "shell_not_found"; detail?: string; docUrl?: string }
   | { type: "skill_not_found"; detail?: string; docUrl?: string }
   | { type: "skill_unavailable"; detail?: string; docUrl?: string }
   | { type: "stale_segment"; detail?: string; docUrl?: string }
@@ -1914,6 +1919,12 @@ export interface ReadPluginResourceRequest {
   digest: string;
   installationId: string;
   path: string;
+}
+
+export interface ReadSessionShellRequest {
+  offset?: number;
+  sessionId: string;
+  shellId: string;
 }
 
 export interface ReadinessStatus {
@@ -2290,6 +2301,30 @@ export type SessionProjectChange =
 
 export type SessionProjectChangeType = "set" | "clear";
 
+export interface SessionShell {
+  command: string;
+  directory: string;
+  exit?: ShellExit;
+  id: string;
+  startedAt: string;
+}
+
+export interface SessionShellOutput {
+  base64: string;
+  dropped: boolean;
+  exit?: ShellExit;
+  hasMore: boolean;
+  issue?: string;
+  nextOffset: number;
+  offset: number;
+  shellId: string;
+}
+
+export interface SessionShellRequest {
+  sessionId: string;
+  shellId: string;
+}
+
 export interface SessionSnapshot {
   goal?: Goal;
   interrupts: PendingInterruptSet[];
@@ -2371,6 +2406,13 @@ export interface SetPluginReleaseTrackingRequest {
 export interface SetProjectBackgroundPolicyRequest {
   policy: ProjectBackgroundPolicy;
   projectId: string;
+}
+
+export interface ShellExit {
+  code: number;
+  durationMillis: number;
+  info: string;
+  killed: boolean;
 }
 
 export interface Skill {
@@ -2579,7 +2621,7 @@ export interface ToolInvocation {
 }
 
 export type ToolRef =
-  | { type: "builtIn"; name: "apply_patch" | "ask_user" | "create_goal" | "delegate_task" | "edit" | "enter_plan_mode" | "exit_plan_mode" | "get_goal" | "glob" | "grep" | "list_skills" | "load_skill" | "propose_skill" | "read" | "read_shell_output" | "read_skill_resource" | "read_tool_result" | "report_goal_outcome" | "run_script" | "search_tools" | "set_plan" | "shell" | "stop_shell" }
+  | { type: "builtIn"; name: "apply_patch" | "ask_user" | "create_goal" | "delegate_task" | "edit" | "enter_plan_mode" | "exit_plan_mode" | "get_goal" | "glob" | "grep" | "list_skills" | "load_skill" | "propose_skill" | "read" | "read_shell_output" | "read_skill_resource" | "read_tool_result" | "release_shell" | "report_goal_outcome" | "run_script" | "search_tools" | "set_plan" | "shell" | "stop_shell" }
   | { type: "mcp"; name: string; server: MCPServerID };
 
 export type ToolRefType = "builtIn" | "mcp";

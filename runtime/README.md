@@ -1698,15 +1698,15 @@ Unicode characters in both the transcript owner and its schema projection.
 
 ## Background shell lifetime
 
-Background commands remain addressable after they exit until `read_shell_output`
-consumes their final output page. The original process owner holds one temporary
-log and its cursor; there is no second log registry. Reads return at most 256 KiB,
-with byte offsets and a `has_more_output` continuation indicator. Final consumption
-releases the original shell handle and log; later reads report absence. Compaction
-reminders retain finished handles with unread pages. Stopping a command preserves
-its unread output, while Session, workspace and Runtime teardown reclaim the
-owned process and log. These temporary logs do not survive a Runtime restart;
-already observed pages remain in their ordinary durable Tool results.
+Background commands keep their original Session, handle and output across client
+disconnects while the serving Runtime stays alive. The original shell owner
+keeps one temporary log. Each read supplies its byte offset and returns at most
+256 KiB. Use the returned next offset for subsequent pages, and replay any page
+by providing its original offset. This applies after exit, including the final
+page. A stop request targets the original command. Read its observed exit before
+releasing the handle and log. Session, workspace and Runtime teardown also
+reclaim their processes and logs. Runtime restart makes the transient shell
+handle unavailable. Observed Tool pages remain in the durable transcript.
 
 Output admission is bounded to 8 MiB per command, 64 MiB across the Runtime's
 retained logs and 256 retained handles. Capacity or disk failure stops the original
@@ -1714,17 +1714,18 @@ command and reports the failure together with the recorded prefix. Later bytes
 never evict earlier diagnostics. Remaining pages stay readable under the same
 handle, including when a waiting read is canceled.
 
-The shell owner reads output and retires a completed handle as one operation.
-A terminal cleanup failure retains the handle and unread bytes for teardown,
-and reads continue to report that failure. Tool errors preserve already observed
-output through Scope's `CallError` evidence, including cancellation after process
-execution; that evidence does not declare an uncertain command safe to retry.
-
-Reading or stopping a shell requires its owning Session, even when another Session knows the exact shell ID. Host teardown retains its authority to stop a Session, a shared workspace, or the complete Runtime. A call canceled before process admission cannot launch a detached command.
+Use `sessions.shells.list` to find handles in the owning Session and
+`sessions.shells.read` to inspect the original log with base64 bytes, offsets and
+the observed exit. `sessions.shells.stop` requests a stop. `sessions.shells.release`
+requires a finished process and successful cleanup. All four operations scope
+access to the original Session. For agent calls, use `read_shell_output`,
+`stop_shell` and `release_shell`. A cleanup failure leaves the original handle
+and recorded output available for inspection and teardown. Tool errors carry
+already observed pages through Scope's `CallError` evidence.
 
 Shell output uses Scope's `tools/content.Content`: `stdout` has `encoding`
 (`utf8` or `base64`) and `data`. A page may end inside a UTF-8 character without
-losing the original bytes. Background and unread terminal output retains its
+losing the original bytes. Background and paged foreground output retains its
 `shell_id`; pages report `status`, `offset`, `next_offset` and
 `has_more_output`. `output_dropped` reports an explicit recording failure, never
 silent ring-buffer eviction. The transcript and clients preserve paging metadata

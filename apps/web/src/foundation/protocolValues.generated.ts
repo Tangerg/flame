@@ -63,6 +63,7 @@ export const BUILTIN_TOOL_NAMES = [
   "read_shell_output",
   "read_skill_resource",
   "read_tool_result",
+  "release_shell",
   "report_goal_outcome",
   "run_script",
   "search_tools",

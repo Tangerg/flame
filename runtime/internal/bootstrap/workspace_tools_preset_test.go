@@ -20,7 +20,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 				return fmt.Errorf("request lost the workspace read tool %s", name)
 			}
 		}
-		for _, name := range []builtin.Name{builtin.Edit, builtin.ApplyPatch, builtin.Shell, builtin.ReadShellOutput, builtin.StopShell} {
+		for _, name := range []builtin.Name{builtin.Edit, builtin.ApplyPatch, builtin.Shell, builtin.ReadShellOutput, builtin.StopShell, builtin.ReleaseShell} {
 			if offered := hasToolDefinition(request.Tools, string(name)); offered != coding {
 				return fmt.Errorf("workspace tool %s offered=%t, want %t", name, offered, coding)
 			}

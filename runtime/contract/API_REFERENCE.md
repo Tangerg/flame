@@ -5,13 +5,17 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-01.8` · 117 methods
+Protocol `2026-12-01.9` · 121 methods
 
 ## Methods
 
 | method | operation | response | retry | run replay cursor | pagination | materializes | features | documented errors |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `runtime.discover` | query | unary | none | none | none | — | — | — |
+| `sessions.shells.list` | query | unary | none | none | none | — | — | `session_not_found` |
+| `sessions.shells.read` | query | unary | none | none | none | — | — | `session_not_found`, `shell_not_found` |
+| `sessions.shells.stop` | command | unary | ownerResponse | none | none | — | — | `session_not_found`, `shell_not_found` |
+| `sessions.shells.release` | command | unary | ownerResponse | none | none | — | — | `session_not_found`, `shell_not_found`, `session_busy` |
 | `sessions.trajectory` | query | unary | none | none | cursor | `runs.list`, `items.list`, `modelInvocations.list`, `modelInvocations.endpoints` | `childRuns` | `session_not_found`, `capability_not_negotiated` |
 | `sessions.exportTrajectory` | query | unary | none | none | none | `sessions.get`, `runs.list`, `items.list`, `modelInvocations.list`, `plan.get` | `sessionExport` | `session_not_found`, `session_busy`, `export_too_large`, `capability_not_negotiated` |
 | `sessions.list` | query | unary | none | none | cursor | — | — | — |
@@ -224,6 +228,7 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `session_busy` | — | `detail`, `docUrl` |
 | `session_has_active_run` | `activeRun` | `detail`, `docUrl` |
 | `session_not_found` | — | `detail`, `docUrl` |
+| `shell_not_found` | — | `detail`, `docUrl` |
 | `skill_not_found` | — | `detail`, `docUrl` |
 | `skill_unavailable` | — | `detail`, `docUrl` |
 | `stale_segment` | — | `detail`, `docUrl` |

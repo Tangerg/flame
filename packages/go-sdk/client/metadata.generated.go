@@ -8,6 +8,10 @@ import (
 
 var methodMetadata = map[string]methodMeta{
 	"runtime.discover":                 {Name: "runtime.discover", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.DiscoverResponse](), Event: nil, ResultNullable: false},
+	"sessions.shells.list":             {Name: "sessions.shells.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.SessionShell]](), Event: nil, ResultNullable: false},
+	"sessions.shells.read":             {Name: "sessions.shells.read", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionShellOutput](), Event: nil, ResultNullable: false},
+	"sessions.shells.stop":             {Name: "sessions.shells.stop", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
+	"sessions.shells.release":          {Name: "sessions.shells.release", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
 	"sessions.trajectory":              {Name: "sessions.trajectory", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.TrajectoryEntry]](), Event: nil, ResultNullable: false},
 	"sessions.exportTrajectory":        {Name: "sessions.exportTrajectory", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ExportTrajectoryResponse](), Event: nil, ResultNullable: false},
 	"sessions.list":                    {Name: "sessions.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Session]](), Event: nil, ResultNullable: false},
@@ -196,6 +200,7 @@ var problemCodes = map[string]int{
 	"session_busy":                        -32018,
 	"session_has_active_run":              -32023,
 	"session_not_found":                   -32002,
+	"shell_not_found":                     -32051,
 	"skill_not_found":                     -32034,
 	"skill_unavailable":                   -32035,
 	"stale_segment":                       -32026,

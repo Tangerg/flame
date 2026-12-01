@@ -230,6 +230,7 @@ export type WireTypeName =
   | "PageOfProvider"
   | "PageOfRunRef"
   | "PageOfSession"
+  | "PageOfSessionShell"
   | "PageOfSkillProposal"
   | "PageOfTaskWorktree"
   | "PageOfToolSpec"
@@ -332,6 +333,7 @@ export type WireTypeName =
   | "ReadFileRequest"
   | "ReadPluginLocaleRequest"
   | "ReadPluginResourceRequest"
+  | "ReadSessionShellRequest"
   | "ReadinessStatus"
   | "RecordedToolSource"
   | "RecordedUsage"
@@ -395,6 +397,9 @@ export type WireTypeName =
   | "SessionForkPreview"
   | "SessionProjectChange"
   | "SessionProjectChangeType"
+  | "SessionShell"
+  | "SessionShellOutput"
+  | "SessionShellRequest"
   | "SessionSnapshot"
   | "SessionStatus"
   | "SessionTrajectory"
@@ -408,6 +413,7 @@ export type WireTypeName =
   | "SetPluginEnablementRequest"
   | "SetPluginReleaseTrackingRequest"
   | "SetProjectBackgroundPolicyRequest"
+  | "ShellExit"
   | "Skill"
   | "SkillDetail"
   | "SkillDetailRequest"
@@ -2653,6 +2659,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     data: array(ref(() => CHECKS.Session)),
     nextCursor: allOf([text(), maxLength(65536)]),
   }, ["data"]),
+  PageOfSessionShell: object({
+    data: array(ref(() => CHECKS.SessionShell)),
+    nextCursor: allOf([text(), maxLength(65536)]),
+  }, ["data"]),
   PageOfSkillProposal: object({
     data: array(ref(() => CHECKS.SkillProposal)),
     nextCursor: allOf([text(), maxLength(65536)]),
@@ -3663,6 +3673,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
+        type: literal("shell_not_found"),
+      }, ["type"]),
+      fields({
+        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
         type: literal("skill_not_found"),
       }, ["type"]),
       fields({
@@ -3861,6 +3878,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
     path: text(),
   }, ["componentId", "digest", "installationId", "path"]),
+  ReadSessionShellRequest: object({
+    offset: integer(),
+    sessionId: text(),
+    shellId: text(),
+  }, ["sessionId", "shellId"]),
   ReadinessStatus: object({
     checks: record(ref(() => CHECKS.HealthStatus)),
     instanceId: text(),
@@ -4538,6 +4560,27 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   SessionProjectChangeType: enumOf(["set", "clear"]),
+  SessionShell: object({
+    command: text(),
+    directory: text(),
+    exit: ref(() => CHECKS.ShellExit),
+    id: text(),
+    startedAt: text(),
+  }, ["command", "directory", "id", "startedAt"]),
+  SessionShellOutput: object({
+    base64: text(),
+    dropped: flag(),
+    exit: ref(() => CHECKS.ShellExit),
+    hasMore: flag(),
+    issue: text(),
+    nextOffset: integer(),
+    offset: integer(),
+    shellId: text(),
+  }, ["base64", "dropped", "hasMore", "nextOffset", "offset", "shellId"]),
+  SessionShellRequest: object({
+    sessionId: text(),
+    shellId: text(),
+  }, ["sessionId", "shellId"]),
   SessionSnapshot: object({
     goal: ref(() => CHECKS.Goal),
     interrupts: array(ref(() => CHECKS.PendingInterruptSet)),
@@ -4630,6 +4673,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     policy: ref(() => CHECKS.ProjectBackgroundPolicy),
     projectId: text(),
   }, ["policy", "projectId"]),
+  ShellExit: object({
+    code: integer(),
+    durationMillis: integer(),
+    info: text(),
+    killed: flag(),
+  }, ["code", "durationMillis", "info", "killed"]),
   Skill: object({
     description: text(),
     installation: ref(() => CHECKS.SkillInstallation),
@@ -4964,7 +5013,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     }, []),
     oneOf([
       fields({
-        name: enumOf(["apply_patch", "ask_user", "create_goal", "delegate_task", "edit", "enter_plan_mode", "exit_plan_mode", "get_goal", "glob", "grep", "list_skills", "load_skill", "propose_skill", "read", "read_shell_output", "read_skill_resource", "read_tool_result", "report_goal_outcome", "run_script", "search_tools", "set_plan", "shell", "stop_shell"]),
+        name: enumOf(["apply_patch", "ask_user", "create_goal", "delegate_task", "edit", "enter_plan_mode", "exit_plan_mode", "get_goal", "glob", "grep", "list_skills", "load_skill", "propose_skill", "read", "read_shell_output", "read_skill_resource", "read_tool_result", "release_shell", "report_goal_outcome", "run_script", "search_tools", "set_plan", "shell", "stop_shell"]),
         server: absent(),
         type: literal("builtIn"),
       }, ["name", "type"]),
@@ -5221,6 +5270,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
 
 const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "runtime.discover": object({}, []),
+  "sessions.shells.list": ref(() => CHECKS.GetSessionRequest),
+  "sessions.shells.read": ref(() => CHECKS.ReadSessionShellRequest),
+  "sessions.shells.stop": ref(() => CHECKS.SessionShellRequest),
+  "sessions.shells.release": ref(() => CHECKS.SessionShellRequest),
   "sessions.trajectory": ref(() => CHECKS.ListSessionTrajectoryRequest),
   "sessions.exportTrajectory": ref(() => CHECKS.ExportTrajectoryRequest),
   "sessions.list": ref(() => CHECKS.ListSessionsRequest),
@@ -5348,6 +5401,10 @@ export function validateMethodParams(method: WireMethodName, value: unknown): Wi
 
 const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "runtime.discover": ref(() => CHECKS.DiscoverResponse),
+  "sessions.shells.list": ref(() => CHECKS.PageOfSessionShell),
+  "sessions.shells.read": ref(() => CHECKS.SessionShellOutput),
+  "sessions.shells.stop": object({}, []),
+  "sessions.shells.release": object({}, []),
   "sessions.trajectory": ref(() => CHECKS.PageOfTrajectoryEntry),
   "sessions.exportTrajectory": ref(() => CHECKS.ExportTrajectoryResponse),
   "sessions.list": ref(() => CHECKS.PageOfSession),

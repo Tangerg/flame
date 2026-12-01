@@ -19,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
 	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
 const (
@@ -46,7 +47,6 @@ type Shells struct {
 
 var (
 	errShellsClosed           = errors.New("exec: shells closed")
-	ErrShellNotFound          = errors.New("exec: shell not found")
 	errShellIdentityExhausted = errors.New("exec: shell identity sequence exhausted")
 	errShellCapacity          = errors.New("exec: retained shell capacity reached; read completed output or stop owned shells")
 )
@@ -127,19 +127,11 @@ type Shell struct {
 	log         *os.File
 	logPath     string
 	logBytes    int64
-	readPos     int64
 	spoolBytes  *atomic.Int64
 	logReleased bool
 	outputErr   error
-	exit        Exit
+	exit        session.ShellExit
 	cleanup     error
-}
-
-type Exit struct {
-	Info     string
-	Code     int
-	Killed   bool
-	Duration time.Duration
 }
 
 const NoExitStatus = -1
@@ -261,41 +253,38 @@ func (s *Shells) Launch(ctx context.Context, sessionID, cwd, command string, tim
 }
 
 func (s *Shells) Get(sessionID, id string) (*Shell, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, sh, err := s.ownedShell(sessionID, id)
+	return sh, err == nil
+}
+
+func (s *Shells) ownedShell(sessionID, id string) (shellID, *Shell, error) {
 	identity, valid := parseShellID(id)
-	if !valid {
-		return nil, false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	sh, ok := s.shells[identity]
-	if !ok || sh.sessionID != sessionID {
-		return nil, false
+	if !valid || !ok || sh.sessionID != sessionID {
+		return shellID{}, nil, fmt.Errorf("%w: %q", session.ErrShellNotFound, id)
 	}
-	return sh, true
+	return identity, sh, nil
 }
 
-type RetainedShell struct {
-	ID      string
-	Command string
-}
-
-func (s *Shells) RetainedForSession(sessionID string) []RetainedShell {
+func (s *Shells) RetainedForSession(sessionID string) []session.Shell {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []RetainedShell
+	var out []session.Shell
 	for id, sh := range s.shells {
 		if sh.sessionID == sessionID {
-			out = append(out, RetainedShell{ID: id.String(), Command: sh.command})
+			out = append(out, session.Shell{ID: id.String(), Command: sh.command, Directory: sh.cwd, StartedAt: sh.started.UTC(), Exit: sh.observedExit()})
 		}
 	}
-	slices.SortFunc(out, func(a, b RetainedShell) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(out, func(a, b session.Shell) int { return strings.Compare(a.ID, b.ID) })
 	return out
 }
 
 func (s *Shells) Kill(sessionID, id string) (running bool, err error) {
 	sh, ok := s.Get(sessionID, id)
 	if !ok {
-		return false, fmt.Errorf("%w: %q", ErrShellNotFound, id)
+		return false, fmt.Errorf("%w: %q", session.ErrShellNotFound, id)
 	}
 	if sh.finished() {
 		return false, nil
@@ -307,38 +296,36 @@ func (s *Shells) Kill(sessionID, id string) (running bool, err error) {
 	return true, nil
 }
 
-type Output struct {
-	ShellID    string
-	Text       string
-	Dropped    bool
-	Offset     int64
-	NextOffset int64
-	HasMore    bool
-	Exit       *Exit
-}
-
-func (s *Shells) Read(sessionID, id string) (Output, error) {
-	identity, valid := parseShellID(id)
-	if !valid {
-		return Output{}, fmt.Errorf("%w: %q", ErrShellNotFound, id)
-	}
+func (s *Shells) Read(sessionID, id string, offset int64) (session.ShellOutput, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sh, found := s.shells[identity]
-	if !found || sh.sessionID != sessionID {
-		return Output{}, fmt.Errorf("%w: %q", ErrShellNotFound, id)
+	_, sh, err := s.ownedShell(sessionID, id)
+	if err != nil {
+		return session.ShellOutput{}, err
 	}
-	output, retire, err := sh.read()
-	if retire {
-		if releaseErr := sh.releaseLog(); releaseErr != nil {
-			err = errors.Join(err, releaseErr)
-		} else {
-			delete(s.shells, identity)
-			return output, err
-		}
-	}
+	output, err := sh.read(offset)
 	output.ShellID = id
 	return output, err
+}
+
+func (s *Shells) Release(sessionID, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	identity, sh, err := s.ownedShell(sessionID, id)
+	if err != nil {
+		return err
+	}
+	if !sh.finished() {
+		return session.ErrShellRunning
+	}
+	if err := sh.cleanupFailure(); err != nil {
+		return err
+	}
+	if err := sh.releaseLog(); err != nil {
+		return err
+	}
+	delete(s.shells, identity)
+	return nil
 }
 
 func (s *Shells) StopSession(sessionID string) error {
@@ -485,7 +472,7 @@ func (s *shellProcessOwner) stop() error {
 
 func (s *Shell) finish(info string, code int, killed bool, cleanup error) {
 	s.mu.Lock()
-	s.exit = Exit{Info: info, Code: code, Killed: killed, Duration: time.Since(s.started)}
+	s.exit = session.ShellExit{Info: info, Code: code, Killed: killed, Duration: time.Since(s.started)}
 	s.cleanup = cleanup
 	s.mu.Unlock()
 	close(s.done)
@@ -500,6 +487,13 @@ func (s *Shell) finished() bool {
 	default:
 		return false
 	}
+}
+
+func (s *Shell) observedExit() *session.ShellExit {
+	if !s.finished() {
+		return nil
+	}
+	return new(s.exit)
 }
 
 func (s *Shell) cleanupFailure() error {

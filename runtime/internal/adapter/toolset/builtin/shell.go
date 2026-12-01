@@ -14,6 +14,7 @@ import (
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/process/exec"
 	"github.com/Tangerg/frame"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -48,7 +49,8 @@ func shellAutoBackgroundAfter(seconds *int) (time.Duration, error) {
 }
 
 type shellOutputArgs struct {
-	ShellID       string `json:"shell_id" jsonschema:"required" jsonschema_description:"Shell id returned by shell for a running command or a completed command with unread output pages."`
+	ShellID       string `json:"shell_id" jsonschema:"required" jsonschema_description:"Original shell id returned by shell."`
+	Offset        int64  `json:"offset,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset in the original output. Start at zero and use the returned next_offset for subsequent pages."`
 	Wait          bool   `json:"wait,omitzero" jsonschema_description:"Wait for the shell to exit before returning new output. Use this instead of sleep polling; avoid waiting indefinitely on a server or watcher."`
 	TimeoutMillis *int   `json:"timeout_millis,omitzero" jsonschema:"minimum=1" jsonschema_description:"When wait=true, maximum milliseconds to wait before returning current output. Omit to wait until exit. Do not pass when wait=false."`
 }
@@ -69,7 +71,7 @@ type shellIDArgs struct {
 
 func (s shellIDArgs) validate() error {
 	if s.ShellID == "" {
-		return fmt.Errorf("%s: shell_id is required", builtincontract.StopShell)
+		return errors.New("shell_id is required")
 	}
 	return nil
 }
@@ -91,7 +93,7 @@ func BuildShell(shells *exec.Shells) ([]toolcontract.Tool, error) {
 				"Set description to a concise action label that explains the command's purpose while it runs. " +
 				"Avoid `find`, `grep`, `cat`, `head`, `tail`, `sed`, `awk` here — use the dedicated `glob`, `grep`, and `read` tools instead; use `apply_patch` for file changes. Reserve `shell` for operations that genuinely need a shell (build commands, git, package managers, etc.). " +
 				"Each invocation starts a fresh shell — `cd`, exported variables, and shell options do not persist between calls. " +
-				"Output is read from the beginning in 256 KiB pages. If has_more_output is true, continue with read_shell_output using shell_id even after exit. Logs are limited to 8 MiB per command and 64 MiB across retained commands; exceeding capacity stops the command and reports the retained prefix. " +
+				"Output is read from the beginning in 256 KiB pages. If has_more_output is true, continue with read_shell_output using shell_id and next_offset even after exit. Logs are limited to 8 MiB per command and 64 MiB across retained commands. Exceeding capacity stops the command and reports the retained prefix. " +
 				"A command still running after auto_background_after_seconds is moved to the background; continue with read_shell_output or stop_shell. Set run_in_background to background it immediately.",
 		},
 		t.run,
@@ -102,7 +104,7 @@ func BuildShell(shells *exec.Shells) ([]toolcontract.Tool, error) {
 	outputTool, err := toolcontract.NewFunc[shellOutputArgs, string](
 		toolcontract.FuncConfig{
 			Name:        string(builtincontract.ReadShellOutput),
-			Description: "Read the next unread output page (up to 256 KiB) from a shell's complete retained log and report whether the command is still running. Continue while has_more_output is true, including after exit. Only the final page of a finished shell releases its shell_id. offset and next_offset are byte coordinates in the combined stdout/stderr stream. Set wait=true to wait event-first for exit instead of sleep polling; bound that wait with timeout_millis for servers or watchers.",
+			Description: "Read a page of the original shell output at a byte offset. Read the same offset again to replay a page. Continue with next_offset while has_more_output is true, including after exit. Use release_shell when the command has finished and the log is no longer needed. Set wait=true to wait for exit and use timeout_millis to bound that wait.",
 		},
 		t.output,
 	)
@@ -119,7 +121,14 @@ func BuildShell(shells *exec.Shells) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: build stop_shell tool: %w", builtincontract.Shell, err)
 	}
-	return []toolcontract.Tool{shellTool, outputTool, killTool}, nil
+	releaseTool, err := toolcontract.NewFunc[shellIDArgs, string](toolcontract.FuncConfig{
+		Name:        string(builtincontract.ReleaseShell),
+		Description: "Release a finished shell handle and its retained output.",
+	}, t.release)
+	if err != nil {
+		return nil, fmt.Errorf("%s: build release_shell tool: %w", builtincontract.ReleaseShell, err)
+	}
+	return []toolcontract.Tool{shellTool, outputTool, killTool, releaseTool}, nil
 }
 
 func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments) (string, error) {
@@ -148,12 +157,7 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 		return "", fmt.Errorf("%s: background shell %s vanished", builtincontract.Shell, id)
 	}
 	if a.RunInBackground {
-		select {
-		case <-sh.Done():
-			return c.completed(executionctx.SessionID(ctx), id, nil)
-		default:
-			return backgroundedJSON(id)
-		}
+		return backgroundedJSON(id)
 	}
 	timer := time.NewTimer(autoBackgroundAfter)
 	defer timer.Stop()
@@ -168,11 +172,18 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 }
 
 func (c *commandTools) completed(sessionID identity.SessionID, id string, cause error) (string, error) {
-	output, readErr := c.shells.Read(sessionID.String(), id)
+	output, readErr := c.shells.Read(sessionID.String(), id, 0)
 	if output.Exit == nil {
 		return "", errors.Join(cause, readErr, fmt.Errorf("%s: completion has no finished output", builtincontract.Shell))
 	}
-	result, resultErr := completedJSON(output, *output.Exit)
+	if !output.HasMore {
+		if err := c.shells.Release(sessionID.String(), id); err != nil {
+			readErr = errors.Join(readErr, err)
+		} else {
+			output.ShellID = ""
+		}
+	}
+	result, resultErr := shellOutputJSON(output)
 	return shellResult(result, errors.Join(cause, readErr, resultErr))
 }
 
@@ -186,9 +197,9 @@ func (c *commandTools) cancelForeground(ctx context.Context, id string, sh *exec
 	default:
 		// Join cleanup before consuming the final output; a cleanup failure must
 		// leave its resource in the owner ledger for teardown.
-		if _, err := c.shells.Kill(executionctx.SessionID(ctx).String(), id); err != nil && !errors.Is(err, exec.ErrShellNotFound) {
-			output, readErr := c.shells.Read(executionctx.SessionID(ctx).String(), id)
-			result, resultErr := shellOutputJSON(output, id)
+		if _, err := c.shells.Kill(executionctx.SessionID(ctx).String(), id); err != nil && !errors.Is(err, session.ErrShellNotFound) {
+			output, readErr := c.shells.Read(executionctx.SessionID(ctx).String(), id, 0)
+			result, resultErr := shellOutputJSON(output)
 			return shellResult(result, errors.Join(frame.ContextError(ctx),
 				fmt.Errorf("%s: stop canceled foreground command %q: %w", builtincontract.Shell, id, err), readErr, resultErr))
 		}
@@ -201,41 +212,49 @@ func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, e
 	if err := a.validate(); err != nil {
 		return "", pluginsdk.DefiniteToolFailure(err)
 	}
-	sh, ok := c.shells.Get(executionctx.SessionID(ctx).String(), a.ShellID)
-	if !ok {
-		return fmt.Sprintf("No background shell %s.", a.ShellID), nil
-	}
+	sessionID := executionctx.SessionID(ctx).String()
 	var waitErr error
 	if a.Wait {
+		sh, ok := c.shells.Get(sessionID, a.ShellID)
+		if !ok {
+			return "", pluginsdk.DefiniteToolFailure(session.ErrShellNotFound)
+		}
 		timeout, err := shellTimeout(a.TimeoutMillis)
 		if err != nil {
 			return "", pluginsdk.DefiniteToolFailure(err)
 		}
 		waitErr = waitForShell(ctx, sh, timeout)
 	}
-	output, readErr := c.shells.Read(executionctx.SessionID(ctx).String(), a.ShellID)
-	if errors.Is(readErr, exec.ErrShellNotFound) {
-		return shellResult(fmt.Sprintf("No background shell %s.", a.ShellID), waitErr)
+	output, readErr := c.shells.Read(sessionID, a.ShellID, a.Offset)
+	if errors.Is(readErr, session.ErrShellNotFound) || errors.Is(readErr, session.ErrShellOffset) {
+		return "", pluginsdk.DefiniteToolFailure(errors.Join(waitErr, readErr))
 	}
-	result, resultErr := shellOutputJSON(output, a.ShellID)
+	result, resultErr := shellOutputJSON(output)
 	return shellResult(result, errors.Join(waitErr, readErr, resultErr))
 }
 
-func shellOutputJSON(output exec.Output, id string) (string, error) {
-	state := "still running"
-	if output.Exit != nil {
-		state = "finished (" + output.Exit.Info + ")"
-	}
-	encoded, err := json.Marshal(struct {
-		ShellID    string          `json:"shell_id"`
+func shellOutputJSON(output session.ShellOutput) (string, error) {
+	type response struct {
+		ShellID    string          `json:"shell_id,omitzero"`
 		Status     string          `json:"status"`
 		Stdout     content.Content `json:"stdout"`
 		Dropped    bool            `json:"output_dropped,omitzero"`
 		Offset     int64           `json:"offset"`
 		NextOffset int64           `json:"next_offset"`
 		HasMore    bool            `json:"has_more_output"`
-	}{ShellID: id, Status: state, Stdout: content.New([]byte(output.Text)), Dropped: output.Dropped,
-		Offset: output.Offset, NextOffset: output.NextOffset, HasMore: output.HasMore})
+		ExitCode   *int            `json:"exit_code,omitzero"`
+		Killed     bool            `json:"killed,omitzero"`
+		Duration   string          `json:"duration,omitzero"`
+	}
+	result := response{ShellID: output.ShellID, Status: "still running", Stdout: content.New([]byte(output.Text)),
+		Dropped: output.Dropped, Offset: output.Offset, NextOffset: output.NextOffset, HasMore: output.HasMore}
+	if output.Exit != nil {
+		result.Status = "finished (" + output.Exit.Info + ")"
+		result.ExitCode = &output.Exit.Code
+		result.Killed = output.Exit.Killed
+		result.Duration = output.Exit.Duration.String()
+	}
+	encoded, err := json.Marshal(result)
 	if err != nil {
 		return "", fmt.Errorf("%s: encode background command output: %w", builtincontract.Shell, err)
 	}
@@ -261,36 +280,28 @@ func (c *commandTools) kill(ctx context.Context, a shellIDArgs) (string, error) 
 	}
 	running, err := c.shells.Kill(executionctx.SessionID(ctx).String(), a.ShellID)
 	switch {
-	case errors.Is(err, exec.ErrShellNotFound):
-		return fmt.Sprintf("No background shell %s.", a.ShellID), nil
+	case errors.Is(err, session.ErrShellNotFound):
+		return "", pluginsdk.DefiniteToolFailure(err)
 	case err != nil:
 		return "", fmt.Errorf("%s: kill background shell %q: %w", builtincontract.Shell, a.ShellID, err)
 	case running:
-		return fmt.Sprintf("Killed background shell %s.", a.ShellID), nil
+		return fmt.Sprintf("Stop requested for background shell %s. Read the retained output to confirm exit.", a.ShellID), nil
 	default:
 		return fmt.Sprintf("Background shell %s had already exited.", a.ShellID), nil
 	}
 }
 
-func completedJSON(output exec.Output, exit exec.Exit) (string, error) {
-	out := output.Text
-	b, err := json.Marshal(struct {
-		Stdout     content.Content `json:"stdout"`
-		ExitCode   int             `json:"exit_code"`
-		Killed     bool            `json:"killed,omitzero"`
-		Duration   string          `json:"duration"`
-		Status     string          `json:"status"`
-		ShellID    string          `json:"shell_id,omitempty"`
-		Dropped    bool            `json:"output_dropped,omitzero"`
-		Offset     int64           `json:"offset"`
-		NextOffset int64           `json:"next_offset"`
-		HasMore    bool            `json:"has_more_output"`
-	}{Stdout: content.New([]byte(out)), ExitCode: exit.Code, Killed: exit.Killed, Duration: exit.Duration.String(), Status: "finished (" + exit.Info + ")",
-		ShellID: output.ShellID, Dropped: output.Dropped, Offset: output.Offset, NextOffset: output.NextOffset, HasMore: output.HasMore})
-	if err != nil {
-		return "", fmt.Errorf("%s: encode completed command result: %w", builtincontract.Shell, err)
+func (c *commandTools) release(ctx context.Context, a shellIDArgs) (string, error) {
+	if err := a.validate(); err != nil {
+		return "", pluginsdk.DefiniteToolFailure(err)
 	}
-	return string(b), nil
+	if err := c.shells.Release(executionctx.SessionID(ctx).String(), a.ShellID); err != nil {
+		if errors.Is(err, session.ErrShellNotFound) || errors.Is(err, session.ErrShellRunning) {
+			return "", pluginsdk.DefiniteToolFailure(err)
+		}
+		return "", err
+	}
+	return fmt.Sprintf("Released finished shell %s.", a.ShellID), nil
 }
 
 func backgroundedJSON(id string) (string, error) {
@@ -298,7 +309,7 @@ func backgroundedJSON(id string) (string, error) {
 		ShellID string          `json:"shell_id"`
 		Stdout  content.Content `json:"stdout"`
 	}{ShellID: id, Stdout: content.New([]byte(fmt.Sprintf(
-		"Command running in background as shell %s. Continue with read_shell_output {\"shell_id\":%q} or stop_shell {\"shell_id\":%q}.",
+		"Background shell %s was accepted. Inspect it with read_shell_output {\"shell_id\":%q} or request a stop with stop_shell {\"shell_id\":%q}.",
 		id, id, id)))})
 	if err != nil {
 		return "", fmt.Errorf("%s: encode background command result: %w", builtincontract.Shell, err)

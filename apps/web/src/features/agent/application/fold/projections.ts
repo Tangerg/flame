@@ -123,6 +123,7 @@ function nameLabel(tool: AgentToolInvocation): LabelSource | undefined {
     }
     case "read_shell_output":
     case "stop_shell":
+    case "release_shell":
       return machine(asString(a.shell_id));
     case "read_tool_result":
       return machine(asString(a.result_id));

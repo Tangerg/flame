@@ -31,9 +31,9 @@ func liveStateReminder(snap LiveStateSnapshot) (chat.Message, bool) {
 		return chat.Message{}, false
 	}
 	var b strings.Builder
-	b.WriteString("The earlier conversation was summarized to save context. These shell handles were still retained at compaction time. Commands may be running or finished with unread output:\n")
+	b.WriteString("The earlier conversation was summarized to save context. These shell handles retained the original command output at compaction time.\n")
 	if len(snap.Shells) > 0 {
-		b.WriteString("\nBackground shells (read their output with read_shell_output, stop them with stop_shell):")
+		b.WriteString("\nUse read_shell_output with a byte offset, stop_shell to request a stop, and release_shell to release a finished handle.")
 		for _, sh := range snap.Shells {
 			fmt.Fprintf(&b, "\n  - %s: %s", sh.ID, sh.Command)
 		}

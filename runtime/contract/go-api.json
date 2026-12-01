@@ -191,6 +191,11 @@
           "value": "\"read_tool_result\""
         },
         {
+          "name": "ReleaseShell",
+          "type": "Name",
+          "value": "\"release_shell\""
+        },
+        {
           "name": "ReportGoalOutcome",
           "type": "Name",
           "value": "\"report_goal_outcome\""
@@ -1013,6 +1018,10 @@
               "signature": "func(ctx context.Context, request protocol.ListRunsRequest, options protocol.CallOptions) (*protocol.Page[protocol.RunRef], error)"
             },
             {
+              "name": "ListSessionShells",
+              "signature": "func(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.Page[protocol.SessionShell], error)"
+            },
+            {
               "name": "ListSessionTrajectory",
               "signature": "func(ctx context.Context, request protocol.ListSessionTrajectoryRequest, options protocol.CallOptions) (*protocol.Page[protocol.TrajectoryEntry], error)"
             },
@@ -1073,6 +1082,10 @@
               "signature": "func(ctx context.Context, request protocol.ReadPluginResourceRequest, options protocol.CallOptions) (*protocol.PluginResource, error)"
             },
             {
+              "name": "ReadSessionShell",
+              "signature": "func(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.CallOptions) (*protocol.SessionShellOutput, error)"
+            },
+            {
               "name": "ReadWorkspaceFile",
               "signature": "func(ctx context.Context, request protocol.ReadFileRequest, options protocol.CallOptions) (*protocol.FileContent, error)"
             },
@@ -1083,6 +1096,10 @@
             {
               "name": "RejectSkillProposal",
               "signature": "func(ctx context.Context, request protocol.SkillProposalRef, options protocol.CommandOptions) error"
+            },
+            {
+              "name": "ReleaseSessionShell",
+              "signature": "func(ctx context.Context, request protocol.SessionShellRequest, options protocol.CommandOptions) error"
             },
             {
               "name": "ReleaseTaskWorktree",
@@ -1195,6 +1212,10 @@
             {
               "name": "StopGoal",
               "signature": "func(ctx context.Context, request protocol.GoalTarget, options protocol.CommandOptions) error"
+            },
+            {
+              "name": "StopSessionShell",
+              "signature": "func(ctx context.Context, request protocol.SessionShellRequest, options protocol.CommandOptions) error"
             },
             {
               "name": "StreamPlugin",
@@ -11023,7 +11044,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.8\""
+          "value": "\"2026-12-01.9\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -11203,6 +11224,10 @@
         },
         {
           "name": "ErrSessionNotFound",
+          "type": "error"
+        },
+        {
+          "name": "ErrShellNotFound",
           "type": "error"
         },
         {
@@ -17193,6 +17218,21 @@
           ]
         },
         {
+          "name": "ReadSessionShellRequest",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "SessionShellRequest",
+              "type": "SessionShellRequest"
+            },
+            {
+              "name": "Offset",
+              "type": "int64",
+              "tag": "json:\"offset,omitzero\" jsonschema:\"minimum=0\""
+            }
+          ]
+        },
+        {
           "name": "RecordedToolSource",
           "kind": "struct",
           "fields": [
@@ -18273,6 +18313,99 @@
           "underlying": "string"
         },
         {
+          "name": "SessionShell",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "ID",
+              "type": "string",
+              "tag": "json:\"id\""
+            },
+            {
+              "name": "Command",
+              "type": "string",
+              "tag": "json:\"command\""
+            },
+            {
+              "name": "Directory",
+              "type": "string",
+              "tag": "json:\"directory\""
+            },
+            {
+              "name": "StartedAt",
+              "type": "time.Time",
+              "tag": "json:\"startedAt\""
+            },
+            {
+              "name": "Exit",
+              "type": "*ShellExit",
+              "tag": "json:\"exit,omitzero\""
+            }
+          ]
+        },
+        {
+          "name": "SessionShellOutput",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "ShellID",
+              "type": "string",
+              "tag": "json:\"shellId\""
+            },
+            {
+              "name": "Base64",
+              "type": "string",
+              "tag": "json:\"base64\""
+            },
+            {
+              "name": "Offset",
+              "type": "int64",
+              "tag": "json:\"offset\""
+            },
+            {
+              "name": "NextOffset",
+              "type": "int64",
+              "tag": "json:\"nextOffset\""
+            },
+            {
+              "name": "HasMore",
+              "type": "bool",
+              "tag": "json:\"hasMore\""
+            },
+            {
+              "name": "Dropped",
+              "type": "bool",
+              "tag": "json:\"dropped\""
+            },
+            {
+              "name": "Exit",
+              "type": "*ShellExit",
+              "tag": "json:\"exit,omitzero\""
+            },
+            {
+              "name": "Issue",
+              "type": "string",
+              "tag": "json:\"issue,omitzero\""
+            }
+          ]
+        },
+        {
+          "name": "SessionShellRequest",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "SessionID",
+              "type": "string",
+              "tag": "json:\"sessionId\""
+            },
+            {
+              "name": "ShellID",
+              "type": "string",
+              "tag": "json:\"shellId\""
+            }
+          ]
+        },
+        {
           "name": "SessionSnapshot",
           "kind": "struct",
           "fields": [
@@ -18560,6 +18693,32 @@
               "name": "Policy",
               "type": "ProjectBackgroundPolicy",
               "tag": "json:\"policy\""
+            }
+          ]
+        },
+        {
+          "name": "ShellExit",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Code",
+              "type": "int",
+              "tag": "json:\"code\""
+            },
+            {
+              "name": "Info",
+              "type": "string",
+              "tag": "json:\"info\""
+            },
+            {
+              "name": "Killed",
+              "type": "bool",
+              "tag": "json:\"killed\""
+            },
+            {
+              "name": "DurationMillis",
+              "type": "int64",
+              "tag": "json:\"durationMillis\""
             }
           ]
         },
@@ -21338,6 +21497,10 @@
               "signature": "func(ctx context.Context, request protocol.ListRunsRequest, options protocol.CallOptions) (*protocol.Page[protocol.RunRef], error)"
             },
             {
+              "name": "ListSessionShells",
+              "signature": "func(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.Page[protocol.SessionShell], error)"
+            },
+            {
               "name": "ListSessionTrajectory",
               "signature": "func(ctx context.Context, request protocol.ListSessionTrajectoryRequest, options protocol.CallOptions) (*protocol.Page[protocol.TrajectoryEntry], error)"
             },
@@ -21398,6 +21561,10 @@
               "signature": "func(ctx context.Context, request protocol.ReadPluginResourceRequest, options protocol.CallOptions) (*protocol.PluginResource, error)"
             },
             {
+              "name": "ReadSessionShell",
+              "signature": "func(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.CallOptions) (*protocol.SessionShellOutput, error)"
+            },
+            {
               "name": "ReadWorkspaceFile",
               "signature": "func(ctx context.Context, request protocol.ReadFileRequest, options protocol.CallOptions) (*protocol.FileContent, error)"
             },
@@ -21408,6 +21575,10 @@
             {
               "name": "RejectSkillProposal",
               "signature": "func(ctx context.Context, request protocol.SkillProposalRef, options protocol.CommandOptions) error"
+            },
+            {
+              "name": "ReleaseSessionShell",
+              "signature": "func(ctx context.Context, request protocol.SessionShellRequest, options protocol.CommandOptions) error"
             },
             {
               "name": "ReleaseTaskWorktree",
@@ -21524,6 +21695,10 @@
             {
               "name": "StopGoal",
               "signature": "func(ctx context.Context, request protocol.GoalTarget, options protocol.CommandOptions) error"
+            },
+            {
+              "name": "StopSessionShell",
+              "signature": "func(ctx context.Context, request protocol.SessionShellRequest, options protocol.CommandOptions) error"
             },
             {
               "name": "StreamPlugin",

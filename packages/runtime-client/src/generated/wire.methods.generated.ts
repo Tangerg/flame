@@ -91,6 +91,7 @@ import type {
   PageOfProvider,
   PageOfRunRef,
   PageOfSession,
+  PageOfSessionShell,
   PageOfSkillProposal,
   PageOfTaskWorktree,
   PageOfToolSpec,
@@ -119,6 +120,7 @@ import type {
   ReadFileRequest,
   ReadPluginLocaleRequest,
   ReadPluginResourceRequest,
+  ReadSessionShellRequest,
   ResolvePluginCompositionRequest,
   ResolvePluginPointRequest,
   ResolvePluginRequirementsRequest,
@@ -134,6 +136,8 @@ import type {
   SelectPluginProviderRequest,
   Session,
   SessionForkPreview,
+  SessionShellOutput,
+  SessionShellRequest,
   SessionSnapshot,
   SessionUsage,
   SessionUsageRequest,
@@ -200,6 +204,10 @@ export type WireFeature = (typeof FEATURES)[number];
 // Every method the runtime routes, in registration order.
 const METHOD_NAMES = [
   "runtime.discover",
+  "sessions.shells.list",
+  "sessions.shells.read",
+  "sessions.shells.stop",
+  "sessions.shells.release",
   "sessions.trajectory",
   "sessions.exportTrajectory",
   "sessions.list",
@@ -341,6 +349,8 @@ export function isWireStreamingMethodName(
 // Methods whose validated wire result becomes a value in the ergonomic SDK.
 const VALUE_METHOD_NAMES = [
   "runtime.discover",
+  "sessions.shells.list",
+  "sessions.shells.read",
   "sessions.trajectory",
   "sessions.exportTrajectory",
   "sessions.list",
@@ -465,6 +475,34 @@ export const WIRE_METHOD_POLICY = {
     operation: "query",
     response: "unary",
     idempotency: "none",
+    replayCursor: "none",
+    pagination: "none",
+  },
+  "sessions.shells.list": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    replayCursor: "none",
+    pagination: "none",
+  },
+  "sessions.shells.read": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    replayCursor: "none",
+    pagination: "none",
+  },
+  "sessions.shells.stop": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerResponse",
+    replayCursor: "none",
+    pagination: "none",
+  },
+  "sessions.shells.release": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerResponse",
     replayCursor: "none",
     pagination: "none",
   },
@@ -1598,6 +1636,10 @@ export const WIRE_CAPABILITY_POLICY: {
 /** The frames each method carries. */
 export interface WireShapes {
   "runtime.discover": { params: Record<string, never>; result: DiscoverResponse };
+  "sessions.shells.list": { params: GetSessionRequest; result: PageOfSessionShell };
+  "sessions.shells.read": { params: ReadSessionShellRequest; result: SessionShellOutput };
+  "sessions.shells.stop": { params: SessionShellRequest };
+  "sessions.shells.release": { params: SessionShellRequest };
   "sessions.trajectory": { params: ListSessionTrajectoryRequest; result: PageOfTrajectoryEntry };
   "sessions.exportTrajectory": { params: ExportTrajectoryRequest; result: ExportTrajectoryResponse };
   "sessions.list": { params: ListSessionsRequest; result: PageOfSession };

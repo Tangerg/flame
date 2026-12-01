@@ -24,6 +24,7 @@ import (
 
 type HandlerConfig struct {
 	Sessions           *sessions.Coordinator
+	SessionShells      sessionShells
 	MCP                *mcpapp.Coordinator
 	Plugins            *plugins.Coordinator
 	PluginSelections   *plugins.Selections
@@ -72,6 +73,7 @@ type Handler struct {
 	serverInfo protocol.ServerInfo
 
 	sessions           *sessions.Coordinator
+	sessionShells      sessionShells
 	mcp                *mcpapp.Coordinator
 	plugins            *plugins.Coordinator
 	pluginSelections   *plugins.Selections
@@ -143,6 +145,7 @@ func (c HandlerConfig) validate() error {
 		value any
 	}{
 		{name: "Sessions", value: c.Sessions},
+		{name: "SessionShells", value: c.SessionShells},
 		{name: "MCP", value: c.MCP},
 		{name: "Plugins", value: c.Plugins},
 		{name: "PluginSelections", value: c.PluginSelections},
@@ -231,6 +234,7 @@ func deriveContractFacts(cfg HandlerConfig) (contractFacts, error) {
 func newHandler(cfg HandlerConfig, facts contractFacts) *Handler {
 	return &Handler{
 		sessions:                 cfg.Sessions,
+		sessionShells:            cfg.SessionShells,
 		mcp:                      cfg.MCP,
 		plugins:                  cfg.Plugins,
 		pluginSelections:         cfg.PluginSelections,

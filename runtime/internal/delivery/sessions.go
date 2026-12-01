@@ -23,6 +23,7 @@ const (
 )
 
 func registerSessions(registry *Registry) {
+	registerSessionShells(registry)
 	registerSessionTrajectory(registry)
 	registerExportTrajectory(registry)
 	registry.query(MethodMeta{Name: SessionsList, GoName: "ListSessions"},

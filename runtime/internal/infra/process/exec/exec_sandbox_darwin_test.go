@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
 func TestLaunchSandboxConfinesWrites(t *testing.T) {
@@ -23,7 +24,7 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = shells.KillAll() })
 
-	run := func(command string) Output {
+	run := func(command string) session.ShellOutput {
 		id, launchErr := shells.Launch(t.Context(), "s1", workspace, command, testTimeout(t, 10*time.Second), false)
 		if launchErr != nil {
 			t.Fatalf("launch: %v", launchErr)
@@ -33,7 +34,7 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 			t.Fatal("launched shell vanished")
 		}
 		<-sh.Done()
-		output, readErr := shells.Read("s1", id)
+		output, readErr := shells.Read("s1", id, 0)
 		if readErr != nil || output.Exit == nil {
 			t.Fatalf("read finished shell: %+v (%v)", output, readErr)
 		}

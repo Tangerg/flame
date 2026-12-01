@@ -22,6 +22,7 @@ const (
 	ReadShellOutput   Name = "read_shell_output"
 	ReadSkillResource Name = "read_skill_resource"
 	ReadToolResult    Name = "read_tool_result"
+	ReleaseShell      Name = "release_shell"
 	ReportGoalOutcome Name = "report_goal_outcome"
 	RunScript         Name = "run_script"
 	SearchTools       Name = "search_tools"
@@ -33,7 +34,7 @@ const (
 var names = []Name{
 	ApplyPatch, AskUser, CreateGoal, DelegateTask, Edit,
 	EnterPlanMode, ExitPlanMode, GetGoal, Glob, Grep, ListSkills,
-	LoadSkill, ProposeSkill, Read, ReadShellOutput, ReadSkillResource, ReadToolResult,
+	LoadSkill, ProposeSkill, Read, ReadShellOutput, ReadSkillResource, ReadToolResult, ReleaseShell,
 	ReportGoalOutcome, RunScript, SearchTools, SetPlan, Shell, StopShell,
 }
 

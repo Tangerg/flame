@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"runtime"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
 func openShellLog() (*os.File, string, error) {
@@ -59,38 +61,31 @@ func (s *Shell) Write(p []byte) (int, error) {
 	return n, s.outputErr
 }
 
-func (s *Shell) read() (Output, bool, error) {
+func (s *Shell) read(offset int64) (session.ShellOutput, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	output := Output{Dropped: s.outputErr != nil, Offset: s.readPos}
-	if s.finished() {
-		exit := s.exit
-		output.Exit = &exit
+	if offset < 0 || offset > s.logBytes {
+		return session.ShellOutput{}, session.ErrShellOffset
 	}
-	data := make([]byte, min(maxOutputPageBytes, s.logBytes-s.readPos))
+	if s.log == nil || s.logReleased {
+		return session.ShellOutput{}, session.ErrShellNotFound
+	}
+	output := session.ShellOutput{Dropped: s.outputErr != nil, Offset: offset, Exit: s.observedExit()}
+	data := make([]byte, min(maxOutputPageBytes, s.logBytes-offset))
 	var readErr error
 	if len(data) > 0 {
-		if s.log == nil {
-			readErr = os.ErrClosed
-			data = nil
-		} else {
-			var n int
-			n, readErr = s.log.ReadAt(data, s.readPos)
-			data = data[:n]
-		}
+		var n int
+		n, readErr = s.log.ReadAt(data, offset)
+		data = data[:n]
 	}
 	output.Text = string(data)
-	output.NextOffset = s.readPos + int64(len(data))
+	output.NextOffset = offset + int64(len(data))
 	output.HasMore = output.NextOffset < s.logBytes
 	var cleanupErr error
 	if output.Exit != nil {
 		cleanupErr = s.cleanup
 	}
-	if readErr != nil {
-		return output, false, errors.Join(cleanupErr, s.outputErr, readErr)
-	}
-	s.readPos = output.NextOffset
-	return output, output.Exit != nil && !output.HasMore && cleanupErr == nil, errors.Join(cleanupErr, s.outputErr)
+	return output, errors.Join(cleanupErr, s.outputErr, readErr)
 }
 
 func (s *Shell) releaseLog() error {

@@ -15,6 +15,7 @@ const TOOL_FAMILIES = [
       { name: "shell", icon: "terminal" },
       { name: "read_shell_output", icon: "scroll" },
       { name: "stop_shell", icon: "stop" },
+      { name: "release_shell", icon: "archive" },
     ],
   },
   {

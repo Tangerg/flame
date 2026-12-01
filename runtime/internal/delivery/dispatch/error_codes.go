@@ -50,4 +50,5 @@ const (
 	codeProjectNotFound                 = -32048
 	codePromptRejected                  = -32049
 	codeWorkspaceFileNotFound           = -32050
+	codeShellNotFound                   = -32051
 )

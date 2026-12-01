@@ -101,6 +101,7 @@ import type {
   RollbackSessionResponse,
   RunEvent,
   ReadFileRequest,
+  ReadSessionShellRequest,
   RunRef,
   RunAcceptance,
   GetRunAcceptanceRequest,
@@ -108,6 +109,9 @@ import type {
   Project,
   Session,
   SessionArtifact,
+  SessionShell,
+  SessionShellOutput,
+  SessionShellRequest,
   SessionSnapshot,
   TrajectoryEntry,
   SkillDiscovery,
@@ -208,6 +212,12 @@ export interface Methods {
     retryCommand: WireCallPath["retryCommand"];
   };
   sessions: {
+    shells: {
+      list: (sessionId: SessionId, signal?: AbortSignal) => Promise<Page<SessionShell>>;
+      read: (params: ReadSessionShellRequest, signal?: AbortSignal) => Promise<SessionShellOutput>;
+      stop: (params: SessionShellRequest, signal?: AbortSignal) => MutationPromise<void>;
+      release: (params: SessionShellRequest, signal?: AbortSignal) => MutationPromise<void>;
+    };
     list: (query?: ListSessionsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Session>>;
     get: (sessionId: SessionId, signal?: AbortSignal) => Promise<Session>;
     snapshot: (
@@ -543,6 +553,12 @@ export function createMethods(
       retryCommand: wire.retryCommand,
     },
     sessions: {
+      shells: {
+        list: (sessionId, signal) => call("sessions.shells.list", { sessionId }, { signal }),
+        read: (params, signal) => call("sessions.shells.read", params, { signal }),
+        stop: (params, signal) => call("sessions.shells.stop", params, { signal }),
+        release: (params, signal) => call("sessions.shells.release", params, { signal }),
+      },
       list: (query, signal) => call("sessions.list", query ?? {}, { signal }),
       get: (sessionId, signal) => call("sessions.get", { sessionId }, { signal }),
       snapshot: (sessionId, includeDescendants, signal) =>

@@ -53,6 +53,7 @@ var builtInDescriptors = map[builtincontract.Name]builtInDescriptor{
 	builtincontract.ApplyPatch:        builtInDescriptor{safety: tool.SafetyClassWrite},
 	builtincontract.Shell:             builtInDescriptor{safety: tool.SafetyClassExec},
 	builtincontract.StopShell:         builtInDescriptor{safety: tool.SafetyClassExec},
+	builtincontract.ReleaseShell:      builtInDescriptor{safety: tool.SafetyClassExec},
 }
 
 func resultContractFor(name builtincontract.Name) (resultProjectionContract, bool) {

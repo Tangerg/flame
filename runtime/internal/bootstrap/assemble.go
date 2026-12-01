@@ -166,6 +166,7 @@ func buildAssemblyCore(
 			pluginsReady:  policy.framework.ready,
 			delivery: delivery.HandlerConfig{
 				Sessions:               sessionCoordinator,
+				SessionShells:          execution.tools.tools.Shells,
 				MCP:                    mcpCoordinator,
 				Plugins:                pluginCoordinator,
 				PluginSelections:       coordinators.selections,

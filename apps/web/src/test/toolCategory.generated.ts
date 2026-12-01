@@ -24,6 +24,7 @@ const presentations = new Map<string, ToolPresentation>([
   ["read_shell_output", { category: "shell", resultShape: "command" }],
   ["read_skill_resource", { category: "read" }],
   ["read_tool_result", { category: "read" }],
+  ["release_shell", { category: "shell" }],
   ["report_goal_outcome", { category: "task" }],
   ["run_script", { category: "task" }],
   ["search_tools", { category: "search" }],

@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-01.8",
+  "protocolVersion": "2026-12-01.9",
   "features": [
     "reasoning",
     "multimodal",
@@ -26,6 +26,58 @@
       "idempotency": "none",
       "replayCursor": "none",
       "pagination": "none"
+    },
+    {
+      "goName": "ListSessionShells",
+      "name": "sessions.shells.list",
+      "kind": "unary",
+      "operation": "query",
+      "idempotency": "none",
+      "replayCursor": "none",
+      "pagination": "none",
+      "errors": [
+        "session_not_found"
+      ]
+    },
+    {
+      "goName": "ReadSessionShell",
+      "name": "sessions.shells.read",
+      "kind": "unary",
+      "operation": "query",
+      "idempotency": "none",
+      "replayCursor": "none",
+      "pagination": "none",
+      "errors": [
+        "session_not_found",
+        "shell_not_found"
+      ]
+    },
+    {
+      "goName": "StopSessionShell",
+      "name": "sessions.shells.stop",
+      "kind": "unary",
+      "operation": "command",
+      "idempotency": "ownerResponse",
+      "replayCursor": "none",
+      "pagination": "none",
+      "errors": [
+        "session_not_found",
+        "shell_not_found"
+      ]
+    },
+    {
+      "goName": "ReleaseSessionShell",
+      "name": "sessions.shells.release",
+      "kind": "unary",
+      "operation": "command",
+      "idempotency": "ownerResponse",
+      "replayCursor": "none",
+      "pagination": "none",
+      "errors": [
+        "session_not_found",
+        "shell_not_found",
+        "session_busy"
+      ]
     },
     {
       "goName": "ListSessionTrajectory",
@@ -2599,6 +2651,7 @@
           "sessions.fork",
           "sessions.import",
           "sessions.rollback",
+          "sessions.shells.release",
           "sessions.update",
           "workspaces.tasks.handoff.apply",
           "workspaces.tasks.release"
@@ -2635,10 +2688,24 @@
           "sessions.fork.preview",
           "sessions.get",
           "sessions.rollback",
+          "sessions.shells.list",
+          "sessions.shells.read",
+          "sessions.shells.release",
+          "sessions.shells.stop",
           "sessions.snapshot",
           "sessions.trajectory",
           "sessions.update",
           "usage.session"
+        ]
+      },
+      {
+        "type": "shell_not_found",
+        "code": -32051,
+        "recoveryAction": "refetch",
+        "methods": [
+          "sessions.shells.read",
+          "sessions.shells.release",
+          "sessions.shells.stop"
         ]
       },
       {
@@ -4058,6 +4125,13 @@
           ]
         },
         {
+          "tag": "shell_not_found",
+          "optional": [
+            "detail",
+            "docUrl"
+          ]
+        },
+        {
           "tag": "skill_not_found",
           "optional": [
             "detail",
@@ -4963,6 +5037,7 @@
                 "read_shell_output",
                 "read_skill_resource",
                 "read_tool_result",
+                "release_shell",
                 "report_goal_outcome",
                 "run_script",
                 "search_tools",

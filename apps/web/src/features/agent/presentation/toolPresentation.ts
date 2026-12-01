@@ -134,6 +134,7 @@ const BUILTIN_ACTIVITY: Partial<Record<BuiltinToolName, ActivityFamily>> = {
   search_tools: "search",
   shell: "run",
   stop_shell: "run",
+  release_shell: "run",
   run_script: "run",
 };
 

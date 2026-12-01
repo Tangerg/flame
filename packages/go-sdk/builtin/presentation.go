@@ -39,6 +39,7 @@ var presentations = map[Name]presentation{
 	ReadShellOutput:   {category: CategoryShell, shape: extension.ResultShapeCommand},
 	ReadSkillResource: {category: CategoryRead},
 	ReadToolResult:    {category: CategoryRead},
+	ReleaseShell:      {category: CategoryShell},
 	ReportGoalOutcome: {category: CategoryTask},
 	RunScript:         {category: CategoryTask},
 	SearchTools:       {category: CategorySearch},

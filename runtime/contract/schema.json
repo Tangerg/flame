@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "2026-12-01.8",
+  "protocolVersion": "2026-12-01.9",
   "$defs": {
     "AcquirePluginComponentRequest": {
       "type": "object",
@@ -6874,6 +6874,24 @@
         "data"
       ]
     },
+    "PageOfSessionShell": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionShell"
+          }
+        },
+        "nextCursor": {
+          "type": "string",
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "data"
+      ]
+    },
     "PageOfSkillProposal": {
       "type": "object",
       "properties": {
@@ -9896,6 +9914,20 @@
             "requiredCapabilities": false,
             "retryAfterSeconds": false,
             "type": {
+              "const": "shell_not_found"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "properties": {
+            "activeRun": false,
+            "errors": false,
+            "requiredCapabilities": false,
+            "retryAfterSeconds": false,
+            "type": {
               "const": "skill_not_found"
             }
           },
@@ -10515,6 +10547,24 @@
         "digest",
         "installationId",
         "path"
+      ]
+    },
+    "ReadSessionShellRequest": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "integer"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "shellId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "shellId"
       ]
     },
     "ReadinessStatus": {
@@ -12730,6 +12780,85 @@
         "clear"
       ]
     },
+    "SessionShell": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "directory": {
+          "type": "string"
+        },
+        "exit": {
+          "$ref": "#/$defs/ShellExit"
+        },
+        "id": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "command",
+        "directory",
+        "id",
+        "startedAt"
+      ]
+    },
+    "SessionShellOutput": {
+      "type": "object",
+      "properties": {
+        "base64": {
+          "type": "string"
+        },
+        "dropped": {
+          "type": "boolean"
+        },
+        "exit": {
+          "$ref": "#/$defs/ShellExit"
+        },
+        "hasMore": {
+          "type": "boolean"
+        },
+        "issue": {
+          "type": "string"
+        },
+        "nextOffset": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "shellId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "base64",
+        "dropped",
+        "hasMore",
+        "nextOffset",
+        "offset",
+        "shellId"
+      ]
+    },
+    "SessionShellRequest": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "shellId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "shellId"
+      ]
+    },
     "SessionSnapshot": {
       "type": "object",
       "properties": {
@@ -13109,6 +13238,29 @@
       "required": [
         "policy",
         "projectId"
+      ]
+    },
+    "ShellExit": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "durationMillis": {
+          "type": "integer"
+        },
+        "info": {
+          "type": "string"
+        },
+        "killed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "durationMillis",
+        "info",
+        "killed"
       ]
     },
     "Skill": {
@@ -14293,6 +14445,7 @@
                 "read_shell_output",
                 "read_skill_resource",
                 "read_tool_result",
+                "release_shell",
                 "report_goal_outcome",
                 "run_script",
                 "search_tools",

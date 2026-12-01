@@ -4,9 +4,9 @@ go 1.27.4
 
 require (
 	github.com/Tangerg/acp v0.4.0
-	github.com/Tangerg/flame/packages/go-sdk v0.1.129-dev.20261201.t8a85db2fdae6
+	github.com/Tangerg/flame/packages/go-sdk v0.1.130-dev.20261201.t6e6b2fe984f0
 	github.com/Tangerg/flame/packages/local-runtime v0.1.17-dev.20261201.te7648922339d
-	github.com/Tangerg/flame/runtime v0.1.315-dev.20261201.t1b69fdc02b7d
+	github.com/Tangerg/flame/runtime v0.1.316-dev.20261201.t2f14acca09d8
 	github.com/Tangerg/frame v0.5.0
 	github.com/Tangerg/oolong/extensions/highlight v0.27.2
 	github.com/Tangerg/oolong/extensions/latex v0.30.0

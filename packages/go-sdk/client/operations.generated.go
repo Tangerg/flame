@@ -10,6 +10,18 @@ import (
 func (r *Client) Discover(ctx context.Context, options protocol.CallOptions) (*protocol.DiscoverResponse, error) {
 	return r.invoke[struct{}, *protocol.DiscoverResponse](ctx, "runtime.discover", struct{}{}, options.Metadata())
 }
+func (r *Client) ListSessionShells(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.Page[protocol.SessionShell], error) {
+	return r.invoke[protocol.GetSessionRequest, *protocol.Page[protocol.SessionShell]](ctx, "sessions.shells.list", request, options.Metadata())
+}
+func (r *Client) ReadSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.CallOptions) (*protocol.SessionShellOutput, error) {
+	return r.invoke[protocol.ReadSessionShellRequest, *protocol.SessionShellOutput](ctx, "sessions.shells.read", request, options.Metadata())
+}
+func (r *Client) StopSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CommandOptions) error {
+	return r.invokeAck[protocol.SessionShellRequest](ctx, "sessions.shells.stop", request, options.Metadata())
+}
+func (r *Client) ReleaseSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CommandOptions) error {
+	return r.invokeAck[protocol.SessionShellRequest](ctx, "sessions.shells.release", request, options.Metadata())
+}
 func (r *Client) ListSessionTrajectory(ctx context.Context, request protocol.ListSessionTrajectoryRequest, options protocol.CallOptions) (*protocol.Page[protocol.TrajectoryEntry], error) {
 	return r.invoke[protocol.ListSessionTrajectoryRequest, *protocol.Page[protocol.TrajectoryEntry]](ctx, "sessions.trajectory", request, options.Metadata())
 }
