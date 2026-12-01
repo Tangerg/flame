@@ -3,7 +3,6 @@ package pluginpackage
 import (
 	"context"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -28,24 +27,35 @@ type moduleEntry struct {
 	Exports        []string `json:"exports"`
 }
 
-func componentModule(ctx context.Context, root packageFiles, component plugin.ClientComponent) (*distribution.Module, error) {
-	directory := path.Dir(component.Entry)
-	encoded, err := read(ctx, root, path.Join(directory, moduleGraphFilename), maxManifestBytes)
+func loadComponentModule(ctx context.Context, root packageFiles, component plugin.ClientComponent) (plugin.ComponentModule, error) {
+	encoded, err := read(ctx, root, path.Join(path.Dir(component.Entry), moduleGraphFilename), maxManifestBytes)
 	if err != nil {
-		return nil, fmt.Errorf("%w: component module graph: %w", plugin.ErrInvalid, err)
+		return plugin.ComponentModule{}, fmt.Errorf("%w: component module graph: %w", plugin.ErrInvalid, err)
 	}
 	graph, err := decodeModuleGraph(encoded, component)
 	if err != nil {
-		return nil, err
+		return plugin.ComponentModule{}, err
 	}
-	result := &distribution.Module{Entry: component.Entry, Imports: []distribution.ModuleImport{}}
-	for _, module := range graph.Modules {
-		if module.Path != graph.Entry {
-			result.Imports = append(result.Imports, distribution.ModuleImport{Specifier: "./" + module.Path, Path: path.Join(directory, module.Path)})
+	module := plugin.ComponentModule{Profile: graph.RuntimeProfile, Shared: graph.SharedSpecifiers}
+	for _, item := range graph.Modules {
+		if item.Path != graph.Entry {
+			module.Local = append(module.Local, item.Path)
 		}
 	}
-	for _, name := range graph.SharedSpecifiers {
-		result.Imports = append(result.Imports, distribution.ModuleImport{Specifier: name, Shared: &distribution.HostModuleReference{Profile: graph.RuntimeProfile}})
+	return module, nil
+}
+
+func componentModule(component plugin.ClientComponent) (*distribution.Module, error) {
+	module := component.Module
+	if module.Profile != hostModuleProfile {
+		return nil, fmt.Errorf("%w: component runtime profile %q requires rebuilding for %q", plugin.ErrInvalid, module.Profile, hostModuleProfile)
+	}
+	result := &distribution.Module{Entry: component.Entry, Imports: []distribution.ModuleImport{}}
+	for _, name := range module.Local {
+		result.Imports = append(result.Imports, distribution.ModuleImport{Specifier: "./" + name, Path: path.Join(path.Dir(component.Entry), name)})
+	}
+	for _, name := range module.Shared {
+		result.Imports = append(result.Imports, distribution.ModuleImport{Specifier: name, Shared: &distribution.HostModuleReference{Profile: module.Profile}})
 	}
 	slices.SortFunc(result.Imports, func(a, b distribution.ModuleImport) int { return strings.Compare(a.Specifier, b.Specifier) })
 	return result, nil
@@ -76,9 +86,6 @@ func (g moduleGraph) importedHostModules(local map[string]moduleEntry) (map[stri
 }
 
 func (g moduleGraph) validate(component plugin.ClientComponent) error {
-	if g.RuntimeProfile != hostModuleProfile {
-		return fmt.Errorf("%w: component runtime profile %q requires rebuilding for %q", plugin.ErrInvalid, g.RuntimeProfile, hostModuleProfile)
-	}
 	if g.SchemaVersion != moduleGraphSchemaVersion || g.Entry != path.Base(component.Entry) || len(g.Modules) == 0 {
 		return plugin.ErrInvalid
 	}
@@ -108,21 +115,4 @@ func (g moduleGraph) validate(component plugin.ClientComponent) error {
 		return plugin.ErrInvalid
 	}
 	return nil
-}
-
-func (r *Releases) ComponentModuleImports(ctx context.Context, release plugin.Release, component plugin.ClientComponent) (profile string, shared []string, returned error) {
-	lease, err := r.content.Acquire(ctx, release.Digest())
-	if err != nil {
-		return "", nil, err
-	}
-	defer func() { returned = errors.Join(returned, lease.Close()) }()
-	encoded, err := lease.Read(ctx, path.Join(path.Dir(component.Entry), moduleGraphFilename))
-	if err != nil {
-		return "", nil, err
-	}
-	graph, err := decodeModuleGraph(encoded, component)
-	if err != nil {
-		return "", nil, err
-	}
-	return graph.RuntimeProfile, graph.SharedSpecifiers, nil
 }

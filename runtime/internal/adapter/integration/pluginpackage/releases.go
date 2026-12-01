@@ -134,7 +134,7 @@ func (r *Releases) capture(ctx context.Context, source string, directory bool, e
 		if release.Name() != neutral.Manifest.Package || release.Version() != neutral.Manifest.Version {
 			return fmt.Errorf("%w: Flame metadata disagrees with its neutral manifest", plugin.ErrInvalid)
 		}
-		return validateProjection(ctx, root, release, neutral.Manifest)
+		return validateProjection(release, neutral.Manifest)
 	}
 	var lease distribution.Lease
 	var err error

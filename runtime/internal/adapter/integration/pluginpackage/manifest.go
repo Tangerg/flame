@@ -22,11 +22,30 @@ const jsonNull = "null"
 const MCPSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 
 func parse(ctx context.Context, root packageFiles, digest framevalue.Digest, hasQuery func(string) bool) (plugin.Release, error) {
-	builder, err := parseMetadata(ctx, root, hasQuery)
+	declaration, err := readDeclaration(ctx, root, hasQuery)
 	if err != nil {
 		return plugin.Release{}, err
 	}
-	return builder.Release(digest)
+	return plugin.NewRelease(digest, declaration)
+}
+
+func readDeclaration(ctx context.Context, root packageFiles, hasQuery func(string) bool) (plugin.Declaration, error) {
+	builder, err := parseMetadata(ctx, root, hasQuery)
+	if err != nil {
+		return plugin.Declaration{}, err
+	}
+	declaration, err := builder.Declaration()
+	if err != nil {
+		return plugin.Declaration{}, err
+	}
+	for i, component := range declaration.Components {
+		module, err := loadComponentModule(ctx, root, component)
+		if err != nil {
+			return plugin.Declaration{}, err
+		}
+		declaration.Components[i].Module = module
+	}
+	return declaration, nil
 }
 
 func parseMetadata(ctx context.Context, root packageFiles, hasQuery func(string) bool) (*plugin.Builder, error) {

@@ -17,7 +17,13 @@ import (
 
 var componentExport = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]{0,63}$`)
 
+type ComponentModule struct {
+	Profile       string
+	Local, Shared []string
+}
+
 type ClientComponent struct {
+	Module       ComponentModule
 	ToolCategory builtin.ToolCategory
 	TargetView   string
 
@@ -181,6 +187,8 @@ func validComponentTitle(title string) bool {
 
 func (c ClientComponent) clone() ClientComponent {
 	c.LocalizedTitles = maps.Clone(c.LocalizedTitles)
+	c.Module.Local = slices.Clone(c.Module.Local)
+	c.Module.Shared = slices.Clone(c.Module.Shared)
 	if c.Selector != nil {
 		selector := *c.Selector
 		c.Selector = &selector

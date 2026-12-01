@@ -377,6 +377,11 @@ func (b *Builder) Release(digest framevalue.Digest) (Release, error) {
 	if err != nil {
 		return Release{}, err
 	}
+	for _, component := range declaration.Components {
+		if component.Module.Profile == "" {
+			return Release{}, fmt.Errorf("%w: component %q has no admitted module profile", ErrInvalid, component.ID)
+		}
+	}
 	return Release{digest: digest, declaration: declaration}, nil
 }
 

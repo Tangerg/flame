@@ -16,7 +16,6 @@ import (
 
 type resources interface {
 	ReadResource(context.Context, plugin.Installation, string) ([]byte, error)
-	ComponentModuleImports(context.Context, plugin.Release, plugin.ClientComponent) (string, []string, error)
 }
 
 type Source struct {
@@ -85,17 +84,13 @@ func (s *Source) Configuration(ctx context.Context, setup framehost.Setup) ([]by
 	if !setup.Valid() {
 		return nil, plugin.ErrInvalid
 	}
-	snapshot, component, err := s.component(ctx, setup.Binding())
-	if err != nil {
-		return nil, err
-	}
-	profile, shared, err := s.resources.ComponentModuleImports(ctx, snapshot.Selected, component)
+	_, component, err := s.component(ctx, setup.Binding())
 	if err != nil {
 		return nil, err
 	}
 	encoded, err := framevalue.EncodeJSON(componentConfiguration{
 		ComponentID: component.ID.String(), Export: component.Export,
-		ModuleProfile: profile, SharedModules: shared,
+		ModuleProfile: component.Module.Profile, SharedModules: component.Module.Shared,
 	})
 	if err != nil {
 		return nil, err
