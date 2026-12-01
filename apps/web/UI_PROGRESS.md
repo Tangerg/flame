@@ -3115,6 +3115,56 @@ stopped, and all eight private listener ports closed. The private databases,
 sample repository, logs, tool caches and ten worktree build outputs were
 removed at the milestone.
 
+### Model catalog in the native Lab (2026-12-02)
+
+A Wails Agent scene rendered two Composer error panels in place of the model
+and reasoning controls. The Agent fixture populated the model query with a
+list. The production selector reads a catalog with separate model and failure
+collections. Agent now installs the same provider catalog plugin as the product,
+with the Lab's recorded `providers.list` and `models.list` responses. Workspace
+uses that installation through the shared Agent setup. The Composer still owns
+the initial model preference.
+
+In Wails 3.1.0 at 14 px in English/light, GPT-5.6 Sol and Medium reasoning
+appeared beside the draft. The model popup opened on its search field,
+exposed the configured OpenAI model and returned focus to its trigger
+after Escape. Command-L resumed the same draft. The Chinese/dark 18 px
+scene with a custom blue accent exposed separate OpenAI and Anthropic
+groups from its recorded catalog. A pointer switched groups, and
+keyboard selection applied Anthropic's `Research model`. The original
+preference was initially unavailable in that scene's alternate catalog.
+
+At a 320 px Dock width, pointer entry opened `reading-guide.md`. Escape
+restored its Files row. Native left tiling narrowed the window to about
+1121 logical px while the model, original draft and Files remained
+available. The draft continued as `Review the result. Continue. 继续核对。`.
+The catalog transport is isolated and serves recorded inputs.
+
+On `731aadd29`, the complete Web gate passed 252 tests across 36 files,
+26 bundle checks, eight locales, bootstrap, resources and installed module
+linkage. The Lab build verified all five documents. `make check-native`
+passed macOS package signing, Desktop tests and build. A scoped Prettier
+check flagged the same custom-theme line in the Workspace fixture on the
+baseline and the candidate. The private Wails instances, loopback listener,
+bundle registration and profiles were removed after the native checks.
+
+Remote main advanced through `2a4331188` and `430170240`, including
+the Dougong lifecycle and installed resource owner changes. The rebased
+source passed Web types, all five Lab documents and the signed native
+gate on both revisions. Native checks reopened the catalog on the new
+dependency graph. On the final revision the Chinese Files panel opened
+its installed Markdown preview and Escape focused the original
+`reading-guide.md` row. Both provider groups were still present. The
+full 252-test Runtime/Web run belongs to the original dependency set.
+The rebased app, profiles, listener and generated outputs were retired.
+
+In a separate native baseline, a mouse press focused the Read row and
+Search completion kept its result visible. The mixed reasoning and tools
+scene then showed a different break. Search completion kept the active
+`session` query. Arrival of a final reply wrapped the process in a
+closed summary. Focus fell to the page and reopening showed an unfiltered
+Read result. That transition supplies the next reading task.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

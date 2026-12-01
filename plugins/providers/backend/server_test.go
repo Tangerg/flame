@@ -196,15 +196,20 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			var calls, status atomic.Int32
+			const redirectedPath = "/redirected"
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				calls.Add(1)
-				if status.Load() == http.StatusOK {
+				current := int(status.Load())
+				if current == http.StatusOK || strings.HasPrefix(req.URL.Path, redirectedPath+"/") {
 					writeProviderSuccess(w, req.URL.Path)
 					return
 				}
+				if current == http.StatusTemporaryRedirect {
+					w.Header().Set("Location", redirectedPath+req.URL.Path)
+				}
 				w.Header().Set("Content-Type", "application/json")
 				w.Header().Set("retry-after-ms", "1")
-				w.WriteHeader(int(status.Load()))
+				w.WriteHeader(current)
 				_, _ = fmt.Fprint(w, `{"error":{"type":"overloaded_error","message":"try again"}}`)
 			}))
 			defer upstream.Close()
@@ -255,6 +260,7 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 			}{
 				{"limited", http.StatusTooManyRequests, modelprovider.RateLimited},
 				{"overloaded", http.StatusServiceUnavailable, modelprovider.ProviderUnavailable},
+				{"redirected", http.StatusTemporaryRedirect, modelprovider.ProviderRejected},
 				{"recovered", http.StatusOK, ""},
 			} {
 				status.Store(outcome.status)

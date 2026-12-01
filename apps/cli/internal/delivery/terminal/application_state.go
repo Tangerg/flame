@@ -38,45 +38,22 @@ type executionState struct {
 	conversation  *conversation.Conversation
 	opening       *openingReceipt
 	pendingCancel *pendingCancellation
-	observation   observation
 	stopClock     func()
 	clock         activeDurationClock
 }
 
-func (e *executionState) observing() bool {
-	return e.conversation.Busy() || e.following()
-}
-
-type observation uint8
-
-const (
-	observationDetached observation = iota
-	observationFollowing
-	observationFailed
-)
-
-func (e *executionState) following() bool { return e.observation == observationFollowing }
-
-func (e *executionState) projectionFailed() bool { return e.observation == observationFailed }
-
-func (e *executionState) stopFollowing() {
-	if e.observation == observationFollowing {
-		e.observation = observationDetached
+func (e *executionState) cancelTarget() string {
+	if runID := e.conversation.RunID(); runID != "" {
+		return runID
 	}
-}
-
-func (e *executionState) trustProjection() {
-	if e.observation == observationFailed {
-		e.observation = observationDetached
+	if e.opening != nil {
+		return e.opening.RunID
 	}
-}
-
-func (e *executionState) blocksAdmission() bool {
-	return e.observing() || e.pendingCancel != nil
+	return ""
 }
 
 func (r *runs) runAdmissionBlocked() bool {
-	return r.execution.blocksAdmission() || r.runtimeChangeBlocksRunAdmission()
+	return r.blocksAdmission() || r.runtimeChangeBlocksRunAdmission()
 }
 
 func (r *runs) runtimeChangeBlocksRunAdmission() bool {

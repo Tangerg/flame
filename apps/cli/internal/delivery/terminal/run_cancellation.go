@@ -35,32 +35,31 @@ func (r *runs) cancel() {
 		r.cancelRuntime(r.execution.pendingCancel.request)
 		return
 	}
-	if !r.execution.conversation.Busy() && !r.execution.following() {
+	if !r.execution.conversation.Busy() {
 		return
 	}
-	r.status.doing = statusCanceling
-	runID := r.execution.conversation.RunID()
-	if runID == "" {
-		pending, staged, err := r.stageOpeningCancellation()
-		if err != nil {
-			r.link.message("could not preserve cancellation of unconfirmed run: " + err.Error())
-			return
-		}
-		if !staged {
-			return
-		}
-		r.dropStream()
-		if err := r.execution.conversation.StopStarting(); err != nil {
-			r.fail(err)
-			return
-		}
-		r.prompt.SetBusy(false)
-		r.status.note("canceled · reconciling runtime delivery")
-		r.syncAnimation()
-		r.reconcileCanceledStart(pending)
+	if runID := r.execution.cancelTarget(); runID != "" {
+		r.status.doing = statusCanceling
+		r.cancelRuntime(conversation.CancelRun{RunID: runID, Reason: "canceled by the terminal user"})
 		return
 	}
-	r.cancelRuntime(conversation.CancelRun{RunID: runID, Reason: "canceled by the terminal user"})
+	pending, staged, err := r.stageOpeningCancellation()
+	if err != nil {
+		r.link.message("could not preserve cancellation of unconfirmed run: " + err.Error())
+		return
+	}
+	if !staged {
+		return
+	}
+	r.dropStream()
+	if err := r.execution.conversation.StopStarting(); err != nil {
+		r.fail(err)
+		return
+	}
+	r.prompt.SetBusy(false)
+	r.status.note("canceled · reconciling runtime delivery")
+	r.syncAnimation()
+	r.reconcileCanceledStart(pending)
 }
 
 func (r *runs) stageOpeningCancellation() (workbench.PendingRun, bool, error) {
@@ -123,19 +122,6 @@ func (r *runs) retireCanceledStart(pending workbench.PendingRun) error {
 	r.status.note(canceledActivity)
 	r.drainQueue()
 	return nil
-}
-
-func (r *runs) activeCancellation() (conversation.CancelRun, bool) {
-	if r.execution.projectionFailed() {
-		return conversation.CancelRun{}, false
-	}
-	if runID := r.execution.conversation.RunID(); runID != "" && r.execution.conversation.Busy() {
-		return conversation.CancelRun{RunID: runID, Reason: "terminal closed"}, true
-	}
-	if r.execution.opening != nil && r.execution.conversation.Busy() {
-		return conversation.CancelRun{RunID: r.execution.opening.RunID, Reason: "terminal closed"}, true
-	}
-	return conversation.CancelRun{}, false
 }
 
 type pendingCancellation struct {

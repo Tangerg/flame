@@ -189,6 +189,8 @@ func failure(err error) *modelprovider.Failure {
 		result.Kind = modelprovider.Canceled
 	case errors.Is(err, context.DeadlineExceeded):
 		result.Kind = modelprovider.Timeout
+	case errors.Is(err, errModelExchangeRedirect):
+		result.Kind = modelprovider.ProviderRejected
 	case answered:
 		result.Kind = httpFailureKind(matched.HTTPStatus())
 		if result.Kind == modelprovider.RateLimited || result.Kind == modelprovider.ProviderUnavailable {

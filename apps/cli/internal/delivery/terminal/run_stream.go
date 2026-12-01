@@ -134,14 +134,12 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbenc
 }
 
 func (r *runs) presentRunStart(status string) {
-	r.execution.trustProjection()
 	r.transcript().Follow()
 	r.activity.Reset()
 	r.header.SetUsage(conversation.Usage{})
 	r.prompt.SetBusy(true)
 	r.status.beginRun(status)
 	r.execution.clock.start(0, time.Now())
-	r.syncAnimation()
 }
 
 func (r *runs) acceptStartedRun(input authoring.StartRun, runID string) {
@@ -305,8 +303,7 @@ func (r *runs) noteRunFinished() {
 	r.header.SetUsage(r.execution.conversation.Usage())
 }
 
-func (r *runs) finishFollowing() {
-	r.execution.observation = observationDetached
+func (r *runs) settleObservedRun() {
 	r.link.refreshOpenTimeline()
 	if r.session.freshness == sessionStale {
 		r.sessions.refreshInvalidatedSession(refreshSettlingRun)
@@ -353,7 +350,6 @@ func (r *runs) fail(err error) {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return
 	}
-	r.execution.stopFollowing()
 	r.prompts.dismiss()
 	if r.execution.conversation.Phase() == conversation.Running &&
 		r.execution.conversation.RunID() == "" && r.execution.opening == nil {
@@ -363,10 +359,6 @@ func (r *runs) fail(err error) {
 	r.transcript().Append(presentError(r.transcript().theme, err.Error()))
 	r.header.SetUsage(r.execution.conversation.Usage())
 	blocked := r.runAdmissionBlocked()
-	r.execution.observation = observationDetached
-	if r.execution.conversation.Busy() {
-		r.execution.observation = observationFailed
-	}
 	r.prompt.SetBusy(blocked)
 	r.status.fail(err.Error(), blocked)
 	r.syncAnimation()
@@ -375,21 +367,18 @@ func (r *runs) fail(err error) {
 
 func (r *runs) dropStream() {
 	r.tasks.operations.Cancel(streamOperation)
-	r.execution.stopFollowing()
 }
 
 func (r *runs) startFollowing(work func(context.Context, operationLease)) {
-	r.dropStream()
-	r.execution.observation = observationFollowing
-	if r.tasks.operations.Go(streamOperation, work) {
+	if r.tasks.operations.GoSession(streamOperation, work) {
+		r.syncAnimation()
 		return
 	}
-	r.execution.stopFollowing()
 	r.fail(errStreamFollowerUnavailable)
 }
 
 func (r *runs) syncAnimation() {
-	running := r.execution.conversation.Phase() == conversation.Running && r.execution.following()
+	running := r.execution.conversation.Phase() == conversation.Running && r.following()
 	switch {
 	case running && r.execution.stopClock == nil:
 		r.execution.stopClock = r.every(animationInterval, func() {

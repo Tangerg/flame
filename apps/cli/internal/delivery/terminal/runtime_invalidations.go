@@ -165,7 +165,7 @@ func (l *sessionLifecycle) applyInvalidatedSessionRefresh(
 		return
 	}
 	if purpose.settles() && l.runs.conversation().Phase() == conversation.Idle {
-		l.runs.finishFollowing()
+		l.runs.settleObservedRun()
 		return
 	}
 	if changed {
