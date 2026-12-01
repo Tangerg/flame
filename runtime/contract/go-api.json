@@ -994,6 +994,10 @@
               "signature": "func(ctx context.Context, request protocol.ListModelsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Model], error)"
             },
             {
+              "name": "ListPluginBrowserRetention",
+              "signature": "func(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginBrowserRetention], error)"
+            },
+            {
               "name": "ListPluginCompositions",
               "signature": "func(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginComposition], error)"
             },
@@ -15412,6 +15416,32 @@
           ]
         },
         {
+          "name": "PluginBrowserRetention",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Realm",
+              "type": "PluginBrowserRealm",
+              "tag": "json:\"realm\""
+            },
+            {
+              "name": "ExecutionID",
+              "type": "string",
+              "tag": "json:\"executionId\""
+            },
+            {
+              "name": "UseID",
+              "type": "string",
+              "tag": "json:\"useId,omitempty\""
+            },
+            {
+              "name": "Releases",
+              "type": "[]PluginReleaseRef",
+              "tag": "json:\"releases\""
+            }
+          ]
+        },
+        {
           "name": "PluginBrowserScopeRef",
           "kind": "struct",
           "fields": [
@@ -21508,6 +21538,10 @@
             {
               "name": "ListModels",
               "signature": "func(ctx context.Context, request protocol.ListModelsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Model], error)"
+            },
+            {
+              "name": "ListPluginBrowserRetention",
+              "signature": "func(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginBrowserRetention], error)"
             },
             {
               "name": "ListPluginCompositions",

@@ -1281,6 +1281,8 @@ export type PageOfModelInvocation = Page<ModelInvocation>;
 
 export type PageOfPendingInterruptSet = Page<PendingInterruptSet>;
 
+export type PageOfPluginBrowserRetention = Page<PluginBrowserRetention>;
+
 export type PageOfPluginCollaborator = Page<PluginCollaborator>;
 
 export type PageOfPluginComposition = Page<PluginComposition>;
@@ -1386,6 +1388,13 @@ export interface PluginBrowserObjectRef {
 export interface PluginBrowserRealm {
   epoch: string;
   id: string;
+}
+
+export interface PluginBrowserRetention {
+  executionId: string;
+  realm: PluginBrowserRealm;
+  releases: PluginReleaseRef[];
+  useId?: string;
 }
 
 export interface PluginBrowserScopeRef {

@@ -6718,6 +6718,24 @@
         "data"
       ]
     },
+    "PageOfPluginBrowserRetention": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginBrowserRetention"
+          }
+        },
+        "nextCursor": {
+          "type": "string",
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "data"
+      ]
+    },
     "PageOfPluginCollaborator": {
       "type": "object",
       "properties": {
@@ -7262,6 +7280,31 @@
       "required": [
         "epoch",
         "id"
+      ]
+    },
+    "PluginBrowserRetention": {
+      "type": "object",
+      "properties": {
+        "executionId": {
+          "type": "string"
+        },
+        "realm": {
+          "$ref": "#/$defs/PluginBrowserRealm"
+        },
+        "releases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginReleaseRef"
+          }
+        },
+        "useId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "executionId",
+        "realm",
+        "releases"
       ]
     },
     "PluginBrowserSession": {

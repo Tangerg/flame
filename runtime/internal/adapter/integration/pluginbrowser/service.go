@@ -110,3 +110,7 @@ func consumerError(err error) error {
 }
 
 var _ pluginbrowser.Service = (*Service)(nil)
+
+func (s *Service) Retained(ctx context.Context) ([]framebrowser.Retention, error) {
+	return s.config.Bridge.Retained(ctx)
+}

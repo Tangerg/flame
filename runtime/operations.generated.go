@@ -269,6 +269,9 @@ func (r *Runtime) SetPluginComposition(ctx context.Context, request protocol.Set
 func (r *Runtime) ResolvePluginComposition(ctx context.Context, request protocol.ResolvePluginCompositionRequest, options protocol.CallOptions) (*protocol.Page[protocol.PluginOperationBinding], error) {
 	return r.invoke[protocol.ResolvePluginCompositionRequest, *protocol.Page[protocol.PluginOperationBinding]](ctx, delivery.Name("plugins.resolveComposition"), request, options.Metadata())
 }
+func (r *Runtime) ListPluginBrowserRetention(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginBrowserRetention], error) {
+	return r.invoke[struct{}, *protocol.Page[protocol.PluginBrowserRetention]](ctx, delivery.Name("plugins.listBrowserRetention"), struct{}{}, options.Metadata())
+}
 func (r *Runtime) ListPlugins(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginInstallation], error) {
 	return r.invoke[struct{}, *protocol.Page[protocol.PluginInstallation]](ctx, delivery.Name("plugins.list"), struct{}{}, options.Metadata())
 }

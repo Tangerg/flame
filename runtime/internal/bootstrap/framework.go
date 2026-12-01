@@ -87,12 +87,12 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*plugin
 	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases, cfg.deployment, delivery.Contract().HasUnaryQuery)
 }
 
-func buildBrowser(host framehost.Host, stores *persistence.Bundle, packages *pluginpackage.Releases, registry *plugins.Registry) (*framebrowser.Bridge, *browseradapter.Service, error) {
+func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.Bundle, packages *pluginpackage.Releases, registry *plugins.Registry) (*framebrowser.Bridge, *browseradapter.Service, error) {
 	source, err := browseradapter.NewSource(stores.Installations, packages)
 	if err != nil {
 		return nil, nil, err
 	}
-	bridge, err := framebrowser.NewBridge(framebrowser.BridgeConfig{Host: host, Store: stores.Frame, Source: source, PublicConfiguration: source.Configuration, MaxRealms: browserRealmCapacity, MaxPending: browserPendingCapacity, MaxMessageBytes: browserMessageBytes})
+	bridge, err := framebrowser.NewBridge(ctx, framebrowser.BridgeConfig{Host: host, Store: stores.Frame, Source: source, PublicConfiguration: source.Configuration, MaxRealms: browserRealmCapacity, MaxPending: browserPendingCapacity, MaxMessageBytes: browserMessageBytes})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -174,7 +174,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	bridge, browser, err := buildBrowser(host, cfg.stores, packages, registry)
+	bridge, browser, err := buildBrowser(ctx, host, cfg.stores, packages, registry)
 	if err != nil {
 		return nil, err
 	}

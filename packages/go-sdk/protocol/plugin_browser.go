@@ -29,3 +29,10 @@ type AcquirePluginComponentRequest struct {
 type ClosePluginBrowserRealmRequest struct {
 	Realm PluginBrowserRealm `json:"realm"`
 }
+
+type PluginBrowserRetention struct {
+	Realm       PluginBrowserRealm `json:"realm"`
+	ExecutionID string             `json:"executionId"`
+	UseID       string             `json:"useId,omitempty"`
+	Releases    []PluginReleaseRef `json:"releases"`
+}
