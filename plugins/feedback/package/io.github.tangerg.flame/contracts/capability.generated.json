@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.feedback.v2",
   "composition": "selection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.feedback/prepare.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Prepare opaque JSON for this feedback command and retain its original decision.",
       "input": {
         "$defs": {
@@ -81,12 +75,18 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.feedback/prepare.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3ZhbHVl.SlNPTg": true
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.feedback.v2",
+  "scope": "installation"
 }

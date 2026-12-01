@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.knowledgebase.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.knowledgebase/accept-claim.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Accept an exact research statement and reason with validated citations in one Project.",
       "input": {
         "$defs": {
@@ -192,6 +186,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.knowledgebase/accept-claim.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -249,12 +245,10 @@
           "acceptedAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/accept-work.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Accept a reusable method version, current claim revisions, and exact native Project deliverable bytes.",
       "input": {
         "$defs": {
@@ -434,6 +428,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.knowledgebase/accept-work.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ": {
@@ -488,12 +484,10 @@
           "methodVersion"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/compare-quotes.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary.",
       "input": {
         "$defs": {
@@ -728,6 +722,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/compare-quotes.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM": {
@@ -971,12 +967,10 @@
           "rows"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/correct-pdf-page.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Correct one inspected page at its current material revision and retain the exact native PDF and render reference.",
       "input": {
         "$defs": {
@@ -1091,6 +1085,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.knowledgebase/correct-pdf-page.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
@@ -1229,12 +1225,10 @@
           "space"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/delete.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Delete a document and its index at the inspected revision.",
       "input": {
         "$defs": {
@@ -1305,15 +1299,15 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.knowledgebase/delete.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "boolean"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/import-pdf.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Index a Project PDF from an exact render owned by the selected Deliverables installation.",
       "input": {
         "$defs": {
@@ -1417,6 +1411,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.knowledgebase/import-pdf.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
@@ -1555,12 +1551,10 @@
           "space"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/import.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Import or replace a user document and its embedding index at the inspected revision; use zero for a new document. A document with a project is visible only within that Project.",
       "input": {
         "$defs": {
@@ -1660,6 +1654,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.knowledgebase/import.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
@@ -1798,12 +1794,10 @@
           "space"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/list-claims.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List a Project's latest research decisions and current evidence status.",
       "input": {
         "$defs": {
@@ -1834,6 +1828,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/list-claims.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1TdW1tYXJ5": {
@@ -1880,12 +1876,10 @@
           "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1TdW1tYXJ5"
         },
         "type": "array"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/list-work.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List saved Work identities and immutable method versions in one Project.",
       "input": {
         "$defs": {
@@ -1916,6 +1910,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/list-work.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ": {
@@ -1950,12 +1946,10 @@
           "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ"
         },
         "type": "array"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/list.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List the indexed user documents visible to the caller, shared documents and its Project's own, with their revisions.",
       "input": {
         "$defs": {
@@ -1978,6 +1972,8 @@
         },
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/list.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
@@ -2072,12 +2068,10 @@
           "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy"
         },
         "type": "array"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/move.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Move an inspected material to another Project without re-embedding its content. This withdraws access from the original Project.",
       "input": {
         "$defs": {
@@ -2152,6 +2146,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.knowledgebase/move.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
@@ -2290,12 +2286,10 @@
           "space"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/read-claim.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read a retained research decision with exact source citations, checking current Project access and changes to each cited selection.",
       "input": {
         "$defs": {
@@ -2358,6 +2352,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/read-claim.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -2561,12 +2557,10 @@
           "evidence"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/read-table.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read a table across selected line ranges of an exact material revision. Choose the header line and inspect cited cells and unaligned rows.",
       "input": {
         "$defs": {
@@ -2724,6 +2718,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/read-table.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.VGFibGVSZWFk": {
@@ -3000,12 +2996,10 @@
           "gaps"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/read-work.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck.",
       "input": {
         "$defs": {
@@ -3066,6 +3060,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/read-work.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -3394,12 +3390,10 @@
           "claims"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/read.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "Inspect an original at the current or retained revision. Omit page and range for the overview and extraction gaps. Specify a page or a range of numbered lines within one page for text. A range can select inclusive Unicode code-point columns on one line.",
       "input": {
         "$defs": {
@@ -3561,6 +3555,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/read.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRSZWFk": {
@@ -3737,12 +3733,10 @@
           "pages"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/reindex.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role.",
       "input": {
         "$defs": {
@@ -3813,6 +3807,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.knowledgebase/reindex.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
@@ -3951,12 +3947,10 @@
           "space"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.knowledgebase/search.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller.",
       "input": {
         "$defs": {
@@ -4039,6 +4033,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.knowledgebase/search.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
@@ -4214,7 +4210,11 @@
           "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TWF0Y2g"
         },
         "type": "array"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.knowledgebase.v1",
+  "scope": "installation"
 }

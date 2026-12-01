@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.guardrails.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.guardrails/get-policy.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Inspect the private policy revision and protected phrase count without returning protected values.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15,6 +9,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.guardrails/get-policy.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ3VhcmRyYWlscy9pbnRlcm5hbC9ndWFyZHJhaWw.U3VtbWFyeQ": {
@@ -95,12 +91,10 @@
           "protectedPhraseCount"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.guardrails/replace-policy.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Replace exact, case-sensitive protected phrases at the inspected revision. Matching model-visible string fields refuse provider dispatch.",
       "input": {
         "$defs": {
@@ -175,6 +169,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.guardrails/replace-policy.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ3VhcmRyYWlscy9pbnRlcm5hbC9ndWFyZHJhaWw.U3VtbWFyeQ": {
@@ -255,7 +251,11 @@
           "protectedPhraseCount"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.guardrails.v1",
+  "scope": "installation"
 }

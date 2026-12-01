@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.external-mcp.v2",
   "composition": "selection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.external-mcp/attempt.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "Read a retained external authorization attempt.",
       "input": {
         "$defs": {
@@ -44,6 +38,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.external-mcp/attempt.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA": {
@@ -91,12 +87,10 @@
           }
         },
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.external-mcp/authorize.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Begin an authorization attempt against the current enabled entry.",
       "input": {
         "$defs": {
@@ -149,15 +143,15 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.external-mcp/authorize.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.external-mcp/change.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Compare and change one external directory entry.",
       "input": {
         "$defs": {
@@ -235,15 +229,15 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.external-mcp/change.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.external-mcp/list.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "List external servers and their opaque host launch grants.",
       "input": {
         "$defs": {
@@ -266,6 +260,8 @@
         },
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.external-mcp/list.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RGlyZWN0b3J5": {
@@ -335,12 +331,10 @@
           "entries"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.external-mcp/recover.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Mark interrupted attempts from earlier Runtime connection epochs as unconfirmed.",
       "input": {
         "$defs": {
@@ -369,15 +363,15 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.external-mcp/recover.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.external-mcp/retire-authorization-start.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Return the original authorization start decision or retire the command before it can accept an attempt.",
       "input": {
         "$defs": {
@@ -430,15 +424,15 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.external-mcp/retire-authorization-start.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.external-mcp/settle.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Record the original authorization attempt's terminal result.",
       "input": {
         "$defs": {
@@ -483,10 +477,16 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.external-mcp/settle.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.external-mcp.v2",
+  "scope": "installation"
 }

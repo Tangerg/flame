@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.methods.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.methods/approve.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Approve or reject the original method report and retain the human decision.",
       "input": {
         "$defs": {
@@ -58,6 +52,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.methods/approve.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -285,12 +281,10 @@
           "checks"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.methods/board.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the current project method and recent executions.",
       "input": {
         "$defs": {
@@ -319,6 +313,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.methods/board.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -518,12 +514,10 @@
           "executions"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.methods/execution.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the original method execution and captured evidence.",
       "input": {
         "$defs": {
@@ -560,6 +554,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.methods/execution.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -787,12 +783,10 @@
           "checks"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.methods/save.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Save an immutable project method version.",
       "input": {
         "$defs": {
@@ -869,6 +863,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.methods/save.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg": {
@@ -943,12 +939,10 @@
           "id"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.methods/start.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Admit one execution of a captured method on a managed worktree.",
       "input": {
         "$defs": {
@@ -993,6 +987,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.methods/start.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -1220,7 +1216,11 @@
           "checks"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.methods.v1",
+  "scope": "installation"
 }

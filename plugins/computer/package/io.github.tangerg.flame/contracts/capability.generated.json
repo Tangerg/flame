@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.computer.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.computer/close.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Human-only: revoke the exact control session, cancel pending permissions and execution, and join its original engine. Already dispatched external effects cannot be undone.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24,6 +18,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.computer/close.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -140,12 +136,10 @@
           "expiresAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/context.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the current worker identity and original runtime instructions and js/js_reset schemas before execution. This never opens a session or grants application access.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -153,6 +147,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.computer/context.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -226,12 +222,10 @@
           "host"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/execute.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Execute js or js_reset on the exact accepted worker and surface. Arguments follow the captured upstream schema. An observed result is durable; transport loss never authorizes replay. Reset discards the original JavaScript heap.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -273,6 +267,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.computer/execute.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -303,12 +299,10 @@
           "cleanup"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/history.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read original operation headers in admission order, newest first. This is a projection of durable receipts, not an execution log with a second owner.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -330,6 +324,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.computer/history.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -389,12 +385,10 @@
           "entries"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/open.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Human-only: open one exclusive computer-control session on the Runtime host for the stated lease. Existing sessions are not replaced; expiry cancels and closes the engine.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -411,6 +405,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.computer/open.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -527,12 +523,10 @@
           "expiresAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/read.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the actual Runtime host, current computer-control session and original receipt capacity including reserved outcome bytes. This does not start an engine or authorize computer access.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -540,6 +534,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.computer/read.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -734,12 +730,10 @@
           "receipts"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/reply.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Human-only: answer the exact live upstream permission request. The original runtime owns allowed scopes; canceled, settled or replaced requests cannot be answered.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -768,15 +762,15 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.computer/reply.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "boolean"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/result.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read original input, identity and the one observed outcome. An absent outcome means unconfirmed; this method never executes or infers desktop effects.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -793,6 +787,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.computer/result.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -848,12 +844,10 @@
           "invocationJSON"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/stop.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Human-only: interrupt the exact current operation and retire its engine before any later operation can run. A missing original result remains unknown.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -876,6 +870,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.computer/stop.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -992,12 +988,10 @@
           "expiresAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.computer/watch.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "Observe bounded complete snapshots of the computer-control owner. Disconnecting this observation does not close the session.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1005,6 +999,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.computer/watch.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "boolean"
@@ -1203,7 +1199,11 @@
           "receipts"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.computer.v1",
+  "scope": "installation"
 }

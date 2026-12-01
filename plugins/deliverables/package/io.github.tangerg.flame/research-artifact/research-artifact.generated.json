@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.research-artifact.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.research-artifact/extract-pdf.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read extraction and page coverage from an exact retained render of a Project PDF without starting a new render.",
       "input": {
         "$defs": {
@@ -70,6 +64,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.research-artifact/extract-pdf.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvcmVzZWFyY2hhcnRpZmFjdA.UERGRXh0cmFjdGlvbg": {
@@ -156,12 +152,10 @@
           "available"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.research-artifact/read.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Check Project access, exact native revision and optional chart identity at the original revision and current head.",
       "input": {
         "$defs": {
@@ -222,6 +216,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.research-artifact/read.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U": {
@@ -286,7 +282,11 @@
           "objectAtHead"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.research-artifact.v1",
+  "scope": "installation"
 }

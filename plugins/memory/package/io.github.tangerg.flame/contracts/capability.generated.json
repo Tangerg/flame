@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "memory",
   "composition": "selection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.memory/add.v3",
-      "kind": "command",
-      "target": "installation",
       "description": "Add a human-authored memory item in the requested scope.",
       "input": {
         "$defs": {
@@ -74,6 +68,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.memory/add.v3",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -220,12 +216,10 @@
           "changed"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.memory/context.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Prepare pinned and recalled reference data from one visible memory snapshot.",
       "input": {
         "$defs": {
@@ -270,6 +264,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.memory/context.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE": {
@@ -325,12 +321,10 @@
           }
         },
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.memory/delete.v3",
-      "kind": "command",
-      "target": "installation",
       "description": "Delete one memory item through its private owner.",
       "input": {
         "$defs": {
@@ -399,6 +393,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.memory/delete.v3",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr": {
@@ -411,12 +407,10 @@
         "additionalProperties": false,
         "properties": {},
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.memory/list.v3",
-      "kind": "query",
-      "target": "installation",
       "description": "List memory items visible in the requested scope.",
       "input": {
         "$defs": {
@@ -521,6 +515,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.memory/list.v3",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -719,12 +715,10 @@
           "capacity"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.memory/maintain.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Extract and curate captured conversation under the private ledger and watermark.",
       "input": {
         "$defs": {
@@ -799,6 +793,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.memory/maintain.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VSZXN1bHQ": {
@@ -825,12 +821,10 @@
           "published"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.memory/review.v3",
-      "kind": "command",
-      "target": "installation",
       "description": "Apply a human review decision to a pending memory item.",
       "input": {
         "$defs": {
@@ -923,6 +917,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.memory/review.v3",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr": {
@@ -935,12 +931,10 @@
         "additionalProperties": false,
         "properties": {},
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.memory/update.v3",
-      "kind": "command",
-      "target": "installation",
       "description": "Edit the current content or pin state of a memory item.",
       "input": {
         "$defs": {
@@ -1021,6 +1015,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.memory/update.v3",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -1236,7 +1232,11 @@
           "updatedAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "memory",
+  "scope": "installation"
 }

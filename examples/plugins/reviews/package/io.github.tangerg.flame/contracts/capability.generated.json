@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "io.github.tangerg.flame.examples/reviews",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "io.github.tangerg.flame.examples/reviews.analyzers",
-      "kind": "query",
-      "target": "installation",
       "description": "Analyze the current review through its installed analyzer collection and return admitted findings.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15,6 +9,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "io.github.tangerg.flame.examples/reviews.analyzers",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.QW5hbHlzaXM": {
@@ -123,12 +119,10 @@
           "findings"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "io.github.tangerg.flame.examples/reviews.list",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the review backend's current review and revision.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -136,6 +130,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "io.github.tangerg.flame.examples/reviews.list",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.TGlzdFJlc3VsdA": {
@@ -206,12 +202,10 @@
           "reviews"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "io.github.tangerg.flame.examples/reviews.update",
-      "kind": "command",
-      "target": "installation",
       "description": "Change one review's status using its inspected revision.",
       "input": {
         "$defs": {
@@ -302,6 +296,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "io.github.tangerg.flame.examples/reviews.update",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q": {
@@ -396,7 +392,11 @@
           "type"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "io.github.tangerg.flame.examples/reviews",
+  "scope": "installation"
 }

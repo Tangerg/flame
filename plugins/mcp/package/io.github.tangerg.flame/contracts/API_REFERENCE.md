@@ -12,6 +12,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.external-mcp/retire-authorization-start.v2` | command | installation | Return the original authorization start decision or retire the command before it can accept an attempt. |
 | `flame.external-mcp/settle.v2` | command | installation | Record the original authorization attempt's terminal result. |
 
-Capability `flame.external-mcp.v2` exposes the declared methods. Required backend protocol: `io.github.tangerg.frame/portable/1`.
+Capability `flame.external-mcp.v2` exposes the declared methods. The published contract digest is `c251bd2c21fb435b4c26f6669d02de631a1fdaa1dbae5b1df3667b8e6d76ab1b`.
 
-`capability.generated.json` preserves the canonical callable contract; `schema.json` and the method references are presentation projections.
+`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

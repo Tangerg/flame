@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.plan-workflow.v1",
   "composition": "selection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.plan-workflow/author.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Admit a complete checklist and issue its immutable version.",
       "input": {
         "$defs": {
@@ -58,6 +52,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.plan-workflow/author.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.RG9jdW1lbnQ": {
@@ -127,12 +123,10 @@
           }
         },
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.plan-workflow/review.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Prepare the human review of one exact immutable plan.",
       "input": {
         "$defs": {
@@ -199,10 +193,16 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.plan-workflow/review.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.plan-workflow.v1",
+  "scope": "installation"
 }

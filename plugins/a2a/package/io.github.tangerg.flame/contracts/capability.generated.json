@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.a2a.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.a2a/agents.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List configured remote agents without contacting them.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15,6 +9,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.a2a/agents.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnQ": {
@@ -63,12 +59,10 @@
           "agents"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.a2a/cancel.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Request cancellation of the remote task bound to the original requestId. Only the returned remote state confirms cancellation; local interruption or transport failure does not. An unconfirmed cancel must never be resubmitted.",
       "input": {
         "$defs": {
@@ -97,6 +91,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.a2a/cancel.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0": {
@@ -173,12 +169,10 @@
           "valueJson"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.a2a/send.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Send one message up to 64 KiB to a configured remote agent. Return the remote task or message and the original requestId. A response is bounded to 2 MiB. Preserve the command identity: an unconfirmed send must never be resubmitted.",
       "input": {
         "$defs": {
@@ -215,6 +209,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.a2a/send.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0": {
@@ -291,12 +287,10 @@
           "valueJson"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.a2a/status.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the remote task bound to the original requestId, using its captured endpoint and task identity. This does not replay a send or advance local task state.",
       "input": {
         "$defs": {
@@ -325,6 +319,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.a2a/status.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0": {
@@ -401,7 +397,11 @@
           "valueJson"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.a2a.v1",
+  "scope": "installation"
 }

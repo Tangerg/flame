@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "io.github.tangerg.flame.examples/reviews.analyzer",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "io.github.tangerg.flame.examples/reviews.analyze",
-      "kind": "query",
-      "target": "installation",
       "description": "Analyze an inspected review snapshot and return findings without changing its records.",
       "input": {
         "$defs": {
@@ -88,6 +82,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "io.github.tangerg.flame.examples/reviews.analyze",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZ3M": {
@@ -150,7 +146,11 @@
           "findings"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "io.github.tangerg.flame.examples/reviews.analyzer",
+  "scope": "installation"
 }

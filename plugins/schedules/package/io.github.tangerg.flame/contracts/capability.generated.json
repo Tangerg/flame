@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "schedules",
   "composition": "selection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.schedules/create.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Create one schedule definition.",
       "input": {
         "$defs": {
@@ -113,6 +107,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.schedules/create.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -262,12 +258,10 @@
           "revision"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.schedules/delete.v3",
-      "kind": "command",
-      "target": "installation",
       "description": "Delete one schedule using its inspected revision.",
       "input": {
         "$defs": {
@@ -316,6 +310,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.schedules/delete.v3",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.RGVsZXRlUmVzdWx0": {
@@ -362,12 +358,10 @@
           "revision"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.schedules/list.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "List current schedule definitions and revisions.",
       "input": {
         "$defs": {
@@ -414,6 +408,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.schedules/list.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -542,12 +538,10 @@
           "nextCursor"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.schedules/runNow.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Capture and reconcile one manual Run through its original Runtime acceptance.",
       "input": {
         "$defs": {
@@ -576,6 +570,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.schedules/runNow.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxpbmc.UnVuUmVmZXJlbmNl": {
@@ -610,12 +606,10 @@
           "runId"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.schedules/update.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Change one schedule using its inspected revision.",
       "input": {
         "$defs": {
@@ -729,6 +723,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.schedules/update.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -878,7 +874,11 @@
           "revision"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "schedules",
+  "scope": "installation"
 }
