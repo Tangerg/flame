@@ -132,6 +132,11 @@ the terminal transport stays open until application cleanup finishes.
 
 Long-lived terminal features own their cancellation and settlement locally. The application root coordinates them but does not mirror every feature field or become a general service bag.
 
+The Session's stream operation lease determines whether the terminal is following
+a Run. The follower releases that lease before publishing settlement or failure.
+A Start acknowledgement supplies the exact cancellation target until the terminal
+observes the Run. Retiring its Workbench entry does not retire the target.
+
 The application root only composes the terminal: it builds the owners below, routes input, slash commands and Runtime change events to them, and owns the view tree (transcript, header, banner, status, prompt) and attention. Each owner holds its own state and reaches others only through the collaborators it is built with:
 
 - `sessionLifecycle` owns which Session is presented and is the only writer of Session state: create, switch, fork, rename, relocate, import, roll back, refresh after Runtime changes, and install a projection with its draft. It asks the root to present a Session or transcript through `sessionRoot`.

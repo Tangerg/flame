@@ -245,7 +245,7 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 }
 
 func (r *runs) finishQueuedSettlementRecovery(receipt *openingReceipt) {
-	if r.execution.opening == receipt {
+	if receipt != nil && r.execution.opening == receipt && r.execution.conversation.RunID() == receipt.RunID {
 		r.execution.opening = nil
 	}
 	r.finishAuthoringSettlementRecovery()
@@ -279,14 +279,14 @@ func (r *runs) queueSendBlocked() error {
 	if r.session.freshness == sessionMissing {
 		return errSessionRequiredForPrompt
 	}
-	if !r.execution.blocksAdmission() && r.runtimeChangeBlocksRunAdmission() {
+	if !r.blocksAdmission() && r.runtimeChangeBlocksRunAdmission() {
 		return errors.New("wait for the pending runtime change before sending a queued prompt")
 	}
 	return nil
 }
 
 func (r *runs) dispatchPromoted() error {
-	if r.execution.blocksAdmission() {
+	if r.blocksAdmission() {
 		r.cancel()
 		return nil
 	}
