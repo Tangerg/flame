@@ -376,8 +376,14 @@
   list-style-type: none;
 }
 [data-slot="task-list-item"] {
+  --task-label-inset: 1.5em;
   position: relative;
-  padding-inline-start: 1.5em;
+  padding-inline-start: var(--task-label-inset);
+}
+:where([data-prose])
+  :where(ul:has(> li:not(.task-list-item)) > [data-slot="task-list-item"]) {
+  /* Hang the checkbox in the bullet gutter so sibling text shares one edge. */
+  margin-inline-start: calc(var(--prose-space) / 2 - var(--task-label-inset));
 }
 [data-slot="task-list-marker"] {
   position: absolute;

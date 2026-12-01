@@ -67,7 +67,6 @@ const styles = {
     gap: space.s1_5,
     minHeight: "2rem",
     marginInline: `calc(${layout.compactGutter} - ${space.s3})`,
-    paddingInline: space.s3,
     paddingBlock: space.s1,
     fontSize: fontSize.uiSm,
     color: color.fg,
@@ -136,6 +135,13 @@ function useDirectory(path: string, enabled: boolean) {
 
 type Directory = ReturnType<typeof useDirectory>;
 
+function treeRowInsets(inset: string, level = 1): CSSProperties {
+  return {
+    paddingInlineStart: `calc(${inset} + ${level - 1} * (var(--icon-xs) + ${space.s1_5}))`,
+    paddingInlineEnd: inset,
+  };
+}
+
 function More({ directory }: { directory: Directory }) {
   const { t } = useTree();
   if (
@@ -150,7 +156,11 @@ function More({ directory }: { directory: Directory }) {
       isLoading={directory.isFetchingNextPage}
       onLoadMore={() => void directory.fetchNextPage()}
     >
-      <span role="status">{t("loading")}</span>
+      {({ level }) => (
+        <div role="status" style={treeRowInsets(layout.compactGutter, level)}>
+          {t("loading")}
+        </div>
+      )}
     </TreeLoadMoreItem>
   );
 }
@@ -252,7 +262,7 @@ function Item({
             }
             style={{
               ...styles.row,
-              paddingInlineStart: `calc(${space.s3} + ${level - 1} * (var(--icon-xs) + ${space.s1_5}))`,
+              ...treeRowInsets(space.s3, level),
               backgroundColor: current ? surface.selected : undefined,
             }}
           >
@@ -453,9 +463,9 @@ function TreeViewport() {
             selectionMode="none"
             renderEmptyState={() =>
               directory.isError ? null : (
-                <span role="status">
+                <div role="status" style={treeRowInsets(layout.compactGutter)}>
                   {t(directory.last?.complete ? "empty" : "loading")}
-                </span>
+                </div>
               )
             }
             style={styles.tree}

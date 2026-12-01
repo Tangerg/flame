@@ -54,6 +54,7 @@ const styles = stylex.create({
   },
   compactContent: {
     gap: layout.contentGap,
+    paddingInline: layout.compactGutter,
     paddingBlock: layout.compactGutter,
   },
   viewportPanel: {

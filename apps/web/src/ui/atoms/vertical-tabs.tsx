@@ -52,6 +52,8 @@ const styles = stylex.create({
     backgroundColor: surface.surface,
     backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
   },
+  railInset: { paddingInline: "var(--density-navigation-gutter)" },
+  header: { paddingBlock: space.s4 },
   list: {
     display: "flex",
     minHeight: 0,
@@ -60,7 +62,6 @@ const styles = stylex.create({
     gap: "1px",
     overflowY: "auto",
     overscrollBehavior: "contain",
-    paddingInline: "var(--density-navigation-gutter)",
     paddingBottom: space.s6,
   },
   group: { display: "flex", flexDirection: "column", gap: "1px" },
@@ -234,10 +235,10 @@ export function VerticalTabs({
         {...stylex.props(styles.frame)}
       >
         <div data-split-side="end" {...rail} className={clsx(rail.className, "pane-split")}>
-          {railHeader}
+          {railHeader && <div {...stylex.props(styles.railInset, styles.header)}>{railHeader}</div>}
           <TabsPrimitive.List
             ref={listRef}
-            {...stylex.props(styles.list)}
+            {...stylex.props(styles.list, styles.railInset)}
             aria-label={ariaLabel}
             activateOnFocus
           >

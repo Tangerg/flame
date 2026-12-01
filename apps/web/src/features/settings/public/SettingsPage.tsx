@@ -16,8 +16,7 @@ import { useSettingsPanes } from "@/features/settings/public/panes";
 import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const sp = stylex.create({
   body: { display: "flex", flexDirection: "column", gap: layout.sectionGap, minWidth: 0 },
-  // The search fill shares the rail items' fill edge and its glyph their text edge.
-  search: { paddingBlock: space.s4, paddingInline: space.s3 },
+  // The search glyph shares the category labels' leading edge.
   searchField: { paddingInline: space.s2 },
   empty: {
     display: "flex",
@@ -160,21 +159,19 @@ function SettingsRailHeader({
 }) {
   const t = useT();
   return (
-    <div {...stylex.props(sp.search)}>
-      <SearchField
-        ref={ref}
-        size="lg"
-        value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        onClear={() => onQueryChange("")}
-        clearLabel={t("common.clearSearch")}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !isImeKey(event.nativeEvent)) onSubmit();
-        }}
-        placeholder={searchPlaceholder}
-        aria-label={searchPlaceholder}
-        styles={sp.searchField}
-      />
-    </div>
+    <SearchField
+      ref={ref}
+      size="lg"
+      value={query}
+      onChange={(event) => onQueryChange(event.target.value)}
+      onClear={() => onQueryChange("")}
+      clearLabel={t("common.clearSearch")}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !isImeKey(event.nativeEvent)) onSubmit();
+      }}
+      placeholder={searchPlaceholder}
+      aria-label={searchPlaceholder}
+      styles={sp.searchField}
+    />
   );
 }

@@ -2652,6 +2652,100 @@ Right-arrow behavior on a newly opened directory and the Deliverables
 workbook's Command+Shift+Z behavior remain recorded in their respective
 sections above.
 
+### Keeping reading and navigation edges through layout changes (2026-12-01)
+
+Polishing resumed from the latest main in a separate worktree. In the
+signed Wails app, a 16 px mixed Markdown list indented checked and
+pending items 22 px farther than their ordinary siblings. Opening the same
+document in Files reproduced the extra level beside the conversation. The
+shared prose stylesheet now hangs the checkbox in the bullet gutter. The
+label, continuation lines and following paragraphs start with the other
+items at that depth. A nested list still introduces its own level. Pure
+checklists keep their leading checkbox, and numbered tasks show both the
+ordinal and the recorded state. The transcript and installed Markdown
+reader both use the public `TaskListItem` presentation.
+
+An empty Files root put its status against the Dock separator with just
+the 2 px focus inset. The file browser now applies its compact content
+gutter to the initial and empty states. Its pagination message uses the
+level supplied by React Aria and the same indent step as the tree rows.
+For panels such as workspace Diff, widening the Dock from about 480 to
+724 px previously added 8 px between the separator and the search,
+heading and file names. The shared `Panel` now keeps the compact gutter
+while its placement is compact. The full-page placement keeps its
+responsive page gutters.
+
+In Settings, the navigation search stayed at a 12 px inset while the
+category list moved to 10 or 14 px with the density. `VerticalTabs` now
+gives its header and its scrollable list the same navigation gutter.
+Settings supplies the search and its behavior. The list keeps its
+full-width scrollport.
+
+The better-layout shared-edge principle and better-typography wrapping
+guidance informed the reading check. ZCode's Markdown list renderer and
+ChatGPT's shipped conversation styles distinguish document structure from
+the width offered by a turn. The existing conversation rule that gives
+wide code room on its trailing side still applies.
+
+In the signed macOS candidate, the ordinary, checked and pending lines now
+start at the same pixel in the conversation and in the installed Markdown
+preview. At a 320 px Dock width and an 18 px interface size, a long task
+wrapped to that edge. An Arabic mixed list aligned on the right, including
+its continuation lines. A loose English list kept the second paragraph on
+the first paragraph's edge and its child checklist one level deeper. The
+numbered sample retained its authored 9, 10 and 11. Source and Preview
+both opened. Escape from a preview opened by Files focused the original
+file row.
+
+The empty Files label and the Diff summary and filename began about 18 px
+from the Dock separator, including its focus inset. Diff kept that distance
+at both 320 and 724 px. The splitter's End key narrowed the Dock. Opening
+`notes/stockroom.md` showed its unified diff, and Escape focused its row
+again. Scrolling the Files tree fetched a second page through `receipt-118.txt`.
+The loading message was too brief to measure. The previously recorded
+Right-arrow issue on a freshly opened folder also reproduced. In the
+conversation, the draft remained editable after returning from these views.
+
+At the default font in Chinese and at 18 px in English, the Settings search
+and selected category shared both fill edges. The outer leading inset
+measured 12, 14 and 16 px in compact, standard and spacious density,
+respectively. The sample covered light with Flame Orange and dark with
+blue. Filtering for `keyboard` and pressing Enter selected Keyboard
+shortcuts. Escape cleared the query and kept the category, which also
+stayed visible after narrowing the window to 1120 px. Native menu clicks
+and wheel scrolling worked. Some programmatic pointer clicks on WebKit
+rows did not activate them in the
+candidate window. The file, Diff and Settings return paths above used the
+keyboard.
+
+On `743ab4f0c`, review of 1,248 UI, SDK, Web and installed component source
+files covered 5,761 module references. All 492 cross-feature references used
+public entry points. The 94 public modules exported no concrete adapters,
+and none of the 34 Web atoms depended directly or transitively on a feature
+or the agent UI. All 178 imports in the 37 published component graphs used
+nine public entries in the host's module profile. Web, UI and plugin types,
+the 37 package resources, the production module linker and the offline
+packed UI consumer passed. One schema-compilation test exceeded its 5 s
+limit during a parallel run. All 84 Web contracts passed at the original
+limit when run serially. `make check-native` passed on the updated main,
+including production asset packaging, macOS signing and deployment checks.
+The interactive candidate preceded the concurrent provider and CLI changes.
+The alignment sources and the installed Files module matched both builds.
+
+The two private sessions contained two completed Runs and zero Runs,
+respectively. The local provider served two successful streamed responses.
+A calibration request before the sample returned 422. The isolated Files
+installation served the same module digest as the committed package.
+The native hosts, both Runtime instances, their 43 runners and the local
+providers exited. Both Runtimes required a second interrupt while draining.
+Cleanup verified all four ports closed and removed the private app
+registrations, profiles, fixtures, logs and ten ignored checkout outputs.
+
+Project research's Materials list is the next alignment check. Its entries
+use full-width action buttons for document titles and sources of different
+lengths. A populated Project is needed to judge wrapping and selection as
+the Dock narrows.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:
