@@ -136,10 +136,12 @@ func (r *readerSurface) listenForSearch() {
 }
 
 func (r *readerSurface) show(query *readerQuery) {
-	r.load(query, query.read)
+	r.load(query, query.read, func(document readerDocument) {
+		r.open(query, document)
+	})
 }
 
-func (r *readerSurface) load(query *readerQuery, read func(context.Context) (readerDocument, error)) {
+func (r *readerSurface) load(query *readerQuery, read func(context.Context) (readerDocument, error), present func(readerDocument)) {
 	r.status.note(query.status)
 	r.tasks.session(readerDocumentOperation, read, func(document readerDocument, err error) {
 		if query.available != nil && !query.available() {
@@ -153,7 +155,7 @@ func (r *readerSurface) load(query *readerQuery, read func(context.Context) (rea
 			r.message(message)
 			return
 		}
-		r.open(query, document)
+		present(document)
 		r.status.note(strings.ToLower(document.Title))
 	})
 }
@@ -191,11 +193,11 @@ func (r *readerSurface) reload() {
 	if r.shown == nil || r.shown.read == nil || !r.dialog.Open() {
 		return
 	}
-	read := r.shown.read
-	r.load(r.shown, func(ctx context.Context) (readerDocument, error) {
+	query := r.shown
+	r.load(query, func(ctx context.Context) (readerDocument, error) {
 		failures := 0
 		for {
-			document, err := read(ctx)
+			document, err := query.read(ctx)
 			if err == nil || !retry.IsReconnectable(err) {
 				return document, err
 			}
@@ -204,6 +206,8 @@ func (r *readerSurface) reload() {
 				return readerDocument{}, err
 			}
 		}
+	}, func(document readerDocument) {
+		r.update(query, document)
 	})
 }
 

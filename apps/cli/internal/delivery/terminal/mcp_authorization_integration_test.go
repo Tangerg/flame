@@ -26,11 +26,12 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	remote := httptest.NewServer(http.HandlerFunc(serveAuthorizationFixture))
 	t.Cleanup(remote.Close)
 	server := mcp.UserServer("authorization-evidence")
-	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), protocol.MCPServerCandidate{
+	candidate := protocol.MCPServerCandidate{
 		Name: server.Name, Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote.URL},
 		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
-	}); err != nil {
+	}
+	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate); err != nil {
 		t.Fatal(err)
 	}
 
@@ -58,6 +59,20 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 			return entry.ID == server && entry.Status.Type == protocol.MCPServerConnected
 		})
 	})
+	if !host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Ctrl}) {
+		t.Fatal("terminal refused to search the MCP directory")
+	}
+	host.Shows(t, "Search reader")
+	candidate.Name, candidate.Enabled = "a-refresh", false
+	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate); err != nil {
+		t.Fatal(err)
+	}
+	host.Shows(t, candidate.Name)
+	host.Shows(t, "Search reader")
+	if !host.Press(input.Esc) {
+		t.Fatal("terminal refused to close the directory search")
+	}
+	host.Hides(t, "Search reader")
 	if !host.Press(input.Esc) {
 		t.Fatal("terminal refused to close the MCP directory")
 	}
