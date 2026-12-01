@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -84,29 +83,6 @@ func (i *interactionSession) releaseSubtreeCancellation() {
 	i.lifetime.wakeState()
 }
 
-// Proving an input wait first avoids capturing a half-step with no durable
-// Interrupt to resume; retired child subtrees are excluded because the
-// continuation never resumes them.
-func (i *interactionSession) holdTreeAtBarrier(ctx context.Context, tree scoperun.Log, requestedPauses map[scoperun.ProcessID]struct{}) (bool, error) {
-	parents := capturedParents(tree)
-	captured, err := tree.Inspect()
-	if err != nil {
-		return false, err
-	}
-	allHeld := true
-	for _, snapshot := range captured.Processes {
-		if snapshot.Status.Terminal() || i.retiredSubtreeMember(snapshot.ID, parents) {
-			continue
-		}
-		held, err := i.holdAtBarrier(ctx, tree, snapshot, requestedPauses)
-		if err != nil {
-			return false, err
-		}
-		allHeld = allHeld && held
-	}
-	return allHeld, nil
-}
-
 func (i *interactionSession) captureHumanInputBarrier(
 	ctx context.Context,
 ) (scoperun.Log, []runs.MemberInterruption, bool, error) {
@@ -121,119 +97,18 @@ func (i *interactionSession) captureHumanInputBarrier(
 	if !hasWaitingBarrier(inspection, root.ID()) {
 		return scoperun.Log{}, nil, false, nil
 	}
-	requestedPauses := make(map[scoperun.ProcessID]struct{})
-	ticker := time.NewTicker(i.statePollInterval)
-	defer ticker.Stop()
-	for {
-		tree, err := i.engine.History(ctx, root.ID().Root())
-		if err != nil {
-			return scoperun.Log{}, nil, false, err
-		}
-		interruptions, err := i.pendingInterruptions(tree)
-		if err != nil {
-			return scoperun.Log{}, nil, false, err
-		}
-		if len(interruptions) == 0 {
-			return scoperun.Log{}, nil, false, nil
-		}
-		held, err := i.holdTreeAtBarrier(ctx, tree, requestedPauses)
-		if err != nil {
-			return scoperun.Log{}, nil, false, err
-		}
-		if !held {
-			select {
-			case <-i.lifetime.stateWake:
-			case <-ticker.C:
-			case <-ctx.Done():
-				return scoperun.Log{}, nil, false, ctx.Err()
-			}
-			continue
-		}
-		return tree, interruptions, true, nil
+	interruptions, err := i.memberInterruptions(inspection)
+	if err != nil || len(interruptions) == 0 {
+		return scoperun.Log{}, nil, false, err
 	}
-}
-
-// Scope records a pause without waiting for work under way: an in-flight step
-// still commits and a starting child joins unpaused, so a cut taken first would
-// publish less input than the tree raises.
-func (i *interactionSession) holdAtBarrier(
-	ctx context.Context,
-	tree scoperun.Log,
-	member scoperun.ProcessInspection,
-	requestedPauses map[scoperun.ProcessID]struct{},
-) (bool, error) {
-	switch member.Status {
-	case scoperun.StatusPaused:
-		rest, err := pausedAtRest(tree, member.ID)
-		if err != nil {
-			return false, err
-		}
-		if rest {
-			return !startsChild(member), nil
-		}
-		delete(requestedPauses, member.ID)
-		process, found := i.engine.Process(member.ID)
-		if !found {
-			return false, nil
-		}
-		if err := process.Resume(ctx); err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
-			return false, fmt.Errorf("resume Interaction member %s: %w", member.ID, err)
-		}
-		return false, nil
-	case scoperun.StatusWaiting:
-		if _, requested := requestedPauses[member.ID]; requested {
-			return false, nil
-		}
-		process, found := i.engine.Process(member.ID)
-		if !found {
-			return false, nil
-		}
-		if err := process.Pause(ctx, interactionBarrierPauseReason); err != nil &&
-			!errors.Is(err, scoperun.ErrProcessFinished) {
-			return false, fmt.Errorf("pause Interaction member %s: %w", member.ID, err)
-		}
-		requestedPauses[member.ID] = struct{}{}
-		return false, nil
-	default:
-		return false, nil
+	tree, held, err := root.TryQuiesce(ctx, inspection, interactionBarrierPauseReason)
+	if errors.Is(err, scoperun.ErrProcessFinished) {
+		return scoperun.Log{}, nil, false, nil
 	}
-}
-
-func pausedAtRest(tree scoperun.Log, member scoperun.ProcessID) (bool, error) {
-	pause := -1
-	for index, entry := range tree.Entries {
-		if control, ok := entry.Record.(scoperun.ControlRequested); ok && control.Process == member && control.Kind == scoperun.ControlPause {
-			pause = index
-		}
-	}
-	if pause < 0 {
-		return true, nil
-	}
-	for _, entry := range tree.Entries[pause+1:] {
-		switch record := entry.Record.(type) {
-		case scoperun.Stepped:
-			if record.Process == member {
-				return true, nil
-			}
-		case scoperun.Checkpoint:
-			return true, nil
-		}
-	}
-	before, err := scoperun.Log{Root: tree.Root, Entries: tree.Entries[:pause]}.Inspect()
 	if err != nil {
-		return false, err
+		return scoperun.Log{}, nil, false, err
 	}
-	snapshot, found := before.Process(member)
-	return found && snapshot.Status == scoperun.StatusWaiting, nil
-}
-
-func startsChild(member scoperun.ProcessInspection) bool {
-	for _, pending := range member.PendingEffects {
-		if _, spawn := pending.Request.Effect().ChildStart(); spawn && !pending.Outcome.Valid() {
-			return true
-		}
-	}
-	return false
+	return tree, interruptions, held, nil
 }
 
 func hasWaitingBarrier(inspection scoperun.TreeInspection, root scoperun.ProcessID) bool {
@@ -315,6 +190,10 @@ func (i *interactionSession) pendingInterruptions(
 	if err != nil {
 		return nil, fmt.Errorf("execution: inspect pending Interaction inputs: %w", err)
 	}
+	return i.memberInterruptions(inspection)
+}
+
+func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspection) ([]runs.MemberInterruption, error) {
 	pendingInputs := i.pendingInputs(inspection)
 	interruptions := make([]runs.MemberInterruption, 0, len(pendingInputs))
 	for _, pending := range pendingInputs {
