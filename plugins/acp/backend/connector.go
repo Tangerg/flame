@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -56,9 +55,9 @@ type attachedSession struct {
 }
 
 type nativeCreation struct {
-	session wire.Session
-	link    *agentLink
-	handle  *acp.ClientSession
+	nativeSession
+	link   *agentLink
+	handle *acp.ClientSession
 }
 
 func openConnector(ctx context.Context, data string, profiles map[string]agentProfile) (*connector, error) {
@@ -245,56 +244,56 @@ func (c *connector) checkNativeOrigin(ctx context.Context, link *agentLink, cwd,
 	}
 }
 
-func (c *connector) open(ctx context.Context, in wire.OpenRequest) (wire.Session, error) {
-	var original wire.Session
+func (c *connector) open(ctx context.Context, in wire.OpenRequest) (nativeSession, error) {
+	var original nativeSession
 	var err error
 	target := agentTarget{agentID(in.AgentID), in.CWD}
 	native := in.NativeID
 	if in.ID != "" {
 		if in.CWD != "" || in.NativeID != "" || in.AgentID != "" {
-			return wire.Session{}, refuse("reopen a stored session by its original ID")
+			return nativeSession{}, refuse("reopen a stored session by its original ID")
 		}
 		original, err = c.stored(ctx, in.ID)
 		if err != nil {
-			return wire.Session{}, err
+			return nativeSession{}, err
 		}
-		target = agentTarget{agentID(original.AgentID), original.CWD}
+		target = agentTarget{original.AgentID, original.CWD}
 		native = original.NativeID
 	}
 	if !validNativeID(native) {
-		return wire.Session{}, refuse("select an existing native session")
+		return nativeSession{}, refuse("select an existing native session")
 	}
 	target.cwd, err = physicalWorkspace(target.cwd)
 	if err != nil {
-		return wire.Session{}, err
+		return nativeSession{}, err
 	}
 	if original.ID == "" {
-		original, err = c.original(ctx, target.agent, native)
+		original, err = c.findSession(ctx, sessionID(c.machine, target.agent, native))
 		if err != nil {
-			return wire.Session{}, err
+			return nativeSession{}, err
 		}
 	}
 	program, err := c.program(target)
 	if err != nil {
-		return wire.Session{}, err
+		return nativeSession{}, err
 	}
 	if original.ID != "" && (original.Machine != c.machine || original.CWD != target.cwd ||
-		original.Authority != "" && original.Authority != program.authority) {
-		return wire.Session{}, refuse("the original native session belongs to a different workspace or program")
+		original.authority != program.authority) {
+		return nativeSession{}, refuse("the original native session belongs to a different workspace or program")
 	}
 	link, err := c.connect(ctx, target, program)
 	if err != nil {
-		return wire.Session{}, err
+		return nativeSession{}, err
 	}
 	if original.ID == "" && link.capabilities.List {
 		if err := c.checkNativeOrigin(ctx, link, target.cwd, native); err != nil {
-			return wire.Session{}, err
+			return nativeSession{}, err
 		}
 	}
 	return c.restore(ctx, link, native, target.cwd, in.Mode, original)
 }
 
-func (c *connector) restore(ctx context.Context, link *agentLink, native, cwd, mode string, original wire.Session) (wire.Session, error) {
+func (c *connector) restore(ctx context.Context, link *agentLink, native, cwd, mode string, original nativeSession) (nativeSession, error) {
 	if mode == "" {
 		if link.capabilities.Load {
 			mode = "load"
@@ -303,12 +302,11 @@ func (c *connector) restore(ctx context.Context, link *agentLink, native, cwd, m
 		}
 	}
 	if !(mode == "load" && link.capabilities.Load || mode == "resume" && link.capabilities.Resume) {
-		return wire.Session{}, refuse("the ACP agent did not advertise this restore operation")
+		return nativeSession{}, refuse("the ACP agent did not advertise this restore operation")
 	}
-	initial := emptySession(c.machine, native, cwd, link)
-	initial.Turn, initial.Permissions = original.Turn, original.Permissions
-	if initial.Permissions == nil {
-		initial.Permissions = []wire.PermissionRequest{}
+	initial := original
+	if original.ID == "" {
+		initial = emptySession(c.machine, native, cwd, link)
 	}
 	key := acp.SessionID(native)
 	c.mu.Lock()
@@ -316,7 +314,7 @@ func (c *connector) restore(ctx context.Context, link *agentLink, native, cwd, m
 	if existing != nil {
 		c.mu.Unlock()
 		if initial.ID != existing.id {
-			return wire.Session{}, refuse("the native session belongs to a different workspace")
+			return nativeSession{}, refuse("the native session belongs to a different workspace")
 		}
 		return c.get(ctx, wire.SessionRequest{ID: existing.id})
 	}
@@ -335,27 +333,29 @@ func (c *connector) restore(ctx context.Context, link *agentLink, native, cwd, m
 	defer c.mu.Unlock()
 	if err != nil {
 		delete(link.bound, key)
-		return wire.Session{}, observedFailure(err)
+		return nativeSession{}, observedFailure(err)
 	}
-	initial.Events = bound.replay
 	if mode == "resume" {
-		initial.Events = slices.Clone(original.Events)
 		for _, event := range bound.replay {
 			initial.Events = appendEvent(initial.Events, event)
 		}
-		if initial.Events == nil {
-			initial.Events = []wire.Event{}
-		}
+	} else {
+		initial.Events = bound.replay
 	}
-	if err := c.db.RunInTx(ctx, func(tx context.Context) error { return c.save(tx, initial) }); err != nil {
+	if err := c.db.RunInTx(ctx, func(tx context.Context) error {
+		if original.ID == "" {
+			return c.registerSession(tx, initial)
+		}
+		return c.saveHistory(tx, initial)
+	}); err != nil {
 		delete(link.bound, key)
-		return wire.Session{}, err
+		return nativeSession{}, err
 	}
 	bound.replay, bound.handle = nil, handle
 	return presentSession(initial, link, bound), nil
 }
 
-func (c *connector) get(ctx context.Context, req wire.SessionRequest) (wire.Session, error) {
+func (c *connector) get(ctx context.Context, req wire.SessionRequest) (nativeSession, error) {
 	value, err := c.stored(ctx, req.ID)
 	if err != nil {
 		return value, err
@@ -366,7 +366,7 @@ func (c *connector) get(ctx context.Context, req wire.SessionRequest) (wire.Sess
 	return presentSession(value, link, bound), nil
 }
 
-func presentSession(value wire.Session, link *agentLink, bound *attachedSession) wire.Session {
+func presentSession(value nativeSession, link *agentLink, bound *attachedSession) nativeSession {
 	value.Connected = bound != nil
 	if link != nil {
 		value.Capabilities = new(link.capabilities)
@@ -386,9 +386,9 @@ func presentSession(value wire.Session, link *agentLink, bound *attachedSession)
 }
 
 // live is only read with mu held. The ACP handle is a lease on one connection.
-func (c *connector) live(value wire.Session) (*agentLink, *attachedSession) {
-	link := c.links[agentTarget{agentID(value.AgentID), value.CWD}]
-	if link == nil || link.closed.Load() || value.Machine != c.machine || value.Authority != link.program.authority {
+func (c *connector) live(value nativeSession) (*agentLink, *attachedSession) {
+	link := c.links[agentTarget{value.AgentID, value.CWD}]
+	if link == nil || link.closed.Load() || value.Machine != c.machine || value.authority != link.program.authority {
 		return nil, nil
 	}
 	bound := link.bound[acp.SessionID(value.NativeID)]
@@ -442,7 +442,7 @@ func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle 
 	}
 	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	original, err := c.original(settle, link.program.ID, native)
+	original, err := c.findSession(settle, sessionID(c.machine, link.program.ID, native))
 	if err != nil {
 		return nativeCreation{}, err
 	}
@@ -452,5 +452,5 @@ func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle 
 	value := emptySession(c.machine, native, cwd, link)
 	value.Capabilities = new(link.capabilities)
 	value.Connected = true
-	return nativeCreation{session: value, link: link, handle: handle}, nil
+	return nativeCreation{nativeSession: value, link: link, handle: handle}, nil
 }

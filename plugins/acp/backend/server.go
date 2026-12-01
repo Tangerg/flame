@@ -45,11 +45,12 @@ func newServer(c *connector) (*sdk.Server, error) {
 			if err := requireHuman(ctx); err != nil {
 				return wire.Session{}, err
 			}
-			return c.get(ctx, command.Input)
+			value, err := c.get(ctx, command.Input)
+			return value.Session, err
 		}),
 		registerExternal(backend, c, methods.Open, true, func(ctx context.Context, input wire.OpenRequest) (nativeCreation, error) {
 			value, err := c.open(ctx, input)
-			return nativeCreation{session: value}, err
+			return nativeCreation{nativeSession: value}, err
 		}),
 		registerExternal(backend, c, methods.Create, false, c.create),
 		registerLocal(backend, c, methods.Prompt, c.prompt),
@@ -110,10 +111,10 @@ func registerExternal[P any](backend *pluginmcp.Backend, c *connector, method *p
 				return pluginstorage.CommandPlan[wire.Session]{}, effectErr
 			}
 			if result.link == nil {
-				return pluginstorage.NewCommandPlan(result.session, nil)
+				return pluginstorage.NewCommandPlan(result.Session, nil)
 			}
-			return pluginstorage.NewCommandPlan(result.session, func(tx context.Context) error {
-				return c.save(tx, result.session)
+			return pluginstorage.NewCommandPlan(result.Session, func(tx context.Context) error {
+				return c.registerSession(tx, result.nativeSession)
 			})
 		})
 		if err == nil && result.handle != nil {

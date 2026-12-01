@@ -2,99 +2,96 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"strings"
 
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
+	"github.com/Tangerg/frame/sqlite"
 )
 
 const sessionSchema = `CREATE TABLE IF NOT EXISTS native_sessions (
-	id TEXT PRIMARY KEY, snapshot TEXT NOT NULL CHECK(json_valid(snapshot)))`
+	origin TEXT NOT NULL CHECK(json_valid(origin)), authority TEXT NOT NULL,
+	history TEXT NOT NULL CHECK(json_valid(history)),
+	id TEXT GENERATED ALWAYS AS (json_extract(origin, '$.id')) VIRTUAL NOT NULL UNIQUE
+)`
 
-func sessionID(machine, native, cwd string, program agentProgram) string {
-	parts := []string{machine, native, cwd}
-	if program.ID != defaultAgent {
-		parts = append(parts, program.ID)
-	}
-	digest := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
-	return hex.EncodeToString(digest[:])
-}
-
-func emptySession(machine, native, cwd string, link *agentLink) wire.Session {
-	return wire.Session{
-		ID: sessionID(machine, native, cwd, link.program), Machine: machine, Agent: link.name,
-		AgentID: link.program.ID, Authority: link.program.authority, NativeID: native, CWD: cwd,
-		Events: []wire.Event{}, Permissions: []wire.PermissionRequest{},
-	}
-}
-
-type sessionSnapshot struct {
+type nativeSession struct {
 	wire.Session
-	Authority string `json:"authority,omitempty"`
+	authority string
 }
 
-func (c *connector) stored(ctx context.Context, id string) (wire.Session, error) {
-	var raw string
-	err := c.db.RunReadSnapshot(ctx, func(tx context.Context) error {
-		return c.db.Executor(tx).QueryRowContext(tx, "SELECT snapshot FROM native_sessions WHERE id = ?", id).Scan(&raw)
+func sessionID(machine, profile, native string) string {
+	return identity.DigestStrings(machine, profile, native).String()
+}
+
+func emptySession(machine, native, cwd string, link *agentLink) nativeSession {
+	origin := wire.SessionOrigin{
+		ID: sessionID(machine, link.program.ID, native), Machine: machine, Agent: link.name,
+		AgentID: link.program.ID, NativeID: native, CWD: cwd,
+	}
+	history := wire.SessionHistory{Events: []wire.Event{}, Permissions: []wire.PermissionRequest{}}
+	return nativeSession{Session: wire.Session{SessionOrigin: origin, SessionHistory: history}, authority: link.program.authority}
+}
+
+func (c *connector) findSession(ctx context.Context, id string) (nativeSession, error) {
+	var value nativeSession
+	err := c.db.Read(ctx, func(reader sqlite.Reader) error {
+		var origin, history []byte
+		if err := reader.QueryRowContext(ctx, `SELECT origin,authority,history FROM native_sessions WHERE id=?`, id).Scan(&origin, &value.authority, &history); err != nil {
+			return err
+		}
+		if err := json.Unmarshal(origin, &value.SessionOrigin); err != nil {
+			return err
+		}
+		return json.Unmarshal(history, &value.SessionHistory)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return wire.Session{}, refuse("native session is not registered")
+		return nativeSession{}, nil
 	}
-	if err != nil {
-		return wire.Session{}, err
-	}
-	return decodeSession(raw)
+	return value, err
 }
 
-func decodeSession(raw string) (wire.Session, error) {
-	var record sessionSnapshot
-	err := json.Unmarshal([]byte(raw), &record)
-	record.Session.Authority = record.Authority
-	return record.Session, err
+func (c *connector) stored(ctx context.Context, id string) (nativeSession, error) {
+	value, err := c.findSession(ctx, id)
+	if err == nil && value.ID == "" {
+		return nativeSession{}, refuse("native session is not registered")
+	}
+	return value, err
 }
 
-func (c *connector) original(ctx context.Context, profile, native string) (wire.Session, error) {
-	var raw string
-	err := c.db.RunReadSnapshot(ctx, func(tx context.Context) error {
-		return c.db.Executor(tx).QueryRowContext(tx, `SELECT snapshot FROM native_sessions
-			WHERE json_extract(snapshot, '$.machine')=? AND json_extract(snapshot,'$.nativeId')=?
-			AND COALESCE(json_extract(snapshot,'$.agentId'),?)=? LIMIT 1`, c.machine, native, defaultAgent, profile).Scan(&raw)
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return wire.Session{}, nil
-	}
-	if err != nil {
-		return wire.Session{}, err
-	}
-	return decodeSession(raw)
-}
-
-func (c *connector) save(ctx context.Context, value wire.Session) error {
-	value.Connected = false
-	value.Capabilities = nil
-	raw, err := json.Marshal(sessionSnapshot{value, value.Authority})
+func (c *connector) registerSession(ctx context.Context, value nativeSession) error {
+	origin, err := json.Marshal(value.SessionOrigin)
 	if err != nil {
 		return err
 	}
-	_, err = c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO native_sessions(id,snapshot) VALUES(?,?)
-		ON CONFLICT(id) DO UPDATE SET snapshot = excluded.snapshot`, value.ID, string(raw))
+	history, err := json.Marshal(value.SessionHistory)
+	if err != nil {
+		return err
+	}
+	_, err = c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO native_sessions(origin,authority,history) VALUES(?,?,?)`, string(origin), value.authority, string(history))
 	return err
 }
 
-func (c *connector) change(ctx context.Context, id string, apply func(*wire.Session)) error {
+func (c *connector) saveHistory(ctx context.Context, value nativeSession) error {
+	history, err := json.Marshal(value.SessionHistory)
+	if err != nil {
+		return err
+	}
+	_, err = c.db.Executor(ctx).ExecContext(ctx, `UPDATE native_sessions SET history=? WHERE id=?`, string(history), value.ID)
+	return err
+}
+
+func (c *connector) change(ctx context.Context, id string, apply func(*nativeSession)) error {
 	return c.db.RunInTx(ctx, func(tx context.Context) error {
 		value, err := c.stored(tx, id)
 		if err != nil {
 			return err
 		}
 		apply(&value)
-		return c.save(tx, value)
+		return c.saveHistory(tx, value)
 	})
 }
 

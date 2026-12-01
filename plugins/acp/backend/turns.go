@@ -21,7 +21,7 @@ type turnHandle struct {
 	done chan struct{}
 }
 
-type sessionAction[P any] func(context.Context, P, string) (wire.Session, func(), error)
+type sessionAction[P any] func(context.Context, P, string) (nativeSession, func(), error)
 
 func localCommand[P any](c *connector, ctx context.Context, method string, command pluginmcp.Command[P], prepare sessionAction[P]) (wire.Session, error) {
 	body, err := command.RequestInput()
@@ -37,7 +37,7 @@ func localCommand[P any](c *connector, ctx context.Context, method string, comma
 			return pluginstorage.CommandPlan[wire.Session]{}, err
 		}
 		after = action
-		return pluginstorage.NewCommandPlan(value, func(tx context.Context) error { return c.save(tx, value) })
+		return pluginstorage.NewCommandPlan(value.Session, func(tx context.Context) error { return c.saveHistory(tx, value) })
 	})
 	if err == nil && after != nil {
 		after()
@@ -45,7 +45,7 @@ func localCommand[P any](c *connector, ctx context.Context, method string, comma
 	return result, err
 }
 
-func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command string) (wire.Session, func(), error) {
+func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command string) (nativeSession, func(), error) {
 	value, err := c.get(ctx, wire.SessionRequest{ID: in.ID})
 	if err != nil {
 		return value, nil, err
@@ -94,7 +94,7 @@ func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command s
 func (c *connector) reconcilePrompt(id, turn string, response *acp.PromptResponse, cause error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.ctx), 5*time.Second)
 	defer cancel()
-	err := c.change(ctx, id, func(value *wire.Session) {
+	err := c.change(ctx, id, func(value *nativeSession) {
 		if value.Turn == nil || value.Turn.ID != turn {
 			return
 		}
@@ -116,7 +116,7 @@ func (c *connector) reconcilePrompt(id, turn string, response *acp.PromptRespons
 	c.report(ctx, err)
 }
 
-func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (wire.Session, func(), error) {
+func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (nativeSession, func(), error) {
 	value, err := c.get(ctx, wire.SessionRequest{ID: in.ID})
 	if err != nil {
 		return value, nil, err
@@ -155,7 +155,7 @@ func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (
 	}, nil
 }
 
-func (c *connector) answer(ctx context.Context, in wire.AnswerRequest, _ string) (wire.Session, func(), error) {
+func (c *connector) answer(ctx context.Context, in wire.AnswerRequest, _ string) (nativeSession, func(), error) {
 	value, err := c.get(ctx, wire.SessionRequest{ID: in.ID})
 	if err != nil {
 		return value, nil, err
@@ -219,7 +219,7 @@ func (c *connector) onPermission(ctx context.Context, connection *acp.ClientConn
 		ID: id, TurnID: turn, ToolID: string(request.ToolCall.ToolCallID),
 		Title: title, Preview: preview, Options: options, Status: "requested",
 	}
-	if err := c.change(ctx, bound.id, func(value *wire.Session) {
+	if err := c.change(ctx, bound.id, func(value *nativeSession) {
 		value.Permissions = append(value.Permissions, req)
 		if len(value.Permissions) > 64 {
 			value.Permissions = slices.DeleteFunc(value.Permissions, func(item wire.PermissionRequest) bool {
@@ -278,7 +278,7 @@ func (c *connector) onUpdate(ctx context.Context, connection *acp.ClientConn, no
 		turn = bound.turn.id
 	}
 	c.mu.Unlock()
-	c.report(ctx, c.change(ctx, bound.id, func(value *wire.Session) {
+	c.report(ctx, c.change(ctx, bound.id, func(value *nativeSession) {
 		value.Events = appendEvent(value.Events, event)
 		if turn == "" || value.Turn == nil || value.Turn.ID != turn ||
 			event.ToolID == "" || event.Status == "" || event.Status == "pending" {

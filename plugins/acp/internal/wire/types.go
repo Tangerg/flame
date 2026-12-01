@@ -117,17 +117,24 @@ type PermissionRequest struct {
 	Selected string   `json:"selected,omitempty"`
 }
 
+type SessionOrigin struct {
+	ID       string `json:"id"`
+	NativeID string `json:"nativeId"`
+	CWD      string `json:"cwd"`
+	Machine  string `json:"machine"`
+	Agent    string `json:"agent"`
+	AgentID  string `json:"agentId,omitempty"`
+}
+
+type SessionHistory struct {
+	Events      []Event             `json:"events"`
+	Permissions []PermissionRequest `json:"permissions"`
+	Turn        *Turn               `json:"turn,omitzero"`
+}
+
 type Session struct {
-	ID           string              `json:"id"`
-	NativeID     string              `json:"nativeId"`
-	CWD          string              `json:"cwd"`
-	Machine      string              `json:"machine"`
-	Agent        string              `json:"agent"`
-	AgentID      string              `json:"agentId,omitempty"`
-	Capabilities *Capabilities       `json:"capabilities,omitzero"`
-	Connected    bool                `json:"connected"`
-	Events       []Event             `json:"events"`
-	Permissions  []PermissionRequest `json:"permissions"`
-	Turn         *Turn               `json:"turn,omitzero"`
-	Authority    string              `json:"-"`
+	SessionOrigin
+	Capabilities *Capabilities `json:"capabilities,omitzero"`
+	Connected    bool          `json:"connected"`
+	SessionHistory
 }

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -64,11 +65,14 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Fatal(err)
 	}
 	path := filepath.Join(cwd, "approved.txt")
-	provider := httptest.NewServer(nativeFixtureModel{path: path})
-	t.Cleanup(provider.Close)
+	upstream := http.NewServeMux()
+	upstream.Handle("/v1/", nativeFixtureModel{path: path})
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
 	shellValue := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'" }
 	pidFile := filepath.Join(base, "acp.pid")
 	launcher := filepath.Join(base, "open-code-fixture")
+	// OpenCode checks its plugin package on first use even with default plugins disabled.
 	body := "#!/bin/sh\n" +
 		"printf '%s' \"$$\" > " + shellValue(pidFile) + "\n" +
 		"exec env -i PATH=/usr/bin:/bin HOME=" + shellValue(base) +
@@ -76,6 +80,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		" XDG_DATA_HOME=" + shellValue(filepath.Join(base, "data")) +
 		" XDG_STATE_HOME=" + shellValue(filepath.Join(base, "state")) +
 		" XDG_CACHE_HOME=" + shellValue(filepath.Join(base, "cache")) +
+		" npm_config_registry=" + shellValue(server.URL+"/npm/") +
 		" OPENCODE_DISABLE_AUTOUPDATE=true OPENCODE_DISABLE_MODELS_FETCH=true OPENCODE_DISABLE_DEFAULT_PLUGINS=true " +
 		shellValue(executable) + " acp\n"
 	if err := os.WriteFile(launcher, []byte(body), 0700); err != nil {
@@ -85,7 +90,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		"model": "fixture/synthetic", "small_model": "fixture/synthetic",
 		"provider": map[string]any{"fixture": map[string]any{
 			"name": "Local ACP fixture", "npm": "@ai-sdk/openai-compatible",
-			"options": map[string]string{"baseURL": provider.URL + "/v1", "apiKey": "test-only"},
+			"options": map[string]string{"baseURL": server.URL + "/v1", "apiKey": "test-only"},
 			"models":  map[string]any{"synthetic": map[string]string{"name": "Synthetic"}},
 		}},
 		"permission": map[string]string{"edit": "ask", "bash": "deny", "webfetch": "deny", "websearch": "deny"},
@@ -321,7 +326,7 @@ func seedOpenCodeSession(t *testing.T, executable, cwd string) string {
 			}
 			return message.Result
 		}
-		t.Fatalf("no response from OpenCode to %s: %v", method, reply.Err())
+		t.Fatalf("OpenCode stopped before %s: %v\n%s", method, errors.Join(reply.Err(), cmd.Wait(), context.Cause(ctx)), &stderr)
 		return nil
 	}
 	send(1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}})

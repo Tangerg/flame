@@ -30,9 +30,9 @@ Additional profiles can include an `args` array. The Registry version and
 native name bind the installed program to its initialize response. Flame
 validates the executable and starts it with the approved arguments directly.
 A profile and physical working directory identify each live connection. The
-original program, arguments, workspace and native identifier identify its
-stored Session. A program or profile change requires the original approved
-installation to reconnect a captured Session. [ACP Registry](https://agentclientprotocol.com/get-started/registry)
+machine, agent profile and native identifier identify the stored Session. Its
+first binding retains the physical workspace and executable authority,
+including the approved arguments. Reopening requires that original binding. [ACP Registry](https://agentclientprotocol.com/get-started/registry)
 
 Pick an agent and workspace, then create a native Session or open an existing
 one from its list. Agents without listing can accept an original ID and
@@ -60,7 +60,7 @@ the repository workspace. Set `FLAME_PI_ACP_NATIVE_EXECUTABLE` and
 
 The ACP installation stores its session and command evidence in `acp.db`.
 Complete pending native commands with the original installation and keep its data
-directory with that deployment. Install the ACP release under its new package and
-contract identities.
+directory with that deployment. Use a fresh private data directory for this
+release's native Session identities and storage schema.
 
 [OpenCode ACP documentation](https://opencode.ai/docs/cli/acp/)
