@@ -26,7 +26,7 @@ export const ko = {
   reason: "채택 이유",
   remove: "인용 제거",
   accept: "결론 채택",
-  tooLarge: "텍스트 파일이 64 KiB를 초과합니다.",
+  tooLarge: "텍스트는 유니코드 코드 포인트 {{limit}}개까지 가져올 수 있습니다.",
   move: "자료 이동",
   targetProject: "대상 프로젝트",
   pdfImport: "렌더링된 PDF 가져오기",

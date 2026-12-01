@@ -112,12 +112,12 @@
     "output": "schema.json#/$defs/ReadWorkV1Output"
   },
   {
-    "name": "flame.knowledgebase/read.v1",
+    "name": "flame.knowledgebase/read.v2",
     "kind": "query",
     "target": "installation",
-    "description": "Read a stored document or one numbered page at the current or retained revision. Current Project access is checked before returning source metadata or text.",
-    "input": "schema.json#/$defs/ReadV1Input",
-    "output": "schema.json#/$defs/ReadV1Output"
+    "description": "Inspect an original at the current or retained revision. Omit page and range for the overview and extraction gaps. Specify a page or a range of numbered lines within one page for text. A range can select inclusive Unicode code-point columns on one line.",
+    "input": "schema.json#/$defs/ReadV2Input",
+    "output": "schema.json#/$defs/ReadV2Output"
   },
   {
     "name": "flame.knowledgebase/reindex.v1",
@@ -128,11 +128,11 @@
     "output": "schema.json#/$defs/ReindexV1Output"
   },
   {
-    "name": "flame.knowledgebase/search.v1",
+    "name": "flame.knowledgebase/search.v2",
     "kind": "query",
     "target": "installation",
-    "description": "Retrieve cited chunks from the indexed user documents visible to the caller, shared documents and its Project's own, through the configured embedding role.",
-    "input": "schema.json#/$defs/SearchV1Input",
-    "output": "schema.json#/$defs/SearchV1Output"
+    "description": "Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller.",
+    "input": "schema.json#/$defs/SearchV2Input",
+    "output": "schema.json#/$defs/SearchV2Output"
   }
 ]

@@ -26,7 +26,7 @@ export const zh = {
   reason: "采纳理由",
   remove: "移除引用",
   accept: "采纳主张",
-  tooLarge: "文本文件超过 64 KiB。",
+  tooLarge: "文本导入最多支持 {{limit}} 个 Unicode 码点。",
   move: "移至项目",
   targetProject: "目标项目",
   pdfImport: "导入已渲染的 PDF",

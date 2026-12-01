@@ -2,6 +2,33 @@ package knowledge
 
 import "strings"
 
+const pageBreak = '\f'
+
+type PageLine struct {
+	Page int `json:"page" jsonschema:"minimum=1"`
+	Line int `json:"line" jsonschema:"minimum=1"`
+}
+
+type SourcePosition struct {
+	PageLine
+	Column int `json:"column" jsonschema:"minimum=1"`
+}
+
+func (p *SourcePosition) advance(text string) {
+	for _, character := range text {
+		switch character {
+		case pageBreak:
+			p.Page++
+			p.Line, p.Column = 1, 1
+		case '\n':
+			p.Line++
+			p.Column = 1
+		default:
+			p.Column++
+		}
+	}
+}
+
 type LineRange struct {
 	Page      int `json:"page" jsonschema:"minimum=1"`
 	FirstLine int `json:"firstLine" jsonschema:"minimum=1"`

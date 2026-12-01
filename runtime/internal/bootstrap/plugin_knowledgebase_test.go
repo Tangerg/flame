@@ -94,7 +94,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	if replay := call(testsupport.KnowledgebaseImportV1Method, input, "knowledge-import"); replay.Output != first.Output || kb.embeddings.Load() != 1 {
 		t.Fatalf("import repeated its model exchange: %+v, count=%d", replay, kb.embeddings.Load())
 	}
-	typed := call(testsupport.KnowledgebaseSearchV1Method, testsupport.KnowledgebaseSearchInput{Query: "apple", Limit: generatedNumber(t, "2")}, "")
+	typed := call(testsupport.KnowledgebaseSearchV2Method, testsupport.KnowledgebaseSearchInput{Query: "apple", Limit: generatedNumber(t, "2")}, "")
 	contextContract, err := pluginsdk.ModelContextContract()
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 		t.Fatalf("context contribution became authored history: %s, %v", encoded, err)
 	}
 	beforeRead := kb.embeddings.Load()
-	read := call(testsupport.KnowledgebaseReadV1Method, testsupport.KnowledgebaseReadInput{Id: "fruit"}, "")
+	read := call(testsupport.KnowledgebaseReadV2Method, map[string]any{"id": "fruit", "page": 1}, "")
 	var original testsupport.KnowledgebaseDocumentRead
 	if err := json.Unmarshal([]byte(read.Output), &original); err != nil || original.Text != input.Content.Text || kb.embeddings.Load() != beforeRead {
 		t.Fatalf("installed original read performed embedding or lost text: %+v %v", original, err)

@@ -26,7 +26,7 @@ export const en = {
   reason: "Acceptance reason",
   remove: "Remove citation",
   accept: "Accept claim",
-  tooLarge: "The text file exceeds 64 KiB.",
+  tooLarge: "A text import can contain up to {{limit}} Unicode code points.",
   move: "Move material",
   targetProject: "Destination Project",
   pdfImport: "Import a rendered PDF",

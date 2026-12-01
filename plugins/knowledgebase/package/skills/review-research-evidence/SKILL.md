@@ -10,9 +10,12 @@ Session. Use the returned method version and inspect the retained claims before
 reusing it. For work needing recheck, revisit the affected evidence. Stop relying
 on a claim whose source is unavailable.
 
-Use `read_knowledge_document` to inspect the original material revision and
-page. For a fixed-layout table, use `read_knowledge_table` to locate the actual
-cells before citing them. For each proposed claim, include the strongest
+Use `read_knowledge_document` with the material ID and revision to get the page
+count and any PDF extraction gaps. Request a page or an exact line range to
+inspect the source. Search results give the starting page, line and column of
+each excerpt. Record the portions actually inspected and any unreadable or
+unexamined portions. For a fixed-layout table, use `read_knowledge_table` to
+locate the actual cells before citing them. For each proposed claim, include the strongest
 supporting and conflicting passages with their revision and selection. Check
 whether apparently independent sources have a common origin. Check whether a
 difference comes from dates, definitions, units or a genuine contradiction.

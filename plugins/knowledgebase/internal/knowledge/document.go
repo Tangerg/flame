@@ -15,7 +15,7 @@ import (
 
 const (
 	MaxDocuments    = 32
-	maxContentRunes = 16384
+	maxContentRunes = 128 * 1024
 	MaxIDRunes      = 128
 	maxTitleRunes   = 256
 	maxSourceRunes  = 2048
@@ -268,10 +268,11 @@ func (d Document) Snapshot() Snapshot {
 }
 
 type Match struct {
-	Document Header  `json:"document"`
-	Chunk    int     `json:"chunk"`
-	Text     string  `json:"text"`
-	Score    float64 `json:"score"`
+	Document Header         `json:"document"`
+	Chunk    int            `json:"chunk"`
+	Start    SourcePosition `json:"start"`
+	Text     string         `json:"text"`
+	Score    similarity     `json:"score"`
 }
 
 func (d Document) Search(space string, query []float32) ([]Match, error) {
@@ -284,16 +285,19 @@ func (d Document) Search(space string, query []float32) ([]Match, error) {
 	}
 	texts := d.draft.Texts()
 	matches := make([]Match, 0, len(texts))
+	header := d.Header()
+	position := SourcePosition{PageLine: PageLine{Page: 1, Line: 1}, Column: 1}
 	for i, vector := range d.index.vectors {
 		var dot float64
 		for j, value := range vector {
 			dot += float64(value) * float64(query[j])
 		}
 		score := dot / (queryNorm * vectorNorm(vector))
-		if score <= 0 {
-			continue
+		text := texts[i]
+		if score > 0 {
+			matches = append(matches, Match{Document: header, Chunk: i + 1, Start: position, Text: text, Score: similarity(min(1, score))})
 		}
-		matches = append(matches, Match{Document: d.Header(), Chunk: i + 1, Text: texts[i], Score: min(1, score)})
+		position.advance(text)
 	}
 	return matches, nil
 }

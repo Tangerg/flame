@@ -26,7 +26,7 @@ export const zhTW = {
   reason: "採納理由",
   remove: "移除引用",
   accept: "採納主張",
-  tooLarge: "文字檔超過 64 KiB。",
+  tooLarge: "文字匯入最多支援 {{limit}} 個 Unicode 碼點。",
   move: "移至專案",
   targetProject: "目標專案",
   pdfImport: "匯入已渲染的 PDF",

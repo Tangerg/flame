@@ -8,7 +8,7 @@ import (
 )
 
 func (l *library) readTable(ctx context.Context, input wire.TableInput) (wire.TableRead, error) {
-	source, err := l.read(ctx, wire.ReadInput{ID: input.ID, Revision: input.Revision, Project: input.Project})
+	source, err := l.store.readSource(ctx, input.Project, input.ID, input.Revision)
 	if err != nil {
 		return wire.TableRead{}, err
 	}
@@ -16,5 +16,5 @@ func (l *library) readTable(ctx context.Context, input wire.TableInput) (wire.Ta
 	if err != nil {
 		return wire.TableRead{}, err
 	}
-	return wire.TableRead{Document: source.Document, Table: table}, nil
+	return wire.TableRead{Document: source.Header, Table: table}, nil
 }

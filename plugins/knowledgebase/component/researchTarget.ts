@@ -1,5 +1,6 @@
 import { projectNumber } from "@frame/sdk/json";
 import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import type { readMaterial } from "./operations";
 
 export type Citation =
   MethodInputs["flame.knowledgebase/accept-claim.v1"]["citations"][number];
@@ -8,7 +9,7 @@ export const researchView = "project-research";
 
 export type ResearchTarget = {
   project: string;
-  material?: MethodInputs["flame.knowledgebase/read.v1"]["id"];
+  material?: MethodInputs[typeof readMaterial]["id"];
   claim?: string;
   work?: string;
   revision?: number;

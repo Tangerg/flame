@@ -33,6 +33,14 @@ func (s *store) retainSource(ctx context.Context, document knowledge.Document) e
 	return err
 }
 
+func (s *store) readSource(ctx context.Context, project, id string, revision int64) (source materialSource, err error) {
+	err = s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
+		_, source, err = s.resolveSource(ctx, project, id, revision)
+		return err
+	})
+	return source, err
+}
+
 // The visible current document grants access to its retained content. A
 // historical revision from a different Project does not inherit that grant.
 func (s *store) resolveSource(ctx context.Context, project, id string, revision int64) (current, source materialSource, err error) {

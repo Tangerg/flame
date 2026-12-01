@@ -33,7 +33,7 @@ is true. The group summary requires current evidence for the full selection.
 An `unavailable` row has no accessible evidence. Leave missing values empty.
 
 For more source context, offer a separate button for the original page using
-the captured `flame.knowledgebase/read.v1` query with the Project, material
+the captured `flame.knowledgebase/read.v2` query with the Project, material
 ID, revision and page. Bind an Evidence excerpt to the read's returned
 `text`. Keep the inspected price and its line and columns in the comparison.
 

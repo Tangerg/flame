@@ -26,7 +26,7 @@ export const es = {
   reason: "Motivo de aceptación",
   remove: "Quitar cita",
   accept: "Aceptar afirmación",
-  tooLarge: "El archivo de texto supera 64 KiB.",
+  tooLarge: "La importación de texto admite hasta {{limit}} puntos de código Unicode.",
   move: "Mover material",
   targetProject: "Proyecto de destino",
   pdfImport: "Importar un PDF renderizado",

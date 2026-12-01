@@ -563,7 +563,7 @@
               "maxLength": 2048
             },
             "text": {
-              "maxLength": 16384
+              "maxLength": 131072
             },
             "title": {
               "maxLength": 256
@@ -606,7 +606,7 @@
         {
           "properties": {
             "text": {
-              "maxLength": 16384
+              "maxLength": 131072
             }
           }
         }
@@ -790,9 +790,18 @@
       "additionalProperties": false,
       "properties": {
         "document": {
-          "$ref": "#/$defs/ReadV1OutputKnowledgeHeader"
+          "$ref": "#/$defs/ReadV2OutputKnowledgeHeader"
         },
         "page": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "type": "integer"
+        },
+        "pageLines": {
           "allOf": [
             {
               "maximum": 9223372036854775807,
@@ -1338,10 +1347,13 @@
           "type": "integer"
         },
         "document": {
-          "$ref": "#/$defs/SearchV1OutputKnowledgeHeader"
+          "$ref": "#/$defs/SearchV2OutputKnowledgeHeader"
         },
         "score": {
-          "$ref": "#/$defs/Number"
+          "$ref": "#/$defs/Similarity"
+        },
+        "start": {
+          "$ref": "#/$defs/SourcePosition"
         },
         "text": {
           "type": "string"
@@ -1350,6 +1362,7 @@
       "required": [
         "document",
         "chunk",
+        "start",
         "text",
         "score"
       ],
@@ -1785,6 +1798,9 @@
         "project": {
           "type": "string"
         },
+        "range": {
+          "$ref": "#/$defs/SourceRange"
+        },
         "revision": {
           "allOf": [
             {
@@ -1893,13 +1909,13 @@
       ],
       "type": "object"
     },
-    "ReadV1Input": {
+    "ReadV2Input": {
       "$ref": "#/$defs/ReadInput"
     },
-    "ReadV1Output": {
+    "ReadV2Output": {
       "$ref": "#/$defs/DocumentRead"
     },
-    "ReadV1OutputKnowledgeHeader": {
+    "ReadV2OutputKnowledgeHeader": {
       "additionalProperties": false,
       "properties": {
         "chunks": {
@@ -1915,7 +1931,7 @@
           "type": "string"
         },
         "pdf": {
-          "$ref": "#/$defs/ReadV1OutputKnowledgePDFSource"
+          "$ref": "#/$defs/ReadV2OutputKnowledgePDFSource"
         },
         "project": {
           "type": "string"
@@ -1949,7 +1965,7 @@
       ],
       "type": "object"
     },
-    "ReadV1OutputKnowledgePDFSource": {
+    "ReadV2OutputKnowledgePDFSource": {
       "additionalProperties": false,
       "properties": {
         "gaps": {
@@ -2350,16 +2366,16 @@
       ],
       "type": "object"
     },
-    "SearchV1Input": {
+    "SearchV2Input": {
       "$ref": "#/$defs/SearchInput"
     },
-    "SearchV1Output": {
+    "SearchV2Output": {
       "items": {
         "$ref": "#/$defs/Match"
       },
       "type": "array"
     },
-    "SearchV1OutputKnowledgeHeader": {
+    "SearchV2OutputKnowledgeHeader": {
       "additionalProperties": false,
       "properties": {
         "chunks": {
@@ -2375,7 +2391,7 @@
           "type": "string"
         },
         "pdf": {
-          "$ref": "#/$defs/SearchV1OutputKnowledgePDFSource"
+          "$ref": "#/$defs/SearchV2OutputKnowledgePDFSource"
         },
         "project": {
           "type": "string"
@@ -2409,7 +2425,7 @@
       ],
       "type": "object"
     },
-    "SearchV1OutputKnowledgePDFSource": {
+    "SearchV2OutputKnowledgePDFSource": {
       "additionalProperties": false,
       "properties": {
         "gaps": {
@@ -2442,6 +2458,111 @@
         "id",
         "revision",
         "render"
+      ],
+      "type": "object"
+    },
+    "Similarity": {
+      "$ref": "#/$defs/Number"
+    },
+    "SourcePosition": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "line": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "line",
+        "column"
+      ],
+      "type": "object"
+    },
+    "SourceRange": {
+      "additionalProperties": false,
+      "properties": {
+        "firstColumn": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "firstLine": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastColumn": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastLine": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "firstLine",
+        "lastLine"
       ],
       "type": "object"
     },

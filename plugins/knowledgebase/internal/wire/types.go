@@ -53,36 +53,41 @@ type ListInput struct {
 	Project string `json:"project,omitzero"`
 }
 
+const Read = "flame.knowledgebase/read.v2"
+const Search = "flame.knowledgebase/search.v2"
+
 type ReadInput struct {
-	ID       string `json:"id" jsonschema:"minLength=1"`
-	Project  string `json:"project,omitzero"`
-	Revision int64  `json:"revision,omitzero" jsonschema:"minimum=1"`
-	Page     int    `json:"page,omitzero" jsonschema:"minimum=1"`
+	Project string `json:"project,omitzero"`
+	ReadSelection
 }
 
 func (ReadInput) JSONSchemaConstraints() jsonschema.Constraints {
+	return ToolReadInput{}.JSONSchemaConstraints()
+}
+
+type ReadSelection struct {
+	ID       string                 `json:"id" jsonschema:"minLength=1"`
+	Revision int64                  `json:"revision,omitzero" jsonschema:"minimum=1"`
+	Page     int                    `json:"page,omitzero" jsonschema:"minimum=1"`
+	Range    *knowledge.SourceRange `json:"range,omitzero"`
+}
+
+// Model Tools read within the Run's captured Project, never one named in
+// arguments.
+type ToolReadInput ReadSelection
+
+func (ToolReadInput) JSONSchemaConstraints() jsonschema.Constraints {
 	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
 		"id": {MaxLength: new(uint64(knowledge.MaxIDRunes))},
 	}}
 }
 
-// Model Tools read within the Run's captured Project, never one named in
-// arguments.
-type ToolReadInput struct {
-	ID       string `json:"id" jsonschema:"minLength=1"`
-	Revision int64  `json:"revision,omitzero" jsonschema:"minimum=1"`
-	Page     int    `json:"page,omitzero" jsonschema:"minimum=1"`
-}
-
-func (ToolReadInput) JSONSchemaConstraints() jsonschema.Constraints {
-	return ReadInput{}.JSONSchemaConstraints()
-}
-
 type DocumentRead struct {
-	Document knowledge.Header `json:"document"`
-	Text     string           `json:"text"`
-	Page     int              `json:"page,omitzero"`
-	Pages    int              `json:"pages"`
+	Document  knowledge.Header `json:"document"`
+	Text      string           `json:"text"`
+	Page      int              `json:"page,omitzero"`
+	Pages     int              `json:"pages"`
+	PageLines int              `json:"pageLines,omitzero"`
 }
 
 func (DocumentInput) JSONSchemaConstraints() jsonschema.Constraints {

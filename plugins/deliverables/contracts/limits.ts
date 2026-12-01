@@ -37,7 +37,7 @@ export const LIMITS = Object.freeze({
   processMemorySampleMs: 25,
   outputBytes: 256 * 1024,
   previewPixels: 1600,
-  renderTextBytes: 128 * 1024,
+  renderTextBytes: 256 * 1024,
   // Running and waiting format operations; each holds its packet until it runs.
   formatOperations: 8,
   formatMs: 60000,

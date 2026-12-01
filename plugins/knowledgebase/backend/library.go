@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,8 @@ import (
 
 type embed func(context.Context, []string) (pluginsdk.TextEmbeddings, error)
 type resolveEmbedding func(context.Context) (embed, error)
+
+const embeddingBatchChunks = 32
 
 func remoteEmbedding(ctx context.Context) (embed, error) {
 	ref, err := pluginmcp.CallbackFromContext(ctx)
@@ -102,39 +105,67 @@ func (l *library) indexDocument(ctx context.Context, method, id string, admitted
 			return pluginstorage.CommandPlan[knowledge.Header]{}, err
 		})
 	}
-	result, err := embedDocument(ctx, draft.Texts())
-	if err != nil {
-		return pluginstorage.CompleteCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[knowledge.Header], error) {
-			return pluginstorage.CommandPlan[knowledge.Header]{}, err
-		})
-	}
-	indexed, err := draft.Index(result.Space, result.Vectors)
-	if err != nil {
-		return pluginstorage.CompleteCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[knowledge.Header], error) {
-			return pluginstorage.CommandPlan[knowledge.Header]{}, err
-		})
-	}
+	indexed, err := buildIndex(ctx, draft, embedDocument)
 	return pluginstorage.CompleteCommand(ctx, prepared, classify, func(ctx context.Context) (pluginstorage.CommandPlan[knowledge.Header], error) {
+		if err != nil {
+			return pluginstorage.CommandPlan[knowledge.Header]{}, err
+		}
 		return l.store.prepareReplacement(ctx, draft.Content().ID, expectedRevision, indexed)
 	})
 }
 
-func (l *library) read(ctx context.Context, input wire.ReadInput) (result wire.DocumentRead, err error) {
-	err = l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		_, source, err := l.store.resolveSource(ctx, input.Project, input.ID, input.Revision)
+func buildIndex(ctx context.Context, draft knowledge.Draft, embedDocument embed) (knowledge.IndexedDraft, error) {
+	texts := draft.Texts()
+	vectors := make([][]float32, 0, len(texts))
+	var space string
+	for batch := range slices.Chunk(texts, embeddingBatchChunks) {
+		result, err := embedDocument(ctx, batch)
 		if err != nil {
-			return err
+			return knowledge.IndexedDraft{}, err
 		}
-		pages := knowledge.SourcePages(source.Text)
-		if input.Page < 0 || input.Page > len(pages) {
-			return knowledge.ErrNotFound
+		if space != "" && result.Space != space {
+			return knowledge.IndexedDraft{}, knowledge.ErrEmbeddingSpace
 		}
-		result = wire.DocumentRead{Document: source.Header, Text: source.Text, Page: input.Page, Pages: len(pages)}
+		space = result.Space
+		vectors = append(vectors, result.Vectors...)
+	}
+	return draft.Index(space, vectors)
+}
+
+func (l *library) read(ctx context.Context, input wire.ReadInput) (wire.DocumentRead, error) {
+	source, err := l.store.readSource(ctx, input.Project, input.ID, input.Revision)
+	if err != nil {
+		return wire.DocumentRead{}, err
+	}
+	pages := knowledge.SourcePages(source.Text)
+	result := wire.DocumentRead{Document: source.Header, Page: input.Page, Pages: len(pages)}
+	if input.Range != nil {
 		if input.Page != 0 {
-			result.Text = pages[input.Page-1]
+			return wire.DocumentRead{}, errReadSelection
 		}
-		return nil
-	})
+		excerpt, found := input.Range.Excerpt(source.Text)
+		if !found {
+			return wire.DocumentRead{}, errReadSelection
+		}
+		result.Page = input.Range.Page
+		result.Text = excerpt
+	} else if input.Page < 0 || input.Page > len(pages) {
+		return wire.DocumentRead{}, knowledge.ErrNotFound
+	} else if input.Page != 0 {
+		result.Text = pages[input.Page-1]
+	}
+	if result.Page != 0 {
+		result.PageLines = strings.Count(pages[result.Page-1], "\n") + 1
+	}
+	return result, nil
+}
+
+func (l *library) readForModel(ctx context.Context, project string, input wire.ToolReadInput) (wire.DocumentRead, error) {
+	const maxModelReadRunes = 16 * 1024
+	result, err := l.read(ctx, wire.ReadInput{Project: project, ReadSelection: wire.ReadSelection(input)})
+	if err == nil && utf8.RuneCountInString(result.Text) > maxModelReadRunes {
+		return wire.DocumentRead{}, fmt.Errorf("%w: page %d has %d lines; request a range of up to %d Unicode code points", errReadLimit, result.Page, result.PageLines, maxModelReadRunes)
+	}
 	return result, err
 }
 

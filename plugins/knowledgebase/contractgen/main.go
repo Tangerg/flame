@@ -41,11 +41,11 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	searchMethod, err := pluginmcp.NewMethod[wire.SearchInput, []knowledge.Match](frame.MethodConfig{Name: "flame.knowledgebase/search.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Retrieve cited chunks from the indexed user documents visible to the caller, shared documents and its Project's own, through the configured embedding role."})
+	searchMethod, err := pluginmcp.NewMethod[wire.SearchInput, []knowledge.Match](frame.MethodConfig{Name: wire.Search, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller."})
 	if err != nil {
 		return nil, err
 	}
-	readMethod, err := pluginmcp.NewMethod[wire.ReadInput, wire.DocumentRead](frame.MethodConfig{Name: "flame.knowledgebase/read.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read a stored document or one numbered page at the current or retained revision. Current Project access is checked before returning source metadata or text."})
+	readMethod, err := pluginmcp.NewMethod[wire.ReadInput, wire.DocumentRead](frame.MethodConfig{Name: wire.Read, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Inspect an original at the current or retained revision. Omit page and range for the overview and extraction gaps. Specify a page or a range of numbered lines within one page for text. A range can select inclusive Unicode code-point columns on one line."})
 	if err != nil {
 		return nil, err
 	}

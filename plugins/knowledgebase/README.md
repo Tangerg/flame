@@ -36,9 +36,12 @@ installed contribution's exact release and contract.
   requires the revision returned by list/import. Example input:
   `{"content":{"id":"guide-1","title":"Guide","source":"docs/guide.md","text":"Flame owns durable Runs."},"expectedRevision":0}`.
 - `flame.knowledgebase/list.v1` takes an optional `project` and reads document headers.
-- `flame.knowledgebase/read.v1` accepts `id` and an optional `project` and returns the
-  complete original text with its source, revision and index identity, without
-  embedding or provider I/O.
+- `flame.knowledgebase/read.v2` accepts a material `id`, optional `project` and
+  optional retained `revision`. The overview returns the source and index
+  identity, page count and any PDF extraction gaps. Request `page` for its
+  complete text, or `range` for exact inclusive lines within one page. A
+  single-line range can also select inclusive Unicode code-point columns. These
+  reads use retained material directly.
 - `flame.knowledgebase/read-table.v1` projects a fixed-layout table from the
   exact material `id`, `revision`, inspected `header` page and line, and ordered
   `ranges`. Each populated cell has exact inclusive, one-based Unicode code-point
@@ -47,9 +50,9 @@ installed contribution's exact release and contract.
 - `flame.knowledgebase/reindex.v1` accepts `id` and `expectedRevision`, rebuilds the
   index from that exact stored revision and advances the document revision. A
   concurrent edit or deletion refuses publication without replacing its result.
-- `flame.knowledgebase/search.v1` accepts `query`, `limit` (1–8) and an optional
-  `project` and returns chunks with the document header, one-based chunk number and
-  cosine score.
+- `flame.knowledgebase/search.v2` accepts `query`, `limit` (1–8) and an optional
+  `project` and returns chunks with the document header, one-based chunk number,
+  starting page, line and Unicode code-point column, and cosine score.
 - `flame.knowledgebase/delete.v1` accepts `id` and `expectedRevision`. Deletion
   removes content/index and retires the identity permanently. Import a new ID to
   recreate a document; an old inspected revision cannot authorize a later incarnation.
@@ -63,17 +66,20 @@ within the calling Run's captured Project and never accept one from model argume
 `search_knowledge` calls the exact same retrieval use case as the typed query,
 including its host callback and explicit space-mismatch refusal.
 `list_knowledge_documents` reads the same private headers. Tools cannot change the
-corpus. `read_knowledge_document` reads the same complete stored original without
-requiring the embedding role. `read_research_work` reads the accepted method,
+corpus. `read_knowledge_document` uses the same overview and source selections.
+For a selection exceeding the Tool's read limit, request a narrower range. Use
+the accepted claim's citations to see which parts of a retrieved material were
+verified. `read_research_work` reads the accepted method,
 claim revisions and native evidence for a Work ID and optional revision in
 the calling Run's Project. It uses the same recheck and withdrawal rules as
 the research view. Import, reindex and delete remain explicit durable commands.
 
-The initial corpus admits 32 active documents, each up to 16,384 Unicode code
+The corpus admits 32 active documents, each up to 131,072 Unicode code
 points. Paragraphs and fenced blocks are packed into chunks of at most 1,024
-code points; a block larger than that limit is split at the limit. One import uses at most one
-embedding exchange over at most 32 chunks. Search uses one query embedding and a
-bounded scan of the private index. There is no automatic provider retry.
+code points. Larger blocks are split at that limit. Import and reindex call the
+embedding provider in batches of at most 32 chunks. The command publishes one
+material revision and its complete index only after every batch succeeds.
+Search uses one query embedding and a bounded scan of the private index.
 
 ## Project research
 
@@ -110,9 +116,9 @@ For a PDF in the same Project, import its native revision in Deliverables and
 render it there. Copy the research reference from that render and paste it into
 **Import a rendered PDF**. The Knowledgebase reads the selected installation's
 exact retained extraction through its declared dependency. It keeps its own
-indexed revision and original page count. The render and native bytes remain
-owned by Deliverables. The existing text limit applies to PDF imports, and
-truncated extractions are refused.
+indexed revision and original page count. Deliverables owns the render and
+native bytes. PDF text must fit the Knowledgebase code-point limit and come
+from a complete retained extraction.
 
 From a material page, open the original render at that page and correct the
 extracted text. A correction advances only the indexed material revision.

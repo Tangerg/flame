@@ -19,11 +19,12 @@ import type {
   MethodInputs,
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import type { readMaterial } from "./operations";
 import type { Citation } from "./researchTarget";
 
 const readTable = "flame.knowledgebase/read-table.v1";
 type Table = MethodOutputs[typeof readTable];
-type Material = MethodOutputs["flame.knowledgebase/read.v1"]["document"];
+type Material = MethodOutputs[typeof readMaterial]["document"];
 const cellStyle: CSSProperties = {
   padding: "4px 8px",
   textAlign: "start",

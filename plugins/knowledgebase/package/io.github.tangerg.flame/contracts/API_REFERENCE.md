@@ -18,9 +18,9 @@ Generated from the feature's Go-owned method contracts.
 | `flame.knowledgebase/read-claim.v1` | query | installation | Read a retained research decision with exact source citations, checking current Project access and changes to each cited selection. |
 | `flame.knowledgebase/read-table.v1` | query | installation | Read a table across selected line ranges of an exact material revision. Choose the header line and inspect cited cells and unaligned rows. |
 | `flame.knowledgebase/read-work.v1` | query | installation | Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck. |
-| `flame.knowledgebase/read.v1` | query | installation | Read a stored document or one numbered page at the current or retained revision. Current Project access is checked before returning source metadata or text. |
+| `flame.knowledgebase/read.v2` | query | installation | Inspect an original at the current or retained revision. Omit page and range for the overview and extraction gaps. Specify a page or a range of numbered lines within one page for text. A range can select inclusive Unicode code-point columns on one line. |
 | `flame.knowledgebase/reindex.v1` | command | installation | Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role. |
-| `flame.knowledgebase/search.v1` | query | installation | Retrieve cited chunks from the indexed user documents visible to the caller, shared documents and its Project's own, through the configured embedding role. |
+| `flame.knowledgebase/search.v2` | query | installation | Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller. |
 
 Capability `flame.knowledgebase.v1` exposes the declared methods. Required backend protocol: `io.github.tangerg.frame/portable/1`.
 

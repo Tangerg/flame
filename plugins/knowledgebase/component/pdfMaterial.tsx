@@ -18,12 +18,13 @@ import type {
   MethodInputs,
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import type { readMaterial } from "./operations";
 
 export const importPDF = "flame.knowledgebase/import-pdf.v1";
 export const correctPDF = "flame.knowledgebase/correct-pdf-page.v1";
 export const researchArtifacts = "research-artifacts";
 type Source = MethodInputs[typeof importPDF]["source"];
-type Document = MethodOutputs["flame.knowledgebase/read.v1"];
+type Document = MethodOutputs[typeof readMaterial];
 
 const nativeID = z.string().regex(/^[a-f0-9]{64}$/u);
 const sourceSchema = z.strictObject({

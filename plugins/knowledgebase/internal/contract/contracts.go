@@ -53,8 +53,8 @@ func NewContracts() (Contracts, error) {
 		Reindex:       pluginmcp.Implement[wire.DocumentInput, knowledge.Header](methods, published.ReindexV1Method),
 		Delete:        pluginmcp.Implement[wire.DocumentInput, bool](methods, published.DeleteV1Method),
 		List:          pluginmcp.Implement[wire.ListInput, []knowledge.Header](methods, published.ListV1Method),
-		Search:        pluginmcp.Implement[wire.SearchInput, []knowledge.Match](methods, published.SearchV1Method),
-		Read:          pluginmcp.Implement[wire.ReadInput, wire.DocumentRead](methods, published.ReadV1Method),
+		Search:        pluginmcp.Implement[wire.SearchInput, []knowledge.Match](methods, wire.Search),
+		Read:          pluginmcp.Implement[wire.ReadInput, wire.DocumentRead](methods, wire.Read),
 		ReadTable:     pluginmcp.Implement[wire.TableInput, wire.TableRead](methods, wire.ReadTable),
 		CompareQuotes: pluginmcp.Implement[wire.QuoteComparisonInput, wire.QuoteComparison](methods, wire.CompareQuotes),
 	}

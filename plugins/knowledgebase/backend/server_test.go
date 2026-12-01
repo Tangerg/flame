@@ -154,7 +154,8 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 		t.Fatal(err)
 	}
 	beforeRead := calls.Load()
-	read, err := readMethod.Call(t.Context(), wire.ReadInput{ID: input.Content.ID})
+	location := wire.ToolReadInput{ID: input.Content.ID, Page: 1}
+	read, err := readMethod.Call(t.Context(), wire.ReadInput{ReadSelection: wire.ReadSelection(location)})
 	if err != nil || read.Text != input.Content.Text || read.Document.Revision != 1 {
 		t.Fatalf("typed original read: %+v %v", read, err)
 	}
@@ -165,7 +166,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	if err := readMeta.Set(pluginmcp.ToolContextMetadataKey, pluginsdk.ToolContext{CWD: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
-	readResult, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "read_knowledge_document", Arguments: wire.ToolReadInput{ID: input.Content.ID}, Meta: readMeta})
+	readResult, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "read_knowledge_document", Arguments: location, Meta: readMeta})
 	if err != nil || readResult.IsError {
 		t.Fatalf("model original read without an embedding callback: %+v %v", readResult, err)
 	}

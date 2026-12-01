@@ -27,7 +27,7 @@ export const de = {
   reason: "Begründung der Annahme",
   remove: "Zitat entfernen",
   accept: "Aussage annehmen",
-  tooLarge: "Die Textdatei überschreitet 64 KiB.",
+  tooLarge: "Beim Textimport sind höchstens {{limit}} Unicode-Codepunkte zulässig.",
   move: "Material verschieben",
   targetProject: "Zielprojekt",
   pdfImport: "Gerendertes PDF importieren",

@@ -1814,6 +1814,10 @@
     "v0.1.313-dev.20261201.t4e9e6e33f627": {
       "tree": "4e9e6e33f6273838e12b730ede54b7f31eacfd27",
       "time": "2026-12-01T04:01:15Z"
+    },
+    "v0.1.314-dev.20261201.tfa7ecd733c48": {
+      "tree": "fa7ecd733c48c8a789d0562c21c0a17a4ab982db",
+      "time": "2026-12-01T04:18:59Z"
     }
   },
   "github.com/Tangerg/flame/apps/cli": {

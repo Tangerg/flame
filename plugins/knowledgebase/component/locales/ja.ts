@@ -26,7 +26,7 @@ export const ja = {
   reason: "採用理由",
   remove: "引用を削除",
   accept: "結論を採用",
-  tooLarge: "テキストファイルが 64 KiB を超えています。",
+  tooLarge: "テキストのインポートは Unicode コードポイント {{limit}} 個までです。",
   move: "資料を移動",
   targetProject: "移動先のプロジェクト",
   pdfImport: "レンダリング済み PDF を取り込む",

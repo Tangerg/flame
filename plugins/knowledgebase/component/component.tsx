@@ -40,7 +40,12 @@ import { MaterialTable } from "./materialTable";
 import { QuoteReview } from "./quoteReview";
 import { ResearchInbox } from "./researchInbox";
 import { WorkspaceInbox } from "./workInbox";
-import { useResearchOperations } from "./operations";
+import {
+  importMaterial,
+  maxMaterialCodePoints,
+  readMaterial,
+  useResearchOperations,
+} from "./operations";
 import {
   PDFImport,
   PDFPageActions,
@@ -59,8 +64,6 @@ import { ko } from "./locales/ko";
 const catalogs = { en, zh, "zh-TW": zhTW, de, es, fr, ja, ko };
 const library = "flame.knowledgebase/list.v1";
 const move = "flame.knowledgebase/move.v1";
-const importSource = "flame.knowledgebase/import.v1";
-const read = "flame.knowledgebase/read.v1";
 const claims = "flame.knowledgebase/list-claims.v1";
 const readClaim = "flame.knowledgebase/read-claim.v1";
 const accept = "flame.knowledgebase/accept-claim.v1";
@@ -174,7 +177,7 @@ function Research({
   const [sources, setSources] = useState<MethodOutputs[typeof library]>([]);
   const [results, setResults] = useState<MethodOutputs[typeof claims]>([]);
   const [material, setMaterial] = useState<
-    MethodInputs[typeof read] | undefined
+    MethodInputs[typeof readMaterial] | undefined
   >(
     target?.material
       ? {
@@ -192,7 +195,8 @@ function Research({
       ? { ...scope, id: target.claim, revision: target.revision }
       : undefined,
   );
-  const [document, setDocument] = useState<MethodOutputs[typeof read]>();
+  const [document, setDocument] =
+    useState<MethodOutputs[typeof readMaterial]>();
   const [claim, setClaim] = useState<MethodOutputs[typeof readClaim]>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -272,7 +276,7 @@ function Research({
     if (!material) return;
     const reader = new AbortController();
     setDocument(undefined);
-    void operations.query(read, material, reader.signal).then(
+    void operations.query(readMaterial, material, reader.signal).then(
       (next) => {
         if (!reader.signal.aborted) setDocument(next);
       },
@@ -322,17 +326,19 @@ function Research({
     setBusy(true);
     setError(undefined);
     try {
-      if (file.size > 65_536) throw new Error(t("tooLarge"));
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(
-        await file.arrayBuffer(),
-      );
+      if (file.size > 4 * maxMaterialCodePoints)
+        throw new Error(t("tooLarge", { limit: maxMaterialCodePoints }));
+      const text = new TextDecoder("utf-8", {
+        fatal: true,
+        ignoreBOM: true,
+      }).decode(await file.arrayBuffer());
       const previous =
         replace && document?.document.project === project.id
           ? document.document
           : undefined;
       if (replace && !previous) return;
       await settle(
-        operations.command(importSource, {
+        operations.command(importMaterial, {
           content: {
             ...scope,
             id: previous?.id ?? crypto.randomUUID(),

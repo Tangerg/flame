@@ -16,11 +16,6 @@ type TableSelection struct {
 	Ranges []LineRange `json:"ranges" jsonschema:"minItems=1,maxItems=100"`
 }
 
-type PageLine struct {
-	Page int `json:"page" jsonschema:"minimum=1"`
-	Line int `json:"line" jsonschema:"minimum=1"`
-}
-
 type Table struct {
 	Header []TableCell `json:"header"`
 	Rows   []TableRow  `json:"rows"`

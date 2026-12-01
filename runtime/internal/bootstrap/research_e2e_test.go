@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -110,7 +111,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			Input: encoded.String(),
 		}, key).(*protocol.CallPluginResponse)
 	}
-	nativeCall := func(method string, input any, key string, out any) {
+	nativeCall := func(t *testing.T, method string, input any, key string, out any) {
 		t.Helper()
 		contribution := slices.IndexFunc(deliverables.Selected.Contributions, func(value protocol.PluginContribution) bool {
 			return value.ID == "deliverables"
@@ -141,6 +142,33 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	}
 	first := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments research"}, "research-new").(*protocol.Project)
 	second := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Independent work"}, "research-other").(*protocol.Project)
+	renderPDF := func(t *testing.T, source []byte, title, key string) map[string]string {
+		t.Helper()
+		digest := sha256.Sum256(source)
+		var upload struct {
+			ID string `json:"id"`
+		}
+		nativeCall(t, "upload", map[string]any{"size": len(source), "sha256": hex.EncodeToString(digest[:])}, key+"-upload", &upload)
+		offset := 0
+		for chunk := range slices.Chunk(source, 128<<10) {
+			var appended any
+			nativeCall(t, "append", map[string]any{"uploadId": upload.ID, "offset": offset, "base64": base64.StdEncoding.EncodeToString(chunk)}, key+"-append-"+strconv.Itoa(offset), &appended)
+			offset += len(chunk)
+		}
+		var pdf struct {
+			ID         string `json:"id"`
+			DocumentID string `json:"documentId"`
+		}
+		nativeCall(t, "import", map[string]any{
+			"title": title, "format": "pdf", "project": first.ID, "uploadId": upload.ID,
+			"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
+		}, key+"-native-import", &pdf)
+		var render struct {
+			ID string `json:"id"`
+		}
+		nativeCall(t, "render", map[string]string{"id": pdf.DocumentID, "revision": pdf.ID}, key+"-render", &render)
+		return map[string]string{"installationId": deliverables.ID, "id": pdf.DocumentID, "revision": pdf.ID, "render": render.ID}
+	}
 	context := func(title, key string) *protocol.Session {
 		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: title, ProjectID: first.ID}, key).(*protocol.Session)
 	}
@@ -180,7 +208,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		ID         string `json:"id"`
 		DocumentID string `json:"documentId"`
 	}
-	nativeCall("create", map[string]any{
+	nativeCall(t, "create", map[string]any{
 		"format": "pptx", "title": "Verified limits", "project": first.ID, "contentJSON": originalContent,
 		"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "count", "reproduction": "Compare the two inspected source lines."},
 	}, "create-research-chart", &chart)
@@ -191,7 +219,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	var projected struct {
 		LayoutJSON string `json:"layoutJSON"`
 	}
-	nativeCall("slides", map[string]string{"id": documentID, "revision": revision}, "", &projected)
+	nativeCall(t, "slides", map[string]string{"id": documentID, "revision": revision}, "", &projected)
 	var layout struct {
 		Slides []struct {
 			Elements []struct {
@@ -311,7 +339,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nativeCall("edit", map[string]string{"id": documentID, "expectedRevision": revision, "operationsJSON": string(operations)}, "update-research-chart", &chart)
+	nativeCall(t, "edit", map[string]string{"id": documentID, "expectedRevision": revision, "operationsJSON": string(operations)}, "update-research-chart", &chart)
 	updatedRevision := chart.ID
 	if updatedRevision == "" || updatedRevision == revision {
 		t.Fatalf("editing the chart did not create a new native revision: %+v", chart)
@@ -328,12 +356,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	var exported struct {
 		ID string `json:"id"`
 	}
-	nativeCall("export", map[string]string{"id": documentID, "revision": updatedRevision, "kind": "native"}, "export-current-chart", &exported)
+	nativeCall(t, "export", map[string]string{"id": documentID, "revision": updatedRevision, "kind": "native"}, "export-current-chart", &exported)
 	var chunk struct {
 		Base64 string `json:"base64"`
 		Done   bool   `json:"done"`
 	}
-	nativeCall("download", map[string]any{"assetId": exported.ID, "offset": 0, "length": 196608}, "", &chunk)
+	nativeCall(t, "download", map[string]any{"assetId": exported.ID, "offset": 0, "length": 196608}, "", &chunk)
 	native, err := base64.StdEncoding.DecodeString(chunk.Base64)
 	if err != nil || !chunk.Done {
 		t.Fatalf("native chart export incomplete: %v", err)
@@ -386,7 +414,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("source update did not preserve original evidence and localize recheck: limit=%+v metric=%+v", limit, metric)
 	}
 
-	inaccessible := call(testsupport.KnowledgebaseReadV1Method, map[string]any{"project": first.ID, "id": "other", "page": 1}, "")
+	inaccessible := call(testsupport.KnowledgebaseReadV2Method, map[string]any{"project": first.ID, "id": "other", "page": 1}, "")
 	if inaccessible.Failure == nil || inaccessible.Failure.Code != "not_found" {
 		t.Fatalf("same-title material escaped the Project boundary: %+v", inaccessible)
 	}
@@ -413,12 +441,42 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		modelView.State != "recheck" || modelView.Method != nil || modelView.Artifact != nil || strings.Contains(result, "Limit 30") {
 		t.Fatalf("the model received Work evidence after withdrawal: %s", result)
 	}
-	oldLink := call(testsupport.KnowledgebaseReadV1Method, map[string]any{
+	oldLink := call(testsupport.KnowledgebaseReadV2Method, map[string]any{
 		"project": first.ID, "id": "limit", "revision": 1, "page": 2,
 	}, "")
 	if oldLink.Failure == nil || oldLink.Failure.Code != "not_found" {
 		t.Fatalf("revoked historical page remained readable: %+v", oldLink)
 	}
+
+	t.Run("index a long PDF through its last page", func(t *testing.T) {
+		if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") != "1" {
+			t.Skip("requires the configured confined PDF renderers")
+		}
+		// The page-only copy of the repository reaudit extracts more than 128 KiB of UTF-8.
+		source, err := os.ReadFile("../../../plugins/deliverables/backend/testdata/reaudit-pages.pdf")
+		if err != nil {
+			t.Fatal(err)
+		}
+		basis := renderPDF(t, source, "Repository reaudit", "long-native")
+		const material = "long-native-pdf"
+		imported := call(testsupport.KnowledgebaseImportPdfV1Method, map[string]any{
+			"project": first.ID, "id": material, "expectedRevision": 0, "source": basis,
+		}, "index-long-native")
+		if imported.Failure != nil {
+			t.Fatal(imported.Failure)
+		}
+		reply := call(testsupport.KnowledgebaseReadV2Method, map[string]any{
+			"project": first.ID, "id": material, "revision": 1, "page": 39,
+		}, "")
+		var page testsupport.KnowledgebaseDocumentRead
+		if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &page) != nil {
+			t.Fatalf("cannot read the last page: %+v", reply)
+		}
+		if page.Pages.String() != "39" || page.Document == nil || page.Document.Pdf == nil || page.Document.Pdf.Render != basis["render"] ||
+			(page.Document.Pdf.Gaps != nil && len(*page.Document.Pdf.Gaps) != 0) || !strings.Contains(page.Text, "复现路径可能包含本次临时目录的绝对路径") {
+			t.Fatalf("the last page lost original text, coverage or its render: %+v", page)
+		}
+	})
 
 	t.Run("correct a scanned page against its original PDF", func(t *testing.T) {
 		if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") != "1" {
@@ -428,25 +486,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		digest := sha256.Sum256(source)
-		var upload struct {
-			ID string `json:"id"`
-		}
-		nativeCall("upload", map[string]any{"size": len(source), "sha256": hex.EncodeToString(digest[:])}, "quote-upload", &upload)
-		nativeCall("append", map[string]any{"uploadId": upload.ID, "offset": 0, "base64": base64.StdEncoding.EncodeToString(source)}, "quote-append", &upload)
-		var pdf struct {
-			ID         string `json:"id"`
-			DocumentID string `json:"documentId"`
-		}
-		nativeCall("import", map[string]any{
-			"title": "Supplier quote", "format": "pdf", "project": first.ID, "uploadId": upload.ID,
-			"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
-		}, "quote-native-import", &pdf)
-		var render struct {
-			ID string `json:"id"`
-		}
-		nativeCall("render", map[string]string{"id": pdf.DocumentID, "revision": pdf.ID}, "quote-render", &render)
-		basis := map[string]string{"installationId": deliverables.ID, "id": pdf.DocumentID, "revision": pdf.ID, "render": render.ID}
+		basis := renderPDF(t, source, "Supplier quote", "quote")
 		importPDF := func(project, key string) *protocol.CallPluginResponse {
 			return call(testsupport.KnowledgebaseImportPdfV1Method, map[string]any{
 				"project": project, "id": "quote", "expectedRevision": 0, "source": basis,
@@ -464,7 +504,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		}
 		readPage := func(revision, page int) testsupport.KnowledgebaseDocumentRead {
 			t.Helper()
-			reply := call(testsupport.KnowledgebaseReadV1Method, map[string]any{
+			reply := call(testsupport.KnowledgebaseReadV2Method, map[string]any{
 				"project": first.ID, "id": "quote", "revision": revision, "page": page,
 			}, "")
 			var output testsupport.KnowledgebaseDocumentRead
@@ -475,7 +515,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		}
 		original := readPage(1, 2)
 		if !strings.HasPrefix(original.Text, "Supply quote A-108") || original.Pages.String() != "3" || original.Document.Pdf == nil ||
-			original.Document.Pdf.Id != pdf.DocumentID || original.Document.Pdf.Revision != pdf.ID || original.Document.Pdf.Render != render.ID ||
+			original.Document.Pdf.Id != basis["id"] || original.Document.Pdf.Revision != basis["revision"] || original.Document.Pdf.Render != basis["render"] ||
 			original.Document.Pdf.Gaps == nil || len(*original.Document.Pdf.Gaps) != 1 || (*original.Document.Pdf.Gaps)[0].String() != "3" {
 			t.Fatalf("retained material lost OCR text, page coverage or native basis: %+v", original)
 		}
@@ -672,7 +712,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		nativeCall("create", map[string]any{
+		nativeCall(t, "create", map[string]any{
 			"title": "Supplier comparison", "format": "docx", "project": first.ID, "contentJSON": string(content),
 			"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
 		}, "quote-report", &report)
@@ -696,7 +736,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		if fixed.Failure != nil {
 			t.Fatal(fixed.Failure)
 		}
-		if next := readPage(2, 2); next.Text != corrected || next.Document.Pdf == nil || next.Document.Pdf.Render != render.ID {
+		if next := readPage(2, 2); next.Text != corrected || next.Document.Pdf == nil || next.Document.Pdf.Render != basis["render"] {
 			t.Fatalf("correction did not retain its exact original: %+v", next)
 		}
 		if before := readPage(1, 2); before.Text != original.Text {
@@ -721,7 +761,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		var retained struct {
 			Base64 string `json:"base64"`
 		}
-		nativeCall("download", map[string]any{"assetId": pdf.ID, "offset": 0, "length": len(source)}, "", &retained)
+		nativeCall(t, "download", map[string]any{"assetId": basis["revision"], "offset": 0, "length": len(source)}, "", &retained)
 		if retained.Base64 != base64.StdEncoding.EncodeToString(source) {
 			t.Fatal("correcting the extraction modified the original PDF")
 		}
@@ -730,7 +770,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		var inspection struct {
 			InspectionJSON string `json:"inspectionJSON"`
 		}
-		nativeCall("read", map[string]string{"id": report.DocumentID, "revision": report.ID}, "", &inspection)
+		nativeCall(t, "read", map[string]string{"id": report.DocumentID, "revision": report.ID}, "", &inspection)
 		var blocks struct {
 			Items []struct {
 				ID   string `json:"id"`
@@ -748,9 +788,9 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			t.Fatal(err)
 		}
 		priorReport := report.ID
-		nativeCall("edit", map[string]string{"id": report.DocumentID, "expectedRevision": priorReport, "operationsJSON": string(change)}, "update-quote-report", &report)
+		nativeCall(t, "edit", map[string]string{"id": report.DocumentID, "expectedRevision": priorReport, "operationsJSON": string(change)}, "update-quote-report", &report)
 		acceptReport(2, 1, "accept-updated-quote-report")
-		nativeCall("read", map[string]string{"id": report.DocumentID, "revision": report.ID}, "", &inspection)
+		nativeCall(t, "read", map[string]string{"id": report.DocumentID, "revision": report.ID}, "", &inspection)
 		if err := json.Unmarshal([]byte(inspection.InspectionJSON), &blocks); err != nil || report.ID == priorReport || len(blocks.Items) != 4 ||
 			blocks.Items[0].Text != updatedStatement || blocks.Items[1].Text != note ||
 			blocks.Items[2].Text != originalLabel || blocks.Items[3].Text != updatedLabel {
@@ -761,11 +801,11 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			var exported struct {
 				ID string `json:"id"`
 			}
-			nativeCall("export", map[string]string{"id": report.DocumentID, "revision": revision, "kind": "native"}, key, &exported)
+			nativeCall(t, "export", map[string]string{"id": report.DocumentID, "revision": revision, "kind": "native"}, key, &exported)
 			var chunk struct {
 				Base64 string `json:"base64"`
 			}
-			nativeCall("download", map[string]any{"assetId": exported.ID, "offset": 0, "length": 196608}, "", &chunk)
+			nativeCall(t, "download", map[string]any{"assetId": exported.ID, "offset": 0, "length": 196608}, "", &chunk)
 			native, err := base64.StdEncoding.DecodeString(chunk.Base64)
 			if err != nil {
 				t.Fatal(err)

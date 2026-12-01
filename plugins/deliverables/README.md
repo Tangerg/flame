@@ -93,7 +93,9 @@ For imported PDF revisions, the render report retains embedded text in page
 order. When Tesseract is configured, it also reads pages where Poppler found
 no embedded text. Each such page carries an OCR, empty or failure observation
 beside the original preview. The extracted text uses a form-feed separator
-between pages, including empty pages. OCR preserves multiple interword spaces
+between pages, including empty pages. A render retains up to 256 KiB of UTF-8
+text and reports truncation when the extraction exceeds that limit.
+OCR preserves multiple interword spaces
 for fixed-layout table inspection. Use the original preview to verify text
 and placement before citing it. Rendering leaves the native revision intact.
 In a Project, copy the research reference from a retained render to import its

@@ -161,7 +161,7 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 		if err != nil {
 			return wire.DocumentRead{}, err
 		}
-		return modelResult(library.read(ctx, wire.ReadInput{ID: input.ID, Project: project, Revision: input.Revision, Page: input.Page}))
+		return modelResult(library.readForModel(ctx, project, input))
 	})
 	if err != nil {
 		return nil, err
@@ -222,6 +222,6 @@ func (l *library) contribute(ctx context.Context, input pluginsdk.ModelContextRe
 	if err != nil {
 		return pluginsdk.ModelContextResult{}, err
 	}
-	material := content.Block{Kind: content.Text, Text: "Retrieved document excerpts follow as JSON; source identities are document.id and chunk.\n" + string(encoded)}
+	material := content.Block{Kind: content.Text, Text: "Retrieved document excerpts follow as JSON with each source's document.id, document.revision and start position.\n" + string(encoded)}
 	return pluginsdk.ModelContextResult{Content: []content.Block{material}}, nil
 }
