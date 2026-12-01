@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.usage-reports.v2",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.usage-reports/capture.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Capture a daily or weekly core accounting report with its actual observation time and lower bound. Totals remain core-owned; saved reports are immutable.",
       "input": {
         "$defs": {
@@ -44,6 +38,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.usage-reports/capture.v1",
       "output": {
         "$defs": {
           "rpc.Header": {
@@ -104,12 +100,10 @@
           "observedAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.usage-reports/delete.v2",
-      "kind": "command",
-      "target": "installation",
       "description": "Remove one immutable saved report and return its original identity without changing core accounting evidence or totals.",
       "input": {
         "$defs": {
@@ -142,6 +136,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.usage-reports/delete.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -156,12 +152,10 @@
           "id"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.usage-reports/get.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros.",
       "input": {
         "$defs": {
@@ -194,6 +188,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.usage-reports/get.v1",
       "output": {
         "$defs": {
           "protocol.ModelUsage": {
@@ -500,12 +496,10 @@
           "summary"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.usage-reports/list.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "List saved accounting report headers in capture order, newest first.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -513,6 +507,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.usage-reports/list.v2",
       "output": {
         "$defs": {
           "rpc.Header": {
@@ -559,7 +555,11 @@
           "reports"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.usage-reports.v2",
+  "scope": "installation"
 }

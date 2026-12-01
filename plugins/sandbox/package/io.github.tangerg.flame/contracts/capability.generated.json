@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.sandbox.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.sandbox/execute.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Execute a bounded /bin/sh script in a new private native sandbox workspace. Writes stay in that workspace, the configured home is hidden, network is denied and child environment is scrubbed. No CPU or memory quota is promised. Replaying the original command returns its saved outcome; unknown work is never re-executed.",
       "input": {
         "$defs": {
@@ -84,6 +78,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.sandbox/execute.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0": {
@@ -208,12 +204,10 @@
           "stderr"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.sandbox/limits.v2",
-      "kind": "query",
-      "target": "installation",
       "description": "Inspect native backend availability and the actual script, timeout and retained-output limits. Availability does not substitute for successful confinement at execution.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -221,6 +215,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.sandbox/limits.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC93aXJl.TGltaXRz": {
@@ -315,7 +311,11 @@
           "retainedBytesPerStream"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.sandbox.v1",
+  "scope": "installation"
 }

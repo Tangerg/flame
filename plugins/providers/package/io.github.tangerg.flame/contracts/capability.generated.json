@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.model-provider.v1",
   "composition": "selection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.model-provider/call.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Execute one original provider exchange using the captured client and preserve its complete outcome.",
       "input": {
         "$defs": {
@@ -451,6 +445,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-provider/call.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -860,12 +856,10 @@
           }
         },
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/close.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Retire the captured client after its accepted calls have joined.",
       "input": {
         "$defs": {
@@ -904,17 +898,17 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-provider/close.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {},
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/count.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Count the complete request using the same captured provider instance, only when that capability was advertised.",
       "input": {
         "$defs": {
@@ -1358,6 +1352,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-provider/count.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ": {
@@ -1437,12 +1433,10 @@
           }
         },
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/embed.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Execute one original embedding exchange and preserve the complete provider response.",
       "input": {
         "$defs": {
@@ -1492,6 +1486,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-provider/embed.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vbW9kZWxwcm92aWRlcg.RW1iZWRkaW5nUmVzdWx0": {
@@ -1553,12 +1549,10 @@
           "response": true
         },
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/open-chat.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Capture one immutable provider client shared by chat, streaming and optional token counting.",
       "input": {
         "$defs": {
@@ -1613,6 +1607,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-provider/open-chat.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q2hhdA": {
@@ -1706,12 +1702,10 @@
           "tokenCounting"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/open-embedding.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Capture an immutable embedding client and its vector-space identity.",
       "input": {
         "$defs": {
@@ -1766,6 +1760,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-provider/open-embedding.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vbW9kZWxwcm92aWRlcg.RW1iZWRkZXI": {
@@ -1828,12 +1824,10 @@
           "space"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/profiles.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read this installed adapter's provider policies and published model facts.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1841,6 +1835,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.model-provider/profiles.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tb2RlbA.RW5kcG9pbnRQb2xpY3k": {
@@ -1933,12 +1929,10 @@
           "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vbW9kZWxwcm92aWRlcg.UHJvZmlsZQ"
         },
         "type": "array"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/remote-models.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read model identities from the exact configured provider endpoint.",
       "input": {
         "$defs": {
@@ -1979,18 +1973,18 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.model-provider/remote-models.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
           "type": "string"
         },
         "type": "array"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/reopen-chat.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Reconstruct a fresh client from the original confirmed open receipt, without reading current credentials or authorizing generation.",
       "input": {
         "$defs": {
@@ -2031,6 +2025,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-provider/reopen-chat.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q2hhdA": {
@@ -2124,12 +2120,10 @@
           "tokenCounting"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/stream.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Stream the original provider deltas and bind their complete response to the final receipt.",
       "input": {
         "$defs": {
@@ -2573,6 +2567,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-provider/stream.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ": {
@@ -2926,12 +2922,10 @@
           }
         },
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-provider/verify.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Prove the exact configured connection authenticates with its provider.",
       "input": {
         "$defs": {
@@ -2972,12 +2966,18 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.model-provider/verify.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {},
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.model-provider.v1",
+  "scope": "installation"
 }

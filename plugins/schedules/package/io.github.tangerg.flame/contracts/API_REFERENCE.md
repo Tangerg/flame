@@ -10,6 +10,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.schedules/runNow.v2` | command | installation | Capture and reconcile one manual Run through its original Runtime acceptance. |
 | `flame.schedules/update.v2` | command | installation | Change one schedule using its inspected revision. |
 
-Capability `schedules` exposes the declared methods. Required backend protocol: `io.github.tangerg.frame/portable/1`.
+Capability `schedules` exposes the declared methods. The published contract digest is `b3a0117e95fa757ff8f41f90c6c9f2955860b6b08e307832679da08042571692`.
 
-`capability.generated.json` preserves the canonical callable contract; `schema.json` and the method references are presentation projections.
+`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

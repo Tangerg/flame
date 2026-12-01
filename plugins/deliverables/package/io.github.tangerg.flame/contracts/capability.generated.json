@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.deliverables.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.deliverables/append.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Append one canonical base64 chunk at the exact acknowledged upload offset. Reuse the original command receipt after transport loss, never invent a retry identity.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -35,6 +29,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/append.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -65,12 +61,10 @@
           "received"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/assessment.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one exact render or review report. List headers are projections and do not carry another mutable assessment.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -96,6 +90,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/assessment.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -179,12 +175,10 @@
           "assets"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/blocks.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Project a DOCX revision's body blocks from its native bytes: paragraphs with style, list and alignment facts and their text runs, tables and other blocks, each with the block id and exact-XML expect that block edits name. Omitting revision reads the current head once.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -204,6 +198,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/blocks.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -273,12 +269,10 @@
           "layoutJSON"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/catalog.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the exact supported native creation/edit schemas, format limits and configured rendering engines before creating or editing deliverables.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -286,6 +280,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/catalog.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -312,12 +308,10 @@
           "limitsJSON"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/comment.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Open a comment thread anchored to an exact revision and optionally an object in it, with the object's text then.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -353,6 +347,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/comment.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -471,12 +467,10 @@
           "messages"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/copy.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Start a new deliverable from an exact revision of another, such as a template. Its first revision carries that revision's native bytes, including masters, layouts, theme, styles and sample content, and records the source revision and its hash as processing evidence; later changes to the source do not affect it.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -508,6 +502,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/copy.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -822,12 +818,10 @@
             "type": "object"
           }
         ]
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/create.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Create an editable DOCX, XLSX or PPTX from the catalog's content schema. Author provenance is not independently verified evidence. Formula results require explicit recalculation.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -922,6 +916,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/create.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -1236,12 +1232,10 @@
             "type": "object"
           }
         ]
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/discard.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Discard the specified staging upload. This does not remove a published deliverable.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1257,15 +1251,15 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/discard.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "boolean"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/download.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read bounded bytes from an exact immutable asset. Verify the complete size and SHA-256 before saving; file saving is a separate host operation.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1293,6 +1287,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/download.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -1359,12 +1355,10 @@
           "done"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/edit.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Apply catalog-defined local native edits to the exact current revision. Unaffected package parts are preserved; stale revisions are refused. A new revision has no inherited render or review.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1448,6 +1442,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/edit.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -1762,12 +1758,10 @@
             "type": "object"
           }
         ]
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/export.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a delivery ZIP with native source, current derivatives and evidence manifest. CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1803,6 +1797,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/export.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -1839,12 +1835,10 @@
           "sha256"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/history.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read immutable revision history; previous previews and reviews do not apply to later revisions.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1870,6 +1864,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/history.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -2201,12 +2197,10 @@
           "entries"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/import.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Import the completed, hash-verified native upload, preserving its admitted original bytes. Unsafe or unsupported packages are refused without silent feature stripping.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2301,6 +2295,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/import.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -2615,12 +2611,10 @@
             "type": "object"
           }
         ]
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/list.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List retained deliverables newest first, only the caller's Project's own when it works in a Project. Content and evidence remain owned by exact immutable native revisions.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2646,6 +2640,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/list.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -2708,12 +2704,10 @@
           "entries"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/publish-sales-analysis.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Publish an editable workbook or report from the current retained sales result or update an inspected publication for the same dataset. Updates preserve unrelated edits and refuse changed generated fields.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2831,6 +2825,8 @@
           }
         ]
       },
+      "kind": "command",
+      "name": "flame.deliverables/publish-sales-analysis.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -3145,12 +3141,10 @@
             "type": "object"
           }
         ]
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/read.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Inspect a deliverable and exact native revision, its editable item identities and source-bound checks. Omitting revision reads the current head once.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3170,6 +3164,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/read.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -3631,12 +3627,10 @@
           "assessments"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/recalculate.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Recalculate an XLSX through confined LibreOffice into a new native revision. Conversion may change Office formatting; the exact original is retained. Inspect resulting formula errors and missing caches.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3657,6 +3651,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/recalculate.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -3971,12 +3967,10 @@
             "type": "object"
           }
         ]
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/remove.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Remove one deliverable and its native/derived bytes only if the expected current revision still matches. Original receipts remain and cannot resurrect removed content.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3997,15 +3991,15 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/remove.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "boolean"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/render.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Render the exact native revision through configured confined LibreOffice/Poppler. Record actual engine versions, PDF/page hashes and extraction checks; successful rendering does not establish visual correctness.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4026,6 +4020,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/render.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -4109,12 +4105,10 @@
           "assets"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/reopen.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Reopen a resolved comment thread.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4135,6 +4129,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/reopen.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -4253,12 +4249,10 @@
           "messages"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/reply.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Reply to a comment thread, optionally naming the revision that addresses it. Replying never resolves a thread; the person who asked decides.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4289,6 +4283,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/reply.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -4407,12 +4403,10 @@
           "messages"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/resolve.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Resolve an open comment thread.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4433,6 +4427,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/resolve.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -4551,12 +4547,10 @@
           "messages"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/restore.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Make an earlier revision of the same deliverable current again as a new revision with its exact native bytes. The exact current revision is required; history is kept, and the new revision has no inherited render or review.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4582,6 +4576,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/restore.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -4896,12 +4892,10 @@
             "type": "object"
           }
         ]
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/review.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Record the caller's visual review of enumerated pages from an exact render. This is attributed review evidence, not an automatic quality certification or approval to publish.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4952,6 +4946,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/review.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5035,12 +5031,10 @@
           "assets"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/settle.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Record that the person adopted a pending suggestion into their draft or dismissed it.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5069,6 +5063,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/settle.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5145,12 +5141,10 @@
           "settledAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/sheets.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Project an XLSX revision's sheets and cells from its native bytes: each cell's exact setCell expect, shown value and reproducing setCell value, plus locked ranges setCell refuses. Omitting revision reads the current head once.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5170,6 +5164,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/sheets.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5239,12 +5235,10 @@
           "layoutJSON"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/slides.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Project a PPTX revision's slides, element identities, frames, text runs, notes, chart data and the slide layouts insertSlide accepts from its native bytes. Omitting revision reads the current head once. Use these identities with expect values in catalog-defined presentation edits.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5264,6 +5258,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/slides.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5333,12 +5329,10 @@
           "layoutJSON"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/suggest.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Propose edits the person can review in the live editor for an exact revision. Nothing changes until they adopt the edits into their draft and save it. The supported operations are PPTX replaceText, setFrame, setChartData, setChartLegend, deleteElement. XLSX setCell. DOCX replaceText, insertParagraph, deleteBlock, setParagraphStyle. For replaceText, use a text run from the revision's slides or blocks projection. Use edit for direct changes, including text outside those projections.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5370,6 +5364,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/suggest.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5437,12 +5433,10 @@
           "status"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/suggestions.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List a deliverable's suggested edits newest first, with the revision each was made against and whether the person adopted or dismissed it.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5476,6 +5470,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/suggestions.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5640,12 +5636,10 @@
           "entries"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/threads.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List a deliverable's comment threads, newest first: each anchor (the revision, object identity and quoted text it was made on), status and messages. A thread whose object no longer exists keeps its anchor and quote.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5678,6 +5672,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/threads.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5813,12 +5809,10 @@
           "entries"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/upload.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5840,6 +5834,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.deliverables/upload.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5870,12 +5866,10 @@
           "received"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.deliverables/uploads.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5883,6 +5877,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.deliverables/uploads.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
@@ -5917,7 +5913,11 @@
         },
         "maxItems": 8,
         "type": "array"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.deliverables.v1",
+  "scope": "installation"
 }

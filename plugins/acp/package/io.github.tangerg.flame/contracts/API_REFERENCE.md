@@ -13,6 +13,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.acp/permission.v1` | command | installation | Select an option from the original pending permission. |
 | `flame.acp/prompt.v1` | command | installation | Accept one prompt for the bound native session. |
 
-Capability `flame.acp.v1` exposes the declared methods. Required backend protocol: `io.github.tangerg.frame/portable/1`.
+Capability `flame.acp.v1` exposes the declared methods. The published contract digest is `e9141af77c82bf6db3e007ac2262c7fdd94eb9e30e923acabf886feda69f2fdd`.
 
-`capability.generated.json` preserves the canonical callable contract; `schema.json` and the method references are presentation projections.
+`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

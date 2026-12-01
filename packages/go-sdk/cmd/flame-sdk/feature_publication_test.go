@@ -13,14 +13,7 @@ import (
 )
 
 func TestFeatureDescriptorCannotBecomeAnArtifact(t *testing.T) {
-	capability, err := plugin.ModelSelectionContract()
-	if err != nil {
-		t.Fatal(err)
-	}
-	payload, err := framevalue.EncodeJSON(capability.Descriptor())
-	if err != nil {
-		t.Fatal(err)
-	}
+	payload := publicationDescriptor(t)
 	for _, test := range []struct {
 		name string
 		link bool
@@ -60,36 +53,38 @@ func TestFeatureDescriptorCannotBecomeAnArtifact(t *testing.T) {
 	}
 }
 
+func publicationDescriptor(t *testing.T) framevalue.JSON {
+	t.Helper()
+	capability, err := plugin.ModelSelectionContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := framevalue.EncodeJSON(capability.Descriptor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return payload
+}
+
 func TestFeaturePublicationStagesEveryArtifactBeforeReplacingOutputs(t *testing.T) {
-	directory := t.TempDir()
-	source := filepath.Join(directory, "compiled.json")
-	target := filepath.Join(directory, "published.json")
-	other := filepath.Join(directory, "other.ts")
-	for _, file := range []struct{ path, contents string }{
-		{source, "compiled capability"},
-		{target, "previous capability"},
-	} {
-		if err := os.WriteFile(file.path, []byte(file.contents), 0600); err != nil {
-			t.Fatal(err)
-		}
+	root := t.TempDir()
+	input, out := filepath.Join(root, "feature.json"), filepath.Join(root, "published")
+	if err := os.WriteFile(input, publicationDescriptor(t).Bytes(), 0600); err != nil {
+		t.Fatal(err)
 	}
-	err := publishFeatureArtifacts(nil, []featureArtifact{
-		{source: source, target: target},
-		{source: filepath.Join(directory, "missing.ts"), target: other},
-	})
-	if !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("missing staged artifact returned %v", err)
+	if err := os.Mkdir(out, 0700); err != nil {
+		t.Fatal(err)
 	}
-	bytes, err := os.ReadFile(target)
-	if err != nil || string(bytes) != "previous capability" {
-		t.Fatalf("failed generation changed the previous output: %q, %v", bytes, err)
+	old := []byte("previous capability")
+	target := filepath.Join(out, "capability.generated.json")
+	if err := os.WriteFile(target, old, 0600); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Lstat(other); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("failed generation created another output: %v", err)
+	if err := runFeature([]string{"--feature", input, "--out", out, "--go-out", filepath.Join(input, "invalid.go"), "--go-package", "fixture"}); err == nil {
+		t.Fatal("unwritable output accepted")
 	}
-	entries, err := os.ReadDir(directory)
-	if err != nil || len(entries) != 2 {
-		t.Fatalf("failed generation left temporary artifacts: entries=%v, err=%v", entries, err)
+	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, old) {
+		t.Fatalf("previous capability changed: %q %v", got, err)
 	}
 }
 
@@ -106,18 +101,15 @@ func TestFeaturePublicationRefusesTwoOwnersForAnAliasedOutput(t *testing.T) {
 		}
 		t.Fatal(err)
 	}
-	source := filepath.Join(directory, "compiled.json")
-	if err := os.WriteFile(source, []byte("compiled capability"), 0600); err != nil {
+	source := filepath.Join(directory, "input.json")
+	if err := os.WriteFile(source, publicationDescriptor(t).Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := publishFeatureArtifacts(nil, []featureArtifact{
-		{source: source, target: filepath.Join(output, "schema.json")},
-		{source: source, target: filepath.Join(alias, "schema.json")},
-	}); err == nil {
+	if err := runFeature([]string{"--feature", source, "--out", output, "--go-out", filepath.Join(alias, "schema.json"), "--go-package", "fixture"}); err == nil {
 		t.Fatal("two names for one physical output were accepted")
 	}
 	entries, err := os.ReadDir(output)
 	if err != nil || len(entries) != 0 {
-		t.Fatalf("conflicting publication changed its target: entries=%v, err=%v", entries, err)
+		t.Fatalf("aliased output published a partial feature: %v %v", entries, err)
 	}
 }

@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.filewatch.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.filewatch/configure.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Replace or rearm the trigger at its current revision; omitting trigger disables observation. Configuration acceptance does not claim a live watch. Captured work remains immutable.",
       "input": {
         "$defs": {
@@ -126,6 +120,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.filewatch/configure.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ": {
@@ -242,12 +238,10 @@
           "revision"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.filewatch/event.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one retained observation and its complete original dispatch capture.",
       "input": {
         "$defs": {
@@ -280,6 +274,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.filewatch/event.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -547,12 +543,10 @@
           "accepted"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.filewatch/events.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read at most 256 retained observation headers, newest first. Accepted means core confirmed the captured Run opening, not that execution completed. Pending intents are never pruned.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -560,6 +554,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.filewatch/events.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -634,12 +630,10 @@
           "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.SGVhZGVy"
         },
         "type": "array"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.filewatch/get.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read this installation's single persistent file trigger and configuration revision.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -647,6 +641,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.filewatch/get.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ": {
@@ -763,12 +759,10 @@
           "revision"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.filewatch/status.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm; accepted dispatch intents continue reconciliation.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -776,6 +770,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.filewatch/status.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.U3RhdHVz": {
@@ -854,7 +850,11 @@
           "phase"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.filewatch.v1",
+  "scope": "installation"
 }

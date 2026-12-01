@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.hooks.v1",
   "composition": "selection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.hooks/discover.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read ordered lifecycle rules. Exclude all repository configuration when the Runtime has not admitted its trust.",
       "input": {
         "$defs": {
@@ -58,6 +52,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.hooks/discover.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9ob29r.SG9vaw": {
@@ -136,12 +132,10 @@
           "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9ob29r.SG9vaw"
         },
         "type": "array"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.hooks/evaluate.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Evaluate one captured lifecycle event and return advice. The Runtime retains trust, command material bounds and final authorization.",
       "input": {
         "$defs": {
@@ -324,6 +318,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.hooks/evaluate.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9ob29r.Q29tbWFuZERlY2lzaW9u": {
@@ -410,7 +406,11 @@
           "diagnostics"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.hooks.v1",
+  "scope": "installation"
 }

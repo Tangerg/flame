@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.github.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.github/create-issue-comment.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Create a discussion comment on an issue or PR; code-line comments use create_pull_request_comment. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -90,6 +84,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/create-issue-comment.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -171,12 +167,10 @@
           "updatedAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/create-issue.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Create an issue with title, optional body, labels and assignees. Returns GitHub's actual values, including metadata GitHub may ignore without sufficient permissions. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -273,6 +267,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/create-issue.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -452,12 +448,10 @@
           "assignees"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/create-pull-request-comment.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Create an inline PR review comment at the inspected commit/path/line/side; optional startLine/startSide defines a range. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -612,6 +606,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/create-pull-request-comment.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -831,12 +827,10 @@
           "side"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/create-pull-request.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Create a PR from existing head/base branches, optionally as a draft. This does not create commits or push a branch. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -955,6 +949,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/create-pull-request.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -1193,12 +1189,10 @@
           "updatedAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/delete-issue-comment.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Delete one issue/PR discussion comment by its inspected ID. This does not delete an inline code-review comment. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -1253,6 +1247,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/delete-issue-comment.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RGVsZXRlZENvbW1lbnQ": {
@@ -1293,12 +1289,10 @@
           "id"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/delete-pull-request-comment.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Delete an inline PR review comment by its inspected comment ID. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -1353,6 +1347,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/delete-pull-request-comment.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RGVsZXRlZENvbW1lbnQ": {
@@ -1393,12 +1389,10 @@
           "id"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/get-issue.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one GitHub issue or pull request by its repository and issue number.",
       "input": {
         "$defs": {
@@ -1453,6 +1447,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/get-issue.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -1632,12 +1628,10 @@
           "assignees"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/get-pull-request.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read a pull request's head/base SHAs, draft/merge state and change counts. A missing mergeable value means GitHub has not computed it. Use the head SHA for subsequent commit checks.",
       "input": {
         "$defs": {
@@ -1692,6 +1686,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/get-pull-request.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -1930,12 +1926,10 @@
           "updatedAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/issue-deliveries.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List source-authorized Issue deliveries for the configured Project, including exact SHA evidence and original publication outcomes.",
       "input": {
         "$defs": {
@@ -1988,6 +1982,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/issue-deliveries.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -2355,12 +2351,10 @@
           "items"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-check-annotations.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one page of line-level diagnostics for a check run ID returned by list_check_runs. Preserves paths, ranges, severity and original diagnostic text.",
       "input": {
         "$defs": {
@@ -2461,6 +2455,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-check-annotations.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QW5ub3RhdGlvbg": {
@@ -2575,12 +2571,10 @@
           "annotations"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-check-runs.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one page of latest check runs with upstream status, conclusion and diagnostic text. GitHub limits this endpoint to the most recent 1000 check suites. Use the exact PR head SHA, list_check_annotations for line diagnostics, and list_commit_statuses for external CI.",
       "input": {
         "$defs": {
@@ -2673,6 +2667,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-check-runs.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -2791,12 +2787,10 @@
           "checkRuns"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-commit-statuses.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one page of commit statuses, including external CI that is not represented by check runs. Use an exact PR head SHA when assessing a revision.",
       "input": {
         "$defs": {
@@ -2889,6 +2883,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-commit-statuses.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -2982,12 +2978,10 @@
           "statuses"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-issue-comments.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one page of discussion comments on an issue or pull request. Inline code review comments are returned by list_pull_request_comments.",
       "input": {
         "$defs": {
@@ -3088,6 +3082,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-issue-comments.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -3179,12 +3175,10 @@
           "comments"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-issues.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one explicit page of repository issues and pull requests, exposing the next page number supplied by GitHub.",
       "input": {
         "$defs": {
@@ -3289,6 +3283,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-issues.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -3429,12 +3425,10 @@
           "issues"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-pull-request-comments.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one page of inline PR review comments with diff context, commit identity, reply parent and available line positions. Missing current positions can indicate outdated comments.",
       "input": {
         "$defs": {
@@ -3535,6 +3529,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-pull-request-comments.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -3695,12 +3691,10 @@
           "comments"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-pull-request-files.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one live page of PR file changes and available patches. An absent patch is not an empty diff. GitHub exposes at most 3000 files; limitReached means the list may be incomplete. Read repository files at an exact PR head/base SHA when needed.",
       "input": {
         "$defs": {
@@ -3801,6 +3795,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-pull-request-files.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hhbmdlZEZpbGU": {
@@ -3915,12 +3911,10 @@
           "limitReached"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-pull-request-reviews.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read one page of PR reviews with their upstream state, commit and submitted time, including pending and dismissed reviews.",
       "input": {
         "$defs": {
@@ -4021,6 +4015,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-pull-request-reviews.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -4114,12 +4110,10 @@
           "reviews"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/list-pull-requests.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "List one page of pull requests with head/base refs and SHAs, optionally filtered by base or owner:branch head.",
       "input": {
         "$defs": {
@@ -4244,6 +4238,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/list-pull-requests.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -4425,12 +4421,10 @@
           "pullRequests"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/merge-pull-request.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Directly merge a PR with the explicit merge method and inspected head SHA. GitHub enforces protection and permissions. Merge queues and stacked PRs require GitHub's separate asynchronous API and are not supported by this operation. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -4569,6 +4563,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/merge-pull-request.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.TWVyZ2VSZXN1bHQ": {
@@ -4613,12 +4609,10 @@
           "message"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/project-review-links.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the saved pull request references for one Flame Project.",
       "input": {
         "$defs": {
@@ -4647,6 +4641,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/project-review-links.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFJldmlld0xpbmtz": {
@@ -4732,12 +4728,10 @@
           "links"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/publish-issue-delivery.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Approve the exact Issue report and publish its captured body as a comment after checking current source authority, evidence and branch head. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -4778,6 +4772,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/publish-issue-delivery.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -4861,12 +4857,10 @@
           "comment"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/read-file.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read a UTF-8 repository file up to one MiB, optionally at an exact Git ref. Directory and binary content are refused.",
       "input": {
         "$defs": {
@@ -4921,6 +4915,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/read-file.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmlsZQ": {
@@ -4979,12 +4975,10 @@
           "text"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/reply-pull-request-comment.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Reply to an existing inline PR review comment by its inspected comment ID, preserving its upstream thread. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -5089,6 +5083,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/reply-pull-request-comment.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -5308,12 +5304,10 @@
           "side"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/review-work.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Open retained review work for one pull request and optional exact base/head revision. Access to the pull request is checked again.",
       "input": {
         "$defs": {
@@ -5376,6 +5370,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/review-work.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -5945,12 +5941,10 @@
           "discussion"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/set-project-review-links.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Replace a Flame Project's saved pull request references at the captured revision.",
       "input": {
         "$defs": {
@@ -6046,6 +6040,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/set-project-review-links.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFJldmlld0xpbmtz": {
@@ -6131,12 +6127,10 @@
           "links"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/submit-pull-request-review.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Create and submit an APPROVE, REQUEST_CHANGES or COMMENT review against the explicit inspected commit, optionally with inline comments. Body is required for COMMENT and REQUEST_CHANGES. Does not leave a pending review. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -6347,6 +6341,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/submit-pull-request-review.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -6432,12 +6428,10 @@
           "state"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/team-board.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the original Project's team grants, audit and work source links.",
       "input": {
         "$defs": {
@@ -6466,6 +6460,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/team-board.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -6629,12 +6625,10 @@
           "sources"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/team-grant.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Grant one member scoped Project, machine and role access to an original Issue delivery. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -6705,6 +6699,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/team-grant.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -6798,12 +6794,10 @@
           "expiresAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/team-invite.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Read the active private invitation for a single team grant.",
       "input": {
         "$defs": {
@@ -6840,6 +6834,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.github/team-invite.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUludml0ZQ": {
@@ -6866,12 +6862,10 @@
           "url"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/team-revoke.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Revoke one grant and retain its audit event. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -6908,6 +6902,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/team-revoke.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -7001,12 +6997,10 @@
           "expiresAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/update-issue-comment.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Replace one issue/PR discussion comment's body by its inspected comment ID. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -7089,6 +7083,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/update-issue-comment.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -7170,12 +7166,10 @@
           "updatedAt"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/update-issue.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Patch only supplied issue fields. Empty body clears it; empty labels/assignees clear their sets. Omitted fields are preserved. GitHub provides no atomic revision condition for these edits. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -7366,6 +7360,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/update-issue.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -7545,12 +7541,10 @@
           "assignees"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/update-pull-request-comment.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Replace an inline PR review comment's body by its inspected comment ID. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission.",
       "input": {
         "$defs": {
@@ -7633,6 +7627,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/update-pull-request-comment.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -7852,12 +7848,10 @@
           "side"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.github/update-review-work.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Capture the current pull request, inspect checks for a retained revision, record a finding or human decision, or change the follow setting. Following a pull request rechecks each captured revision and runs configured project checks in isolation. A local decision on a finding or its recheck does not publish a GitHub review.",
       "input": {
         "$defs": {
@@ -8036,6 +8030,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.github/update-review-work.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
@@ -8605,7 +8601,11 @@
           "discussion"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.github.v1",
+  "scope": "installation"
 }

@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.model-router.v1",
   "composition": "collection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.model-router/get-policy.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Inspect the private routing policy and revision before editing.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15,6 +9,8 @@
         "properties": {},
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.model-router/get-policy.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tb2RlbA.U2VsZWN0aW9u": {
@@ -180,12 +176,10 @@
           "rules"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     },
     {
-      "name": "flame.model-router/replace-policy.v1",
-      "kind": "command",
-      "target": "installation",
       "description": "Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional caller-envelope ceiling.",
       "input": {
         "$defs": {
@@ -353,6 +347,8 @@
         ],
         "type": "object"
       },
+      "kind": "command",
+      "name": "flame.model-router/replace-policy.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tb2RlbA.U2VsZWN0aW9u": {
@@ -518,7 +514,11 @@
           "rules"
         ],
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.model-router.v1",
+  "scope": "installation"
 }

@@ -1,13 +1,7 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.goal-workflow.v1",
   "composition": "selection",
-  "scope": "installation",
   "methods": [
     {
-      "name": "flame.goal-workflow/decide.v1",
-      "kind": "query",
-      "target": "installation",
       "description": "Decide a lifecycle transition for the captured objective or retain its current state.",
       "input": {
         "$defs": {
@@ -109,6 +103,8 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.goal-workflow/decide.v1",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.RGVjaXNpb24": {
@@ -166,7 +162,11 @@
           }
         },
         "type": "object"
-      }
+      },
+      "target": "installation"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.goal-workflow.v1",
+  "scope": "installation"
 }

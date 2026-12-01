@@ -10,6 +10,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.methods/save.v1` | command | installation | Save an immutable project method version. |
 | `flame.methods/start.v1` | command | installation | Admit one execution of a captured method on a managed worktree. |
 
-Capability `flame.methods.v1` exposes the declared methods. Required backend protocol: `io.github.tangerg.frame/portable/1`.
+Capability `flame.methods.v1` exposes the declared methods. The published contract digest is `ce1cfd081c733b29dd5763b68a79bbf5b3ef7770f7c400990f66bfeda9471fa8`.
 
-`capability.generated.json` preserves the canonical callable contract; `schema.json` and the method references are presentation projections.
+`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

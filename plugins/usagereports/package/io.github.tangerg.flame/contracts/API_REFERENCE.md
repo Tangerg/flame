@@ -9,6 +9,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.usage-reports/get.v1` | query | installation | Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros. |
 | `flame.usage-reports/list.v2` | query | installation | List saved accounting report headers in capture order, newest first. |
 
-Capability `flame.usage-reports.v2` exposes the declared methods. Required backend protocol: `io.github.tangerg.frame/portable/1`.
+Capability `flame.usage-reports.v2` exposes the declared methods. The published contract digest is `98b1cd8297da8644ef37ddf84378efa7845aed9a6163f5bc1f8321276bbe5458`.
 
-`capability.generated.json` preserves the canonical callable contract; `schema.json` and the method references are presentation projections.
+`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.
