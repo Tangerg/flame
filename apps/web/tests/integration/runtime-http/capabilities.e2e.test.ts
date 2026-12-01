@@ -104,16 +104,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
         expectedRevision: original.revision,
         workspace: { path: destination },
       });
-      const outcome = await command.then(
-        (value) => ({ value }),
-        (error: unknown) => ({ error }),
-      );
+      await expect(command).rejects.toBeInstanceOf(RpcConnectionError);
+      expect(sentKeys).toEqual([command.idempotencyKey]);
       const committed = await fixture.client.sessions.get(sessionId);
       expect(committed).toMatchObject({
         revision: original.revision + 1,
         workspace: { ref: { path: await realpath(destination) } },
       });
-      expect(outcome).toEqual({ value: committed });
+      await expect(command.retry()).resolves.toEqual(committed);
       expect(sentKeys).toEqual([command.idempotencyKey, command.idempotencyKey]);
     } finally {
       await client.close();
