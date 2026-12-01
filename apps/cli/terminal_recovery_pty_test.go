@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"path/filepath"
 	"testing"
 	"time"
@@ -23,11 +24,13 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1", "OTEL_SDK_DISABLED": "true",
 		"XDG_CONFIG_HOME": t.TempDir(),
 	})
+	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
 	home := isolatedProductHome(t, environment, "")
 	workspace := t.TempDir()
 	openTerminal := func(arguments ...string) *ptytest.Session {
 		t.Helper()
-		flags := append([]string{"--runtime-mode", "embedded", "--mouse=false", "--notifications=false"}, arguments...)
+		flags := append([]string{"--mouse=false", "--notifications=false"}, arguments...)
 		session, err := ptytest.Start(t.Context(), ptytest.Config{
 			Size: ptytest.Size{Cols: 96, Rows: 28}, Env: environment,
 		}, binary, flags...)
@@ -64,7 +67,7 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 	openWorkbench := func() *workbench.Store {
 		t.Helper()
 		store, err := workbenchFactory(filepath.Join(home, "cli"))(
-			settings.Runtime{Mode: settings.RuntimeEmbedded}, namespace,
+			settings.Runtime{Endpoint: endpoint}, namespace,
 		)
 		if err != nil {
 			t.Fatal(err)

@@ -14,6 +14,10 @@ func TestPluginUninstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "guardrails")
 	installed := poMCPActivate(r, source)
+	server := protocol.MCPServerID{
+		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "guardrails",
+	}
+	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "activate-before-uninstall")
 	waitCallContributor(t, r, installed.ID)
 	request := protocol.PluginRequest{InstallationID: installed.ID}
 	const key = "uninstall-original-installation"

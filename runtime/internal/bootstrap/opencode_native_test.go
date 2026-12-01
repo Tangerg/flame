@@ -38,7 +38,7 @@ type nativePermission struct {
 
 type nativeOpenCodeSession struct {
 	ID, NativeID, Agent, Machine, CWD string
-	Connected, CanFork                bool
+	Connected                         bool
 	Turn                              *struct {
 		ID, Status, StopReason string
 		CancelRequested        bool
@@ -228,16 +228,6 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	}, "").(*protocol.Diff)
 	if diff.Patch == nil || !strings.Contains(*diff.Patch, "+OpenCode ACP acceptance") {
 		t.Fatalf("Runtime did not read the agent's actual workspace diff: %+v", diff)
-	}
-	if got.CanFork {
-		branch := call("fork", "fork-original", ref)
-		if branch.NativeID == native || branch.NativeID == "" || branch.CWD != cwd {
-			t.Fatalf("advertised fork did not create a native session: %+v", branch)
-		}
-		replay := call("fork", "fork-original", ref)
-		if replay.NativeID != branch.NativeID {
-			t.Fatalf("fork replay created a second native session: %+v", replay)
-		}
 	}
 	second := openTurn("prompt-then-cancel", done.Turn.ID, "second edit")
 	await("permission before cancel", pending)

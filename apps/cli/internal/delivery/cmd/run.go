@@ -9,8 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
@@ -39,7 +37,7 @@ func newRunCommand(provider runtimeProvider, v *viper.Viper) *cobra.Command {
 		},
 	}
 	flags.register(cmd)
-	completeFlag(cmd, fileFlag, completeRunFile(provider))
+	completeFlag(cmd, fileFlag, completeRunFile)
 	completeFlag(cmd, outputFormatFlag, completeOutputFormat)
 	return cmd
 }
@@ -60,7 +58,7 @@ func (r *runFlags) register(cmd *cobra.Command) {
 	cmd.Flags().StringVarP(&r.sessionID, sessionFlag, "s", "", "Run inside an existing session instead of a new one")
 	cmd.Flags().StringArrayVarP(&r.files, fileFlag, "f", nil, "Attach a local file (repeatable)")
 	cmd.Flags().Int64Var(&r.maxModelCalls, "max-model-calls", 0, "Limit model calls across this run and its descendants")
-	cmd.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (default: local directory when embedded, Runtime default when remote)")
+	cmd.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (defaults to its workspace)")
 	cmd.MarkFlagsMutuallyExclusive(sessionFlag, workspaceFlag)
 }
 
@@ -86,7 +84,7 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 		return err
 	}
 
-	runtime, profile, start, err := r.prepareStart(cmd, provider, config, messageText)
+	runtime, profile, start, err := r.prepareStart(cmd, provider, messageText)
 	if err != nil {
 		return err
 	}
@@ -104,13 +102,13 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	})
 }
 
-func (r *runFlags) prepareStart(cmd *cobra.Command, provider runtimeProvider, config settings.Config, messageText string) (Runtime, RuntimeProfile, authoring.StartRun, error) {
+func (r *runFlags) prepareStart(cmd *cobra.Command, provider runtimeProvider, messageText string) (Runtime, RuntimeProfile, authoring.StartRun, error) {
 	if r.sessionID == "" {
-		workspacePath, err := resolveWorkspace(cmd, config)
+		workspacePath, err := cmd.Flags().GetString(workspaceFlag)
 		if err != nil {
 			return nil, nil, authoring.StartRun{}, err
 		}
-		message, err := r.messageFrom(cmd, config, messageText, workspacePath)
+		message, err := r.messageFrom(cmd, messageText)
 		if err != nil {
 			return nil, nil, authoring.StartRun{}, err
 		}
@@ -129,20 +127,16 @@ func (r *runFlags) prepareStart(cmd *cobra.Command, provider runtimeProvider, co
 	if err != nil {
 		return nil, nil, authoring.StartRun{}, err
 	}
-	message, err := r.messageFrom(cmd, config, messageText, opened.Session.Workspace.Path)
+	message, err := r.messageFrom(cmd, messageText)
 	return runtime, profile, authoring.StartRun{SessionID: opened.Session.ID, Message: message}, err
 }
 
-func (r *runFlags) messageFrom(cmd *cobra.Command, config settings.Config, messageText, workspacePath string) (authoring.Message, error) {
-	attachmentRoot := workspacePath
-	if config.Runtime.Mode == settings.RuntimeRemote {
-		local, err := resolveLocalDirectory(cmd)
-		if err != nil {
-			return authoring.Message{}, err
-		}
-		attachmentRoot = local
+func (r *runFlags) messageFrom(cmd *cobra.Command, messageText string) (authoring.Message, error) {
+	local, err := resolveLocalDirectory(cmd)
+	if err != nil {
+		return authoring.Message{}, err
 	}
-	return r.buildMessage(cmd.Context(), messageText, attachmentRoot)
+	return r.buildMessage(cmd.Context(), messageText, local)
 }
 
 type outputFormat string
@@ -205,55 +199,24 @@ func newRunRenderer(cmd *cobra.Command, format outputFormat) runworkflow.Rendere
 	}
 }
 
-func completeRunFile(provider runtimeProvider) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-	return func(cmd *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-		workspacePath, err := runFileCompletionWorkspace(cmd, provider)
-		if err != nil {
-			return nil, cobra.ShellCompDirectiveError
-		}
-		resolver, err := attachment.New(workspacePath)
-		if err != nil {
-			return nil, cobra.ShellCompDirectiveError
-		}
-		matches, err := resolver.Complete(cmd.Context(), toComplete)
-		if err != nil {
-			return nil, cobra.ShellCompDirectiveError
-		}
-		out := make([]string, 0, len(matches))
-		for _, match := range matches {
-			out = append(out, match.Path+"\t"+match.Detail)
-		}
-		return out, cobra.ShellCompDirectiveNoFileComp
-	}
-}
-
-func runFileCompletionWorkspace(cmd *cobra.Command, provider runtimeProvider) (string, error) {
-	if err := provider.prepare(cmd); err != nil {
-		return "", err
-	}
-	config, err := readSettings(provider.configuration)
+func completeRunFile(cmd *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	workspacePath, err := resolveLocalDirectory(cmd)
 	if err != nil {
-		return "", err
+		return nil, cobra.ShellCompDirectiveError
 	}
-	if config.Runtime.Mode == settings.RuntimeRemote {
-		return resolveLocalDirectory(cmd)
-	}
-	sessionID, err := cmd.Flags().GetString(sessionFlag)
+	resolver, err := attachment.New(workspacePath)
 	if err != nil {
-		return "", err
+		return nil, cobra.ShellCompDirectiveError
 	}
-	if sessionID == "" {
-		return resolveWorkspace(cmd, config)
-	}
-	runtime, err := provider.Runtime(cmd)
+	matches, err := resolver.Complete(cmd.Context(), toComplete)
 	if err != nil {
-		return "", err
+		return nil, cobra.ShellCompDirectiveError
 	}
-	snapshot, err := session.Open(cmd.Context(), runtime, sessionID, "")
-	if err != nil {
-		return "", err
+	out := make([]string, 0, len(matches))
+	for _, match := range matches {
+		out = append(out, match.Path+"\t"+match.Detail)
 	}
-	return snapshot.Session.Workspace.Path, nil
+	return out, cobra.ShellCompDirectiveNoFileComp
 }
 
 func resolveAttachments(ctx context.Context, workspace string, paths []string) ([]authoring.Attachment, error) {

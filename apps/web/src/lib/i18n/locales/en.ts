@@ -464,6 +464,7 @@ export const en = {
   "agent.command.retry": "Retry original submission",
   "agent.steer.retired":
     "The original run material is unavailable; input application can’t be confirmed.",
+  "agent.run.modelCallLimit": "Model call limit {{limit}}",
   "agent.steer.applied": "Entered model context",
   "agent.steer.notApplied": "The run ended before an accepted instruction entered model context.",
   "agent.inputNotApplied": "Not yet applied",
@@ -471,6 +472,8 @@ export const en = {
   "agent.synchronizationIncomplete":
     "Run synchronization is incomplete. Reopen the session to retry.",
   "runtime.connection.reconnecting": "Runtime connection was lost. Reconnecting…",
+  "runtime.connection.start":
+    "On the Runtime machine, run {{command}} from its distribution directory and reconnect.",
   "runtime.connection.unavailable": "Runtime is unavailable. Flame will keep trying.",
   "runtime.connection.settings": "Connection settings",
   "settings.connection.status.ready": "Ready",
@@ -908,7 +911,11 @@ export const en = {
   "packages.module.selectSession": "Select a session to view this page.",
   "packages.loading": "Loading…",
   "packages.trust":
-    "Review the source, digest and inputs before trusting a release. Local executables run with your OS permissions. Following a catalog authorizes its future updates.",
+    "Review the source, digest and inputs before trusting a release. Standard-profile local executables run with your OS permissions. Following a catalog authorizes its future updates.",
+  "packages.requireIsolation": "Require an isolated release",
+  "packages.profile": "Execution profile",
+  "packages.isolated": "Isolated",
+  "packages.standard": "Standard",
   "packages.source": "Absolute package directory or ZIP path on the Runtime",
   "packages.source.label": "Source",
   "packages.install": "Install",

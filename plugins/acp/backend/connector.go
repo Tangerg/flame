@@ -142,7 +142,6 @@ func (c *connector) connect(ctx context.Context, target agentTarget, program age
 	}
 	link.capabilities = wire.Capabilities{
 		List: list, Load: negotiated.AgentCapabilities.LoadSession, Resume: resume,
-		Fork: strings.EqualFold(info.Name, defaultAgent) && transport.fork.Load(),
 	}
 	c.mu.Lock()
 	c.links[target] = link
@@ -371,7 +370,6 @@ func presentSession(value wire.Session, link *agentLink, bound *attachedSession)
 	value.Connected = bound != nil
 	if link != nil {
 		value.Capabilities = new(link.capabilities)
-		value.CanFork = bound != nil && link.capabilities.Fork
 	}
 	if value.Turn != nil && value.Turn.Status == "running" && (bound == nil || bound.turn == nil || bound.turn.id != value.Turn.ID) {
 		value.Turn.Status = "unconfirmed"
@@ -427,32 +425,7 @@ func (c *connector) create(ctx context.Context, in wire.CreateRequest) (nativeCr
 	if err != nil {
 		return nativeCreation{}, nativeCreateFailure(err)
 	}
-	return c.acceptCreation(ctx, link, handle, string(handle.ID()), cwd)
-}
-
-func (c *connector) fork(ctx context.Context, input wire.SessionRequest) (nativeCreation, error) {
-	parent, err := c.get(ctx, input)
-	if err != nil {
-		return nativeCreation{}, err
-	}
-	c.mu.Lock()
-	link, bound := c.live(parent)
-	c.mu.Unlock()
-	if bound == nil || !link.capabilities.Fork || parent.Turn != nil && parent.Turn.Status == "running" {
-		return nativeCreation{}, refuse("the current connection cannot fork this session")
-	}
-	var result struct {
-		SessionID string `json:"sessionId"`
-	}
-	request := struct {
-		SessionID string   `json:"sessionId"`
-		CWD       string   `json:"cwd"`
-		MCP       []string `json:"mcpServers"`
-	}{parent.NativeID, parent.CWD, []string{}}
-	if err := link.conn.Call(ctx, forkExtension, request, &result); err != nil {
-		return nativeCreation{}, nativeCreateFailure(err)
-	}
-	return c.acceptCreation(ctx, link, nil, result.SessionID, parent.CWD)
+	return c.acceptCreation(ctx, link, handle, cwd)
 }
 
 func nativeCreateFailure(err error) error {
@@ -462,7 +435,8 @@ func nativeCreateFailure(err error) error {
 	return observedFailure(err)
 }
 
-func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle *acp.ClientSession, native, cwd string) (nativeCreation, error) {
+func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle *acp.ClientSession, cwd string) (nativeCreation, error) {
+	native := string(handle.ID())
 	if !validNativeID(native) {
 		return nativeCreation{}, errors.New("acp: creation acknowledgement omitted a native session ID")
 	}
@@ -477,6 +451,6 @@ func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle 
 	}
 	value := emptySession(c.machine, native, cwd, link)
 	value.Capabilities = new(link.capabilities)
-	value.Connected, value.CanFork = handle != nil, handle != nil && link.capabilities.Fork
+	value.Connected = true
 	return nativeCreation{session: value, link: link, handle: handle}, nil
 }

@@ -8,17 +8,12 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type usageBinding interface {
-	GetSessionUsage(context.Context, protocol.SessionUsageRequest, protocol.CallOptions) (*protocol.SessionUsage, error)
-	GetUsageSummary(context.Context, protocol.UsageSummaryRequest, protocol.CallOptions) (*protocol.UsageSummary, error)
-}
-
 func (r *Connection) SessionUsage(ctx context.Context, sessionID string) (conversation.SessionUsageReport, error) {
 	request := protocol.SessionUsageRequest{SessionID: sessionID}
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return conversation.SessionUsageReport{}, fmt.Errorf("session usage: %w", err)
 	}
-	result, err := r.usage.GetSessionUsage(ctx, request, r.callOptions())
+	result, err := r.client.GetSessionUsage(ctx, request, r.callOptions())
 	if err != nil {
 		return conversation.SessionUsageReport{}, classifyError(err)
 	}
@@ -44,7 +39,7 @@ func (r *Connection) Summary(ctx context.Context, period conversation.UsageSumma
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return conversation.UsageSummary{}, fmt.Errorf("usage summary: %w", err)
 	}
-	result, err := r.usage.GetUsageSummary(ctx, request, r.callOptions())
+	result, err := r.client.GetUsageSummary(ctx, request, r.callOptions())
 	if err != nil {
 		return conversation.UsageSummary{}, classifyError(err)
 	}

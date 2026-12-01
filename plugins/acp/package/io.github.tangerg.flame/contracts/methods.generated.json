@@ -24,14 +24,6 @@
     "output": "schema.json#/$defs/CreateV1Output"
   },
   {
-    "name": "flame.acp/fork.v1",
-    "kind": "command",
-    "target": "installation",
-    "description": "Fork the native session when the agent advertises the capability.",
-    "input": "schema.json#/$defs/ForkV1Input",
-    "output": "schema.json#/$defs/ForkV1Output"
-  },
-  {
     "name": "flame.acp/get.v1",
     "kind": "query",
     "target": "installation",

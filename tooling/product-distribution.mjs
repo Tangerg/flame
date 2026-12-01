@@ -21,37 +21,39 @@ export async function stageProductDistribution(
   { target, products, env },
 ) {
   const { GOOS: os, GOARCH: arch } = target;
-  await stageNode({ os, arch, output: directory, offline: true });
-  run(
-    process.execPath,
-    [
-      "plugins/scripts/build-packages.mjs",
-      "--os",
-      os,
-      "--arch",
-      arch,
-      "--output",
-      join(directory, "plugins"),
-    ],
-    root,
-    { ...env, GOOS: "", GOARCH: "" },
-  );
   const buildEnv = { ...env, ...target };
-  run(
-    "go",
-    [
-      "build",
-      "-mod=readonly",
-      "-trimpath",
-      "-o",
-      directory,
-      "github.com/Tangerg/frame/cmd/frame-runner",
-      "./cmd/flame-worktree-writer",
-      "./cmd/flame-plugin-sandbox",
-    ],
-    runtimeModule,
-    buildEnv,
-  );
+  if (products.includes("runtime")) {
+    await stageNode({ os, arch, output: directory, offline: true });
+    run(
+      process.execPath,
+      [
+        "plugins/scripts/build-packages.mjs",
+        "--os",
+        os,
+        "--arch",
+        arch,
+        "--output",
+        join(directory, "plugins"),
+      ],
+      root,
+      { ...env, GOOS: "", GOARCH: "" },
+    );
+    run(
+      "go",
+      [
+        "build",
+        "-mod=readonly",
+        "-trimpath",
+        "-o",
+        directory,
+        "github.com/Tangerg/frame/cmd/frame-runner",
+        "./cmd/flame-worktree-writer",
+        "./cmd/flame-plugin-sandbox",
+      ],
+      runtimeModule,
+      buildEnv,
+    );
+  }
   for (const product of products) {
     const { executable, module, entrypoint } = productExecutables[product];
     run(

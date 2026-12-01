@@ -49,7 +49,6 @@ type Config struct {
 	Settings         settings.Config
 	OpenWorkbench    func() (*workbench.Store, error)
 	LocalDirectory   string
-	DetachOnExit     bool
 }
 
 func (c Config) validate() error {
@@ -156,7 +155,7 @@ func startApp(
 		options:     prepared.options, keyBindings: prepared.keyBindings, queue: prompts,
 		workbench: prepared.workbench, initialDraft: activated.Draft, editor: prepared.editor,
 		recoveredSteer: prepared.opened.steer,
-		localDirectory: cfg.LocalDirectory, detachOnExit: cfg.DetachOnExit,
+		localDirectory: cfg.LocalDirectory,
 	})
 	if err != nil {
 		return nil, err

@@ -6,10 +6,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type feedbackBinding interface {
-	CreateFeedback(context.Context, protocol.FeedbackRequest, protocol.CommandOptions) error
-}
-
 type Feedback struct{ runtime *Connection }
 
 func (f *Feedback) Record(ctx context.Context, request protocol.FeedbackRequest) error {
@@ -18,5 +14,5 @@ func (f *Feedback) Record(ctx context.Context, request protocol.FeedbackRequest)
 		return err
 	}
 	options := r.commandOptions()
-	return classifyError(r.feedback.CreateFeedback(ctx, request, options))
+	return classifyError(r.client.CreateFeedback(ctx, request, options))
 }

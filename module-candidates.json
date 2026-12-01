@@ -585,9 +585,17 @@
       "tree": "52e7e241a8a1008a5fb6cae98d79301d829491d3",
       "time": "2026-12-01T06:15:38Z"
     },
+    "v0.1.133-dev.20261201.t1c9bf100bfa5": {
+      "tree": "1c9bf100bfa5bf4a92748bc05f49c93c53e4813f",
+      "time": "2026-12-01T07:30:24Z"
+    },
     "v0.1.133-dev.20261201.tab123af86559": {
       "tree": "ab123af8655912a9f9067b9b134bd0255437803d",
       "time": "2026-12-01T08:15:06Z"
+    },
+    "v0.1.134-dev.20261201.td7ecc43855db": {
+      "tree": "d7ecc43855db1b83e0e786e8392afc2d23d396e7",
+      "time": "2026-12-01T09:41:08Z"
     }
   },
   "github.com/Tangerg/flame/plugins": {
@@ -1883,6 +1891,18 @@
       "tree": "0e2f71fb327b5050ecb0da7baf00ab65901b6525",
       "time": "2026-12-01T06:23:27Z"
     },
+    "v0.1.324-dev.20261201.t4802e1d7a9b9": {
+      "tree": "4802e1d7a9b963e4b85b058acbf3d74ac7cf9147",
+      "time": "2026-12-01T07:30:25Z"
+    },
+    "v0.1.325-dev.20261201.ta6ce8d66e092": {
+      "tree": "a6ce8d66e092f37dc4bc0554daab6c33a3436ec8",
+      "time": "2026-12-01T08:11:40Z"
+    },
+    "v0.1.326-dev.20261201.taa245ba381e9": {
+      "tree": "aa245ba381e99a58c6817c6e2bc43c0368cdbc4a",
+      "time": "2026-12-01T08:30:11Z"
+    },
     "v0.1.324-dev.20261201.tb13e4d332180": {
       "tree": "b13e4d3321803598f04c0c8c676d8400875d6c0c",
       "time": "2026-12-01T08:30:05Z"
@@ -1890,6 +1910,10 @@
     "v0.1.325-dev.20261201.t5930ce2be74e": {
       "tree": "5930ce2be74e0deade2653454b6d143825bb35c1",
       "time": "2026-12-01T08:40:31Z"
+    },
+    "v0.1.327-dev.20261201.tb57bc598ba24": {
+      "tree": "b57bc598ba24b6830552e3eea9ef6085450dfee5",
+      "time": "2026-12-01T09:41:26Z"
     }
   },
   "github.com/Tangerg/flame/apps/cli": {

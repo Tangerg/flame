@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   createFlameClient,
   type FlameClient,
+  type MutationPromise,
+  mutationSettlementIsUnknown,
   asRunId,
   asSegmentId,
   asSessionId,
@@ -35,7 +37,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
     });
     const callAfterCommitLoss = async <T>(
       method: string,
-      call: (faultClient: FlameClient) => Promise<T>,
+      call: (faultClient: FlameClient) => MutationPromise<T>,
     ): Promise<T> => {
       const fault = faultUnaryResponse(method, "afterCommit");
       const faultClient = createFlameClient(
@@ -46,7 +48,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
         },
       );
       try {
-        const value = await call(faultClient);
+        const original = call(faultClient);
+        await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
+        expect(fault.attempts()).toBe(1);
+        const retried = original.retry();
+        expect(retried.idempotencyKey).toBe(original.idempotencyKey);
+        const value = await retried;
         expect(fault.attempts()).toBe(2);
         return value;
       } finally {

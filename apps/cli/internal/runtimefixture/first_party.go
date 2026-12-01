@@ -23,8 +23,9 @@ func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distrib
 	}
 	repository := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
 	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", deployment.Directory(),
-		"github.com/Tangerg/frame/cmd/frame-runner", "github.com/Tangerg/flame/runtime/cmd/flame-worktree-writer")
-	build.Dir = filepath.Join(repository, "apps", "cli")
+		"github.com/Tangerg/frame/cmd/frame-runner", "./cmd/flame-worktree-writer",
+		"./cmd/flame-runtime", "./cmd/flame-plugin-sandbox")
+	build.Dir = filepath.Join(repository, "runtime")
 	build.Stdout, build.Stderr = os.Stdout, os.Stderr
 	if err := build.Run(); err != nil {
 		return fmt.Errorf("build native Runtime companions: %w", err)
@@ -35,7 +36,7 @@ func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distrib
 		return fmt.Errorf("prepare pinned Node companion: %w", err)
 	}
 	script := filepath.Join(repository, "plugins", "scripts", "build-packages.mjs")
-	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
+	command := exec.CommandContext(ctx, nodeExecutable, script, "--preset", filepath.Join(filepath.Dir(file), "preset.json"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("build first-party test packages: %w", err)

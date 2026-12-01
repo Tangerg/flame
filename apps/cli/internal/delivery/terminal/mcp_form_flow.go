@@ -170,11 +170,10 @@ func newMCPFormMutation(label string, policy mutation.ReplayPolicy, change func(
 		return nil, err
 	}
 	commandID := mutation.NewCommandID()
-	admit := mutation.ReplayAdmission(policy, guard)
 	return &mcpFormSubmission{
 		label: label,
 		work: func(ctx context.Context) (mcpFormResult, error) {
-			if err := admit(); err != nil {
+			if err := policy.Admit(guard); err != nil {
 				return mcpFormResult{}, err
 			}
 			return mcpFormResult{}, change(ctx, commandID)

@@ -117,8 +117,8 @@ func NewRoot(dependencies Dependencies, agentTransport acp.Transport) (*cobra.Co
 	root := newRootCommand(v, dependencies.StartTerminal, prepare)
 	configureRoot(v, root)
 	root.Flags().StringP(sessionFlag, "s", "", "Open an existing session instead of a new one")
-	root.PersistentFlags().StringP(cwdFlag, "C", "", "Local directory for CLI configuration and attachments; also the embedded Runtime workspace")
-	root.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (default: local directory when embedded, Runtime default when remote)")
+	root.PersistentFlags().StringP(cwdFlag, "C", "", "Local directory for CLI configuration and attachments")
+	root.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (defaults to its workspace)")
 	root.MarkFlagsMutuallyExclusive(sessionFlag, workspaceFlag)
 	root.AddGroup(
 		&cobra.Group{ID: groupWork, Title: "Work:"},
@@ -203,7 +203,7 @@ func runInteractive(
 	startTerminal func(context.Context, TerminalRequest) error,
 	config settings.Config,
 ) error {
-	workspacePath, err := resolveWorkspace(cmd, config)
+	workspacePath, err := cmd.Flags().GetString(workspaceFlag)
 	if err != nil {
 		return err
 	}
@@ -230,17 +230,6 @@ func runInteractive(
 	return err
 }
 
-func resolveWorkspace(cmd *cobra.Command, config settings.Config) (string, error) {
-	workspace, _ := cmd.Flags().GetString(workspaceFlag)
-	if config.Runtime.Mode == settings.RuntimeRemote {
-		return workspace, nil
-	}
-	if workspace != "" {
-		return canonicalWorkspacePath(workspace)
-	}
-	return resolveLocalDirectory(cmd)
-}
-
 func resolveLocalDirectory(cmd *cobra.Command) (string, error) {
 	cwd, _ := cmd.Flags().GetString(cwdFlag)
 	if cwd == "" {
@@ -251,17 +240,6 @@ func resolveLocalDirectory(cmd *cobra.Command) (string, error) {
 		}
 	}
 	return canonicalWorkspacePath(cwd)
-}
-
-func (r runtimeProvider) workspacePath(path string) (string, error) {
-	configured, err := readSettings(r.configuration)
-	if err != nil {
-		return "", err
-	}
-	if configured.Runtime.Mode == settings.RuntimeRemote {
-		return path, nil
-	}
-	return canonicalWorkspacePath(path)
 }
 
 func (r runtimeProvider) workbench(namespace string) (*workbench.Store, error) {

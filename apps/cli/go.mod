@@ -4,9 +4,8 @@ go 1.27.4
 
 require (
 	github.com/Tangerg/acp v0.4.0
-	github.com/Tangerg/flame/packages/go-sdk v0.1.133-dev.20261201.tab123af86559
+	github.com/Tangerg/flame/packages/go-sdk v0.1.134-dev.20261201.td7ecc43855db
 	github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4
-	github.com/Tangerg/flame/runtime v0.1.325-dev.20261201.t5930ce2be74e
 	github.com/Tangerg/frame v0.7.0
 	github.com/Tangerg/oolong/extensions/highlight v0.27.2
 	github.com/Tangerg/oolong/extensions/latex v0.30.0
@@ -26,16 +25,8 @@ require (
 
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
-	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/Tangerg/go-sdk v1.9.0-scope.1 // indirect
-	github.com/Tangerg/scope/agent v0.64.0 // indirect
 	github.com/Tangerg/scope/core v0.64.0 // indirect
-	github.com/Tangerg/scope/mcp v0.64.0 // indirect
-	github.com/Tangerg/scope/models/catalog v0.64.0 // indirect
-	github.com/Tangerg/scope/otel v0.64.0 // indirect
-	github.com/Tangerg/scope/otel/agent v0.64.0 // indirect
-	github.com/Tangerg/scope/skills v0.64.0 // indirect
-	github.com/Tangerg/scope/tools/skills v0.64.0 // indirect
 	github.com/Tangerg/sse v0.0.6 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect
@@ -43,16 +34,11 @@ require (
 	github.com/bluekeyes/go-gitdiff v0.9.0 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.4 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect
-	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/dlclark/regexp2/v2 v2.13.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/faustbrian/go-ecma-regexp/v2 v2.0.2 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-chi/chi/v5 v5.5.0 // indirect
-	github.com/go-chi/cors v1.2.2 // indirect
-	github.com/go-logr/logr v1.4.4 // indirect
-	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
@@ -65,6 +51,7 @@ require (
 	github.com/pb33f/ordered-map/v2 v2.3.2 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/sagikazarmark/locafero v0.12.0 // indirect
 	github.com/samber/lo v1.53.0 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
@@ -75,13 +62,7 @@ require (
 	github.com/subosito/gotenv v1.6.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
-	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
-	go.opentelemetry.io/otel v1.47.0 // indirect
-	go.opentelemetry.io/otel/log v1.47.0 // indirect
-	go.opentelemetry.io/otel/metric v1.47.0 // indirect
-	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/image v0.48.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.63.0 // indirect

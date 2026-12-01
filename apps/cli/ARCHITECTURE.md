@@ -1,6 +1,6 @@
 # Flame CLI architecture
 
-Flame CLI consumes the public embedded and HTTP Runtime bindings. It provides one-shot Cobra commands and an interactive Oolong terminal client without creating a second product backend.
+Flame CLI consumes the public HTTP Runtime binding. It provides one-shot Cobra commands and an interactive Oolong terminal client without creating a second product backend.
 
 ## Ownership
 
@@ -63,9 +63,11 @@ Oolong's layout snapshot instead of maintaining another geometry owner.
 
 ## Runtime path
 
-The production process selects one explicit Runtime mode and fans its binding adapter into consumer-owned ports. Remote mode is the default and connects to `http://127.0.0.1:17171` unless configured otherwise. Embedded mode exclusively owns the local Runtime data directory through complete shutdown. An empty or unreachable remote endpoint never selects another target. Both bindings enter the same server delivery Endpoint. The process closes the binding once; only the embedded binding owns Runtime shutdown.
-
-CLI preferences own Runtime mode and endpoint selection, while process input owns its bearer credential. The target is immutable after composition. The remote client performs transport framing, strict decoding, and schema validation at the public Runtime boundary. CLI retains one negotiation and one immutable Profile for either binding. Invalid remote replies become permanent incompatible-Runtime errors; transport loss preserves unknown mutation acknowledgement and the existing exact replay policy.
+The CLI opens one HTTP/SSE connection to its selected Runtime. The default endpoint
+is `http://127.0.0.1:17171`. Explicit targets use the supplied bearer credential.
+The default local endpoint can use the token published by the installed Runtime.
+Discovery binds the client to the serving store. Closing the client releases its
+connection. The independent Runtime owns execution, its data lease and shutdown.
 
 Availability and mutation certainty are separate observations. A lost connection may be reattached or retried with the retained command identity. A malformed acknowledgement is permanent for that connection but still cannot prove that its mutation was refused: durable outboxes retain the unknown intent without retrying malformed data. Authoritative Runtime problem responses remain definitive refusals. Closing and later recovering an explicitly canceled but unacknowledged opening reuses one exact cancellation identity and payload.
 
@@ -170,7 +172,7 @@ Optional terminal state is asked about once, where the choice is made. A dialog,
 
 ## Local authoring
 
-Runtime workspace references and local authoring directories have separate owners. In remote mode, the Runtime validates and canonicalizes its filesystem paths, while a fixed client-local directory anchors attachment resolution, external editors, imports, and exports. Session switching never turns a remote workspace reference into a local file capability. Embedded composition may resolve the local working directory before sending it as a workspace. Recent Runtime workspace references are persisted unchanged, including foreign path syntax.
+Runtime workspace references and local authoring directories have separate owners. The Runtime validates and canonicalizes its filesystem paths, while a fixed client-local directory anchors attachment resolution, external editors, imports, and exports. Session switching never turns a remote workspace reference into a local file capability. Recent Runtime workspace references are persisted unchanged, including foreign path syntax.
 
 Local command packages and Runtime packages share the Agent Plugins manifest
 identity. `io.github.tangerg.flame.cli` declares protocol 2 and the CLI-side
@@ -285,7 +287,7 @@ A package must own a coherent CLI vocabulary, local aggregate, workflow lifecycl
 | Mutation admission  | `application/mutation`                               | Identity generation, replay clocks and exact acknowledgement policy shared by workflows                                                            |
 | Agent workflows     | `application/agent/run`, `application/agent/session` | Run observation and command workflows over consumer-owned Runtime ports                                                                            |
 | Extensions          | `application/extensions`                             | Plugin activation, command contracts, contribution ownership and cleanup                                                                           |
-| Runtime binding     | `adapter/runtimebinding`                             | Embedded/HTTP binding lifecycle, negotiation and projection translation                                                                            |
+| Runtime binding     | `adapter/runtimebinding`                             | HTTP client lifecycle, negotiation and projection translation                                                                            |
 | Local storage       | `adapter/filesystem`                                 | Scoped filesystem adapters for attachments, editors, session artifacts and opaque state records                                                    |
 | Sideload execution  | `adapter/sideload`                                   | Manifest translation, confined executable invocation and command-protocol validation                                                               |
 | User delivery       | `delivery/cmd`, `delivery/terminal`                  | Cobra commands with private output renderers, Oolong interaction, rendering and view lifetimes                                                     |

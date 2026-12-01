@@ -95,6 +95,14 @@ export function createAgentViewSelectors(
     return useMemo(() => selectRootNarrativeMessages(view), [view]);
   }
 
+  function useSteerInputs(): Message[] {
+    const messages = useActiveAgentView((view) => view.messages);
+    return useMemo(
+      () => messages.filter((message) => message.steer && message.runId === null),
+      [messages],
+    );
+  }
+
   function useTranscriptRows(): readonly TranscriptRow[] {
     const sessionId = navigation.use((location) => location.session);
     const selectRows = useMemo(() => {
@@ -152,6 +160,7 @@ export function createAgentViewSelectors(
     useHasPrecedingRootRun,
     useAgentAction,
     useRootNarrativeMessages,
+    useSteerInputs,
     useTranscriptRows,
     useAgentProblem,
     useAgentSharedMaterial,

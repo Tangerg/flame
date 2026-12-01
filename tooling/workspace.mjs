@@ -331,14 +331,18 @@ export async function checkGenerated() {
     await rm(scratch, { recursive: true, force: true });
   }
 }
-async function stageWeb() {
-  const { publishDirectory } = await import("./publish-directory.mjs");
+async function buildWeb() {
   await buildShared();
   const packages = await workspaces();
   for (const name of ["@flame/plugins", "@flame/web"]) {
     const p = packages.find((p) => p.name === name);
     run("npm", ["run", "build"], p.directory);
   }
+}
+
+async function stageWeb() {
+  const { publishDirectory } = await import("./publish-directory.mjs");
+  await buildWeb();
   const destination = join(root, "apps/desktop/assets/web");
   await publishDirectory(destination, {
     prepare: (candidate) =>
@@ -392,31 +396,28 @@ async function goMembers(native) {
             .split("\n")
             .filter((name) => name !== bootstrap);
           run("go", [...args, ...otherPackages], directory, memberEnv);
-          // Bound the lifetime of a growing integration suite while each test
-          // retains its original process deadlines and isolated Runtime fixture.
-          const installedWorkflows =
-            "^Test(Plugin|ACPRegistry|Filewatch|GitHub|KnowledgeBase|Methods|OpenCode|Projects|Research|Schedule|TaskWorktree|UsageReports|WebInstalled)";
-          const runLifecycle =
-            "^Test(Accepted|Active|Cancel|Child|Cold|Delegate|Live|Recovered|Restart|Resume|Run|Scope|Steer|Subtree|Waiting)";
-          for (const selection of [installedWorkflows, runLifecycle]) {
+          // Go's timeout covers a whole test process. Bound the number of
+          // fixtures per process without maintaining a second test inventory.
+          const names = run(
+            "go",
+            [...args, "-list", "^(Test|Fuzz|Example)", bootstrap],
+            directory,
+            memberEnv,
+            true,
+          )
+            .toString()
+            .match(/^(?:Test|Fuzz|Example)\S*$/gm);
+          if (!names?.length) throw new Error(`no tests found in ${bootstrap}`);
+          const batchSize = 60;
+          for (let start = 0; start < names.length; start += batchSize) {
+            const batch = names.slice(start, start + batchSize);
             run(
               "go",
-              [...args, "-run", selection, bootstrap],
+              [...args, "-run", `^(${batch.join("|")})$`, bootstrap],
               directory,
               memberEnv,
             );
           }
-          run(
-            "go",
-            [
-              ...args,
-              "-skip",
-              `${installedWorkflows}|${runLifecycle}`,
-              bootstrap,
-            ],
-            directory,
-            memberEnv,
-          );
           continue;
         }
       }
@@ -520,13 +521,20 @@ async function buildProduct(kind) {
   const { publishDirectory } = await import("./publish-directory.mjs");
   const { stageProductDistribution } =
     await import("./product-distribution.mjs");
+  if (kind === "runtime") await buildWeb();
   await publishDirectory(directory, {
-    prepare: (candidate) =>
-      stageProductDistribution(candidate, {
+    prepare: async (candidate) => {
+      await stageProductDistribution(candidate, {
         target,
         products: [kind],
         env: productBuildEnvironment(),
-      }),
+      });
+      if (kind === "runtime") {
+        await cp(join(root, "apps/web/dist"), join(candidate, "web"), { recursive: true });
+        if (target.GOOS === "darwin")
+          await cp(join(root, "tooling/install-user-runtime.sh"), join(candidate, "install-user-runtime"));
+      }
+    },
   });
 }
 

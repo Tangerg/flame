@@ -2,6 +2,7 @@ import { registerAgentDataProviders } from "@/features/agent/adapters/runtimeDat
 import { type FlameClient } from "@flame/runtime-client";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
+import { SteerInputs } from "@/features/agent/ui/SteerInputs";
 import { PendingRunOpenings } from "@/features/agent/ui/PendingRunOpenings";
 import { type AgentOwner } from "@/features/agent/adapters/agent";
 import { AGENT_SESSIONS } from "@/features/agent/public/services";
@@ -16,6 +17,11 @@ export function createAgentBootstrapPlugin(agent: AgentOwner, runtimeClient: () 
         id: "pending-run-openings",
         order: 0,
         component: PendingRunOpenings,
+      });
+      contributeLayout(ctx.contributions, "composer.overlay.top", {
+        id: "steer-inputs",
+        order: 0,
+        component: SteerInputs,
       });
       registerAgentDataProviders(ctx.contributions, runtimeClient);
       agent.start();

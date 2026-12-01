@@ -127,6 +127,7 @@ export interface AgentRunFact {
   outcome: AgentRunOutcome | null;
   modelSelection: AgentModelSelection;
   metrics: AgentRunMetrics;
+  maxModelCalls?: number;
   contextTokens?: number;
   createdAt: string;
   finishedAt: string | null;

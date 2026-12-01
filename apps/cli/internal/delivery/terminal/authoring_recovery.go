@@ -8,8 +8,46 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
+
+func pendingInputIssue(key authoring.CommandID, err error) error {
+	return fmt.Errorf("unconfirmed · /retry-input %s · %w", key, err)
+}
+
+// Explicit retry keeps the user's original command, target and reviewed answers.
+func (a *app) retryInput(key string) error {
+	id := a.runs.session.current.ID
+	if pending, ok := a.workbench.PendingSteer(id); ok && string(pending.CommandID()) == key {
+		if a.steering.deliverPending(pending) {
+			return nil
+		}
+		return steerRunOperation.busy()
+	}
+	if pending, ok := a.workbench.PendingResume(id); ok && string(pending.Command.CommandID) == key {
+		if a.operations.Active(resumeRecoveryOperation) {
+			return resumeRecoveryOperation.busy()
+		}
+		review, err := restoreInterruptReview(pending.Interrupts, pending.Command.Answers)
+		if err != nil {
+			return err
+		}
+		a.prompts.adopt(review)
+		a.runs.deliverInterruptResume(review, pending.Command)
+		return nil
+	}
+	if pending, ok := a.queue.Head(id); ok && pending.Dispatch != nil && string(pending.Command.CommandID) == key && pending.Cancellation() == nil {
+		if a.operations.Active(pendingRunRecoveryOperation) {
+			return pendingRunRecoveryOperation.busy()
+		}
+		if a.runs.startQueuedRun(pending, "retrying original input") {
+			return nil
+		}
+		return errors.New("original input could not start")
+	}
+	return errors.New("no pending input with that command ID in this session")
+}
 
 func (r *runs) restoreSessionOutbox() {
 	r.restorePendingResume()
@@ -36,11 +74,7 @@ func (r *runs) restorePendingRuns() {
 		r.reconcileCanceledStart(head)
 		return
 	}
-	if r.execution.conversation.Busy() {
-		r.reconcilePendingRun(head)
-		return
-	}
-	r.startQueuedRun(head, "recovering queued prompt")
+	r.reconcilePendingRun(head)
 }
 
 func (r *runs) restorePendingResume() {
@@ -52,25 +86,13 @@ func (r *runs) restorePendingResume() {
 		r.fail(errors.New("recover interrupt decisions: command belongs to another runtime"))
 		return
 	}
-	if err := r.execution.conversation.ValidateInterruptReview(pending.Command.RunID, pending.Interrupts); err != nil {
-		r.reconcilePendingResume(pending)
-		return
-	}
-	review, err := restoreInterruptReview(pending.Interrupts, pending.Command.Answers)
-	if err != nil {
-		r.fail(fmt.Errorf("restore pending interrupt decisions: %w", err))
-		return
-	}
-	r.prompts.adopt(review)
-	r.deliverInterruptResume(review, pending.Command.Clone())
+	r.reconcilePendingResume(pending)
 }
 
 func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
 	command := pending.Command
 	r.tasks.operations.GoSession(resumeRecoveryOperation, func(ctx context.Context, lease operationLease) {
-		_, err := mutation.ConfirmAdmitted(ctx, runtimeRecoveryBackoff, nil, func(ctx context.Context) (runworkflow.Opening, error) {
-			return runworkflow.OpenPendingResume(ctx, r.runtime, r.workbench, pending, r.replayPolicy)
-		})
+		_, err := runworkflow.RecoverPendingResume(ctx, r.runtime, pending, r.replayPolicy)
 		if context.Cause(ctx) != nil {
 			return
 		}
@@ -82,9 +104,11 @@ func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
 				r.settleAcknowledgedResume(command.CommandID)
 				return
 			}
-			if !mutation.OutcomeUnknown(err) {
-				err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, command.CommandID))
+			if mutation.OutcomeUnknown(err) {
+				r.report(workbenchResumeOutbox, pendingInputIssue(command.CommandID, err))
+				return
 			}
+			err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, command.CommandID))
 			r.link.message("reconcile earlier interrupt delivery: " + err.Error())
 		})
 	})
@@ -116,9 +140,7 @@ func sameInterrupts(left, right []conversation.Interrupt) bool {
 func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
 	command := pending.Command
 	r.tasks.operations.GoSession(pendingRunRecoveryOperation, func(ctx context.Context, lease operationLease) {
-		_, err := openStartRunWithBackoff(
-			ctx, r.runtime, r.workbench, pending, r.replayPolicy, runtimeRecoveryBackoff,
-		)
+		_, err := runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
 		if context.Cause(ctx) != nil {
 			return
 		}
@@ -130,11 +152,9 @@ func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
 			switch {
 			case err == nil || errors.Is(err, conversation.ErrOpeningRetired):
 				err = r.retireQueuedCommand(command.SessionID, command.CommandID)
-			case errors.Is(err, conversation.ErrSessionHasActiveRun):
-				err = r.queue.RequeueDispatch(command.SessionID, command.CommandID)
-				if err == nil {
-					r.syncQueue()
-				}
+			case mutation.OutcomeUnknown(err):
+				r.report(workbenchRunOutbox, pendingInputIssue(command.CommandID, err))
+				return
 			default:
 				err = fmt.Errorf("reconcile pending run: %w", err)
 			}

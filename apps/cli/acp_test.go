@@ -69,6 +69,8 @@ func TestProductionACPAgent(t *testing.T) {
 		"FLAME_BASEURL": provider.URL, "FLAME_APIKEY": "test-key",
 		"FLAME_RUNTIME_CONFIG_DIR": t.TempDir(), "FLAME_RUNTIME_TOKEN": "",
 	})
+	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
 	workspace := t.TempDir()
 
 	updates := make(chan *acp.SessionNotification, 128)
@@ -104,7 +106,7 @@ func TestProductionACPAgent(t *testing.T) {
 	}
 	connect := func() *acp.ClientConn {
 		t.Helper()
-		command := exec.Command(binary, "--runtime-mode", "embedded", "acp")
+		command := exec.Command(binary, "acp")
 		command.Dir, command.Env, command.Stderr = workspace, environment, os.Stderr
 		conn, err := client.Connect(ctx, acp.NewCommandTransport(&acp.CommandConfig{Command: command}))
 		if err != nil {
@@ -205,11 +207,33 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatalf("permission session = %s, want %s", request.SessionID, waiting.ID())
 		}
 	})
-	holdPermission.Store(false)
+	detached := open(workspace)
+	promptClosed := make(chan error, 1)
+	go func() {
+		_, err := detached.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{
+			&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
+		}})
+		promptClosed <- err
+	}()
+	if request := receiveACP(t, ctx, permissions); request.SessionID != detached.ID() {
+		t.Fatalf("detached permission session = %s, want %s", request.SessionID, detached.ID())
+	}
 	if err := conn.Close(); err != nil {
 		t.Fatal(err)
 	}
 
+	if err := receiveACP(t, ctx, promptClosed); err == nil {
+		t.Fatal("disconnected editor received a prompt result")
+	}
+	holdPermission.Store(false)
+	detachedRuns := decodeCommandJSON[struct {
+		Items []struct {
+			Status protocol.RunStatus `json:"status"`
+		} `json:"items"`
+	}](t, runTestBinary(t, binary, environment, "runs", "ls", "--session", string(detached.ID()), "--json"), "detached ACP run")
+	if len(detachedRuns.Items) != 1 || detachedRuns.Items[0].Status != protocol.RunStatusWaiting {
+		t.Fatalf("original run after editor disconnect = %+v, want waiting", detachedRuns.Items)
+	}
 	for _, scenario := range []struct {
 		name string
 		id   acp.SessionID

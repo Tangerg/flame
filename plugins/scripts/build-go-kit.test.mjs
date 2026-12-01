@@ -41,7 +41,7 @@ test("each author tool uses its own frozen dependency graph", async (t) => {
   const sdkPath = "github.com/Tangerg/flame/packages/go-sdk";
   const runtimePath = "github.com/Tangerg/flame/runtime";
   const pluginsPath = "github.com/Tangerg/flame/plugins";
-  const cliPath = "github.com/Tangerg/flame/apps/cli";
+  const toolingPath = "github.com/Tangerg/flame/tooling";
   const runtimeSDK = "v0.1.0-author.fixture";
   const authorSDK = "v0.1.1-author.fixture";
   const runtimeVersion = "v0.1.0-author.fixture";
@@ -108,7 +108,7 @@ func main() {
     modules,
     members: {
       [pluginsPath]: { requires: { [sdkPath]: authorSDK } },
-      [cliPath]: { requires: { [runtimePath]: runtimeVersion } },
+      [toolingPath]: { requires: { [runtimePath]: runtimeVersion } },
     },
   };
   execFileSync(

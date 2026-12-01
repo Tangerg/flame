@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
-	flameruntime "github.com/Tangerg/flame/runtime"
 )
 
 type projectedError struct {
@@ -91,7 +90,6 @@ func classifyError(err error) error {
 		{protocol.ErrCapabilityNotNeg, conversation.ErrIncompatibleRuntime},
 		{protocol.ErrInvalidProtocolVersion, conversation.ErrIncompatibleRuntime},
 		{protocol.ErrVcsUnavailable, workspace.ErrVersionControlUnavailable},
-		{flameruntime.ErrClosed, conversation.ErrDisconnected},
 		{runtimeclient.ErrClosed, authoring.ErrCommandNotDispatched},
 		{runtimeclient.ErrDisconnected, conversation.ErrDisconnected},
 		{protocol.ErrInvalidResponse, conversation.ErrIncompatibleRuntime},

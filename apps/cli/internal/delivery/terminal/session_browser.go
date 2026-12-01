@@ -246,7 +246,7 @@ func (b *sessionBrowser) deleteSessionFromCenter(id string) {
 	started := b.tasks.application(sessionCenterOperation,
 		func(ctx context.Context) (session.ConfirmedDeletion, error) {
 			return session.Delete(
-				ctx, b.runtime, b.workbench, id, b.replayPolicy, runtimeRecoveryBackoff,
+				ctx, b.runtime, b.workbench, id, b.replayPolicy,
 			)
 		},
 		func(result session.ConfirmedDeletion, err error) {

@@ -1,6 +1,7 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 import {
   asSessionId,
   createFlameClient,
@@ -103,16 +104,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
         expectedRevision: original.revision,
         workspace: { path: destination },
       });
-      const outcome = await command.then(
-        (value) => ({ value }),
-        (error: unknown) => ({ error }),
-      );
+      await expect(command).rejects.toBeInstanceOf(RpcConnectionError);
+      expect(sentKeys).toEqual([command.idempotencyKey]);
       const committed = await fixture.client.sessions.get(sessionId);
       expect(committed).toMatchObject({
         revision: original.revision + 1,
         workspace: { ref: { path: await realpath(destination) } },
       });
-      expect(outcome).toEqual({ value: committed });
+      await expect(command.retry()).resolves.toEqual(committed);
       expect(sentKeys).toEqual([command.idempotencyKey, command.idempotencyKey]);
     } finally {
       await client.close();
@@ -200,13 +199,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
     const loss = faultUnaryResponse("sessions.update", "afterCommit");
     const client = fixture.createRuntimeClient(loss.fetch);
     try {
-      await expect(
-        client.sessions.update({
-          sessionId,
-          expectedRevision: created.revision,
-          title: "Stale edit",
-        }),
-      ).rejects.toMatchObject({
+      const original = client.sessions.update({
+        sessionId,
+        expectedRevision: created.revision,
+        title: "Stale edit",
+      });
+      await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(loss.attempts()).toBe(1);
+      await expect(original.retry()).rejects.toMatchObject({
         name: "RpcError",
         data: { type: "revision_conflict" },
         recordedOutcome: true,
@@ -253,10 +253,12 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
     });
     const original = first.sessions.update(params);
     const retryOriginal = (client: ReturnType<typeof openClient>) => {
-      const pending = client.runtime.pendingCommands().find(
-        ({ idempotencyKey, method }) =>
-          idempotencyKey === original.idempotencyKey && method === "sessions.update",
-      );
+      const pending = client.runtime
+        .pendingCommands()
+        .find(
+          ({ idempotencyKey, method }) =>
+            idempotencyKey === original.idempotencyKey && method === "sessions.update",
+        );
       if (!pending) throw new Error("the original Session update was not retained");
       return client.runtime.retryCommand("sessions.update", pending, params);
     };

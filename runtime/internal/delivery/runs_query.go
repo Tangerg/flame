@@ -78,11 +78,7 @@ func (s *Handler) GetRunAcceptance(ctx context.Context, in protocol.GetRunAccept
 		return nil, protocol.ErrIdempotencyConflict
 	}
 	if !found {
-		response := &protocol.RunAcceptance{Type: protocol.RunAcceptanceNotRecorded}
-		if requested == runs.CommandSteerInput {
-			response.CandidateUserItemID = runs.SteerItemID(commandKey).String()
-		}
-		return response, nil
+		return &protocol.RunAcceptance{Type: protocol.RunAcceptanceNotRecorded}, nil
 	}
 	if in.Request != nil {
 		if err := checkStartAcceptanceReplay(ctx, *in.Request, accepted); err != nil {

@@ -119,17 +119,8 @@ func (s *steerDesk) deliverPreparedSteer(request authoring.SteerRun, sourceDraft
 	s.report(workbenchSteerOutbox, nil)
 	s.composer.replaceDraft(authoring.Message{})
 	s.receipts.track(pending)
-	started := s.tasks.sessionSettlement(steerRunOperation,
-		func(ctx context.Context) (runworkflow.SteerResult, error) {
-			return runworkflow.DeliverSteer(
-				ctx, s.runtime, s.workbench, pending, s.replayPolicy, runtimeRecoveryBackoff,
-			)
-		},
-		func(result runworkflow.SteerResult, deliveryErr error) {
-			s.settleSteer(result, deliveryErr)
-		},
-	)
-	if !started {
+
+	if !s.deliverPending(pending) {
 		s.receipts.remove(pending)
 		recovered, err := s.rejectSteer(pending)
 		if err != nil {
@@ -139,6 +130,19 @@ func (s *steerDesk) deliverPreparedSteer(request authoring.SteerRun, sourceDraft
 		return steerRunOperation.busy()
 	}
 	return nil
+}
+
+func (s *steerDesk) deliverPending(pending workbench.PendingSteer) bool {
+	return s.tasks.sessionSettlement(steerRunOperation,
+		func(ctx context.Context) (runworkflow.SteerResult, error) {
+			return runworkflow.DeliverSteer(
+				ctx, s.runtime, s.workbench, pending, s.replayPolicy,
+			)
+		},
+		func(result runworkflow.SteerResult, deliveryErr error) {
+			s.settleSteer(result, deliveryErr)
+		},
+	)
 }
 
 func (s *steerDesk) settleSteer(result runworkflow.SteerResult, deliveryErr error) {
@@ -164,7 +168,7 @@ func (s *steerDesk) settleSteer(result runworkflow.SteerResult, deliveryErr erro
 		s.composer.replaceDraft(recovered)
 		s.notify("steer run failed: " + deliveryErr.Error())
 	case mutation.Unknown:
-		s.notify("steer outcome is unknown; the original request is saved for recovery; inspect the session before issuing a new command: " + deliveryErr.Error())
+		s.report(workbenchSteerOutbox, pendingInputIssue(result.Pending.CommandID(), deliveryErr))
 	default:
 		s.notify("steer settlement returned an invalid outcome")
 	}

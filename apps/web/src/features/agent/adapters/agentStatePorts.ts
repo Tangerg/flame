@@ -26,6 +26,7 @@ export function createAgentState(
     useHasPrecedingRootRun,
     useAgentProblem,
     useRootNarrativeMessages,
+    useSteerInputs,
     useTranscriptRows,
     useAgentSharedMaterial,
     useAgentOpeningCommands,
@@ -159,6 +160,7 @@ export function createAgentState(
     useCurrentRootRunning,
     useHasPrecedingRootRun,
     useRootNarrativeMessages,
+    useSteerInputs,
     useTranscriptRows,
     useProblem: useAgentProblem,
     useOpeningCommands: useAgentOpeningCommands,
@@ -178,13 +180,11 @@ export function createAgentState(
       }),
     reconcileMessageIdentity: (sessionId, fromId, toId, steer) =>
       useAgentStore.getState().reconcileMessageIdentity(sessionId, fromId, toId, steer),
-    appendLocalUserMessage: (sessionId, messageId, input) =>
-      useAgentStore
-        .getState()
-        .appendLocalMessage(
-          sessionId,
-          localUserMessage(messageId, agentInputToContentBlocks(input)),
-        ),
+    appendSteerInput: (sessionId, messageId, input, steer) =>
+      useAgentStore.getState().appendLocalMessage(sessionId, {
+        ...localUserMessage(messageId, agentInputToContentBlocks(input)),
+        steer,
+      }),
     beginViewRefresh: (sessionId, queued) => refreshOwner.begin(sessionId, queued),
     commitViewRefresh: (sessionId, token, view, commands) =>
       refreshOwner.commit(sessionId, token, view, commands),

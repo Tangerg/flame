@@ -24,7 +24,6 @@ import (
 const maximumCLIConfigBytes int64 = 256 << 10
 
 const (
-	runtimeModeKey       = "runtime.mode"
 	runtimeEndpointKey   = "runtime.endpoint"
 	pluginDirectoriesKey = "plugins.directories"
 )
@@ -37,8 +36,7 @@ func configureRoot(v *viper.Viper, root *cobra.Command) {
 
 	flags := root.PersistentFlags()
 	flags.String(configFlag, "", "YAML configuration file (default: <workspace>/.flame.yaml or the user config directory)")
-	preference(v, flags, flags.String, runtimeModeKey, "runtime-mode", string(defaults.Runtime.Mode), "Runtime connection mode: remote or embedded (exclusively owns local data)")
-	preference(v, flags, flags.String, runtimeEndpointKey, "runtime-url", defaults.Runtime.Endpoint, "Existing Runtime base URL for remote mode")
+	preference(v, flags, flags.String, runtimeEndpointKey, "runtime-url", defaults.Runtime.Endpoint, "Runtime base URL")
 	preference(v, flags, flags.String, "provider", providerFlag, defaults.Provider, "Optional provider override for new runs (must be paired with --model)")
 	preference(v, flags, flags.String, "model", modelFlag, defaults.Model, "Optional model override for new runs (must be paired with --provider)")
 	preference(v, flags, flags.Bool, "ui.mouse", "mouse", defaults.UI.Mouse, "Enable mouse input in the terminal UI")
@@ -99,7 +97,7 @@ func loadConfig(v *viper.Viper, cmd *cobra.Command) error {
 		if source.authority == workspaceConfigAuthority && v.InConfig(pluginDirectoriesKey) {
 			return errors.New("workspace configuration cannot select executable plugin directories; use --plugin-dir, user configuration, or an explicit --config")
 		}
-		if source.authority == workspaceConfigAuthority && (v.InConfig(runtimeEndpointKey) || v.InConfig(runtimeModeKey)) {
+		if source.authority == workspaceConfigAuthority && v.InConfig(runtimeEndpointKey) {
 			return errors.New("workspace configuration cannot select a runtime endpoint; use --runtime-url, FLAME_CLI_RUNTIME_ENDPOINT, user configuration, or an explicit --config")
 		}
 	}

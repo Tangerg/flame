@@ -10,22 +10,12 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type skillBinding interface {
-	GetDiscoveredSkill(context.Context, protocol.SkillDetailRequest, protocol.CallOptions) (*protocol.SkillDetail, error)
-	ListDiscoveredSkills(context.Context, protocol.WorkspaceQuery, protocol.CallOptions) (*protocol.SkillDiscovery, error)
-	ArchiveSkill(context.Context, protocol.SkillNameRequest, protocol.CommandOptions) error
-	RestoreSkill(context.Context, protocol.SkillNameRequest, protocol.CommandOptions) error
-	ListSkillProposals(context.Context, protocol.WorkspaceQuery, protocol.CallOptions) (*protocol.Page[protocol.SkillProposal], error)
-	ApproveSkillProposal(context.Context, protocol.SkillProposalRef, protocol.CommandOptions) error
-	RejectSkillProposal(context.Context, protocol.SkillProposalRef, protocol.CommandOptions) error
-}
-
 func (r *Connection) Discover(ctx context.Context, workspacePath string) (protocol.SkillDiscovery, error) {
 	query, err := skillWorkspaceQuery(workspacePath)
 	if err != nil {
 		return protocol.SkillDiscovery{}, err
 	}
-	page, err := r.skills.ListDiscoveredSkills(ctx, query, r.callOptions())
+	page, err := r.client.ListDiscoveredSkills(ctx, query, r.callOptions())
 	if err != nil {
 		return protocol.SkillDiscovery{}, classifyError(err)
 	}
@@ -46,7 +36,7 @@ func (r *Connection) InspectSkill(ctx context.Context, workspacePath, name strin
 	if err != nil {
 		return protocol.SkillDetail{}, err
 	}
-	detail, err := r.skills.GetDiscoveredSkill(ctx, protocol.SkillDetailRequest{Workspace: query.Workspace, Name: name}, r.callOptions())
+	detail, err := r.client.GetDiscoveredSkill(ctx, protocol.SkillDetailRequest{Workspace: query.Workspace, Name: name}, r.callOptions())
 	if err != nil {
 		return protocol.SkillDetail{}, classifyError(err)
 	}
@@ -64,7 +54,7 @@ func (r *Connection) Proposals(ctx context.Context, workspacePath string) ([]wor
 	if err != nil {
 		return nil, err
 	}
-	page, err := r.skills.ListSkillProposals(ctx, query, r.callOptions())
+	page, err := r.client.ListSkillProposals(ctx, query, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -91,11 +81,11 @@ func (r *Connection) Proposals(ctx context.Context, workspacePath string) ([]wor
 }
 
 func (r *Connection) Archive(ctx context.Context, name string) error {
-	return r.changeSkillLifecycle(ctx, "archive skill", name, r.skills.ArchiveSkill)
+	return r.changeSkillLifecycle(ctx, "archive skill", name, r.client.ArchiveSkill)
 }
 
 func (r *Connection) Restore(ctx context.Context, name string) error {
-	return r.changeSkillLifecycle(ctx, "restore skill", name, r.skills.RestoreSkill)
+	return r.changeSkillLifecycle(ctx, "restore skill", name, r.client.RestoreSkill)
 }
 
 func (r *Connection) changeSkillLifecycle(
@@ -112,11 +102,11 @@ func (r *Connection) changeSkillLifecycle(
 }
 
 func (r *Connection) Approve(ctx context.Context, reference workspace.SkillProposalReference) error {
-	return r.decideSkillProposal(ctx, "approve skill proposal", reference, r.skills.ApproveSkillProposal)
+	return r.decideSkillProposal(ctx, "approve skill proposal", reference, r.client.ApproveSkillProposal)
 }
 
 func (r *Connection) Reject(ctx context.Context, reference workspace.SkillProposalReference) error {
-	return r.decideSkillProposal(ctx, "reject skill proposal", reference, r.skills.RejectSkillProposal)
+	return r.decideSkillProposal(ctx, "reject skill proposal", reference, r.client.RejectSkillProposal)
 }
 
 func (r *Connection) decideSkillProposal(

@@ -30,7 +30,6 @@ const get = "flame.acp/get.v1";
 const prompt = "flame.acp/prompt.v1";
 const cancel = "flame.acp/cancel.v1";
 const permission = "flame.acp/permission.v1";
-const fork = "flame.acp/fork.v1";
 
 type Session = MethodOutputs[typeof get];
 
@@ -40,7 +39,6 @@ const english = {
   create: "New native session",
   noList:
     "This agent does not list native sessions. Enter an original session ID or start a session.",
-  noFork: "This agent does not advertise session forking.",
   directory: "Workspace directory",
   list: "Find native sessions",
   next: "Next results",
@@ -48,7 +46,6 @@ const english = {
   open: "Open native session",
   connecting: "Reading the original session…",
   reconnect: "Reconnect",
-  fork: "Fork session",
   cancel: "Request cancellation",
   cancelPending: "Cancellation awaiting the original turn",
   offline: "Connection unavailable",
@@ -68,7 +65,6 @@ const chinese: typeof english = {
   agent: "Agent",
   create: "新建原生会话",
   noList: "此 Agent 无法列出原生会话。请输入原会话 ID，或新建会话。",
-  noFork: "此 Agent 未声明会话分叉能力。",
   directory: "工作目录",
   list: "查找原生会话",
   next: "下一页",
@@ -76,7 +72,6 @@ const chinese: typeof english = {
   open: "打开原生会话",
   connecting: "正在读取原会话…",
   reconnect: "重新连接",
-  fork: "分叉会话",
   cancel: "请求取消",
   cancelPending: "正在等待原轮次确认取消",
   offline: "连接不可用",
@@ -123,7 +118,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   useSyncExternalStore(ops.subscribeCommands, ops.commandsVersion);
   const originals = context.signal.aborted
     ? []
-    : ops.commands(create, open, fork, prompt, cancel, permission);
+    : ops.commands(create, open, prompt, cancel, permission);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -380,9 +375,6 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
             )}
             {turn?.stopReason && <span> {turn.stopReason}</span>}
           </p>
-          {active.capabilities && !active.capabilities.fork && (
-            <Metadata>{t.noFork}</Metadata>
-          )}
           <FormActions label={t.progress}>
             {!active.connected && (
               <Button
@@ -393,17 +385,6 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                 }
               >
                 {t.reconnect}
-              </Button>
-            )}
-            {active.canFork && turn?.status !== "running" && (
-              <Button
-                size="sm"
-                disabled={locked}
-                onClick={(event) =>
-                  void settle(ops.command(fork, { id }), event.currentTarget)
-                }
-              >
-                {t.fork}
               </Button>
             )}
             {turn && turn.status !== "finished" && (

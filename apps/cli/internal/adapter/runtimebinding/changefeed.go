@@ -4,16 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
-
-type changeBinding interface {
-	SubscribeRuntime(context.Context, protocol.RuntimeSubscribeRequest, protocol.SubscriptionOptions) (*protocol.RuntimeSubscribeResponse, iter.Seq2[protocol.RuntimeEvent, error], error)
-}
 
 func (r *Connection) Supports(topic protocol.RuntimeTopic) bool {
 	return r.profile.supportsRuntimeTopic(topic)
@@ -58,7 +53,7 @@ func (r *Connection) Subscribe(ctx context.Context, subscription changefeed.Subs
 			WatchID: watch.ID, Workspace: protocol.WorkspaceRef{Path: watch.Workspace},
 		})
 	}
-	ack, events, err := r.changes.SubscribeRuntime(ctx, wire, r.changeSubscriptionOptions())
+	ack, events, err := r.client.SubscribeRuntime(ctx, wire, r.changeSubscriptionOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}

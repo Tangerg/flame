@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import {
   HTTP_HEADERS,
@@ -119,11 +119,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
   }, 30_000);
 
   it("parks and resumes the same run through durable HITL identity", async () => {
+    const calls: string[] = [];
+    const client = fixture.createRuntimeClient((url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method) calls.push(method);
+      return fetch(url, init);
+    });
+    onTestFinished(() => client.close());
     const session = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
       title: "HTTP HITL lifecycle",
     });
-    const started = await fixture.client.runs.start({
+    const started = await client.runs.start({
       sessionId: asSessionId(session.id),
       input: [{ type: "text", text: "E2E_HITL ask before continuing." }],
     });
@@ -148,7 +155,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     expect(question.runId).toBe(started.result.runId);
     expect(question.payload.question.fields[0]?.prompt).toBe("Continue the HTTP lifecycle check?");
 
-    const resumed = await fixture.client.runs.resume({
+    const resumed = await client.runs.resume({
       runId,
       responses: [
         {
@@ -158,6 +165,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       ],
       input: [{ type: "text", text: "E2E_RESUME_INPUT preserve this once." }],
     });
+    expect(calls).toEqual(["runs.start", "runs.resume"]);
     expect(resumed.result.runId).toBe(started.result.runId);
     expect(resumed.result.segmentId).not.toBe(started.result.segmentId);
     expect(resumed.result.userItemId).toBeTruthy();

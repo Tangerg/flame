@@ -131,9 +131,6 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz": {
             "additionalProperties": false,
             "properties": {
-              "fork": {
-                "type": "boolean"
-              },
               "list": {
                 "type": "boolean"
               },
@@ -147,8 +144,7 @@
             "required": [
               "list",
               "load",
-              "resume",
-              "fork"
+              "resume"
             ],
             "type": "object"
           },
@@ -202,9 +198,6 @@
               "agentId": {
                 "type": "string"
               },
-              "canFork": {
-                "type": "boolean"
-              },
               "capabilities": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
               },
@@ -246,7 +239,6 @@
               "machine",
               "agent",
               "connected",
-              "canFork",
               "events",
               "permissions"
             ],
@@ -326,9 +318,6 @@
           "agentId": {
             "type": "string"
           },
-          "canFork": {
-            "type": "boolean"
-          },
           "capabilities": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
           },
@@ -370,7 +359,6 @@
           "machine",
           "agent",
           "connected",
-          "canFork",
           "events",
           "permissions"
         ],
@@ -420,9 +408,6 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz": {
             "additionalProperties": false,
             "properties": {
-              "fork": {
-                "type": "boolean"
-              },
               "list": {
                 "type": "boolean"
               },
@@ -436,8 +421,7 @@
             "required": [
               "list",
               "load",
-              "resume",
-              "fork"
+              "resume"
             ],
             "type": "object"
           },
@@ -491,9 +475,6 @@
               "agentId": {
                 "type": "string"
               },
-              "canFork": {
-                "type": "boolean"
-              },
               "capabilities": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
               },
@@ -535,7 +516,6 @@
               "machine",
               "agent",
               "connected",
-              "canFork",
               "events",
               "permissions"
             ],
@@ -615,9 +595,6 @@
           "agentId": {
             "type": "string"
           },
-          "canFork": {
-            "type": "boolean"
-          },
           "capabilities": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
           },
@@ -659,290 +636,6 @@
           "machine",
           "agent",
           "connected",
-          "canFork",
-          "events",
-          "permissions"
-        ],
-        "type": "object"
-      }
-    },
-    {
-      "name": "flame.acp/fork.v1",
-      "kind": "command",
-      "target": "installation",
-      "description": "Fork the native session when the agent advertises the capability.",
-      "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvblJlcXVlc3Q": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz": {
-            "additionalProperties": false,
-            "properties": {
-              "fork": {
-                "type": "boolean"
-              },
-              "list": {
-                "type": "boolean"
-              },
-              "load": {
-                "type": "boolean"
-              },
-              "resume": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "list",
-              "load",
-              "resume",
-              "fork"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ": {
-            "additionalProperties": false,
-            "properties": {
-              "kind": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string"
-              },
-              "text": {
-                "type": "string"
-              },
-              "toolId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "kind"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "kind": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "kind"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvbg": {
-            "additionalProperties": false,
-            "properties": {
-              "agent": {
-                "type": "string"
-              },
-              "agentId": {
-                "type": "string"
-              },
-              "canFork": {
-                "type": "boolean"
-              },
-              "capabilities": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
-              },
-              "connected": {
-                "type": "boolean"
-              },
-              "cwd": {
-                "type": "string"
-              },
-              "events": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ"
-                },
-                "type": "array"
-              },
-              "id": {
-                "type": "string"
-              },
-              "machine": {
-                "type": "string"
-              },
-              "nativeId": {
-                "type": "string"
-              },
-              "permissions": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q"
-                },
-                "type": "array"
-              },
-              "turn": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg"
-              }
-            },
-            "required": [
-              "id",
-              "nativeId",
-              "cwd",
-              "machine",
-              "agent",
-              "connected",
-              "canFork",
-              "events",
-              "permissions"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "options": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u"
-                },
-                "type": "array"
-              },
-              "preview": {
-                "type": "string"
-              },
-              "selected": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "toolId": {
-                "type": "string"
-              },
-              "turnId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "turnId",
-              "toolId",
-              "title",
-              "options",
-              "status"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg": {
-            "additionalProperties": false,
-            "properties": {
-              "cancelRequested": {
-                "type": "boolean"
-              },
-              "id": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string"
-              },
-              "stopReason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "status",
-              "cancelRequested"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "agent": {
-            "type": "string"
-          },
-          "agentId": {
-            "type": "string"
-          },
-          "canFork": {
-            "type": "boolean"
-          },
-          "capabilities": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
-          },
-          "connected": {
-            "type": "boolean"
-          },
-          "cwd": {
-            "type": "string"
-          },
-          "events": {
-            "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ"
-            },
-            "type": "array"
-          },
-          "id": {
-            "type": "string"
-          },
-          "machine": {
-            "type": "string"
-          },
-          "nativeId": {
-            "type": "string"
-          },
-          "permissions": {
-            "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q"
-            },
-            "type": "array"
-          },
-          "turn": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg"
-          }
-        },
-        "required": [
-          "id",
-          "nativeId",
-          "cwd",
-          "machine",
-          "agent",
-          "connected",
-          "canFork",
           "events",
           "permissions"
         ],
@@ -986,9 +679,6 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz": {
             "additionalProperties": false,
             "properties": {
-              "fork": {
-                "type": "boolean"
-              },
               "list": {
                 "type": "boolean"
               },
@@ -1002,8 +692,7 @@
             "required": [
               "list",
               "load",
-              "resume",
-              "fork"
+              "resume"
             ],
             "type": "object"
           },
@@ -1057,9 +746,6 @@
               "agentId": {
                 "type": "string"
               },
-              "canFork": {
-                "type": "boolean"
-              },
               "capabilities": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
               },
@@ -1101,7 +787,6 @@
               "machine",
               "agent",
               "connected",
-              "canFork",
               "events",
               "permissions"
             ],
@@ -1181,9 +866,6 @@
           "agentId": {
             "type": "string"
           },
-          "canFork": {
-            "type": "boolean"
-          },
           "capabilities": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
           },
@@ -1225,7 +907,6 @@
           "machine",
           "agent",
           "connected",
-          "canFork",
           "events",
           "permissions"
         ],
@@ -1281,9 +962,6 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz": {
             "additionalProperties": false,
             "properties": {
-              "fork": {
-                "type": "boolean"
-              },
               "list": {
                 "type": "boolean"
               },
@@ -1297,8 +975,7 @@
             "required": [
               "list",
               "load",
-              "resume",
-              "fork"
+              "resume"
             ],
             "type": "object"
           },
@@ -1446,9 +1123,6 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz": {
             "additionalProperties": false,
             "properties": {
-              "fork": {
-                "type": "boolean"
-              },
               "list": {
                 "type": "boolean"
               },
@@ -1462,8 +1136,7 @@
             "required": [
               "list",
               "load",
-              "resume",
-              "fork"
+              "resume"
             ],
             "type": "object"
           },
@@ -1517,9 +1190,6 @@
               "agentId": {
                 "type": "string"
               },
-              "canFork": {
-                "type": "boolean"
-              },
               "capabilities": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
               },
@@ -1561,7 +1231,6 @@
               "machine",
               "agent",
               "connected",
-              "canFork",
               "events",
               "permissions"
             ],
@@ -1641,9 +1310,6 @@
           "agentId": {
             "type": "string"
           },
-          "canFork": {
-            "type": "boolean"
-          },
           "capabilities": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
           },
@@ -1685,7 +1351,6 @@
           "machine",
           "agent",
           "connected",
-          "canFork",
           "events",
           "permissions"
         ],
@@ -1745,9 +1410,6 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz": {
             "additionalProperties": false,
             "properties": {
-              "fork": {
-                "type": "boolean"
-              },
               "list": {
                 "type": "boolean"
               },
@@ -1761,8 +1423,7 @@
             "required": [
               "list",
               "load",
-              "resume",
-              "fork"
+              "resume"
             ],
             "type": "object"
           },
@@ -1816,9 +1477,6 @@
               "agentId": {
                 "type": "string"
               },
-              "canFork": {
-                "type": "boolean"
-              },
               "capabilities": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
               },
@@ -1860,7 +1518,6 @@
               "machine",
               "agent",
               "connected",
-              "canFork",
               "events",
               "permissions"
             ],
@@ -1940,9 +1597,6 @@
           "agentId": {
             "type": "string"
           },
-          "canFork": {
-            "type": "boolean"
-          },
           "capabilities": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
           },
@@ -1984,7 +1638,6 @@
           "machine",
           "agent",
           "connected",
-          "canFork",
           "events",
           "permissions"
         ],
@@ -2048,9 +1701,6 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz": {
             "additionalProperties": false,
             "properties": {
-              "fork": {
-                "type": "boolean"
-              },
               "list": {
                 "type": "boolean"
               },
@@ -2064,8 +1714,7 @@
             "required": [
               "list",
               "load",
-              "resume",
-              "fork"
+              "resume"
             ],
             "type": "object"
           },
@@ -2119,9 +1768,6 @@
               "agentId": {
                 "type": "string"
               },
-              "canFork": {
-                "type": "boolean"
-              },
               "capabilities": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
               },
@@ -2163,7 +1809,6 @@
               "machine",
               "agent",
               "connected",
-              "canFork",
               "events",
               "permissions"
             ],
@@ -2243,9 +1888,6 @@
           "agentId": {
             "type": "string"
           },
-          "canFork": {
-            "type": "boolean"
-          },
           "capabilities": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz"
           },
@@ -2287,7 +1929,6 @@
           "machine",
           "agent",
           "connected",
-          "canFork",
           "events",
           "permissions"
         ],

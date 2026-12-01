@@ -53,24 +53,10 @@ type Config struct {
 }
 
 type Runtime struct {
-	Mode     RuntimeMode `json:"mode" mapstructure:"mode"`
-	Endpoint string      `json:"endpoint" mapstructure:"endpoint"`
+	Endpoint string `json:"endpoint" mapstructure:"endpoint"`
 }
 
-type RuntimeMode string
-
-const (
-	RuntimeRemote   RuntimeMode = "remote"
-	RuntimeEmbedded RuntimeMode = "embedded"
-)
-
 func (r Runtime) Validate() error {
-	if r.Mode == RuntimeEmbedded {
-		return nil
-	}
-	if r.Mode != RuntimeRemote {
-		return errors.New("runtime.mode must be remote or embedded")
-	}
 	endpoint, err := httporigin.ParseEndpoint(r.Endpoint)
 	if err != nil || endpoint.HasQuery() || endpoint.HasFragment() {
 		return errors.New("runtime.endpoint must be an HTTP or HTTPS URL without credentials, query, or fragment")
@@ -110,7 +96,7 @@ func DefaultPluginDirectory(home string) string {
 
 func Default() Config {
 	return Config{
-		Runtime:  Runtime{Mode: RuntimeRemote, Endpoint: localruntime.DefaultOrigin},
+		Runtime:  Runtime{Endpoint: localruntime.DefaultOrigin},
 		Approval: Approval{Remember: RememberNone},
 		UI:       UI{Mouse: true, Notifications: true, ToolDetails: false, TranscriptRetain: defaultTranscriptRetain},
 		Keys: map[Action][]string{

@@ -71,7 +71,6 @@ func (r *runs) deliverInterruptResume(
 		}
 		return opened, nil
 	}, streamOpeningObserver{
-		persistent: true,
 		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
 			r.prompts.release()
 			r.settleAcknowledgedResume(command.CommandID)
@@ -85,6 +84,10 @@ func (r *runs) deliverInterruptResume(
 			if errors.Is(failure, conversation.ErrOpeningRetired) {
 				r.prompts.release()
 				r.settleAcknowledgedResume(command.CommandID)
+				return failure
+			}
+			if mutation.OutcomeUnknown(failure) {
+				r.report(workbenchResumeOutbox, pendingInputIssue(command.CommandID, failure))
 				return failure
 			}
 			return r.restoreRejectedInterruptReview(review, command, failure)
@@ -115,7 +118,7 @@ func (r *runs) retireAcknowledgedResume(commandID authoring.CommandID) error {
 
 func (r *runs) restoreRejectedInterruptReview(review *interruptReview, command conversation.ResumeRun, failure error) error {
 	callFailure, refused := errors.AsType[*resumeRunCallError](failure)
-	if !refused || mutation.OutcomeUnknown(callFailure.err) || r.prompts.review != review ||
+	if !refused || r.prompts.review != review ||
 		r.execution.conversation.Phase() != conversation.Waiting || r.execution.conversation.RunID() != command.RunID {
 		return failure
 	}
@@ -145,6 +148,10 @@ func (r *runs) abortRun(reason string) {
 }
 
 func (r *runs) openInterrupts(interrupts []conversation.Interrupt) {
+	if pending, ok := r.workbench.PendingResume(r.session.current.ID); ok &&
+		pending.Command.RunID == r.execution.conversation.RunID() && sameInterrupts(pending.Interrupts, interrupts) {
+		return
+	}
 	if r.prompts.open(interrupts) {
 		r.link.raiseAttention(interruptAttention(interrupts))
 	}

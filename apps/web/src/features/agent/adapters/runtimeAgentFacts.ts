@@ -107,6 +107,7 @@ export function runtimeRunFact(run: RunRef): AgentRunFact {
       ...(run.reasoningEffort !== undefined ? { reasoningEffort: run.reasoningEffort } : {}),
     },
     metrics: runtimeRunMetrics(run.metrics),
+    maxModelCalls: run.maxModelCalls,
     ...(run.contextTokens !== undefined && run.contextTokens > 0
       ? { contextTokens: run.contextTokens }
       : {}),

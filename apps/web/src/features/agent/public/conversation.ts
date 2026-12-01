@@ -10,3 +10,4 @@ export type {
 export { delegatedTranscriptRows } from "@/features/agent/application/conversation/transcriptRows";
 export type { DelegatedRunNarrative } from "@/features/agent/application/view/runTree";
 export type { SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
+export { SteerInputStatus } from "@/features/agent/ui/SteerInputStatus";

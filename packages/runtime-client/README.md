@@ -158,10 +158,7 @@ command, pass a factory that retries its original handle or journal identity.
 The consumer owns any observation returned by a settled mutation and closes it
 when the consumer's view retires.
 Deadlines must be positive whole milliseconds within the platform timer range;
-invalid deadlines are refused before opening the mutation. A deadline permits
-one further observation through the same handle. If that observation cannot be
-opened or also reaches its deadline, `MutationLookupError` preserves the unknown
-outcome and the journal remains available for recovery.
+invalid deadlines are refused before opening the mutation. An expired deadline reports an unconfirmed command. A caller can query its receipt or explicitly retry the original identity.
 
 `plugins.commands()` lists the current store's active claims and recoverable
 entries under their original keys. Only recoverable entries expose `recover()`
@@ -237,9 +234,10 @@ Call `observation.acknowledge()` for a `recorded` observation after incorporatin
 its acceptance. Until then, later observations can still recover the same
 command. A recorded recovery handle projects its captured receipt directly.
 An unresolved retry continues to use its original admission and request.
-A Steer recovery handle keeps the command identity it discovered. The journal
-supplies the current delivery phase and nominated input, including nominations
-recorded by another client after discovery.
+A new Start, Resume or Steer stages the original request and sends it once.
+After an uncertain response the client queries the original acceptance. A missing
+receipt leaves the command pending. Retry is an explicit action using the frozen
+request and original identity. An accepted Steer receipt identifies its User Item.
 A recorded Runtime receipt settles the original Steer even after another
 observer has cleared the journal entry.
 

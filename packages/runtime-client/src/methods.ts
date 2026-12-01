@@ -167,7 +167,7 @@ import {
   createRunCommands,
   type RunCommandRecovery,
   type RunOpeningResult,
-  type SteerMutationPromise,
+  type SteerCommandResult,
 } from "./runCommands";
 
 interface WorkspaceMethods {
@@ -299,7 +299,7 @@ export interface Methods {
       runId: RunId,
       expectedSegmentId: SegmentId,
       input: ContentBlock[],
-    ) => SteerMutationPromise;
+    ) => MutationPromise<SteerCommandResult>;
     get: (runId: RunId, signal?: AbortSignal) => Promise<RunRef>;
     list: (
       query?: Omit<ListRunsRequest, "sessionId"> & { sessionId?: SessionId },

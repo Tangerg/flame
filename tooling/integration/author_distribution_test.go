@@ -10,7 +10,6 @@ import (
 	"runtime"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 
@@ -129,7 +128,6 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 	if _, err := host.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: receipt.InstallationID, Enabled: true}, protocol.CommandOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	waitForAuthorBackend(t, host, receipt.InstallationID)
 	page, err := host.ListPlugins(t.Context(), protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +189,6 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForAuthorBackend(t, host, installed.ID)
 	recovered, err := host.CallPlugin(t.Context(), request, options)
 	if err != nil || recovered.Failure != nil || recovered.Output != original.Output {
 		t.Fatalf("original command changed after restart: %+v, %v", recovered, err)
@@ -230,37 +227,5 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 		if added.Item == nil || string(page.Rows[0].Id) != string(added.Item.Id) {
 			t.Fatal("original command created another item")
 		}
-	}
-}
-
-// waitForAuthorBackend polls until the installation's MCP backend connects, and
-// logs every server status of the installation if it never does.
-func waitForAuthorBackend(t *testing.T, host *flameruntime.Runtime, installationID string) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		servers, err := host.ListMCPServers(t.Context(), protocol.CallOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, server := range servers.Data {
-			if server.ID.Origin.InstallationID == installationID && server.Status.Type == protocol.MCPServerConnected {
-				return
-			}
-		}
-		if time.Now().After(deadline) {
-			for _, server := range servers.Data {
-				if server.ID.Origin.InstallationID != installationID {
-					continue
-				}
-				status, err := json.Marshal(server.Status)
-				if err != nil {
-					t.Fatalf("encode author connection status: %v", err)
-				}
-				t.Logf("author connection status: %s", status)
-			}
-			t.Fatalf("author backend did not connect for installation %s", installationID)
-		}
-		time.Sleep(10 * time.Millisecond)
 	}
 }

@@ -9,25 +9,15 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type modelConfigBinding interface {
-	GetUtilityRole(context.Context, protocol.CallOptions) (*protocol.UtilityRole, error)
-	SetUtilityRole(context.Context, protocol.UtilityRole, protocol.CommandOptions) (*protocol.UtilityRole, error)
-	GetEmbeddingRole(context.Context, protocol.CallOptions) (*protocol.EmbeddingRole, error)
-	SetEmbeddingRole(context.Context, protocol.EmbeddingRole, protocol.CommandOptions) (*protocol.EmbeddingRole, error)
-	ListProviders(context.Context, protocol.CallOptions) (*protocol.Page[protocol.Provider], error)
-	UpdateProvider(context.Context, protocol.UpdateProviderRequest, protocol.CommandOptions) (*protocol.Provider, error)
-	TestProvider(context.Context, protocol.TestProviderRequest, protocol.CallOptions) (*protocol.ProviderTestResult, error)
-}
-
 func (r *Connection) Roles(ctx context.Context) (models.Roles, error) {
-	utility, err := r.modelConfig.GetUtilityRole(ctx, r.callOptions())
+	utility, err := r.client.GetUtilityRole(ctx, r.callOptions())
 	if err != nil {
 		return models.Roles{}, classifyError(err)
 	}
 	if utility == nil {
 		return models.Roles{}, runtimeContractViolation("model roles returned nil utility role")
 	}
-	embedding, err := r.modelConfig.GetEmbeddingRole(ctx, r.callOptions())
+	embedding, err := r.client.GetEmbeddingRole(ctx, r.callOptions())
 	if err != nil {
 		return models.Roles{}, classifyError(err)
 	}
@@ -58,7 +48,7 @@ func (r *Connection) SetRole(ctx context.Context, role models.Role) (models.Role
 	var projected models.Role
 	switch role.Kind() {
 	case models.UtilityRole:
-		result, callErr := r.modelConfig.SetUtilityRole(ctx, protocol.UtilityRole{Provider: provider, Model: model}, options)
+		result, callErr := r.client.SetUtilityRole(ctx, protocol.UtilityRole{Provider: provider, Model: model}, options)
 		if callErr != nil {
 			return models.Role{}, classifyError(callErr)
 		}
@@ -70,7 +60,7 @@ func (r *Connection) SetRole(ctx context.Context, role models.Role) (models.Role
 			return models.Role{}, runtimeContractViolation("set utility role returned an invalid role: %v", callErr)
 		}
 	case models.EmbeddingRole:
-		result, callErr := r.modelConfig.SetEmbeddingRole(ctx, protocol.EmbeddingRole{Provider: provider, Model: model}, options)
+		result, callErr := r.client.SetEmbeddingRole(ctx, protocol.EmbeddingRole{Provider: provider, Model: model}, options)
 		if callErr != nil {
 			return models.Role{}, classifyError(callErr)
 		}
@@ -100,7 +90,7 @@ func projectEmbeddingRole(role protocol.EmbeddingRole) (models.Role, error) {
 }
 
 func (r *Connection) Providers(ctx context.Context) ([]models.Provider, error) {
-	result, err := r.modelConfig.ListProviders(ctx, r.callOptions())
+	result, err := r.client.ListProviders(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -125,7 +115,7 @@ func (r *Connection) UpdateProvider(ctx context.Context, update models.UpdatePro
 	request := protocol.UpdateProviderRequest{Provider: update.Provider}
 	request.BaseURL = projectProviderChange(update.BaseURL)
 	request.APIKey = projectProviderChange(update.APIKey)
-	result, err := r.modelConfig.UpdateProvider(ctx, request, options)
+	result, err := r.client.UpdateProvider(ctx, request, options)
 	if err != nil {
 		return models.Provider{}, classifyError(err)
 	}
@@ -146,7 +136,7 @@ func (r *Connection) TestProvider(ctx context.Context, providerID string) (proto
 	if err := flamemodel.ValidateProviderIdentity(providerID); err != nil {
 		return "", fmt.Errorf("test provider: %w", err)
 	}
-	result, err := r.modelConfig.TestProvider(ctx, protocol.TestProviderRequest{Provider: providerID}, r.callOptions())
+	result, err := r.client.TestProvider(ctx, protocol.TestProviderRequest{Provider: providerID}, r.callOptions())
 	if err != nil {
 		return "", classifyError(err)
 	}

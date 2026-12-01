@@ -38,45 +38,53 @@ export function pluginCommandRecovery(
     matchesIntent: command.matchesIntent,
     recover: async <T>(decode: (output: unknown) => T, signal?: AbortSignal) => {
       const reservation = command.reserve("recover");
-      return reservation.track(() =>
-        createMutationPromise<unknown>(
-          async (key, attempt) => {
-            let request: CallPluginRequest;
-            try {
-              reservation.authorizeDispatch();
-              request = await wire.callUnkeyed(
-                "plugins.getCommand",
-                {
-                  namespace: command.namespace,
-                  key,
-                },
-                { signal: attempt.signal },
-              );
-              command.validate(request);
-            } catch (error) {
-              if (
-                isErrorType(error, "plugin_command_retired") ||
-                error instanceof MutationJournalError ||
-                mutationSettlementIsUnknown(error)
-              )
-                throw error;
-              throw new MutationLookupError(error);
-            }
-            if (pluginMethod(request.route).delivery === "plugins.stream")
-              return deliverPluginStream(
+      return reservation
+        .track(() =>
+          createMutationPromise<unknown>(
+            async (key, attempt) => {
+              let request: CallPluginRequest;
+              try {
+                reservation.authorizeDispatch();
+                request = await wire.callUnkeyed(
+                  "plugins.getCommand",
+                  {
+                    namespace: command.namespace,
+                    key,
+                  },
+                  { signal: attempt.signal },
+                );
+                command.validate(request);
+              } catch (error) {
+                if (
+                  isErrorType(error, "plugin_command_retired") ||
+                  error instanceof MutationJournalError ||
+                  mutationSettlementIsUnknown(error)
+                )
+                  throw error;
+                throw new MutationLookupError(error);
+              }
+              if (pluginMethod(request.route).delivery === "plugins.stream")
+                return deliverPluginStream(
+                  wire,
+                  request,
+                  reservation,
+                  () => undefined,
+                  (output) => output,
+                  attempt.signal,
+                );
+              return deliverPluginCommand(
                 wire,
                 request,
                 reservation,
-                () => undefined,
                 (output) => output,
                 attempt.signal,
               );
-            return deliverPluginCommand(wire, request, reservation, (output) => output, attempt.signal);
-          },
-          command.idempotencyKey,
-          { signal },
-        ),
-      ).then(decode);
+            },
+            command.idempotencyKey,
+            { signal },
+          ),
+        )
+        .then(decode);
     },
     retire: (signal) => {
       const reservation = command.reserve("retire");
@@ -87,7 +95,7 @@ export function pluginCommandRecovery(
               await wire.callUnkeyed(
                 "plugins.retireCommand",
                 {
-                  namespace: reservation.lookupNamespace(),
+                  namespace: reservation.lookup().namespace,
                   key,
                 },
                 { signal: attempt.signal },

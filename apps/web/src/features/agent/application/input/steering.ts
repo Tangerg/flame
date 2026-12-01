@@ -60,7 +60,7 @@ function unresolvedSteer(command: AgentUnresolvedSteer): ObservedSteer {
     runId: command.runId,
     input: command.input,
     idempotencyKey: command.idempotencyKey,
-    messageId: steerMessageId(command.idempotencyKey, command.userItemId),
+    messageId: steerMessageId(command.idempotencyKey),
     open: command.retry,
   };
 }
@@ -101,9 +101,12 @@ function observeSteer(
   const runtime = agentAccess.runtime;
   const view = agentAccess.view;
   const prepared = structuredClone(input);
-  let localId = messageId;
+  const localId = messageId;
   if (!view.getSession(sessionId)?.view.messages.some((message) => message.id === localId))
-    view.appendLocalUserMessage(sessionId, localId, prepared);
+    view.appendSteerInput(sessionId, localId, prepared, {
+      runId,
+      delivery: start === "deliver" ? "pending" : "unknown",
+    });
   const clearProvisional = () => {
     const message = view
       .getSession(sessionId)
@@ -151,22 +154,6 @@ function observeSteer(
       void rejected.catch(() => {});
       return rejected;
     }
-    void submission.inputIdentity
-      .then(
-        (userItemId) => {
-          if (!owner.isCurrent()) return;
-          view.reconcileMessageIdentity(sessionId, localId, userItemId);
-          localId = userItemId;
-        },
-        () => {},
-      )
-      .catch((error: unknown) => {
-        agentAccess.notifications.notify(
-          "error",
-          describeRpcError(error) ?? t("session.error.steer"),
-          { source: "session" },
-        );
-      });
     const acceptance = owner.settle(submission).then(
       (result): AgentOpeningAcceptance => {
         const accepted: AgentOpeningAcceptance = {
@@ -190,12 +177,16 @@ function observeSteer(
             messages &&
             !messages.some((message) => message.id === localId || message.id === result.userItemId)
           ) {
-            view.appendLocalUserMessage(sessionId, localId, prepared);
+            view.appendSteerInput(sessionId, result.userItemId, prepared, {
+              runId,
+              receipt: "accepted",
+            });
+          } else {
+            view.reconcileMessageIdentity(sessionId, localId, result.userItemId, {
+              runId,
+              receipt: "accepted",
+            });
           }
-          view.reconcileMessageIdentity(sessionId, localId, result.userItemId, {
-            runId,
-            receipt: "accepted",
-          });
           effect.settle();
         }
         void view

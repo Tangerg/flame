@@ -3985,7 +3985,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["droppedRuns", "session"]),
   RunAcceptance: allOf([
     object({
-      candidateUserItemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       input: array(ref(() => CHECKS.ContentBlock)),
       runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       segmentId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4003,11 +4002,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         userItemId: absent(),
       }, ["type"]),
       fields({
-        candidateUserItemId: absent(),
         type: literal("accepted"),
       }, ["runId", "segmentId", "sessionId", "type"]),
       fields({
-        candidateUserItemId: absent(),
         type: literal("retired"),
       }, ["runId", "segmentId", "sessionId", "type"]),
     ]),

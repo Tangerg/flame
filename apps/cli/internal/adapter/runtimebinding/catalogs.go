@@ -10,21 +10,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type modelCatalogBinding interface {
-	ListProviders(context.Context, protocol.CallOptions) (*protocol.Page[protocol.Provider], error)
-	ListModels(context.Context, protocol.ListModelsRequest, protocol.CallOptions) (*protocol.Page[protocol.Model], error)
-}
-
-type approvalBinding interface {
-	SetApprovalRule(context.Context, protocol.SetApprovalRuleRequest, protocol.CommandOptions) error
-	GetApprovalMode(context.Context, protocol.CallOptions) (*protocol.ApprovalModeResult, error)
-	SetApprovalMode(context.Context, protocol.SetApprovalModeRequest, protocol.CommandOptions) (*protocol.ApprovalModeResult, error)
-	ListApprovalRules(context.Context, protocol.ListApprovalRulesRequest, protocol.CallOptions) (*protocol.ListApprovalRulesResult, error)
-	ForgetApprovalRule(context.Context, protocol.ForgetApprovalRuleRequest, protocol.CommandOptions) error
-}
-
 func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
-	providers, err := r.modelCatalog.ListProviders(ctx, r.callOptions())
+	providers, err := r.client.ListProviders(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -42,7 +29,7 @@ func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
 			return nil, runtimeContractViolation("model catalog repeats provider %q", provider.ID)
 		}
 		seenProviders[provider.ID] = struct{}{}
-		page, err := r.modelCatalog.ListModels(ctx, protocol.ListModelsRequest{Provider: provider.ID}, r.callOptions())
+		page, err := r.client.ListModels(ctx, protocol.ListModelsRequest{Provider: provider.ID}, r.callOptions())
 		if err != nil {
 			err = classifyError(err)
 			if ctx.Err() != nil {
@@ -75,7 +62,7 @@ func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
 }
 
 func (r *Connection) GetApprovalMode(ctx context.Context) (protocol.ApprovalModeResult, error) {
-	result, err := r.approvals.GetApprovalMode(ctx, r.callOptions())
+	result, err := r.client.GetApprovalMode(ctx, r.callOptions())
 	if err != nil {
 		return protocol.ApprovalModeResult{}, classifyError(err)
 	}
@@ -91,7 +78,7 @@ func (r *Connection) SetApprovalMode(ctx context.Context, mode protocol.Approval
 		return protocol.ApprovalModeResult{}, err
 	}
 	options := r.commandOptions()
-	result, err := r.approvals.SetApprovalMode(ctx, request, options)
+	result, err := r.client.SetApprovalMode(ctx, request, options)
 	if err != nil {
 		return protocol.ApprovalModeResult{}, classifyError(err)
 	}
@@ -106,7 +93,7 @@ func (r *Connection) ListApprovalRules(ctx context.Context, sessionID string) ([
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return nil, fmt.Errorf("list approval rules: %w", err)
 	}
-	result, err := r.approvals.ListApprovalRules(ctx, request, r.callOptions())
+	result, err := r.client.ListApprovalRules(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -129,12 +116,12 @@ func (r *Connection) DeleteApprovalRule(ctx context.Context, id string) error {
 		return errors.New("delete approval rule: id is empty")
 	}
 	options := r.commandOptions()
-	return classifyError(r.approvals.ForgetApprovalRule(ctx, protocol.ForgetApprovalRuleRequest{ID: id}, options))
+	return classifyError(r.client.ForgetApprovalRule(ctx, protocol.ForgetApprovalRuleRequest{ID: id}, options))
 }
 
 func (r *Connection) SetApprovalRule(ctx context.Context, request protocol.SetApprovalRuleRequest) error {
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return err
 	}
-	return classifyError(r.approvals.SetApprovalRule(ctx, request, r.commandOptions()))
+	return classifyError(r.client.SetApprovalRule(ctx, request, r.commandOptions()))
 }

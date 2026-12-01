@@ -18,7 +18,7 @@ import (
 
 func (s *Installed) restoreRetained(ctx context.Context, original framevalue.Digest, grant framehost.ScopeGrant) error {
 	use, err := s.host.AcquireRecord(ctx, original.String(), framehost.UseConfig{Owner: s.owner, Scope: grant})
-	if errors.Is(err, errBindingNotRetained) {
+	if errors.Is(err, errBindingNotAccepted) {
 		return nil
 	}
 	if err != nil {

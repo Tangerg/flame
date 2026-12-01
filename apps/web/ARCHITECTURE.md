@@ -473,11 +473,10 @@ Terminal-query failures belong to synchronization and are reported separately.
 Neither a Stop click nor a command failure authors a Run outcome. Full Session
 reads restore the same terminal evidence when the interface is reopened.
 
-Steering retains the SDK's original mutation and retry authority. The SDK caches
-Runtime's opaque Item nomination before dispatch and exposes it before ACK; the
-Agent binds the authored message to that identity without inferring acceptance.
-Equal payloads remain distinct commands. Retry never changes the original body,
-key, namespace or target Segment.
+The composer projects outstanding Steer commands by their journal key. The ACK or
+original receipt binds the actual Item ID. The transcript can receive the committed
+Item first and joins the two facts by that ID. Explicit retries preserve the
+original input, key, namespace and Segment.
 
 Runtime receipts and local delivery observations are separate facts. A late
 inconclusive request cannot erase acceptance read from Runtime. Only the exact

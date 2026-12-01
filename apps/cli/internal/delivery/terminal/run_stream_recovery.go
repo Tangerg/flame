@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -59,7 +58,7 @@ func (s *streamFollower) restoreAttachedSession(sessionID string) (runworkflow.R
 		}
 		if runworkflow.RecoveryRequired(err) {
 			s.failures++
-			if !s.postRetryStatus(awaitingReconnect) || runtimeRecoveryBackoff.Wait(s.ctx, s.failures) != nil {
+			if !s.postRetryStatus() || runtimeRecoveryBackoff.Wait(s.ctx, s.failures) != nil {
 				return runworkflow.Recovery{}, false
 			}
 			continue
@@ -76,17 +75,10 @@ func (e *eventApplicationError) Error() string { return e.err.Error() }
 func (e *eventApplicationError) Unwrap() error { return e.err }
 
 func (s *streamFollower) run() {
-	var opening runworkflow.Opening
-	for {
-		opened, err := s.open(s.ctx)
-		if err == nil {
-			opening = opened
-			s.failures = 0
-			break
-		}
-		if !s.waitBeforeOpenRetry(err) {
-			return
-		}
+	opening, err := s.open(s.ctx)
+	if err != nil {
+		s.postOpenFailure(err)
+		return
 	}
 	if s.postOpenAccepted(opening) != followOpenedStream {
 		return
@@ -118,23 +110,6 @@ func (s *streamFollower) postOpenAccepted(opened runworkflow.Opening) streamOpen
 		return rejectOpenedStream
 	}
 	return disposition
-}
-
-func (s *streamFollower) waitBeforeOpenRetry(cause error) bool {
-	s.failures++
-	if s.opening.persistent && mutation.AcknowledgementUncertain(cause) {
-		return s.postRetryStatus(awaitingDelivery) && runtimeRecoveryBackoff.Wait(s.ctx, s.failures) == nil
-	}
-	delay, shouldRetry, policyErr := retry.ReconnectDelay(s.failures, cause)
-	if policyErr != nil {
-		s.postOpenFailure(policyErr)
-		return false
-	}
-	if !shouldRetry {
-		s.postOpenFailure(cause)
-		return false
-	}
-	return s.postRetryStatus(awaitingReconnect) && retry.Wait(s.ctx, delay) == nil
 }
 
 func (s *streamFollower) runStream(current conversation.SegmentStream) {
@@ -258,27 +233,13 @@ func (s *streamFollower) waitBeforeRetry(cause error) bool {
 		s.postFailure(cause)
 		return false
 	}
-	return s.postRetryStatus(awaitingReconnect) && retry.Wait(s.ctx, delay) == nil
+	return s.postRetryStatus() && retry.Wait(s.ctx, delay) == nil
 }
 
-type retryWait uint8
-
-const (
-	awaitingReconnect retryWait = iota
-	awaitingDelivery
-)
-
-func (w retryWait) status(attempt int) string {
-	if w == awaitingDelivery {
-		return fmt.Sprintf("confirming delivery · attempt %d", attempt)
-	}
-	return fmt.Sprintf("reconnecting · attempt %d", attempt)
-}
-
-func (s *streamFollower) postRetryStatus(wait retryWait) bool {
+func (s *streamFollower) postRetryStatus() bool {
 	err := s.runs.tasks.deliver(s.ctx, func() {
 		if s.current() {
-			s.runs.status.note(wait.status(s.failures))
+			s.runs.status.note(fmt.Sprintf("reconnecting · attempt %d", s.failures))
 			s.runs.syncAnimation()
 		}
 	})
@@ -305,7 +266,7 @@ func (s *streamFollower) recoverStream(runID string) (conversation.SegmentStream
 		}
 		if runworkflow.RecoveryRequired(err) {
 			s.failures++
-			if !s.postRetryStatus(awaitingReconnect) || runtimeRecoveryBackoff.Wait(s.ctx, s.failures) != nil {
+			if !s.postRetryStatus() || runtimeRecoveryBackoff.Wait(s.ctx, s.failures) != nil {
 				return conversation.SegmentStream{}, false
 			}
 		} else if !s.waitBeforeRetry(err) {

@@ -50,11 +50,7 @@ func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 				update.Title = &title
 			}
 			if cmd.Flags().Changed(workspaceFlag) {
-				resolved, err := provider.workspacePath(workspace)
-				if err != nil {
-					return err
-				}
-				update.Workspace = &resolved
+				update.Workspace = &workspace
 			}
 			if cmd.Flags().Changed(modelFlag) {
 				ref, err := conversation.ParseModelRef(model)
@@ -110,13 +106,6 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 				return err
 			}
 			query.PageSize = pageSize
-			if query.Workspace != "" {
-				resolved, err := provider.workspacePath(query.Workspace)
-				if err != nil {
-					return err
-				}
-				query.Workspace = resolved
-			}
 			runtime, err := provider.Runtime(cmd)
 			if err != nil {
 				return err
@@ -299,7 +288,6 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 			result, err := session.Delete(
 				cmd.Context(), runtime, authoring, args[0],
 				replayPolicy,
-				mutation.AcknowledgementBackoff(),
 			)
 			closeErr := authoring.Close()
 			if err != nil {

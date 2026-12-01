@@ -3,20 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"sync"
-	"sync/atomic"
+	"fmt"
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/acp/jsonrpc"
 )
 
-// The ACP SDK exposes extension calls, so this transport records whether the
-// agent advertises session/fork and sends that operation under its wire name.
-const forkExtension = "_flame/session-fork"
-
 type sessionTransport struct {
 	acp.Transport
-	fork       atomic.Bool
 	promptSent func(acp.SessionID)
 }
 
@@ -25,59 +19,27 @@ func (t *sessionTransport) Connect(ctx context.Context) (acp.Connection, error) 
 	if err != nil {
 		return nil, err
 	}
-	return &sessionConnection{Connection: connection, supported: &t.fork, promptSent: t.promptSent}, nil
+	return &sessionConnection{Connection: connection, promptSent: t.promptSent}, nil
 }
 
 type sessionConnection struct {
 	acp.Connection
-	supported  *atomic.Bool
-	mu         sync.Mutex
-	initID     jsonrpc.ID
 	promptSent func(acp.SessionID)
 }
 
+// Cancellation can be sent only after the original prompt has reached the transport.
 func (c *sessionConnection) Write(ctx context.Context, message jsonrpc.Message) error {
+	req, ok := message.(*jsonrpc.Request)
+	if !ok || req.Method != "session/prompt" {
+		return c.Connection.Write(ctx, message)
+	}
 	var prompt acp.PromptRequest
-	if req, ok := message.(*jsonrpc.Request); ok {
-		switch req.Method {
-		case "initialize":
-			c.mu.Lock()
-			c.initID = req.ID
-			c.mu.Unlock()
-		case "session/prompt":
-			_ = json.Unmarshal(req.Params, &prompt)
-		case forkExtension:
-			message = &jsonrpc.Request{ID: req.ID, Params: req.Params, Method: "session/fork"}
-		}
+	if err := json.Unmarshal(req.Params, &prompt); err != nil {
+		return fmt.Errorf("decode outgoing ACP prompt: %w", err)
 	}
-	err := c.Connection.Write(ctx, message)
-	if err == nil && prompt.SessionID != "" {
-		c.promptSent(prompt.SessionID)
+	if err := c.Connection.Write(ctx, message); err != nil {
+		return err
 	}
-	return err
-}
-
-func (c *sessionConnection) Read(ctx context.Context) (jsonrpc.Message, error) {
-	message, err := c.Connection.Read(ctx)
-	if response, ok := message.(*jsonrpc.Response); ok && err == nil {
-		c.mu.Lock()
-		initial := c.initID.IsValid() && response.ID == c.initID
-		if initial {
-			c.initID = jsonrpc.ID{}
-		}
-		c.mu.Unlock()
-		if initial {
-			var result struct {
-				Capabilities struct {
-					Session struct {
-						Fork *struct{} `json:"fork"`
-					} `json:"sessionCapabilities"`
-				} `json:"agentCapabilities"`
-			}
-			if json.Unmarshal(response.Result, &result) == nil {
-				c.supported.Store(result.Capabilities.Session.Fork != nil)
-			}
-		}
-	}
-	return message, err
+	c.promptSent(prompt.SessionID)
+	return nil
 }

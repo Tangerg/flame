@@ -47,10 +47,8 @@ export type { MutationJournalScope, MutationJournalStorage } from "./durableMuta
 
 export interface MutationReservation {
   readonly idempotencyKey: string;
-  readonly steerItemId: string | null;
-  bindSteerItem(userItemId: string): string;
   readonly requestMeta: RequestMeta | null;
-  lookupNamespace(): string;
+  lookup(): ReturnType<DurableMutationJournal["lookup"]>;
   authorizeDispatch(): string;
   markDispatched(): DispatchPhase;
   track<T>(create: () => MutationPromise<T>): MutationPromise<T>;
@@ -89,8 +87,7 @@ export type PluginRecoveryResolution<T> =
   | Exclude<PluginCommandResolution, { type: "confirmed" }>;
 
 type PluginCommandChangeWith<Resolution> = { readonly idempotencyKey: string } & (
-  | { readonly type: "availability" }
-  | { readonly type: "resolved"; readonly resolution: Resolution }
+  { readonly type: "availability" } | { readonly type: "resolved"; readonly resolution: Resolution }
 );
 
 export type PluginCommandChange = PluginCommandChangeWith<PluginCommandResolution>;
@@ -128,14 +125,11 @@ function samePluginRoute(a: PluginCallRoute, b: PluginCallRoute): boolean {
 export type PendingRunCommand = RunCommand & {
   readonly idempotencyKey: string;
   readonly namespace: string;
-  readonly steerItemId: string | null;
   acknowledge(): void;
   reserve(): MutationReservation;
 };
 
-type UnconfirmedAttempt =
-  | { type: "unrecordedRefusal"; error: RpcError }
-  | { type: "unresolved" };
+type UnconfirmedAttempt = { type: "unrecordedRefusal"; error: RpcError } | { type: "unresolved" };
 
 type AttemptOutcome<T> =
   | UnconfirmedAttempt
@@ -309,15 +303,20 @@ export class MutationJournal {
     signal: AbortSignal,
   ): (() => void) => {
     const captured = copyJournalProjection(route);
-    const stop = this.#subscribePluginCommands((change) => {
-      if (
-        change.type !== "resolved" || change.idempotencyKey !== idempotencyKey ||
-        !samePluginRoute(change.route, captured)
-      ) return;
-      stop();
-      // The bound observer can use the receipt without sharing mutable data with the recovery caller.
-      listener(copyJournalProjection(change.resolution));
-    }, AbortSignal.any([signal, this.#lifetime.signal]));
+    const stop = this.#subscribePluginCommands(
+      (change) => {
+        if (
+          change.type !== "resolved" ||
+          change.idempotencyKey !== idempotencyKey ||
+          !samePluginRoute(change.route, captured)
+        )
+          return;
+        stop();
+        // The bound observer can use the receipt without sharing mutable data with the recovery caller.
+        listener(copyJournalProjection(change.resolution));
+      },
+      AbortSignal.any([signal, this.#lifetime.signal]),
+    );
     return stop;
   };
 
@@ -326,7 +325,8 @@ export class MutationJournal {
     signal: AbortSignal,
   ): () => void {
     const changes = this.#pluginCommandChanges;
-    const notify = (event: Event) => listener((event as CustomEvent<JournalPluginCommandChange>).detail);
+    const notify = (event: Event) =>
+      listener((event as CustomEvent<JournalPluginCommandChange>).detail);
     changes.addEventListener(PLUGIN_COMMANDS_CHANGED, notify, { signal });
     return () => changes.removeEventListener(PLUGIN_COMMANDS_CHANGED, notify);
   }
@@ -388,7 +388,6 @@ export class MutationJournal {
         ...copyJournalProjection(command.request),
         idempotencyKey: identity.idempotencyKey,
         namespace: identity.namespace,
-        steerItemId: entry.steerItemId,
         acknowledge: () => this.#journal.settle(identity),
         reserve: () => {
           this.#assertCurrent();
@@ -422,22 +421,14 @@ export class MutationJournal {
 
   #claim(identity: DurableMutationIdentity, recovery?: PluginRecoveryAction): MutationReservation {
     this.#own(identity);
-    const journal = this.#journal;
     return {
       idempotencyKey: identity.idempotencyKey,
-      get steerItemId() {
-        return journal.steerItemId(identity);
-      },
-      bindSteerItem: (userItemId) => {
-        this.#assertClaim(identity);
-        return journal.bindSteerItem(identity, userItemId);
-      },
       get requestMeta() {
         return copyJournalProjection(identity.requestMeta);
       },
-      lookupNamespace: () => {
+      lookup: () => {
         this.#assertClaim(identity);
-        return this.#journal.lookupNamespace(identity);
+        return this.#journal.lookup(identity);
       },
       authorizeDispatch: () => {
         this.#assertClaim(identity);
@@ -470,7 +461,10 @@ export class MutationJournal {
   ): void {
     if (identity.command.kind !== "plugin") return;
     this.#pluginCommandVersion += 1;
-    const { idempotencyKey, command: { route } } = identity;
+    const {
+      idempotencyKey,
+      command: { route },
+    } = identity;
     const change: JournalPluginCommandChange = resolution
       ? { type: "resolved", idempotencyKey, route, resolution }
       : { type: "availability", idempotencyKey, route };

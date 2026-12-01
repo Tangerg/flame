@@ -46,9 +46,8 @@ original permission and requested cancellation stay visible as unconfirmed.
 Reconnect selects the same stored native Session. The user may explicitly
 start a fresh turn after inspecting an unconfirmed result.
 
-Fork is available when the connected agent advertises it. Creation and
-fork confirmations retain the native Session and command receipt together.
-Open the fork to load its history. Recover a pending command using its original
+Creation retains the native Session and command receipt together.
+Recover a pending command using its original
 installation release and contract. Diff reads use the Runtime's read-only
 Git projection of the exact workspace, including pending workspace changes.
 

@@ -83,8 +83,7 @@ Cross-module development
 and generation use the workspace. Independent distribution verification uses
 the frozen standard module artifacts described in
 [consumer reference](docs/reference/consumers.md).
-The Runtime and CLI share one build plan for the Node companion, first-party
-plugins and native helpers. Their distributions and the signed Desktop app are
+The Runtime distribution carries the Node companion, first-party plugins, native helpers and Web assets. The CLI distribution contains the standalone client. Their distributions and the signed Desktop app are
 each assembled in a staging directory before publication.
 
 Owner checks can be run directly, for example `go test ./runtime/...` or

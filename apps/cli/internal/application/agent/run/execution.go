@@ -13,6 +13,9 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
+// ErrViewDetached ends observation while leaving the Runtime-owned Run available to other clients.
+var ErrViewDetached = errors.New("run observer detached")
+
 const cancellationTimeout = 5 * time.Second
 
 type Renderer interface {
@@ -85,6 +88,10 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	// Keep an admitted opening and its stream readable during cancellation so the
 	// original Run can be identified and its final events delivered.
 	stopDrain := context.AfterFunc(ctx, func() {
+		if errors.Is(context.Cause(ctx), ErrViewDetached) {
+			releaseObservation(ErrViewDetached)
+			return
+		}
 		timer := time.NewTimer(cancellationTimeout)
 		defer timer.Stop()
 		select {
@@ -95,22 +102,17 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	})
 	defer stopDrain()
 	var startAttempted bool
-	opened, err := mutation.ConfirmAdmitted(observationCtx, mutation.AcknowledgementBackoff(), nil,
-		func(observation context.Context) (Opening, error) {
-			return openStartCommand(observation, invocation.Runtime, invocation.Start, startReplay, invocation.ReplayPolicy,
-				func(dispatch context.Context) (conversation.SegmentStream, error) {
-					if cause := context.Cause(ctx); cause != nil {
-						if !startAttempted {
-							releaseObservation(cause)
-						}
-						return conversation.SegmentStream{}, cause
-					}
-					startAttempted = true
-					return invocation.Runtime.StartRun(dispatch, invocation.Start)
-				})
+	opened, err := openStartCommand(observationCtx, invocation.Runtime, invocation.Start, startReplay, invocation.ReplayPolicy,
+		func(dispatch context.Context) (conversation.SegmentStream, error) {
+			if cause := context.Cause(ctx); cause != nil {
+				return conversation.SegmentStream{}, cause
+			}
+			startAttempted = true
+			return invocation.Runtime.StartRun(dispatch, invocation.Start)
 		})
+
 	if err != nil {
-		if startAttempted && ctx.Err() != nil && mutation.OutcomeUnknown(err) {
+		if startAttempted && ctx.Err() != nil && !errors.Is(context.Cause(ctx), ErrViewDetached) && mutation.OutcomeUnknown(err) {
 			return &CancellationError{cause: fmt.Errorf("confirm opening before cancellation: %w", err)}
 		}
 		return err
@@ -145,7 +147,7 @@ func watchCancellation(
 		case <-watcher.exit:
 		case <-ctx.Done():
 		}
-		if ctx.Err() == nil {
+		if ctx.Err() == nil || errors.Is(context.Cause(ctx), ErrViewDetached) {
 			watcher.result <- nil
 			return
 		}
@@ -182,8 +184,8 @@ func cancelRequestedRun(
 	if err != nil {
 		return fmt.Errorf("prepare requested run cancellation replay guard: %w", err)
 	}
-	result, err := mutation.ConfirmAdmitted(
-		cancelCtx, mutation.AcknowledgementBackoff(), mutation.ReplayAdmission(replayPolicy, replayGuard),
+	result, err := mutation.Submit(
+		cancelCtx, replayPolicy, replayGuard,
 		func(ctx context.Context) (conversation.RunCancellation, error) {
 			return runtime.CancelRun(ctx, conversation.CancelRun{
 				CommandID: commandID, RunID: runID, Reason: "CLI execution canceled",
@@ -262,16 +264,14 @@ func (e *executionDriver) resume(observation, turn context.Context, interrupts [
 	if err != nil {
 		return fmt.Errorf("prepare run resume replay guard: %w", err)
 	}
-	continued, err := mutation.ConfirmAdmitted(turn, mutation.AcknowledgementBackoff(), nil,
-		func(turn context.Context) (Opening, error) {
-			return openResumeCommand(observation, e.invocation.Runtime, command, replayGuard, e.invocation.ReplayPolicy,
-				func(dispatch context.Context) (conversation.SegmentStream, error) {
-					if err := context.Cause(turn); err != nil {
-						return conversation.SegmentStream{}, err
-					}
-					return e.invocation.Runtime.ResumeRun(dispatch, command)
-				})
+	continued, err := openResumeCommand(observation, e.invocation.Runtime, command, replayGuard, e.invocation.ReplayPolicy,
+		func(dispatch context.Context) (conversation.SegmentStream, error) {
+			if err := context.Cause(turn); err != nil {
+				return conversation.SegmentStream{}, err
+			}
+			return e.invocation.Runtime.ResumeRun(dispatch, command)
 		})
+
 	if err != nil {
 		return err
 	}

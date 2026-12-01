@@ -118,7 +118,7 @@ func (l *sessionLifecycle) switchSession(id string) {
 			return openTerminalSession(ctx, l.runtime, l.workbench, l.replayPolicy, id, "")
 		},
 		func(opened openedSession) error {
-			if result, accepted := opened.steer.Accepted(); accepted {
+			if result := opened.steer; result.Outcome() == mutation.Confirmed {
 				l.steering.receipts.confirm(result)
 			}
 			if err := l.installSnapshot(opened.snapshot); err != nil {

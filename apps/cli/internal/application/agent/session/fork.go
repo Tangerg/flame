@@ -35,7 +35,7 @@ func Fork(ctx context.Context, runtime forkRuntime, store *workbench.Store, requ
 	if err != nil {
 		return ForkResult{}, fmt.Errorf("reserve session fork: %w", err)
 	}
-	child, err := mutation.ConfirmAdmitted(ctx, mutation.AcknowledgementBackoff(), mutation.ReplayAdmission(policy, pending.Replay),
+	child, err := mutation.Submit(ctx, policy, pending.Replay,
 		func(ctx context.Context) (conversation.Session, error) {
 			if err := store.DispatchReady(); err != nil {
 				return conversation.Session{}, err

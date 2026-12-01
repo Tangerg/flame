@@ -11,12 +11,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type sessionBinding interface {
-	RollbackSession(context.Context, protocol.RollbackSessionRequest, protocol.CommandOptions) (*protocol.RollbackSessionResponse, error)
-	ExportSession(context.Context, protocol.ExportSessionRequest, protocol.CallOptions) (*protocol.ExportSessionResponse, error)
-	ImportSession(context.Context, protocol.ImportSessionRequest, protocol.CommandOptions) (*protocol.ImportSessionResponse, error)
-}
-
 var _ session.TransferService = (*Connection)(nil)
 
 func (r *Connection) RollbackSession(ctx context.Context, input conversation.RollbackSession) (conversation.RollbackResult, error) {
@@ -27,7 +21,7 @@ func (r *Connection) RollbackSession(ctx context.Context, input conversation.Rol
 	if err != nil {
 		return conversation.RollbackResult{}, err
 	}
-	response, err := r.sessions.RollbackSession(ctx, input.Parameters(), options)
+	response, err := r.client.RollbackSession(ctx, input.Parameters(), options)
 	if err != nil {
 		return conversation.RollbackResult{}, classifyError(err)
 	}
@@ -85,7 +79,7 @@ func (r *Connection) ExportSession(ctx context.Context, request session.ExportRe
 	if err := r.requireFeature(protocol.FeatureSessionExport); err != nil {
 		return session.Document{}, err
 	}
-	response, err := r.sessions.ExportSession(ctx, protocol.ExportSessionRequest{
+	response, err := r.client.ExportSession(ctx, protocol.ExportSessionRequest{
 		SessionID: request.SessionID, Format: request.Format,
 	}, r.callOptions())
 	if err != nil {
@@ -138,7 +132,7 @@ func (r *Connection) ImportSession(ctx context.Context, request session.ImportRe
 		return conversation.Session{}, fmt.Errorf("import session: decode artifact: %w", err)
 	}
 	options := r.commandOptions()
-	response, err := r.sessions.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: artifact}, options)
+	response, err := r.client.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: artifact}, options)
 	if err != nil {
 		return conversation.Session{}, classifyError(err)
 	}

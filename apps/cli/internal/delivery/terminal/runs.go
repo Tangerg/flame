@@ -115,33 +115,16 @@ func (r *runs) settleOpeningForShutdown() error {
 	return nil
 }
 
-func (r *runs) planShutdown(detach, stageable bool) (runShutdown, error) {
+func (r *runs) planShutdown(stageable bool) runShutdown {
 	if pending := r.execution.pendingCancel; pending != nil {
-		return runShutdown{owes: shutdownCancelsRun, target: pending.request, opening: pending.openingCommandID, replay: pending.replay}, nil
+		return runShutdown{owes: shutdownCancelsRun, target: pending.request, opening: pending.openingCommandID, replay: pending.replay}
 	}
-	if !detach {
-		if target, active := r.activeCancellation(); active {
-			replay, err := r.replayPolicy.NewGuard()
-			if err != nil {
-				return runShutdown{}, err
-			}
-			return runShutdown{owes: shutdownCancelsRun, target: target, opening: r.openingCommandForRun(target.RunID), replay: replay}, nil
-		}
-	}
-	if !stageable {
-		return runShutdown{}, nil
-	}
-	if detach {
+	if stageable {
 		if pending, found := r.queue.Head(r.session.current.ID); found && pending.Cancellation() != nil {
-			return runShutdown{owes: shutdownCancelsStart, pendingStart: pending}, nil
+			return runShutdown{owes: shutdownCancelsStart, pendingStart: pending}
 		}
-		return runShutdown{}, nil
 	}
-	pending, staged, err := r.stageOpeningCancellation()
-	if err != nil || !staged {
-		return runShutdown{}, err
-	}
-	return runShutdown{owes: shutdownCancelsStart, pendingStart: pending}, nil
+	return runShutdown{}
 }
 
 func (r *runs) finishShutdown(ctx context.Context, plan runShutdown) error {

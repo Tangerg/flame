@@ -14,6 +14,17 @@ import (
 )
 
 func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
+	if strings.TrimSpace(argument) == "retry" {
+		pending, ok := l.workbench.PendingSessionRollback(l.state.current.ID)
+		if !ok || pending.Restoration != nil {
+			return errors.New("no unconfirmed rollback for this session")
+		}
+		l.runSessionChange("retrying the original rollback", func(ctx context.Context) (rollbackSettlement, error) {
+			result, err := session.SubmitRollback(ctx, l.runtime, l.workbench, pending, l.replayPolicy)
+			return rollbackSettlement{result: result, err: err}, nil
+		}, l.applyRollbackSettlement)
+		return nil
+	}
 	request, err := parseRollbackArgument(l.state.current.ID, argument)
 	if err != nil {
 		return err
@@ -86,7 +97,7 @@ func (l *sessionLifecycle) rollbackSession(preview rollbackPreview) {
 		func(ctx context.Context) (rollbackSettlement, error) {
 			result, err := session.Rollback(
 				ctx, l.runtime, l.workbench, preview.settlement,
-				l.replayPolicy, runtimeRecoveryBackoff,
+				l.replayPolicy,
 			)
 			if !result.Outcome.Valid() {
 				return rollbackSettlement{}, err

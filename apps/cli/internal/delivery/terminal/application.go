@@ -105,7 +105,6 @@ type app struct {
 	queue          *workbench.Queue
 	workbench      *workbench.Store
 	localDirectory string
-	detachOnExit   bool
 
 	workbenchHealth workbenchHealth
 	confirmation    pressConfirmation
@@ -144,7 +143,7 @@ type appConfig struct {
 	pluginIssues   []extensions.SourceIssue
 	attachments    *attachment.Resolver
 	initialDraft   authoring.Message
-	recoveredSteer runworkflow.SteerRecovery
+	recoveredSteer runworkflow.SteerResult
 	settings       settings.Config
 
 	options        authoring.RunOptions
@@ -153,7 +152,6 @@ type appConfig struct {
 	workbench      *workbench.Store
 	editor         *draftEditor
 	localDirectory string
-	detachOnExit   bool
 }
 
 type terminalAppearance struct {
@@ -203,7 +201,6 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		queue:          cfg.queue,
 		workbench:      cfg.workbench,
 		localDirectory: cfg.localDirectory,
-		detachOnExit:   cfg.detachOnExit,
 		settings:       cfg.settings.Clone(),
 		options:        cfg.options,
 		syntax:         appearance.syntax,
@@ -281,7 +278,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.sessions = a.lifecycle
 	a.buildScreens(cfg)
 	a.registerCommands()
-	if result, accepted := cfg.recoveredSteer.Accepted(); accepted {
+	if result := cfg.recoveredSteer; result.Outcome() == mutation.Confirmed {
 		a.steering.receipts.confirm(result)
 	}
 	a.lifecycle.restore(cfg.snapshot)
@@ -429,8 +426,7 @@ func (a *app) Close(ctx context.Context) error {
 	closeErr := errors.Join(a.runtimeErr, a.runs.settleOpeningForShutdown())
 	a.closed = true
 	a.scope.Close()
-	shutdown, err := a.runs.planShutdown(a.detachOnExit, closeErr == nil)
-	closeErr = errors.Join(closeErr, err)
+	shutdown := a.runs.planShutdown(closeErr == nil)
 	a.runs.dropStream()
 	a.operations.Cancel(completionOperation)
 	a.extensions.cancelPluginCommands()

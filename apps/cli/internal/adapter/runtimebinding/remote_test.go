@@ -1,188 +1,74 @@
 package runtimebinding
 
 import (
-	"context"
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"sync"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
-	flameruntime "github.com/Tangerg/flame/runtime"
 )
 
 func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
-	target, owner, connection, created, attempts := remoteDeletionConnection(t, false)
-	profile := connection.Profile()
-	policy, err := mutation.NewReplayPolicy(profile.IdempotencyLimits(), time.Now)
+	configureIntegrationRuntime(t)
+	workspace := t.TempDir()
+	endpoint := runtimefixture.StartService(t, workspace, os.Environ())
+	target, err := url.Parse(endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var deletes atomic.Int32
+	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
+	proxy.ModifyResponse = func(response *http.Response) error {
+		if response.Request.Header.Get("X-Method") == "sessions.delete" && deletes.Add(1) == 1 {
+			_ = response.Body.Close()
+			panic(http.ErrAbortHandler)
+		}
+		return nil
+	}
+	server := httptest.NewServer(proxy)
+	t.Cleanup(server.Close)
+	owner := NewOwner(Config{ClientVersion: "test"})
+	t.Cleanup(func() {
+		if err := owner.Shutdown(t.Context()); err != nil {
+			t.Error(err)
+		}
+	})
+	connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := connection.CreateSession(t.Context(), conversation.CreateSession{Workspace: workspace})
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy, err := mutation.NewReplayPolicy(connection.Profile().IdempotencyLimits(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	store := workbench.OpenMemory()
 	t.Cleanup(func() { _ = store.Close() })
-	result, err := session.Delete(t.Context(), connection, store, created.ID, policy, mutation.AcknowledgementBackoff())
+	result, err := session.Delete(t.Context(), connection, store, created.ID, policy)
 	if err != nil || result.LocalCleanupError != nil {
-		t.Fatalf("remote deletion = %+v, %v", result, err)
+		t.Fatalf("delete after lost reply = %+v, %v", result, err)
 	}
-	keys := attempts()
-	if len(keys) != 2 || keys[0] == "" || keys[1] != keys[0] {
-		t.Fatalf("mutation identities across lost reply = %v", keys)
+	if deletes.Load() != 1 {
+		t.Fatalf("sent %d deletions, want one", deletes.Load())
 	}
-	if pending, exists := store.PendingSessionDeletion(created.ID); exists {
-		t.Fatalf("confirmed deletion is still in the Workbench: %+v", pending)
+	if _, ok := store.PendingSessionDeletion(created.ID); ok {
+		t.Fatal("confirmed deletion is still in the workbench")
 	}
-	if err := owner.Shutdown(t.Context()); err != nil {
-		t.Fatal(err)
+	if _, err := connection.GetSession(t.Context(), created.ID); !errors.Is(err, conversation.ErrSessionNotFound) {
+		t.Fatalf("session after deletion = %v", err)
 	}
-	if _, err := target.Discover(t.Context(), protocol.CallOptions{}); err != nil {
-		t.Fatalf("closing remote CLI connection stopped shared Runtime: %v", err)
-	}
-	if _, err := target.GetSession(t.Context(), protocol.GetSessionRequest{SessionID: created.ID}, protocol.CallOptions{}); !errors.Is(err, protocol.ErrSessionNotFound) {
-		t.Fatalf("committed deletion = %v", err)
-	}
-}
-
-func remoteDeletionConnection(t *testing.T, malformed bool) (
-	*flameruntime.Runtime, *Owner, *Connection, protocol.Session, func() []string,
-) {
-	t.Helper()
-	configureIntegrationRuntime(t)
-	target, err := flameruntime.Open(t.Context(), flameruntime.Config{
-		DataDirectory: runtimefixture.TempDirectory(t), DefaultWorkspacePath: runtimefixture.TempDirectory(t), UserHomePath: runtimefixture.TempDirectory(t), ConfigDirectories: []string{runtimefixture.TempDirectory(t)},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := target.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	created, err := target.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "shared target"}, protocol.CommandOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	remote := &remoteDeletionServer{t: t, target: target, malformed: malformed}
-	server := httptest.NewServer(remote)
-	t.Cleanup(server.Close)
-	owner := NewOwner(Config{RemoteToken: "test-token", ClientVersion: "test"})
-	t.Cleanup(func() {
-		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
-			t.Error(err)
-		}
-	})
-	connection, err := owner.Connection(t.Context(), settings.Runtime{Mode: settings.RuntimeRemote, Endpoint: server.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return target, owner, connection, *created, remote.attemptKeys
-}
-
-type remoteDeletionServer struct {
-	t         *testing.T
-	target    *flameruntime.Runtime
-	malformed bool
-	mu        sync.Mutex
-	keys      []string
-}
-
-func (s *remoteDeletionServer) attemptKeys() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]string(nil), s.keys...)
-}
-
-func (s *remoteDeletionServer) ServeHTTP(w http.ResponseWriter, request *http.Request) {
-	if request.URL.Path != "/v2/rpc" || request.Header.Get("Authorization") != "Bearer test-token" {
-		s.t.Errorf("remote request path/auth = %s, %t", request.URL.Path, request.Header.Get("Authorization") != "")
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	var envelope struct {
-		ID     jsontext.Value `json:"id"`
-		Method string         `json:"method"`
-		Params jsontext.Value `json:"params"`
-	}
-	if err := json.UnmarshalRead(request.Body, &envelope); err != nil {
-		s.t.Error(err)
-		return
-	}
-	var result any
-	var err error
-	switch envelope.Method {
-	case "runtime.discover":
-		result, err = s.target.Discover(request.Context(), protocol.CallOptions{RequestMeta: requestMeta("test")})
-	case "sessions.delete":
-		var lost bool
-		if lost, err = s.deleteSession(w, request, envelope.Params); lost {
-			return
-		}
-		result = struct{}{}
-	default:
-		s.t.Errorf("unexpected remote operation %s", envelope.Method)
-		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	if err != nil {
-		s.t.Error(err)
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	s.writeResult(w, envelope.ID, result)
-}
-
-func (s *remoteDeletionServer) deleteSession(w http.ResponseWriter, request *http.Request, params jsontext.Value) (bool, error) {
-	var parameters protocol.DeleteSessionRequest
-	if err := json.Unmarshal(params, &parameters); err != nil {
-		return false, err
-	}
-	key := request.Header.Get("Idempotency-Key")
-	err := s.target.DeleteSession(request.Context(), parameters, protocol.CommandOptions{
-		RequestMeta: requestMeta("test"), IdempotencyKey: key,
-		IdempotencyNamespace: request.Header.Get("Idempotency-Namespace"),
-	})
-	s.mu.Lock()
-	s.keys = append(s.keys, key)
-	attempt := len(s.keys)
-	s.mu.Unlock()
-	if err != nil || attempt != 1 {
-		return false, err
-	}
-	if s.malformed {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{}`)
-		return true, nil
-	}
-	transport, _, hijackErr := w.(http.Hijacker).Hijack()
-	if hijackErr != nil {
-		s.t.Error(hijackErr)
-		return true, nil
-	}
-	_ = transport.Close()
-	return true, nil
-}
-
-func (s *remoteDeletionServer) writeResult(w http.ResponseWriter, id jsontext.Value, result any) {
-	encoded, err := json.Marshal(struct {
-		JSONRPC string         `json:"jsonrpc"`
-		ID      jsontext.Value `json:"id"`
-		Result  any            `json:"result"`
-	}{JSONRPC: "2.0", ID: id, Result: result})
-	if err != nil {
-		s.t.Error(err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(encoded)
 }

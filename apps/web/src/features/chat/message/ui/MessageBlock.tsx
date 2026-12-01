@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence } from "motion/react";
 import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
-import { type TranscriptRow } from "@/features/agent/public/conversation";
+import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
 import {
   memo,
   useCallback,
@@ -43,7 +43,6 @@ import { Badge, quoteSourceProps } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
-import { SteerInputStatus } from "@/features/chat/message/ui/SteerInputStatus";
 
 type DraftReplacementScope = "draft" | HistoryEditScope;
 

@@ -82,9 +82,6 @@
     "CancelV1OutputWireCapabilities": {
       "additionalProperties": false,
       "properties": {
-        "fork": {
-          "type": "boolean"
-        },
         "list": {
           "type": "boolean"
         },
@@ -98,8 +95,7 @@
       "required": [
         "list",
         "load",
-        "resume",
-        "fork"
+        "resume"
       ],
       "type": "object"
     },
@@ -194,9 +190,6 @@
         "agentId": {
           "type": "string"
         },
-        "canFork": {
-          "type": "boolean"
-        },
         "capabilities": {
           "$ref": "#/$defs/CancelV1OutputWireCapabilities"
         },
@@ -238,7 +231,6 @@
         "machine",
         "agent",
         "connected",
-        "canFork",
         "events",
         "permissions"
       ],
@@ -291,9 +283,6 @@
     "CreateV1OutputWireCapabilities": {
       "additionalProperties": false,
       "properties": {
-        "fork": {
-          "type": "boolean"
-        },
         "list": {
           "type": "boolean"
         },
@@ -307,8 +296,7 @@
       "required": [
         "list",
         "load",
-        "resume",
-        "fork"
+        "resume"
       ],
       "type": "object"
     },
@@ -403,9 +391,6 @@
         "agentId": {
           "type": "string"
         },
-        "canFork": {
-          "type": "boolean"
-        },
         "capabilities": {
           "$ref": "#/$defs/CreateV1OutputWireCapabilities"
         },
@@ -447,7 +432,6 @@
         "machine",
         "agent",
         "connected",
-        "canFork",
         "events",
         "permissions"
       ],
@@ -476,226 +460,8 @@
       ],
       "type": "object"
     },
-    "ForkV1Input": {
-      "$ref": "#/$defs/ForkV1InputWireSessionRequest"
-    },
-    "ForkV1InputWireSessionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "ForkV1Output": {
-      "$ref": "#/$defs/ForkV1OutputWireSession"
-    },
-    "ForkV1OutputWireCapabilities": {
-      "additionalProperties": false,
-      "properties": {
-        "fork": {
-          "type": "boolean"
-        },
-        "list": {
-          "type": "boolean"
-        },
-        "load": {
-          "type": "boolean"
-        },
-        "resume": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "list",
-        "load",
-        "resume",
-        "fork"
-      ],
-      "type": "object"
-    },
-    "ForkV1OutputWireEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "ForkV1OutputWireOption": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind"
-      ],
-      "type": "object"
-    },
-    "ForkV1OutputWirePermissionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "options": {
-          "items": {
-            "$ref": "#/$defs/ForkV1OutputWireOption"
-          },
-          "type": "array"
-        },
-        "preview": {
-          "type": "string"
-        },
-        "selected": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "turnId",
-        "toolId",
-        "title",
-        "options",
-        "status"
-      ],
-      "type": "object"
-    },
-    "ForkV1OutputWireSession": {
-      "additionalProperties": false,
-      "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "canFork": {
-          "type": "boolean"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/ForkV1OutputWireCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/ForkV1OutputWireEvent"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/ForkV1OutputWirePermissionRequest"
-          },
-          "type": "array"
-        },
-        "turn": {
-          "$ref": "#/$defs/ForkV1OutputWireTurn"
-        }
-      },
-      "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "canFork",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "ForkV1OutputWireTurn": {
-      "additionalProperties": false,
-      "properties": {
-        "cancelRequested": {
-          "type": "boolean"
-        },
-        "id": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "stopReason": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "status",
-        "cancelRequested"
-      ],
-      "type": "object"
-    },
     "GetV1Input": {
-      "$ref": "#/$defs/GetV1InputWireSessionRequest"
-    },
-    "GetV1InputWireSessionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
+      "$ref": "#/$defs/SessionRequest"
     },
     "GetV1Output": {
       "$ref": "#/$defs/GetV1OutputWireSession"
@@ -703,9 +469,6 @@
     "GetV1OutputWireCapabilities": {
       "additionalProperties": false,
       "properties": {
-        "fork": {
-          "type": "boolean"
-        },
         "list": {
           "type": "boolean"
         },
@@ -719,8 +482,7 @@
       "required": [
         "list",
         "load",
-        "resume",
-        "fork"
+        "resume"
       ],
       "type": "object"
     },
@@ -815,9 +577,6 @@
         "agentId": {
           "type": "string"
         },
-        "canFork": {
-          "type": "boolean"
-        },
         "capabilities": {
           "$ref": "#/$defs/GetV1OutputWireCapabilities"
         },
@@ -859,7 +618,6 @@
         "machine",
         "agent",
         "connected",
-        "canFork",
         "events",
         "permissions"
       ],
@@ -915,9 +673,6 @@
     "ListV1OutputWireCapabilities": {
       "additionalProperties": false,
       "properties": {
-        "fork": {
-          "type": "boolean"
-        },
         "list": {
           "type": "boolean"
         },
@@ -931,8 +686,7 @@
       "required": [
         "list",
         "load",
-        "resume",
-        "fork"
+        "resume"
       ],
       "type": "object"
     },
@@ -989,9 +743,6 @@
     "OpenV1OutputWireCapabilities": {
       "additionalProperties": false,
       "properties": {
-        "fork": {
-          "type": "boolean"
-        },
         "list": {
           "type": "boolean"
         },
@@ -1005,8 +756,7 @@
       "required": [
         "list",
         "load",
-        "resume",
-        "fork"
+        "resume"
       ],
       "type": "object"
     },
@@ -1101,9 +851,6 @@
         "agentId": {
           "type": "string"
         },
-        "canFork": {
-          "type": "boolean"
-        },
         "capabilities": {
           "$ref": "#/$defs/OpenV1OutputWireCapabilities"
         },
@@ -1145,7 +892,6 @@
         "machine",
         "agent",
         "connected",
-        "canFork",
         "events",
         "permissions"
       ],
@@ -1183,9 +929,6 @@
     "PermissionV1OutputWireCapabilities": {
       "additionalProperties": false,
       "properties": {
-        "fork": {
-          "type": "boolean"
-        },
         "list": {
           "type": "boolean"
         },
@@ -1199,8 +942,7 @@
       "required": [
         "list",
         "load",
-        "resume",
-        "fork"
+        "resume"
       ],
       "type": "object"
     },
@@ -1295,9 +1037,6 @@
         "agentId": {
           "type": "string"
         },
-        "canFork": {
-          "type": "boolean"
-        },
         "capabilities": {
           "$ref": "#/$defs/PermissionV1OutputWireCapabilities"
         },
@@ -1339,7 +1078,6 @@
         "machine",
         "agent",
         "connected",
-        "canFork",
         "events",
         "permissions"
       ],
@@ -1399,9 +1137,6 @@
     "PromptV1OutputWireCapabilities": {
       "additionalProperties": false,
       "properties": {
-        "fork": {
-          "type": "boolean"
-        },
         "list": {
           "type": "boolean"
         },
@@ -1415,8 +1150,7 @@
       "required": [
         "list",
         "load",
-        "resume",
-        "fork"
+        "resume"
       ],
       "type": "object"
     },
@@ -1511,9 +1245,6 @@
         "agentId": {
           "type": "string"
         },
-        "canFork": {
-          "type": "boolean"
-        },
         "capabilities": {
           "$ref": "#/$defs/PromptV1OutputWireCapabilities"
         },
@@ -1555,7 +1286,6 @@
         "machine",
         "agent",
         "connected",
-        "canFork",
         "events",
         "permissions"
       ],
@@ -1581,6 +1311,18 @@
         "id",
         "status",
         "cancelRequested"
+      ],
+      "type": "object"
+    },
+    "SessionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     },

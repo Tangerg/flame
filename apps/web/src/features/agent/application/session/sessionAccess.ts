@@ -100,6 +100,7 @@ export interface AgentSessionViewPort {
   useCurrentRootRunning(): boolean;
   useHasPrecedingRootRun(runId: string | null): boolean;
   useRootNarrativeMessages(): Message[];
+  useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];
   useProblem(): DisplayedSessionProblem | null;
   useOpeningCommands(): readonly AgentOpeningCommand[];
@@ -122,7 +123,12 @@ export interface AgentSessionViewPort {
     toId: string,
     steer?: Required<Pick<NonNullable<Message["steer"]>, "runId" | "receipt">>,
   ): void;
-  appendLocalUserMessage(sessionId: string, messageId: string, input: AgentInput): void;
+  appendSteerInput(
+    sessionId: string,
+    messageId: string,
+    input: AgentInput,
+    steer: NonNullable<Message["steer"]>,
+  ): void;
   beginViewRefresh(sessionId: string, queued: QueuedRunEvents): AgentViewRefreshToken | null;
   commitViewRefresh(
     sessionId: string,

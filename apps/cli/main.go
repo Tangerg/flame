@@ -28,10 +28,7 @@ func run() int {
 	if err != nil {
 		return reportFailure(err, failureExitStatus)
 	}
-	owner, err := newRuntimeOwnerAt(flameHome)
-	if err != nil {
-		return reportFailure(err, failureExitStatus)
-	}
+	owner := newRuntimeOwnerAt(flameHome)
 	return runWithDependencies(runtimeDependencies(owner, filepath.Join(flameHome, "cli")), owner)
 }
 

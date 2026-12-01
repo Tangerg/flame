@@ -11,7 +11,11 @@ export { asItemId, asRunId, asSegmentId, asSessionId } from "./ids";
 export type { ItemId, RunId, SegmentId, SessionId } from "./ids";
 export type { MutationAttemptOptions, MutationPromise } from "./mutation";
 export { MutationLookupError } from "./mutation";
-export type { MutationJournalStorage, PluginCommandChange, PluginRecoveryResolution } from "./mutationJournal";
+export type {
+  MutationJournalStorage,
+  PluginCommandChange,
+  PluginRecoveryResolution,
+} from "./mutationJournal";
 export {
   MutationJournalCleanupError,
   MutationJournalError,
@@ -25,12 +29,7 @@ export { createMutationSettler } from "./mutationSettlement";
 export type { MutationSettler } from "./mutationSettlement";
 export type { Methods } from "./methods";
 export type { StreamingResult } from "./stream";
-export type {
-  RunOpeningResult,
-  RunCommandRecovery,
-  SteerCommandResult,
-  SteerMutationPromise,
-} from "./runCommands";
+export type { RunOpeningResult, RunCommandRecovery, SteerCommandResult } from "./runCommands";
 export { createFlameClient } from "./sdk";
 export type { FlameClient, FlameClientOptions } from "./sdk";
 export { HTTP_ENDPOINTS, PROTOCOL_VERSION } from "@flame/runtime-client/wire";

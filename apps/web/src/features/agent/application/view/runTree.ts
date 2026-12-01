@@ -56,8 +56,8 @@ export function selectCurrentRootAttention(view: AgentSessionView): AgentRootAtt
 
 export function selectRootNarrativeMessages(view: AgentSessionView): Message[] {
   const rootRunIds = new Set(selectRootRuns(view).map((run) => run.id));
-  const messages = view.messages.filter(
-    (message) => message.runId === null || rootRunIds.has(message.runId),
+  const messages = view.messages.filter((message) =>
+    message.runId === null ? !message.steer : rootRunIds.has(message.runId),
   );
   return messages.length > 0 ? messages : EMPTY_MESSAGES;
 }

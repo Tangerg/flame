@@ -42,17 +42,15 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 	}
 	label := mcp.ServerLabel(server)
 	presentation := m.session.context
-	admit := mutation.ReplayAdmission(m.replayPolicy, original.replay)
 	started := m.tasks.admissionMutation(mcpAuthorizationOperation,
 		func(ctx context.Context) (mcp.AuthorizationReference, error) {
-			if err := admit(); err != nil {
+			if err := m.replayPolicy.Admit(original.replay); err != nil {
 				return mcp.AuthorizationReference{}, err
 			}
 			return m.service.StartAuthorization(ctx, original.commandID, server)
 		},
 		func(reference mcp.AuthorizationReference, err error) {
 			if mutation.AcknowledgementUncertain(err) ||
-				errors.Is(err, authoring.ErrCommandOutcomeUnknown) ||
 				(recovering && errors.Is(err, authoring.ErrCommandNotDispatched)) {
 				m.pendingAuthorizationStarts[server] = original
 				m.message("MCP authorization outcome unknown · repeat /" + mcpAuthorizationCommand + " " + label + ": " + err.Error())

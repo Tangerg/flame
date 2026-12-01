@@ -18,6 +18,7 @@ import {
   ActionMenu,
   Badge,
   Button,
+  Checkbox,
   CodeBlock,
   Disclosure,
   Facts,
@@ -146,9 +147,10 @@ export function PackageManager() {
   const retained = catalog.data !== undefined && catalog.data.length > 0;
   const realization = packages.useFailure();
   const operations = packages.useOperations();
-  const [draft, setDraft] = useState({ signal: operations?.signal, source: "" });
-  if (draft.signal !== operations?.signal) setDraft({ signal: operations?.signal, source: "" });
-  const source = draft.source;
+  const [draft, setDraft] = useState({ signal: operations?.signal, source: "", isolated: false });
+  if (draft.signal !== operations?.signal)
+    setDraft({ signal: operations?.signal, source: "", isolated: false });
+  const { source, isolated } = draft;
   const [installed, setInstalled] = useState<{ signal: AbortSignal; installationId: string }>();
   const installedId =
     installed?.signal === operations?.signal ? installed?.installationId : undefined;
@@ -159,10 +161,10 @@ export function PackageManager() {
   const install = () => {
     if (!operations) return;
     return run(async () => {
-      const receipt = await operations.install({ source });
+      const receipt = await operations.install({ source, isolated });
       if (operations.signal.aborted) return { ok: true };
       setInstalled({ signal: operations.signal, installationId: receipt.installationId });
-      setDraft({ signal: operations.signal, source: "" });
+      setDraft({ signal: operations.signal, source: "", isolated: false });
       await catalog.refetch();
       return { ok: true };
     }, t("packages.install"));
@@ -180,7 +182,7 @@ export function PackageManager() {
               onChange={(event) => {
                 reset();
                 setInstalled(undefined);
-                setDraft({ signal: operations?.signal, source: event.target.value });
+                setDraft({ ...draft, source: event.target.value });
               }}
               pending={busy}
             />
@@ -195,6 +197,16 @@ export function PackageManager() {
             {t("packages.install")}
           </Button>
         </div>
+        <Checkbox
+          label={t("packages.requireIsolation")}
+          checked={isolated}
+          disabled={busy || !operations}
+          onCheckedChange={(isolated) => {
+            reset();
+            setInstalled(undefined);
+            setDraft({ ...draft, isolated });
+          }}
+        />
         <InstallFeedback
           error={error}
           installed={installedName ?? installedId}
@@ -467,6 +479,10 @@ function PackageRow({
       >
         <Facts
           values={[
+            [
+              t("packages.profile"),
+              t(installation.selected.isolated ? "packages.isolated" : "packages.standard"),
+            ],
             [t("packages.digest"), request.digest],
             [t("packages.source.label"), installation.source],
             [t("packages.releaseTracking"), tracking],

@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS, type Session } from "@flame/runtime-client/wire";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
 import { crashAfterGit, gitIn } from "./gitCrash";
 import { collectRunEvents, originalOpeningEvents } from "./observation";
@@ -10,19 +10,23 @@ import { collectRunEvents, originalOpeningEvents } from "./observation";
 describe("independent Session fork commit", () => {
   const fixture = useRuntimeFixture("fork-crash", { packages: ["providers"] });
 
-  it("publishes the admitted history and checkout after Runtime exits during the fork", async () => {
-    const source = join(fixture.root, "source");
+  const file = "tracked.txt";
+  const approved = "approved for fork\n";
+  const prompt = "E2E_FORK preserve this visible turn.";
+  let source: string;
+  let parent: Session;
+  let originalRunId: string;
+
+  beforeAll(async () => {
+    source = join(fixture.root, "source");
     await mkdir(source);
     const git = gitIn(source);
-    const file = "tracked.txt";
-    const approved = "approved for fork\n";
-    const prompt = "E2E_FORK preserve this visible turn.";
     await git("init", "--quiet", "--template=");
     await writeFile(join(source, file), "baseline\n");
     await git("add", "--", file);
     await git("commit", "--quiet", "-m", "baseline");
 
-    const parent = await fixture.client.sessions.create({
+    parent = await fixture.client.sessions.create({
       workspace: { path: source },
       title: "Parent",
     });
@@ -37,7 +41,12 @@ describe("independent Session fork commit", () => {
       run: { outcome: { type: "completed" } },
     });
 
+    originalRunId = originalTurn.result.runId;
     await writeFile(join(source, file), approved);
+  });
+
+  it("publishes the admitted history and checkout after Runtime exits during the fork", async () => {
+    const git = gitIn(source);
     const preview = await fixture.client.sessions.previewFork({ sessionId: parent.id });
     expect(preview.runs).toBe(1);
     expect(preview.patch).toContain(approved.trim());
@@ -91,7 +100,7 @@ describe("independent Session fork commit", () => {
     const child = asSessionId(receipt.result.id);
     const copied = await fixture.client.sessions.snapshot(child);
     expect(copied.runs).toHaveLength(1);
-    expect(copied.runs[0]).not.toMatchObject({ id: originalTurn.result.runId });
+    expect(copied.runs[0]).not.toMatchObject({ id: originalRunId });
     expect(copied.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ type: "userMessage", content: [{ type: "text", text: prompt }] }),

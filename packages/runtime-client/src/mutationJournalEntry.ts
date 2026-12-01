@@ -107,7 +107,6 @@ type JournalCommand = z.infer<typeof journalCommand>;
 
 const entrySchema = z.strictObject({
   delivery: z.enum(["reserved", "dispatched"]),
-  steerItemId: z.custom<string>(validSteerItem).nullable(),
   salt: boundedText,
   namespace: boundedText,
   fingerprint: digest,
@@ -133,10 +132,10 @@ export interface CapturedPluginCommand {
   request: CallPluginRequest;
 }
 
-export type DurableMutationIdentity = Readonly<Omit<JournalEntry, "delivery" | "steerItemId">>;
+export type DurableMutationIdentity = Readonly<Omit<JournalEntry, "delivery">>;
 
 export function mutationIdentity(entry: JournalEntry): DurableMutationIdentity {
-  const { delivery: _, steerItemId: __, ...identity } = entry;
+  const { delivery: _, ...identity } = entry;
   return identity;
 }
 
@@ -151,10 +150,6 @@ function commandMethod(command: JournalCommand): WireMethodName {
     case "method":
       return command.method;
   }
-}
-
-export function isSteerCommand(command: JournalCommand): boolean {
-  return command.kind === "run" && command.request.operation === "steer";
 }
 
 export function runtimeCommandMethod(command: JournalCommand): RuntimeCommandMethod | undefined {
@@ -172,14 +167,6 @@ export function validText(value: unknown, maximum: number): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= maximum;
 }
 
-export function validSteerItem(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    validateWire("RunAcceptance", { type: "notRecorded", candidateUserItemId: value }).length === 0
-  );
-}
-
 function isInstalledCommandRoute(value: unknown): value is PluginCallRoute {
   if (validateWire("PluginCallRoute", value, "request").length !== 0) return false;
   try {
@@ -193,11 +180,7 @@ export function decodeJournalEntry(value: unknown): JournalEntry | undefined {
   const admission = entrySchema.safeParse(value);
   if (!admission.success) return undefined;
   const entry = admission.data;
-  if (
-    entry.expiresAt <= entry.createdAt ||
-    (entry.steerItemId !== null && !isSteerCommand(entry.command))
-  )
-    return undefined;
+  if (entry.expiresAt <= entry.createdAt) return undefined;
   if (
     (entry.command.kind === "run" || entry.command.kind === "worktree") &&
     !matchesCommand(

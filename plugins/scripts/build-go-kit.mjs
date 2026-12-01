@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 const sdkPath = "github.com/Tangerg/flame/packages/go-sdk";
 const runtimePath = "github.com/Tangerg/flame/runtime";
 const pluginsPath = "github.com/Tangerg/flame/plugins";
-const cliPath = "github.com/Tangerg/flame/apps/cli";
+const toolingPath = "github.com/Tangerg/flame/tooling";
 const contractGenerator = `${sdkPath}/cmd/flame-sdk`;
 export function authorSDK(artifacts) {
   const version = artifacts.members[pluginsPath]?.requires[sdkPath];
@@ -42,11 +42,11 @@ export async function prepareDevelopmentTools({
   offline,
 }) {
   const sdk = authorSDK(artifacts);
-  const runtimeVersion = artifacts.members[cliPath]?.requires[runtimePath];
+  const runtimeVersion = artifacts.members[toolingPath]?.requires[runtimePath];
   const runtime = artifacts.modules[`${runtimePath}@${runtimeVersion}`];
   if (!runtime)
     throw new Error(
-      "the frozen CLI must select a prepared Runtime author tool artifact",
+      "the frozen tooling module must select a prepared Runtime author tool artifact",
     );
   const destination = join(output, "tools");
   await mkdir(destination);

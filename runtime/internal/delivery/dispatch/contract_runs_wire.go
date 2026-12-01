@@ -24,7 +24,7 @@ func registerRunUnions(s *Shapes) {
 	s.union(UnionSpec{
 		GoType: typeOf[protocol.RunAcceptance](),
 		Variants: []VariantSpec{
-			{Tag: string(protocol.RunAcceptanceNotRecorded), Optional: []string{"candidateUserItemId"}},
+			{Tag: string(protocol.RunAcceptanceNotRecorded)},
 			{Tag: string(protocol.RunAcceptanceAccepted), Required: []string{"runId", "segmentId", "sessionId"}, Optional: []string{"userItemId", "input"}},
 			{Tag: string(protocol.RunAcceptanceRetired), Required: []string{"runId", "segmentId", "sessionId"}, Optional: []string{"userItemId", "input"}},
 		},
@@ -410,7 +410,6 @@ func registerRunValues(s *Shapes) {
 	runAcceptanceIdentity = append(runAcceptanceIdentity, resourceIdentity("segmentId")...)
 	runAcceptanceIdentity = append(runAcceptanceIdentity, resourceIdentity("sessionId")...)
 	runAcceptanceIdentity = append(runAcceptanceIdentity, resourceIdentity("userItemId")...)
-	runAcceptanceIdentity = append(runAcceptanceIdentity, resourceIdentity("candidateUserItemId")...)
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RunAcceptance](), Constraints: runAcceptanceIdentity})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.CancelRunRequest](),
