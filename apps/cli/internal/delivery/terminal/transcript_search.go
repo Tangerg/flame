@@ -193,7 +193,7 @@ func (t *transcriptView) searchRows() []text.Row {
 	width := max(t.projected.Value().Width(), 1)
 	var rows []text.Row
 	for _, id := range t.order {
-		if body := t.entries[id].passive(); body != nil {
+		if body := t.entries[id].projection; body != nil {
 			rows = append(rows, body.Rows(width)...)
 		}
 	}
@@ -203,7 +203,7 @@ func (t *transcriptView) searchRows() []text.Row {
 func (t *transcriptView) entryAtRow(row int) (transcriptEntryID, int, bool) {
 	width, top := max(t.projected.Value().Width(), 1), 0
 	for _, id := range t.order {
-		body := t.entries[id].passive()
+		body := t.entries[id].projection
 		if body == nil {
 			continue
 		}

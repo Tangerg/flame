@@ -156,7 +156,6 @@ func (t *transcriptView) setSelectedEntry(id transcriptEntryID, source selection
 	}
 	t.selected = &id
 	if source == keyboardSelection {
-		t.selectionIntent = nil
 		t.selection.Clear()
 	}
 	t.syncSelectedEntry()
@@ -186,7 +185,7 @@ func (t *transcriptView) revealSelected() {
 	}
 	top, width := 0, max(t.projected.Value().Width(), 1)
 	for _, id := range t.order {
-		body := t.entries[id].passive()
+		body := t.entries[id].projection
 		if body == nil {
 			continue
 		}
@@ -253,7 +252,6 @@ func (t *transcriptView) copySelected() bool {
 }
 
 func (t *transcriptView) copySelection() {
-	t.restoreSelection()
 	value, err := t.selection.Text(t.content.Layout())
 	if err == nil {
 		t.copy(value)

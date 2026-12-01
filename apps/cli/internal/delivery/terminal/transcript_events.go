@@ -74,8 +74,6 @@ func (t *transcriptView) begin(block conversation.Block) error {
 		return err
 	}
 	live.id = t.place(live.block, liveEntry)
-	t.entries[live.id].document = document
-	t.rebuildWindow()
 	t.history.Append(block.RunID, live.id)
 	t.textStreams[key] = live
 	return nil
@@ -113,6 +111,10 @@ func (t *transcriptView) prepareLiveText(live *liveText) error {
 	live.block = next
 	if entry := t.entries[live.id]; entry != nil {
 		entry.content = live.block
+		entry.projection = live.document.Current().Body.(*transcriptEntry)
+		if err := t.content.Replace(entry.nativeID, entry.projection); err != nil {
+			return err
+		}
 	}
 	return nil
 }
