@@ -77,9 +77,9 @@ without opening a new authority epoch.
 
 The process driver can return an unconfirmed resource after its close
 deadline. `Driver.Reconcile` can settle a specific live attempt after local
-cleanup. The Host close path has no continuation that advances these original
-attempts when the runner becomes reachable again, and startup `Recover` is for
-earlier authority epochs.
+cleanup. The v0.5.0 Host close path had no continuation to advance those original
+attempts when the runner returned. Startup `Recover` addresses earlier
+authority epochs.
 
 The process driver now continues reconciliation on the original runner and
 resource handle after the observer's deadline. A product regression restores the
