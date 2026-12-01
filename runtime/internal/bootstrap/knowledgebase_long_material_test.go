@@ -78,18 +78,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")
 	r := poMCPOpen(t, cfg)
-	activateModelProviders(r)
-	if _, err := r.host.application.delivery.Models.ListProviders(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	base, token := provider.URL+"/v1", "local-long-material"
-	for _, name := range []string{"openai", "openai-compatible"} {
-		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: name,
-			BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &base},
-			APIKey:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &token},
-		}, "long-material-provider-"+name)
-	}
-	r.must(delivery.ModelsSetEmbeddingRole, protocol.EmbeddingRole{Provider: "openai", Model: "text-embedding-3-small"}, "long-material-embedding")
+	configureKnowledgeProviders(r, provider.URL+"/v1", "local-long-material")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "knowledgebase"}
 	for _, tool := range r.poMCPTools(server, func(tools []protocol.MCPTool) bool {

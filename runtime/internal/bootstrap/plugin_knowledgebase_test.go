@@ -28,12 +28,17 @@ import (
 
 func knowledgebaseRequests(t *testing.T, installation *protocol.PluginInstallation) func(string, any) protocol.CallPluginRequest {
 	t.Helper()
-	contract, err := plugincontract.ParseCapability([]byte(testsupport.KnowledgebaseCapabilityJSON))
+	return installedCapabilityRequests(t, installation, "knowledgebase-operations", testsupport.KnowledgebaseCapabilityJSON)
+}
+
+func installedCapabilityRequests(t *testing.T, installation *protocol.PluginInstallation, contribution, descriptor string) func(string, any) protocol.CallPluginRequest {
+	t.Helper()
+	contract, err := plugincontract.ParseCapability([]byte(descriptor))
 	if err != nil {
 		t.Fatal(err)
 	}
 	route := protocol.PluginCallRoute{
-		InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: "knowledgebase-operations",
+		InstallationID: installation.ID, Digest: installation.Selected.Digest, Contribution: contribution,
 		Contract: contract.Identity().String(), Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
 	}
 	return func(method string, input any) protocol.CallPluginRequest {
@@ -99,14 +104,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")
 	r := poMCPOpen(t, cfg)
-	baseURL, key := provider.URL+"/v1", "local-embedding-fixture"
-	activateModelProviders(r)
-	if _, err := r.host.application.delivery.Models.ListProviders(t.Context()); err != nil {
-		t.Fatalf("installed provider catalog: %v", err)
-	}
-	r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: "openai-compatible", BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &baseURL}, APIKey: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &key}}, "configure-chat")
-	r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: "openai", BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &baseURL}, APIKey: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &key}}, "configure-embedding")
-	r.must(delivery.ModelsSetEmbeddingRole, protocol.EmbeddingRole{Provider: "openai", Model: "text-embedding-3-small"}, "select-embedding")
+	configureKnowledgeProviders(r, provider.URL+"/v1", "local-embedding-fixture")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	if len(installed.Selected.Diagnostics) != 0 || len(installed.Selected.Contributions) != 2 {
 		t.Fatalf("knowledge package was not admitted: %+v", installed.Selected)
