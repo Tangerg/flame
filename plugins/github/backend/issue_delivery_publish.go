@@ -114,12 +114,25 @@ func (c *connector) publishIssueDelivery(ctx context.Context, command pluginmcp.
 	if err != nil {
 		return zero, err
 	}
-	return c.publishAuthorizedIssue(ctx, command.Input, string(command.ID), admitted, method, nil)
+	key := string(command.ID)
+	receipt, decisionErr := c.publishAuthorizedIssue(ctx, key, admitted, method, nil)
+	if _, refused := classify(decisionErr); !refused {
+		return receipt, decisionErr
+	}
+	// Frame can recover a refused human command before an approved publication exists.
+	original, err := pluginstorage.Command(ctx, c.store.db, method.Name(), key, admitted, classify, func(context.Context, wire.PublishIssueDeliveryInput) (pluginstorage.CommandPlan[wire.IssueDeliveryReceipt], error) {
+		return pluginstorage.CommandPlan[wire.IssueDeliveryReceipt]{}, decisionErr
+	})
+	// A prior receipt must not disclose the delivery to a caller who just lost access.
+	if _, persistedRefusal := classify(err); issueAccessLost(decisionErr) && (err == nil || persistedRefusal) {
+		return zero, decisionErr
+	}
+	return original, err
 }
 
 type issuePublishAuthorization func(context.Context, bool) error
 
-func (c *connector) publishAuthorizedIssue(ctx context.Context, input wire.PublishIssueDeliveryInput, key string, admitted framevalue.JSON, method *frame.Method, authorize issuePublishAuthorization) (wire.IssueDeliveryReceipt, error) {
+func (c *connector) publishAuthorizedIssue(ctx context.Context, key string, admitted framevalue.JSON, method *frame.Method, authorize issuePublishAuthorization) (wire.IssueDeliveryReceipt, error) {
 	var zero wire.IssueDeliveryReceipt
 	if c.issuePolicy == nil {
 		return zero, refused(refusalNotFound, "issue delivery is not configured")
@@ -128,6 +141,10 @@ func (c *connector) publishAuthorizedIssue(ctx context.Context, input wire.Publi
 		if err := authorize(ctx, false); err != nil {
 			return zero, err
 		}
+	}
+	var input wire.PublishIssueDeliveryInput
+	if err := admitted.Decode(&input); err != nil {
+		return zero, err
 	}
 	scope := c.issueScope()
 	work, err := c.store.readIssueDelivery(ctx, scope, input.ID)

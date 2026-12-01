@@ -191,7 +191,10 @@ original GitHub comment receipt. If GitHub could have accepted a write but its
 response was lost, the delivery remains unconfirmed and the original command
 does not post a second comment. Closing the Issue, removing its label or losing
 repository access blocks a new post and hides the delivery from new reads.
-The original verification progress and receipts stay with the delivery.
+If an access or evidence check refuses a Runtime approval command, retrying its
+key through the original binding returns the recorded reason. Once the checks
+pass, a fresh approval can use a new key. The verification progress and
+receipts stay with the delivery.
 When GitHub restores eligibility, the same delivery becomes visible again.
 Changes to verification settings preserve visible reports and receipts.
 Further verification and new publication require the delivery's captured policy.

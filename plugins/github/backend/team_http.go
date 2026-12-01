@@ -253,7 +253,7 @@ func (c *connector) approveTeamHTTP(w http.ResponseWriter, r *http.Request, host
 		}
 		return nil
 	}
-	receipt, err := c.publishAuthorizedIssue(ctx, input, mobileApprovalKey(id, input.Digest), data, method, authorize)
+	receipt, err := c.publishAuthorizedIssue(ctx, mobileApprovalKey(id, input.Digest), data, method, authorize)
 	c.noticeTeamChange()
 	if err != nil {
 		portalError(ctx, w, err)

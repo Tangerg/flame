@@ -256,6 +256,12 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 		return
 	}
 	signer := grant("authorized-signoff", "publisher", true, true)
+	fixture.completeChecks.Store(false)
+	mobile(signer, http.MethodPost, "/approve", body, http.StatusConflict)
+	if fixture.posts.Load() != 0 {
+		t.Fatal("incomplete checks published the mobile approval")
+	}
+	fixture.completeChecks.Store(true)
 	receipt := mobile(signer, http.MethodPost, "/approve", body, http.StatusOK)
 	if !strings.Contains(string(receipt), fixture.head) || !strings.Contains(string(receipt), "issuecomment-701") || fixture.posts.Load() != 1 {
 		t.Fatalf("mobile authorization failed to use the original publication: %s", receipt)

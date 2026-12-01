@@ -127,6 +127,7 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 		return decodeIssueDelivery[testsupport.GitHubIssueDeliveryPage](t, call(testsupport.GitHubIssueDeliveriesV1Method, testsupport.GitHubIssueDeliveriesInput{ProjectId: project.ID}, ""))
 	}
 	publish := func(row *testsupport.GitHubIssueDelivery, digest, key string) *protocol.CallPluginResponse {
+		t.Helper()
 		return call(testsupport.GitHubPublishIssueDeliveryV1Method, testsupport.GitHubPublishIssueDeliveryInput{Id: row.Id, Digest: digest}, key)
 	}
 	wait := func(number, status string) *testsupport.GitHubIssueDelivery {
@@ -217,6 +218,10 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	fixture.completeChecks.Store(true)
 	fixture.webhook(t, port, "refresh-complete", githubIssueFixtureSecret, http.StatusNoContent)
 	first, second = wait("41", "ready"), wait("42", "ready")
+	fixture.revokeLabel.Store(true)
+	assertIssueDeliveryRefused(t, publish(second, *second.Digest, "withdrawn-before-publish"), "not_found", "no longer authorized")
+	fixture.revokeLabel.Store(false)
+	assertIssueDeliveryRefused(t, publish(second, *second.Digest, "withdrawn-before-publish"), "not_found", "no longer authorized")
 	fixture.completeChecks.Store(false)
 	assertIssueDeliveryRefused(t, publish(first, *first.Digest, "incomplete-before-publish"), "conflict", "complete, passing GitHub checks")
 	if fixture.posts.Load() != 0 || first.ApprovedAt != nil || first.Receipt != nil {
@@ -224,6 +229,10 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	}
 	t.Log("incomplete CI blocked a draft and invalidated a previously complete approval packet at publish time")
 	fixture.completeChecks.Store(true)
+	assertIssueDeliveryRefused(t, publish(first, *first.Digest, "incomplete-before-publish"), "conflict", "complete, passing GitHub checks")
+	if fixture.posts.Load() != 0 {
+		t.Fatal("retrying a refused approval after CI passed published the report")
+	}
 	published := decodeIssueDelivery[testsupport.GitHubPublishIssueDeliveryV1OutputWireIssueDeliveryReceipt](t, publish(first, *first.Digest, "approve-original"))
 	if published.Head != fixture.head || published.Digest != *first.Digest || published.Comment == nil || published.Comment.Body != *first.Draft || !strings.Contains(published.Comment.Body, accepted.RunID) || fixture.posts.Load() != 1 {
 		t.Fatalf("publication did not retain the approved report and upstream receipt: %+v", published)
