@@ -408,7 +408,7 @@ func githubIssueFixturePackage(t *testing.T, endpoint, origin string) string {
 	if err := os.Mkdir(bin, 0700); err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(t.Context(), filepath.Join(goruntime.GOROOT(), "bin", "go"), "test", "-c", "-o", filepath.Join(bin, "github"), "./github/backend")
+	command := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", filepath.Join(bin, "github"), "./github/backend")
 	command.Dir = plugins
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("build GitHub fixture: %v\n%s", err, output)

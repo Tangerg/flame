@@ -18,7 +18,7 @@ func TestMain(tests *testing.M) { os.Exit(disttest.Run(tests, prepareDistributio
 func prepareDistribution(ctx context.Context, deployment localruntime.Distribution) error {
 	_, source, _, _ := runtime.Caller(0)
 	repository := filepath.Clean(filepath.Join(filepath.Dir(source), "../.."))
-	buildCompanions := exec.CommandContext(ctx, filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-mod=readonly", "-trimpath", "-o", deployment.Directory(),
+	buildCompanions := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-trimpath", "-o", deployment.Directory(),
 		"github.com/Tangerg/frame/cmd/frame-runner", "github.com/Tangerg/flame/runtime/cmd/flame-worktree-writer", "github.com/Tangerg/flame/runtime/cmd/flame-plugin-sandbox")
 	buildCompanions.Dir = filepath.Join(repository, "tooling")
 	buildCompanions.Env = append(os.Environ(), "GOWORK=off")

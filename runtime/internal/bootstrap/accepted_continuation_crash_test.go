@@ -122,9 +122,9 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		installAcceptedCrash(stores, phase, &waitingHead)
 		cfg = protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 		cfg.approvalMode = approval.ModeSafe
-		host, api = buildProtocolRuntime(t, cfg, home)
-		defer host.Close()
-		endpoint = host.Endpoint()
+		restarted, _ := buildProtocolRuntime(t, cfg, home)
+		defer restarted.Close()
+		endpoint = restarted.Endpoint()
 		stored, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(started.RunID))
 		if err != nil || !found {
 			t.Fatalf("cold waiting handoff=%t,%v", found, err)
