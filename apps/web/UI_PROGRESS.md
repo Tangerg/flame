@@ -3419,6 +3419,57 @@ The baseline and restarted Runtime processes used the documented second
 interrupt during drain. The private processes, app registration, profiles,
 ports, fixture data, logs and worktree build outputs were removed.
 
+### Show the required reload in installed views (2026-12-02)
+
+The [Files observation check](#keep-files-available-when-file-observation-fails-2026-12-02)
+captured two descriptions after the same Runtime restart. The Composer
+offered Reload window for the connected Runtime. The selected Files pane
+reported a generic plugin load or display failure.
+
+`ComponentBoundary` now recognizes the Frame SDK's `reload_required`
+error and gives `ComponentRecovery` the existing localized reload notice.
+The notice is a status and offers the window reload action inside the
+pane. That action is reachable when a full-width view covers the
+Composer. Genuine rendering, connection and reload failures keep their
+error feedback. [WAI-ARIA status](https://www.w3.org/TR/wai-aria-1.2/#status)
+
+#### Embedded Wails and private Runtime
+
+- In signed Wails v3.1.0 on `7085af99c`, a left-tiled Chinese light
+  window opened Files from the Dock catalog. Return opened `reading.md`
+  and Escape restored focus to its row. The conversation draft remained
+  visible.
+- A real Runtime shutdown showed the unavailable banner. A new Runtime
+  instance came up on the same endpoint and store. After reattachment, the
+  Composer and Files both displayed the same reload instruction. Opening
+  Files full width left its
+  recovery action visible. One Tab reached Reload window and Return
+  reloaded the window.
+- The full-width Files view reopened `reading.md` from the new Runtime.
+  Escape restored the row. Opening Files back in the Dock exposed the
+  conversation. Command-L focused the Composer and the final draft read
+  `Keep this draft during plugin reload. Continued after reload.`. Switching
+  the recovered window to dark kept the file row and draft visible.
+
+The provider served three loopback model-catalog reads and received zero
+generation requests. The second Runtime used the documented second
+interrupt during drain. Ordinary plugin render failures, reload
+rejection and VoiceOver speech were outside the native sample. The
+window switched to English during the outage and returned to Chinese
+on reattachment. The follow-up will check that transition with an
+explicitly selected language.
+
+#### Repository checks
+
+Runtime build and production desktop packaging passed. Web types, 84
+Web contracts, dependency boundaries, five Lab documents, eight locales,
+bootstrap, installed resources, 26 bundle checks, production plugin
+linkage, scoped formatting and `make check-native` passed. The private
+bundle passed strict macOS signature verification. Browser visual suites
+and performance benchmarks were outside this batch. The private app,
+Runtime and provider exited. Their app registration, profiles, ports,
+fixtures, logs, build outputs and package cache were removed.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

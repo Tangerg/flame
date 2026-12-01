@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { Button } from "@flame/ui/button";
+import { FrameError } from "@frame/sdk";
 import { FailureDetails } from "@/ui/index";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import {
@@ -82,7 +83,7 @@ export function componentFailureScope(
   return `installed component\ninstallation: ${component.installationId}\nrelease: ${component.digest}\ncomponent: ${component.componentId}\nruntime generation: ${generation.processGeneration}`;
 }
 
-type ComponentFailure = { error: unknown; diagnostics?: string };
+type ComponentFailure = { kind: "render"; diagnostics?: string } | { kind: "reload_required" };
 
 export class ComponentBoundary extends Component<
   {
@@ -106,29 +107,35 @@ export class ComponentBoundary extends Component<
     return props.resetKey !== state.resetKey ? { failure: null, resetKey: props.resetKey } : null;
   }
   static getDerivedStateFromError(error: unknown) {
-    return { failure: { error } };
+    const failure: ComponentFailure =
+      error instanceof FrameError && error.code === "reload_required"
+        ? { kind: "reload_required" }
+        : { kind: "render" };
+    return { failure };
   }
   override componentDidCatch(error: unknown, info: ErrorInfo) {
-    const diagnostics = [
-      failureDiagnostics(this.props.scope, error),
-      `react component stack: ${info.componentStack ?? "unavailable"}`,
-    ].join("\n");
-    this.setState({ failure: { error, diagnostics } });
-    this.props.report?.(error, diagnostics);
+    if (this.state.failure?.kind === "render") {
+      const diagnostics = [
+        failureDiagnostics(this.props.scope, error),
+        `react component stack: ${info.componentStack ?? "unavailable"}`,
+      ].join("\n");
+      this.setState({ failure: { kind: "render", diagnostics } });
+      this.props.report?.(error, diagnostics);
+    }
     this.props.onFailure?.();
   }
   override render() {
-    if (this.state.failure && this.props.report) return null;
-    return this.state.failure ? (
+    const { failure } = this.state;
+    if (!failure) return this.props.children;
+    if (this.props.report) return null;
+    return (
       <>
         {this.props.fallback}
-        <ComponentRecovery failure="render" reload={this.props.reload} />
-        {this.state.failure.diagnostics && (
-          <FailureDetails diagnostics={this.state.failure.diagnostics} />
+        <ComponentRecovery failure={failure.kind} reload={this.props.reload} />
+        {failure.kind === "render" && failure.diagnostics && (
+          <FailureDetails diagnostics={failure.diagnostics} />
         )}
       </>
-    ) : (
-      this.props.children
     );
   }
 }
@@ -142,12 +149,18 @@ function ComponentRecovery({
   failure,
   reload,
 }: {
-  failure: "render" | "connection";
+  failure: ComponentFailure["kind"] | "connection";
   reload?: () => Promise<void>;
 }) {
   const t = useT();
   const [pending, setPending] = useState(false);
   const [diagnostics, setDiagnostics] = useState<string>();
+  const reloadRequired = failure === "reload_required";
+  const message = reloadRequired
+    ? "packages.reloadRequired"
+    : failure === "render"
+      ? "packages.module.failed"
+      : "packages.module.unavailable";
   const retry = async () => {
     if (!reload || pending) return;
     setPending(true);
@@ -160,8 +173,8 @@ function ComponentRecovery({
     }
   };
   return (
-    <div role="alert">
-      <p>{t(failure === "render" ? "packages.module.failed" : "packages.module.unavailable")}</p>
+    <div role={reloadRequired && !diagnostics ? "status" : "alert"}>
+      <p>{t(message)}</p>
       {reload && (
         <Button
           pending={pending}
