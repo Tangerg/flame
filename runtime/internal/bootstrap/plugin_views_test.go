@@ -21,6 +21,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
 	framecall "github.com/Tangerg/frame/call"
+	framehost "github.com/Tangerg/frame/host"
 	framevalue "github.com/Tangerg/frame/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -245,7 +246,8 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 	if err != nil || readErr != nil || string(body) != string(authored) {
 		t.Fatalf("schedule component bytes: %v, %v", err, readErr)
 	}
-	r.poMCPTools(&protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}, scheduleToolsReady)
+	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	r.poMCPTools(&server, scheduleToolsReady)
 	for index, cron := range []string{"0 * * * *", "0 9 * * *"} {
 		readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{Enabled: true, Title: "Inspect", Instructions: "Inspect current work", Cron: cron, TimeZone: "UTC"}), fmt.Sprintf("create-%d", index))
 	}
@@ -296,10 +298,16 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 	if !reflect.DeepEqual(restarted.Data[0].Selected.Components, installed.Selected.Components) {
 		t.Fatal("restart changed admitted components")
 	}
+	r.poMCPTools(&server, scheduleToolsReady)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-schedules")
 	refused := r.endpoint.Invoke(t.Context(), delivery.PluginsReadResource, resource, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if !errors.Is(refused.Failure, protocol.ErrPluginDisabled) {
 		t.Fatalf("disabled schedule page: %v", refused.Failure)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	if err := r.framework.WaitRetired(ctx, framehost.InstallationID(installed.ID)); err != nil {
+		t.Fatalf("retire disabled schedule backend before uninstall: %v", err)
 	}
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-schedules")
 	result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, protocol.CallPluginRequest{

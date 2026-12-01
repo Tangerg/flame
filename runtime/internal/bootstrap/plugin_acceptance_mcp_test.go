@@ -27,6 +27,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 
+	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -34,31 +35,32 @@ import (
 )
 
 type poMCPRuntime struct {
-	t        *testing.T
-	host     *Instance
-	api      *delivery.Handler
-	endpoint *delivery.Endpoint
-	closed   bool
+	t         *testing.T
+	host      *Instance
+	framework framehost.Host
+	api       *delivery.Handler
+	endpoint  *delivery.Endpoint
+	closed    bool
 }
 
 func poMCPOpen(t *testing.T, cfg assemblyConfig) *poMCPRuntime {
 	t.Helper()
-	host, api := buildPluginProtocolRuntime(t, cfg)
-	runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+	host, api, framework := buildPluginProtocolRuntime(t, cfg)
+	runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint(), framework: framework}
 	t.Cleanup(runtime.close)
 	return runtime
 }
 
-func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) (*Instance, *delivery.Handler) {
+func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) (*Instance, *delivery.Handler, framehost.Host) {
 	t.Helper()
-	host := assembleTestRuntime(t, cfg)
+	host, framework := assembleTestRuntimeWithFramework(t, cfg)
 	api, err := pluginProtocolHandler(host, cfg)
 	if err != nil {
 		_ = host.Close()
 		t.Fatalf("build plugin delivery handler: %v", err)
 	}
 	startTestRuntime(t, host, api, cfg.stores)
-	return host, api
+	return host, api, framework
 }
 
 func pluginProtocolHandler(host *Instance, cfg assemblyConfig) (*delivery.Handler, error) {

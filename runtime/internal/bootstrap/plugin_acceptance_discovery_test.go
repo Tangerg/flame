@@ -104,7 +104,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	}
 	cfg.modelProviders = testChatResolver(client)
 
-	host, api := buildPluginProtocolRuntime(t, cfg)
+	host, api, _ := buildPluginProtocolRuntime(t, cfg)
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)
