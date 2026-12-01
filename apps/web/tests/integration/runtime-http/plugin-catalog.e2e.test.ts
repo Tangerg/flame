@@ -1,15 +1,17 @@
 import { QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
+import { createSidecarClient } from "@flame/runtime-client";
 import { HTTP_HEADERS, type PluginInstallation } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { definePlugin } from "@/extensions/definePlugin";
-import { contributionsTo } from "@/extensions/kernel";
-import { RuntimeConnectionGeneration } from "@/features/connection/public/services";
-import { ComponentModules } from "@/features/plugins/adapters/componentModules";
-import { createInstalledPackageState, PACKAGES_KEY } from "@/features/plugins/adapters/packages";
+import { contributionsTo, subscribeContributions } from "@/extensions/kernel";
+import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
+import { RUNTIME_STREAM } from "@/features/connection/public/services";
+import { createInstalledPluginLoader } from "@/features/plugins";
+import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlugins";
+import { PACKAGES_KEY } from "@/features/plugins/adapters/packages";
 import { ProviderSelectionCommands } from "@/features/plugins/adapters/providerSelectionCommands";
-import { registerPackageContributions } from "@/features/plugins/contributions";
 import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { createAppearanceProjection } from "@/lib/appearance";
@@ -157,45 +159,43 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const appearance = createAppearanceStore(() => localStorage);
     const namespace = fixture.negotiated?.limits.idempotency.namespace;
     if (!namespace) throw new Error("the Runtime store was not negotiated");
-    const packages = createInstalledPackageState(() => namespace);
+    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+    web.connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
+    const installed = createInstalledPlugins(
+      {
+        client: () => client,
+        useStoreNamespace: () => namespace,
+        openBrowserRealmClient: () => fixture.createRuntimeClient(),
+      },
+      workspace.access,
+      {
+        preference: {
+          read: appearance.getState,
+          edit: appearance.getState,
+          subscribe: appearance.subscribe,
+        },
+        appearance: createAppearanceProjection(),
+        system: { scheme: () => "light", subscribe: () => () => {} },
+        fonts: { isAvailable: () => false, hasTabularFigures: () => false },
+      },
+      async () => {
+        throw new Error("the test does not save files");
+      },
+    );
     const realizedChange = Promise.withResolvers<void>();
     let observations = 0;
-    const stopObserving = packages.workflows.subscribe(() => {
+    const stopObserving = installed.access.workflows.subscribe(() => {
       if (++observations === 2) realizedChange.resolve();
     });
-    const modules = new ComponentModules(() => fixture.createRuntimeClient());
-    const generation = RuntimeConnectionGeneration.forProcess(
-      "package-catalog",
-      namespace,
-      endpoint(),
-    );
     const host = await startKernel([
       definePlugin({
-        name: "flame.test.installed-package-catalog",
-        setup(ctx) {
-          registerPackageContributions(
-            packages,
-            ctx.contributions,
-            client,
-            modules,
-            generation,
-            workspace.access,
-            {
-              preference: {
-                read: appearance.getState,
-                edit: appearance.getState,
-                subscribe: appearance.subscribe,
-              },
-              appearance: createAppearanceProjection(),
-              system: { scheme: () => "light", subscribe: () => () => {} },
-              fonts: { isAvailable: () => false, hasTabularFigures: () => false },
-            },
-            async () => {
-              throw new Error("the test does not save files");
-            },
-          );
-        },
+        name: "flame.test.runtime-stream",
+        provides: { stream: RUNTIME_STREAM },
+        setup: () => ({ stream: web.connection.stream }),
       }),
+      createInstalledPluginLoader(installed),
     ]);
     const queryKey = [PACKAGES_KEY];
     try {
@@ -227,12 +227,31 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       } finally {
         close();
       }
+
+      const original = web.connection.stream.connectionGeneration();
+      if (!original) throw new Error("the installed catalog lost its connection");
+      const next = Promise.withResolvers<void>();
+      const stop = subscribeContributions(() => {
+        const replacement = contributionsTo(DATA_PROVIDER).find(({ key }) => key === PACKAGES_KEY);
+        if (replacement && replacement.item !== provider.item) next.resolve();
+      });
+      try {
+        web.connection.stream.reportConnectionLoss(original);
+        await web.connection.status.refresh();
+        await within(next.promise, "the catalog owned by the reconnected Runtime");
+        const selected = contributionsTo(DATA_PROVIDER).filter(({ key }) => key === PACKAGES_KEY);
+        expect(selected).toHaveLength(1);
+        const rows = (await selected[0]!.item.fetcher()) as PluginInstallation[];
+        expect(rows.find(({ id }) => id === initial.id)?.enabled).toBe(false);
+      } finally {
+        stop();
+      }
     } finally {
       release.resolve();
       stopObserving();
       await stopKernel(host);
       queryClient.removeQueries({ queryKey });
-      await modules.close();
+      await installed.dispose();
       workspace.dispose();
       web.dispose();
       await client.close();
