@@ -1,7 +1,7 @@
 package integration
 
 import (
-	"fmt"
+	"context"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -10,61 +10,30 @@ import (
 	"testing"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
-func TestMain(tests *testing.M) {
-	deployment, _, err := localruntime.CurrentDistribution()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	packages := deployment.PluginDirectory()
-	if os.Getenv("FLAME_TEST_FIRST_PARTY_DIRECTORY") == packages {
-		os.Exit(tests.Run())
-	}
+func TestMain(tests *testing.M) { os.Exit(disttest.Run(tests, prepareDistribution)) }
+
+func prepareDistribution(ctx context.Context, deployment localruntime.Distribution) error {
 	_, source, _, _ := runtime.Caller(0)
 	repository := filepath.Clean(filepath.Join(filepath.Dir(source), "../.."))
-	buildCompanions := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-mod=readonly", "-trimpath", "-o", deployment.Directory(),
+	buildCompanions := exec.CommandContext(ctx, filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-mod=readonly", "-trimpath", "-o", deployment.Directory(),
 		"github.com/Tangerg/frame/cmd/frame-runner", "github.com/Tangerg/flame/runtime/cmd/flame-worktree-writer", "github.com/Tangerg/flame/runtime/cmd/flame-plugin-sandbox")
 	buildCompanions.Dir = filepath.Join(repository, "tooling")
 	buildCompanions.Env = append(os.Environ(), "GOWORK=off")
 	buildCompanions.Stdout, buildCompanions.Stderr = os.Stdout, os.Stderr
 	if err := buildCompanions.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
-	companion := exec.Command("node", filepath.Join(repository, "tooling/node-companion.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.Directory(), "--offline")
+	companion := exec.CommandContext(ctx, "node", filepath.Join(repository, "tooling/node-companion.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.Directory(), "--offline")
 	companion.Stdout, companion.Stderr = os.Stdout, os.Stderr
 	if err := companion.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
-	command := exec.Command("node", filepath.Join(repository, "plugins/scripts/build-packages.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", packages)
+	command := exec.CommandContext(ctx, "node", filepath.Join(repository, "plugins/scripts/build-packages.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
-	if err := command.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	if err := os.Setenv("FLAME_TEST_FIRST_PARTY_DIRECTORY", packages); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	status := tests.Run()
-	if err := os.RemoveAll(packages); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		status = 1
-	}
-	if err := os.RemoveAll(filepath.Join(deployment.Directory(), "runtimes")); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		status = 1
-	}
-	for _, path := range []string{deployment.RunnerExecutable(), filepath.Join(deployment.Directory(), "flame-worktree-writer"), deployment.PluginSandboxExecutable()} {
-		if err := os.Remove(path); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			status = 1
-		}
-	}
-	os.Exit(status)
+	return command.Run()
 }
 
 func tempRuntimeDirectory(t *testing.T) string {

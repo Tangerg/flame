@@ -1,12 +1,13 @@
 package bootstrap
 
 import (
-	"fmt"
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
@@ -18,21 +19,10 @@ func TestMain(tests *testing.M) {
 		panic(err)
 	}
 	firstPartyPackages = deployment.PluginDirectory()
-	executable := filepath.Join(deployment.Directory(), fixturePluginName)
-	// A crash helper re-executes this binary; only the process that built the
-	// fixture may remove it while the parent's tests still use it.
-	owner := testsupport.OwnsFirstPartyPackages(deployment)
-	if owner {
-		if err := preparePluginFixture(executable); err != nil {
-			panic(err)
+	os.Exit(disttest.Run(tests, func(ctx context.Context, deployment localruntime.Distribution) error {
+		if err := preparePluginFixture(ctx, filepath.Join(deployment.Directory(), fixturePluginName)); err != nil {
+			return err
 		}
-	}
-	status := testsupport.RunWithFirstPartyPackages(tests)
-	if owner {
-		if err := os.Remove(executable); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			status = 1
-		}
-	}
-	os.Exit(status)
+		return testsupport.PrepareFirstPartyPackages(ctx, deployment)
+	}))
 }

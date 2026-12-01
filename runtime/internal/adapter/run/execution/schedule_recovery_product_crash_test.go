@@ -23,6 +23,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -106,15 +107,10 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := testsupport.PrepareRuntimeCompanions(deployment); err != nil {
-		t.Fatalf("prepare Runtime companions: %v", err)
+	if err := testsupport.PrepareFirstPartyPackages(t.Context(), deployment); err != nil {
+		t.Fatalf("prepare Runtime distribution: %v", err)
 	}
 	packages := deployment.PluginDirectory()
-	build = exec.CommandContext(t.Context(), "node", filepath.Join(module, "../plugins/scripts/build-packages.mjs"), "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", packages)
-	build.Dir = module
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build real backends: %v\n%s", err, output)
-	}
 
 	for _, cut := range scheduleCuts {
 		t.Run(cut.name, func(t *testing.T) {
@@ -147,7 +143,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			defer ready.Close()
 
 			helper := scheduleCrashHelper{
-				binary: binary, home: home, source: source, evidence: evidence, packages: packages,
+				binary: binary, home: home, source: source, evidence: evidence,
 				edited: cut.edited, ready: ready,
 			}
 			initial := cut.initialPhase()
@@ -356,9 +352,9 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 // killing run waits for the helper to report its durable cut on the ready
 // FIFO and then SIGKILLs it; any other run must exit cleanly.
 type scheduleCrashHelper struct {
-	binary, home, source, evidence, packages string
-	edited                                   bool
-	ready                                    *os.File
+	binary, home, source, evidence string
+	edited                         bool
+	ready                          *os.File
 }
 
 func (h scheduleCrashHelper) run(t *testing.T, phase testsupport.ScheduleCrashPhase, kill bool) {
@@ -369,7 +365,7 @@ func (h scheduleCrashHelper) run(t *testing.T, phase testsupport.ScheduleCrashPh
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, h.binary, "-test.run=^TestScheduleRecoveryCrashHelper$", "-test.timeout=35s")
-	command.Env = append(os.Environ(), localruntime.ProductRootVariable+"="+h.home, "FLAME_TEST_SCHEDULE_CRASH="+string(phase), "FLAME_TEST_SCHEDULE_SOURCE="+h.source, "FLAME_TEST_SCHEDULE_EVIDENCE="+h.evidence, "FLAME_TEST_FIRST_PARTY_DIRECTORY="+h.packages)
+	command.Env = append(os.Environ(), localruntime.ProductRootVariable+"="+h.home, "FLAME_TEST_SCHEDULE_CRASH="+string(phase), "FLAME_TEST_SCHEDULE_SOURCE="+h.source, "FLAME_TEST_SCHEDULE_EVIDENCE="+h.evidence, disttest.DirectoryVariable+"="+filepath.Dir(h.binary))
 	if h.edited {
 		command.Env = append(command.Env, "FLAME_TEST_SCHEDULE_EDITED=1")
 	}

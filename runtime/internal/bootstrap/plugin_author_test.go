@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	json "encoding/json/v2"
 	"io"
 	"os"
@@ -22,9 +23,9 @@ const (
 	fixturePluginCommand = "./bin/" + fixturePluginName
 )
 
-func preparePluginFixture(destination string) error {
+func preparePluginFixture(ctx context.Context, destination string) error {
 	_, file, _, _ := goruntime.Caller(0)
-	command := exec.Command(filepath.Join(goruntime.GOROOT(), "bin", "go"), "build", "-trimpath", "-ldflags=-s -w", "-o", destination, "./testdata/"+fixturePluginName)
+	command := exec.CommandContext(ctx, filepath.Join(goruntime.GOROOT(), "bin", "go"), "build", "-trimpath", "-ldflags=-s -w", "-o", destination, "./testdata/"+fixturePluginName)
 	command.Dir = filepath.Join(filepath.Dir(file), "../..")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()

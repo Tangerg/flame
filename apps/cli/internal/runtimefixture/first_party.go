@@ -14,10 +14,7 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 )
 
-const (
-	firstPartyDirectoryVariable = "FLAME_TEST_FIRST_PARTY_DIRECTORY"
-	nodeExecutable              = "node"
-)
+const nodeExecutable = "node"
 
 func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distribution) error {
 	_, file, _, ok := runtime.Caller(0)
@@ -44,41 +41,6 @@ func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distrib
 		return fmt.Errorf("build first-party test packages: %w", err)
 	}
 	return nil
-}
-
-func RunWithRuntimeCompanions(tests *testing.M) int {
-	deployment, _, err := localruntime.CurrentDistribution()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	directory := deployment.PluginDirectory()
-	if os.Getenv(firstPartyDirectoryVariable) == directory {
-		return tests.Run()
-	}
-	status := 1
-	if err := BuildRuntimeCompanions(context.Background(), deployment); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-	} else if err := os.Setenv(firstPartyDirectoryVariable, directory); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-	} else {
-		status = tests.Run()
-	}
-	if err := os.RemoveAll(directory); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if err := os.RemoveAll(filepath.Join(deployment.Directory(), "runtimes")); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	for _, path := range []string{deployment.RunnerExecutable(), filepath.Join(deployment.Directory(), "flame-worktree-writer")} {
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-	}
-	return status
 }
 
 func TempDirectory(t testing.TB) string {

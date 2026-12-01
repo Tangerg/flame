@@ -1,6 +1,7 @@
 package testsupport
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,97 +14,36 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 )
 
-const (
-	firstPartyDirectoryVariable = "FLAME_TEST_FIRST_PARTY_DIRECTORY"
-	managedRuntimesDirectory    = "runtimes"
-	nodeExecutable              = "node"
-)
+const nodeExecutable = "node"
 
-func OwnsFirstPartyPackages(deployment localruntime.Distribution) bool {
-	return os.Getenv(firstPartyDirectoryVariable) != deployment.PluginDirectory()
-}
-
-func RunWithFirstPartyPackages(tests *testing.M) int {
-	deployment, _, err := localruntime.CurrentDistribution()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	directory := deployment.PluginDirectory()
-	if !OwnsFirstPartyPackages(deployment) {
-		return tests.Run()
-	}
-	if err := PrepareRuntimeCompanions(deployment); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+func PrepareFirstPartyPackages(ctx context.Context, deployment localruntime.Distribution) error {
+	if err := PrepareRuntimeCompanions(ctx, deployment); err != nil {
+		return err
 	}
 	_, file, _, ok := goruntime.Caller(0)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "locate first-party test sources")
-		return 1
+		return fmt.Errorf("locate first-party test sources")
 	}
 	script := filepath.Join(filepath.Dir(file), "../../..", "plugins", "scripts", "build-packages.mjs")
-	command := exec.Command(nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", directory)
+	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
-	status := 1
-	if err := command.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-	} else {
-		if err := os.Setenv(firstPartyDirectoryVariable, directory); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-		} else {
-			status = tests.Run()
-		}
-	}
-	if err := os.RemoveAll(directory); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if err := os.RemoveAll(filepath.Join(deployment.Directory(), managedRuntimesDirectory)); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	for _, path := range []string{deployment.RunnerExecutable(), filepath.Join(deployment.Directory(), "flame-worktree-writer"), deployment.PluginSandboxExecutable()} {
-		if err := os.Remove(path); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-	}
-	return status
+	return command.Run()
 }
 
-func PrepareRuntimeCompanions(deployment localruntime.Distribution) error {
-	if err := prepareNativeCompanions(deployment.Directory()); err != nil {
+func PrepareRuntimeCompanions(ctx context.Context, deployment localruntime.Distribution) error {
+	if err := prepareNativeCompanions(ctx, deployment.Directory()); err != nil {
 		return err
 	}
-	return prepareNode(deployment.Directory())
+	return PrepareNode(ctx, deployment)
 }
 
-func RunWithNode(tests *testing.M) int {
-	deployment, _, err := localruntime.CurrentDistribution()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if err := prepareNode(deployment.Directory()); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	status := tests.Run()
-	if err := os.RemoveAll(filepath.Join(deployment.Directory(), managedRuntimesDirectory)); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	return status
-}
-
-func prepareNode(directory string) error {
+func PrepareNode(ctx context.Context, deployment localruntime.Distribution) error {
 	_, file, _, ok := goruntime.Caller(0)
 	if !ok {
 		return fmt.Errorf("locate node companion test preparation")
 	}
 	script := filepath.Join(filepath.Dir(file), "../../..", "tooling", "node-companion.mjs")
-	command := exec.Command(nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", directory, "--offline")
+	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", deployment.Directory(), "--offline")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
 }
@@ -135,12 +75,12 @@ func TempDirectory(t testing.TB) string {
 	return directory
 }
 
-func prepareNativeCompanions(directory string) error {
+func prepareNativeCompanions(ctx context.Context, directory string) error {
 	_, file, _, ok := goruntime.Caller(0)
 	if !ok {
 		return fmt.Errorf("locate native companion sources")
 	}
-	command := exec.Command("go", "build", "-mod=readonly", "-o", directory,
+	command := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", directory,
 		"github.com/Tangerg/frame/cmd/frame-runner", "./cmd/flame-worktree-writer", "./cmd/flame-plugin-sandbox")
 	command.Dir = filepath.Join(filepath.Dir(file), "../..")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr

@@ -9,12 +9,44 @@ import (
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
-func TestMain(tests *testing.M) { os.Exit(testsupport.RunWithNode(tests)) }
+func TestMain(tests *testing.M) { os.Exit(disttest.Run(tests, testsupport.PrepareNode)) }
+
+func TestManagedNodeFixturePreservesExistingRuntimes(t *testing.T) {
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	program, err := os.ReadFile(executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := t.TempDir()
+	testBinary := filepath.Join(directory, filepath.Base(executable))
+	if err := os.WriteFile(testBinary, program, 0700); err != nil {
+		t.Fatal(err)
+	}
+	runtimes := filepath.Join(directory, "runtimes")
+	if err := os.Mkdir(runtimes, 0700); err != nil {
+		t.Fatal(err)
+	}
+	original := filepath.Join(runtimes, "existing")
+	if err := os.WriteFile(original, []byte("installed runtime"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.CommandContext(t.Context(), testBinary, "-test.run=^$")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("run the compiled suite: %v\n%s", err, output)
+	}
+	if data, err := os.ReadFile(original); err != nil || string(data) != "installed runtime" {
+		t.Fatalf("existing runtime after the suite: %q, %v", data, err)
+	}
+}
 
 func managedFiles(managed string) map[string]string {
 	return map[string]string{

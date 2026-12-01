@@ -38,7 +38,11 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources, err := os.ReadDir(os.Getenv("FLAME_TEST_FIRST_PARTY_DIRECTORY"))
+	deployment, _, err := localruntime.CurrentDistribution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources, err := os.ReadDir(deployment.PluginDirectory())
 	if err != nil {
 		t.Fatal(err)
 	}

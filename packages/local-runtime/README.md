@@ -5,6 +5,10 @@ roots, strict token handoff, the original Frame runner executable and companion 
 shared by Runtime, CLI and the native Desktop host without importing their
 business implementation.
 
+Go integration suites use `disttest` to stage their own executable and companions.
+To run a compiled suite against a prepared distribution, place the test executable
+in that directory and set `FLAME_TEST_DISTRIBUTION` to its absolute path.
+
 `webassets` owns delivery of a built Web distribution for Runtime HTTP and the
 native embedded filesystem. It requires the current build policy, verifies the
 exact served bytes before granting immutable caching, and projects the same

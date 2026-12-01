@@ -52,7 +52,7 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build Runtime: %v\n%s", err, output)
 	}
-	if err := testsupport.PrepareRuntimeCompanions(deployment); err != nil {
+	if err := testsupport.PrepareRuntimeCompanions(t.Context(), deployment); err != nil {
 		t.Fatal(err)
 	}
 	packaged := testsupport.CurrentDistribution(t).PluginDirectory()
