@@ -8,21 +8,29 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/methods/internal/wire"
 	"github.com/Tangerg/frame/sqlite"
 )
 
-const methodSchema = `
+var methodSchema = fmt.Sprintf(`
 CREATE TABLE IF NOT EXISTS method_versions (
-	project TEXT NOT NULL, id TEXT NOT NULL, value BLOB NOT NULL, UNIQUE(project,id)
+	project TEXT NOT NULL,
+	value TEXT NOT NULL CHECK (json_valid(value)),
+	id TEXT GENERATED ALWAYS AS (json_extract(value, '$.id')) VIRTUAL NOT NULL,
+	UNIQUE(project,id)
 );
 CREATE TABLE IF NOT EXISTS method_executions (
-	id TEXT NOT NULL UNIQUE, project TEXT NOT NULL, workspace TEXT NOT NULL,
-	state TEXT NOT NULL, revision INTEGER NOT NULL, value BLOB NOT NULL
+	value TEXT NOT NULL CHECK (json_valid(value)),
+	id TEXT GENERATED ALWAYS AS (json_extract(value, '$.id')) VIRTUAL NOT NULL UNIQUE,
+	project TEXT GENERATED ALWAYS AS (json_extract(value, '$.projectId')) VIRTUAL NOT NULL,
+	state TEXT GENERATED ALWAYS AS (json_extract(value, '$.state')) STORED NOT NULL,
+	revision INTEGER GENERATED ALWAYS AS (json_extract(value, '$.revision')) VIRTUAL NOT NULL,
+	reserved_workspace TEXT GENERATED ALWAYS AS (
+		CASE WHEN state NOT IN ('%s','%s') THEN json_extract(value, '$.workspace') END
+	) VIRTUAL UNIQUE
 );
-CREATE UNIQUE INDEX IF NOT EXISTS method_open_worktree
-	ON method_executions(workspace) WHERE state NOT IN ('approved','blocked');
-CREATE INDEX IF NOT EXISTS method_project ON method_executions(project);`
+CREATE INDEX IF NOT EXISTS method_project ON method_executions(project);`, wire.Approved, wire.Blocked)
 
 type record struct {
 	wire.Execution
@@ -41,32 +49,60 @@ func methodDigest(value any) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
 }
 
-func (s store) latest(ctx context.Context, project string) (*wire.Version, error) {
-	version, err := s.readVersion(ctx, `SELECT value FROM method_versions WHERE project=? ORDER BY rowid DESC LIMIT 1`, project)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+const recentExecutionLimit = 24
+
+func (s store) board(ctx context.Context, input wire.ProjectInput) (wire.Board, error) {
+	project, err := identity.ParseProject(input.ProjectID)
+	if err != nil {
+		return wire.Board{}, refuse("select a project")
 	}
-	return version, err
+	var board wire.Board
+	err = s.db.Read(ctx, func(reader sqlite.Reader) error {
+		latest, err := scanRecord[*wire.Version](reader.QueryRowContext(ctx, `SELECT value FROM method_versions WHERE project=? ORDER BY rowid DESC LIMIT 1`, project))
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		rows, err := reader.QueryContext(ctx, `SELECT value FROM method_executions WHERE project=? ORDER BY rowid DESC LIMIT ?`, project, recentExecutionLimit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		board.Latest = latest
+		board.Executions = []wire.Execution{}
+		for rows.Next() {
+			work, err := scanRecord[record](rows)
+			if err != nil {
+				return err
+			}
+			work.Patch = ""
+			board.Executions = append(board.Executions, work.Execution)
+		}
+		return rows.Err()
+	})
+	return board, err
 }
 
 func (s store) version(ctx context.Context, project, id string) (*wire.Version, error) {
-	version, err := s.readVersion(ctx, `SELECT value FROM method_versions WHERE project=? AND id=?`, project, id)
+	var version *wire.Version
+	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+		var err error
+		version, err = scanRecord[*wire.Version](reader.QueryRowContext(ctx, `SELECT value FROM method_versions WHERE project=? AND id=?`, project, id))
+		return err
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, refuse("the method version is unavailable in this project")
 	}
 	return version, err
 }
 
-func (s store) readVersion(ctx context.Context, query string, args ...any) (*wire.Version, error) {
+func scanRecord[T any](row interface{ Scan(...any) error }) (T, error) {
+	var value T
 	var raw []byte
-	err := s.db.RunReadSnapshot(ctx, func(tx context.Context) error {
-		return s.db.Executor(tx).QueryRowContext(tx, query, args...).Scan(&raw)
-	})
-	if err != nil {
-		return nil, err
+	if err := row.Scan(&raw); err != nil {
+		return value, err
 	}
-	version := new(wire.Version)
-	return version, json.Unmarshal(raw, version)
+	err := json.Unmarshal(raw, &value)
+	return value, err
 }
 
 func (s store) putVersion(ctx context.Context, project string, version wire.Version) error {
@@ -74,15 +110,13 @@ func (s store) putVersion(ctx context.Context, project string, version wire.Vers
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO method_versions(project,id,value)
-		VALUES(?,?,?) ON CONFLICT(project,id) DO NOTHING`, project, version.ID, raw)
+	_, err = s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO method_versions(project,value) VALUES(?,?)`, project, string(raw))
 	return err
 }
 
-func (s store) openWorktree(ctx context.Context, workspace string) (bool, error) {
+func (s store) worktreeReserved(ctx context.Context, workspace string) (bool, error) {
 	var found bool
-	err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM method_executions
-		WHERE workspace=? AND state NOT IN ('approved','blocked'))`, workspace).Scan(&found)
+	err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM method_executions WHERE reserved_workspace=?)`, workspace).Scan(&found)
 	return found, err
 }
 
@@ -91,48 +125,41 @@ func (s store) putExecution(ctx context.Context, work record) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO method_executions(id,project,workspace,state,revision,value)
-		VALUES(?,?,?,?,?,?)`, work.ID, work.ProjectID, work.Workspace, work.State, work.Revision, raw)
+	_, err = s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO method_executions(value) VALUES(?)`, string(raw))
 	return err
 }
 
 func (s store) execution(ctx context.Context, project, id string) (record, error) {
-	var raw []byte
-	err := s.db.RunReadSnapshot(ctx, func(tx context.Context) error {
-		return s.db.Executor(tx).QueryRowContext(tx, "SELECT value FROM method_executions WHERE project=? AND id=?", project, id).Scan(&raw)
+	var work record
+	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+		var err error
+		work, err = scanRecord[record](reader.QueryRowContext(ctx, `SELECT value FROM method_executions WHERE project=? AND id=?`, project, id))
+		return err
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return record{}, refuse("the method execution is unavailable in this project")
 	}
-	if err != nil {
-		return record{}, err
-	}
-	var work record
-	return work, json.Unmarshal(raw, &work)
+	return work, err
 }
 
-func (s store) executions(ctx context.Context, query string, args ...any) ([]record, error) {
-	rows := []record{}
-	err := s.db.RunReadSnapshot(ctx, func(tx context.Context) error {
-		records, err := s.db.Executor(tx).QueryContext(tx, query, args...)
+func (s store) pendingExecutions(ctx context.Context) ([]record, error) {
+	var pending []record
+	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+		rows, err := reader.QueryContext(ctx, `SELECT value FROM method_executions WHERE state IN (?,?,?) ORDER BY rowid`, wire.Queued, wire.Changing, wire.Reviewing)
 		if err != nil {
 			return err
 		}
-		defer records.Close()
-		for records.Next() {
-			var raw []byte
-			var work record
-			if err := records.Scan(&raw); err != nil {
+		defer rows.Close()
+		for rows.Next() {
+			work, err := scanRecord[record](rows)
+			if err != nil {
 				return err
 			}
-			if err := json.Unmarshal(raw, &work); err != nil {
-				return err
-			}
-			rows = append(rows, work)
+			pending = append(pending, work)
 		}
-		return records.Err()
+		return rows.Err()
 	})
-	return rows, err
+	return pending, err
 }
 
 func (s store) update(ctx context.Context, work record) error {
@@ -143,8 +170,8 @@ func (s store) update(ctx context.Context, work record) error {
 		return err
 	}
 	return s.db.RunInTx(ctx, func(tx context.Context) error {
-		result, err := s.db.Executor(tx).ExecContext(tx, `UPDATE method_executions SET state=?,revision=?,value=?
-			WHERE id=? AND project=? AND revision=?`, work.State, work.Revision, raw, work.ID, work.ProjectID, expected)
+		result, err := s.db.Executor(tx).ExecContext(tx, `UPDATE method_executions SET value=?
+			WHERE id=? AND project=? AND revision=?`, string(raw), work.ID, work.ProjectID, expected)
 		if err != nil {
 			return err
 		}

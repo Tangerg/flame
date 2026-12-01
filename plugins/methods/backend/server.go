@@ -25,7 +25,7 @@ func register(server *sdk.Server, c *connector) (*pluginmcp.Backend, error) {
 		return nil, err
 	}
 	if err := errors.Join(
-		registerQuery(backend, methods.Board, c.board),
+		registerQuery(backend, methods.Board, c.store.board),
 		registerQuery(backend, methods.Read, c.read),
 		registerCommand(backend, c, methods.Save, c.save),
 		registerCommand(backend, c, methods.Start, c.begin),

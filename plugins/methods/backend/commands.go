@@ -16,26 +16,6 @@ import (
 	"github.com/Tangerg/flame/plugins/methods/internal/wire"
 )
 
-func (c *connector) board(ctx context.Context, in wire.ProjectInput) (wire.Board, error) {
-	if _, err := identity.ParseProject(in.ProjectID); err != nil {
-		return wire.Board{}, refuse("select a project")
-	}
-	latest, err := c.store.latest(ctx, in.ProjectID)
-	if err != nil {
-		return wire.Board{}, err
-	}
-	rows, err := c.store.executions(ctx, "SELECT value FROM method_executions WHERE project=? ORDER BY rowid DESC LIMIT 24", in.ProjectID)
-	if err != nil {
-		return wire.Board{}, err
-	}
-	out := wire.Board{Latest: latest, Executions: make([]wire.Execution, 0, len(rows))}
-	for _, row := range rows {
-		row.Patch = ""
-		out.Executions = append(out.Executions, row.Execution)
-	}
-	return out, nil
-}
-
 func (c *connector) read(ctx context.Context, in wire.ExecutionInput) (wire.Execution, error) {
 	record, err := c.store.execution(ctx, in.ProjectID, in.ID)
 	return record.Execution, err
@@ -105,11 +85,11 @@ func (c *connector) begin(ctx context.Context, in wire.StartInput, key string) (
 	if worktree.ID == "" {
 		return plan, refuse("select an available managed worktree")
 	}
-	active, err := c.store.openWorktree(ctx, worktree.Workspace.Path)
+	reserved, err := c.store.worktreeReserved(ctx, worktree.Workspace.Path)
 	if err != nil {
 		return plan, err
 	}
-	if active {
+	if reserved {
 		return plan, refuse("the worktree already has an active method execution")
 	}
 	discovered, err := host.Discover(ctx, protocol.CallOptions{})

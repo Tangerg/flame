@@ -18,3 +18,8 @@ phase's conversation to answer its pending questions.
 The Methods view retains the original report and decision. Reject a report to keep its evidence and decision while releasing the worktree
 for another execution. A changed handoff requires a fresh review. Saving a new version leaves active executions bound to
 the version selected at admission.
+
+The Methods board reads the latest version and recent executions in one snapshot.
+The execution record determines its worktree reservation through approval or rejection.
+The current private schema requires a fresh Methods data directory. Retain the old
+directory separately when upgrading a development installation.

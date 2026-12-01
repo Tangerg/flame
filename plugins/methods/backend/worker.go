@@ -73,7 +73,7 @@ func (c *connector) runWorker(ctx context.Context, host *runtimeclient.Client, c
 }
 
 func (c *connector) advanceAll(ctx context.Context, host *runtimeclient.Client) bool {
-	works, err := c.store.executions(ctx, "SELECT value FROM method_executions WHERE state IN ('queued','changing','reviewing') ORDER BY rowid")
+	works, err := c.store.pendingExecutions(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
 			slog.WarnContext(ctx, "methods: read pending executions", "error", err)

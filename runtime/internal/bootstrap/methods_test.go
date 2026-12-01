@@ -111,7 +111,8 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	if started.ID == "" || started.Version.ID != version || started.Workspace != tree.Workspace.Path || started.Base != base {
 		t.Fatalf("admission lost the original worktree or version: %+v", started)
 	}
-	if latest := save("method-future-version", "Use this change in the next execution."); latest == version {
+	latest := save("method-future-version", "Use this change in the next execution.")
+	if latest == version {
 		t.Fatal("changing a method reused the active version")
 	}
 	if duplicate := invoke("start", "parallel-worktree-conflict", args); duplicate.Failure == nil {
@@ -212,6 +213,15 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	if retained := read(); retained.Digest != report.Digest || retained.State != report.State || retained.Decision != nil {
 		t.Fatalf("restart lost the pending human decision: %+v", retained)
 	}
+	var board struct {
+		Latest     struct{ ID string }
+		Executions []methodTestExecution
+	}
+	decode(invoke("board", "", map[string]string{}), &board)
+	if board.Latest.ID != latest || len(board.Executions) != 1 || board.Executions[0].Version.ID != version ||
+		board.Executions[0].Digest != report.Digest || board.Executions[0].Patch != "" {
+		t.Fatalf("the board lost the latest method or its original execution: %+v", board)
+	}
 	changedFile := filepath.Join(tree.Workspace.Path, "message.txt")
 	if err := os.WriteFile(changedFile, []byte("changed after review\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -269,9 +279,13 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	}), &rejected)
 	if rejected.State != "blocked" || rejected.Decision == nil || rejected.Decision.Disposition != "reject" ||
 		rejected.Digest != next.Digest || !slices.Equal(rejected.Checks, next.Checks) {
-		t.Fatalf("rejection altered the original report evidence or left the worktree locked: %+v", rejected)
+		t.Fatalf("rejection altered the original report evidence: %+v", rejected)
 	}
-
+	var replacement methodTestExecution
+	decode(invoke("start", "reuse-worktree-after-rejection", args), &replacement)
+	if replacement.ID == rejected.ID || replacement.State != "queued" || replacement.Workspace != rejected.Workspace {
+		t.Fatalf("rejection did not release the original worktree: %+v", replacement)
+	}
 }
 
 type methodReviewReadCut struct {
