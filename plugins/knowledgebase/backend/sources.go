@@ -20,10 +20,10 @@ func sourceOf(document knowledge.Document) materialSource {
 }
 
 func (s *store) retainSource(ctx context.Context, document knowledge.Document) error {
-	source := sourceOf(document)
-	if source.Header.Revision == 0 {
+	if !document.Exists() {
 		return nil
 	}
+	source := sourceOf(document)
 	value, err := json.Marshal(source)
 	if err != nil {
 		return err
@@ -51,7 +51,7 @@ func (s *store) resolveSource(ctx context.Context, project, id string, revision 
 	if err != nil {
 		return current, source, err
 	}
-	if document.Header().Revision == 0 || !document.VisibleIn(project) {
+	if !document.VisibleIn(project) {
 		return current, source, knowledge.ErrNotFound
 	}
 	current = sourceOf(document)

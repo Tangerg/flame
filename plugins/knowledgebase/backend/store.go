@@ -96,6 +96,11 @@ func (s *store) documents(ctx context.Context) ([]knowledge.Document, error) {
 func (s *store) indexTarget(ctx context.Context, id string, expected int64) (knowledge.Document, error) {
 	var current knowledge.Document
 	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
+		var err error
+		current, err = s.read(ctx, id)
+		if err != nil || current.Exists() {
+			return err
+		}
 		var retired bool
 		connection := s.db.Executor(ctx)
 		if err := connection.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM retired_documents WHERE id=?)`, id).Scan(&retired); err != nil {
@@ -104,22 +109,7 @@ func (s *store) indexTarget(ctx context.Context, id string, expected int64) (kno
 		if retired {
 			return knowledge.ErrRetired
 		}
-		var err error
-		current, err = s.read(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := current.CheckReplacement(expected, id); err != nil {
-			return err
-		}
-		if current.Header().Revision != 0 {
-			var versions int
-			if err := connection.QueryRowContext(ctx, `SELECT COUNT(*) FROM document_history WHERE id=?`, id).Scan(&versions); err != nil {
-				return err
-			}
-			if versions >= 32 {
-				return knowledge.ErrCapacity
-			}
+		if expected != 0 {
 			return nil
 		}
 		var count int
@@ -134,8 +124,8 @@ func (s *store) indexTarget(ctx context.Context, id string, expected int64) (kno
 	return current, err
 }
 
-func (s *store) prepareReplacement(ctx context.Context, id string, expected int64, indexed knowledge.IndexedDraft) (pluginstorage.CommandPlan[knowledge.Header], error) {
-	current, err := s.indexTarget(ctx, id, expected)
+func (s *store) prepareReplacement(ctx context.Context, expected int64, indexed knowledge.IndexedDraft) (pluginstorage.CommandPlan[knowledge.Header], error) {
+	current, err := s.indexTarget(ctx, indexed.ID(), expected)
 	if err != nil {
 		return pluginstorage.CommandPlan[knowledge.Header]{}, err
 	}
@@ -147,7 +137,7 @@ func (s *store) prepareReplacement(ctx context.Context, id string, expected int6
 }
 
 func (s *store) prepareMove(ctx context.Context, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
-	current, err := s.indexTarget(ctx, input.ID, input.ExpectedRevision)
+	current, err := s.read(ctx, input.ID)
 	if err != nil {
 		return pluginstorage.CommandPlan[knowledge.Header]{}, err
 	}

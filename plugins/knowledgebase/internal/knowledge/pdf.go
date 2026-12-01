@@ -49,7 +49,7 @@ func (d Document) PreparePDFCorrection(project string, expected int64, page int,
 	if d.draft.pdf == nil || d.draft.content.Project != project {
 		return Draft{}, ErrNotFound
 	}
-	if err := d.CheckReplacement(expected, d.draft.content.ID); err != nil {
+	if err := d.checkNextRevision(expected); err != nil {
 		return Draft{}, err
 	}
 	content := d.draft.content

@@ -442,6 +442,55 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("revoked historical page remained readable: %+v", oldLink)
 	}
 
+	t.Run("moves preserve the original material and its revision limit", func(t *testing.T) {
+		const id = "moving-source"
+		from, to := first.ID, second.ID
+		move := func(id, project, target string, revision int, key string) *protocol.CallPluginResponse {
+			t.Helper()
+			return call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
+				"id": id, "project": project, "targetProject": target, "expectedRevision": revision,
+			}, key)
+		}
+		if reply := move(id, from, to, 1, "move-before-import"); reply.Failure == nil || reply.Failure.Code != "not_found" {
+			t.Errorf("moving an absent document returned %+v", reply.Failure)
+		}
+		importSource(id, from, "Original material", 0, "import-moving-source")
+		const retained = 32
+		for revision := 1; revision <= retained; revision++ {
+			if reply := move(id, from, to, revision, "move-source-"+strconv.Itoa(revision)); reply.Failure != nil {
+				t.Fatal(reply.Failure)
+			}
+			from, to = to, from
+		}
+		if reply := move(id, to, from, retained, "move-from-former-project"); reply.Failure == nil || reply.Failure.Code != "not_found" {
+			t.Errorf("a stale move from the former Project returned %+v", reply.Failure)
+		}
+		if reply := move(id, from, to, retained+1, "move-at-capacity"); reply.Failure == nil || reply.Failure.Code != "capacity" {
+			t.Errorf("moving past the retained revision limit returned %+v", reply.Failure)
+		}
+		before := kb.embeddings.Load()
+		reindexed := call(testsupport.KnowledgebaseReindexV1Method, map[string]any{"id": id, "expectedRevision": retained + 1}, "reindex-at-capacity")
+		replaced := call(testsupport.KnowledgebaseImportV1Method, map[string]any{
+			"content":          map[string]any{"id": id, "title": "Edited", "project": from, "source": id + ".txt", "text": "Edited material"},
+			"expectedRevision": retained + 1,
+		}, "replace-at-capacity")
+		for _, reply := range []*protocol.CallPluginResponse{reindexed, replaced} {
+			if reply.Failure == nil || reply.Failure.Code != "capacity" {
+				t.Fatalf("indexing past the retained revision limit returned %+v", reply.Failure)
+			}
+		}
+		if kb.embeddings.Load() != before {
+			t.Fatal("an exhausted document dispatched an embedding")
+		}
+		for _, revision := range []int{1, retained + 1} {
+			reply := call(testsupport.KnowledgebaseReadV2Method, map[string]any{"id": id, "project": from, "revision": revision, "page": 1}, "")
+			var page testsupport.KnowledgebaseDocumentRead
+			if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &page) != nil || page.Text != "Original material" || page.Document == nil || page.Document.Revision.String() != strconv.Itoa(revision) {
+				t.Fatalf("could not read the retained revision %d: %+v", revision, reply)
+			}
+		}
+	})
+
 	t.Run("supplier comparisons require complete source prices and current terms", func(t *testing.T) {
 		one, two := generatedNumber(t, "1"), generatedNumber(t, "2")
 		start, end := generatedNumber(t, "3"), generatedNumber(t, "4")

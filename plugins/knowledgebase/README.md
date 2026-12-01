@@ -108,9 +108,10 @@ before citing a value.
 
 When a document changes, the research view compares each cited range with the
 current text and retains the old passage and reason. Matching ranges stay
-current. Replacing or moving a document retains up to 32 previous source
-revisions. Moving a document to another Project preserves its index and
-withdraws the former Project's access. The original Project's research view
+current. Each replacement or move retains the previous source revision. After
+32 revisions have been retained, another change returns `capacity`. Moving
+a document preserves its index. A later move from the former Project returns
+`not_found`. The original Project's research view
 then omits the affected statement, reason and passages. The accept receipt
 contains the decision identity, revision and acceptance time.
 

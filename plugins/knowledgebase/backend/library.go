@@ -90,31 +90,27 @@ func (l *library) indexDocument(ctx context.Context, method, id string, admitted
 	if !prepared.NewlyAdmitted() {
 		return knowledge.Header{}, pluginstorage.ErrCommandUnconfirmed
 	}
+	var indexed knowledge.IndexedDraft
 	draft, expectedRevision, err := prepare(ctx)
-	if err != nil {
-		return pluginstorage.CompleteCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[knowledge.Header], error) {
-			return pluginstorage.CommandPlan[knowledge.Header]{}, err
-		})
-	}
-	current, err := l.store.indexTarget(ctx, draft.Content().ID, expectedRevision)
 	if err == nil {
-		err = current.CheckDraftReplacement(expectedRevision, draft)
+		indexed, err = l.indexDraft(ctx, draft, expectedRevision, embedDocument)
 	}
-	if err != nil {
-		return pluginstorage.CompleteCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[knowledge.Header], error) {
-			return pluginstorage.CommandPlan[knowledge.Header]{}, err
-		})
-	}
-	indexed, err := buildIndex(ctx, draft, embedDocument)
 	return pluginstorage.CompleteCommand(ctx, prepared, classify, func(ctx context.Context) (pluginstorage.CommandPlan[knowledge.Header], error) {
 		if err != nil {
 			return pluginstorage.CommandPlan[knowledge.Header]{}, err
 		}
-		return l.store.prepareReplacement(ctx, draft.Content().ID, expectedRevision, indexed)
+		return l.store.prepareReplacement(ctx, expectedRevision, indexed)
 	})
 }
 
-func buildIndex(ctx context.Context, draft knowledge.Draft, embedDocument embed) (knowledge.IndexedDraft, error) {
+func (l *library) indexDraft(ctx context.Context, draft knowledge.Draft, expected int64, embedDocument embed) (knowledge.IndexedDraft, error) {
+	current, err := l.store.indexTarget(ctx, draft.Content().ID, expected)
+	if err != nil {
+		return knowledge.IndexedDraft{}, err
+	}
+	if err := current.CheckDraftReplacement(expected, draft); err != nil {
+		return knowledge.IndexedDraft{}, err
+	}
 	texts := draft.Texts()
 	vectors := make([][]float32, 0, len(texts))
 	var space string

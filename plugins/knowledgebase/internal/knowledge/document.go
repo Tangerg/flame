@@ -14,13 +14,14 @@ import (
 )
 
 const (
-	MaxDocuments    = 32
-	maxContentRunes = 128 * 1024
-	MaxIDRunes      = 128
-	maxTitleRunes   = 256
-	maxSourceRunes  = 2048
-	MaxQueryRunes   = 4096
-	chunkRunes      = 1024
+	MaxDocuments               = 32
+	maxRetainedSourceRevisions = 32
+	maxContentRunes            = 128 * 1024
+	MaxIDRunes                 = 128
+	maxTitleRunes              = 256
+	maxSourceRunes             = 2048
+	MaxQueryRunes              = 4096
+	chunkRunes                 = 1024
 	// Adjacent packed chunks always cover more than one full chunk unless the
 	// final chunk is short. Whole paragraphs and fences can therefore require
 	// at most twice the fixed-width count.
@@ -130,6 +131,8 @@ type IndexedDraft struct {
 	index index
 }
 
+func (d IndexedDraft) ID() string { return d.draft.content.ID }
+
 func (d Draft) Index(space string, vectors [][]float32) (IndexedDraft, error) {
 	if space == "" || len(vectors) == 0 || len(vectors) != len(d.chunkEnds) {
 		return IndexedDraft{}, ErrInvalidIndex
@@ -192,10 +195,10 @@ func (d Document) Replace(expected int64, indexed IndexedDraft) (Document, error
 }
 
 func (d Document) Move(expected int64, from, to string) (Document, error) {
-	if d.revision == 0 || d.draft.content.Project != from || from == "" {
+	if !d.Exists() || d.draft.content.Project != from || from == "" {
 		return Document{}, ErrNotFound
 	}
-	if err := d.CheckReplacement(expected, d.draft.content.ID); err != nil {
+	if err := d.checkNextRevision(expected); err != nil {
 		return Document{}, err
 	}
 	if d.draft.pdf != nil {
@@ -210,29 +213,34 @@ func (d Document) Move(expected int64, from, to string) (Document, error) {
 }
 
 func (d Document) CheckDraftReplacement(expected int64, draft Draft) error {
-	if err := d.CheckReplacement(expected, draft.content.ID); err != nil {
+	if err := d.checkNextRevision(expected); err != nil {
 		return err
 	}
-	if d.revision != 0 && (d.draft.pdf != nil || draft.pdf != nil) {
-		if draft.pdf == nil || d.draft.content.Project != draft.content.Project {
-			return ErrPDFProject
-		}
+	if !d.Exists() {
+		return nil
+	}
+	if draft.content.ID != d.draft.content.ID {
+		return ErrInvalidDocument
+	}
+	if (d.draft.pdf != nil || draft.pdf != nil) && (draft.pdf == nil || d.draft.content.Project != draft.content.Project) {
+		return ErrPDFProject
 	}
 	return nil
 }
 
-func (d Document) CheckReplacement(expected int64, id string) error {
-	if expected != d.revision || d.revision == exactint.Maximum {
+func (d Document) checkNextRevision(expected int64) error {
+	if expected != d.revision {
 		return ErrRevisionConflict
 	}
-	if d.revision > 0 && d.draft.content.ID != id {
-		return ErrInvalidDocument
+	// Advancing retains the current source alongside every earlier revision.
+	if d.revision > maxRetainedSourceRevisions {
+		return ErrCapacity
 	}
 	return nil
 }
 
 func (d Document) CheckDeletion(expected int64) error {
-	if d.revision == 0 {
+	if !d.Exists() {
 		return ErrNotFound
 	}
 	if expected != d.revision {
@@ -242,10 +250,10 @@ func (d Document) CheckDeletion(expected int64) error {
 }
 
 func (d Document) PrepareReindex(expected int64) (Draft, error) {
-	if d.revision == 0 {
+	if !d.Exists() {
 		return Draft{}, ErrNotFound
 	}
-	if err := d.CheckReplacement(expected, d.draft.content.ID); err != nil {
+	if err := d.checkNextRevision(expected); err != nil {
 		return Draft{}, err
 	}
 	draft, err := NewDraft(d.draft.content)
@@ -255,8 +263,10 @@ func (d Document) PrepareReindex(expected int64) (Draft, error) {
 
 func (d Document) Content() Content { return d.draft.content }
 
+func (d Document) Exists() bool { return d.revision != 0 }
+
 func (d Document) VisibleIn(project string) bool {
-	return d.draft.content.Project == "" || d.draft.content.Project == project
+	return d.Exists() && (d.draft.content.Project == "" || d.draft.content.Project == project)
 }
 
 func (d Document) Header() Header {
