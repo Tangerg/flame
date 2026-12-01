@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -18,11 +19,14 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/frame"
 	framehost "github.com/Tangerg/frame/host"
+	"github.com/Tangerg/frame/process/runner"
+	"github.com/Tangerg/frame/sqlite"
 )
 
-func TestPluginShutdownReleasesBackendWithReservedUse(t *testing.T) {
+func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	url := poMCPRemote(t, "record")
 	source := poMCPPackage(t, map[string]string{
 		"plugin.json": poMCPManifest,
@@ -30,6 +34,9 @@ func TestPluginShutdownReleasesBackendWithReservedUse(t *testing.T) {
 	})
 	authorPluginPackage(t, source)
 	cfg := poMCPConfig(t)
+	runnerDir := testsupport.TempDirectory(t)
+	daemon := externalMCPRunner(t, runnerDir)
+	cfg.processRunner = daemon
 	var framework framehost.Host
 	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
 		framework = deps.framework.host
@@ -72,12 +79,45 @@ func TestPluginShutdownReleasesBackendWithReservedUse(t *testing.T) {
 	if current := framework.Observations(); len(current) != 1 || current[0].ID != instances[0].ID {
 		t.Fatalf("reserved use did not retain the connected backend: %+v", current)
 	}
+	original, err := daemon.Identity(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	socket := filepath.Join(runnerDir, "control.sock")
+	parked := filepath.Join(runnerDir, "original.sock")
+	if err := os.Rename(socket, parked); err != nil {
+		t.Fatal(err)
+	}
+	restore := sync.OnceValue(func() error { return os.Rename(parked, socket) })
+	defer func() {
+		if err := restore(); err != nil {
+			t.Error(err)
+		}
+	}()
 	runtime.closed = true
-	if err := host.Close(); err != nil {
-		t.Fatalf("close Runtime: %v", err)
+	if err := host.Close(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("shutdown observer while original runner was unreachable: %v", err)
+	}
+	pending, err := cfg.stores.Frame.Attempt(ctx, instances[0].ID)
+	if err != nil || pending.State != sqlite.AttemptApproved {
+		t.Fatalf("unproved exit lost original protection: %+v, %v", pending, err)
+	}
+	if err := restore(); err != nil {
+		t.Fatal(err)
+	}
+	online, err := daemon.Identity(ctx)
+	if err != nil || online != original {
+		t.Fatalf("runner identity changed: %+v, %v", online, err)
 	}
 	if err := framework.WaitInstanceRetired(ctx, instances[0].ID); err != nil {
 		t.Fatalf("retire original plugin backend: %v", err)
+	}
+	records, err := cfg.stores.Frame.Attempts(ctx)
+	if err != nil || len(records) != 1 || records[0].Attempt.ID != pending.Attempt.ID || records[0].State != sqlite.AttemptReleased || !records[0].ExitProven() {
+		t.Fatalf("expected the original backend and its exact exit proof: %+v, %v", records, err)
+	}
+	if err := host.Shutdown(ctx); !errors.Is(err, runner.ErrUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
+		t.Fatalf("settled shutdown must preserve its original runner diagnostic: %v", err)
 	}
 }
 
