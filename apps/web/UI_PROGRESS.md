@@ -2969,13 +2969,14 @@ directories and all ten worktree build outputs were removed. Native
 checks used the macOS accessibility tree and direct
 input. Screen-reader speech was outside this sample.
 
-A separate macOS permission failure remains. Both the baseline and the
+A separate macOS permission failure surfaced. Both the baseline and the
 candidate entered workspace reconnection when a directory could not be
 observed, even though the Runtime remained healthy. When access was
-restored, the same running app reconnected and could preview the file. Follow-up
-belongs with the Runtime's file observation and the host's handling of
-subscription failures. The Lab read-error cases cover branch feedback
-while the workspace is connected.
+restored, the same running app reconnected and could preview the file.
+The later Files observation check keeps the view connected and verifies
+automatic recovery of the directory. The Lab read-error cases cover branch
+feedback while the workspace is connected.
+[Files observation recovery](#keep-files-available-when-file-observation-fails-2026-12-02)
 
 Following a file into its preview exposed another spacing issue. In the
 18 px light theme, `00-card.md` had a blank band below the single line
@@ -3353,6 +3354,70 @@ passed on `90e71edf0`. The private host also passed strict macOS signature
 verification. Runtime HTTP and browser visual suites were outside this
 batch. All three instances exited and the exclusive app registration,
 profiles, loopback listener, logs and worktree outputs were removed.
+
+### Keep Files available when file observation fails (2026-12-02)
+
+In embedded signed Wails at `831621648`, a child directory with mode 000
+made the root workspace watch return a JSON-RPC `internal_error` before
+its stream opened. The same Runtime reported ready storage and plugins,
+and `sessions.list` succeeded. Opening Files produced the global
+connection-loss banner and withdrew the installed Files view. Restoring
+permissions made a direct watch succeed. The baseline window still showed
+reconnection during the subsequent observations.
+
+The Workspace event loop now owns the general Runtime feed and the scoped
+file feed within the same connection generation. The general feed receives
+session and other invalidations, including file changes broadcast directly
+by Runtime. The scoped feed resolves the same exact watch roots and paths
+and retries its own failure with capped, abortable backoff. Its accepted
+subscription revalidates the affected file queries. A file-target change
+retires that observation and keeps the general feed active. Hooks and Skills
+use the authored observations already owned by their installed views.
+[Runtime workspace observations](../../runtime/README.md#workspace-observations)
+
+#### Embedded Wails and private Runtime
+
+- In the candidate's Chinese light window, native left tiling and the
+  Dock directory opened Files with the original synthetic permission
+  restriction still in force. Expanding `locked` kept its existing Retry
+  row beside the healthy `safe.txt`. The Composer still offered Send.
+  Creating `Independent session update` through the same Runtime made
+  the sidebar display it while the local error and focused directory
+  remained. Pointer opened `safe.txt`, and Escape returned to its row.
+- Restoring the directory's mode removed Retry and displayed
+  `readable.md` without a click or navigation. Up and Return opened its
+  preview. An external write supplied a new marker while it was open.
+  The same preview showed the new text and kept focus during wheel
+  reading. Escape restored the matching row. Command-L continued the
+  original unsent draft.
+- Stopping the private Runtime produced the genuine unavailable banner.
+  The replacement process listened on the same port and served both
+  Sessions from the same private store. The app reconnected with the
+  existing Reload window request for installed plugin views. That
+  action restored Files and the original draft. In dark mode, the
+  recovered file showed its new content. The final draft read
+  `Keep this draft while checking a directory. File read resumed. Runtime resumed.`.
+
+This sample uses the real local filesystem and the production Web entry.
+The provider served eleven loopback model-catalog reads. It received
+zero generation requests. The genuine restart covers the existing
+plugin reload flow. VoiceOver speech and system IME were outside this
+sample.
+
+#### Repository checks
+
+`make build-runtime` and production desktop packaging passed. The
+workspace HTTP suite passed all nine tests at `9356fc12f`.
+`05bb333c9` changes a separate Runtime test and keeps the qualified
+Runtime sources and dependency pins identical. On that base, Web types,
+84 Web contracts, dependency boundaries, five Lab documents, eight
+locales, bootstrap, installed resources, 26 bundle checks, production
+plugin linkage, scoped formatting and `make check-native` passed.
+Both private app bundles passed strict macOS signature verification.
+Browser visual suites and performance benchmarks were outside this batch.
+The baseline and restarted Runtime processes used the documented second
+interrupt during drain. The private processes, app registration, profiles,
+ports, fixture data, logs and worktree build outputs were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

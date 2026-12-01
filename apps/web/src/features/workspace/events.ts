@@ -13,6 +13,7 @@ import {
 } from "@/features/workspace/adapters/queryInvalidation";
 import {
   canSubscribeWorkspaceEvents,
+  resolveRuntimeWorkspaceWatch,
   subscribeRuntimeWorkspaceEvents,
 } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
 import {
@@ -41,13 +42,17 @@ export function createWorkspaceEventsPlugin(
     },
     setup(ctx) {
       const loop = createWorkspaceEventLoop({
-        subscribe: ({ target, signal }) =>
-          subscribeRuntimeWorkspaceEvents(runtimeAccess, runtimeClient, target, signal),
+        subscribeRuntime: (signal) =>
+          subscribeRuntimeWorkspaceEvents(runtimeAccess, runtimeClient, signal),
+        resolveWatch: (target, signal) =>
+          resolveRuntimeWorkspaceWatch(runtimeAccess, runtimeClient, target, signal),
         handleEvent: invalidateWorkspaceEvent.bind(null, agentAccess),
         invalidateAll: replaceWorkspaceReadModels.bind(null, agentAccess),
         reportDisconnect: (connectionGeneration) => {
           ctx.dependencies.runtime.reportConnectionLoss(connectionGeneration);
         },
+        reportWatchFailure: (error) =>
+          console.warn("[workspace-events] file observation failed:", error),
       });
 
       ctx.lifetime.defer(installFolderIndexRefresh());
