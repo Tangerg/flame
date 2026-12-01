@@ -448,6 +448,59 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("revoked historical page remained readable: %+v", oldLink)
 	}
 
+	t.Run("supplier comparisons require complete source prices and current terms", func(t *testing.T) {
+		one, two := generatedNumber(t, "1"), generatedNumber(t, "2")
+		start, end := generatedNumber(t, "3"), generatedNumber(t, "4")
+		offer := func(id string) *testsupport.KnowledgebaseSupplierQuote {
+			price := testsupport.KnowledgebaseCompareQuotesV2InputWireMaterialCitation{
+				DocumentId: id, Revision: one, Page: one, FirstLine: one, LastLine: one, FirstColumn: start, LastColumn: end,
+			}
+			quantity := price
+			quantity.FirstLine, quantity.LastLine = two, two
+			return &testsupport.KnowledgebaseSupplierQuote{
+				Label: id, Price: &price, TermsSource: &quantity,
+				Terms: &testsupport.KnowledgebaseTerms{Currency: "USD", Rate: "1", CommonQuantity: "10", TaxBasisPoints: generatedNumber(t, "0")},
+			}
+		}
+		firstOffer, secondOffer := offer("east"), offer("west")
+		importSource("east", first.ID, "价\t12  USD\n量\t10", 0, "import-east")
+		importSource("west", first.ID, "价\t20  USD\n量\t10", 0, "import-west")
+		input := testsupport.KnowledgebaseQuoteComparisonInput{
+			Project: first.ID, AnalysisInstallation: analysis.ID, Basis: &testsupport.KnowledgebaseCompareQuotesV2InputQuotesBasis{Currency: "USD", Unit: "part"},
+			Offers: []*testsupport.KnowledgebaseSupplierQuote{firstOffer, secondOffer},
+		}
+		compare := func() testsupport.KnowledgebaseQuoteComparison {
+			t.Helper()
+			reply := call(testsupport.KnowledgebaseCompareQuotesV2Method, input, "")
+			var result testsupport.KnowledgebaseQuoteComparison
+			if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &result) != nil || len(result.Rows) != 2 {
+				t.Fatalf("compare supplier prices: %+v", reply)
+			}
+			return result
+		}
+		if result := compare(); result.Summary == nil || result.Summary.Lowest != "1.20" || result.Summary.Highest != "2.00" {
+			t.Fatalf("original prices did not produce the reviewed comparison: %+v", result)
+		}
+		firstOffer.Price.LastColumn = start
+		if reply := call(testsupport.KnowledgebaseCompareQuotesV2Method, input, ""); reply.Failure == nil || reply.Failure.Code != "invalid_quote_selection" {
+			t.Errorf("accepted a partial source price: %+v", reply)
+		}
+		firstOffer.Price.LastColumn = end
+		importSource("east", first.ID, "价\t120  USD\n量\t10", 1, "extend-east-price")
+		changed := compare()
+		east, west := changed.Rows[0], changed.Rows[1]
+		if changed.Summary != nil || east.State != "recheck" || east.Calculation != nil || east.Evidence == nil ||
+			!east.Evidence.NeedsRecheck || east.Evidence.Excerpt != "12" || west.State != "current" || west.Calculation == nil {
+			t.Errorf("extending the original price left a stale calculation: %+v", changed)
+		}
+		importSource("west", first.ID, "价\t20  USD\n量\t100", 1, "extend-west-quantity")
+		west = compare().Rows[1]
+		if west.State != "recheck" || west.Calculation != nil || west.TermsEvidence == nil ||
+			!west.TermsEvidence.NeedsRecheck || west.TermsEvidence.Excerpt != "10" {
+			t.Errorf("extending the quoted quantity left the old terms current: %+v", west)
+		}
+	})
+
 	t.Run("index a long PDF through its last page", func(t *testing.T) {
 		if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") != "1" {
 			t.Skip("requires the configured confined PDF renderers")

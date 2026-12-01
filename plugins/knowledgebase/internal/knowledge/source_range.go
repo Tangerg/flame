@@ -1,6 +1,9 @@
 package knowledge
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 const pageBreak = '\f'
 
@@ -53,6 +56,14 @@ type SourceRange struct {
 }
 
 func (r SourceRange) Excerpt(text string) (string, bool) {
+	return r.excerpt(text, false)
+}
+
+func (r SourceRange) FieldExcerpt(text string) (string, bool) {
+	return r.excerpt(text, true)
+}
+
+func (r SourceRange) excerpt(text string, requireWholeFields bool) (string, bool) {
 	lines, ok := r.lines(SourcePages(text))
 	if !ok {
 		return "", false
@@ -66,6 +77,12 @@ func (r SourceRange) Excerpt(text string) (string, bool) {
 	columns := []rune(lines[0])
 	if r.LastColumn > len(columns) {
 		return "", false
+	}
+	if requireWholeFields {
+		start, end := r.FirstColumn-1, r.LastColumn
+		if (start > 0 && !unicode.IsSpace(columns[start-1])) || (end < len(columns) && !unicode.IsSpace(columns[end])) {
+			return "", false
+		}
 	}
 	return string(columns[r.FirstColumn-1 : r.LastColumn]), true
 }

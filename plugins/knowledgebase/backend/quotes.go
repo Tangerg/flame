@@ -11,7 +11,7 @@ import (
 )
 
 var errAnalysisUnavailable = errors.New("knowledge base: enable and select an Analysis installation to compare supplier quotes")
-var errQuoteSelection = errors.New("knowledge base: choose a label, price cell and terms evidence from the same material revision for each offer")
+var errQuoteSelection = errors.New("knowledge base: choose a label, a complete price field and separate terms evidence from the same material revision for each offer")
 
 func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonInput) (wire.QuoteComparison, error) {
 	var empty wire.QuoteComparison
@@ -41,15 +41,12 @@ func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonI
 			if err != nil {
 				return err
 			}
-			evidence, err := original.evidence(current, price)
-			if err != nil {
-				return err
+			evidence, ok := original.evidence(current, price, knowledge.SourceRange.FieldExcerpt)
+			if !ok {
+				return errQuoteSelection
 			}
-			termsEvidence, err := original.evidence(current, terms)
-			if err != nil {
-				return err
-			}
-			if strings.TrimSpace(termsEvidence.Excerpt) == "" {
+			termsEvidence, ok := original.evidence(current, terms, knowledge.SourceRange.FieldExcerpt)
+			if !ok || strings.TrimSpace(termsEvidence.Excerpt) == "" {
 				return errQuoteSelection
 			}
 			row.Evidence = &evidence

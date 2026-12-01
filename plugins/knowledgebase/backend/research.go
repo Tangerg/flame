@@ -44,19 +44,23 @@ func (s *store) readEvidence(ctx context.Context, project string, citation wire.
 	if err != nil {
 		return wire.ClaimEvidence{}, err
 	}
-	return original.evidence(current, citation)
-}
-
-func (original materialSource) evidence(current materialSource, citation wire.MaterialCitation) (wire.ClaimEvidence, error) {
-	before, valid := citation.Excerpt(original.Text)
-	if !valid {
+	evidence, ok := original.evidence(current, citation, knowledge.SourceRange.Excerpt)
+	if !ok {
 		return wire.ClaimEvidence{}, errClaimInvalid
 	}
-	after, present := citation.Excerpt(current.Text)
+	return evidence, nil
+}
+
+func (original materialSource) evidence(current materialSource, citation wire.MaterialCitation, excerpt func(knowledge.SourceRange, string) (string, bool)) (wire.ClaimEvidence, bool) {
+	before, valid := excerpt(citation.SourceRange, original.Text)
+	if !valid {
+		return wire.ClaimEvidence{}, false
+	}
+	after, present := excerpt(citation.SourceRange, current.Text)
 	return wire.ClaimEvidence{
 		MaterialCitation: citation, Title: original.Header.Title, Source: original.Header.Source,
 		Excerpt: before, NeedsRecheck: !present || before != after,
-	}, nil
+	}, true
 }
 
 func (s *store) renderClaim(ctx context.Context, project, id string, revision int64, source claimVersion) (wire.ClaimRead, error) {

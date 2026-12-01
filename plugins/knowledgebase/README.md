@@ -230,8 +230,11 @@ the comparison currency uses a rate of 1. For example, a 10% tax is 1,000
 basis points. Select **Compare prices** to see the normalized prices, spread,
 and exact excerpts. Use the source button to open the cited revision.
 
-An unavailable source returns no excerpt or price. A changed price cell keeps
-the historical excerpt and requires recheck before it can enter the calculation.
+Price and terms columns must cover whole fields, bounded by whitespace or the
+ends of the source line. Terms can also cite complete lines. Extending a price
+from `12` to `120`, or extending a quoted quantity, requires recheck even
+when the old columns still contain the original digits. The comparison keeps
+the historical excerpt. An unavailable source returns no excerpt or price.
 An unchanged cell remains usable after changes elsewhere on the page. Use
 **Add comparison to claim reason** to retain the reviewed prices, supplied
 terms, and calculation rule in the existing claim draft. Accept the claim with
