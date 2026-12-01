@@ -40,42 +40,35 @@ func (i *InteractionExecutor) PrepareContinuation(ctx context.Context, continuat
 	if err != nil {
 		return nil, err
 	}
-	if _, err := planContinuationRelease(checkpoint.handoff, tree, retired, answers); err != nil {
-		return nil, err
-	}
-	return i.rememberedApprovalRequests(checkpoint.handoff, tree, retired, candidates)
-}
-
-func (i *InteractionExecutor) rememberedApprovalRequests(handoff interactionHandoff, tree scoperun.Log, retired map[scoperun.ProcessID]bool, candidates []runs.RememberedRuleCandidate) ([]approval.RememberRequest, error) {
 	inspection, err := tree.Inspect()
 	if err != nil {
 		return nil, err
 	}
+	if _, err := planContinuationRelease(checkpoint.handoff, inspection, retired, answers); err != nil {
+		return nil, err
+	}
+	return i.rememberedApprovalRequests(checkpoint.handoff, inspection, retired, candidates)
+}
+
+func (i *InteractionExecutor) rememberedApprovalRequests(handoff interactionHandoff, inspection scoperun.TreeInspection, retired map[scoperun.ProcessID]bool, candidates []runs.RememberedRuleCandidate) ([]approval.RememberRequest, error) {
 	requests := make([]approval.RememberRequest, 0, len(candidates))
 	for _, candidate := range candidates {
-		matched := false
-		for _, target := range handoff.inputs {
-			if retired[target.processID] {
-				continue
-			}
-			waiting, approvalWait, err := capturedApproval(inspection, target)
-			if err != nil {
-				return nil, err
-			}
-			if !approvalWait || waiting.CallID != candidate.CallID {
-				continue
-			}
-			request, err := i.rememberedApprovalRequest(target, waiting, candidate)
-			if err != nil {
-				return nil, err
-			}
-			requests = append(requests, request)
-			matched = true
-			break
+		target, found := handoff.inputs[candidate.RequestID]
+		if !found || retired[target.processID] {
+			return nil, fmt.Errorf("%w: remembered invocation has no captured target", runs.ErrExecutorStateLost)
 		}
-		if !matched {
-			return nil, fmt.Errorf("%w: remembered invocation has no current wait", runs.ErrExecutorStateLost)
+		waiting, approvalWait, err := capturedApproval(inspection, target)
+		if err != nil {
+			return nil, err
 		}
+		if !approvalWait {
+			return nil, fmt.Errorf("%w: remembered invocation has no current approval wait", runs.ErrExecutorStateLost)
+		}
+		request, err := i.rememberedApprovalRequest(target, waiting, candidate)
+		if err != nil {
+			return nil, err
+		}
+		requests = append(requests, request)
 	}
 	return requests, nil
 }

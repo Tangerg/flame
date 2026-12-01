@@ -225,7 +225,7 @@ func rememberedRuleCandidates(
 				SourceFingerprint: binding.SourceFingerprint,
 				Decision:          resolution.Decision,
 			},
-			CallID:             binding.ToolCallID,
+			RequestID:          binding.RequestID,
 			EffectiveArguments: effective,
 		})
 	}

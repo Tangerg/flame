@@ -50,7 +50,7 @@ func decodeResolution(raw []byte) (run.InterruptResolution, error) {
 	return wire.resolution()
 }
 
-func EncodeResolution(resolution run.InterruptResolution) (jsontext.Value, error) {
+func EncodeResolution(resolution run.InterruptResolution) (scoperun.Payload, error) {
 	wire := resolutionPayload{}
 	switch resolution.Type() {
 	case run.InterruptQuestion:
@@ -59,13 +59,13 @@ func EncodeResolution(resolution run.InterruptResolution) (jsontext.Value, error
 		value := resolution.Approval()
 		wire.Approval = &approvalAnswerPayload{Decision: value.Decision, Arguments: value.EditedArguments, Reason: value.Reason, RememberScope: value.RememberScope}
 	default:
-		return nil, errors.New("run input codec: answer is required")
+		return scoperun.Payload{}, errors.New("run input codec: answer is required")
 	}
 	encoded, err := scoperun.EncodePayload(wire)
 	if err != nil {
-		return nil, fmt.Errorf("run input codec: encode resolution: %w", err)
+		return scoperun.Payload{}, fmt.Errorf("run input codec: encode resolution: %w", err)
 	}
-	return encoded.JSON(), nil
+	return encoded, nil
 }
 
 func decode[T any](raw []byte) (T, error) {
