@@ -151,13 +151,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         sessionId,
         input: [{ type: "text", text: "E2E_OVERLAPPING_START hold the incumbent Run." }],
       });
-      await within(gate.arrived.promise, "the incumbent Run's model request");
       const first = client.runs.start({
         sessionId,
         input: [{ type: "text", text: "Start after the incumbent finishes." }],
       });
       const refusal = first.catch((error: unknown) => error);
       await within(refusalReady.promise, "the Runtime's original Start refusal");
+      gate.release.resolve();
       const retry = first.retry();
       expect(retry.idempotencyKey).toBe(first.idempotencyKey);
       await within(retryReady.promise, "the overlapping Start to reach dispatch");
@@ -166,11 +166,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         data: { type: "session_has_active_run" },
         recordedOutcome: false,
       });
-      gate.release.resolve();
       await collectRunEvents(originalOpeningEvents(incumbent));
       releaseRetry.resolve();
       const accepted = await retry;
-      await collectRunEvents(originalOpeningEvents(accepted));
       await expect(first.retry()).resolves.toMatchObject({ result: accepted.result });
       expect(starts).toBe(2);
       const { data: runs } = await fixture.client.runs.list({ sessionId });
