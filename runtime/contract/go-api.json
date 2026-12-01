@@ -21193,6 +21193,27 @@
       ]
     },
     {
+      "path": "github.com/Tangerg/flame/packages/local-runtime/disttest",
+      "imports": [
+        "context",
+        "github.com/Tangerg/flame/packages/local-runtime",
+        "testing"
+      ],
+      "constants": [
+        {
+          "name": "DirectoryVariable",
+          "type": "untyped string",
+          "value": "\"FLAME_TEST_DISTRIBUTION\""
+        }
+      ],
+      "functions": [
+        {
+          "name": "Run",
+          "signature": "func(tests *testing.M, prepare func(context.Context, localruntime.Distribution) error) int"
+        }
+      ]
+    },
+    {
       "path": "github.com/Tangerg/flame/packages/local-runtime/webassets",
       "imports": [
         "io/fs",
