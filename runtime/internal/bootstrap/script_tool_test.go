@@ -96,7 +96,19 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 	if content, err := os.ReadFile(filepath.Join(home, "alpha.txt")); err != nil || string(content) != "first secret line" {
 		t.Fatalf("alpha.txt = %q, %v", content, err)
 	}
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}})
+	result := recordedScriptResult(t, ctx, api, started.RunID)
+	var calls []string
+	for _, call := range result.Calls {
+		calls = append(calls, fmt.Sprintf("%s %s %s %t", call.Tool, call.Source, call.Status, call.Result != nil))
+	}
+	if result.Status != builtin.ScriptCompleted || strings.Join(calls, "; ") != "read builtIn:read succeeded true; read builtIn:read rejected false" {
+		t.Fatalf("script record = %+v", result)
+	}
+}
+
+func recordedScriptResult(t *testing.T, ctx context.Context, api *delivery.Handler, runID string) builtin.ScriptResult {
+	t.Helper()
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,23 +116,13 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 		return item.Tool != nil && item.Tool.Name == string(builtin.RunScript)
 	})
 	if index < 0 {
-		t.Fatal("run_script item is missing")
-	}
-	encoded, err := json.Marshal(items.Data[index].Tool.Result)
-	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("run %s has no run_script item", runID)
 	}
 	var result builtin.ScriptResult
-	if err := json.Unmarshal(encoded, &result); err != nil {
+	if err := json.Unmarshal(generatedJSON(t, items.Data[index].Tool.Result).Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	var calls []string
-	for _, call := range result.Calls {
-		calls = append(calls, fmt.Sprintf("%s %s %s %t", call.Tool, call.Source, call.Status, call.Result != nil))
-	}
-	if result.Status != builtin.ScriptCompleted || strings.Join(calls, "; ") != "read builtIn:read succeeded true; read builtIn:read rejected false" {
-		t.Fatalf("script record = %s", encoded)
-	}
+	return result
 }
 
 // An installed package's read-only Tools reach a script through the installed
@@ -287,24 +289,10 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 		t.Fatalf("cancel script = %+v, %v; Run = %s; items = %s", canceled, err, generatedJSON(t, current), generatedJSON(t, items))
 	}
 	waitForRunEvents(t, events, "script callback cancellation")
-	items, err := r.api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	index := slices.IndexFunc(items.Data, func(item protocol.Item) bool {
-		return item.Tool != nil && item.Tool.Name == string(builtin.RunScript)
-	})
-	if index < 0 {
-		t.Fatal("canceled script did not retain its Tool item")
-	}
-	raw, err := json.Marshal(items.Data[index].Tool.Result)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var result builtin.ScriptResult
-	if err := json.Unmarshal(raw, &result); err != nil || result.Status != builtin.ScriptCanceled ||
+	result := recordedScriptResult(t, ctx, r.api, started.RunID)
+	if result.Status != builtin.ScriptCanceled ||
 		len(result.Calls) != 1 || result.Calls[0].Source != "builtIn:read" || result.Calls[0].Status != builtin.ScriptCallUnconfirmed {
-		t.Fatalf("canceled script evidence = %s, %v", raw, err)
+		t.Fatalf("canceled script evidence = %+v", result)
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: engine.ID, Enabled: false}, "disable-canceled-engine")
 	next, stream := begin()
