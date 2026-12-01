@@ -16,15 +16,17 @@ export function RealmReloadNotice({
   const required = useSyncExternalStore(owner.subscribeReloadRequired, owner.reloadRequired);
   if (!required) return null;
   return (
-    <SystemMessage
-      variant="warning"
-      icon={Refresh}
-      action={{
-        label: t("packages.module.reload"),
-        onClick: () => void owner.reload().catch((error: unknown) => owner.report(error)),
-      }}
-    >
-      {t("packages.reloadRequired")}
-    </SystemMessage>
+    <div data-slot="realm-reload-notice">
+      <SystemMessage
+        variant="warning"
+        icon={Refresh}
+        action={{
+          label: t("packages.module.reload"),
+          onClick: () => void owner.reload().catch((error: unknown) => owner.report(error)),
+        }}
+      >
+        {t("packages.reloadRequired")}
+      </SystemMessage>
+    </div>
   );
 }

@@ -3700,6 +3700,68 @@ Runtime used the documented second interrupt during drain. The app, its
 profile and registration, both Runtime instances, relay, provider, listeners,
 fixtures, logs, build outputs and package cache were removed.
 
+### Keep the reload action with the visible reader (2026-12-02)
+
+A real Runtime restart duplicated the reload warning and command above the
+draft and inside the active 320 px Files Dock. Both actions retire the same
+browser Realm. The [previous layout check](#give-the-required-reload-the-panels-reading-inset-2026-12-02)
+qualified the warning's panel inset.
+
+`ComponentRecovery` uses the inherited content visibility to mark actionable
+reload recovery in the visible reader. The workbench styles hide the Composer
+placement while a workspace body contains that marker. Focus within the
+Composer placement keeps it available until the next focus move. Its boxless
+wrapper lets the shared `SystemMessage` size itself in the tray. The first
+candidate still showed both warnings in Wails. A temporary WKWebView probe
+confirmed the selector matched and StyleX's generated `display: flex` won
+the cascade on the banner itself. The final bundle uses the placement wrapper.
+[WebKit relational selectors](https://webkit.org/blog/13096/css-has-pseudo-class/) · [WAI focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html)
+
+#### Embedded Wails and private Runtime
+
+- A signed Wails v3.1.0 build at `461a07494` with the fix, Chinese dark,
+  18 px and Flame Orange, retained Files, File preview and the unsent draft
+  while a private Runtime stopped. The successor used the same endpoint and
+  store with a different ready instance. The left-tiled window at the
+  320 px Dock minimum showed one warning and action in Files. The draft kept
+  its focus through reconnect.
+- Command-Shift-B collapsed the Dock and showed the Composer action.
+  Shift-Tab focused it. Reopening the Dock with Command-Shift-B kept that
+  exact action focused, and the next Tab returned to the draft and hid the
+  duplicate. Right Arrow on the Files tab selected the built-in File preview.
+  Its installed Preview renderer showed a local recovery action. Choosing
+  Source preserved the same file and moved the warning to the Composer.
+- Full-width Files showed one warning and Tab reached its action. Switching
+  to English light at the default size and closing Settings restored the
+  full-width Files warning. Back beside the conversation, File preview still
+  showed Source. Command-L and Shift-Tab reached the Composer reload action,
+  and Return reloaded the window. The same file and draft returned. Files
+  reopened `recovery-context.md` with Return, and a wheel page made
+  paragraph 09 the first fully visible paragraph. Escape returned focus to
+  the exact file row. Command-L resumed the original draft, which ended in
+  `Draft resumed.`.
+
+The reload restored the File preview and file path with Preview selected.
+The explicit Source choice had survived switching panes and Settings in the
+old document. Its lifetime across a window reload is the next reading check.
+
+#### Repository checks
+
+Web types, 88 Web contracts, dependency boundaries, five Lab documents,
+eight locales, bootstrap, installed resources, 26 bundle checks, production
+plugin linkage, `make check-native`, production desktop packaging, strict
+macOS signature verification and `git diff --check` passed. Changed code
+matches Prettier. A whole-file stylesheet check still reports the unrelated
+Dock tab gutter formatting already present on the base commit. The Runtime
+distribution was built with the first candidate and used the same Runtime
+and plugin inputs throughout. The private provider served seven model catalog
+reads and zero generation requests. Refused reload, spoken VoiceOver, system
+IME, the separate Runtime HTTP suite, browser visual suites and performance
+benchmarks were outside this check. The restored Runtime used the documented
+second interrupt during drain. All three private apps, their registration
+and profile, four Runtime instances and child processes, the provider,
+listeners, fixtures, diagnostics, logs, build outputs and cache were removed.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

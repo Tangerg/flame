@@ -11,7 +11,7 @@ import {
 import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { Refresh } from "@flame/icons/react";
-import { SystemMessage } from "@flame/ui";
+import { SystemMessage, useContentVisible } from "@flame/ui";
 import { Button } from "@flame/ui/button";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
@@ -166,6 +166,7 @@ function ComponentRecovery({
 }) {
   const t = useT();
   const density = usePanelHostDensity();
+  const visible = useContentVisible();
   const [pending, setPending] = useState(false);
   const [diagnostics, setDiagnostics] = useState<string>();
   const retry = async () => {
@@ -186,6 +187,7 @@ function ComponentRecovery({
     return (
       <div
         role={diagnostics ? "alert" : "status"}
+        data-slot={visible && action ? "installed-component-reload" : undefined}
         {...stylex.props(
           recoveryStyles.notice,
           density === "compact" && recoveryStyles.compact,

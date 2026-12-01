@@ -471,6 +471,16 @@ body:has([data-slot="notification-toast"])
   transition: box-shadow var(--dur-drawer) var(--ease-drawer);
 }
 
+[data-slot="realm-reload-notice"] {
+  display: contents;
+}
+
+.agent-content-card:has([data-slot="workspace-view-body"] [data-slot="installed-component-reload"])
+  [data-slot="composer-overlay"]
+  [data-slot="realm-reload-notice"]:not(:focus-within) {
+  display: none;
+}
+
 .agent-shell:has(.agent-seam-rail:is(:hover, :focus-visible, :active)) .agent-content-card {
   --shell-boundary: var(--boundary-emphasis);
 }
