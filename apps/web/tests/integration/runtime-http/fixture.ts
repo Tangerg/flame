@@ -22,6 +22,7 @@ import {
 } from "@flame/runtime-client/wire";
 import { fileURLToPath } from "node:url";
 import { startFakeProvider, type FakeProvider, type ProviderGate } from "./fakeProvider";
+import { reclaimFixtureDirectory } from "./fixtureDirectory";
 import { processStartupMilliseconds, waitUntilReady, within } from "./observation";
 
 const mcpFixtureSource = fileURLToPath(new URL("./mcp-ping.mjs", import.meta.url));
@@ -482,6 +483,7 @@ export function useRuntimeFixture(
     if (failures.length === 1) throw failures[0];
     if (failures.length > 1)
       throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
+    await reclaimFixtureDirectory(suiteRoot);
   }, 10_000);
 
   return {
