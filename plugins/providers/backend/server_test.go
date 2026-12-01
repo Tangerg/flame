@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -173,5 +174,126 @@ func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
 				t.Fatal("changed original request was dispatched")
 			}
 		})
+	}
+}
+
+func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
+	binary := buildProviderBackend(t)
+	for _, binding := range []struct {
+		provider  string
+		embedding bool
+	}{
+		{"anthropic", false}, {"anthropic-compatible", false}, {"openai", false},
+		{"deepseek", false}, {"perplexity", false}, {"openai-compatible", false},
+		{"azureopenai", false}, {"openai", true}, {"azureopenai", true},
+		{"moonshot", false}, {"alibaba", false}, {"alibaba", true}, {"fireworks", false},
+		{"groq", false}, {"huggingface", false}, {"minimax", false}, {"openrouter", false},
+		{"together", false}, {"xai", false}, {"xiaomi", false}, {"zhipu", false}, {"zhipu", true},
+	} {
+		name := binding.provider
+		if binding.embedding {
+			name += "-embedding"
+		}
+		t.Run(name, func(t *testing.T) {
+			var calls, status atomic.Int32
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				calls.Add(1)
+				if status.Load() == http.StatusOK {
+					writeProviderSuccess(w, req.URL.Path)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("retry-after-ms", "1")
+				w.WriteHeader(int(status.Load()))
+				_, _ = fmt.Fprint(w, `{"error":{"type":"overloaded_error","message":"try again"}}`)
+			}))
+			defer upstream.Close()
+			session, _ := connectProvider(t, binary, t.TempDir())
+			endpoint := upstream.URL
+			if binding.provider == "azureopenai" {
+				endpoint += azureAPIPath
+			}
+			ctx := providerContext(t)
+			var exchange func(pluginmcp.CommandID) (*modelprovider.Failure, error)
+			if binding.embedding {
+				open, err := modelprovider.OpenEmbeddingMethod()
+				if err != nil {
+					t.Fatal(err)
+				}
+				handle, err := providerMethod(t, session, open).CallCommand(ctx, "open", modelprovider.Open{
+					Connection: modelprovider.Connection{Provider: binding.provider, APIKey: "test-key", BaseURL: endpoint},
+					Model:      "model-test",
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				method, err := modelprovider.EmbedMethod()
+				if err != nil {
+					t.Fatal(err)
+				}
+				operation := providerMethod(t, session, method)
+				exchange = func(id pluginmcp.CommandID) (*modelprovider.Failure, error) {
+					reply, err := operation.CallCommand(ctx, id, modelprovider.EmbeddingRequest{Handle: handle.Handle, Request: []byte(`{"texts":["hello"],"options":{"model":"model-test"}}`)})
+					return reply.Failure, err
+				}
+			} else {
+				handle := openChat(t, session, binding.provider, endpoint)
+				method, err := modelprovider.CallMethod()
+				if err != nil {
+					t.Fatal(err)
+				}
+				operation := providerMethod(t, session, method)
+				exchange = func(id pluginmcp.CommandID) (*modelprovider.Failure, error) {
+					reply, err := operation.CallCommand(ctx, id, providerRequest(handle.Handle))
+					return reply.Failure, err
+				}
+			}
+			for _, outcome := range []struct {
+				id      pluginmcp.CommandID
+				status  int32
+				failure modelprovider.FailureKind
+			}{
+				{"limited", http.StatusTooManyRequests, modelprovider.RateLimited},
+				{"overloaded", http.StatusServiceUnavailable, modelprovider.ProviderUnavailable},
+				{"recovered", http.StatusOK, ""},
+			} {
+				status.Store(outcome.status)
+				before := calls.Load()
+				first, err := exchange(outcome.id)
+				if err != nil || calls.Load() != before+1 ||
+					(outcome.failure == "" && first != nil) || (outcome.failure != "" && (first == nil || first.Kind != outcome.failure)) {
+					t.Fatalf("%s: %d requests, failure=%+v, error=%v", outcome.id, calls.Load()-before, first, err)
+				}
+				replay, err := exchange(outcome.id)
+				if err != nil || calls.Load() != before+1 || (replay == nil) != (first == nil) || (first != nil && *replay != *first) {
+					t.Fatalf("%s receipt replay: %d requests, failure=%+v, error=%v", outcome.id, calls.Load()-before, replay, err)
+				}
+			}
+		})
+	}
+}
+
+func writeProviderSuccess(w http.ResponseWriter, path string) {
+	switch {
+	case strings.HasSuffix(path, "/embeddings"):
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"model":"model-test","object":"list","data":[{"index":0,"object":"embedding","embedding":[1,0]}],"usage":{"prompt_tokens":1,"total_tokens":1}}`)
+	case strings.HasSuffix(path, "/messages"):
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, event := range []struct{ kind, data string }{
+			{"message_start", `{"type":"message_start","message":{"id":"reply","type":"message","role":"assistant","model":"model-test","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}`},
+			{"content_block_start", `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`},
+			{"content_block_delta", `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"answer"}}`},
+			{"content_block_stop", `{"type":"content_block_stop","index":0}`},
+			{"message_delta", `{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`},
+			{"message_stop", `{"type":"message_stop"}`},
+		} {
+			_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.kind, event.data)
+		}
+	case strings.HasSuffix(path, "/responses"):
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "event: response.output_text.delta\ndata: "+`{"type":"response.output_text.delta","item_id":"msg","output_index":0,"content_index":0,"delta":"answer"}`+"\n\nevent: response.completed\ndata: "+`{"type":"response.completed","response":{"id":"reply","model":"model-test","status":"completed","output":[{"id":"msg","type":"message","role":"assistant","content":[{"type":"output_text","text":"answer"}]}]}}`+"\n\n")
+	default:
+		writeChatReply(w)
 	}
 }
