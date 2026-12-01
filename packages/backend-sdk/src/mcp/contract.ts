@@ -4,7 +4,7 @@ import {
   type MethodDescriptor,
 } from "@frame/sdk/node";
 import { canonicalJSON, freezeJSON } from "@frame/sdk/json";
-import { MAX_NAME_BYTES } from "@frame/sdk/protocol";
+import { validName } from "@frame/sdk";
 import wire from "./protocol.generated.json";
 
 export { canonicalJSON, freezeJSON } from "@frame/sdk/json";
@@ -35,16 +35,6 @@ export function validCommand(value: unknown): value is string {
     value.length > 0 &&
     !/\p{Surrogate}/u.test(value) &&
     [...value].length <= wire.limits.maxCommandIDCharacters
-  );
-}
-
-// Frame's one name rule, the TypeScript counterpart of frame.ValidName.
-export function validName(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    Buffer.byteLength(value) <= MAX_NAME_BYTES &&
-    !/[\p{Surrogate}\p{White_Space}\p{Cc}]/u.test(value)
   );
 }
 
