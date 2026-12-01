@@ -82,6 +82,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
   const fixture = useRuntimeFixture("recovery", {
     packages: ["goals", "mcp", "memory", "plans", "providers", "schedules", "skills"],
   });
+  const selectCompaction = async () => {
+    const { data } = await fixture.client.plugins.list();
+    const plans = data.find((item) => item.selected.name === "flame.plans");
+    if (!plans) throw new Error("the recovery fixture requires the Plans package");
+    await fixture.client.plugins.selectProvider({
+      role: "flame.compaction.v1",
+      installationId: plans.id,
+      contribution: "plan-compaction",
+    });
+  };
 
   it("keeps the latest Session list when an older edit acknowledgement arrives", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
@@ -675,6 +685,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
   }, 30_000);
 
   it("keeps the durable compaction winner when the following provider call fails", async () => {
+    await selectCompaction();
     const openingCall = createProviderGate(compactionCutpointMarker, { requiredTool: "get_goal" });
     const failedCall = createProviderGate(compactionSummaryMarker, {
       failureStatus: unavailableProviderStatus,
@@ -769,6 +780,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
   }, 30_000);
 
   it("keeps the durable compaction winner after SIGKILL before Strategy settlement", async () => {
+    await selectCompaction();
     const openingCall = createProviderGate(compactionCutpointMarker, { requiredTool: "get_goal" });
     const cutpoint = createProviderGate(compactionSummaryMarker, { requiredTool: "get_goal" });
     let recoveryCall: ProviderGate | undefined;
