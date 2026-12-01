@@ -175,8 +175,9 @@ installation. An unreadable or unidentifiable source reports its path. A release
 admission findings is installed disabled, with its diagnostics available in plugin
 management for staging a repaired release. Healthy packages stay eligible for their
 declared default roles. No provider is required for management or history reads;
-new model work requires an active provider. Restart preserves user decisions. Package updates still require explicit
-release selection.
+new model work requires an active provider. Restart preserves user decisions.
+See [release packages](#independent-author-projects-and-release-packages) for
+publishing updates and choosing how an installation receives them.
 
 Installed native JavaScript components run as trusted host code. Their placement
 in a file or tool-result renderer does not impose a read-only permission: the
