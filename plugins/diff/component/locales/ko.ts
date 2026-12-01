@@ -6,7 +6,7 @@ export const ko: Record<string, string> = {
   "scope.label": "비교 범위",
   "read.failedShort": "읽기 실패",
   "read.at": "{{time}}에 읽음",
-  "patch.copy": "읽은 패치 복사",
+  "patch.copy_other": "파일 {{count}}개의 패치 복사",
   "patch.wrap": "자동 줄 바꿈 사용",
   "patch.unwrap": "자동 줄 바꿈 사용 안 함",
   "comparison.label": "비교",

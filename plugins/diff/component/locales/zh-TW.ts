@@ -6,7 +6,7 @@ export const zhTW: Record<string, string> = {
   "scope.label": "比較範圍",
   "read.failedShort": "讀取失敗",
   "read.at": "讀取於 {{time}}",
-  "patch.copy": "複製本次已讀取的補丁",
+  "patch.copy_other": "複製 {{count}} 個檔案的補丁",
   "patch.wrap": "啟用自動換行",
   "patch.unwrap": "關閉自動換行",
   "comparison.label": "比較",

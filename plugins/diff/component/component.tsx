@@ -118,10 +118,14 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
   const filePath = file?.path;
   const fileChanges = file ? t("file.changes", { path: file.path }) : undefined;
   const patchActions = {
+    copy: t("patch.copy", { count: files.length }),
     wrap: t("patch.wrap"),
     unwrap: t("patch.unwrap"),
   };
-  const copyPatch = useCopy(accepted?.diff.visual.patch ?? "", t("patch.copy"));
+  const copyPatch = useCopy(
+    accepted?.diff.visual.patch ?? "",
+    patchActions.copy,
+  );
   const showingReader = file !== undefined;
   const { matching, navigationFiles, index } = fileNavigation(
     files,

@@ -6,7 +6,7 @@ export const ja: Record<string, string> = {
   "scope.label": "比較範囲",
   "read.failedShort": "読み取り失敗",
   "read.at": "{{time}} に読み取り",
-  "patch.copy": "読み取ったパッチをコピー",
+  "patch.copy_other": "ファイル {{count}} 件分のパッチをコピー",
   "patch.wrap": "折り返しを有効にする",
   "patch.unwrap": "折り返しを無効にする",
   "comparison.label": "比較",

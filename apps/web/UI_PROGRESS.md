@@ -4000,6 +4000,62 @@ The file reader placed a Copy included patch action beside file-specific
 controls while the accepted snapshot contained two files. Check how the action
 communicates the comparison scope before the user copies the patch.
 
+### Name the copied Diff patch scope (2026-12-02)
+
+The file reader's Copy included patch action appeared beside its Layout and
+Wrap controls even when the accepted patch covered other files. The existing
+parser checks that the patch and accepted manifest cover the same files.
+`WorkspaceDiff` now uses that manifest count for the button name, Tooltip and
+copy receipt. The existing translator supplies the correct plural form and
+localized digits. A filter, the selected file and a rejected comparison do not
+change the accepted patch or its count. Copy still uses the exact accepted
+bytes, including Git headers and EOF markers. Better Writing's action naming
+principle applies to the actual contents of the copy action.
+[WAI button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/)
+
+#### Embedded Wails and private Runtime
+
+- A signed Wails v3.1.0 installation selected the rebuilt Diff release
+  `77dfe3f89221`. Its installed component matched the generated ESM byte for
+  byte. The private Git workspace had three changed files. Runtime returned a
+  truncated worktree patch whose manifest and Git headers covered the same two
+  files. The third file alone exceeded the row budget.
+- In Chinese dark at 18 px with Flame Orange, native left tiling and End on the
+  splitter reached the 320 px Dock minimum. The `retained` filter showed one of
+  the two included files. A real failed branch comparison kept that accepted
+  result. Opening `retained-local-changes.md` and tabbing to Copy showed
+  `复制 2 个文件的补丁` in the Tooltip and the button's accessible name.
+  The orange focus ring, partial notice and retained patch remained legible.
+  A wheel page in the reader and Escape restored the exact filtered row.
+- In English light at the default size, native Fill and Open full width kept
+  the previous result and filter. After clearing the filter and opening
+  `baseline.md`, the action said `Copy patch for 2 files`. Adding `main` in the
+  private repository made the branch comparison available. Return on Refresh
+  kept the reader and Refresh focus while Runtime accepted the single tracked
+  patch. The button and visible Tooltip became `Copy patch for 1 file`.
+  Escape restored the `baseline.md` row and Back to conversation focused the
+  original review action. The unsent draft continued to `核对可复制的补丁，数量已核对。`.
+
+#### Repository checks
+
+Plugin component regeneration, typecheck, resource reproducibility, 54 script
+tests and 26 source tests passed. The source runner skipped eight Linux-only
+Computer sandbox cases on macOS. Thirty plugin catalogs and 923 host keys were
+complete across eight locales. Scoped Prettier, Web types, 89 Web contracts,
+dependency boundaries, five Lab documents, bootstrap, 26 bundle checks,
+production module linkage, `git diff --check`, native checks, both production
+builds and strict signatures passed. Existing installations select the updated
+Diff through normal package rollout. The provider served one model list and zero
+generation requests. Clipboard writes, VoiceOver speech, physical IME, separate
+Runtime HTTP tests, browser suites and benchmarks were outside this check.
+The documented Runtime drain and second interrupt retired the Runtime and its
+runner. The private app, registration, profile, provider, listeners, fixtures,
+build outputs and cache were removed.
+
+The narrow retained partial reader displayed failure, accepted comparison and
+partial notices as three widely separated paragraphs above the same patch.
+Check their spacing as a single read's feedback in the next batch.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

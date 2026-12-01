@@ -6,7 +6,7 @@ export const zh: Record<string, string> = {
   "scope.label": "比较范围",
   "read.failedShort": "读取失败",
   "read.at": "读取于 {{time}}",
-  "patch.copy": "复制本次已读取的补丁",
+  "patch.copy_other": "复制 {{count}} 个文件的补丁",
   "patch.wrap": "启用自动换行",
   "patch.unwrap": "关闭自动换行",
   "comparison.label": "比较",

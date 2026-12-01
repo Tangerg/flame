@@ -25,9 +25,10 @@ Pierre only renders the accepted patch. No second rows, raw or changes request
 supplements that snapshot. File and row budgets select complete files through
 Runtime's existing parser, under the byte safety bound. Responses publish the
 actual budgets and truncation. An empty truncated manifest means no complete file
-fit, not a clean comparison. Web deliberately removes the former full raw reread;
-its Copy included patch action copies only the accepted bytes, including headers
-and EOF markers. CLI retains complete raw and bounded rows for its own consumers.
+fit, not a clean comparison. The copy action uses the exact accepted patch bytes,
+including headers and EOF markers. Its label counts every file in the accepted
+manifest, including files hidden by the overview filter. CLI retains complete raw
+and bounded rows for its own consumers.
 
 The package parses each complete Git file patch through public `@pierre/diffs`
 `processFile`, with explicit errors and line matching disabled, and checks it

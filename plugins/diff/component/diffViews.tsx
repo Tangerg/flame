@@ -338,7 +338,7 @@ export function DiffReaderHeading({
   readable: boolean;
   layout: DiffLayout;
   onLayout(layout: DiffLayout): void;
-  patchActions: { wrap: string; unwrap: string };
+  patchActions: { copy: string; wrap: string; unwrap: string };
   onCopy(): void;
 }) {
   return (
@@ -359,7 +359,7 @@ export function DiffReaderHeading({
           <IconButton
             icon={Copy}
             size="sm"
-            aria-label={t("patch.copy")}
+            aria-label={patchActions.copy}
             onClick={onCopy}
           />
         </>
