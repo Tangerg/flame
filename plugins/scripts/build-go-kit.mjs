@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { writeFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const sdkPath = "github.com/Tangerg/flame/packages/go-sdk";
@@ -8,6 +9,12 @@ const runtimePath = "github.com/Tangerg/flame/runtime";
 const pluginsPath = "github.com/Tangerg/flame/plugins";
 const toolingPath = "github.com/Tangerg/flame/tooling";
 const contractGenerator = `${sdkPath}/cmd/flame-sdk`;
+function readModuleFile(repository, revision, directory, filename) {
+  const path = posix.join(directory, filename);
+  return execFileSync("git", ["show", `${revision}:${path}`], {
+    cwd: repository,
+  });
+}
 export function authorSDK(artifacts) {
   const version = artifacts.members[pluginsPath]?.requires[sdkPath];
   const artifact = artifacts.modules[`${sdkPath}@${version}`];
@@ -56,15 +63,29 @@ export async function prepareDevelopmentTools({
     GOOS: "",
     GOARCH: "",
   };
-  for (const tool of [
-    `${contractGenerator}@${sdk.version}`,
-    `${runtime.path}/cmd/pluginpack@${runtime.version}`,
-  ])
-    execFileSync("go", ["install", "-mod=readonly", "-trimpath", tool], {
-      cwd: output,
-      env,
-      stdio: "inherit",
-    });
+  const build = await mkdtemp(join(tmpdir(), "flame-author-tools-"));
+  try {
+    const run = (args) =>
+      execFileSync("go", args, { cwd: build, env, stdio: "inherit" });
+    for (const [module, command] of [
+      [sdk, contractGenerator],
+      [runtime, `${runtime.path}/cmd/pluginpack`],
+    ]) {
+      // A versioned go install ignores the selected module's go.sum.
+      await writeFile(
+        join(build, "go.mod"),
+        `module flame.invalid/author-tools\n\ngo ${module.go}\n\nrequire ${module.path} ${module.version}\n`,
+      );
+      await writeFile(
+        join(build, "go.sum"),
+        readModuleFile(repository, module.revision, module.directory, "go.sum"),
+      );
+      run(["mod", "download", module.path]);
+      run(["install", "-mod=readonly", "-trimpath", command]);
+    }
+  } finally {
+    await rm(build, { recursive: true, force: true });
+  }
 }
 export async function prepareGoKit({
   repository,
@@ -83,10 +104,11 @@ export async function prepareGoKit({
   for (const filename of ["go.mod", "go.sum"])
     await writeFile(
       join(output, filename),
-      execFileSync(
-        "git",
-        ["show", `${artifacts.revision}:${member.directory}/${filename}`],
-        { cwd: repository },
+      readModuleFile(
+        repository,
+        artifacts.revision,
+        member.directory,
+        filename,
       ),
     );
   const env = environment(repository, artifacts, offline);

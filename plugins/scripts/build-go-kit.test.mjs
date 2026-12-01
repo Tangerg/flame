@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { root } from "../../tooling/repository.mjs";
 
 test("each author tool uses its own frozen dependency graph", async (t) => {
@@ -63,13 +64,6 @@ func main() {
   await write("sdk/sdk.go", 'package sdk\n\nconst Identity = "runtime"\n');
   await write("sdk/cmd/flame-sdk/main.go", program("sdk-"));
   const original = commit("SDK selected by the frozen Runtime");
-  await write("sdk/sdk.go", 'package sdk\n\nconst Identity = "author"\n');
-  await write(
-    "runtime/go.mod",
-    `module ${runtimePath}\n\ngo ${go}\n\nrequire ${sdkPath} ${runtimeSDK}\n`,
-  );
-  await write("runtime/cmd/pluginpack/main.go", program("pack-"));
-  const latest = commit("Plugin SDK advances independently");
   const executableSuffix = process.platform === "win32" ? ".exe" : "";
   const proxyTool = join(scratch, "module-proxy" + executableSuffix);
   execFileSync(
@@ -78,11 +72,7 @@ func main() {
     { cwd: join(root, "tooling"), env: { ...process.env, GOWORK: "off" } },
   );
   const modules = {};
-  for (const [path, version, revision, directory] of [
-    [sdkPath, runtimeSDK, original, "sdk"],
-    [sdkPath, authorSDK, latest, "sdk"],
-    [runtimePath, runtimeVersion, latest, "runtime"],
-  ]) {
+  const publish = (path, version, revision, directory) => {
     execFileSync(
       proxyTool,
       [
@@ -102,7 +92,57 @@ func main() {
       { cwd: repository },
     );
     modules[`${path}@${version}`] = { path, version, revision, directory, go };
-  }
+  };
+  publish(sdkPath, runtimeSDK, original, "sdk");
+  const download = (target, cwd, env) =>
+    JSON.parse(
+      execFileSync("go", ["mod", "download", "-json", target], {
+        cwd,
+        env: { ...process.env, GOWORK: "off", ...env },
+        encoding: "utf8",
+      }),
+    );
+  const sums = ({ Path, Version, Sum, GoModSum }) =>
+    `${Path} ${Version} ${Sum}\n${Path} ${Version}/go.mod ${GoModSum}\n`;
+  const selectedSDK = download(`${sdkPath}@${runtimeSDK}`, scratch, {
+    GOPROXY: pathToFileURL(proxy).href,
+    GONOPROXY: "none",
+    GONOSUMDB: sdkPath,
+    GOMODCACHE: join(scratch, "fixture-modules"),
+    GOFLAGS: "-modcacherw",
+  });
+  const external = download("golang.org/x/mod", join(root, "tooling"), {
+    GOPROXY: "off",
+  });
+  const externalProxy = join(proxy, external.Path, "@v");
+  await mkdir(externalProxy, { recursive: true });
+  for (const [suffix, source] of [
+    ["info", external.Info],
+    ["mod", external.GoMod],
+    ["zip", external.Zip],
+  ])
+    await copyFile(
+      source,
+      join(externalProxy, `${external.Version}.${suffix}`),
+    );
+  await write(
+    "sdk/go.mod",
+    `module ${sdkPath}\n\ngo ${go}\n\nrequire ${external.Path} ${external.Version}\n`,
+  );
+  await write("sdk/go.sum", sums(external));
+  await write(
+    "sdk/sdk.go",
+    'package sdk\n\nimport "golang.org/x/mod/semver"\n\nvar Identity = "author-" + semver.Major("v1.0.0")\n',
+  );
+  await write(
+    "runtime/go.mod",
+    `module ${runtimePath}\n\ngo ${go}\n\nrequire ${sdkPath} ${runtimeSDK}\n`,
+  );
+  await write("runtime/go.sum", sums(selectedSDK));
+  await write("runtime/cmd/pluginpack/main.go", program("pack-"));
+  const latest = commit("Plugin SDK advances independently");
+  publish(sdkPath, authorSDK, latest, "sdk");
+  publish(runtimePath, runtimeVersion, latest, "runtime");
   const artifacts = {
     proxy,
     modules,
@@ -131,6 +171,7 @@ func main() {
       env: {
         ...process.env,
         GOMODCACHE: join(scratch, "modules"),
+        GOSUMDB: "sum.golang.org http://127.0.0.1:1",
         GOFLAGS: "-modcacherw",
       },
     },
@@ -139,6 +180,17 @@ func main() {
     execFileSync(join(output, "tools", name + executableSuffix), [], {
       encoding: "utf8",
     });
-  assert.equal(binary("flame-sdk"), "sdk-author");
+  assert.equal(binary("flame-sdk"), "sdk-author-v1");
   assert.equal(binary("pluginpack"), "pack-runtime");
+  for (const [name, path, version] of [
+    ["flame-sdk", sdkPath, authorSDK],
+    ["pluginpack", runtimePath, runtimeVersion],
+  ]) {
+    const info = execFileSync(
+      "go",
+      ["version", "-m", join(output, "tools", name + executableSuffix)],
+      { encoding: "utf8" },
+    );
+    assert.ok(info.includes(`\tmod\t${path}\t${version}\t`), info);
+  }
 });
