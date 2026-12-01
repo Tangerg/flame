@@ -17,21 +17,21 @@ import (
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-var errBindingNotRetained = fmt.Errorf("mcp: original binding is no longer retained: %w", framehost.ErrUnavailable)
+var errBindingNotAccepted = fmt.Errorf("mcp: original binding has no accepted owner: %w", framehost.ErrUnavailable)
 
-type retainedBindings interface {
-	RetainedBinding(context.Context, framevalue.Digest) (framehost.BindingSnapshot, bool, error)
+type catalogBindings interface {
+	AcceptedBinding(context.Context, framevalue.Digest) (framehost.BindingSnapshot, bool, error)
 	RetainedBindingsForUnits(context.Context, []framehost.UnitRef) ([]framehost.BindingSnapshot, error)
 }
 
 type CatalogPermission struct {
 	admission framehost.Admission
-	bindings  retainedBindings
+	bindings  catalogBindings
 	mu        sync.Mutex
 	scope     framehost.ScopeGrant
 }
 
-func NewCatalogPermission(admission framehost.Admission, bindings retainedBindings) (*CatalogPermission, error) {
+func NewCatalogPermission(admission framehost.Admission, bindings catalogBindings) (*CatalogPermission, error) {
 	if !admission.Valid() || bindings == nil {
 		return nil, errors.New("mcp: catalog permission requires admission and original binding owners")
 	}
@@ -68,12 +68,12 @@ func (p *CatalogPermission) Read(ctx context.Context, recordID string, grant fra
 	if err != nil {
 		return framehost.BindingSnapshot{}, err
 	}
-	binding, found, err := p.bindings.RetainedBinding(ctx, digest)
+	binding, found, err := p.bindings.AcceptedBinding(ctx, digest)
 	if err != nil {
 		return framehost.BindingSnapshot{}, err
 	}
 	if !found {
-		return framehost.BindingSnapshot{}, errBindingNotRetained
+		return framehost.BindingSnapshot{}, errBindingNotAccepted
 	}
 	return binding, nil
 }
