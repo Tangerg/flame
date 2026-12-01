@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
-import { chmod, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { TestProject } from "vitest/node";
+import { removeFixtureDirectory } from "./fixtureDirectory";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -21,15 +22,7 @@ export default async function prepareRuntimeHttp(project: TestProject) {
   const runtimeDirectory = resolve(project.config.root, "../../runtime");
   const os = process.platform === "win32" ? "windows" : process.platform;
   const arch = process.arch === "x64" ? "amd64" : process.arch;
-  const reclaim = async () => {
-    const entries = await readdir(environmentRoot, { recursive: true, withFileTypes: true });
-    await Promise.all(
-      entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => chmod(join(entry.parentPath, entry.name), 0o700)),
-    );
-    await rm(environmentRoot, { recursive: true, force: true });
-  };
+  const reclaim = () => removeFixtureDirectory(environmentRoot);
 
   try {
     await execFileAsync(process.execPath, [

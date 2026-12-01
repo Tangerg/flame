@@ -59,7 +59,7 @@ describe("CLI Workbench Runtime ownership", () => {
       const address = proxy.address();
       if (!address || typeof address === "string") throw new Error("CLI relay did not bind TCP");
       const endpoint = `http://127.0.0.1:${address.port}`;
-      const home = join(original.environmentRoot, "cli-workbench-replacement-test");
+      const home = join(original.suiteRoot, "cli-workbench-replacement-test");
       const startFork = (runtimeURL = endpoint) =>
         original.startCLI(
           [

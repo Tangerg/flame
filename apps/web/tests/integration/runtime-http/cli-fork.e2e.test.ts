@@ -60,7 +60,7 @@ describe("Go CLI ↔ HTTP Runtime: session fork settlement", () => {
       "--title",
       title,
     ];
-    const home = join(fixture.environmentRoot, "cli-fork-authoring");
+    const home = join(fixture.suiteRoot, "cli-fork-authoring");
     const first = fixture.startCLI(args, home);
     let child: Session;
     try {

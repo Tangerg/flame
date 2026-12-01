@@ -86,7 +86,7 @@ export async function waitUntilReady(
   throw new Error(`runtime did not become ready: ${processError()}`);
 }
 
-async function observeRuntimeEvent<T>(
+export async function observeRuntimeEvent<T>(
   iterator: AsyncIterator<RuntimeEvent>,
   detail: string,
   observe: (event: RuntimeEvent) => T | undefined | Promise<T | undefined>,

@@ -28,7 +28,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       enabled: false,
     });
     const target = await fixture.client.plugins.install({
-      source: join(fixture.environmentRoot, "plugins", "trajectory"),
+      source: join(fixture.shippedPluginsDirectory, "trajectory"),
     });
     const reader = fixture.createSharedClient();
     try {
@@ -52,7 +52,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       const resourceRequest = { ...target, componentId: component.id, path: component.entry };
       const resource = await fixture.client.plugins.readResource(resourceRequest);
       expect(Buffer.from(resource.body, "base64")).toEqual(
-        await readFile(join(fixture.environmentRoot, "plugins", "trajectory", component.entry)),
+        await readFile(join(fixture.shippedPluginsDirectory, "trajectory", component.entry)),
       );
       await expect(
         fixture.client.plugins.readResource({
@@ -117,8 +117,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     const messages = JSON.parse(
       await readFile(
         join(
-          fixture.environmentRoot,
-          "plugins",
+          fixture.shippedPluginsDirectory,
           "locale-ja",
           "io.github.tangerg.flame/messages.json",
         ),
@@ -258,7 +257,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       expect(
         Buffer.from((await fixture.client.plugins.readResource(resourceRequest)).body, "base64"),
       ).toEqual(
-        await readFile(join(fixture.environmentRoot, "plugins", "memory", component.entry)),
+        await readFile(join(fixture.shippedPluginsDirectory, "memory", component.entry)),
       );
       await fixture.client.plugins.setEnablement({
         installationId: installation.id,

@@ -13,7 +13,7 @@ const exec = promisify(execFile);
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
   const fixture = useRuntimeFixture("plugin-streams");
   it("closes a plugin stream after its result or consumer failure", async () => {
-    const packagePath = join(fixture.environmentRoot, "stream-probe-package");
+    const packagePath = join(fixture.suiteRoot, "stream-probe-package");
     const extension = "io.github.tangerg.flame";
     await mkdir(join(packagePath, extension), { recursive: true });
     const executable = join(packagePath, "stream");

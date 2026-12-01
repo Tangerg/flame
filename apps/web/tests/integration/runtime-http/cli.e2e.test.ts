@@ -18,7 +18,7 @@ const unconfirmedModelOutcome = {
 };
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
-  const fixture = useRuntimeFixture("cli");
+  const fixture = useRuntimeFixture("cli", { packages: ["providers"] });
   const sessionIDs = async () =>
     (await fixture.client.sessions.list().autoPagingToArray()).map(({ id }) => id).sort();
 
@@ -195,11 +195,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       await expect(
         observer.runs.list({ sessionId: asSessionId(session.id) }),
       ).resolves.toMatchObject({ data: [{ id: run.id, status: "finished" }] });
-      await expect(
-        lstat(join(fixture.environmentRoot, "cli-data", "runtime")),
-      ).rejects.toMatchObject({
-        code: "ENOENT",
-      });
+      await expect(lstat(join(command.home, "runtime"))).rejects.toMatchObject({ code: "ENOENT" });
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;

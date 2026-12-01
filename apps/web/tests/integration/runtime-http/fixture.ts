@@ -21,6 +21,7 @@ import {
   type ServerCapabilities,
 } from "@flame/runtime-client/wire";
 import { fileURLToPath } from "node:url";
+import { removeFixtureDirectory } from "./fixtureDirectory";
 import { startFakeProvider, type FakeProvider, type ProviderGate } from "./fakeProvider";
 import { processStartupMilliseconds, waitUntilReady, within } from "./observation";
 
@@ -61,6 +62,7 @@ export function useRuntimeFixture(
   const runtimeData = join(suiteRoot, "runtime-data");
   const runtimeStore = join(runtimeData, "runtime");
   const localTokenPath = join(suiteRoot, "runtime-token");
+  const shippedPluginsDirectory = join(environmentRoot, "plugins");
   const distribution = packages ? join(suiteRoot, "distribution") : environmentRoot;
   let baseUrl = "";
   let localToken: string | undefined;
@@ -101,7 +103,7 @@ export function useRuntimeFixture(
     );
     if (!installation) {
       const receipt = await client.plugins.install({
-        source: join(environmentRoot, "plugins", feature),
+        source: join(shippedPluginsDirectory, feature),
       });
       installation = await getInstallation(receipt.installationId);
       expect(installation.selected.digest).toBe(receipt.digest);
@@ -369,13 +371,13 @@ export function useRuntimeFixture(
       }),
     });
 
-  const startCLI = (args: string[], home = join(environmentRoot, "cli-data")) => {
+  const startCLI = (args: string[], home = join(suiteRoot, "cli-data")) => {
     const child = spawn(cliExecutable, ["--runtime-url", baseUrl, ...args], {
       cwd: root,
       env: {
         ...process.env,
         FLAME_HOME: home,
-        XDG_CONFIG_HOME: join(environmentRoot, "cli-config"),
+        XDG_CONFIG_HOME: join(suiteRoot, "cli-config"),
         FLAME_RUNTIME_TOKEN: "",
         FLAME_PROVIDER: "",
         FLAME_MODEL: "",
@@ -397,7 +399,7 @@ export function useRuntimeFixture(
       child.once("error", (error) => resolve({ code: null, stdout, stderr: error.message }));
       child.once("close", (code) => resolve({ code, stdout, stderr }));
     });
-    return { child, done };
+    return { child, done, home };
   };
 
   beforeAll(async () => {
@@ -405,17 +407,18 @@ export function useRuntimeFixture(
     await Promise.all([mkdir(root, { recursive: true }), mkdir(runtimeHome, { recursive: true })]);
     if (packages) {
       const directory = join(distribution, "plugins");
-      const source = join(environmentRoot, "plugins");
       const names = new Set(
         await Promise.all(
           packages.map(async (name) =>
-            (JSON.parse(await readFile(join(source, name, "plugin.json"), "utf8")) as {
-              name: string;
-            }).name,
+            (JSON.parse(
+              await readFile(join(shippedPluginsDirectory, name, "plugin.json"), "utf8"),
+            ) as { name: string }).name,
           ),
         ),
       );
-      const preset = JSON.parse(await readFile(join(source, "preset.json"), "utf8")) as {
+      const preset = JSON.parse(
+        await readFile(join(shippedPluginsDirectory, "preset.json"), "utf8"),
+      ) as {
         packages: Record<string, boolean>;
         providers: { package: string; contribution: string }[];
         instructions?: string;
@@ -435,7 +438,7 @@ export function useRuntimeFixture(
           link(join(environmentRoot, name), join(distribution, name)),
         ),
         ...packages.map((name) =>
-          cp(join(environmentRoot, "plugins", name), join(directory, name), { recursive: true }),
+          cp(join(shippedPluginsDirectory, name), join(directory, name), { recursive: true }),
         ),
       ]);
     }
@@ -482,10 +485,12 @@ export function useRuntimeFixture(
     if (failures.length === 1) throw failures[0];
     if (failures.length > 1)
       throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
+    await removeFixtureDirectory(suiteRoot);
   }, 10_000);
 
   return {
-    environmentRoot,
+    suiteRoot,
+    shippedPluginsDirectory,
     worktreeWriterExecutable,
     root,
     runtimeHome,

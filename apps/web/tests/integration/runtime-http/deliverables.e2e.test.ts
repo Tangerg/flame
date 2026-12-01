@@ -20,7 +20,7 @@ describe("Deliverables commands over Runtime HTTP", () => {
     );
     if (!installed) {
       const receipt = await fixture.client.plugins.install({
-        source: join(fixture.environmentRoot, "plugins", "deliverables"),
+        source: join(fixture.shippedPluginsDirectory, "deliverables"),
       });
       installed = await fixture.getInstallation(receipt.installationId);
     }

@@ -14,7 +14,13 @@ import { startSystemNotificationRouting } from "@/features/notifications/systemN
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
-import { collectRunEvents, originalOpeningEvents, within } from "./observation";
+import {
+  collectRunEvents,
+  observeRuntimeEvent,
+  originalOpeningEvents,
+  watchRuntimeTopic,
+  within,
+} from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
@@ -176,6 +182,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         within(entry.synchronize("after-live"), "original Session material"),
       ).resolves.toBe(true);
       const text = "Keep the input submitted before retiring its observer.";
+      const { events } = await watchRuntimeTopic(fixture.client, "runs.changed");
       const opening = entry.send(agentTextInput(text));
       if (!opening) throw new Error("Session refused the submitted input");
       await within(dispatched.promise, "the original request before transmission");
@@ -187,7 +194,16 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       if (accepted.status !== "accepted")
         throw new Error(`original input settled as ${accepted.status}`);
       const runId = asRunId(accepted.runId);
-      await expect.poll(async () => (await fixture.client.runs.get(runId)).status).toBe("finished");
+      const finished = await observeRuntimeEvent(
+        events,
+        "the original Run to finish",
+        async (event) => {
+          if (event.type !== "runs.changed" && event.type !== "resync") return;
+          const run = await fixture.client.runs.get(runId);
+          if (run.status === "finished") return run;
+        },
+      );
+      expect(finished.outcome?.type).toBe("completed");
       const items = await fixture.client.items
         .list({ scope: { type: "run", runId } })
         .autoPagingToArray();

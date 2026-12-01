@@ -729,7 +729,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     );
 
     // A plain workspace cannot depend on Git's diagnosis of broken repository metadata.
-    const plainRoot = join(fixture.environmentRoot, "workspace-side-api-plain");
+    const plainRoot = join(fixture.suiteRoot, "workspace-side-api-plain");
     await mkdir(join(plainRoot, "empty"), { recursive: true });
     await writeFile(join(plainRoot, "visible.txt"), "visible\n");
     const plainListing = await fixture.client.workspace({ path: plainRoot }).files.list();
@@ -745,7 +745,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       plainListing.data.toSorted((a, b) => a.path.localeCompare(b.path)),
     );
     expect(plainIncludingIgnored.data.some((entry) => entry.path === ".git")).toBe(false);
-    const outsidePlainRoot = join(fixture.environmentRoot, "workspace-side-api-outside");
+    const outsidePlainRoot = join(fixture.suiteRoot, "workspace-side-api-outside");
     await mkdir(outsidePlainRoot);
     await writeFile(join(outsidePlainRoot, "secret.txt"), "secret\n");
     await symlink(outsidePlainRoot, join(plainRoot, "escape"), "dir");

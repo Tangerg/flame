@@ -22,7 +22,7 @@ describe("Go CLI ↔ HTTP Runtime: session deletion settlement", () => {
   }
 
   async function openAuthoring() {
-    const home = await mkdtemp(join(fixture.environmentRoot, "deletion-authoring-"));
+    const home = await mkdtemp(join(fixture.suiteRoot, "deletion-authoring-"));
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
     expect(await deleteSession(home, session.id)).toMatchObject({ code: 0 });
     const records = await readdir(join(home, "cli"), { recursive: true, withFileTypes: true });
