@@ -216,30 +216,27 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 			t.Fatalf("review receipt is unavailable: %+v, %v", output, err)
 		}
 	}
-	foreignContent, err := agentmemory.ParseContent("foreign fact")
-	if err != nil {
-		t.Fatal(err)
-	}
-	foreign, _, err := store.Add(t.Context(), agentmemory.ScopeProject, other, foreignContent, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	item := map[string]any{"scope": "project", "id": foreign.ID().String(), "expected_revision": foreign.Revision()}
+	added, _ := callMemoryModelTool(t, session, other, "add-foreign", addMemoryTool, addMemoryArgs{
+		Scope: agentmemory.ScopeProject, Content: "foreign fact",
+	})
+	foreign := memoryToolValue[memoryView](t, added)
+	item := memoryItemArgs{Scope: foreign.Scope, ID: foreign.ID, ExpectedRevision: foreign.Revision}
 	for _, attempt := range []struct {
 		tool  string
-		input map[string]any
+		input any
 	}{
-		{tool: "update_memory", input: map[string]any{"item": item, "content": "cross-project overwrite"}},
-		{tool: "delete_memory", input: item},
-		{tool: "review_memory", input: map[string]any{"item": item, "decision": "reject"}},
+		{tool: updateMemoryTool, input: updateMemoryArgs{Item: item, Content: new("cross-project overwrite")}},
+		{tool: deleteMemoryTool, input: item},
+		{tool: reviewMemoryTool, input: reviewMemoryArgs{Item: item, Decision: agentmemory.ReviewReject}},
 	} {
 		result, _ := callMemoryModelTool(t, session, project, "foreign-"+attempt.tool, attempt.tool, attempt.input)
 		if !result.IsError {
 			t.Fatalf("%s escaped its captured project", attempt.tool)
 		}
 	}
-	stored, found, err := store.Get(t.Context(), foreign.ID())
-	if err != nil || !found || stored.Content() != foreign.Content() || stored.Revision() != foreign.Revision() {
-		t.Fatalf("foreign memory changed: %+v, %v", stored, err)
+	foreignList, _ := callMemoryModelTool(t, session, other, "list-foreign", listMemoriesTool, listMemoryArgs{Scope: foreign.Scope})
+	remaining := memoryToolValue[memoryPage](t, foreignList).Memories
+	if len(remaining) != 1 || !reflect.DeepEqual(remaining[0], foreign) {
+		t.Fatalf("foreign memory changed: %+v", remaining)
 	}
 }
