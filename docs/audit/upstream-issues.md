@@ -33,6 +33,12 @@ transport regression completed eight concurrent grants and an unrelated request
 through two HTTP/1.1 connections. Flame's Web consumer requires the SDK containing
 this change before removing its private admission queue. [Frame control change](https://github.com/Tangerg/frame/commit/5ba0a8e)
 
+The independent author workflows exposed a second dependency on polling. A
+completed query could leave the Host protecting the old release until the next
+poll, and an immediate plugin update failed. Recording a close proof now wakes
+delivery. An author task joins the Host acknowledgement before completing its
+explicit close. [Frame proof delivery](https://github.com/Tangerg/frame/commit/f7369d5)
+
 ## Frame browser Realms that end without a controlled close
 
 Chrome reload with an active component left an approved attempt after Runtime
@@ -42,11 +48,13 @@ Flame admits new plugin work after process recovery and binding settlement.
 Outstanding browser executions and Uses still protect their own release contents.
 
 Frame's native document host retains a destruction handle when it creates a new
-Realm. The development host submits the original child process's completed
-Wait. Frame fences that Realm, persists its exact ID and epoch, settles its Uses
+Realm. The development host can attest a child process's exit when that process
+hosted the original document. In Chromium mode the child controls a separate
+browser. Losing this coordinator leaves the document's obligations pending.
+Frame fences a witnessed Realm, persists its exact ID and epoch, settles its Uses
 and executions, and continues an interrupted settlement on reconstruction. Other
 windows sharing the same installation retain their original Uses. The handler
-for business commands continues to own their receipts. [Frame document ownership](https://github.com/Tangerg/frame/commit/eab7c14)
+for business commands continues to own their receipts. [Frame document ownership](https://github.com/Tangerg/frame/commit/eab7c14) [Development host evidence](https://github.com/Tangerg/frame/commit/c236d86)
 
 Ordinary Web refresh, disconnection and background suspension supply no evidence
 of destruction to the Runtime. The desktop shell's window-closing notification
