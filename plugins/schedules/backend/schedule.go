@@ -228,8 +228,7 @@ func commandFailure(name string, cause error) error {
 	if errors.Is(cause, pluginmcp.ErrOutcomeUnconfirmed) {
 		return err
 	}
-	_, receipted := errors.AsType[*framecall.Refusal](err)
-	if _, refused := classify(cause); errors.Is(err, scheduling.ErrRefused) || receipted || refused {
+	if _, receipted := errors.AsType[*framecall.Refusal](err); receipted {
 		return pluginsdk.DefiniteToolFailure(err)
 	}
 	return err

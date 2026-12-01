@@ -15,14 +15,6 @@ import (
 
 var ErrWorkspaceUnavailable = errors.New("schedules: workspace is unavailable")
 
-var ErrRefused = errors.New("schedules: refused before any change")
-
-type refusal struct{ cause error }
-
-func (r refusal) Error() string      { return r.cause.Error() }
-func (r refusal) Unwrap() error      { return r.cause }
-func (refusal) Is(target error) bool { return target == ErrRefused }
-
 type ManagementStore interface {
 	ListPage(ctx context.Context, afterCreatedAt time.Time, afterID string, limit int) ([]schedule.Schedule, error)
 	Get(ctx context.Context, id string) (schedule.Schedule, error)
@@ -127,7 +119,7 @@ func (c *Coordinator) ListPage(ctx context.Context, cursor string, limit paginat
 func (c *Coordinator) PrepareCreate(ctx context.Context, draft schedule.Draft) (ScheduleMutation, error) {
 	created, err := c.admit(draft)
 	if err != nil {
-		return ScheduleMutation{}, refusal{err}
+		return ScheduleMutation{}, err
 	}
 	return ScheduleMutation{state: created, persist: func(ctx context.Context) error {
 		return c.store.Insert(ctx, created)

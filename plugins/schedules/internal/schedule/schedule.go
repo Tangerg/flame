@@ -19,7 +19,7 @@ var (
 	errIDRequired           = errors.New("schedule: id is required")
 	ErrRevisionRequired     = errors.New("schedule: expected revision is required")
 	ErrInstructionsRequired = errors.New("schedule: instructions is required")
-	errCronRequired         = errors.New("schedule: cron is required")
+	ErrInvalidProject       = errors.New("schedule: invalid project")
 	ErrInvalidCron          = errors.New("schedule: invalid cron")
 )
 
@@ -231,7 +231,7 @@ func (s Schedule) validateProduct() error {
 		return err
 	}
 	if s.recurrence.zone == nil {
-		return errCronRequired
+		return ErrInvalidCron
 	}
 	return nil
 }

@@ -31,9 +31,6 @@ type Recurrence struct {
 }
 
 func newRecurrence(spec, timeZone string) (Recurrence, error) {
-	if spec == "" {
-		return Recurrence{}, errCronRequired
-	}
 	if strings.HasPrefix(spec, "CRON_TZ=") || strings.HasPrefix(spec, "TZ=") {
 		return Recurrence{}, fmt.Errorf("%w %q: the time zone is set separately", ErrInvalidCron, spec)
 	}

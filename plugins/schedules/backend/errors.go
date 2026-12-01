@@ -3,75 +3,41 @@ package main
 import (
 	"errors"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
-
-	framecall "github.com/Tangerg/frame/call"
-
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/packages/go-sdk/pagination"
+	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 )
 
-const modelInputCode = "model_input"
-
-// Ordered so an error joining several causes takes the first listed code,
-// independent of map iteration.
-var errorCodes = []struct {
-	code  string
-	cause error
-}{
-	{"workspace", scheduling.ErrWorkspaceUnavailable},
-	{"not_found", schedule.ErrNotFound},
-	{"invalid_id", schedule.ErrInvalidID},
-	{"revision", schedule.ErrRevisionConflict},
-	{"cursor", pagination.ErrInvalidCursor},
-	{"limit", pagination.ErrInvalidLimit},
-	{"invalid_cron", schedule.ErrInvalidCron},
-	{"invalid_time_zone", schedule.ErrInvalidTimeZone},
-	{"model", flamemodel.ErrUnsupported},
-	{"instructions", schedule.ErrInstructionsRequired},
-	{"revision_required", schedule.ErrRevisionRequired},
-}
-
-func codedCause(code string) error {
-	for _, entry := range errorCodes {
-		if entry.code == code {
-			return entry.cause
-		}
-	}
-	return nil
-}
-
 func classify(err error) (string, bool) {
-	if errors.Is(err, pluginmcp.ErrOutcomeUnconfirmed) {
+	switch {
+	case flamemodel.IsInvalid(err):
+		return "model_input", true
+	case errors.Is(err, scheduling.ErrWorkspaceUnavailable):
+		return "workspace", true
+	case errors.Is(err, schedule.ErrNotFound):
+		return "not_found", true
+	case errors.Is(err, schedule.ErrInvalidID):
+		return "invalid_id", true
+	case errors.Is(err, schedule.ErrInvalidProject):
+		return "invalid_project", true
+	case errors.Is(err, schedule.ErrRevisionConflict):
+		return "revision", true
+	case errors.Is(err, pagination.ErrInvalidCursor):
+		return "cursor", true
+	case errors.Is(err, pagination.ErrInvalidLimit):
+		return "limit", true
+	case errors.Is(err, schedule.ErrInvalidCron):
+		return "invalid_cron", true
+	case errors.Is(err, schedule.ErrInvalidTimeZone):
+		return "invalid_time_zone", true
+	case errors.Is(err, flamemodel.ErrUnsupported):
+		return "model", true
+	case errors.Is(err, schedule.ErrInstructionsRequired):
+		return "instructions", true
+	case errors.Is(err, schedule.ErrRevisionRequired):
+		return "revision_required", true
+	default:
 		return "", false
 	}
-	if flamemodel.IsInvalid(err) {
-		return modelInputCode, true
-	}
-	if failure, ok := errors.AsType[*framecall.Refusal](err); ok {
-		if codedCause(failure.Code) != nil || failure.Code == modelInputCode {
-			return failure.Code, true
-		}
-	}
-	for _, entry := range errorCodes {
-		if errors.Is(err, entry.cause) {
-			return entry.code, true
-		}
-	}
-	return "", false
-}
-
-func decodeError(err error) error {
-	if errors.Is(err, pluginmcp.ErrOutcomeUnconfirmed) {
-		return err
-	}
-	var failure *framecall.Refusal
-	if errors.As(err, &failure) {
-		if cause := codedCause(failure.Code); cause != nil {
-			return errors.Join(cause, err)
-		}
-	}
-	return err
 }

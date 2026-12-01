@@ -1,6 +1,8 @@
 package schedule
 
 import (
+	"fmt"
+
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 )
@@ -41,7 +43,7 @@ func restoreExecution(snapshot ExecutionSnapshot) (Execution, error) {
 
 func (e Execution) validate() error {
 	if _, err := identity.ParseOptionalProject(e.projectID); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidProject, err)
 	}
 	return validateInstructions(e.instructions)
 }

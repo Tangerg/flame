@@ -30,7 +30,7 @@ func toolReceipt(ctx context.Context, db framesqlite.Database, input pluginmcp.R
 		return pluginsdk.ToolReceipt{}, err
 	}
 	if _, err := pluginmcp.DecodeReply[jsontext.Value](receipt.Reply); err != nil {
-		failure, known := toolcontract.ClassifyFailure(commandFailure(remote, decodeError(err)))
+		failure, known := toolcontract.ClassifyFailure(commandFailure(remote, err))
 		if !known {
 			return pluginsdk.ToolReceipt{}, err
 		}

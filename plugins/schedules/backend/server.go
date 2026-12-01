@@ -139,11 +139,11 @@ func (t toolCommands) ListPage(ctx context.Context, cursor string, limit paginat
 func (t toolCommands) Create(ctx context.Context, _ createScheduleArgs) (schedule.Schedule, error) {
 	id, err := pluginsdk.ToolCommandID(ctx)
 	if err != nil {
-		return schedule.Schedule{}, decodeError(err)
+		return schedule.Schedule{}, err
 	}
 	admitted, err := pluginmcp.RequestInput(ctx)
 	if err != nil {
-		return schedule.Schedule{}, decodeError(err)
+		return schedule.Schedule{}, err
 	}
 	value, err := pluginstorage.Command(ctx, t.db, wire.Create, id, admitted, classify, func(ctx context.Context, input createScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
 		draft, err := input.draft(timezone.Host)
@@ -157,7 +157,7 @@ func (t toolCommands) Create(ctx context.Context, _ createScheduleArgs) (schedul
 		return pluginstorage.NewCommandPlan(mutation.State().Snapshot(), mutation.Apply)
 	})
 	if err != nil {
-		return schedule.Schedule{}, decodeError(err)
+		return schedule.Schedule{}, err
 	}
 	return schedule.Restore(value)
 }
@@ -165,11 +165,11 @@ func (t toolCommands) Create(ctx context.Context, _ createScheduleArgs) (schedul
 func (t toolCommands) Update(ctx context.Context, _ updateScheduleArgs) (schedule.Schedule, error) {
 	id, err := pluginsdk.ToolCommandID(ctx)
 	if err != nil {
-		return schedule.Schedule{}, decodeError(err)
+		return schedule.Schedule{}, err
 	}
 	admitted, err := pluginmcp.RequestInput(ctx)
 	if err != nil {
-		return schedule.Schedule{}, decodeError(err)
+		return schedule.Schedule{}, err
 	}
 	value, err := pluginstorage.Command(ctx, t.db, wire.Update, id, admitted, classify, func(ctx context.Context, input updateScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
 		mutation, err := t.coordinator.PrepareUpdate(ctx, input.command())
@@ -179,7 +179,7 @@ func (t toolCommands) Update(ctx context.Context, _ updateScheduleArgs) (schedul
 		return pluginstorage.NewCommandPlan(mutation.State().Snapshot(), mutation.Apply)
 	})
 	if err != nil {
-		return schedule.Schedule{}, decodeError(err)
+		return schedule.Schedule{}, err
 	}
 	return schedule.Restore(value)
 }
@@ -193,8 +193,7 @@ func (t toolCommands) RunNow(ctx context.Context, _ wire.ItemInput) (scheduling.
 	if err != nil {
 		return scheduling.RunReference{}, err
 	}
-	value, err := captureManual(ctx, t.db, t.store, manualCommand{id: id, admitted: admitted})
-	return value, decodeError(err)
+	return captureManual(ctx, t.db, t.store, manualCommand{id: id, admitted: admitted})
 }
 
 func (t toolCommands) Delete(ctx context.Context, _ deleteScheduleArgs) (wire.DeleteResult, error) {
@@ -206,10 +205,9 @@ func (t toolCommands) Delete(ctx context.Context, _ deleteScheduleArgs) (wire.De
 	if err != nil {
 		return wire.DeleteResult{}, err
 	}
-	deleted, err := pluginstorage.Command(ctx, t.db, wire.Delete, invocation, admitted, classify, func(ctx context.Context, input deleteScheduleArgs) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
+	return pluginstorage.Command(ctx, t.db, wire.Delete, invocation, admitted, classify, func(ctx context.Context, input deleteScheduleArgs) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
 		return prepareScheduleDeletion(ctx, t.coordinator, wire.DeleteInput{ID: input.ScheduleID, ExpectedRevision: input.ExpectedRevision})
 	})
-	return deleted, decodeError(err)
 }
 
 func newRunIdentity() (identity.SessionID, identity.RunID, error) {
