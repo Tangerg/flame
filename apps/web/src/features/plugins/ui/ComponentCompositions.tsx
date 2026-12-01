@@ -14,7 +14,6 @@ import {
   type ComponentValue,
 } from "@flame/component-sdk";
 import { type ContributionScope } from "@/extensions/definePlugin";
-import { trackContributionIO } from "@/extensions/contributionIO";
 import { reportPluginError } from "@/extensions/errors";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import { usePackages } from "@/features/plugins/adapters/packages";
@@ -118,7 +117,7 @@ export class ComponentCompositions {
     ancestry: readonly ComponentReference[],
   ): Promise<LoadedContribution[]> {
     const signal = AbortSignal.any([context.signal, lifetime.lifetime.signal]);
-    const page = await trackContributionIO(lifetime, () =>
+    const page = await lifetime.lifetime.track(() =>
       this.client.plugins.resolvePoint(request, signal),
     );
     signal.throwIfAborted();
@@ -334,7 +333,7 @@ class CompositionInstance {
         }
       }
     };
-    const work = trackContributionIO(this.lifetime, () => load());
+    const work = this.lifetime.lifetime.track(() => load());
     this.reads.set(read, work);
     void work.catch((error: unknown) => this.report(error));
     return () => {

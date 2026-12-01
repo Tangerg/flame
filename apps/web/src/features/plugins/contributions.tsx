@@ -15,7 +15,6 @@ import { type ComponentContext } from "@flame/component-sdk";
 import { replaceCachedRead } from "@/lib/queryClient";
 import { failureMessage } from "@/lib/diagnostics";
 import { retainThemeSelection } from "@/features/theme/public/appearance";
-import { trackContributionIO } from "@/extensions/contributionIO";
 import { reportPluginError } from "@/extensions/errors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { createLocaleReconciler } from "@/features/i18n/public/locales";
@@ -159,7 +158,7 @@ export function registerPackageContributions(
     component: SharedEffects,
   });
   const signal = scope.lifetime.signal;
-  const track: PackageOperations["track"] = (operation) => trackContributionIO(scope, operation);
+  const track: PackageOperations["track"] = (operation) => scope.lifetime.track(operation);
   const {
     commands: _commands,
     commandsVersion: _commandsVersion,
