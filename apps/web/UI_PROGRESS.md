@@ -3809,8 +3809,9 @@ and Radix's keyboard guidance inform this boundary.
 
 The restored full-width File preview offered two controls named Close. The
 header Close returned to the existing Dock reader. Tab and Return on the
-inner Close removed the open File preview and selected Files. The next
-check follows both destinations and their control names.
+inner Close removed the open File preview and selected Files. The
+[file preview close check](#name-the-action-that-closes-the-file-preview-2026-12-02)
+follows both destinations and their control names.
 
 #### Repository checks
 
@@ -3827,6 +3828,54 @@ performance benchmarks were outside this check. The restored Runtime used
 the documented second interrupt during drain. The private app, profile,
 registration, both Runtime instances and their children, provider, listeners,
 scratch workspace, logs, build outputs and cache were removed.
+
+### Name the action that closes the file preview (2026-12-02)
+
+The full-width header's Close restores the workbench around the same file.
+In a restored reader, the local chevron closes the file preview and its Dock
+tab. Both previously announced Close. `FilePreview` now uses the existing
+localized close pattern and the File preview title for the local chevron.
+`BackButton` uses this name in the accessible tree and in its tooltip. An
+inspection still uses the workbench's Back to Files action.
+[WAI button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/) · [Radix Tooltip](https://www.radix-ui.com/primitives/docs/components/tooltip)
+
+#### Embedded Wails and private Runtime
+
+- In signed Wails v3.1.0 at `73513005a` with the fix, a Chinese dark 18 px
+  Flame Orange window was tiled left. Click and Return opened `exits.md`.
+  Escape returned to the exact Files row. Reopening the file, choosing Source,
+  changing Sessions and returning restored the reader. End set the Dock to
+  320 px. Its local button was named `关闭“文件预览”`.
+- Full-width File preview exposed `关闭` in the window header and
+  `关闭“文件预览”` beside the file. Tab reached the latter and displayed the
+  same name in the tooltip. After a wheel page, clicking the header Close
+  returned the same file and Source to the Dock with the draft intact.
+- In English light at the default interface size, the native Fill command
+  widened the window. Full width exposed `Close` and `Close File preview`.
+  Tab showed the local tooltip and Return closed the file preview tab.
+  Files took focus and retained the file row. Reopening the file showed
+  Back to Files. Escape focused the exact row, and Command-L continued the
+  draft to `Reader closed.`.
+
+The adjacent Workspace diff list displayed Uncommitted changes in the
+Comparison control and Showing uncommitted changes underneath. When
+`exits.md` opened in the Diff reader the control left and the sentence
+identified the displayed comparison. Back to changed files restored the
+exact row and Back to conversation restored the original review trigger.
+The next check traces when the list needs separate scope feedback.
+
+#### Repository checks
+
+Web types, 89 Web contracts, dependency boundaries, five Lab documents,
+eight locales, bootstrap, installed resources, 26 bundle checks, production
+plugin linkage, scoped Prettier, `git diff --check`, `make check-native`, both
+production builds and strict macOS signature verification passed. The provider
+served one catalog read and zero generation requests. VoiceOver speech,
+system IME, separate Runtime HTTP tests, browser visual suites and performance
+benchmarks were outside this check. Runtime used the documented second
+interrupt during drain. The app, its registration and profile, Runtime and
+child process, provider, listeners, fixture, logs, build outputs and cache
+were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

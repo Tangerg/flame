@@ -443,7 +443,7 @@ export function FilePreview({
         backRef && (
           <BackButton
             ref={backRef}
-            aria-label={t("common.close")}
+            aria-label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
             data-chrome-focus=""
             onClick={closeWorkspaceFile.bind(null, workspaceAccess)}
           />
