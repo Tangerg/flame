@@ -2,8 +2,8 @@
 
 package sandbox
 
-func IsolatedPluginArguments(string, string, string, []string) ([]string, error) {
+func IsolatedPluginArguments(executable, release, data string, arguments []string) ([]string, error) {
 	return nil, checkBackend()
 }
 
-func EnterPluginIsolation([]string) error { return checkBackend() }
+func EnterPluginIsolation(arguments []string) error { return checkBackend() }
