@@ -321,7 +321,7 @@ func (i *InteractionExecutor) RequestRootCancellation(
 	if process == nil {
 		return runs.ErrExecutorNotLive
 	}
-	if err := process.Cancel(ctx, cancellationControlPrefix+cancellation.String()); err != nil &&
+	if err := process.Cancel(ctx, scoperun.Cancellation{Target: process.ID(), Reason: "run cancellation requested", CorrelationID: cancellation.String()}); err != nil &&
 		!errors.Is(err, scoperun.ErrProcessFinished) {
 		// A completed Runtime may already have closed its local writer. Only a
 		// committed Exit, never the writer's closed state, proves this is late.

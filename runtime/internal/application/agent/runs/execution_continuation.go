@@ -13,9 +13,9 @@ import (
 )
 
 type WaitingSubtreeCancellationRequest struct {
-	continuation   ExecutionContinuation
-	targetMemberID string
-	reason         string
+	continuation ExecutionContinuation
+	targetIndex  int
+	reason       string
 }
 
 func (r WaitingSubtreeCancellationRequest) executorRef() ExecutorRef {
@@ -27,23 +27,33 @@ func newWaitingSubtreeCancellationRequest(
 	targetMemberID string,
 	reason string,
 ) (WaitingSubtreeCancellationRequest, error) {
-	request := WaitingSubtreeCancellationRequest{
-		continuation:   continuation.Clone(),
-		targetMemberID: targetMemberID,
-		reason:         reason,
+	if err := continuation.Validate(); err != nil {
+		return WaitingSubtreeCancellationRequest{}, fmt.Errorf("runs: waiting subtree continuation: %w", err)
 	}
-	if err := request.validate(); err != nil {
-		return WaitingSubtreeCancellationRequest{}, err
+	if strings.TrimSpace(reason) == "" || reason != strings.TrimSpace(reason) {
+		return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree reason is required without surrounding whitespace")
 	}
-	return request, nil
+	for index, member := range continuation.Members {
+		if member.MemberID != targetMemberID {
+			continue
+		}
+		if member.ParentRunID.IsZero() {
+			return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree target is the root member")
+		}
+		return WaitingSubtreeCancellationRequest{continuation: continuation.Clone(), targetIndex: index, reason: reason}, nil
+	}
+	return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree target is absent from the continuation")
 }
 
 func (w WaitingSubtreeCancellationRequest) Continuation() ExecutionContinuation {
 	return w.continuation.Clone()
 }
 
-func (w WaitingSubtreeCancellationRequest) TargetMemberID() string { return w.targetMemberID }
-func (w WaitingSubtreeCancellationRequest) Reason() string         { return w.reason }
+func (w WaitingSubtreeCancellationRequest) Target() (identity.RunID, string) {
+	member := w.continuation.Members[w.targetIndex]
+	return member.RunID, member.MemberID
+}
+func (w WaitingSubtreeCancellationRequest) Reason() string { return w.reason }
 
 func NewExecutionContinuation(draft ExecutionContinuation) (ExecutionContinuation, error) {
 	continuation := draft.Clone()
@@ -61,33 +71,6 @@ func (w ExecutionContinuation) Clone() ExecutionContinuation {
 	w.Checkpoint = w.Checkpoint.Clone()
 	w.Capabilities = w.Capabilities.Clone()
 	return w
-}
-
-func (w WaitingSubtreeCancellationRequest) validate() error {
-	if err := w.continuation.Validate(); err != nil {
-		return fmt.Errorf("runs: waiting subtree continuation: %w", err)
-	}
-	if err := ValidateMember(w.targetMemberID); err != nil {
-		return fmt.Errorf("runs: waiting subtree target: %w", err)
-	}
-	if strings.TrimSpace(w.reason) == "" || w.reason != strings.TrimSpace(w.reason) {
-		return errors.New("runs: waiting subtree reason is required without surrounding whitespace")
-	}
-	targetFound := false
-	for _, member := range w.continuation.Members {
-		if member.MemberID != w.targetMemberID {
-			continue
-		}
-		if member.ParentRunID.IsZero() {
-			return errors.New("runs: waiting subtree target is the root member")
-		}
-		targetFound = true
-		break
-	}
-	if !targetFound {
-		return errors.New("runs: waiting subtree target is absent from the continuation")
-	}
-	return nil
 }
 
 func waitingContinuationFromPending(
