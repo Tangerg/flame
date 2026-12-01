@@ -14,6 +14,7 @@ export interface WorkspaceInspection {
   readonly activeElement: Element | null;
   readonly returnViewId: string | null;
   readonly returnDockId: string | null;
+  readonly returnTarget: string | null;
   readonly returnSubagentRunId: string | null;
   readonly returnFileViewer: WorkspaceFileViewer | null;
   readonly previous: WorkspaceInspection | null;

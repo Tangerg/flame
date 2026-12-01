@@ -4,7 +4,14 @@ import {
   type ComponentContext,
   type Translate,
 } from "@flame/component-sdk";
-import { Button, Metadata, PanelSection, RecordGroup } from "@flame/ui";
+import {
+  Button,
+  Metadata,
+  PanelSection,
+  RecordButton,
+  RecordGroup,
+  RecordSummary,
+} from "@flame/ui";
 import { projectNumber } from "@frame/sdk/json";
 import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { researchTarget, researchView } from "./researchTarget";
@@ -69,18 +76,21 @@ export function ResearchNoticeRows({
   context: ComponentContext;
   notices: ResearchNotice[];
 }) {
-  return notices.map(({ target, title, status }) => (
-    <RecordGroup key={target}>
-      <Button
-        onClick={(event) =>
-          context.views?.open(researchView, target, event.currentTarget)
-        }
-      >
-        {title}
-      </Button>
-      {status && <Metadata>{status}</Metadata>}
+  return (
+    <RecordGroup variant="list" hidden={!notices.length}>
+      {notices.map(({ target, title, status }) => (
+        <RecordButton
+          key={target}
+          disabled={!context.views}
+          onClick={(event) =>
+            context.views?.open(researchView, target, event.currentTarget)
+          }
+        >
+          <RecordSummary title={title} description={status} />
+        </RecordButton>
+      ))}
     </RecordGroup>
-  ));
+  );
 }
 
 export function InboxSessionLink({

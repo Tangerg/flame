@@ -306,6 +306,9 @@ view's component defines and validates, such as a document and an object in
 it; the Host only carries it in the URL and drops it when another view is
 shown. Showing a view does not remount it, so a target is a request to locate
 something, not the view's state.
+When a control opens an inspection, returning to its source view restores
+the target that view was showing. The component owns its draft and selection
+throughout the visit.
 
 A `workspaceView` also receives optional `context.workspaceFiles` for its
 captured workspace. It observes admitted directory pages and working-tree

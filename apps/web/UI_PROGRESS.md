@@ -2804,8 +2804,80 @@ removed.
 Two follow-ups were visible on this path. A populated Research inbox notice
 indents its title 10 px past its status in both the narrow Dock and the main
 pane. Returning from cited evidence to Project research also consumed the
-back action while leaving the material target on screen. The next inspection
-should start with the originating notice, claim and evidence in view.
+back action while leaving the material target on screen. The following
+[inbox check](#following-a-research-notice-and-returning-to-its-source-2026-12-01)
+reproduced the same flow from the workspace-wide inbox.
+
+### Following a research notice and returning to its source (2026-12-01)
+
+Expanding a Project in Work inbox showed the same 10 px difference between
+each notice's title and status as in Project research. The short and long
+notices both opened the exact retained claim. In the signed baseline, typing
+in the claim form and then following its evidence erased that draft. Escape
+from a nested citation in the Dock kept the evidence address; in a main-pane
+visit the original evidence button disappeared and Escape returned to the
+conversation.
+
+`ResearchNoticeRows` supplies both inboxes. A notice now uses one published
+record button for the title and status. They wrap on the same leading edge
+and activate the same retained target. The owning Workspace inspection
+captures the source view's opaque address and restores it when returning to
+that view. Knowledge Base keeps a Project's editor, claim and originating
+controls mounted while reading evidence. Its ordinary material retains its
+page, selected lines and form fields beneath the cited material. Changing
+Project starts a fresh editor.
+
+The first candidate loaded the addressed claim below the fold. The component
+now uses the public focus handoff to reveal the matching claim revision or
+cited line once it is available. A return to an evidence button inside the
+claim keeps that specific focus.
+HeroUI's ListBox label and description informed the row. The keyboard check
+followed the return to the invoking control in the
+[Radix Dialog keyboard interaction](https://www.radix-ui.com/primitives/docs/components/dialog#keyboard-interactions).
+
+In the final signed Wails app, a Work inbox notice opened its named claim
+in the main pane. Tab reached the first citation. Return moved focus to the
+retained line, and two Escapes focused the citation button and the original
+notice in order. The Project disclosure remained open. In the Session Dock,
+the long notice wrapped across six lines at 320 px in dark mode. The title,
+status and Materials heading all shared the same leading edge. Starting on
+page two of the current material, following an ordinary claim's citation
+opened page one of its older revision. Escape restored page two, its open
+table disclosure, the typed table header coordinates and the unsaved claim
+text. Typing in the conversation inserted a digit at the original caret.
+
+The dependency audit covered 1,236 production source files plus 25 imported
+plugin contracts. All 492 cross-feature references used public entry points.
+Tracing 454 exports from the 94 public modules found no adapter exposure.
+None of the 34 atoms reached a feature or Agent UI. The 37 published ESM
+components used nine public modules from the host profile. All 1,016 named
+or default imports resolved, including Knowledge Base's `handoffFocus`.
+Web and plugin typechecks, all 84 Web contract tests, both locale checks
+and the production module linkage check passed.
+
+During qualification, main advanced to `edc1b28ab`. Its Runtime refused
+the previous private data directory because the stored `settings` component
+lacked an admitted module profile. In accordance with the pre-release data
+policy, the original remained separate while the same sample was prepared
+through public operations in a fresh directory. User data was outside this
+check. The new Runtime admitted the baseline and both candidates through
+its public installation path. Both inbox entries served the final package's
+SHA-256, `958dec882dd76cf754852444865be927731302cca72d616e120d7f2c2d6cf3b0`.
+`make build-runtime` and `make check-native` passed. The next upstream
+commit, `0a61d25d5`, changed only the terminal client. The native checks
+covered retained text evidence and unsent local edits. PDF correction,
+an interrupted write and a screen-reader speech session were outside this
+sample.
+
+Both private datasets contained one Project, one Session, two material
+revisions and two claims needing recheck. Each made two successful embedding
+requests, queried the local model catalog twice and recorded no Runs.
+All three private apps exited normally. The three serving Runtimes finished
+after a second interrupt; all of their plugin processes exited. The five
+private ports closed. The app registration, both data directories, backup,
+logs, caches, two gate directories and ten worktree build outputs were removed.
+For the next Files check, the first Right-arrow after expanding a newly
+loaded folder still has a native reproduction in the earlier reading pass.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

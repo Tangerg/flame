@@ -121,6 +121,7 @@ export function createWorkspaceNavigation(
         activeElement: origin.ownerDocument.activeElement,
         returnViewId: location.view,
         returnDockId,
+        returnTarget: sourceViewId !== null ? location.target : null,
         returnSubagentRunId: location.subagent,
         returnFileViewer: state.fileViewer,
         previous:
@@ -182,6 +183,7 @@ export function createWorkspaceNavigation(
       navigation.go({
         view: returnDockId && presentation === "main" ? returnDockId : inspection.returnViewId,
         ...(returnDockId ? { dock: returnDockId } : {}),
+        ...(inspection.returnViewId || returnDockId ? { target: inspection.returnTarget } : {}),
         ...(inspection.returnViewId === "subagents" || inspection.returnDockId === "subagents"
           ? { subagent: inspection.returnSubagentRunId }
           : {}),

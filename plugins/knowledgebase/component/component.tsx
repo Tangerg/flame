@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import {
   failureText,
   mutationSettlementIsUnknown,
@@ -24,6 +30,7 @@ import {
   Select,
   TextArea,
   TextField,
+  handoffFocus,
   useCopy,
 } from "@flame/ui";
 import {
@@ -47,6 +54,7 @@ import {
   maxMaterialCodePoints,
   readMaterial,
   useResearchOperations,
+  type ResearchOperations,
 } from "./operations";
 import {
   PDFImport,
@@ -70,13 +78,70 @@ const claims = "flame.knowledgebase/list-claims.v1";
 const readClaim = "flame.knowledgebase/read-claim.v1";
 const accept = "flame.knowledgebase/accept-claim.v1";
 type Messages = ReturnType<typeof useTranslator>;
-type RevisionRef = { id: string; revision: JSONNumber };
+type ResearchArrival = { target: ResearchTarget; openingFocus: Element | null };
+type RevisionRef = { id: string; revision?: JSONNumber };
+type MaterialRequest = MethodInputs[typeof readMaterial];
+type MaterialReading = {
+  request?: MaterialRequest;
+  first: string;
+  last: string;
+};
 
 function sameRevision(row: RevisionRef, displayed: RevisionRef | undefined) {
   return (
     displayed?.id === row.id &&
     String(displayed.revision) === String(row.revision)
   );
+}
+
+function sameMaterialPage(
+  request: MaterialRequest,
+  displayed: MethodOutputs[typeof readMaterial],
+) {
+  return (
+    sameRevision(request, displayed.document) &&
+    String(request.page ?? 1) === String(displayed.page ?? 1)
+  );
+}
+
+function useResearchRead<K extends typeof readClaim | typeof readMaterial>(
+  operations: ResearchOperations,
+  method: K,
+  request: MethodInputs[K] | undefined,
+  refresh: number,
+  onError: (message: string) => void,
+  matches: (request: MethodInputs[K], displayed: MethodOutputs[K]) => boolean,
+) {
+  const [read, setRead] = useState<{
+    operations: ResearchOperations;
+    refresh: number;
+    request: MethodInputs[K];
+    value: MethodOutputs[K];
+  }>();
+  // A link can pin the revision already shown by a latest read. The next
+  // invalidation still revalidates it against the original provider.
+  const displayed =
+    request &&
+    read?.operations === operations &&
+    read.refresh === refresh &&
+    (read.request === request || matches(request, read.value))
+      ? read.value
+      : undefined;
+  useEffect(() => {
+    if (!request || displayed) return;
+    const reader = new AbortController();
+    void operations.query(method, request, reader.signal).then(
+      (value) => {
+        if (!reader.signal.aborted)
+          setRead({ operations, refresh, request, value });
+      },
+      (failure) => {
+        if (!reader.signal.aborted) onError(failureText(failure));
+      },
+    );
+    return () => reader.abort();
+  }, [operations, method, request, refresh, onError, displayed]);
+  return displayed;
 }
 
 export function WorkInbox({ context, locale }: PluginComponentProps) {
@@ -107,8 +172,9 @@ function CopySourceLink({
 
 export function ProjectResearch({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
-  const [target, setTarget] = useState<ResearchTarget>();
-  const projectId = target?.project;
+  const panel = useRef<HTMLElement>(null);
+  const [arrival, setArrival] = useState<ResearchArrival>();
+  const projectId = arrival?.target.project;
   const [read, setRead] = useState<{
     id: string;
     project?: Project;
@@ -117,7 +183,14 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
   useEffect(
     () =>
       context.views?.subscribeTarget((value) => {
-        setTarget(readResearchTarget(value));
+        const target = readResearchTarget(value);
+        const active = panel.current?.ownerDocument.activeElement ?? null;
+        setArrival(
+          target && {
+            target,
+            openingFocus: panel.current?.contains(active) ? active : null,
+          },
+        );
       }),
     [context.views],
   );
@@ -145,14 +218,18 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
   const project = read?.id === projectId ? read?.project : undefined;
 
   return (
-    <Panel label={t("title")} header={<PanelTitle>{t("title")}</PanelTitle>}>
-      {project ? (
+    <Panel
+      ref={panel}
+      label={t("title")}
+      header={<PanelTitle>{t("title")}</PanelTitle>}
+    >
+      {project && arrival ? (
         <Research
-          key={JSON.stringify([project.id, target])}
+          key={project.id}
           context={context}
           locale={locale}
           project={project}
-          target={target}
+          arrival={arrival}
           t={t}
         />
       ) : read?.id === projectId && read?.error ? (
@@ -168,46 +245,28 @@ function Research({
   context,
   locale,
   project,
-  target,
+  arrival,
   t,
 }: {
   context: ComponentContext;
   locale: string;
   project: Project;
-  target?: ResearchTarget;
+  arrival: ResearchArrival;
   t: Messages;
 }) {
+  const { target } = arrival;
   const operations = useResearchOperations(context);
   const scope = useMemo(() => ({ project: project.id }), [project.id]);
-  const workSelection = useMemo(
-    () =>
-      target?.work ? { id: target.work, revision: target.revision } : undefined,
-    [target?.work, target?.revision],
-  );
+  const [workSelection, setWorkSelection] =
+    useState<ComponentProps<typeof WorkReview>["selection"]>();
   const [sources, setSources] = useState<MethodOutputs[typeof library]>([]);
   const [results, setResults] = useState<MethodOutputs[typeof claims]>([]);
-  const [material, setMaterial] = useState<
-    MethodInputs[typeof readMaterial] | undefined
-  >(
-    target?.material
-      ? {
-          ...scope,
-          id: target.material,
-          revision: target.revision,
-          page: target.page ?? 1,
-        }
-      : undefined,
-  );
-  const [opened, setOpened] = useState<
-    MethodInputs[typeof readClaim] | undefined
-  >(
-    target?.claim
-      ? { ...scope, id: target.claim, revision: target.revision }
-      : undefined,
-  );
-  const [document, setDocument] =
-    useState<MethodOutputs[typeof readMaterial]>();
-  const [claim, setClaim] = useState<MethodOutputs[typeof readClaim]>();
+  const [libraryReading, setLibraryReading] = useState<MaterialReading>({
+    first: "1",
+    last: "1",
+  });
+  const [citedReading, setCitedReading] = useState<MaterialReading>();
+  const [opened, setOpened] = useState<MethodInputs[typeof readClaim]>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -219,14 +278,93 @@ function Research({
   const [reason, setReason] = useState("");
   const [citations, setCitations] = useState<Citation[]>([]);
   const [editing, setEditing] = useState<{ id: string; revision: number }>();
-  const [first, setFirst] = useState(String(target?.firstLine ?? 1));
-  const [last, setLast] = useState(
-    String(target?.lastLine ?? target?.firstLine ?? 1),
-  );
-  const citedLine = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    citedLine.current?.scrollIntoView({ block: "nearest" });
-  }, [document, target]);
+    if (target?.claim) {
+      const request = { ...scope, id: target.claim, revision: target.revision };
+      setOpened((current) =>
+        sameRevision(request, current) ? current : request,
+      );
+    }
+    if (target?.work) {
+      const selection = { id: target.work, revision: target.revision };
+      setWorkSelection((current) =>
+        sameRevision(selection, current) ? current : selection,
+      );
+    }
+    setCitedReading(
+      target?.material
+        ? {
+            request: {
+              ...scope,
+              id: target.material,
+              revision: target.revision,
+              page: target.page ?? 1,
+            },
+            first: String(target.firstLine ?? 1),
+            last: String(target.lastLine ?? target.firstLine ?? 1),
+          }
+        : undefined,
+    );
+  }, [scope, target]);
+  const libraryDocument = useResearchRead(
+    operations,
+    readMaterial,
+    libraryReading.request,
+    refresh,
+    setError,
+    sameMaterialPage,
+  );
+  const citedDocument = useResearchRead(
+    operations,
+    readMaterial,
+    citedReading?.request,
+    refresh,
+    setError,
+    sameMaterialPage,
+  );
+  const claim = useResearchRead(
+    operations,
+    readClaim,
+    opened,
+    refresh,
+    setError,
+    sameRevision,
+  );
+  const document = citedReading ? citedDocument : libraryDocument;
+  function setMaterial(request?: MaterialRequest) {
+    setCitedReading(undefined);
+    setLibraryReading((current) => ({ ...current, request }));
+  }
+  const citedLine = useRef<HTMLLIElement>(null);
+  const claimDetails = useRef<HTMLElement>(null);
+  const located = useRef<ResearchArrival>(null);
+  useEffect(() => {
+    if (located.current === arrival || context.signal.aborted) return;
+    const entry =
+      target.claim &&
+      sameRevision({ id: target.claim, revision: target.revision }, claim)
+        ? claimDetails.current
+        : target.material && target.firstLine
+          ? citedLine.current
+          : null;
+    if (!entry) return;
+    located.current = arrival;
+    const active = entry.ownerDocument.activeElement;
+    // The Host can hand focus to the enclosing view on open, or restore an
+    // evidence button inside the claim on return. Keep that more specific stop.
+    if (
+      !(active instanceof HTMLElement) ||
+      entry.contains(active) ||
+      (active !== arrival.openingFocus && !active.contains(entry))
+    )
+      return;
+    if (handoffFocus(active, entry)) {
+      entry.scrollIntoView({
+        block: entry === claimDetails.current ? "start" : "nearest",
+        inline: "nearest",
+      });
+    }
+  }, [arrival, claim, citedDocument, context.signal, target]);
 
   useEffect(() => {
     const subscription = new AbortController();
@@ -240,8 +378,6 @@ function Research({
           () => {
             setSources([]);
             setResults([]);
-            setDocument(undefined);
-            setClaim(undefined);
             setRefresh((current) => current + 1);
           },
         ),
@@ -282,34 +418,6 @@ function Research({
     );
     return () => reader.abort();
   }, [operations, scope, refresh]);
-  useEffect(() => {
-    if (!material) return;
-    const reader = new AbortController();
-    setDocument(undefined);
-    void operations.query(readMaterial, material, reader.signal).then(
-      (next) => {
-        if (!reader.signal.aborted) setDocument(next);
-      },
-      (failure) => {
-        if (!reader.signal.aborted) setError(failureText(failure));
-      },
-    );
-    return () => reader.abort();
-  }, [operations, material, refresh]);
-  useEffect(() => {
-    if (!opened) return;
-    const reader = new AbortController();
-    setClaim(undefined);
-    void operations.query(readClaim, opened, reader.signal).then(
-      (next) => {
-        if (!reader.signal.aborted) setClaim(next);
-      },
-      (failure) => {
-        if (!reader.signal.aborted) setError(failureText(failure));
-      },
-    );
-    return () => reader.abort();
-  }, [operations, opened, refresh]);
 
   async function settle<T>(
     pending: MutationPromise<T>,
@@ -376,17 +484,6 @@ function Research({
       setBusy(false);
     }
   };
-  const page = document?.page === undefined ? 1 : projectNumber(document.page);
-  const lines = document?.text.split("\n") ?? [];
-  const start = Number(first),
-    end = Number(last);
-  const validLines =
-    Number.isSafeInteger(start) &&
-    Number.isSafeInteger(end) &&
-    start >= 1 &&
-    end >= start &&
-    end <= lines.length &&
-    lines.slice(start - 1, end).some((line) => line.trim() !== "");
   const mutable = busy || !!retry || project.archived === true;
   const canCite = !mutable && citations.length < 8;
   const addCitation = (citation: Citation) =>
@@ -500,172 +597,9 @@ function Research({
             );
           }}
         />
-        {document && (
-          <RecordGroup>
-            <Metadata>
-              {document.document.title} ·{" "}
-              {t("page", { page, total: projectNumber(document.pages) })}
-            </Metadata>
-            {projectDocument && !projectDocument.pdf && (
-              <MoveMaterial
-                key={document.document.id}
-                context={context}
-                project={project.id}
-                t={t}
-                disabled={mutable}
-                onMove={(targetProject) => {
-                  void settle(
-                    operations.command(move, {
-                      ...scope,
-                      id: document.document.id,
-                      expectedRevision: document.document.revision,
-                      targetProject,
-                    }),
-                    () => {
-                      setMaterial(undefined);
-                      setDocument(undefined);
-                      setCitations((existing) =>
-                        existing.filter(
-                          (item) => item.documentId !== document.document.id,
-                        ),
-                      );
-                    },
-                  );
-                }}
-              />
-            )}
-            {projectDocument?.pdf && (
-              <PDFPageActions
-                key={JSON.stringify([
-                  projectDocument.id,
-                  projectNumber(projectDocument.revision),
-                  page,
-                ])}
-                context={context}
-                project={project.id}
-                document={document}
-                page={page}
-                disabled={mutable}
-                t={t}
-                onSave={(text) => {
-                  void settle(
-                    operations.command(correctPDF, {
-                      ...scope,
-                      id: projectDocument.id,
-                      expectedRevision: projectDocument.revision,
-                      page,
-                      text,
-                    }),
-                    (header) =>
-                      setMaterial({
-                        ...scope,
-                        id: header.id,
-                        revision: header.revision,
-                        page,
-                      }),
-                  );
-                }}
-                onError={setError}
-              />
-            )}
-            <ol style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              {lines.map((line, index) => {
-                const start = target?.firstLine;
-                const selected =
-                  target &&
-                  start !== undefined &&
-                  target.material === document.document.id &&
-                  target.revision ===
-                    projectNumber(document.document.revision) &&
-                  target.page === page &&
-                  index + 1 >= start &&
-                  index + 1 <= (target.lastLine ?? start);
-                return (
-                  <li
-                    key={index}
-                    ref={
-                      selected && index + 1 === start ? citedLine : undefined
-                    }
-                  >
-                    {selected ? (
-                      <CitedLine
-                        line={line}
-                        firstColumn={target.firstColumn}
-                        lastColumn={target.lastColumn}
-                      />
-                    ) : (
-                      line
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-            <FormActions label={t("materials")}>
-              {[-1, 1].map((delta) => (
-                <Button
-                  key={delta}
-                  disabled={
-                    page + delta < 1 ||
-                    page + delta > projectNumber(document.pages)
-                  }
-                  onClick={() =>
-                    setMaterial({
-                      ...scope,
-                      id: document.document.id,
-                      revision: document.document.revision,
-                      page: page + delta,
-                    })
-                  }
-                >
-                  {t(delta === -1 ? "previous" : "next")}
-                </Button>
-              ))}
-            </FormActions>
-            <FormField label={t("first")}>
-              <TextField
-                inputMode="numeric"
-                value={first}
-                onChange={(e) => setFirst(e.target.value)}
-              />
-            </FormField>
-            <FormField label={t("last")}>
-              <TextField
-                inputMode="numeric"
-                value={last}
-                onChange={(e) => setLast(e.target.value)}
-              />
-            </FormField>
-            <Button
-              disabled={!validLines || !canCite}
-              onClick={() =>
-                addCitation({
-                  documentId: document.document.id,
-                  revision: document.document.revision,
-                  page,
-                  firstLine: start,
-                  lastLine: end,
-                })
-              }
-            >
-              {t("cite")}
-            </Button>
-          </RecordGroup>
-        )}
-        {material && (
-          <MaterialTable
-            key={material.id}
-            operations={operations}
-            project={project.id}
-            material={
-              document?.document.id === material.id
-                ? document.document
-                : undefined
-            }
-            canCite={canCite}
-            onCite={addCitation}
-            t={t}
-          />
-        )}
+        {renderMaterial(libraryReading, libraryDocument, setLibraryReading)}
+        {citedReading &&
+          renderMaterial(citedReading, citedDocument, setCitedReading, target)}
       </PanelSection>
       <WorkReview
         operations={operations}
@@ -695,7 +629,11 @@ function Research({
           ))}
         </RecordGroup>
         {claim && (
-          <RecordGroup>
+          <RecordGroup
+            ref={claimDetails}
+            tabIndex={-1}
+            aria-label={claim.statement ?? claim.id}
+          >
             <Metadata>
               {t(claim.state)} · v{String(claim.revision)}
             </Metadata>
@@ -863,6 +801,213 @@ function Research({
       </PanelSection>
     </>
   );
+
+  function renderMaterial(
+    reading: MaterialReading,
+    document: MethodOutputs[typeof readMaterial] | undefined,
+    update: (next: MaterialReading) => void,
+    target?: ResearchTarget,
+  ) {
+    if (!reading?.request) return null;
+    const { request: material, first, last } = reading;
+    const projectDocument =
+      document?.document.project === project.id ? document.document : undefined;
+    const page =
+      document?.page === undefined ? 1 : projectNumber(document.page);
+    const lines = document?.text.split("\n") ?? [];
+    const start = Number(first),
+      end = Number(last);
+    const validLines =
+      Number.isSafeInteger(start) &&
+      Number.isSafeInteger(end) &&
+      start >= 1 &&
+      end >= start &&
+      end <= lines.length &&
+      lines.slice(start - 1, end).some((line) => line.trim() !== "");
+    // Keep the ordinary page and its forms mounted while inspecting a citation.
+    return (
+      <RecordGroup
+        hidden={!document || (reading === libraryReading && !!citedReading)}
+      >
+        {document && (
+          <>
+            <Metadata>
+              {document.document.title} ·{" "}
+              {t("page", { page, total: projectNumber(document.pages) })}
+            </Metadata>
+            {projectDocument && !projectDocument.pdf && (
+              <MoveMaterial
+                key={document.document.id}
+                context={context}
+                project={project.id}
+                t={t}
+                disabled={mutable}
+                onMove={(targetProject) => {
+                  void settle(
+                    operations.command(move, {
+                      ...scope,
+                      id: document.document.id,
+                      expectedRevision: document.document.revision,
+                      targetProject,
+                    }),
+                    () => {
+                      setCitedReading((current) =>
+                        current?.request?.id === document.document.id
+                          ? undefined
+                          : current,
+                      );
+                      setLibraryReading((current) =>
+                        current.request?.id === document.document.id
+                          ? { ...current, request: undefined }
+                          : current,
+                      );
+                      setCitations((existing) =>
+                        existing.filter(
+                          (item) => item.documentId !== document.document.id,
+                        ),
+                      );
+                    },
+                  );
+                }}
+              />
+            )}
+            {projectDocument?.pdf && (
+              <PDFPageActions
+                key={JSON.stringify([
+                  projectDocument.id,
+                  projectNumber(projectDocument.revision),
+                  page,
+                ])}
+                context={context}
+                project={project.id}
+                document={document}
+                page={page}
+                disabled={mutable}
+                t={t}
+                onSave={(text) => {
+                  void settle(
+                    operations.command(correctPDF, {
+                      ...scope,
+                      id: projectDocument.id,
+                      expectedRevision: projectDocument.revision,
+                      page,
+                      text,
+                    }),
+                    (header) =>
+                      setMaterial({
+                        ...scope,
+                        id: header.id,
+                        revision: header.revision,
+                        page,
+                      }),
+                  );
+                }}
+                onError={setError}
+              />
+            )}
+            <ol style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              {lines.map((line, index) => {
+                const start = target?.firstLine;
+                const selected =
+                  target &&
+                  start !== undefined &&
+                  target.material === document.document.id &&
+                  target.revision ===
+                    projectNumber(document.document.revision) &&
+                  (target.page ?? 1) === page &&
+                  index + 1 >= start &&
+                  index + 1 <= (target.lastLine ?? start);
+                return (
+                  <li
+                    key={index}
+                    ref={
+                      selected && index + 1 === start ? citedLine : undefined
+                    }
+                    tabIndex={selected && index + 1 === start ? -1 : undefined}
+                  >
+                    {selected ? (
+                      <CitedLine
+                        line={line}
+                        firstColumn={target.firstColumn}
+                        lastColumn={target.lastColumn}
+                      />
+                    ) : (
+                      line
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            <FormActions label={t("materials")}>
+              {[-1, 1].map((delta) => (
+                <Button
+                  key={delta}
+                  disabled={
+                    page + delta < 1 ||
+                    page + delta > projectNumber(document.pages)
+                  }
+                  onClick={() =>
+                    update({
+                      ...reading,
+                      request: {
+                        ...scope,
+                        id: document.document.id,
+                        revision: document.document.revision,
+                        page: page + delta,
+                      },
+                    })
+                  }
+                >
+                  {t(delta === -1 ? "previous" : "next")}
+                </Button>
+              ))}
+            </FormActions>
+            <FormField label={t("first")}>
+              <TextField
+                inputMode="numeric"
+                value={first}
+                onChange={(e) => update({ ...reading, first: e.target.value })}
+              />
+            </FormField>
+            <FormField label={t("last")}>
+              <TextField
+                inputMode="numeric"
+                value={last}
+                onChange={(e) => update({ ...reading, last: e.target.value })}
+              />
+            </FormField>
+            <Button
+              disabled={!validLines || !canCite}
+              onClick={() =>
+                addCitation({
+                  documentId: document.document.id,
+                  revision: document.document.revision,
+                  page,
+                  firstLine: start,
+                  lastLine: end,
+                })
+              }
+            >
+              {t("cite")}
+            </Button>
+          </>
+        )}
+        <MaterialTable
+          key={material.id}
+          operations={operations}
+          project={project.id}
+          material={
+            document?.document.id === material.id
+              ? document.document
+              : undefined
+          }
+          canCite={canCite}
+          onCite={addCitation}
+          t={t}
+        />
+      </RecordGroup>
+    );
+  }
 }
 
 function CitedLine({
