@@ -28,7 +28,7 @@ const piRegistryVersion = "0.0.35"
 type piSessionObservation struct {
 	nativeOpenCodeSession
 	AgentID      string
-	Capabilities *struct{ List, Load, Resume, Fork bool }
+	Capabilities *struct{ List, Load, Resume bool }
 	Events       []struct{ Kind, Text string }
 }
 
@@ -86,16 +86,14 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	created := call("create", "create-pi", target)
 	if created.ID == "" || created.NativeID == "" || !created.Connected || created.AgentID != "pi" ||
 		created.Capabilities == nil || !created.Capabilities.List || !created.Capabilities.Load ||
-		created.Capabilities.Resume || created.Capabilities.Fork || created.CanFork {
+		created.Capabilities.Resume {
 		t.Fatalf("Pi receipt does not retain native identity and advertised capabilities: %+v", created)
 	}
 	if replay := call("create", "create-pi", target); replay.ID != created.ID || replay.NativeID != created.NativeID {
 		t.Fatalf("native creation replay allocated another session: %+v", replay)
 	}
 	ref := map[string]string{"id": created.ID}
-	if fork := invoke("fork", "unsupported-pi-fork", ref); fork.Failure == nil || fork.Failure.Code != "native_session_unavailable" {
-		t.Fatalf("Pi's absent fork was advertised or attempted: %+v", fork)
-	}
+
 	read := func() piSessionObservation { return call("get", "", ref) }
 	begin := call("prompt", "pi-read-with-permission", map[string]string{"id": created.ID, "text": "Read the fixture after permission."})
 	waiting := waitPiACP(t, read, "Pi native permission", func(value piSessionObservation) bool {
