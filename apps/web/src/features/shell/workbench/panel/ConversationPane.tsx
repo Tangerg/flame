@@ -1,12 +1,6 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import {
-  type ComponentProps,
-  type KeyboardEvent,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-} from "react";
+import { type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { ContentVisibility } from "@/ui/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import { sessionDisplayTitle, useActiveSession } from "@/features/agent/public/session";
@@ -92,13 +86,13 @@ export function ConversationPane({
 // any other full-pane view closes.
 export function FullPaneHeader({
   viewId,
-  view,
+  title,
   inspection,
   dockAvailable,
   picker,
 }: {
   viewId: string;
-  view: ComponentProps<typeof WorkspaceWindowHeader>["view"];
+  title: string;
   inspection:
     | {
         returnAction: { label: string; onReturn: () => void } | undefined;
@@ -112,7 +106,7 @@ export function FullPaneHeader({
   const returnAction = inspection?.returnAction;
   return (
     <WorkspaceWindowHeader
-      view={view}
+      title={title}
       exit={
         returnAction
           ? { kind: "return", ...returnAction }

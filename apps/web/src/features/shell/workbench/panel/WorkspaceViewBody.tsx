@@ -1,16 +1,28 @@
 import { iconGlyph } from "@/ui/icons/index";
-import { Suspense, useCallback, useImperativeHandle, useRef, type Ref } from "react";
+import {
+  Suspense,
+  useCallback,
+  useImperativeHandle,
+  useRef,
+  type ComponentType,
+  type Ref,
+} from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 import { SkeletonList } from "@/ui/index";
 import { EmptyState, useFieldVisibility } from "@flame/ui";
-import { useT, labelText } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
-import { useWorkspaceViews } from "@/features/workspace/public/views";
+import { readingColumn } from "@/features/chat/public/message/rendering";
+import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
+import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
+import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { AgentDockPanel } from "@/ui/agent/context-dock";
-import { edge } from "@flame/ui/tokens.stylex";
+import { color, edge, layout, type } from "@flame/ui/tokens.stylex";
 interface Props {
   viewId: string;
+  component?: ComponentType;
+  title: string;
   presentation: "dock" | "main";
   ref?: Ref<HTMLDivElement>;
 }
@@ -30,9 +42,39 @@ const styles = stylex.create({
     overscrollBehavior: "contain",
     userSelect: "text",
   },
+  dockConnection: {
+    margin: 0,
+    paddingInline: layout.compactGutter,
+    paddingBlock: layout.compactGutter,
+    color: color.fgMuted,
+  },
 });
 
-export function WorkspaceViewBody({ viewId, presentation, ref }: Props) {
+function UnavailableWorkspaceView({ presentation }: Pick<Props, "presentation">) {
+  const t = useT();
+  const { phase } = useRuntimeServiceStatus();
+  if (phase !== "reconnecting" && phase !== "unavailable") {
+    return <EmptyState icon={iconGlyph("alert")} title={t("workspace.view.unavailable.title")} />;
+  }
+  if (presentation === "main") {
+    return (
+      <div {...stylex.props(readingColumn.box, readingColumn.gutter, paneStyles.pendingConnection)}>
+        <RuntimeConnectionNotice />
+      </div>
+    );
+  }
+  return (
+    <p {...stylex.props(type.uiSm, styles.dockConnection)}>
+      {t(
+        phase === "reconnecting"
+          ? "runtime.connection.reconnecting"
+          : "runtime.connection.unavailable",
+      )}
+    </p>
+  );
+}
+
+export function WorkspaceViewBody({ viewId, component: Body, title, presentation, ref }: Props) {
   const t = useT();
   const scroll = useScrollReach();
   const element = useRef<HTMLDivElement>(null);
@@ -46,15 +88,11 @@ export function WorkspaceViewBody({ viewId, presentation, ref }: Props) {
     [scrollRef],
   );
   useImperativeHandle(ref, () => element.current!, []);
-  const workspaceViews = useWorkspaceViews();
-  const view = workspaceViews.find((v) => v.id === viewId);
-  const Body = view?.component;
-  const label = view ? labelText(view.title, t) : t("plugins.mainView");
   return (
     <AgentDockPanel
       value={viewId}
       presentation={presentation}
-      aria-label={presentation === "main" ? label : undefined}
+      aria-label={presentation === "main" ? title : undefined}
       {...scroll}
       ref={attach}
       tabIndex={presentation === "dock" ? 0 : (scroll.tabIndex ?? -1)}
@@ -62,7 +100,7 @@ export function WorkspaceViewBody({ viewId, presentation, ref }: Props) {
       data-slot="workspace-view-body"
       {...stylex.props(styles.viewport)}
     >
-      <PluginBoundary plugin={`workspace:${viewId}`} label={label}>
+      <PluginBoundary plugin={`workspace:${viewId}`} label={title}>
         <Suspense
           fallback={
             <div data-surface-pending="">
@@ -70,15 +108,7 @@ export function WorkspaceViewBody({ viewId, presentation, ref }: Props) {
             </div>
           }
         >
-          {Body ? (
-            <Body />
-          ) : (
-            <EmptyState
-              icon={iconGlyph("alert")}
-              title={t("workspace.view.unavailable.title")}
-              sub={t("workspace.view.unavailable.body", { id: viewId })}
-            />
-          )}
+          {Body ? <Body /> : <UnavailableWorkspaceView presentation={presentation} />}
         </Suspense>
       </PluginBoundary>
     </AgentDockPanel>

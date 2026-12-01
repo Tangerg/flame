@@ -9,32 +9,32 @@ import {
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { composerFocusRegion } from "@/features/shell/workbench/panel/FloatingComposer";
-import { type Translate, labelText, type Label } from "@/lib/i18n/index";
+import { type Translate } from "@/lib/i18n/index";
 import { canPresentDock } from "@/features/shell/workbench/panel/shellGeometry";
 import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspectionFocus";
 
 export function returnAction(
   t: Translate,
   inspection: ReturnType<typeof useWorkspaceInspection>,
-  viewsById: ReadonlyMap<string, { title: Label }>,
+  viewTitle: (id: string) => string | undefined,
   onReturn: () => void,
 ): { label: string; onReturn: () => void } | undefined {
   if (!inspection) return undefined;
-  return { label: returnLabel(t, inspection, viewsById), onReturn };
+  return { label: returnLabel(t, inspection, viewTitle), onReturn };
 }
 
 function returnLabel(
   t: Translate,
   inspection: NonNullable<ReturnType<typeof useWorkspaceInspection>>,
-  viewsById: ReadonlyMap<string, { title: Label }>,
+  viewTitle: (id: string) => string | undefined,
 ): string {
   const returnViewId = inspection.returnViewId ?? inspection.returnDockId;
   if (returnViewId === "subagents" && inspection.returnSubagentRunId)
     return t("dock.action.returnToTask");
   if (returnViewId === WORKSPACE_DOCK_CATALOG) return t("dock.action.returnToCatalog");
-  const returnTitle = returnViewId ? viewsById.get(returnViewId)?.title : undefined;
+  const returnTitle = returnViewId ? viewTitle(returnViewId) : undefined;
   return returnTitle
-    ? t("dock.action.returnToView", { view: labelText(returnTitle, t) })
+    ? t("dock.action.returnToView", { view: returnTitle })
     : t("dock.action.returnToConversation");
 }
 
@@ -50,7 +50,7 @@ export function applyComposerReadingLimit({ currentTarget, target }: FocusEvent<
   );
 }
 
-export const CATALOG_VIEW = { title: "dock.catalog.title", dock: "workspace" } as const;
+export const CATALOG_VIEW_TITLE = "dock.catalog.title";
 
 // Without room for the dock the toggle opens the view full-page instead.
 export function toggleChatDock(

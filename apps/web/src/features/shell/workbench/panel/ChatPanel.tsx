@@ -35,14 +35,16 @@ import {
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { useContextDockCatalog } from "@/features/workspace/public/contextDockCatalog";
-import { useWorkspaceViews } from "@/features/workspace/public/views";
+import { WORKSPACE_VIEW, type WorkspaceViewSpec } from "@/features/workspace/public/views";
+import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
-import { useT, labelText, type Label, type Translate } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { canPresentDock } from "@/features/shell/workbench/panel/shellGeometry";
 import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspectionFocus";
+import { useWorkspaceViewTitles } from "@/features/shell/workbench/panel/useWorkspaceViewTitles";
 import {
-  CATALOG_VIEW,
+  CATALOG_VIEW_TITLE,
   applyComposerReadingLimit,
   fullPanePickable,
   returnAction,
@@ -130,7 +132,8 @@ function useDockRowWidth() {
 
 function useDockTabs(
   viewIds: readonly string[],
-  viewsById: ReadonlyMap<string, ReturnType<typeof useWorkspaceViews>[number]>,
+  viewsById: ReadonlyMap<string, WorkspaceViewSpec>,
+  viewTitle: (id: string) => string | undefined,
   activeViewId: string | null,
 ) {
   const t = useT();
@@ -138,7 +141,7 @@ function useDockTabs(
   const navigation = workspaceAccess.navigation;
   return viewIds.map((id) => {
     const view = viewsById.get(id);
-    const title = view ? labelText(view.title, t) : id;
+    const title = viewTitle(id) ?? t("workspace.view.unavailable.title");
     const Badge = view?.badge;
     return {
       id,
@@ -155,15 +158,6 @@ function useDockTabs(
   });
 }
 
-function dockLabel(
-  viewsById: ReadonlyMap<string, { title: Label }>,
-  activeViewId: string | null,
-  t: Translate,
-): string {
-  const active = activeViewId === null ? undefined : viewsById.get(activeViewId);
-  return active ? labelText(active.title, t) : t("dock.tabs.label");
-}
-
 export function ChatPanel({ ref }: Props) {
   const pickerRef = useRef<HTMLButtonElement>(null);
   const composerAccess = useComposer();
@@ -173,7 +167,7 @@ export function ChatPanel({ ref }: Props) {
   const settingsSourceViewId = workspaceAccess.navigation.useSettingsSourceViewId();
   const dock = useWorkspaceDock();
   const catalog = useContextDockCatalog();
-  const views = useWorkspaceViews();
+  const views = useExtensionPoint(WORKSPACE_VIEW);
   const { layout: dockLayout, save: saveDockLayout } = useDockLayout();
   const [initialDockLayout] = useState(() => dockLayout ?? undefined);
   const activeSessionId = useActiveSessionId();
@@ -241,9 +235,10 @@ export function ChatPanel({ ref }: Props) {
   useImperativeHandle(ref, () => ({ focusComposer: requestComposerFocus }));
 
   const viewsById = new Map(views.map((view) => [view.id, view]));
-  const dockReturn = returnAction(t, inspection, viewsById, returnToSource);
+  const viewTitle = useWorkspaceViewTitles(viewsById, mountedViewIds, activeSessionId);
+  const dockReturn = returnAction(t, inspection, viewTitle, returnToSource);
 
-  const dockTabs = useDockTabs(ownedDockViewIds, viewsById, dock.activeViewId);
+  const dockTabs = useDockTabs(ownedDockViewIds, viewsById, viewTitle, dock.activeViewId);
   const panelSizes = PANEL_SIZES[panelLayout];
 
   return (
@@ -261,12 +256,17 @@ export function ChatPanel({ ref }: Props) {
           {fullPaneViewId !== null && (
             <FullPaneHeader
               viewId={fullPaneViewId}
-              view={
+              title={
                 fullPaneViewId === WORKSPACE_DOCK_CATALOG
-                  ? CATALOG_VIEW
-                  : viewsById.get(fullPaneViewId)
+                  ? t(CATALOG_VIEW_TITLE)
+                  : (viewTitle(fullPaneViewId) ?? t("workspace.view.unavailable.title"))
               }
-              dockAvailable={hasDockOwner && dockAvailable}
+              dockAvailable={
+                hasDockOwner &&
+                dockAvailable &&
+                (fullPaneViewId === WORKSPACE_DOCK_CATALOG ||
+                  viewsById.get(fullPaneViewId)?.dock !== undefined)
+              }
               inspection={
                 inspectedFullPane
                   ? { returnAction: dockReturn, onKeyDown: onMaterialKeyDown }
@@ -328,7 +328,8 @@ export function ChatPanel({ ref }: Props) {
                         ? { role: "presentation" }
                         : {
                             tabIndex: -1,
-                            "aria-label": dockLabel(viewsById, dock.activeViewId, t),
+                            "aria-label":
+                              viewTitle(dock.activeViewId ?? "") ?? t("dock.tabs.label"),
                           })}
                       data-focus-inset=""
                       onKeyDown={dockOwnsMaterialKeys ? onMaterialKeyDown : undefined}
@@ -351,6 +352,8 @@ export function ChatPanel({ ref }: Props) {
                         mainViewRef={settingsOpen ? undefined : mainViewRef}
                         presentationRef={presentationRef}
                         catalog={catalog}
+                        viewsById={viewsById}
+                        viewTitle={viewTitle}
                         openViewIds={openViewIds}
                       />
                     </AgentContextDock>
@@ -383,7 +386,7 @@ export function ChatPanel({ ref }: Props) {
           >
             <FullPaneHeader
               viewId={WORKSPACE_SETTINGS_VIEW}
-              view={viewsById.get(WORKSPACE_SETTINGS_VIEW)}
+              title={t("settings.title")}
               inspection={undefined}
               dockAvailable={false}
               picker={null}
@@ -399,6 +402,8 @@ export function ChatPanel({ ref }: Props) {
                 <WorkspaceViewBody
                   ref={settingsOpen ? mainViewRef : undefined}
                   viewId={WORKSPACE_SETTINGS_VIEW}
+                  component={viewsById.get(WORKSPACE_SETTINGS_VIEW)?.component}
+                  title={t("settings.title")}
                   presentation="main"
                 />
               </PanelHost>

@@ -46,20 +46,21 @@ export const WORKSPACE_VIEW = defineExtensionPoint<WorkspaceViewSpec>({
   keying: "single",
 });
 
+export type WorkspaceViewTitle = Pick<WorkspaceViewSpec, "title" | "localizedTitles">;
+
+export function workspaceViewTitle(view: WorkspaceViewTitle, locale: string): Label {
+  return view.localizedTitles
+    ? { text: presentationTitle(labelText(view.title), view.localizedTitles, locale) }
+    : view.title;
+}
+
 export function useWorkspaceViews(): WorkspaceViewSpec[] {
   const entries = useExtensionPoint(WORKSPACE_VIEW);
   const locale = useLocale();
   return useMemo(
     () =>
       entries.map((entry) =>
-        entry.localizedTitles
-          ? {
-              ...entry,
-              title: {
-                text: presentationTitle(labelText(entry.title), entry.localizedTitles, locale),
-              },
-            }
-          : entry,
+        entry.localizedTitles ? { ...entry, title: workspaceViewTitle(entry, locale) } : entry,
       ),
     [entries, locale],
   );

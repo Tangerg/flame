@@ -2,8 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEventHandler, type ReactNode } from "react";
 import { IconButton, vocab } from "@flame/ui";
 import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { useT, labelText } from "@/lib/i18n/index";
-import { type WorkspaceViewSpec } from "@/features/workspace/public/views";
+import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
@@ -16,20 +15,19 @@ type WorkspaceWindowExit =
   { kind: "close"; onClose: () => void } | { kind: "return"; label: string; onReturn: () => void };
 
 export function WorkspaceWindowHeader({
-  view,
+  title,
   exit,
   onOpenInDock,
   onKeyDown,
   children,
 }: {
-  view: Pick<WorkspaceViewSpec, "title" | "dock"> | undefined;
+  title: string;
   exit: WorkspaceWindowExit;
   onOpenInDock?: () => void;
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
   children?: ReactNode;
 }) {
   const t = useT();
-  const title = view ? labelText(view.title, t) : t("workspace.view.unavailable.title");
   return (
     <AgentSurfaceHeader corner="window" data-slot="workspace-window-header" onKeyDown={onKeyDown}>
       {exit.kind === "return" && <ReturnButton label={exit.label} onReturn={exit.onReturn} />}
@@ -38,7 +36,7 @@ export function WorkspaceWindowHeader({
       </span>
       <div {...stylex.props(styles.actions)}>
         {children}
-        {view?.dock !== undefined && onOpenInDock && (
+        {onOpenInDock && (
           <IconButton
             icon={iconGlyph("open")}
             size="sm"

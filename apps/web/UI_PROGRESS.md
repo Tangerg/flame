@@ -3508,9 +3508,10 @@ fallback when the selected dictionary is absent. [i18next fallback](https://www.
   the saved language or moving input focus. Tab reached Add to message and
   Shift-Tab returned to the Composer.
 
-The outage still exposes Files' registration ID as a tab title and offers
-plugin re-enablement while Runtime is unavailable. That is the next Dock
-recovery check.
+The outage exposed Files' registration ID as a tab title and offered plugin
+re-enablement while Runtime was unavailable. The
+[Dock recovery check](#keep-opened-panel-names-while-runtime-reconnects-2026-12-02)
+covers that path.
 
 #### Repository checks
 
@@ -3528,6 +3529,66 @@ system IME, browser visual suites and performance benchmarks were outside
 this batch. Both apps, their registrations and profiles, the three private
 Runtime instances, provider, ports, data, logs, outputs and package cache
 were removed.
+
+### Keep opened panel names while Runtime reconnects (2026-12-02)
+
+The [language continuity check](#keep-the-selected-language-during-a-runtime-outage-2026-12-02)
+showed the Files tab fall back to its registration ID during a real outage.
+The pane called the view unregistered and advised re-enabling a plugin while
+the Runtime was unavailable.
+
+The workbench now records the last registered title and its translations for
+views that remain open in the current Session and Runtime store. A fresh
+registration supplies the current name. Closing a view discards its title
+record. The live registry continues to supply the renderer and available
+panel actions. Dock tabs, return labels and full-width headings read the same
+title projection. Missing Dock content offers a short sentence about the connection.
+Full width uses the existing Runtime notice and Connection settings action.
+An absent view while connected shows the short View unavailable state.
+[Tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) · [Status messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
+
+#### Embedded Wails and private Runtime
+
+- In signed Wails v3.1.0 on `03baa3700`, the Chinese dark, 18 px, Flame
+  Orange window was tiled left. Files and Session trajectory were open in
+  the Dock. Stopping Runtime kept both tab names and the draft. Left and
+  Right changed the selected tab, and each unavailable pane displayed the
+  concise Runtime message.
+- Files retained its full-width heading and accessible region name when
+  expanded during the outage. Tab and Return opened Connection settings.
+  Closing Settings returned focus to the same action. A new Runtime instance
+  became ready on the same endpoint and store. When Connection settings was
+  replaced by Reload window, focus moved to the document and the next Tab
+  reached Reload window. Return reloaded the window.
+- Pointer and Return opened `recovery-notes.md`. One wheel page reached
+  paragraph 7 of the 70-paragraph file. Escape returned focus to the exact
+  Files row. Moving Files back beside the conversation and pressing Command-L
+  resumed the unsent draft, which ended with `已继续编辑。`.
+- An explicit File Browser disable on the connected Runtime showed View
+  unavailable in the same selected tab. Switching to English, light and the
+  default text size changed the unavailable tab label to Files and kept its
+  position. Re-enabling the package offered Reload window. That action
+  restored both installed tab names, the file row and the focused draft.
+
+The retained labels are window memory. The native sample uses one Session and
+store. It covers a genuine transport outage and an explicit installation
+change. The next check concerns the focus and alignment of the reload action
+that replaces the connection notice inside a full-width panel.
+
+#### Repository checks
+
+The title regression covers missing registrations, locale changes, replacement
+titles and closed views. Web types, 88 Web contracts, dependency boundaries,
+five Lab documents, the 923 keys across eight locales, bootstrap, installed
+resources, 26 bundle checks, production plugin linkage, scoped formatting and
+`make check-native` passed. Runtime distribution and production packaging passed.
+The private bundle passed strict macOS signature verification. The loopback
+provider served four catalog reads and received zero generation requests.
+VoiceOver speech, system IME, other stores, the separate Runtime HTTP suite,
+browser visual suites and performance benchmarks were outside this batch.
+The restored Runtime used the documented second interrupt during drain. The
+app, registration, profile, both Runtime instances, provider, ports, fixtures,
+logs, outputs and package cache were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

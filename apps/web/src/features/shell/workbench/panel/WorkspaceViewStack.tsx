@@ -6,9 +6,10 @@ import { useContextDockCatalog } from "@/features/workspace/public/contextDockCa
 import { dockViewMarker, WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useT } from "@/lib/i18n/index";
+import { type WorkspaceViewSpec } from "@/features/workspace/public/views";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import {
-  CATALOG_VIEW,
+  CATALOG_VIEW_TITLE,
   type InspectionFocus,
 } from "@/features/shell/workbench/panel/workspacePresentation";
 import { DockCatalogPage } from "@/features/shell/workbench/panel/DockHeader";
@@ -23,6 +24,8 @@ export function WorkspaceViewStack({
   mainViewRef,
   presentationRef,
   catalog,
+  viewsById,
+  viewTitle,
   openViewIds,
 }: {
   presentation: "main" | "dock";
@@ -33,6 +36,8 @@ export function WorkspaceViewStack({
   mainViewRef?: InspectionFocus["mainViewRef"];
   presentationRef: InspectionFocus["presentationRef"];
   catalog: ReturnType<typeof useContextDockCatalog>;
+  viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
+  viewTitle: (id: string) => string | undefined;
   openViewIds: ReadonlySet<string>;
 }) {
   const t = useT();
@@ -44,7 +49,7 @@ export function WorkspaceViewStack({
         <div
           ref={mainViewId === WORKSPACE_DOCK_CATALOG ? mainViewRef : undefined}
           role={main ? "region" : undefined}
-          aria-label={main ? t(CATALOG_VIEW.title) : undefined}
+          aria-label={main ? t(CATALOG_VIEW_TITLE) : undefined}
           tabIndex={main ? -1 : undefined}
           data-focus-inset=""
           {...dockViewMarker(WORKSPACE_DOCK_CATALOG)}
@@ -69,6 +74,8 @@ export function WorkspaceViewStack({
                 <WorkspaceViewBody
                   ref={viewId === mainViewId ? mainViewRef : undefined}
                   viewId={viewId}
+                  component={viewsById.get(viewId)?.component}
+                  title={viewTitle(viewId) ?? t("workspace.view.unavailable.title")}
                   presentation={presentation}
                 />
               </PanelHost>

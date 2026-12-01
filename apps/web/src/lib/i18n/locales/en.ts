@@ -182,8 +182,6 @@ export const en = {
   "dock.tabs.moved": "{{title}} moved to position {{position}} of {{total}}",
   "workspace.view.openBeside": "Open in the context dock",
   "workspace.view.unavailable.title": "View unavailable",
-  "workspace.view.unavailable.body":
-    'The "{{id}}" view isn’t registered. Close this tab or re-enable its plugin.',
   "message.markdown.footnotes": "Footnotes",
   "message.markdown.backReference": "Back to reference {{reference}}",
   "message.image.view": "View attached image",
