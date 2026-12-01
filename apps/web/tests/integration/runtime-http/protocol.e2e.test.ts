@@ -1169,11 +1169,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const gate = createProviderGate("E2E_RUN_REPLAY_CUTPOINT");
     fixture.providerGate = gate;
     const fault = faultStreamOpening("runs.start");
-    let lookups = 0;
     const lostLookup: typeof fetch = async (input, init) => {
       const body =
         typeof init?.body === "string" ? (JSON.parse(init.body) as { method: string }) : undefined;
-      if (body?.method === "runs.getAcceptance" && ++lookups > 1)
+      if (body?.method === "runs.getAcceptance")
         return new Response("lookup unavailable", { status: 503 });
       return fault.fetch(input, init);
     };
