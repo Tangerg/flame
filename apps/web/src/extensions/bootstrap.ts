@@ -6,7 +6,7 @@ import {
   type Host,
 } from "dougong";
 import { reportPluginError } from "@/extensions/errors";
-import { kernelLogger } from "@/extensions/hostLog";
+import { logKernelRecord } from "@/extensions/hostLog";
 import { contributionsTo, publishKernel, retractKernel } from "@/extensions/kernel";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 const resourceAuthority = createResourceAuthority();
@@ -15,7 +15,7 @@ function createKernel(plugins: ReadonlyArray<AnyPlugin>): Host {
   const host = createHost({
     resourceAuthority,
     name: "flame",
-    logger: kernelLogger,
+    log: logKernelRecord,
     onError: (error) => reportPluginError("kernel", "setup", error),
     installations: plugins.map((plugin) => ({ id: plugin.name, plugin })),
   });

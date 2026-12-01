@@ -119,6 +119,19 @@ the independently defined Reviews plugin exercise the generated bindings.
 [Scope definition source](https://github.com/Tangerg/scope/commit/44d4cde7d)
 [Frame contract publication](https://github.com/Tangerg/frame/commit/0c84a74)
 
+## Dougong contribution withdrawal and outstanding commands
+
+The Web workbench formerly had to unregister a child scope's contributions
+itself and wrap asynchronous commands to join them during shutdown. A rendered
+reader could still hold a lease, and a command could carry a receipt and a retry
+method on its original Promise.
+
+The workbench disposes the publishing child and releases the selected leases
+when Dougong reports a changed contribution snapshot. It passes external work
+to `LifetimeContext.track` at admission, so callers retain the original command
+handle. The Host log receiver reads the issuing plugin instance directly from
+each record, with application details available separately. [Dougong upgrade guide](https://github.com/Tangerg/dougong/blob/v0.15.0/docs/en/reference/release-0.15.0.md)
+
 ## Scope retries inside model calls (Scope v0.64.0)
 
 A model created with `NewMessages` sent three HTTP requests during one call
