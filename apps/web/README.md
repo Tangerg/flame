@@ -242,6 +242,9 @@ Each line of a diagram label is searched independently.
 In prose, a run of collapsible spaces or tabs matches one space across inline
 formatting. Code and preserved whitespace match literally. Explicit breaks,
 standalone action buttons and block boundaries split phrases.
+Fenced code and a diagram's source fallback use the displayed code lines.
+A match can span syntax colors within one line. Find reveals the actual
+characters within the code viewport and the surrounding conversation.
 Find leaves keyboard focus inside a modal while it hides the transcript.
 Closing Find restores the original Composer's last editing selection when its
 mounted document is still current. The Composer owns that return through

@@ -228,6 +228,17 @@ Search may hold the captured reader's rows rendered for its lifetime, observe
 the marked message content and request exact range navigation. It owns search
 state, controls and highlights, and releases them when it closes or retires.
 It may register its Find command while the captured reader is active.
+When supplied, `literalSource.linesAt(element)` returns the presented logical
+lines of a code literal in reading order. An undefined result leaves the element
+in ordinary message traversal. Subscribe before reading to receive changes
+within the captured scrollport, and unsubscribe on close.
+Pass named CSS highlight declarations to `literalSource.styleHighlights`. Its
+returned function styles the supplied ranges in the captured source readers.
+Pass an empty list to release the styles. Use `transcriptTextPresentation` from
+`@flame/component-sdk/transcript-search` to identify assistive-only content and
+standalone actions. The component bundles this helper, which calls the Host UI's
+`presentationOf` when available and recognizes the published markers on earlier
+profile-17 Hosts.
 
 A `customThemeEditor` has installation scope and appears in Appearance for
 the selected Custom theme. It receives the current color pair and defaults,

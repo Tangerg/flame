@@ -162,6 +162,7 @@ export function PierreFile({
   intent,
   wrapped = false,
   selectionContentRef,
+  onContentRendered,
   sourceScrollRef,
 }: {
   presentation?: "code-block" | "standalone";
@@ -173,6 +174,7 @@ export function PierreFile({
   intent?: object | null;
   wrapped?: boolean;
   selectionContentRef?: CodeSourceProps["selectionContentRef"];
+  onContentRendered?: CodeSourceProps["onContentRendered"];
   sourceScrollRef?: RefObject<HTMLElement | null>;
 }) {
   const isCodeBlock = presentation === "code-block";
@@ -205,6 +207,7 @@ export function PierreFile({
         if (phase === "unmount") {
           root.current = null;
           releaseReaderRefs(selectionContentRef, sourceScrollRef);
+          onContentRendered?.(node, null);
           return;
         }
         const shadow = node.shadowRoot;
@@ -231,6 +234,7 @@ export function PierreFile({
           selectionContentRef.current = code && endLine !== undefined ? columnContent(code) : code;
         }
         if (sourceScrollRef) sourceScrollRef.current = code;
+        onContentRendered?.(node, code);
       },
     }),
     [
@@ -244,6 +248,7 @@ export function PierreFile({
       intent,
       file,
       selectionContentRef,
+      onContentRendered,
       sourceScrollRef,
     ],
   );

@@ -125,24 +125,25 @@ export function isChatSearchHighlightMarker(node: Node): boolean {
 export class SearchHighlights {
   readonly #all: string;
   readonly #active: string;
+  readonly #rules: Readonly<Record<string, string>>;
+  readonly #styleCode?: (ranges: readonly Range[]) => void;
   #diagram: SVGPathElement | null = null;
 
-  constructor(id: string) {
+  constructor(id: string, source: TranscriptSearchInput["literalSource"]) {
     this.#all = "flame-search-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
     this.#active = this.#all + "-active";
+    this.#rules = {
+      [this.#all]: `background-color: ${surface.selected}; color: ${color.fg};`,
+      [this.#active]:
+        `background-color: ${color.accent}; color: ${color.onAccent}; text-decoration-line: underline; text-decoration-style: double;`,
+    };
+    this.#styleCode = source?.styleHighlights(this.#rules);
   }
 
   stylesheet(): string {
-    return `::highlight(${this.#all}) {
-  background-color: ${surface.selected};
-  color: ${color.fg};
-}
-::highlight(${this.#active}) {
-  background-color: ${color.accent};
-  color: ${color.onAccent};
-  text-decoration-line: underline;
-  text-decoration-style: double;
-}`;
+    return Object.entries(this.#rules)
+      .map(([name, declarations]) => `::highlight(${name}) { ${declarations} }`)
+      .join("\n");
   }
 
   paint(
@@ -150,10 +151,11 @@ export class SearchHighlights {
     activeIndex: number,
     isDiagramText: TranscriptSearchInput["isDiagramText"],
   ): void {
-    this.clear();
+    this.#clearRanges();
     const active = ranges[activeIndex];
     if (active) this.#diagram = paintDiagramMatch(active, isDiagramText);
-    if (!HIGHLIGHTS_AVAILABLE || ranges.length === 0) return;
+    if (!HIGHLIGHTS_AVAILABLE) return;
+    this.#styleCode?.(ranges);
 
     const inactive = ranges.filter((_, index) => index !== activeIndex);
     if (inactive.length > 0)
@@ -162,6 +164,11 @@ export class SearchHighlights {
   }
 
   clear(): void {
+    this.#clearRanges();
+    this.#styleCode?.([]);
+  }
+
+  #clearRanges(): void {
     this.#diagram?.remove();
     this.#diagram = null;
     if (!HIGHLIGHTS_AVAILABLE) return;

@@ -2558,6 +2558,100 @@ outputs were removed. All six listeners closed. The subsequent main update
 at `e631ff983` changed Go test distribution setup and retained the exercised
 Web sources, Frame version and native production sources.
 
+### Find visible code in the conversation (2026-12-01)
+
+In signed Wails on Frame 0.7, Find reported zero for both visible lines of a
+diagram's source fallback. Ordinary fenced code and that fallback use the
+same CodeBody. The desktop syntax renderer puts the actual text nodes in a
+shadow tree. The installed search component saw the caption and the enclosing
+message, then stopped at the renderer host. Searching a visible SVG label
+in the same Session still returned one match.
+
+ZCode's office Find bar asks the active document viewer to find and reveal
+text. Its PDF viewer maps matches into the rendered text layer. ChatGPT's
+deployed Electron text-file editor also owns the document search shortcut
+and the positions of matches. Flame keeps the conversation's query, count
+and active occurrence in the installed search component. CodeBody exposes
+the logical lines where its renderer presents the actual text. The renderer
+publishes after first paint and syntax updates and withdraws on unmount.
+The plain reader continues to expose its ordinary DOM text.
+
+The shared UI identifies assistive-only text and standalone actions. Find
+uses the captured reader contract for those distinctions and its code lines.
+Each logical line preserves spaces across colored spans. Named highlight
+declarations reach just the matched readers through that contract. The
+shared reader owns style installation and removal. The plugin follows the
+actual range through its scroll containers, and the transcript retains
+ownership of message order and outer scrolling. A fold measures the same
+range to decide whether to open.
+
+A fresh source review covered 723 Web TypeScript modules, 75 shared UI
+modules, 12 component SDK modules and 431 installed component modules. It
+examined 5,751 static, type, re-export and literal dynamic import edges. It
+found no private cross-feature imports, public re-exports of concrete
+adapters, atoms importing Agent composites or features, or portable UI
+importing the Web host. Find imports React and five public authoring
+modules. Its SDK helper is compiled into the release and recognizes the two
+published markers on earlier profile-17 hosts. That preserves searchable
+subagent summaries and excludes ordinary command labels on those hosts.
+Current hosts supply the shared UI's presentation classification. The Find
+component source has no renderer markup selectors or direct access to a
+renderer's stylesheet collection.
+
+The signed macOS app on Frame 0.7 used one Session and two completed Runs
+against a local model provider. In the Chinese light theme, both
+`notADiagram` and the full second line with four leading spaces returned one
+match. The complete TypeScript statement `const copperShelf = 41;` was
+highlighted across its syntax colors. Return moved from the first of two
+`copperShelf` matches to the second. Shift+Return returned to the first.
+The current match had the Flame Orange fill and double underline, and the
+other had the selection wash. Switching to dark with Find open preserved
+both marks and the second occurrence. Focus stayed on the theme button.
+
+The unwrapped 275-character line scrolled horizontally to `FarEdgeCedar` at
+column 262. `LastLedgerLeaf` matched on line 44. Joining it to the start of
+line 45 produced zero matches. The hidden diagram comment and the Copy code
+command also gave zero. The visible “Amber lamp” label and the prose “Amber
+index reference” each gave one. Searching for `FoldedOpalTicket` expanded a
+previously folded user message and revealed its highlighted code. Escape
+returned to the Composer, where typing 9 changed `35|78` to `35978`.
+
+English dark mode at 18 px with a blue accent retained the visible match
+on line 44 in a 1120 × 949 window. Enabling word wrap and returning to the
+match showed `FarEdgeCedar` on the wrapped line. Resizing to 1512 × 949 kept
+the text highlighted and Find focused. Clicking Next moved to the second
+occurrence. After a wheel scroll in the code reader, Escape from Next and
+typing 6 changed `359|78` to `359678`.
+
+Shared UI typechecking and its packed consumer passed. The component SDK
+passed typechecking and 13 contracts, the installed components passed both
+type configurations, and the Web passed both type configurations and all 84
+contracts. The 37 component resources and their module graphs passed with
+176 imports of nine shared modules. Production Web staging, the embedded
+asset comparison, `make check-native` and strict macOS signing passed.
+The final Conversation Search ESM was the only changed published resource.
+It was selected and read back through the public Runtime API with SHA-256
+`bc47849d02d947fe855030acf1ba23765d60856074a9d0bef6215a3ccd09b09f`.
+The first release switch returned `plugin_in_use`. Restarting the isolated
+Runtime retained the original Session and allowed the switch. The earlier
+profile's compatibility helper was exercised separately. An end-to-end run
+on an older host, VoiceOver speech and other desktop platforms were outside
+this sample.
+
+Cleanup verified one Session, two completed Runs, two successful inference
+requests and three model-list reads. Both Wails launches exited normally.
+Both private Runtime launches exited after a second interrupt during their
+shutdown interval. All 43 runner children and the local provider exited,
+and all four distinct ports closed. The app registration, private profiles,
+database, logs, scratch directories and ten ignored checkout outputs were
+removed. The fetched main at `6f0b19734` added Go test fixture changes and
+retained the exercised production sources.
+
+Desktop polishing is paused at this six-batch milestone. The earlier Files
+Right-arrow behavior on a newly opened directory and the Deliverables
+workbook's Command+Shift+Z behavior remain recorded in their respective
+sections above.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

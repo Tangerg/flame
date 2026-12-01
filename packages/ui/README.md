@@ -426,6 +426,15 @@ through these slots rather than bundling a highlighter. The desktop installs Pie
 File and FileDiff with the `shiki-js` engine and one shared worker pool. Code,
 file previews and diffs use the shared semantic syntax colors.
 
+Code renderers with a separate DOM tree mark each presented logical line with
+`markReaderLine` and call `CodeSourceProps.onContentRendered` with their host
+and content element after each committed render. They pass `null` on unmount.
+`presentedCodeIn(scope)` reads those line elements in order and notifies
+subscribers when their text nodes change. It applies named highlight declarations
+inside its own source readers and retires them when the match moves or closes.
+Plain code remains in the light DOM.
+`readingTextPresentation` identifies assistive-only content and standalone actions.
+
 `copyText` returns the clipboard result. `useCopy` captures the exact material and
 publishes an immutable receipt through `ClipboardReceiptProvider`, including when
 the initiating control has unmounted. Each receipt records its attempt, source

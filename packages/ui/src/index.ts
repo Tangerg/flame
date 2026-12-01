@@ -141,6 +141,7 @@ export {
   type CopyReceipt,
 } from "./clipboard";
 export { isImeKey } from "./keyboard";
+export { presentedCodeIn, readingTextPresentation } from "./reading-text";
 export {
   copyReaderSelection,
   markReaderLine,

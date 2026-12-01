@@ -14,6 +14,7 @@ export interface CodeSourceProps {
   language: string;
   wrapped?: boolean;
   selectionContentRef?: RefObject<Element | null>;
+  onContentRendered?(host: Element, content: Element | null): void;
 }
 
 export interface DiffSourceProps {

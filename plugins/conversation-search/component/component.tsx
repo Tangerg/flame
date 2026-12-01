@@ -84,8 +84,8 @@ function Search({
   const { registerCommand, sessionId } = context;
   const highlightId = useId();
   const highlights = useMemo(
-    () => new SearchHighlights(highlightId),
-    [highlightId],
+    () => new SearchHighlights(highlightId, reader.literalSource),
+    [highlightId, reader.literalSource],
   );
   const { scrollport, requestComplete } = reader;
   const [open, setOpen] = useState(false);
@@ -127,7 +127,8 @@ function Search({
     [registerCommand, sessionId, t],
   );
 
-  useEffect(() => () => highlights.clear(), [highlights]);
+  // Retire the old registry entries before a replacement reader paints the same names.
+  useLayoutEffect(() => () => highlights.clear(), [highlights]);
 
   useEffect(() => {
     if (!open) return;
@@ -185,10 +186,14 @@ function Search({
     }
   });
 
-  useEffect(() => {
-    if (!open || !search.query) return;
-    return observeMessageChanges(reader, refreshMatches);
-  }, [open, search.query, reader]);
+  const observing = open && search.query !== "";
+  useLayoutEffect(() => {
+    if (!observing) return;
+    const stop = observeMessageChanges(reader, refreshMatches);
+    // Source rendering can finish between the first query and this subscription.
+    refreshMatches();
+    return stop;
+  }, [observing, reader]);
 
   const currentRange = search.matches[search.activeIndex]?.range;
 
@@ -196,7 +201,7 @@ function Search({
     const bar = barRef.current;
     const scroller = scrollport;
     if (!open || !currentRange || !bar) return;
-    if (!scroller.contains(currentRange.startContainer)) return;
+    if (reader.indexOf(currentRange.startContainer) === undefined) return;
     const document = bar.ownerDocument;
     let live = true;
     const onResize = () => {
@@ -211,7 +216,7 @@ function Search({
         revealMatch(reader, currentRange, "reflow", false);
       readingWitness.current.frame = readingFrame(currentRange, scroller);
     };
-    const onScroll = (event: Event) => {
+    const onScroll = () => {
       // Native reflow can deliver a clamped scroll before ResizeObserver; that is not reading.
       if (
         !live ||
@@ -221,14 +226,9 @@ function Search({
         )
       )
         return;
-      if (
-        event.target instanceof Node &&
-        event.target.contains(currentRange.startContainer)
-      ) {
-        readingWitness.current.visible =
-          bar.contains(document.activeElement) &&
-          isReadable(currentRange, scroller);
-      }
+      readingWitness.current.visible =
+        bar.contains(document.activeElement) &&
+        isReadable(currentRange, scroller);
     };
     const onFocus = () => {
       if (live)
@@ -237,21 +237,20 @@ function Search({
           isReadable(currentRange, scroller);
     };
     const observer = new ResizeObserver(onResize);
-    for (const element of new Set([
-      scroller.firstElementChild,
-      ...clippingAncestors(currentRange, scroller),
-    ])) {
-      if (element) observer.observe(element);
+    if (scroller.firstElementChild)
+      observer.observe(scroller.firstElementChild);
+    const clips = clippingAncestors(currentRange, scroller);
+    for (const element of clips) {
+      observer.observe(element);
+      // An inner reader's scroll event does not cross its shadow boundary.
+      element.addEventListener("scroll", onScroll, { passive: true });
     }
-    scroller.addEventListener("scroll", onScroll, {
-      capture: true,
-      passive: true,
-    });
     document.addEventListener("focusin", onFocus);
     return () => {
       live = false;
       observer.disconnect();
-      scroller.removeEventListener("scroll", onScroll, true);
+      for (const element of clips)
+        element.removeEventListener("scroll", onScroll);
       document.removeEventListener("focusin", onFocus);
     };
   }, [open, currentRange, reader, scrollport]);
@@ -399,10 +398,21 @@ type Edges = { left: number; right: number; top: number; bottom: number };
 
 const CLIPPING_OVERFLOW = new Set(["auto", "scroll", "hidden", "clip"]);
 
+function composedParent(node: Node): Element | null {
+  if ((node instanceof Element || node instanceof Text) && node.assignedSlot)
+    return node.assignedSlot;
+  const parent = node.parentNode;
+  return parent instanceof ShadowRoot ? parent.host : node.parentElement;
+}
+
 // Innermost first, ending with the reader's own scrollport.
-function clippingAncestors(range: Range, scroller: HTMLElement): HTMLElement[] {
-  const clips: HTMLElement[] = [];
-  for (let at = range.startContainer.parentElement; at; at = at.parentElement) {
+function clippingAncestors(range: Range, scroller: HTMLElement): Element[] {
+  const clips: Element[] = [];
+  for (
+    let at = composedParent(range.startContainer);
+    at;
+    at = composedParent(at)
+  ) {
     if (at === scroller) {
       clips.push(at);
       break;
@@ -418,7 +428,7 @@ function clippingAncestors(range: Range, scroller: HTMLElement): HTMLElement[] {
   return clips;
 }
 
-function clipEdges(element: HTMLElement): Edges {
+function clipEdges(element: Element): Edges {
   const box = element.getBoundingClientRect();
   const style = getComputedStyle(element);
   const left = box.left + element.clientLeft;
@@ -507,7 +517,10 @@ function revealWithinRow(
 ): boolean {
   for (const element of clippingAncestors(range, scroller)) {
     if (element === scroller) break;
-    if (expandFold(element, reason === "explicit" ? range : undefined))
+    if (
+      element instanceof HTMLElement &&
+      expandFold(element, reason === "explicit" ? range : undefined)
+    )
       continue;
     const word = rangeEdges(range);
     if (!word) return false;
@@ -531,7 +544,7 @@ function revealMatch(
   reason: "explicit" | "reflow",
   animated: boolean,
 ): void {
-  if (!reader.scrollport.contains(range.startContainer)) return;
+  if (reader.indexOf(range.startContainer) === undefined) return;
   if (!revealWithinRow(range, reader.scrollport, reason, reader.expandFold))
     return;
   const word = rangeEdges(range);

@@ -24,6 +24,10 @@ export function markReaderLine(element: Element, index: number): void {
   element.setAttribute(LINE, String(index));
 }
 
+export function presentedReaderLines(content: Element): Element[] {
+  return Array.from(content.querySelectorAll(`[${LINE}]`));
+}
+
 function lineIndex(line: Element): number {
   return Number(line.getAttribute(LINE));
 }

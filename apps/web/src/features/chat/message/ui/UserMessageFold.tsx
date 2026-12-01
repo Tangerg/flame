@@ -29,6 +29,16 @@ const styles = stylex.create({
 const revealFold = Symbol();
 type FoldFrame = HTMLDivElement & { [revealFold]?: (range: Range) => void };
 
+function containsRange(frame: HTMLElement, range: Range): boolean {
+  let content = range.commonAncestorContainer;
+  while (!frame.contains(content)) {
+    const root = content.getRootNode();
+    if (!(root instanceof ShadowRoot)) return false;
+    content = root.host;
+  }
+  return true;
+}
+
 export function revealUserMessageFold(element: HTMLElement, range?: Range): boolean {
   const reveal = (element as FoldFrame)[revealFold];
   if (!reveal) return false;
@@ -77,14 +87,7 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
     const element = frame.current;
     if (!element) return;
     element[revealFold] = (range) => {
-      if (
-        expanded ||
-        !overflows ||
-        !element.contains(range.startContainer) ||
-        !element.contains(range.endContainer)
-      ) {
-        return;
-      }
+      if (expanded || !overflows || !containsRange(element, range)) return;
       const clip = element.getBoundingClientRect();
       const clearBottom = clip.bottom - (FADE_LINES * clip.height) / FOLDED_LINES;
       const obscured = [...range.getClientRects()].some(

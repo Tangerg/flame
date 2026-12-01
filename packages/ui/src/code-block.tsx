@@ -12,6 +12,7 @@ import { ARTIFACT_SURFACE } from "./artifact-surface";
 import { useCopy } from "./clipboard";
 import { IconButton } from "./icon-button";
 import { isImeKey } from "./keyboard";
+import { presentCodeContent } from "./reading-text";
 import {
   scrollReaderWithForeignSelection,
   selectAllInReader,
@@ -265,6 +266,7 @@ export function CodeBody({
         language={language}
         wrapped={wrapped}
         selectionContentRef={selectionContentRef}
+        onContentRendered={presentCodeContent}
       />
     </div>
   );

@@ -8,3 +8,9 @@ The plugin owns matches, highlights and search controls. The captured
 transcript reader supplies message order, keeps its rows rendered while
 search is open and reveals the requested range. Closing search or disabling
 the plugin releases the rendered rows and clears highlights.
+
+When the host supplies rendered source lines, Find matches each line with its
+original spacing, including phrases that cross syntax colors or wrap on screen.
+Next and Previous reveal the highlighted characters inside the code reader.
+If the renderer replaces a line, Find refreshes its ranges and retains the
+selected occurrence and keyboard focus.

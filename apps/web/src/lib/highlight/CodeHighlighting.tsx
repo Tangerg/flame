@@ -19,21 +19,8 @@ const poolOptions = {
   },
 };
 
-function HighlightedCodeSource({
-  source,
-  language,
-  wrapped,
-  selectionContentRef,
-}: CodeSourceProps) {
-  return (
-    <PierreFile
-      presentation="code-block"
-      source={source}
-      language={language}
-      wrapped={wrapped}
-      selectionContentRef={selectionContentRef}
-    />
-  );
+function HighlightedCodeSource(props: CodeSourceProps) {
+  return <PierreFile presentation="code-block" {...props} />;
 }
 
 export function CodeHighlighting({ children }: { children: ReactNode }) {

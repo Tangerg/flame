@@ -1,4 +1,5 @@
 import type { TranscriptSearchInput } from "@flame/component-sdk";
+import { transcriptTextPresentation } from "@flame/component-sdk/transcript-search";
 import { isChatSearchHighlightMarker } from "./searchHighlights";
 
 export interface MessageMatch {
@@ -10,12 +11,9 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function isHidden(
-  element: Element,
-  style = getComputedStyle(element),
-): boolean {
-  if (element.matches("[hidden], [inert], .sr-only")) return true;
+function isHidden(element: Element, style: CSSStyleDeclaration): boolean {
   return (
+    element.matches("[hidden], [inert]") ||
     style.display === "none" ||
     style.visibility === "hidden" ||
     style.visibility === "collapse"
@@ -32,13 +30,21 @@ function collapsesHorizontalSpace(style: CSSStyleDeclaration): boolean {
   );
 }
 
-function hasHiddenAncestor(element: Element): boolean {
+function hasHiddenAncestor(
+  element: Element,
+  reader: TranscriptSearchInput,
+): boolean {
   for (
     let ancestor = element.parentElement;
     ancestor;
     ancestor = ancestor.parentElement
   ) {
-    if (isHidden(ancestor)) return true;
+    const style = getComputedStyle(ancestor);
+    if (
+      isHidden(ancestor, style) ||
+      transcriptTextPresentation(reader, ancestor) === "assistive"
+    )
+      return true;
   }
   return false;
 }
@@ -47,7 +53,7 @@ type FlowText = { node: Text; collapseSpace: boolean };
 
 function collectTextFlows(
   messageRoot: HTMLElement,
-  isDiagramText: TranscriptSearchInput["isDiagramText"],
+  reader: TranscriptSearchInput,
 ): FlowText[][] {
   const flows: FlowText[][] = [];
   let flow: FlowText[] = [];
@@ -57,7 +63,7 @@ function collectTextFlows(
     flow = [];
   };
 
-  // Pele can position several runs separately at the same y; a new y is a new line.
+  // Positioned SVG runs can share a baseline across inline formatting.
   const followDiagramLine = (element: Element, line: { y: string | null }) => {
     if (!element.matches("tspan[x][y]")) return;
     const y = element.getAttribute("y");
@@ -82,16 +88,29 @@ function collectTextFlows(
 
     const element = node as Element;
     const style = getComputedStyle(element);
-    if (isHidden(element, style)) return;
-    if (
-      element.nodeName === "BR" ||
-      element.matches('[data-slot="button"]:not([aria-expanded])')
-    ) {
+    const presentation = transcriptTextPresentation(reader, element);
+    if (isHidden(element, style) || presentation === "assistive") return;
+    if (element.nodeName === "BR" || presentation === "action") {
       endFlow();
       return;
     }
 
-    const line = isDiagramText(element)
+    const sourceLines = reader.literalSource?.linesAt(element);
+    if (sourceLines !== undefined) {
+      endFlow();
+      for (const sourceLine of sourceLines) {
+        const texts = sourceLine.ownerDocument.createTreeWalker(
+          sourceLine,
+          NodeFilter.SHOW_TEXT,
+        );
+        for (let text = texts.nextNode(); text; text = texts.nextNode())
+          flow.push({ node: text as Text, collapseSpace: false });
+        endFlow();
+      }
+      return;
+    }
+
+    const line = reader.isDiagramText(element)
       ? { y: element.getAttribute("y") }
       : diagramLine;
     if (line) followDiagramLine(element, line);
@@ -188,9 +207,9 @@ export function findMessageMatches(
   messageRoots.sort((a, b) => a.index - b.index);
 
   for (const { element: messageRoot } of messageRoots) {
-    if (hasHiddenAncestor(messageRoot)) continue;
+    if (hasHiddenAncestor(messageRoot, reader)) continue;
     const ranges: Range[] = [];
-    for (const flow of collectTextFlows(messageRoot, reader.isDiagramText)) {
+    for (const flow of collectTextFlows(messageRoot, reader)) {
       findFlowRanges(flow, pattern, ranges);
     }
     matches.push(
@@ -222,7 +241,11 @@ export function observeMessageChanges(
     attributes: true,
     attributeFilter: ["hidden", "inert", "class", "style"],
   });
-  return () => observer.disconnect();
+  const unsubscribe = reader.literalSource?.subscribe(changed);
+  return () => {
+    observer.disconnect();
+    unsubscribe?.();
+  };
 }
 
 function changesMessage(record: MutationRecord, selector: string): boolean {
