@@ -50,6 +50,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := poMCPOpen(t, cfg)
+	activateContinuityCompaction(t, runtime.host)
 	memory := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "memory"), "restart-memory", "memory", "memory-provider")
 	skills := poMCPActivate(runtime, filepath.Join(firstPartyPackages, "skills"))
 	memorySource := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: memory.ID}, Name: "memory"}
