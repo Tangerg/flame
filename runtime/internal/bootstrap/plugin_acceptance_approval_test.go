@@ -88,7 +88,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 			return err
 		})
 	})
-	host, api := buildPluginProtocolRuntime(t, cfg)
+	host, api, _ := buildPluginProtocolRuntime(t, cfg)
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)

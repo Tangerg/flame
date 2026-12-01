@@ -62,7 +62,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	}
 	cfg.modelProviders = testChatResolver(client)
 
-	host, api := buildPluginProtocolRuntime(t, cfg)
+	host, api, _ := buildPluginProtocolRuntime(t, cfg)
 	cleanup := func(host *Instance) {
 		t.Cleanup(func() {
 			if err := host.Close(); err != nil {
@@ -223,7 +223,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopenPluginStores(t, &cfg)
-	host, api = buildPluginProtocolRuntime(t, cfg)
+	host, api, _ = buildPluginProtocolRuntime(t, cfg)
 	cleanup(host)
 	endpoint = host.Endpoint()
 	replayed = must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: source}, "install-release").(*protocol.PluginReleaseRef)

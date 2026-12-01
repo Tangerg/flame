@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	framehost "github.com/Tangerg/frame/host"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -113,7 +114,17 @@ func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *delivery
 
 func assembleTestRuntime(t *testing.T, cfg assemblyConfig) *Instance {
 	t.Helper()
-	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), buildToolEnvironment)
+	host, _ := assembleTestRuntimeWithFramework(t, cfg)
+	return host
+}
+
+func assembleTestRuntimeWithFramework(t *testing.T, cfg assemblyConfig) (*Instance, framehost.Host) {
+	t.Helper()
+	var framework framehost.Host
+	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
+		framework = deps.framework.host
+		return buildToolEnvironment(ctx, deps)
+	})
 	if err != nil {
 		t.Fatalf("build runtime: %v", err)
 	}
@@ -121,7 +132,7 @@ func assembleTestRuntime(t *testing.T, cfg assemblyConfig) *Instance {
 		_ = host.Close()
 		t.Fatalf("recover runtime: %v", recoverStartupErr)
 	}
-	return host
+	return host, framework
 }
 
 func protocolHandler(host *Instance, cwd string) (*delivery.Handler, error) {

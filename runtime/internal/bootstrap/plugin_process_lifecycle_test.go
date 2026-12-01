@@ -37,22 +37,8 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	runnerDir := testsupport.TempDirectory(t)
 	daemon := externalMCPRunner(t, runnerDir)
 	cfg.processRunner = daemon
-	var framework framehost.Host
-	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
-		framework = deps.framework.host
-		return buildToolEnvironment(ctx, deps)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	runtime := &poMCPRuntime{t: t, host: host}
-	t.Cleanup(runtime.close)
-	api, err := pluginProtocolHandler(host, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	startTestRuntime(t, host, api, cfg.stores)
-	runtime.endpoint = host.Endpoint()
+	runtime := poMCPOpen(t, cfg)
+	framework := runtime.framework
 	installed := poMCPActivate(runtime, source)
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
@@ -95,7 +81,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 		}
 	}()
 	runtime.closed = true
-	if err := host.Close(); !errors.Is(err, context.DeadlineExceeded) {
+	if err := runtime.host.Close(); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("shutdown observer while original runner was unreachable: %v", err)
 	}
 	pending, err := cfg.stores.Frame.Attempt(ctx, instances[0].ID)
@@ -116,7 +102,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	if err != nil || len(records) != 1 || records[0].Attempt.ID != pending.Attempt.ID || records[0].State != sqlite.AttemptReleased || !records[0].ExitProven() {
 		t.Fatalf("expected the original backend and its exact exit proof: %+v, %v", records, err)
 	}
-	if err := host.Shutdown(ctx); !errors.Is(err, runner.ErrUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
+	if err := runtime.host.Shutdown(ctx); !errors.Is(err, runner.ErrUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
 		t.Fatalf("settled shutdown must preserve its original runner diagnostic: %v", err)
 	}
 }
