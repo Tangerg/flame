@@ -2489,6 +2489,75 @@ registration, private profiles, fixtures, logs and ten ignored build paths
 were removed. The checkout had no remaining ignored output. The fetched main
 at `e54f04726` kept all exercised Web and installed-component sources intact.
 
+### Reading Mermaid figures in the transcript and lightbox (2026-12-01)
+
+The signed Wails app showed a nearly empty frame for a two-node diagram.
+Searching its label worked. Closing Find, changing the window size and
+opening the figure at 100% all left the nodes and arrow unreadable. The
+installed Pele 1.13.0 renderer returned both labels, two node rectangles,
+two paths and a 328 × 64 viewBox for the same source. The shared Markdown
+adapter then applied a fragment-only URI expression to SVG geometry.
+DOMPurify 3.5.0 applied it to dimensions, transforms, path data and text
+coordinates as well as references. Both readers received that same SVG.
+
+ZCode's mounted Mermaid block passes the finished SVG to its inline and
+preview readers. ChatGPT's deployed diagram viewer reads the original
+viewBox to size a copy and returns focus to the opener. In Flame, the
+Markdown adapter owns the cleaned drawing, the shared dialog owns the modal
+boundary, and Find owns the transient match decoration.
+
+The adapter preserves SVG geometry and restricts resource references at their
+point of use. Pele filters authored styles and disables links and images.
+The SVG profile strips active elements, stylesheets and hyperlink attributes.
+Pele's paint references must name an ID inside the same figure. Copying a
+figure into the lightbox gives the copy its own IDs and rewrites those
+references, including gradients with a fallback color. Its eight Pele theme
+variables now consume public `color` and `surface` tokens.
+
+An offline comparison ran the installed renderer and sanitizer on flowchart,
+sequence, Sankey, pie, state, class and Gantt inputs. The cleaned figures
+retained the original geometry. Both Sankey gradients resolved inside the
+copy. The comparison also covered ordinary authored colors, local marker and
+clip references, and removal of external and missing paint targets.
+
+The signed Wails app displayed the two separated nodes and their arrow. Find
+outlined the full “Amber lantern” label in Flame Orange. The sequence figure
+showed Archivist, Courier and the “Deliver the blue folder” message on its
+arrow. The unrecognized fence displayed its two original lines in the code
+reader. Tab and Return opened the diagram. Escape returned focus to its
+opener, and dismissing Find returned focus to the Composer.
+
+In English dark mode at 18 px with a blue accent, the inline and enlarged
+Sankey figures both showed Archives 8 splitting into Copper 5 and Indigo 3,
+with two distinct gradients. Clicking Close focused that figure's Enlarge
+button. Command+L and typing 7 changed `736|945` to `7367945`. The macOS
+1120 × 949 tiled window retained the full flowchart, the sequence arrow and
+the blue label outline. After closing Find with Escape, typing 8 produced
+`73678945` at the retained caret.
+
+When main adopted Frame 0.7.0, the rebuilt and signed app repeated the flow
+with a fresh Session and two completed local Runs. The light Chinese view
+showed the arrow, both nodes and the sequence message. Find reported one
+match for “Amber lantern”. In dark mode the enlarged Sankey kept both
+gradients at 100%. Escape focused the third figure's Enlarge button, and
+returning to the Composer let typing 9 change `26|48` to `26948`.
+
+The same view exposed a separate Find issue. Both lines of the unrecognized
+fence were visible. Searching for `notADiagram` or the full second line,
+`shelf label without a diagram directive`, reported zero matches even with
+the source scrolled into view. The next check follows visible code through
+the shared reader and the installed search component.
+
+Both Web type configurations, 84 Web contracts, `make check-native`, strict
+code signing and the staged Web asset comparison passed on Frame 0.7. The
+first new private database encountered a SQLite page I/O error during
+startup. Its integrity check passed and a fresh private database completed
+the run. The cause of the first failure remains unknown. Both review apps,
+their isolated profiles, local services, runner children and ignored build
+outputs were removed. All six listeners closed. The subsequent main update
+at `e631ff983` changed Go test distribution setup and retained the exercised
+Web sources, Frame version and native production sources.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

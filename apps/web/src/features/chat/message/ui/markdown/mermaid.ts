@@ -1,17 +1,18 @@
 import DOMPurify from "dompurify";
+import { color, surface } from "@flame/ui/tokens.stylex";
 
 declare const renderedMermaid: unique symbol;
 export type RenderedMermaidSvg = string & { readonly [renderedMermaid]: true };
 
 const THEME = new Map([
-  ["--pele-bg", "--color-surface-2"],
-  ["--pele-fg", "--color-text"],
-  ["--pele-line", "--color-text-faint"],
-  ["--pele-accent", "--color-accent"],
-  ["--pele-muted", "--color-text-muted"],
-  ["--pele-surface", "--color-surface-2"],
-  ["--pele-surface-alt", "--color-surface-3"],
-  ["--pele-border", "--color-border"],
+  ["--pele-bg", surface.surface2],
+  ["--pele-fg", color.fg],
+  ["--pele-line", color.fgFaint],
+  ["--pele-accent", color.accent],
+  ["--pele-muted", color.fgMuted],
+  ["--pele-surface", surface.surface2],
+  ["--pele-surface-alt", surface.surface3],
+  ["--pele-border", surface.field],
 ]);
 
 function svgRoot(svg: string): Element {
@@ -20,6 +21,37 @@ function svgRoot(svg: string): Element {
     throw new Error("Mermaid renderer returned invalid SVG");
   }
   return root;
+}
+
+// Pele filters authored styles. Its remaining paint servers use url(#id),
+// including a fallback color after a Sankey gradient. Each SVG owns its targets.
+function scopeReferences(root: Element, prefix?: string): void {
+  const nodes = [root, ...root.querySelectorAll("*")];
+  const ids = new Map<string, string>();
+  for (const node of nodes) {
+    if (!node.id) continue;
+    const id = node.id;
+    if (prefix) node.id = `${prefix}-${id}`;
+    ids.set(id, node.id);
+  }
+  for (const node of nodes) {
+    for (const attribute of Array.from(node.attributes)) {
+      if (attribute.name === "aria-labelledby" || attribute.name === "aria-describedby") {
+        if (prefix) {
+          attribute.value = attribute.value
+            .split(/\s+/)
+            .map((id) => ids.get(id) ?? id)
+            .join(" ");
+        }
+      } else if (!attribute.name.startsWith("aria-") && !attribute.name.startsWith("data-")) {
+        const value = attribute.value.replace(/\burl\s*\(([^)]*)\)/giu, (_, target: string) => {
+          const id = /^#[A-Za-z0-9_.:-]+$/u.test(target) && ids.get(target.slice(1));
+          return id ? `url(#${id})` : "none";
+        });
+        if (value !== attribute.value) attribute.value = value;
+      }
+    }
+  }
 }
 
 export async function renderMermaid(code: string, idPrefix: string): Promise<RenderedMermaidSvg> {
@@ -31,14 +63,16 @@ export async function renderMermaid(code: string, idPrefix: string): Promise<Ren
     links: false,
     images: false,
   });
-  // Pele disables authored links/images and filters diagram styles. The DOM
-  // boundary also strips executable markup before the SVG enters the live DOM.
-  const root = svgRoot(DOMPurify.sanitize(svg, {
-    USE_PROFILES: { svg: true, svgFilters: true },
-    FORBID_TAGS: ["a", "image", "feImage", "foreignObject", "script"],
-    ALLOWED_URI_REGEXP: /^#[A-Za-z0-9_.:-]+$/u,
-  }));
-  const theme = Array.from(THEME, ([name, value]) => `${name}:var(${value})`).join(";");
+  // Pele's disabled links and images are the only output that uses href.
+  const root = svgRoot(
+    DOMPurify.sanitize(svg, {
+      USE_PROFILES: { svg: true, svgFilters: true },
+      FORBID_TAGS: ["a", "image", "feImage", "foreignObject", "script", "style"],
+      FORBID_ATTR: ["href", "xlink:href"],
+    }),
+  );
+  scopeReferences(root);
+  const theme = Array.from(THEME, ([name, value]) => `${name}:${value}`).join(";");
   root.setAttribute("style", `${root.getAttribute("style") ?? ""};${theme};background:transparent`);
   return new XMLSerializer().serializeToString(root) as RenderedMermaidSvg;
 }
@@ -46,29 +80,6 @@ export async function renderMermaid(code: string, idPrefix: string): Promise<Ren
 // The lightbox and transcript coexist, so each copy needs its own SVG fragment IDs.
 export function copyMermaidSvg(svg: RenderedMermaidSvg, prefix: string): RenderedMermaidSvg {
   const root = svgRoot(svg);
-  const ids = new Map<string, string>();
-  for (const node of [root, ...root.querySelectorAll("[id]")]) {
-    if (!node.hasAttribute("id")) continue;
-    const id = node.id;
-    ids.set(id, `${prefix}-${id}`);
-    node.id = ids.get(id)!;
-  }
-  for (const node of [root, ...root.querySelectorAll("*")]) {
-    for (const attribute of Array.from(node.attributes)) {
-      const value = attribute.value.replace(/url\(#([^)]+)\)/g, (original, id: string) =>
-        ids.has(id) ? `url(#${ids.get(id)})` : original,
-      );
-      if (attribute.localName === "href" && value.startsWith("#") && ids.has(value.slice(1))) {
-        attribute.value = `#${ids.get(value.slice(1))}`;
-      } else if (["aria-labelledby", "aria-describedby"].includes(attribute.name)) {
-        attribute.value = value
-          .split(/\s+/)
-          .map((id) => ids.get(id) ?? id)
-          .join(" ");
-      } else {
-        attribute.value = value;
-      }
-    }
-  }
+  scopeReferences(root, prefix);
   return new XMLSerializer().serializeToString(root) as RenderedMermaidSvg;
 }
