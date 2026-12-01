@@ -48,10 +48,15 @@ func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 	if result.Failure != nil || json.Unmarshal([]byte(result.Output), &agents) != nil || len(agents.Agents) != 0 {
 		t.Fatalf("parent configuration became installation authority: %+v", result)
 	}
-	call.Route.Method, call.Input = testsupport.A2ASendV1Method, `{"agent":"missing","message":"hello"}`
-	result = r.must(delivery.PluginsCall, call, "send-unconfigured").(*protocol.CallPluginResponse)
-	if result.Failure == nil || result.Failure.Code != "agent_unconfigured" {
-		t.Fatalf("unconfigured agent was not refused: %+v", result)
+	for _, refuse := range []struct{ method, input, code string }{
+		{testsupport.A2ASendV1Method, `{"agent":"missing","message":"hello"}`, "agent_unconfigured"},
+		{testsupport.A2ACancelV1Method, `{"requestId":"missing-task"}`, "task_unavailable"},
+	} {
+		t.Run(refuse.code, func(t *testing.T) {
+			request := call
+			request.Route.Method, request.Input = refuse.method, refuse.input
+			requireReplayablePluginRefusal(t, r, request, refuse.code)
+		})
 	}
 
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
@@ -83,7 +88,7 @@ func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 		ValueChanges:   map[string]protocol.PluginValueChange{"agents": {Type: protocol.PluginValueSet, Value: &configuration}},
 	}, "configure-a2a-gateway")
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
-	call.Input = `{"agent":"research","message":"hello"}`
+	call.Route.Method, call.Input = testsupport.A2ASendV1Method, `{"agent":"research","message":"hello"}`
 	result = r.must(delivery.PluginsCall, call, "send-through-a2a-gateway").(*protocol.CallPluginResponse)
 	var send testsupport.A2ASendV1OutputWireResult
 	if result.Failure != nil || json.Unmarshal([]byte(result.Output), &send) != nil || send.TaskId == nil || *send.TaskId != "gateway-task" {

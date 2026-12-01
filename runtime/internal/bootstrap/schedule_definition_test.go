@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
@@ -26,16 +25,7 @@ func TestInvalidScheduleDefinitionsReturnReplayableRefusals(t *testing.T) {
 		})},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
-			for range 2 {
-				result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, tc.request, protocol.CallMetadata{IdempotencyKey: tc.code})
-				if result.Failure != nil {
-					t.Fatalf("command outcome: %v", result.Failure)
-				}
-				reply := result.Value.(*protocol.CallPluginResponse)
-				if reply.Failure == nil || reply.Failure.Code != tc.code {
-					t.Fatalf("expected %s refusal, got %+v", tc.code, reply)
-				}
-			}
+			requireReplayablePluginRefusal(t, r, tc.request, tc.code)
 		})
 	}
 	page := readSchedulePage(r, protocol.PageQuery{})

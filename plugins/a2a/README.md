@@ -36,9 +36,10 @@ Agent Card change. A changed installation agent authority refuses that binding.
 Remote task status remains a remote fact; the connector does not advance a
 second local task state machine.
 
-The connector discovers the Agent Card before claiming a send. It records a
-discovery refusal as a completed command. Cancellation during discovery ends
-that attempt before it claims a send. Once the connector claims a remote
+The connector discovers the Agent Card before claiming a send. A rejected message,
+unconfigured agent or failed discovery leaves its reason in the original receipt.
+Canceling a request with no confirmed task also retains that refusal. Cancellation
+during discovery ends that attempt before it claims a send. Once the connector claims a remote
 operation, a lost response leaves it unconfirmed. Reusing that command identity
 never sends again. Only a confirmed remote reply establishes the result of
 remote task cancellation.

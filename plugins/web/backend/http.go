@@ -56,18 +56,7 @@ func newRequests(db sqlite.Database, config httpreq.ClientConfig) (*requests, er
 }
 
 func (r *requests) execute(ctx context.Context, method, id string, input framevalue.JSON) (wire.HTTPResponse, error) {
-	var invocation tool.Invocation
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, input, func(context.Context) error {
-		if r.binding == nil {
-			return &framecall.Refusal{Code: refusalHTTPUnconfigured, Message: "web: configure http-allowed-hosts before making HTTP requests"}
-		}
-		var err error
-		invocation, err = r.binding.Contract().Prepare((chat.ToolCall{ID: id, Name: requestTool, Arguments: input.String()}).Request(), tool.Admission{})
-		if err != nil {
-			return &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid HTTP request"}
-		}
-		return nil
-	})
+	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, input, nil)
 	if err != nil {
 		return wire.HTTPResponse{}, err
 	}
@@ -77,25 +66,7 @@ func (r *requests) execute(ctx context.Context, method, id string, input frameva
 	if !prepared.NewlyAdmitted() {
 		return wire.HTTPResponse{}, pluginstorage.ErrCommandUnconfirmed
 	}
-	output, callErr := r.binding.Call(ctx, invocation)
-	var response wire.HTTPResponse
-	if callErr == nil {
-		if err := json.Unmarshal(output.Output.Details, &response, json.RejectUnknownMembers(true)); err != nil {
-			return wire.HTTPResponse{}, err
-		}
-	} else {
-		// Only Scope's complete pre-dispatch classification proves a refusal.
-		// Transport, redirect and body failures may follow an external effect.
-		failure, known := tool.ClassifyFailure(callErr)
-		if !known {
-			return wire.HTTPResponse{}, callErr
-		}
-		message, text := failure.Output().Text()
-		if !text {
-			return wire.HTTPResponse{}, callErr
-		}
-		callErr = &framecall.Refusal{Code: refusalRequestRejected, Message: message}
-	}
+	response, callErr := r.perform(ctx, id, input)
 	encoded, err := pluginmcp.EncodeReply(response, callErr, nil)
 	if err != nil {
 		return wire.HTTPResponse{}, err
@@ -104,6 +75,32 @@ func (r *requests) execute(ctx context.Context, method, id string, input frameva
 		return wire.HTTPResponse{}, err
 	}
 	return pluginmcp.DecodeReply[wire.HTTPResponse](encoded.Bytes())
+}
+
+func (r *requests) perform(ctx context.Context, id string, input framevalue.JSON) (wire.HTTPResponse, error) {
+	var response wire.HTTPResponse
+	if r.binding == nil {
+		return response, &framecall.Refusal{Code: refusalHTTPUnconfigured, Message: "web: configure http-allowed-hosts before making HTTP requests"}
+	}
+	invocation, err := r.binding.Contract().Prepare((chat.ToolCall{ID: id, Name: requestTool, Arguments: input.String()}).Request(), tool.Admission{})
+	if err != nil {
+		return response, &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid HTTP request"}
+	}
+	output, err := r.binding.Call(ctx, invocation)
+	if err == nil {
+		err = json.Unmarshal(output.Output.Details, &response, json.RejectUnknownMembers(true))
+		return response, err
+	}
+	// Scope classifies pre-dispatch failures. A transport or body error may follow an external effect.
+	failure, known := tool.ClassifyFailure(err)
+	if !known {
+		return response, err
+	}
+	message, text := failure.Output().Text()
+	if !text {
+		return response, err
+	}
+	return response, &framecall.Refusal{Code: refusalRequestRejected, Message: message}
 }
 
 func (r *requests) receipt(ctx context.Context, input pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error) {

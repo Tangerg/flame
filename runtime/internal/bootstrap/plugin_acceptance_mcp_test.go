@@ -88,6 +88,26 @@ func (r *poMCPRuntime) must(method delivery.Name, input any, key string) any {
 	return result.Value
 }
 
+func requireReplayablePluginRefusal(t *testing.T, r *poMCPRuntime, request protocol.CallPluginRequest, code string) {
+	t.Helper()
+	invoke := func() protocol.PluginCallFailure {
+		t.Helper()
+		result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "refuse-" + code})
+		if result.Failure != nil {
+			t.Fatalf("%s: expected %s, got %v", request.Route.Method, code, result.Failure)
+		}
+		reply := result.Value.(*protocol.CallPluginResponse)
+		if reply.Failure == nil || reply.Failure.Code != code {
+			t.Fatalf("%s: expected %s, got %+v", request.Route.Method, code, reply)
+		}
+		return *reply.Failure
+	}
+	first := invoke()
+	if replay := invoke(); replay != first {
+		t.Fatalf("command changed its original refusal: %+v, want %+v", replay, first)
+	}
+}
+
 func (r *poMCPRuntime) pluginInstallation(id string) *protocol.PluginInstallation {
 	r.t.Helper()
 	page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])

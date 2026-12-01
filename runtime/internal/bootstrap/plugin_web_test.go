@@ -83,7 +83,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	if err != nil {
 		t.Fatal(err)
 	}
-	typed := r.must(delivery.PluginsCall, protocol.CallPluginRequest{
+	request := protocol.CallPluginRequest{
 		Route: protocol.PluginCallRoute{
 			InstallationID: installed.ID,
 			Digest:         installed.Selected.Digest,
@@ -93,10 +93,13 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
 		},
 		Input: input.String(),
-	}, "").(*protocol.CallPluginResponse)
+	}
+	typed := r.must(delivery.PluginsCall, request, "").(*protocol.CallPluginResponse)
 	if typed.Failure == nil || typed.Failure.Code != "search_not_configured" {
 		t.Fatalf("parent credentials became installation authority: %+v", typed)
 	}
+	request.Route.Method, request.Input = testsupport.WebRequestV1Method, `{"url":"https://example.invalid/fixture"}`
+	requireReplayablePluginRefusal(t, r, request, "http_unconfigured")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Web search"}, "web-session").(*protocol.Session)
 	started := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Search for the fixture query."}}}, protocol.CallMetadata{IdempotencyKey: "web-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if started.Failure != nil {

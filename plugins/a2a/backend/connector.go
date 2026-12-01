@@ -8,7 +8,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
@@ -81,16 +80,14 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 	}
 	request, selected, err := c.admitSend(input)
 	if err != nil {
-		return wire.Result{}, err
+		return c.refuseSend(ctx, method, id, input, err)
 	}
 	client, endpoint, err := selected.discover(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
 			return wire.Result{}, errors.Join(err, frame.ContextError(ctx))
 		}
-		return pluginstorage.Command(ctx, c.db, method, id, input, nil, func(context.Context, wire.SendRequest) (pluginstorage.CommandPlan[wire.Result], error) {
-			return pluginstorage.CommandPlan[wire.Result]{}, &framecall.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"}
-		})
+		return c.refuseSend(ctx, method, id, input, &framecall.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"})
 	}
 	defer func() { err = errors.Join(err, client.Destroy()) }()
 	message := &a2a.SendMessageRequest{
@@ -134,14 +131,20 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 	return result, err
 }
 
+func (c *connector) refuseSend(ctx context.Context, method, id string, input framevalue.JSON, cause error) (wire.Result, error) {
+	return pluginstorage.Command(ctx, c.db, method, id, input, nil, func(context.Context, wire.SendRequest) (pluginstorage.CommandPlan[wire.Result], error) {
+		return pluginstorage.CommandPlan[wire.Result]{}, cause
+	})
+}
+
 const maxMessageBytes = 64 << 10
 
 func (c *connector) admitSend(input framevalue.JSON) (wire.SendRequest, agent, error) {
 	var request wire.SendRequest
-	if err := json.Unmarshal(input.Bytes(), &request, json.RejectUnknownMembers(true)); err != nil {
+	if err := input.Decode(&request); err != nil {
 		return wire.SendRequest{}, agent{}, invalidRequest()
 	}
-	if !utf8.ValidString(request.Message) || len(request.Message) > maxMessageBytes || strings.TrimSpace(request.Message) == "" {
+	if len(request.Message) > maxMessageBytes || strings.TrimSpace(request.Message) == "" {
 		return wire.SendRequest{}, agent{}, invalidRequest()
 	}
 	selected, found := c.agents[request.Agent]
@@ -169,17 +172,7 @@ func (c *connector) status(ctx context.Context, request wire.TaskRequest) (_ wir
 }
 
 func (c *connector) cancel(ctx context.Context, method, id string, input framevalue.JSON) (_ wire.Result, err error) {
-	var request wire.TaskRequest
-	var binding taskBinding
-	var selected agent
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, c.db, method, id, input, func(ctx context.Context) error {
-		if err := json.Unmarshal(input.Bytes(), &request, json.RejectUnknownMembers(true)); err != nil {
-			return invalidRequest()
-		}
-		var err error
-		binding, selected, err = c.binding(ctx, request.RequestID)
-		return err
-	})
+	prepared, reply, err := pluginstorage.AdmitCommand(ctx, c.db, method, id, input, nil)
 	if err != nil {
 		return wire.Result{}, err
 	}
@@ -188,6 +181,14 @@ func (c *connector) cancel(ctx context.Context, method, id string, input frameva
 	}
 	if !prepared.NewlyAdmitted() {
 		return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
+	}
+	var request wire.TaskRequest
+	if err := input.Decode(&request); err != nil {
+		return complete(ctx, prepared, wire.Result{}, invalidRequest())
+	}
+	binding, selected, err := c.binding(ctx, request.RequestID)
+	if err != nil {
+		return complete(ctx, prepared, wire.Result{}, err)
 	}
 	client, err := selected.connect(ctx, binding.Endpoint)
 	if err != nil {
