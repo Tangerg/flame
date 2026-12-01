@@ -66,6 +66,20 @@ type preparedDiagram struct {
 	err   error
 }
 
+// Each fence owns its placement. The message keeps the shared upload alive.
+type diagramPlacement struct {
+	image *terminalImageBlock
+	id    uint32
+}
+
+func (p diagramPlacement) HeightForWidth(width int) int { return p.image.HeightForWidth(width) }
+
+func (p diagramPlacement) Draw(view grid.View) {
+	image := p.image.view()
+	image.Placement = p.id
+	image.Draw(view)
+}
+
 func (m *markdownMedia) start(block *markdownBlock, changed func()) bool {
 	sources := m.renderPlaceholders(block)
 	if len(sources) == 0 {
@@ -142,12 +156,14 @@ func (m *markdownMedia) prepareDiagrams(ctx context.Context, lease operationLeas
 			}
 		}
 		look := block.look
+		var placement uint32
 		look.SetRenderer(markdown.FencedCode, markdownFences(m.syntax, func(_ string, source string) (grid.Drawable, error) {
 			result := prepared[source]
 			if result.err != nil {
 				return nil, result.err
 			}
-			return result.image, nil
+			placement++
+			return diagramPlacement{image: result.image, id: placement}, nil
 		}))
 		block.setBlocks(markdown.Render(block.source, look))
 		transferred = true
