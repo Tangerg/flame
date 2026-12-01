@@ -55,6 +55,14 @@ type SourceRange struct {
 	LastColumn  int `json:"lastColumn,omitzero" jsonschema:"minimum=1"`
 }
 
+// A whole line and a column selection can identify the same field despite their padding.
+func (r SourceRange) FirstContentPosition(excerpt string) SourcePosition {
+	position := SourcePosition{PageLine: PageLine{Page: r.Page, Line: r.FirstLine}, Column: max(1, r.FirstColumn)}
+	content := strings.TrimLeftFunc(excerpt, unicode.IsSpace)
+	position.advance(excerpt[:len(excerpt)-len(content)])
+	return position
+}
+
 func (r SourceRange) Excerpt(text string) (string, bool) {
 	return r.excerpt(text, false)
 }

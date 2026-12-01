@@ -29,7 +29,7 @@ func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonI
 		for index, offer := range input.Offers {
 			price, terms := offer.Price, offer.TermsSource
 			if strings.TrimSpace(offer.Label) == "" || price.FirstLine != price.LastLine || price.FirstColumn == 0 ||
-				terms.DocumentID != price.DocumentID || terms.Revision != price.Revision || terms == price {
+				terms.DocumentID != price.DocumentID || terms.Revision != price.Revision {
 				return errQuoteSelection
 			}
 			row := &view.Rows[index]
@@ -46,7 +46,7 @@ func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonI
 				return errQuoteSelection
 			}
 			termsEvidence, ok := original.evidence(current, terms, knowledge.SourceRange.FieldExcerpt)
-			if !ok || strings.TrimSpace(termsEvidence.Excerpt) == "" {
+			if !ok || !hasSeparateTerms(evidence, termsEvidence) {
 				return errQuoteSelection
 			}
 			row.Evidence = &evidence
@@ -83,4 +83,12 @@ func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonI
 		view.Summary = result.Summary
 	}
 	return view, nil
+}
+
+func hasSeparateTerms(price, terms wire.ClaimEvidence) bool {
+	text := strings.TrimSpace(terms.Excerpt)
+	if text == "" {
+		return false
+	}
+	return text != strings.TrimSpace(price.Excerpt) || terms.FirstContentPosition(terms.Excerpt) != price.FirstContentPosition(price.Excerpt)
 }

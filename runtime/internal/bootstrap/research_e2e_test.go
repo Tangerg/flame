@@ -475,6 +475,21 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		if result := compare(); result.Summary == nil || result.Summary.Lowest != "1.20" || result.Summary.Highest != "2.00" {
 			t.Fatalf("original prices did not produce the reviewed comparison: %+v", result)
 		}
+		priceOnly := offer("price-line")
+		priceOnly.Terms.CommonQuantity = "12"
+		importSource("price-line", first.ID, "  12  \n  12", 0, "price-and-quantity-on-separate-lines")
+		input.Offers[0] = priceOnly
+		priceOnly.TermsSource = &testsupport.KnowledgebaseCompareQuotesV2InputWireMaterialCitation{
+			DocumentId: "price-line", Revision: one, Page: one, FirstLine: one, LastLine: one,
+		}
+		if reply := call(testsupport.KnowledgebaseCompareQuotesV2Method, input, ""); reply.Failure == nil || reply.Failure.Code != "invalid_quote_selection" {
+			t.Errorf("the price cell and its containing price-only line counted as separate evidence: %+v", reply.Failure)
+		}
+		priceOnly.TermsSource.FirstLine, priceOnly.TermsSource.LastLine = two, two
+		if result := compare(); result.Summary == nil || result.Summary.Lowest != "1.00" {
+			t.Fatalf("the same number on a separate quantity line lost its calculation: %+v", result)
+		}
+		input.Offers[0] = firstOffer
 		firstOffer.Price.LastColumn = start
 		if reply := call(testsupport.KnowledgebaseCompareQuotesV2Method, input, ""); reply.Failure == nil || reply.Failure.Code != "invalid_quote_selection" {
 			t.Errorf("accepted a partial source price: %+v", reply)

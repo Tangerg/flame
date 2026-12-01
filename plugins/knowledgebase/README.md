@@ -235,7 +235,9 @@ basis points. Select **Compare prices** to see the normalized prices, spread,
 and exact excerpts. Use the source button to open the cited revision.
 
 Price and terms columns must cover whole fields, bounded by whitespace or the
-ends of the source line. Terms can also cite complete lines. Extending a price
+ends of the source line. A terms citation can cover a whole line containing both
+the price and its terms. A line containing only the price supplies one piece of
+evidence. The same number in a separate quantity field has its own location. Extending a price
 from `12` to `120`, or extending a quoted quantity, requires recheck even
 when the old columns still contain the original digits. The comparison keeps
 the historical excerpt. An unavailable source returns no excerpt or price.
