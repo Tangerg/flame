@@ -61,7 +61,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	if installation := r.pluginInstallation(receipt.InstallationID); !installation.Selected.Isolated || installation.Selected.Digest != receipt.Digest {
 		t.Fatalf("reopened release lost its isolation: %+v", installation.Selected)
 	}
-	waitCallContributorState(t, r, receipt.InstallationID, protocol.MCPServerDisconnected)
+	requireDisconnectedBackend(t, r, receipt.InstallationID)
 	outside := filepath.Join(t.TempDir(), "sentinel")
 	if err := os.WriteFile(outside, []byte("outside"), 0600); err != nil {
 		t.Fatal(err)
@@ -84,6 +84,10 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		Input: string(input),
 	}
 	if goruntime.GOOS != "darwin" {
+		unavailable := r.pluginInstallation(receipt.InstallationID).Realization.UnavailableBackends
+		if len(unavailable) != 1 || unavailable[0] != "inspect" {
+			t.Fatalf("catalog lost the unavailable backend: %v", unavailable)
+		}
 		assertRefusal(delivery.PluginsCall, request, "", protocol.ErrPluginUnavailable)
 		return
 	}

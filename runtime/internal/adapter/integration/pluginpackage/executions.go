@@ -57,7 +57,7 @@ func (r *Releases) Connection(ctx context.Context, installation plugin.Installat
 	if err != nil {
 		return mcpapp.Launch{}, false, err
 	}
-	if err := r.realizeBackend(ctx, executable, declared, directory, data); err != nil {
+	if err := r.realizeBackend(ctx, executable, declared, directory, data, declaration.Isolated); err != nil {
 		return mcpapp.Launch{}, false, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, name, err)
 	}
 	expected, err := r.expectedExecutable(declared, variant, lease.Snapshot().Manifest)

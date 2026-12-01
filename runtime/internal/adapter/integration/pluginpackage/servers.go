@@ -79,7 +79,7 @@ func (r *Releases) Server(ctx context.Context, installation plugin.Installation,
 	if _, err := selectedVariant(lease.Snapshot().Manifest, declared.Name); err != nil {
 		return mcpserver.Server{}, false, err
 	}
-	if err := r.realizeBackend(ctx, server, declared, dir, data); err != nil {
+	if err := r.realizeBackend(ctx, server, declared, dir, data, declaration.Isolated); err != nil {
 		return mcpserver.Server{}, false, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, declared.Name, err)
 	}
 	return server, true, nil
@@ -181,7 +181,7 @@ func (r *Releases) Realize(ctx context.Context, installation plugin.Installation
 			continue
 		}
 		server, err := r.descriptorServer(installation, release, declaration, declared, dir, data)
-		if err != nil || r.realizeBackend(ctx, server, declared, dir, data) != nil {
+		if err != nil || r.realizeBackend(ctx, server, declared, dir, data, declaration.Isolated) != nil {
 			result.UnavailableBackends = append(result.UnavailableBackends, declared.Name)
 		}
 	}
@@ -220,9 +220,6 @@ func unchangedDataRoot(data string) error {
 }
 
 func (r *Releases) descriptorServer(installation plugin.Installation, release plugin.Release, declaration plugin.Declaration, declared plugin.Server, dir, data string) (mcpserver.Server, error) {
-	if declaration.Isolated && !sandbox.Available() {
-		return mcpserver.Server{}, fmt.Errorf("%w: isolated backends require macOS Seatbelt", plugin.ErrUnavailable)
-	}
 	server, err := declaredServer(installation, release, declaration, declared)
 	if err != nil {
 		return mcpserver.Server{}, err
@@ -293,10 +290,13 @@ func realizeProcess(process mcpserver.StdioConnection, static map[string]string,
 	return process, nil
 }
 
-func (r *Releases) realizeBackend(ctx context.Context, server mcpserver.Server, declared plugin.Server, dir, data string) error {
+func (r *Releases) realizeBackend(ctx context.Context, server mcpserver.Server, declared plugin.Server, dir, data string, isolated bool) error {
 	_, ok := server.Connection.(mcpserver.StdioConnection)
 	if !server.Enabled || !ok {
 		return nil
+	}
+	if isolated && !sandbox.Available() {
+		return fmt.Errorf("%w: isolated backends require macOS Seatbelt", sandbox.ErrUnavailable)
 	}
 	if _, managed := declared.Startup.(plugin.ManagedBackend); managed {
 		node, err := r.deployment.Node()
