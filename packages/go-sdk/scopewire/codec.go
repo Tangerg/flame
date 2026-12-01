@@ -1,5 +1,7 @@
 package scopewire
 
+//go:generate go run ./internal/generate
+
 import (
 	"fmt"
 	"math/big"
@@ -14,15 +16,12 @@ import (
 
 type Request chat.Request
 
-func (Request) JSONSchemaModel() any           { return requestProjection{} }
+func (Request) JSONSchemaModel() any           { return chatRequestWire{} }
 func (r Request) MarshalJSON() ([]byte, error) { return chat.Request(r).MarshalJSON() }
 
 func (r *Request) UnmarshalJSON(data []byte) error {
-	var projection requestProjection
+	var projection chatRequestWire
 	if err := value.DecodeValue(data, &projection, "chat request"); err != nil {
-		return err
-	}
-	if err := projection.Options.validateNumbers(); err != nil {
 		return err
 	}
 	var native chat.Request
@@ -35,11 +34,11 @@ func (r *Request) UnmarshalJSON(data []byte) error {
 
 type Message chat.Message
 
-func (Message) JSONSchemaModel() any           { return messageProjection{} }
+func (Message) JSONSchemaModel() any           { return chatMessageWire{} }
 func (m Message) MarshalJSON() ([]byte, error) { return chat.Message(m).MarshalJSON() }
 
 func (m *Message) UnmarshalJSON(data []byte) error {
-	var projection messageProjection
+	var projection chatMessageWire
 	if err := value.DecodeValue(data, &projection, "chat message"); err != nil {
 		return err
 	}
@@ -53,11 +52,11 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 
 type Response chat.Response
 
-func (Response) JSONSchemaModel() any           { return responseProjection{} }
+func (Response) JSONSchemaModel() any           { return chatResponseWire{} }
 func (r Response) MarshalJSON() ([]byte, error) { return chat.Response(r).MarshalJSON() }
 
 func (r *Response) UnmarshalJSON(data []byte) error {
-	var projection responseProjection
+	var projection chatResponseWire
 	if err := value.DecodeValue(data, &projection, "chat response"); err != nil {
 		return err
 	}
@@ -71,11 +70,11 @@ func (r *Response) UnmarshalJSON(data []byte) error {
 
 type ResponseDelta chat.ResponseDelta
 
-func (ResponseDelta) JSONSchemaModel() any           { return responseDeltaProjection{} }
+func (ResponseDelta) JSONSchemaModel() any           { return chatResponseDeltaWire{} }
 func (r ResponseDelta) MarshalJSON() ([]byte, error) { return chat.ResponseDelta(r).MarshalJSON() }
 
 func (r *ResponseDelta) UnmarshalJSON(data []byte) error {
-	var projection responseDeltaProjection
+	var projection chatResponseDeltaWire
 	if err := value.DecodeValue(data, &projection, "chat response delta"); err != nil {
 		return err
 	}
@@ -89,11 +88,11 @@ func (r *ResponseDelta) UnmarshalJSON(data []byte) error {
 
 type ToolOutput tool.Output
 
-func (ToolOutput) JSONSchemaModel() any           { return toolOutputProjection{} }
+func (ToolOutput) JSONSchemaModel() any           { return toolOutputWire{} }
 func (o ToolOutput) MarshalJSON() ([]byte, error) { return tool.Output(o).MarshalJSON() }
 
 func (o *ToolOutput) UnmarshalJSON(data []byte) error {
-	var projection toolOutputProjection
+	var projection toolOutputWire
 	if err := value.DecodeValue(data, &projection, "tool output"); err != nil {
 		return err
 	}
@@ -107,11 +106,11 @@ func (o *ToolOutput) UnmarshalJSON(data []byte) error {
 
 type Block content.Block
 
-func (Block) JSONSchemaModel() any           { return blockProjection{} }
+func (Block) JSONSchemaModel() any           { return contentBlockWire{} }
 func (b Block) MarshalJSON() ([]byte, error) { return content.Block(b).MarshalJSON() }
 
 func (b *Block) UnmarshalJSON(data []byte) error {
-	var projection blockProjection
+	var projection contentBlockWire
 	if err := value.DecodeValue(data, &projection, "content block"); err != nil {
 		return err
 	}
@@ -123,23 +122,17 @@ func (b *Block) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (o optionsProjection) validateNumbers() error {
-	for _, option := range []struct {
-		name  string
-		value *value.Number
-	}{
-		{"frequency_penalty", o.FrequencyPenalty},
-		{"presence_penalty", o.PresencePenalty},
-		{"temperature", o.Temperature},
-		{"top_p", o.TopP},
-	} {
-		if option.value == nil {
-			continue
-		}
-		if err := preserveFloat64(*option.value); err != nil {
-			return fmt.Errorf("chat options %s: %w", option.name, err)
-		}
+type modelNumber struct{ value.Number }
+
+func (n *modelNumber) UnmarshalJSON(data []byte) error {
+	var number value.Number
+	if err := number.UnmarshalJSON(data); err != nil {
+		return err
 	}
+	if err := preserveFloat64(number); err != nil {
+		return err
+	}
+	n.Number = number
 	return nil
 }
 

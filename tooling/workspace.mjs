@@ -63,7 +63,7 @@ async function generateRuntimeContract(repository, env) {
       "tooling",
     );
     await writeFile(overlay, JSON.stringify({ Replace: { [validator]: "" } }));
-    go(["generate", "./plugin/mcp"], "packages/go-sdk");
+    go(["generate", "./scopewire", "./plugin/mcp"], "packages/go-sdk");
     go(
       [
         "run",
