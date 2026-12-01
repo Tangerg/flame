@@ -3943,6 +3943,63 @@ apps, registrations, profiles, Runtime processes and children, relay,
 provider, listeners, private repositories, logs, build outputs and cache
 were removed.
 
+### Explain a missing Git comparison base (2026-12-02)
+
+The installed Diff reader previously surfaced two internal errors joined into
+one message when Git could not resolve a comparison base. The same Runtime
+failure also covers an unborn `HEAD` and histories without a common ancestor.
+The delivery adapter now matches `ErrVCSBaseUnknown` and supplies the public
+detail `git could not find a base commit for this comparison`. `invalid_params`
+remains the wire category, and the Go failure still wraps the original cause.
+The Diff panel presents that literal detail inside its localized alert and keeps
+the last successful comparison identified by the existing status region. The
+comparison selector and Refresh provide the two observed recovery paths.
+[WAI status messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
+
+#### Embedded Wails and private Runtime
+
+- A signed Wails v3.1.0 installation connected to the packaged local Runtime in
+  a fresh private store and selected Diff release `57d8cd64e45d`. The Git
+  fixture started with only a `review` ref, one modified file and one untracked
+  file. The public RPC returned `invalid_params` with the exact concise detail,
+  and the worktree result contained both files while Runtime remained ready.
+- In Chinese dark at 18 px with Flame Orange, native left tiling and End on the
+  splitter reached the 320 px Dock minimum. Down and Return selected branch
+  comparison. Its localized failure and literal detail wrapped in two lines.
+  The two retained files remained available under the last successful worktree
+  scope. A pointer opened `retained-local-changes.md`, a wheel page reached
+  lines 25–48, and Escape focused its exact overview row. Switching to
+  Uncommitted changes cleared the failure. Back to conversation restored the
+  original review action and the unsent draft remained editable.
+- In English light at the default size, selecting Branch changes after native
+  Fill and Open full width left the failure, last successful worktree scope and
+  retained patch legible. Shift-Tab reached Refresh from the file heading.
+  After adding `main` in the private repository, Return ran Refresh. The new
+  merge-base comparison included `baseline.md` and moved focus to Filter files.
+  The overview identified the untracked file as absent from this comparison.
+  The accepted patch showed the tracked edit and Branch changes scope. Escape
+  focused the `baseline.md` row. Close returned to the
+  Dock, and Command-L focused the retained draft in the conversation.
+
+#### Repository checks
+
+The Go delivery checks, 10 Runtime HTTP workspace cases, Web types, 89 Web
+contracts, dependency boundaries, five Lab documents, 923 host locale keys
+across eight languages, bootstrap, component resources, 26 bundle checks,
+production module linkage, scoped formatting and `git diff --check` passed.
+Native checks, the two production builds and strict signature verification also
+passed. The Runtime HTTP regression adds a valid base ref and verifies the exact
+head and merge-base identities through the SDK. No data migration is needed.
+The native model fixture saw one catalog request and zero generation requests.
+VoiceOver speech, physical IME, browser visual suites and performance benchmarks
+were outside this check. After the documented second Runtime interrupt, the
+app, its registration and profile, Runtime and runner, provider, listeners,
+private fixtures, build outputs and private cache were removed.
+
+The file reader placed a Copy included patch action beside file-specific
+controls while the accepted snapshot contained two files. Check how the action
+communicates the comparison scope before the user copies the patch.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

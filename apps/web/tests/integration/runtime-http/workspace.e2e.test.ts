@@ -538,6 +538,47 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await events.return?.();
   }, 30_000);
 
+  it("reports an unresolved Git comparison base and reads again once it exists", async () => {
+    const workspaceRoot = join(fixture.root, "workspace-diff-no-base");
+    const file = "tracked.txt";
+    await mkdir(workspaceRoot);
+    const git = workspaceGit(workspaceRoot);
+    await git("init", "--quiet", "--template=", "--initial-branch=review");
+    await writeFile(join(workspaceRoot, file), "before\n");
+    await git("add", "--", file);
+    await git("commit", "--quiet", "-m", "baseline");
+    const commit = (await git("rev-parse", "HEAD")).stdout.trim();
+    await writeFile(join(workspaceRoot, file), "after\n");
+
+    const workspace = fixture.client.workspace({ path: workspaceRoot });
+    await expect(workspace.diff.get({ format: "visual", mode: "base" })).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof RpcError &&
+        error.data.type === "invalid_params" &&
+        error.data.detail === "git could not find a base commit for this comparison",
+    );
+
+    const visual = {
+      patch: expect.stringContaining("-before\n+after\n"),
+      manifest: [{ path: file, status: "modified", added: 1, removed: 1 }],
+      truncated: false,
+    };
+    await expect(workspace.diff.get({ format: "visual", mode: "worktree" })).resolves.toMatchObject(
+      {
+        type: "visual",
+        baseline: { type: "head", commit },
+        visual,
+      },
+    );
+
+    await git("branch", "main", commit);
+    await expect(workspace.diff.get({ format: "visual", mode: "base" })).resolves.toMatchObject({
+      type: "visual",
+      baseline: { type: "mergeBase", commit },
+      visual,
+    });
+  }, 30_000);
+
   it("round-trips project and user agent memory through durable cold reads", async () => {
     const workspaceRoot = join(fixture.root, "workspace-agent-memory");
     await mkdir(workspaceRoot);
