@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
@@ -38,10 +39,7 @@ type runtimeApplication struct {
 type runtimeWorkers struct {
 	recovery          *ownership.RecoveryCoordinator
 	resumeMaintenance func(context.Context)
-}
-
-type workerJoins struct {
-	recovery <-chan struct{}
+	followReleases    func(context.Context)
 }
 
 func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
@@ -109,31 +107,38 @@ func (h *runtimeApplication) publishCallbacks(endpoint *delivery.Endpoint) error
 	return h.callbacks.PublishRPC(mux, h.modelCallbacks...)
 }
 
-func (h *runtimeApplication) startWorkers(ctx context.Context) workerJoins {
-	recoveryDone := make(chan struct{})
+func (h *runtimeApplication) startWorkers(ctx context.Context) <-chan struct{} {
+	done := make(chan struct{})
 	go func() {
-		defer close(recoveryDone)
+		defer close(done)
 		select {
 		case <-ctx.Done():
 			return
 		case <-h.pluginsReady:
 		}
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
-		for {
-			if err := h.recoverUncertainExecutions(ctx); err == nil {
-				break
-			} else if ctx.Err() == nil && !errors.Is(err, errStartupRunRecoveryPending) {
-				slog.ErrorContext(ctx, "runtime: original startup recovery is pending", telemetry.Error(err))
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
-		h.workers.resumeMaintenance(ctx)
-		h.workers.recovery.RunWorker(ctx)
+		var workers sync.WaitGroup
+		workers.Go(func() { h.runRecovery(ctx) })
+		workers.Go(func() { h.workers.followReleases(ctx) })
+		workers.Wait()
 	}()
-	return workerJoins{recovery: recoveryDone}
+	return done
+}
+
+func (h *runtimeApplication) runRecovery(ctx context.Context) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		if err := h.recoverUncertainExecutions(ctx); err == nil {
+			break
+		} else if ctx.Err() == nil && !errors.Is(err, errStartupRunRecoveryPending) {
+			slog.ErrorContext(ctx, "runtime: original startup recovery is pending", telemetry.Error(err))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+	h.workers.resumeMaintenance(ctx)
+	h.workers.recovery.RunWorker(ctx)
 }

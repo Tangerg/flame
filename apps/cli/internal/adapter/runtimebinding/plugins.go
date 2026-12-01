@@ -28,6 +28,7 @@ type pluginBinding interface {
 	InstallPlugin(context.Context, protocol.InstallPluginRequest, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
 	StagePlugin(context.Context, protocol.StagePluginRequest, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
 	SelectPlugin(context.Context, protocol.PluginReleaseRef, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
+	SetPluginReleaseTracking(context.Context, protocol.SetPluginReleaseTrackingRequest, protocol.CommandOptions) (*protocol.PluginReleaseTracking, error)
 	ConfigurePlugin(context.Context, protocol.ConfigurePluginRequest, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
 	SetPluginEnablement(context.Context, protocol.SetPluginEnablementRequest, protocol.CommandOptions) (*protocol.PluginEnablement, error)
 	UninstallPlugin(context.Context, protocol.PluginRequest, protocol.CommandOptions) error
@@ -247,6 +248,21 @@ func (r *Connection) SelectPlugin(ctx context.Context, request protocol.PluginRe
 	}
 	if value == nil || *value != request {
 		return nil, runtimeContractViolation("select plugin returned a different release")
+	}
+	return value, nil
+}
+
+func (r *Connection) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, commandID authoring.CommandID) (*protocol.PluginReleaseTracking, error) {
+	options, err := r.commandOptionsFor(commandID)
+	if err != nil {
+		return nil, err
+	}
+	value, err := r.plugins.SetPluginReleaseTracking(ctx, request, options)
+	if err != nil {
+		return nil, classifyError(err)
+	}
+	if value == nil || value.InstallationID != request.InstallationID {
+		return nil, runtimeContractViolation("plugin tracking returned a different installation")
 	}
 	return value, nil
 }

@@ -61,25 +61,37 @@ func (c *Coordinator) Select(ctx context.Context, id identity.InstallationID, di
 	if before.Staged == nil || before.Staged.Digest() != digest {
 		return fmt.Errorf("%w: release %s is not staged", plugin.ErrStale, digest)
 	}
-	selected := *before.Staged
-	installation, err := before.Installation.Select(before.Selected, selected)
+	staged, err := before.Installation.Stage(before.Selected, *before.Staged)
 	if err != nil {
 		return err
 	}
-	return c.commitWithReleaseReceipt(ctx, before, installation, selected, reply)
+	return c.selectRelease(ctx, before, staged, func(tx context.Context) error {
+		return reply(tx, func(tx context.Context) (framevalue.Digest, error) {
+			return digest, c.store.SaveReleaseTracking(tx, id, "")
+		})
+	})
 }
 
-func (c *Coordinator) commitWithReleaseReceipt(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, selected plugin.Release, reply operation.Reply[framevalue.Digest]) error {
+func (c *Coordinator) selectRelease(ctx context.Context, before plugin.Snapshot, staged plugin.StagedRelease, settle func(context.Context) error) error {
+	installation, err := before.Installation.Select(before.Selected, staged)
+	if err != nil {
+		return err
+	}
+	return c.commitReleaseChange(ctx, before, installation, staged.Release(), settle)
+}
+
+func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, selected plugin.Release, settle func(context.Context) error) error {
 	id, digest := installation.ID(), selected.Digest()
 	var released []framevalue.Digest
 	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Release != digest {
 			return plugin.ErrStale
 		}
-		return reply(tx, func(context.Context) (framevalue.Digest, error) {
-			released = removed
-			return change.After.Release, nil
-		})
+		released = removed
+		if settle != nil {
+			return settle(tx)
+		}
+		return nil
 	})
 	reconcile, err := c.commitInstallationChange(bound, before, installation, selected)
 	if framehost.InstallationConclusion(err) != framehost.Committed {

@@ -28,6 +28,8 @@ import type {
   InstallPluginRequest,
   StagePluginRequest,
   PluginReleaseRef,
+  PluginReleaseTracking,
+  SetPluginReleaseTrackingRequest,
   ConfigurePluginRequest,
   SetPluginEnablementRequest,
   MCPDirectoryTarget,
@@ -439,6 +441,9 @@ export interface Methods {
     install: (params: InstallPluginRequest) => MutationPromise<PluginReleaseRef>;
     stage: (params: StagePluginRequest) => MutationPromise<PluginReleaseRef>;
     select: (params: PluginReleaseRef) => MutationPromise<PluginReleaseRef>;
+    setReleaseTracking: (
+      params: SetPluginReleaseTrackingRequest,
+    ) => MutationPromise<PluginReleaseTracking>;
     configure: (params: ConfigurePluginRequest) => MutationPromise<PluginReleaseRef>;
     setEnablement: (params: SetPluginEnablementRequest) => MutationPromise<PluginEnablement>;
     uninstall: (installationId: string) => MutationPromise<void>;
@@ -716,6 +721,7 @@ export function createMethods(
       install: (params) => call("plugins.install", params),
       stage: (params) => call("plugins.stage", params),
       select: (params) => call("plugins.select", params),
+      setReleaseTracking: (params) => call("plugins.setReleaseTracking", params),
       configure: (params) => call("plugins.configure", params),
       setEnablement: (params) => call("plugins.setEnablement", params),
       uninstall: (installationId) => call("plugins.uninstall", { installationId }),

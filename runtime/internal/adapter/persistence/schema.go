@@ -377,6 +377,10 @@ func currentSchema() []string {
             staged_digest TEXT REFERENCES plugin_releases(digest) CHECK (staged_digest IS NOT selected_digest),
             enabled INTEGER NOT NULL CHECK (enabled IN (0, 1))
         )`,
+		`CREATE TABLE IF NOT EXISTS plugin_release_tracking (
+			installation_id TEXT PRIMARY KEY REFERENCES plugin_installations(id) ON DELETE CASCADE,
+			catalog TEXT NOT NULL CHECK (catalog <> '')
+		)`,
 		`CREATE TABLE IF NOT EXISTS plugin_compositions (
 			reference TEXT PRIMARY KEY,
 			composition_json TEXT NOT NULL CHECK (json_valid(composition_json))

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"crypto/x509"
+	json "encoding/json/v2"
 	"encoding/pem"
 	"errors"
 	"flag"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	"github.com/Tangerg/frame/distribution"
 	"github.com/Tangerg/frame/value"
 )
@@ -29,10 +31,11 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 		t.Fatal(err)
 	}
 	var archive bytes.Buffer
-	if _, err := distribution.Build(t.Context(), source, distribution.Manifest{
+	release, err := distribution.Build(t.Context(), source, distribution.Manifest{
 		Package: "external.review", Version: "1.0.0",
 		Artifacts: []distribution.Artifact{{Path: "plugin.json"}},
-	}, &archive); err != nil {
+	}, &archive)
+	if err != nil {
 		t.Fatal(err)
 	}
 	asset := http.NewServeMux()
@@ -42,28 +45,46 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 	asset.HandleFunc("GET /review.zip", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write(archive.Bytes())
 	})
+	asset.HandleFunc("GET /catalog.json", func(w http.ResponseWriter, r *http.Request) {
+		entry := releasecatalog.Entry{Package: release.Manifest.Package, Version: release.Manifest.Version,
+			Description: "Review reports", Digest: release.Digest, ArchiveSHA256: value.Hash(archive.Bytes()),
+			ArchiveURL: "https://" + r.Host + "/release"}
+		_ = json.MarshalWrite(w, map[string]any{"releases": []releasecatalog.Entry{entry}})
+	})
 	server := httptest.NewTLSServer(asset)
 	t.Cleanup(server.Close)
 	certificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
 	environment := terminalTestEnvironment(t, map[string]string{archiveTestCA: string(certificate)})
-	invoke := func(checksum, output string) ([]byte, error) {
+	invoke := func(arguments ...string) ([]byte, error) {
 		t.Helper()
-		command := exec.CommandContext(t.Context(), binary, "-test.run=^TestPluginArchiveProcess$", "--",
-			"--runtime-mode", "remote", "--runtime-url", "http://127.0.0.1:1",
-			"plugins", "acquire", server.URL+"/release", "--sha256", checksum, "--output", output)
+		args := []string{"-test.run=^TestPluginArchiveProcess$", "--",
+			"--runtime-mode", "remote", "--runtime-url", "http://127.0.0.1:1", "plugins"}
+		command := exec.CommandContext(t.Context(), binary, append(args, arguments...)...)
 		command.Env = environment
 		return command.CombinedOutput()
 	}
+	discovered, err := invoke("search", "report", "--catalog", server.URL+"/catalog.json")
+	var listing struct {
+		Data []releasecatalog.Entry `json:"data"`
+	}
+	if err != nil || json.Unmarshal(discovered, &listing) != nil || len(listing.Data) != 1 ||
+		listing.Data[0].Digest != release.Digest || listing.Data[0].ArchiveSHA256 != value.Hash(archive.Bytes()) {
+		t.Fatalf("catalog discovery lost the exact release or archive checksum: %v\n%s", err, discovered)
+	}
+	entry := listing.Data[0]
+	acquire := func(checksum, output string) ([]byte, error) {
+		return invoke("acquire", entry.ArchiveURL, "--sha256", checksum, "--output", output)
+	}
 	checksum := value.Hash(archive.Bytes()).String()
 	destination := filepath.Join(local, "review.zip")
-	if output, err := invoke(value.Hash([]byte("another archive")).String(), destination); err == nil ||
+	if output, err := acquire(value.Hash([]byte("another archive")).String(), destination); err == nil ||
 		!strings.Contains(string(output), "sha256 does not match") {
 		t.Fatalf("download with the wrong checksum: %v\n%s", err, output)
 	}
 	if _, err := os.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a mismatched download published a file: %v", err)
 	}
-	if output, err := invoke(checksum, destination); err != nil || strings.TrimSpace(string(output)) != destination {
+	if output, err := acquire(checksum, destination); err != nil || strings.TrimSpace(string(output)) != destination {
 		t.Fatalf("download with the pinned checksum: %v\n%s", err, output)
 	}
 	if received, err := os.ReadFile(destination); err != nil || !bytes.Equal(received, archive.Bytes()) {
@@ -73,7 +94,7 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 	if err := os.WriteFile(occupied, []byte("keep original"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if output, err := invoke(checksum, occupied); err == nil {
+	if output, err := acquire(checksum, occupied); err == nil {
 		t.Fatalf("download replaced an occupied path: %s", output)
 	}
 	if original, err := os.ReadFile(occupied); err != nil || string(original) != "keep original" {

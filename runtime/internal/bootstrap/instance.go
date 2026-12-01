@@ -142,9 +142,8 @@ func (h *Instance) start(ctx, runtimeContext context.Context, stopRuntime contex
 	if err := h.application.recoverUncertainExecutions(ctx); err != nil && !startupRecoveryDeferred(err) {
 		return err
 	}
-	workerJoins := h.application.startWorkers(runtimeContext)
+	h.lifetime.workersDone = h.application.startWorkers(runtimeContext)
 	h.serverInfo = serverInfo
-	h.lifetime.recoveryDone = workerJoins.recovery
 	return nil
 }
 

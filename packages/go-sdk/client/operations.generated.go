@@ -268,6 +268,9 @@ func (r *Client) StagePlugin(ctx context.Context, request protocol.StagePluginRe
 func (r *Client) SelectPlugin(ctx context.Context, request protocol.PluginReleaseRef, options protocol.CommandOptions) (*protocol.PluginReleaseRef, error) {
 	return r.invoke[protocol.PluginReleaseRef, *protocol.PluginReleaseRef](ctx, "plugins.select", request, options.Metadata())
 }
+func (r *Client) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, options protocol.CommandOptions) (*protocol.PluginReleaseTracking, error) {
+	return r.invoke[protocol.SetPluginReleaseTrackingRequest, *protocol.PluginReleaseTracking](ctx, "plugins.setReleaseTracking", request, options.Metadata())
+}
 func (r *Client) ConfigurePlugin(ctx context.Context, request protocol.ConfigurePluginRequest, options protocol.CommandOptions) (*protocol.PluginReleaseRef, error) {
 	return r.invoke[protocol.ConfigurePluginRequest, *protocol.PluginReleaseRef](ctx, "plugins.configure", request, options.Metadata())
 }

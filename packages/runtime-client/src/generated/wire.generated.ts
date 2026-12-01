@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-01.4";
+export const PROTOCOL_VERSION = "2026-12-01.5";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 32;
@@ -1528,6 +1528,7 @@ export interface PluginInstallation {
   disabledServers: string[];
   disabledSkills: string[];
   enabled: boolean;
+  followCatalog?: string;
   id: string;
   inputStates: Record<string, PluginInputState>;
   presentation: PluginPresentation;
@@ -1610,6 +1611,11 @@ export interface PluginRelease {
 
 export interface PluginReleaseRef {
   digest: string;
+  installationId: string;
+}
+
+export interface PluginReleaseTracking {
+  catalog?: string;
   installationId: string;
 }
 
@@ -2354,6 +2360,12 @@ export interface SetPluginCompositionRequest {
 
 export interface SetPluginEnablementRequest {
   enabled: boolean;
+  installationId: string;
+}
+
+export interface SetPluginReleaseTrackingRequest {
+  catalog?: string;
+  digest: string;
   installationId: string;
 }
 

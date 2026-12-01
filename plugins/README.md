@@ -334,11 +334,26 @@ Installation needs no Go, system Node, compiler, source checkout or dependency i
 Choose the Runtime host's OS/architecture. Native sandbox availability follows
 the actual confinement mechanism.
 
-For an HTTPS release, use [`flame plugins acquire`](../apps/cli/README.md#runtime-plugin-commands)
-with the publisher's archive checksum. This verifies the transport bytes on
-the CLI machine. Runtime admits the downloaded archive through the existing
-absolute source path. Stage an upgrade and explicitly select the release digest
-returned by Runtime.
+Publish a catalog by collecting release entries in a JSON object with a
+`releases` array. The author builder emits an entry on stdout when it builds a
+ZIP with `--archive-url`.
+
+```sh
+node build.mjs --source "$PWD" --os darwin --arch arm64 \
+  --output /absolute/new/package --archives /absolute/new/releases \
+  --archive-url https://packages.example.org/releases/plugin-flame.guardrails-1.0.0-darwin-arm64.zip
+```
+
+Publish each ZIP at its declared URL before publishing its catalog entry. The
+entry carries the manifest package and canonical semantic version, Frame release
+digest, archive SHA-256 and native target if applicable. An optional
+`description` is searchable. Use one portable entry or one entry per supported
+OS/architecture for a package version. Serve the catalog and archives over HTTPS.
+
+Use [`flame plugins search` and `acquire`](../apps/cli/README.md#runtime-plugin-commands)
+to find the release and verify the downloaded bytes on the CLI machine. Runtime
+admits the archive through the absolute source path. For upgrades, select a
+staged digest manually or explicitly authorize following a catalog.
 
 Installed process entries must be packaged executables or managed Node entries;
 ambient commands and installed HTTP backends are refused. Ordinary user-configured
@@ -350,7 +365,7 @@ Contract definition tools stay with their publisher; the author's pinned public
 dependencies carry existing consumer contracts. Local generation refreshes package
 and UI projections without deriving a replacement role from relocated Go types.
 New author-owned features may define their own schemas and consumers explicitly.
-Existing installations must explicitly admit/select rebuilt packages. Original pending work
+Pinned installations require explicit admission and selection of rebuilt packages. Original pending work
 retains its old release and receipt route; finish it with the matching original
 host/binary before upgrading. Private business schemas and core accounting ownership
 are unchanged. No compatibility reader or automatic data conversion is supplied.

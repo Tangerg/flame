@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	json "encoding/json/v2"
 	"errors"
 	"flag"
@@ -10,14 +11,18 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/frame/distribution"
+	"github.com/Tangerg/frame/value"
 )
 
 func run(args []string, output io.Writer) (err error) {
 	flags := flag.NewFlagSet("pluginpack", flag.ContinueOnError)
 	source := flags.String("source", "", "absolute completed plugin build directory")
 	archive := flags.String("archive", "", "optional new ZIP output outside the source")
+	archiveURL := flags.String("archive-url", "", "HTTPS archive URL for a release catalog entry")
 	osName := flags.String("os", "", "native target operating system")
 	arch := flags.String("arch", "", "native target architecture")
 	if err := flags.Parse(args); err != nil {
@@ -26,11 +31,15 @@ func run(args []string, output io.Writer) (err error) {
 	if flags.NArg() != 0 || !filepath.IsAbs(*source) {
 		return errors.New("pluginpack: an absolute source directory is required")
 	}
+	if *archiveURL != "" && *archive == "" {
+		return errors.New("pluginpack: publishing a catalog entry requires an archive")
+	}
 	physicalSource, err := filepath.EvalSymlinks(*source)
 	if err != nil {
 		return err
 	}
 	writer := io.Discard
+	hash := sha256.New()
 	var out *stagedArchive
 	if *archive != "" {
 		out, err = stageArchive(physicalSource, *archive)
@@ -38,9 +47,29 @@ func run(args []string, output io.Writer) (err error) {
 			return err
 		}
 		defer func() { err = errors.Join(err, out.discard()) }()
-		writer = out.file
+		writer = io.MultiWriter(out.file, hash)
 	}
 	release, err := pluginpackage.BuildRelease(context.Background(), *source, pluginpackage.BuildTarget{OS: *osName, Arch: *arch}, writer, delivery.Contract().HasUnaryQuery)
+	if err != nil {
+		return err
+	}
+	var encoded []byte
+	if *archiveURL != "" {
+		osName, arch := releasePlatform(release.Manifest)
+		entry := releasecatalog.Entry{Package: release.Manifest.Package, Version: release.Manifest.Version,
+			Digest: release.Digest, ArchiveURL: *archiveURL, ArchiveSHA256: value.DigestOf([sha256.Size]byte(hash.Sum(nil))),
+			OS: osName, Arch: arch}
+		if err := entry.Validate(); err != nil {
+			return fmt.Errorf("pluginpack: catalog entry: %w", err)
+		}
+		encoded, err = json.Marshal(entry)
+	} else {
+		encoded, err = json.Marshal(struct {
+			Package string `json:"package"`
+			Version string `json:"version"`
+			Release string `json:"release"`
+		}{release.Manifest.Package, release.Manifest.Version, release.Digest.String()})
+	}
 	if err != nil {
 		return err
 	}
@@ -49,16 +78,19 @@ func run(args []string, output io.Writer) (err error) {
 			return err
 		}
 	}
-	encoded, err := json.Marshal(struct {
-		Package string `json:"package"`
-		Version string `json:"version"`
-		Release string `json:"release"`
-	}{release.Manifest.Package, release.Manifest.Version, release.Digest.String()})
-	if err != nil {
-		return err
-	}
 	_, err = output.Write(append(encoded, '\n'))
 	return err
+}
+
+func releasePlatform(manifest distribution.Manifest) (string, string) {
+	for _, unit := range manifest.Units {
+		for _, variant := range unit.Variants {
+			if variant.Runtime == nil {
+				return variant.OS, variant.Arch
+			}
+		}
+	}
+	return "", ""
 }
 
 func main() {

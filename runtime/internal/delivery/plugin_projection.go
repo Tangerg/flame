@@ -190,6 +190,7 @@ func presentInstallation(inspection plugins.Inspection) (*protocol.PluginInstall
 		return nil, err
 	}
 	result := &protocol.PluginInstallation{Realization: realization, Presentation: presentation, ID: view.ID.String(), Source: view.Source, Selected: selected, Enabled: view.Enabled, InputStates: inputStates, DisabledServers: disabledServers, DisabledSkills: slices.Clone(view.DisabledSkills)}
+	result.FollowCatalog = inspection.FollowCatalog
 	if inspection.Staged != nil {
 		staged, err := presentPluginRelease(*inspection.Staged)
 		if err != nil {

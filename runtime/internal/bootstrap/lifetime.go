@@ -12,9 +12,9 @@ import (
 )
 
 type runtimeLifetime struct {
-	delivery     *delivery.Endpoint
-	stopRuntime  context.CancelFunc
-	recoveryDone <-chan struct{}
+	delivery    *delivery.Endpoint
+	stopRuntime context.CancelFunc
+	workersDone <-chan struct{}
 
 	context  context.Context
 	closeMu  sync.Mutex
@@ -179,7 +179,7 @@ func (l *runtimeLifetime) broadcastShutdown(components []shutdownComponent) {
 }
 
 func (l *runtimeLifetime) joinWork(ownerCtx context.Context, components []shutdownComponent) error {
-	if err := completion.Wait(ownerCtx, l.recoveryDone); err != nil {
+	if err := completion.Wait(ownerCtx, l.workersDone); err != nil {
 		return err
 	}
 	var errs []error

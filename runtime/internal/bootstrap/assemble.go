@@ -156,6 +156,10 @@ func buildAssemblyCore(
 	if err != nil {
 		return nil, fmt.Errorf("runtime: read pending Run maintenance: %w", err)
 	}
+	releaseCheckEvery := cfg.releaseCheckEvery
+	if releaseCheckEvery <= 0 {
+		releaseCheckEvery = 15 * time.Minute
+	}
 	host := &Instance{
 		application: &runtimeApplication{
 			pluginControl: policy.framework.control,
@@ -203,6 +207,9 @@ func buildAssemblyCore(
 			workers: runtimeWorkers{
 				recovery:          ownershipRecovery,
 				resumeMaintenance: resumeMaintenance,
+				followReleases: func(ctx context.Context) {
+					pluginCoordinator.RunReleaseTracking(ctx, policy.packages.Remote(cfg.releaseCatalog), releaseCheckEvery)
+				},
 			},
 			idempotencyStore:           cfg.stores.Idempotency,
 			modelInvocations:           cfg.stores.ModelInvocations,

@@ -4,9 +4,9 @@ go 1.27.4
 
 require (
 	github.com/Tangerg/acp v0.4.0
-	github.com/Tangerg/flame/packages/go-sdk v0.1.124-dev.20261130.t5119f44afc7c
+	github.com/Tangerg/flame/packages/go-sdk v0.1.125-dev.20261201.tc51f56739aa6
 	github.com/Tangerg/flame/packages/local-runtime v0.1.16-dev.20261130.ta0f7b3ac459f
-	github.com/Tangerg/flame/runtime v0.1.305-dev.20261201.tfc7834654dc6
+	github.com/Tangerg/flame/runtime v0.1.306-dev.20261201.taf1ae8cd1898
 	github.com/Tangerg/frame v0.5.0
 	github.com/Tangerg/oolong/extensions/highlight v0.27.2
 	github.com/Tangerg/oolong/extensions/latex v0.30.0
@@ -82,6 +82,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/image v0.48.0 // indirect
+	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

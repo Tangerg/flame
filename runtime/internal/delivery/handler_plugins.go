@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -192,6 +193,39 @@ func (s *Handler) selectPlugin(ctx context.Context, in protocol.PluginReleaseRef
 		return err
 	}
 	return wirePluginError(s.plugins.Select(ctx, id, digest, reply))
+}
+
+func (s *Handler) SetPluginReleaseTracking(ctx context.Context, in protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginReleaseTracking, error) {
+	var catalog string
+	if err := s.setPluginReleaseTracking(ctx, in, operation.DirectReply(&catalog)); err != nil {
+		return nil, err
+	}
+	return &protocol.PluginReleaseTracking{InstallationID: in.InstallationID, Catalog: catalog}, nil
+}
+
+func (s *Handler) commitPluginReleaseTracking(ctx context.Context, in protocol.SetPluginReleaseTrackingRequest, outcome atomicOutcome) error {
+	reply := atomicReply(outcome.complete, func(catalog string) ([]byte, error) {
+		return encodeAtomicResult(outcome.method, &protocol.PluginReleaseTracking{InstallationID: in.InstallationID, Catalog: catalog})
+	})
+	return outcome.settleRefusal(ctx, s.setPluginReleaseTracking(ctx, in, reply))
+}
+
+func (s *Handler) setPluginReleaseTracking(ctx context.Context, in protocol.SetPluginReleaseTrackingRequest, reply operation.Reply[string]) error {
+	if _, managed := operation.ActorFrom(ctx); managed {
+		return protocol.InvalidParameters(errors.New("release tracking requires a user request"))
+	}
+	id, digest, err := parseInstallationRelease(in.InstallationID, in.Digest)
+	if err != nil {
+		return err
+	}
+	var catalog string
+	if in.Catalog != nil {
+		catalog, err = releasecatalog.CatalogURL(*in.Catalog)
+		if err != nil {
+			return protocol.InvalidParameters(err)
+		}
+	}
+	return wirePluginError(s.plugins.SetReleaseTracking(ctx, id, digest, catalog, reply))
 }
 
 func (s *Handler) SetPluginEnablement(ctx context.Context, in protocol.SetPluginEnablementRequest) (*protocol.PluginEnablement, error) {

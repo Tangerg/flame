@@ -22,14 +22,21 @@ func newInstallationStore(releases *ReleaseStore) *InstallationStore {
 }
 
 const (
-	disabledServer = "server"
-	disabledSkill  = "skill"
+	disabledServer   = "server"
+	disabledSkill    = "skill"
+	installationRows = `SELECT i.id,i.source,i.selected_digest,i.staged_digest,i.enabled,COALESCE(t.catalog,'')
+		FROM plugin_installations i LEFT JOIN plugin_release_tracking t ON t.installation_id=i.id`
 )
+
+type storedInstallation struct {
+	plugin.Record
+	followCatalog string
+}
 
 func (s *InstallationStore) List(ctx context.Context) ([]plugin.Snapshot, error) {
 	var result []plugin.Snapshot
 	err := s.db.read(ctx, func(ctx context.Context) error {
-		records, err := s.records(ctx, `SELECT id,source,selected_digest,staged_digest,enabled FROM plugin_installations ORDER BY id`)
+		records, err := s.records(ctx, installationRows+` ORDER BY i.id`)
 		if err != nil {
 			return err
 		}
@@ -49,7 +56,7 @@ func (s *InstallationStore) Get(ctx context.Context, id identity.InstallationID)
 	var result plugin.Snapshot
 	found := false
 	err := s.db.read(ctx, func(ctx context.Context) error {
-		records, err := s.records(ctx, `SELECT id,source,selected_digest,staged_digest,enabled FROM plugin_installations WHERE id=?`, id.String())
+		records, err := s.records(ctx, installationRows+` WHERE i.id=?`, id.String())
 		if err != nil {
 			return err
 		}
@@ -66,19 +73,19 @@ func (s *InstallationStore) Get(ctx context.Context, id identity.InstallationID)
 	return result, found, nil
 }
 
-func (s *InstallationStore) records(ctx context.Context, query string, args ...any) ([]plugin.Record, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]plugin.Record, error) {
+func (s *InstallationStore) records(ctx context.Context, query string, args ...any) ([]storedInstallation, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]storedInstallation, error) {
 		rows, err := s.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
 			return nil, err
 		}
 		defer rows.Close()
-		var result []plugin.Record
+		var result []storedInstallation
 		for rows.Next() {
-			var record plugin.Record
+			var record storedInstallation
 			var id, selected string
 			var staged sql.NullString
-			if err := rows.Scan(&id, &record.Source, &selected, &staged, &record.Enabled); err != nil {
+			if err := rows.Scan(&id, &record.Source, &selected, &staged, &record.Enabled, &record.followCatalog); err != nil {
 				return nil, err
 			}
 			if record.ID, err = identity.ParseInstallation(id); err != nil {
@@ -145,8 +152,9 @@ func (s *InstallationStore) restoreDisabled(ctx context.Context, record *plugin.
 	return rows.Err()
 }
 
-func (s *InstallationStore) restore(ctx context.Context, record plugin.Record) (plugin.Snapshot, error) {
+func (s *InstallationStore) restore(ctx context.Context, stored storedInstallation) (plugin.Snapshot, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (plugin.Snapshot, error) {
+		record := stored.Record
 		id := record.ID.String()
 		var err error
 		if record.Values, err = s.installationValues(ctx, id); err != nil {
@@ -171,7 +179,20 @@ func (s *InstallationStore) restore(ctx context.Context, record plugin.Record) (
 		if err != nil {
 			return plugin.Snapshot{}, fmt.Errorf("sqlite: restore installation %s: %w", id, err)
 		}
-		return plugin.Snapshot{Installation: installation, Selected: selected, Staged: staged}, nil
+		return plugin.Snapshot{Installation: installation, Selected: selected, Staged: staged, FollowCatalog: stored.followCatalog}, nil
+	})
+}
+
+func (s *InstallationStore) SaveReleaseTracking(ctx context.Context, id identity.InstallationID, catalog string) error {
+	return s.db.write(ctx, func(ctx context.Context) error {
+		db := s.db.connection(ctx)
+		if catalog == "" {
+			_, err := db.ExecContext(ctx, `DELETE FROM plugin_release_tracking WHERE installation_id=?`, id.String())
+			return err
+		}
+		_, err := db.ExecContext(ctx, `INSERT INTO plugin_release_tracking(installation_id,catalog) VALUES(?,?)
+			ON CONFLICT(installation_id) DO UPDATE SET catalog=excluded.catalog`, id.String(), catalog)
+		return err
 	})
 }
 

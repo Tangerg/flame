@@ -401,11 +401,19 @@ composition store.
 realization Runtime observes now (release availability and unavailable backends) and each
 declared input's state. A configured secret input, including every header and
 authorization input, reports `configured` and never carries its text.
-Installation and explicit release selection are the trust decisions. Selection preserves
+Installation, explicit release selection and opting into a release catalog are
+trust decisions. Selection preserves
 desired enablement and refuses a candidate missing required retained inputs before mutation.
 
-To get a published ZIP on the CLI machine, choose an HTTPS release URL and
-provide the publisher's SHA-256 for the archive bytes.
+Search a publisher's HTTPS catalog by package name or description. The result
+includes versions, target platforms, archive URLs, archive checksums and Frame
+release digests. Omit the query to list the catalog.
+
+```sh
+flame plugins search review --catalog https://packages.example.org/catalog.json
+```
+
+To get the chosen ZIP on the CLI machine, use its archive URL and archive SHA-256.
 
 ```sh
 flame plugins acquire 'https://packages.example.org/releases/review-1.2.0.zip' \
@@ -418,7 +426,23 @@ An upgrade uses `stage` followed by an explicit `select` with the installation
 ID and release digest returned by Runtime. The archive checksum verifies
 transport bytes. Frame derives the release digest from the manifest at admission.
 
-`install`, `stage`, `select`, `configure`, `set-enablement`, and `uninstall`
+To opt in to automatic updates, use the observed installation ID and selected
+digest from `plugins list`.
+
+```sh
+flame plugins follow --request '{"installationId":"<id>","digest":"<selected digest>","catalog":"https://packages.example.org/catalog.json"}'
+```
+
+The Runtime host checks the catalog on opt-in, on startup and every 15 minutes
+while running. It follows newer stable versions in the selected major for its
+own OS and architecture. A manual staged release pauses following until the
+user selects a release. Explicit selection pins the installation. You can also
+pin the current release by running `plugins follow` with its ID and digest and
+omitting `catalog`. `plugins list` shows the retained `followCatalog` and any
+manual staged release. The Runtime logs failed checks and continues on the
+original selected release.
+
+`install`, `stage`, `select`, `follow`, `configure`, `set-enablement`, and `uninstall`
 accept their exact Runtime JSON request through `--request`. Source paths refer to the
 Runtime machine. Each mutation prints its command identity to stderr. The
 `install`, `stage`, `select` and `configure` commands print the acknowledged

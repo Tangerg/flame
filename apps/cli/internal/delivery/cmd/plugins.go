@@ -29,6 +29,7 @@ type pluginRuntime interface {
 	InstallPlugin(context.Context, protocol.InstallPluginRequest, authoring.CommandID) (*protocol.PluginReleaseRef, error)
 	StagePlugin(context.Context, protocol.StagePluginRequest, authoring.CommandID) (*protocol.PluginReleaseRef, error)
 	SelectPlugin(context.Context, protocol.PluginReleaseRef, authoring.CommandID) (*protocol.PluginReleaseRef, error)
+	SetPluginReleaseTracking(context.Context, protocol.SetPluginReleaseTrackingRequest, authoring.CommandID) (*protocol.PluginReleaseTracking, error)
 	ConfigurePlugin(context.Context, protocol.ConfigurePluginRequest, authoring.CommandID) (*protocol.PluginReleaseRef, error)
 	SetPluginEnablement(context.Context, protocol.SetPluginEnablementRequest, authoring.CommandID) (*protocol.PluginEnablement, error)
 	UninstallPlugin(context.Context, protocol.PluginRequest, authoring.CommandID) error
@@ -62,6 +63,7 @@ func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 	root.AddCommand(pluginListCommand(provider, "compositions", "Inspect explicit outer-to-inner plugin compositions", pluginRuntime.ListPluginCompositions))
 	root.AddCommand(pluginListCommand(provider, "providers", "Inspect explicit plugin provider choices", pluginRuntime.ListPluginProviders))
 	root.AddCommand(pluginListCommand(provider, "list", "Inspect releases, installation state and component diagnostics", pluginRuntime.ListPlugins))
+	root.AddCommand(newPluginSearchCommand())
 	root.AddCommand(newPluginAcquireCommand())
 	root.AddCommand(
 		pluginMutationCommand(provider, "set-composition", "Set explicit outer-to-inner members for a consumer contract", pluginRuntime.SetPluginComposition),
@@ -69,6 +71,7 @@ func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 		pluginMutationCommand(provider, "install", "Install an immutable directory or ZIP on the Runtime", pluginRuntime.InstallPlugin),
 		pluginMutationCommand(provider, "stage", "Stage a release without changing active code", pluginRuntime.StagePlugin),
 		pluginMutationCommand(provider, "select", "Select a staged release when dependencies are quiescent", pluginRuntime.SelectPlugin),
+		pluginMutationCommand(provider, "follow", "Follow an HTTPS catalog or pin the current release when catalog is omitted", pluginRuntime.SetPluginReleaseTracking),
 		pluginMutationCommand(provider, "configure", "Change inputs and enable or disable components of an exact selected release", pluginRuntime.ConfigurePlugin),
 		pluginMutationCommand(provider, "set-enablement", "Enable or disable an installation with an explicit enabled value", pluginRuntime.SetPluginEnablement),
 		pluginCommand(provider, "uninstall", "Remove installation while retaining private data", func(runtime pluginRuntime, cmd *cobra.Command, request protocol.PluginRequest, commandID authoring.CommandID) error {

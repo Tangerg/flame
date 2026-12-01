@@ -74,6 +74,9 @@ func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, install
 
 func (o *frameworkOwner) projectInstallation(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) error {
 	return o.db.withExecutor(ctx, executor, func(ctx context.Context) error {
+		if err := plugins.PrepareInstallationProjection(ctx); err != nil {
+			return err
+		}
 		released, err := o.writeInstallationProjection(ctx, executor, change)
 		if err != nil {
 			return err

@@ -984,7 +984,19 @@ again. `plugins.stage` commits the candidate and its `installationId` and `diges
 receipt together. Selecting a distinct staged release requires execution to be quiescent.
 `plugins.select` consumes only the exact candidate still staged at commit, together
 with the selection receipt. Use `plugins.list` to inspect the current selected and
-staged releases. Selection is an explicit trust decision that preserves desired enablement.
+staged releases. Manual selection pins the installation and preserves desired
+enablement.
+
+`plugins.setReleaseTracking` accepts the installed ID, observed digest and HTTPS
+catalog to authorize automatic updates. Omitting the catalog pins the current
+release. Runtime checks the trusted catalog on opt-in, startup and periodically.
+It considers newer stable versions in the selected major for its platform and
+verifies the exact archive checksum, Frame digest, package name and version.
+An automatic selection commits through the same Frame installation transition
+after checking the original authorization and release at commit. A manual staged
+candidate pauses following. Busy installations and candidates requiring missing
+configuration remain on the selected release.
+
 A candidate whose retained configuration lacks inputs required by an enabled
 installation is refused before any selection or configuration changes. When new
 credentials are required, disable the installation before selecting the candidate.

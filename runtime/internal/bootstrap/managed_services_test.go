@@ -502,7 +502,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	r.poMCPTools(&server, ready)
 	workerCtx, cancelWorkers := context.WithCancel(t.Context())
 	joins := r.host.application.startWorkers(workerCtx)
-	t.Cleanup(func() { cancelWorkers(); <-joins.recovery })
+	t.Cleanup(func() { cancelWorkers(); <-joins })
 	deadline := time.Now().Add(lifecycleWaitBudget(t))
 	for {
 		result := r.endpoint.Invoke(t.Context(), delivery.RunsGet, protocol.GetRunRequest{RunID: pending.RunId}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})

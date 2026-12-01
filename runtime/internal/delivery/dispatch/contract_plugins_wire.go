@@ -205,10 +205,10 @@ func registerPluginValues(s *Shapes) {
 		}
 		s.valueConstraint(FieldConstraintSpec{GoType: shape, Constraints: constraints})
 	}
-	for _, shape := range []reflect.Type{typeOf[protocol.StagePluginRequest](), typeOf[protocol.PluginRequest](), typeOf[protocol.PluginReleaseRef](), typeOf[protocol.SetPluginEnablementRequest](), typeOf[protocol.PluginEnablement](), typeOf[protocol.ConfigurePluginRequest]()} {
+	for _, shape := range []reflect.Type{typeOf[protocol.StagePluginRequest](), typeOf[protocol.PluginRequest](), typeOf[protocol.PluginReleaseRef](), typeOf[protocol.SetPluginEnablementRequest](), typeOf[protocol.PluginEnablement](), typeOf[protocol.ConfigurePluginRequest](), typeOf[protocol.SetPluginReleaseTrackingRequest](), typeOf[protocol.PluginReleaseTracking]()} {
 		constraints := []FieldConstraint{{Field: "installationId", Kind: ConstraintPattern, Value: identity.InstallationIDPattern()}}
 		switch shape {
-		case typeOf[protocol.PluginReleaseRef](), typeOf[protocol.ConfigurePluginRequest]():
+		case typeOf[protocol.PluginReleaseRef](), typeOf[protocol.ConfigurePluginRequest](), typeOf[protocol.SetPluginReleaseTrackingRequest]():
 			constraints = append(constraints, FieldConstraint{Field: "digest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()})
 		}
 		switch shape {

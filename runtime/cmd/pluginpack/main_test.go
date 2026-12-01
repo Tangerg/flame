@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	"github.com/Tangerg/frame/distribution"
 	framevalue "github.com/Tangerg/frame/value"
 )
@@ -15,7 +16,7 @@ import (
 func authorSource(t *testing.T) string {
 	t.Helper()
 	source := t.TempDir()
-	if err := os.WriteFile(filepath.Join(source, "plugin.json"), []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"example.documents","version":"1"}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "plugin.json"), []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"example.documents","version":"1.0.0"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(source, "document.txt"), []byte("original document"), 0600); err != nil {
@@ -27,14 +28,13 @@ func authorSource(t *testing.T) string {
 func TestCommandPublishesOneNeutralIdentityWithoutExecutingCode(t *testing.T) {
 	source := authorSource(t)
 	archive := filepath.Join(t.TempDir(), "plugin.zip")
+	const archiveURL = "https://packages.example.org/releases/documents-1.0.0.zip"
 	var output bytes.Buffer
-	if err := run([]string{"--source", source, "--archive", archive}, &output); err != nil {
+	if err := run([]string{"--source", source, "--archive", archive, "--archive-url", archiveURL}, &output); err != nil {
 		t.Fatal(err)
 	}
-	var identity struct {
-		Release framevalue.Digest `json:"release"`
-	}
-	if err := json.Unmarshal(output.Bytes(), &identity); err != nil {
+	var entry releasecatalog.Entry
+	if err := json.Unmarshal(output.Bytes(), &entry); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(archive)
@@ -42,7 +42,9 @@ func TestCommandPublishesOneNeutralIdentityWithoutExecutingCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	verified, err := distribution.VerifyArchive(t.Context(), archive, framevalue.Hash(data), distribution.DefaultLimits())
-	if err != nil || verified.Digest != identity.Release || len(verified.Manifest.Units) != 0 {
+	if err != nil || verified.Digest != entry.Digest || len(verified.Manifest.Units) != 0 ||
+		entry.Package != verified.Manifest.Package || entry.Version != verified.Manifest.Version ||
+		entry.ArchiveURL != archiveURL || entry.ArchiveSHA256 != framevalue.Hash(data) || entry.OS != "" || entry.Arch != "" {
 		t.Fatalf("neutral release projection: %+v, %v", verified, err)
 	}
 	if err := run([]string{"--source", source, "--archive", archive}, &output); err == nil {

@@ -1165,6 +1165,10 @@
               "signature": "func(ctx context.Context, request protocol.SetPluginEnablementRequest, options protocol.CommandOptions) (*protocol.PluginEnablement, error)"
             },
             {
+              "name": "SetPluginReleaseTracking",
+              "signature": "func(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, options protocol.CommandOptions) (*protocol.PluginReleaseTracking, error)"
+            },
+            {
               "name": "SetProjectBackgroundPolicy",
               "signature": "func(ctx context.Context, request protocol.SetProjectBackgroundPolicyRequest, options protocol.CommandOptions) (*protocol.ProjectBackgroundPolicy, error)"
             },
@@ -8459,6 +8463,113 @@
       ]
     },
     {
+      "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog",
+      "imports": [
+        "context",
+        "github.com/Tangerg/frame/value",
+        "io",
+        "net/http"
+      ],
+      "functions": [
+        {
+          "name": "CatalogURL",
+          "signature": "func(raw string) (string, error)"
+        },
+        {
+          "name": "Stable",
+          "signature": "func(version string) bool"
+        }
+      ],
+      "types": [
+        {
+          "name": "Client",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Transport",
+              "type": "http.RoundTripper"
+            }
+          ],
+          "methods": [
+            {
+              "name": "Download",
+              "signature": "func(ctx context.Context, source string, expected value.Digest, destination io.Writer) error"
+            },
+            {
+              "name": "Read",
+              "signature": "func(ctx context.Context, source string) (Index, error)"
+            }
+          ]
+        },
+        {
+          "name": "Entry",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Package",
+              "type": "string",
+              "tag": "json:\"package\""
+            },
+            {
+              "name": "Version",
+              "type": "string",
+              "tag": "json:\"version\""
+            },
+            {
+              "name": "Description",
+              "type": "string",
+              "tag": "json:\"description,omitempty\""
+            },
+            {
+              "name": "OS",
+              "type": "string",
+              "tag": "json:\"os,omitempty\""
+            },
+            {
+              "name": "Arch",
+              "type": "string",
+              "tag": "json:\"arch,omitempty\""
+            },
+            {
+              "name": "Digest",
+              "type": "value.Digest",
+              "tag": "json:\"digest\""
+            },
+            {
+              "name": "ArchiveURL",
+              "type": "string",
+              "tag": "json:\"archiveUrl\""
+            },
+            {
+              "name": "ArchiveSHA256",
+              "type": "value.Digest",
+              "tag": "json:\"archiveSha256\""
+            }
+          ],
+          "methods": [
+            {
+              "name": "Validate",
+              "signature": "func() error"
+            }
+          ]
+        },
+        {
+          "name": "Index",
+          "kind": "struct",
+          "methods": [
+            {
+              "name": "Newer",
+              "signature": "func(name string, version string, os string, arch string) (Entry, bool)"
+            },
+            {
+              "name": "Search",
+              "signature": "func(query string) []Entry"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance",
       "imports": [
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
@@ -10910,7 +11021,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.4\""
+          "value": "\"2026-12-01.5\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -15822,6 +15933,11 @@
               "tag": "json:\"staged,omitzero\""
             },
             {
+              "name": "FollowCatalog",
+              "type": "string",
+              "tag": "json:\"followCatalog,omitzero\""
+            },
+            {
               "name": "Enabled",
               "type": "bool",
               "tag": "json:\"enabled\""
@@ -16116,6 +16232,22 @@
               "name": "Digest",
               "type": "string",
               "tag": "json:\"digest\""
+            }
+          ]
+        },
+        {
+          "name": "PluginReleaseTracking",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "InstallationID",
+              "type": "string",
+              "tag": "json:\"installationId\""
+            },
+            {
+              "name": "Catalog",
+              "type": "string",
+              "tag": "json:\"catalog,omitzero\""
             }
           ]
         },
@@ -18394,6 +18526,27 @@
               "name": "Enabled",
               "type": "bool",
               "tag": "json:\"enabled\""
+            }
+          ]
+        },
+        {
+          "name": "SetPluginReleaseTrackingRequest",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "InstallationID",
+              "type": "string",
+              "tag": "json:\"installationId\""
+            },
+            {
+              "name": "Digest",
+              "type": "string",
+              "tag": "json:\"digest\""
+            },
+            {
+              "name": "Catalog",
+              "type": "*string",
+              "tag": "json:\"catalog,omitzero\""
             }
           ]
         },
@@ -21326,6 +21479,10 @@
             {
               "name": "SetPluginEnablement",
               "signature": "func(ctx context.Context, request protocol.SetPluginEnablementRequest, options protocol.CommandOptions) (*protocol.PluginEnablement, error)"
+            },
+            {
+              "name": "SetPluginReleaseTracking",
+              "signature": "func(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, options protocol.CommandOptions) (*protocol.PluginReleaseTracking, error)"
             },
             {
               "name": "SetProjectBackgroundPolicy",

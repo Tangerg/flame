@@ -31,6 +31,7 @@ const (
 	PluginsInstall             Name = "plugins.install"
 	PluginsStage               Name = "plugins.stage"
 	PluginsSelect              Name = "plugins.select"
+	PluginsSetReleaseTracking  Name = "plugins.setReleaseTracking"
 	PluginsConfigure           Name = "plugins.configure"
 	PluginsSetEnablement       Name = "plugins.setEnablement"
 	PluginsUninstall           Name = "plugins.uninstall"
@@ -158,6 +159,11 @@ func registerPlugins(r *Registry) {
 	}, ctx context.Context, in protocol.PluginReleaseRef) (*protocol.PluginReleaseRef, error) {
 		return s.SelectPlugin(ctx, in)
 	}).withOwnedReplay(atomicReplay((*Handler).commitPluginSelection))
+	r.command(MethodMeta{Name: PluginsSetReleaseTracking, GoName: "SetPluginReleaseTracking", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
+		SetPluginReleaseTracking(context.Context, protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginReleaseTracking, error)
+	}, ctx context.Context, in protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginReleaseTracking, error) {
+		return s.SetPluginReleaseTracking(ctx, in)
+	}).withOwnedReplay(atomicReplay((*Handler).commitPluginReleaseTracking))
 	r.command(MethodMeta{Name: PluginsConfigure, GoName: "ConfigurePlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
 		ConfigurePlugin(context.Context, protocol.ConfigurePluginRequest) (*protocol.PluginReleaseRef, error)
 	}, ctx context.Context, in protocol.ConfigurePluginRequest) (*protocol.PluginReleaseRef, error) {

@@ -93,6 +93,7 @@ type PluginInstallation struct {
 	Source          string                      `json:"source"`
 	Selected        PluginRelease               `json:"selected"`
 	Staged          *PluginRelease              `json:"staged,omitzero"`
+	FollowCatalog   string                      `json:"followCatalog,omitzero"`
 	Enabled         bool                        `json:"enabled"`
 	InputStates     map[string]PluginInputState `json:"inputStates"`
 	DisabledServers []string                    `json:"disabledServers"`
@@ -286,6 +287,15 @@ type PluginRequest struct {
 type PluginReleaseRef struct {
 	InstallationID string `json:"installationId"`
 	Digest         string `json:"digest"`
+}
+type SetPluginReleaseTrackingRequest struct {
+	InstallationID string  `json:"installationId"`
+	Digest         string  `json:"digest"`
+	Catalog        *string `json:"catalog,omitzero"`
+}
+type PluginReleaseTracking struct {
+	InstallationID string `json:"installationId"`
+	Catalog        string `json:"catalog,omitzero"`
 }
 type SetPluginEnablementRequest struct {
 	InstallationID string `json:"installationId"`

@@ -209,12 +209,11 @@ async function runPackageTool(packageTool, args, source) {
     ),
   );
   if (packageTool || (await exists(bundled))) {
-    await run(packageTool ?? bundled, args, {
+    return run(packageTool ?? bundled, args, {
       cwd: source,
       env,
       maxBuffer: TOOL_OUTPUT_BYTES,
     });
-    return;
   }
   const runtimeModule = fileURLToPath(
     new URL("../../runtime/", import.meta.url),
@@ -223,7 +222,7 @@ async function runPackageTool(packageTool, args, source) {
     throw new Error(
       "independent author builds require their prebuilt pluginpack tool",
     );
-  await run("go", ["run", "./cmd/pluginpack", ...args], {
+  return run("go", ["run", "./cmd/pluginpack", ...args], {
     cwd: runtimeModule,
     env,
     maxBuffer: TOOL_OUTPUT_BYTES,
@@ -231,18 +230,22 @@ async function runPackageTool(packageTool, args, source) {
 }
 
 export async function buildPlugin(options) {
-  const { source, output, os, arch, archives, packageTool } = options;
+  const { source, output, os, arch, archives, archiveURL, packageTool } =
+    options;
   await validateDestination(source, output);
   await validateArchiveDirectory(output, archives);
   if (packageTool !== undefined && !isAbsolute(packageTool))
     throw new Error("package tool must be an absolute executable path");
   const plan = await readBuildPlan(source);
   const archive = await archivePath(plan, options);
+  if (archiveURL && !archive)
+    throw new Error("a catalog entry requires --archives");
   const packageArgs = [
     "--source",
     output,
     ...(plan.native ? ["--os", os, "--arch", arch] : []),
     ...(archive ? ["--archive", archive] : []),
+    ...(archiveURL ? ["--archive-url", archiveURL] : []),
   ];
   await mkdir(output);
   try {
@@ -250,7 +253,8 @@ export async function buildPlugin(options) {
     if (plan.mcp) await buildNativeBackends(plan.mcp, options);
     if (plan.managed.length) await buildManagedBackends(plan.managed, options);
     if (archive) await mkdir(archives, { recursive: true });
-    await runPackageTool(packageTool, packageArgs, source);
+    const { stdout } = await runPackageTool(packageTool, packageArgs, source);
+    return stdout;
   } catch (failure) {
     try {
       await rm(output, { recursive: true, force: true });
@@ -274,14 +278,17 @@ if (
       os: { type: "string" },
       arch: { type: "string" },
       archives: { type: "string" },
+      "archive-url": { type: "string" },
       "package-tool": { type: "string" },
     },
   });
   if (!values.source || !values.output)
     throw new Error("--source and --output are required");
-  await buildPlugin({
+  const entry = await buildPlugin({
     ...values,
     source: resolve(values.source),
     packageTool: values["package-tool"],
+    archiveURL: values["archive-url"],
   });
+  if (values["archive-url"]) process.stdout.write(entry);
 }

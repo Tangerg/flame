@@ -4,9 +4,34 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/pluginarchive"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	"github.com/Tangerg/frame/value"
 	"github.com/spf13/cobra"
 )
+
+func newPluginSearchCommand() *cobra.Command {
+	var source string
+	command := &cobra.Command{
+		Use:         "search [query]",
+		Short:       "Find releases in an HTTPS plugin catalog",
+		Args:        cobra.MaximumNArgs(1),
+		Annotations: map[string]string{configIndependentAnnotation: annotationSet},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			index, err := (releasecatalog.Client{}).Read(cmd.Context(), source)
+			if err != nil {
+				return err
+			}
+			query := ""
+			if len(args) != 0 {
+				query = args[0]
+			}
+			return writePage(cmd, index.Search(query))
+		},
+	}
+	command.Flags().StringVar(&source, "catalog", "", "HTTPS release catalog URL")
+	_ = command.MarkFlagRequired("catalog")
+	return command
+}
 
 func newPluginAcquireCommand() *cobra.Command {
 	var checksum, output string

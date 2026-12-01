@@ -53,9 +53,10 @@ type Configuration struct {
 }
 
 type Snapshot struct {
-	Installation Installation
-	Selected     Release
-	Staged       *Release
+	Installation  Installation
+	Selected      Release
+	Staged        *Release
+	FollowCatalog string
 }
 
 type Installation struct{ record Record }
@@ -174,6 +175,7 @@ func (i Installation) bound(release Release) error {
 
 type StagedRelease struct {
 	installation identity.InstallationID
+	from         framevalue.Digest
 	release      Release
 }
 
@@ -188,7 +190,7 @@ func (i Installation) Stage(selected, candidate Release) (StagedRelease, error) 
 	if err := validateStaged(selected, candidate); err != nil {
 		return StagedRelease{}, err
 	}
-	return StagedRelease{installation: i.ID(), release: candidate}, nil
+	return StagedRelease{installation: i.ID(), from: i.Selected(), release: candidate}, nil
 }
 
 func validateStaged(selected, candidate Release) error {
@@ -201,13 +203,14 @@ func validateStaged(selected, candidate Release) error {
 	return nil
 }
 
-func (i Installation) Select(selected, staged Release) (Installation, error) {
+func (i Installation) Select(selected Release, candidate StagedRelease) (Installation, error) {
 	if err := i.bound(selected); err != nil {
 		return Installation{}, err
 	}
-	if i.record.Staged == nil || *i.record.Staged != staged.Digest() {
-		return Installation{}, fmt.Errorf("%w: release %s is not staged", ErrStale, staged.Digest())
+	if candidate.installation != i.ID() || candidate.from != i.Selected() {
+		return Installation{}, fmt.Errorf("%w: release was prepared for another selection", ErrStale)
 	}
+	staged := candidate.release
 	next := Record{ID: i.record.ID, Source: i.record.Source, Selected: staged.Digest(), Enabled: i.record.Enabled, Values: map[string]string{}}
 	for id, value := range i.record.Values {
 		if retainsInput(selected, staged, id) {

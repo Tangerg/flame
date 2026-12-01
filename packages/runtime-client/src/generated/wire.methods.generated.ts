@@ -107,6 +107,7 @@ import type {
   PluginLocaleCatalog,
   PluginProviderSelection,
   PluginReleaseRef,
+  PluginReleaseTracking,
   PluginRequest,
   PluginResource,
   PreviewSessionForkRequest,
@@ -142,6 +143,7 @@ import type {
   SetMCPToolExposureRequest,
   SetPluginCompositionRequest,
   SetPluginEnablementRequest,
+  SetPluginReleaseTrackingRequest,
   SetProjectBackgroundPolicyRequest,
   SkillDetail,
   SkillDetailRequest,
@@ -284,6 +286,7 @@ const METHOD_NAMES = [
   "plugins.install",
   "plugins.stage",
   "plugins.select",
+  "plugins.setReleaseTracking",
   "plugins.configure",
   "plugins.setEnablement",
   "plugins.uninstall",
@@ -410,6 +413,7 @@ const VALUE_METHOD_NAMES = [
   "plugins.install",
   "plugins.stage",
   "plugins.select",
+  "plugins.setReleaseTracking",
   "plugins.configure",
   "plugins.setEnablement",
   "hooks.list",
@@ -1066,6 +1070,13 @@ export const WIRE_METHOD_POLICY = {
     replayCursor: "none",
     pagination: "none",
   },
+  "plugins.setReleaseTracking": {
+    operation: "command",
+    response: "unary",
+    idempotency: "replayResponse",
+    replayCursor: "none",
+    pagination: "none",
+  },
   "plugins.configure": {
     operation: "command",
     response: "unary",
@@ -1552,6 +1563,9 @@ export const WIRE_CAPABILITY_POLICY: {
   "plugins.select": [
     { requires: ["plugins"] },
   ],
+  "plugins.setReleaseTracking": [
+    { requires: ["plugins"] },
+  ],
   "plugins.configure": [
     { requires: ["plugins"] },
   ],
@@ -1670,6 +1684,7 @@ export interface WireShapes {
   "plugins.install": { params: InstallPluginRequest; result: PluginReleaseRef };
   "plugins.stage": { params: StagePluginRequest; result: PluginReleaseRef };
   "plugins.select": { params: PluginReleaseRef; result: PluginReleaseRef };
+  "plugins.setReleaseTracking": { params: SetPluginReleaseTrackingRequest; result: PluginReleaseTracking };
   "plugins.configure": { params: ConfigurePluginRequest; result: PluginReleaseRef };
   "plugins.setEnablement": { params: SetPluginEnablementRequest; result: PluginEnablement };
   "plugins.uninstall": { params: PluginRequest };

@@ -214,6 +214,7 @@ func NewRelease(digest framevalue.Digest, declaration Declaration) (Release, err
 
 func (r Release) Digest() framevalue.Digest { return r.digest }
 func (r Release) Name() string              { return r.declaration.Name }
+func (r Release) Version() string           { return r.declaration.Version }
 
 func (r Release) Declaration() Declaration { return r.declaration.clone() }
 

@@ -19,6 +19,7 @@ import (
 
 type installationCommitKey struct{}
 type installationReleaseKey struct{}
+type installationPreparationKey struct{}
 
 type installationCommit func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
 
@@ -30,6 +31,13 @@ func withInstallationCommit(ctx context.Context, commit installationCommit) cont
 func SettleInstallationCommit(ctx context.Context, change framehost.InstallationChange, released []framevalue.Digest) error {
 	if commit, found := ctx.Value(installationCommitKey{}).(installationCommit); found {
 		return commit(ctx, change, released)
+	}
+	return nil
+}
+
+func PrepareInstallationProjection(ctx context.Context) error {
+	if prepare, found := ctx.Value(installationPreparationKey{}).(func(context.Context) error); found {
+		return prepare(ctx)
 	}
 	return nil
 }

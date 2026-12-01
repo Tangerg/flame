@@ -283,7 +283,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				}
 				workerCtx, stop := context.WithCancel(t.Context())
 				defer stop()
-				host.lifetime.recoveryDone = host.application.startWorkers(workerCtx).recovery
+				host.lifetime.workersDone = host.application.startWorkers(workerCtx)
 				select {
 				case event := <-maintenance:
 					if event.Run.RunID != original.RunID || event.Run.SessionID != run.SessionID {

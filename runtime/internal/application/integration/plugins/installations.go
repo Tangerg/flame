@@ -48,6 +48,7 @@ type connections interface {
 type installationStore interface {
 	Store
 	Stage(context.Context, plugin.StagedRelease) error
+	SaveReleaseTracking(context.Context, identity.InstallationID, string) error
 }
 
 type Coordinator struct {
@@ -59,6 +60,7 @@ type Coordinator struct {
 	connections connections
 	publish     invalidation.Publish
 	transact    func(context.Context, func(context.Context) error) error
+	followWake  chan struct{}
 }
 
 func New(lifetime context.Context, host framehost.Host, store installationStore, catalog catalog, packages packages, connections connections, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish) (*Coordinator, error) {
@@ -79,15 +81,16 @@ func New(lifetime context.Context, host framehost.Host, store installationStore,
 			return nil, fmt.Errorf("plugins: %s is required", required.name)
 		}
 	}
-	return &Coordinator{lifetime: lifetime, framework: host, store: store, catalog: catalog, packages: packages, connections: connections, transact: transact, publish: publish}, nil
+	return &Coordinator{lifetime: lifetime, framework: host, store: store, catalog: catalog, packages: packages, connections: connections, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
 }
 
 type Inspection struct {
-	View         plugin.View
-	Selected     plugin.Release
-	Staged       *plugin.Release
-	Realization  Realization
-	Presentation Presentation
+	View          plugin.View
+	Selected      plugin.Release
+	Staged        *plugin.Release
+	FollowCatalog string
+	Realization   Realization
+	Presentation  Presentation
 }
 
 func (c *Coordinator) installationSnapshot(ctx context.Context, id identity.InstallationID) (plugin.Snapshot, error) {
@@ -142,7 +145,7 @@ func (c *Coordinator) inspect(ctx context.Context, snapshot plugin.Snapshot) (In
 	if err != nil {
 		return Inspection{}, err
 	}
-	inspection := Inspection{View: view, Selected: selected, Staged: snapshot.Staged}
+	inspection := Inspection{View: view, Selected: selected, Staged: snapshot.Staged, FollowCatalog: snapshot.FollowCatalog}
 	if inspection.Realization, err = c.packages.Realize(ctx, installation, selected); err != nil {
 		return Inspection{}, fmt.Errorf("plugins: observe installation %s: %w", installation.ID(), err)
 	}

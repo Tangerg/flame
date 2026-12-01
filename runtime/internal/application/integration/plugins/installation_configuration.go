@@ -30,7 +30,11 @@ func (c *Coordinator) Configure(ctx context.Context, id identity.InstallationID,
 			})
 		})
 	}
-	return c.commitWithReleaseReceipt(ctx, before, installation, before.Selected, reply)
+	return c.commitReleaseChange(ctx, before, installation, before.Selected, func(tx context.Context) error {
+		return reply(tx, func(context.Context) (framevalue.Digest, error) {
+			return digest, nil
+		})
+	})
 }
 
 func (c *Coordinator) planConfiguration(ctx context.Context, id identity.InstallationID, digest framevalue.Digest, configuration plugin.Configuration) (plugin.Snapshot, plugin.Installation, error) {

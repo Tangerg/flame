@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"time"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
+	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
@@ -37,6 +39,9 @@ type assemblyConfig struct {
 
 	distribution           distributionPreset
 	initializeDistribution bool
+
+	releaseCatalog    releasecatalog.Client
+	releaseCheckEvery time.Duration
 
 	buildID string
 

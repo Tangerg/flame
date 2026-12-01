@@ -115,7 +115,7 @@ func (r *Releases) importSource(ctx context.Context, source string, info os.File
 	return lease, nil
 }
 
-func (r *Releases) Materialize(ctx context.Context, source string) (candidate plugins.Candidate, err error) {
+func (r *Releases) Materialize(ctx context.Context, source string) (plugins.Candidate, error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
@@ -130,6 +130,10 @@ func (r *Releases) Materialize(ctx context.Context, source string) (candidate pl
 	if err != nil {
 		return nil, err
 	}
+	return r.materializeLease(ctx, lease)
+}
+
+func (r *Releases) materializeLease(ctx context.Context, lease distribution.Lease) (candidate plugins.Candidate, err error) {
 	neutral := lease.Snapshot()
 	digest := neutral.Digest
 	defer func() {
@@ -154,7 +158,7 @@ func (r *Releases) Materialize(ctx context.Context, source string) (candidate pl
 	if err != nil {
 		return nil, err
 	}
-	if release.Name() != neutral.Manifest.Package || release.Declaration().Version != neutral.Manifest.Version {
+	if release.Name() != neutral.Manifest.Package || release.Version() != neutral.Manifest.Version {
 		return nil, fmt.Errorf("%w: Flame metadata disagrees with its neutral manifest", plugin.ErrInvalid)
 	}
 	if err := validateProjection(ctx, root, release, neutral.Manifest); err != nil {
