@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -20,29 +21,54 @@ import (
 	modernsqlite "modernc.org/sqlite"
 )
 
+const (
+	leftQuestion  = "Which value for the left branch?"
+	rightQuestion = "Which value for the right branch?"
+	leftAnswer    = "left value"
+	rightAnswer   = "right value"
+)
+
 func acceptedQuestionModel() chat.Model {
 	return delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		results := 0
+		var task string
+		var results []*chat.ToolResult
 		for _, message := range request.Messages {
+			if message.Role == chat.RoleUser {
+				task = message.Text()
+			}
 			for _, part := range message.Parts {
-				if part.ToolResult == nil {
-					continue
-				}
-				results++
-				if len(part.ToolResult.Output.Content) != 1 || !strings.Contains(part.ToolResult.Output.Content[0].Text, "chosen") {
-					return nil, errors.New("accepted question answer changed after receipt recovery")
+				if part.ToolResult != nil {
+					results = append(results, part.ToolResult)
 				}
 			}
 		}
-		message := chat.NewAssistantMessage(chat.NewTextPart("completed"))
-		finish := chat.FinishReasonStop
-		if results == 0 {
-			message = chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{ID: "question", Name: "ask_user", Arguments: `{"questions":[{"question":"Which value?"}]}`}))
-			finish = chat.FinishReasonToolCalls
-		} else if results != 1 {
-			return nil, fmt.Errorf("accepted question results = %d, want exactly one", results)
+		var prompt, answer string
+		switch {
+		case strings.Contains(task, "question on the left"):
+			prompt, answer = leftQuestion, leftAnswer
+		case strings.Contains(task, "question on the right"):
+			prompt, answer = rightQuestion, rightAnswer
 		}
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+		if prompt != "" {
+			if len(results) == 0 {
+				return toolCallResponse(chat.ToolCall{ID: "question", Name: string(builtin.AskUser), Arguments: fmt.Sprintf(`{"questions":[{"question":%q}]}`, prompt)}), nil
+			}
+			if len(results) != 1 || len(results[0].Output.Content) != 1 || results[0].Output.Content[0].Text != answer {
+				return nil, fmt.Errorf("question %q did not receive exactly its original answer", prompt)
+			}
+			return completedTextResponse(answer), nil
+		}
+		if len(results) == 0 {
+			message := chat.NewAssistantMessage(
+				chat.NewToolCallPart(chat.ToolCall{ID: "left", Name: string(builtin.DelegateTask), Arguments: `{"summary":"Left","instructions":"question on the left"}`}),
+				chat.NewToolCallPart(chat.ToolCall{ID: "right", Name: string(builtin.DelegateTask), Arguments: `{"summary":"Right","instructions":"question on the right"}`}),
+			)
+			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		}
+		if len(results) != 2 || results[0].IsError || results[1].IsError {
+			return nil, errors.New("parent did not receive both child outcomes")
+		}
+		return completedTextResponse("completed"), nil
 	})}
 }
 
@@ -55,19 +81,8 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := modernsqlite.RegisterScalarFunction("test_question_receipt_crash", 1, func(_ *modernsqlite.FunctionContext, values []driver.Value) (driver.Value, error) {
-		var payload []byte
-		switch value := values[0].(type) {
-		case []byte:
-			payload = value
-		case string:
-			payload = []byte(value)
-		default:
-			return nil, fmt.Errorf("unexpected execution tree payload %T", value)
-		}
-		if want == 1 && strings.Contains(string(payload), "answer:") {
-			os.Exit(commandCrashExit)
-		}
+	if err := modernsqlite.RegisterScalarFunction("test_question_receipt_crash", 0, func(_ *modernsqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
+		os.Exit(commandCrashExit)
 		return nil, nil
 	}); err != nil {
 		t.Fatal(err)
@@ -77,23 +92,11 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want == 0 {
-		tx := stores.Transactor
-		stores.Transactor = func(ctx context.Context, apply func(context.Context) error) error {
-			if err := tx(ctx, apply); err != nil {
-				return err
-			}
-			accepted, err := stores.AcceptedContinuations.List(ctx)
-			if err == nil && len(accepted) == 1 {
-				os.Exit(commandCrashExit)
-			}
-			return err
-		}
-	}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
 	defer host.Close()
 	options := acceptedCommandOptions()
 	options.RequestMeta.ClientCapabilities.InterruptTypes = []protocol.InterruptType{protocol.InterruptQuestion}
+	options.RequestMeta.ClientCapabilities.Features = map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}
 	ctx := delivery.WithRequestMeta(t.Context(), options.RequestMeta)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
 	if err != nil {
@@ -109,15 +112,24 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 		}
 	}
 	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 2 {
 		t.Fatalf("pending questions = %+v, %v", pending, err)
 	}
-	if want == 1 {
-		questionCrashDatabase(t, home, `CREATE TRIGGER question_receipt_crash BEFORE UPDATE ON execution_trees BEGIN SELECT test_question_receipt_crash(OLD.payload); END`)
-	}
+	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER question_receipt_crash BEFORE UPDATE ON execution_trees
+		WHEN %s = %d BEGIN SELECT test_question_receipt_crash(); END`, committedAnswerCount, want))
 	request := protocol.ResumeRunRequest{RunID: started.RunID}
 	for _, question := range pending.Data[0].Interrupts {
-		request.Responses = append(request.Responses, protocol.InterruptResponse{ItemID: question.ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"chosen"}}}})
+		prompt := question.Payload.Question.Fields[0].Prompt
+		var answer string
+		switch prompt {
+		case leftQuestion:
+			answer = leftAnswer
+		case rightQuestion:
+			answer = rightAnswer
+		default:
+			t.Fatalf("unexpected question %q", prompt)
+		}
+		request.Responses = append(request.Responses, protocol.InterruptResponse{ItemID: question.ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{answer}}}})
 	}
 	result := host.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
 	if result.Failure != nil {
@@ -143,8 +155,8 @@ func questionCrashDatabase(t *testing.T, home, statement string) {
 	}
 }
 
-func TestAcceptedQuestionSurvivesAcceptanceAndAnswerReceiptCrash(t *testing.T) {
-	for _, count := range []int{0, 1} {
+func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testing.T) {
+	for _, count := range []int{1, 2} {
 		t.Run(strconv.Itoa(count), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("FLAME_HOME", home)
@@ -157,9 +169,7 @@ func TestAcceptedQuestionSurvivesAcceptanceAndAnswerReceiptCrash(t *testing.T) {
 			if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
 				t.Fatalf("question receipt crash = %v\n%s", err, output)
 			}
-			if count == 1 {
-				questionCrashDatabase(t, home, `DROP TRIGGER question_receipt_crash`)
-			}
+			questionCrashDatabase(t, home, `DROP TRIGGER question_receipt_crash`)
 			stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 			if err != nil {
 				t.Fatal(err)
@@ -173,22 +183,32 @@ func TestAcceptedQuestionSurvivesAcceptanceAndAnswerReceiptCrash(t *testing.T) {
 			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
 			t.Cleanup(func() { _ = host.Close() })
 			waitForProtocolRunTerminal(t, t.Context(), api, accepted.RootRunID().String())
-			value, err := api.GetRun(t.Context(), protocol.GetRunRequest{RunID: accepted.RootRunID().String()})
-			if err != nil || value.Outcome == nil || value.Outcome.Type != protocol.OutcomeCompleted {
-				t.Fatalf("recovered question Run = %+v, %v", value, err)
-			}
-			items, err := api.ListItems(t.Context(), protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: accepted.SessionID.String()}})
+			snapshot, err := api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: accepted.SessionID.String(), IncludeDescendants: true})
 			if err != nil {
 				t.Fatal(err)
 			}
-			answered := 0
-			for _, item := range items.Data {
-				if item.Question != nil && len(item.Question.Answers) == 1 && len(item.Question.Answers[0]) == 1 && item.Question.Answers[0][0] == "chosen" {
-					answered++
+			if len(snapshot.Runs) != 3 {
+				t.Fatalf("recovered tree has %d Runs, want 3", len(snapshot.Runs))
+			}
+			for _, value := range snapshot.Runs {
+				if value.Outcome == nil || value.Outcome.Type != protocol.OutcomeCompleted {
+					t.Errorf("recovered Run %s outcome = %+v", value.ID, value.Outcome)
 				}
 			}
-			if answered != 1 {
-				t.Fatalf("accepted Question Items = %d, want one", answered)
+			want := map[string]string{leftQuestion: leftAnswer, rightQuestion: rightAnswer}
+			for _, item := range snapshot.Items {
+				if item.Question == nil {
+					continue
+				}
+				prompt, answers := item.Question.Fields[0].Prompt, item.Question.Answers
+				answer, found := want[prompt]
+				if !found || len(answers) != 1 || len(answers[0]) != 1 || answers[0][0] != answer {
+					t.Errorf("recovered Question Item = %+v", item.Question)
+				}
+				delete(want, prompt)
+			}
+			if len(want) != 0 {
+				t.Errorf("missing recovered questions: %v", want)
 			}
 		})
 	}

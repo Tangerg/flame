@@ -172,13 +172,7 @@ func (i *interactionSession) pendingInputs(inspection scoperun.TreeInspection) [
 	return inputs
 }
 
-// A WaitKey is process-local, so sibling Interactions at the same step could
-// otherwise answer one another's question.
-type inputAddress struct {
-	process scoperun.ProcessID
-	wait    scoperun.WaitKey
-}
-
+// Siblings can declare the same process-local WaitKey.
 func inputRequestID(process scoperun.ProcessID, wait scoperun.WaitKey) string {
 	return "input:" + scoperun.ComputeDigest([]byte(process.String()+"\x00"+wait.String())).String()
 }
