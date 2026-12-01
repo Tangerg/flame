@@ -122,7 +122,10 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     await expect(stat(task.workspace.path)).rejects.toMatchObject({ code: "ENOENT" });
 
     await git("commit", "--quiet", "-m", "approved handoff");
-    const { id } = await fixture.client.sessions.create({ workspace: { path: source } });
+    const { id } = await fixture.client.sessions.create({
+      workspace: { path: source },
+      title: "Git command receipts",
+    });
     const sessionId = asSessionId(id);
     const run = await fixture.client.runs.start({
       sessionId,

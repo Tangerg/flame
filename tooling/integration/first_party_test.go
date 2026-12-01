@@ -66,7 +66,8 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 			t.Fatalf("default installation = %+v", item)
 		}
 		status := protocol.MCPServerConnected
-		if name == "flame.feedback" || name == "flame.trajectory" {
+		switch name {
+		case "flame.feedback", "flame.hooks", "flame.modelrouter", "flame.trajectory":
 			status = protocol.MCPServerDisconnected
 		}
 		for _, server := range item.Selected.Servers {
