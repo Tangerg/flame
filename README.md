@@ -49,7 +49,7 @@ or automatic conversion is supplied.
 
 ## Connect to a Runtime
 
-Build one standalone Runtime with `make build-runtime` and a client with `make build-cli`. Start the distribution in the foreground with `make dev-runtime`. On macOS, run the distribution’s `install-user-runtime` once to start it as a per-user LaunchAgent. Keep that distribution in its installed location. Stop it with `launchctl bootout gui/$(id -u)/io.github.tangerg.flame.runtime` before replacing its files, then run the installer again. For an incompatible development store, select a fresh absolute `FLAME_HOME` when starting the service and its clients.
+Build one standalone Runtime with `make build-runtime` and a client with `make build-cli`. Start the distribution in the foreground with `make dev-runtime`. On macOS, set `provider` and `model` in `${FLAME_HOME:-$HOME/.flame}/runtime/config.yaml` before running the distribution’s `install-user-runtime`. The installer starts a per-user LaunchAgent, which reads that file at startup. Keep that distribution in its installed location. Stop it with `launchctl bootout gui/$(id -u)/io.github.tangerg.flame.runtime` before replacing its files, then run the installer again. For an incompatible development store, select a fresh absolute `FLAME_HOME` when starting the service and its clients.
 
 CLI and Desktop attach to `http://127.0.0.1:17171` and read the user's Runtime token. Open that URL in a browser and enter the token from the Runtime data directory in Connection settings. An explicit remote endpoint uses its own `FLAME_RUNTIME_TOKEN`.
 
