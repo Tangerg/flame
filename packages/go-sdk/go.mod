@@ -3,12 +3,12 @@ module github.com/Tangerg/flame/packages/go-sdk
 go 1.27.4
 
 require (
-	github.com/Tangerg/frame v0.7.1-0.20261201143214-0c84a74f204a
+	github.com/Tangerg/frame v0.8.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
-	github.com/Tangerg/scope/core v0.64.1-0.20261201134940-44d4cde7d4b3
-	github.com/Tangerg/scope/mcp v0.64.0
-	github.com/Tangerg/scope/models/catalog v0.64.0
-	github.com/Tangerg/scope/tools v0.64.0
+	github.com/Tangerg/scope/core v0.65.0
+	github.com/Tangerg/scope/mcp v0.65.0
+	github.com/Tangerg/scope/models/catalog v0.65.0
+	github.com/Tangerg/scope/tools v0.65.0
 	github.com/Tangerg/sse v0.0.6
 	github.com/google/uuid v1.6.0
 	github.com/samber/lo v1.53.0
@@ -19,7 +19,7 @@ require (
 )
 
 require (
-	github.com/Tangerg/scope/otel v0.64.0 // indirect
+	github.com/Tangerg/scope/otel v0.65.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect

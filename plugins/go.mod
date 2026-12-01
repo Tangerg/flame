@@ -6,7 +6,7 @@ require (
 	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/auth v0.24.3 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
-	github.com/Tangerg/scope/mcp v0.64.0 // indirect
+	github.com/Tangerg/scope/mcp v0.65.0 // indirect
 	github.com/Tangerg/sse v0.0.6 // indirect
 	github.com/anthropics/anthropic-sdk-go/v2 v2.12.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
@@ -70,35 +70,35 @@ require (
 
 require (
 	github.com/Tangerg/acp v0.4.0
-	github.com/Tangerg/flame/packages/go-sdk v0.1.135-dev.20261201.t13cf765224aa
-	github.com/Tangerg/frame v0.7.1-0.20261201143214-0c84a74f204a
+	github.com/Tangerg/flame/packages/go-sdk v0.1.136-dev.20261201.tbd671be638b9
+	github.com/Tangerg/frame v0.8.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
-	github.com/Tangerg/scope/a2a v0.64.1-0.20261201151210-851c23b0fc7e
-	github.com/Tangerg/scope/core v0.64.1-0.20261201134940-44d4cde7d4b3
-	github.com/Tangerg/scope/models/alibaba v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/anthropic v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/azureopenai v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/catalog v0.64.0
-	github.com/Tangerg/scope/models/deepseek v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/fireworks v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/google v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/groq v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/huggingface v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/minimax v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/mistral v0.64.0
-	github.com/Tangerg/scope/models/moonshot v0.64.1-0.20261201151210-851c23b0fc7e
-	github.com/Tangerg/scope/models/openai v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/openrouter v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/perplexity v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/protocol/anthropic v0.64.1-0.20261201134019-9d1b00eb3ad0
-	github.com/Tangerg/scope/models/protocol/openai v0.64.1-0.20261201134019-9d1b00eb3ad0
-	github.com/Tangerg/scope/models/together v0.64.1-0.20261201151210-851c23b0fc7e
-	github.com/Tangerg/scope/models/xai v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/xiaomi v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/models/zhipu v0.64.1-0.20261201135706-dfe4f02fd095
-	github.com/Tangerg/scope/otel v0.64.0
-	github.com/Tangerg/scope/skills v0.64.0
-	github.com/Tangerg/scope/tools v0.64.0
+	github.com/Tangerg/scope/a2a v0.65.0
+	github.com/Tangerg/scope/core v0.65.0
+	github.com/Tangerg/scope/models/alibaba v0.65.0
+	github.com/Tangerg/scope/models/anthropic v0.65.0
+	github.com/Tangerg/scope/models/azureopenai v0.65.0
+	github.com/Tangerg/scope/models/catalog v0.65.0
+	github.com/Tangerg/scope/models/deepseek v0.65.0
+	github.com/Tangerg/scope/models/fireworks v0.65.0
+	github.com/Tangerg/scope/models/google v0.65.0
+	github.com/Tangerg/scope/models/groq v0.65.0
+	github.com/Tangerg/scope/models/huggingface v0.65.0
+	github.com/Tangerg/scope/models/minimax v0.65.0
+	github.com/Tangerg/scope/models/mistral v0.65.0
+	github.com/Tangerg/scope/models/moonshot v0.65.0
+	github.com/Tangerg/scope/models/openai v0.65.0
+	github.com/Tangerg/scope/models/openrouter v0.65.0
+	github.com/Tangerg/scope/models/perplexity v0.65.0
+	github.com/Tangerg/scope/models/protocol/anthropic v0.65.0
+	github.com/Tangerg/scope/models/protocol/openai v0.65.0
+	github.com/Tangerg/scope/models/together v0.65.0
+	github.com/Tangerg/scope/models/xai v0.65.0
+	github.com/Tangerg/scope/models/xiaomi v0.65.0
+	github.com/Tangerg/scope/models/zhipu v0.65.0
+	github.com/Tangerg/scope/otel v0.65.0
+	github.com/Tangerg/scope/skills v0.65.0
+	github.com/Tangerg/scope/tools v0.65.0
 	github.com/a2aproject/a2a-go/v2 v2.9.0
 	github.com/google/uuid v1.6.0
 	github.com/robfig/cron/v3 v3.0.1

@@ -141,10 +141,6 @@ export class ComponentModules {
   #sealed = false;
   #retiring?: Promise<void>;
   #phase: DocumentPhase = "active";
-  // An acquisition completes only after this Realm's control pump prepares its plan.
-  // Concurrent acquisitions can hold every browser connection to the Runtime origin
-  // and starve the pump they wait for, so the Realm admits one at a time.
-  #admissions: Promise<unknown> = Promise.resolve();
   readonly #reloadListeners = new Set<() => void>();
 
   constructor(
@@ -376,28 +372,27 @@ export class ComponentModules {
     const session = this.#session!;
     const acquire = async (parent?: Use): Promise<ComponentAcquisition> => {
       const operationId = crypto.randomUUID();
-      const admission = this.#admissions.then(() =>
-        this.#bootstrap.run((signal) => {
-          scope.lifetime.signal.throwIfAborted();
-          if (this.#phase !== "active" || runtime.connection !== "connected" || this.#rpc !== rpc)
-            throw new FrameError(
-              "unavailable",
-              "component admission requires the current Host control channel",
+      const use = await this.#bootstrap.run((owner) =>
+        runtime.acquireFrom(
+          (signal) => {
+            if (this.#phase !== "active" || this.#rpc !== rpc)
+              throw new FrameError(
+                "unavailable",
+                "component admission requires the current Host control channel",
+              );
+            return rpc.client.plugins.acquireComponent(
+              {
+                ...request,
+                operationId,
+                realm: session.realm,
+                ...(parent ? { parentUseId: parent.id } : {}),
+              },
+              signal,
             );
-          return rpc.client.plugins.acquireComponent(
-            {
-              ...request,
-              operationId,
-              realm: session.realm,
-              ...(parent ? { parentUseId: parent.id } : {}),
-            },
-            signal,
-          );
-        }),
+          },
+          AbortSignal.any([owner, scope.lifetime.signal]),
+        ),
       );
-      this.#admissions = admission.catch(() => undefined);
-      const grant = await admission;
-      const use = await runtime.accept(grant);
       try {
         if (parent) use.lifetime.dependsOn(parent.lifetime);
         const contract = new Service<SourceComponent>(session.componentContract);
