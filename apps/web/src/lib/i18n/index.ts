@@ -9,9 +9,8 @@ export { browserLocale, localeToBcp47 } from "./locale";
 export type { Locale } from "./locale";
 
 const initial = initialLocale();
-// Dictionaries arrive with installed locale packages after the Runtime answers. The
-// active one is kept from the previous launch so startup does not flash English; it
-// stays provisional until its package mounts the current release or is reconciled away.
+// The selected dictionary stays provisional when its package inventory is unknown,
+// including at startup and during a Runtime interruption.
 const stored = readStoredDictionary(initial);
 let provisional: Locale | undefined = stored?.locale;
 const mountedSources = new Map<Locale, string>();
@@ -71,6 +70,7 @@ export function activeLocale(): Locale {
 export function setLocale(loc: Locale): void {
   if (loc === getLocale()) return;
   void i18next.changeLanguage(loc);
+  dropProvisionalLocale();
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, loc);
   } catch {}
@@ -135,10 +135,7 @@ export function mountLocaleBundle(
   source: string,
   dict: Record<string, string>,
 ): () => void {
-  if (locale === provisional) {
-    provisional = undefined;
-    i18next.removeResourceBundle(locale, "translation");
-  }
+  if (locale === provisional) dropProvisionalLocale();
   if (i18next.hasResourceBundle(locale, "translation"))
     throw new Error(`locale "${locale}" already has a dictionary`);
   i18next.addResourceBundle(locale, "translation", dict);
@@ -146,13 +143,20 @@ export function mountLocaleBundle(
   if (locale === getLocale()) rememberActiveDictionary(locale);
   return () => {
     mountedSources.delete(locale);
-    i18next.removeResourceBundle(locale, "translation");
+    if (locale === getLocale()) provisional = locale;
+    else i18next.removeResourceBundle(locale, "translation");
   };
 }
 
 export function retireProvisionalLocale(available: ReadonlySet<Locale>): void {
   if (provisional === undefined || available.has(provisional)) return;
-  i18next.removeResourceBundle(provisional, "translation");
-  provisional = undefined;
   forgetStoredDictionary();
+  dropProvisionalLocale();
+}
+
+function dropProvisionalLocale(): void {
+  const locale = provisional;
+  if (locale === undefined) return;
+  provisional = undefined;
+  i18next.removeResourceBundle(locale, "translation");
 }

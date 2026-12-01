@@ -82,6 +82,9 @@ export function createLocaleReconciler(
         load: (signal) => source.load(signal),
       });
     }
-    retireProvisionalLocale(offered);
+    if (scope.lifetime.signal.aborted) return;
+    retireProvisionalLocale(
+      new Set([...offered].filter((tag) => (byTag.get(tag)?.length ?? 0) < 2)),
+    );
   };
 }

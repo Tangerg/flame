@@ -104,8 +104,8 @@ function createPackageReconciler(
   };
   return async (installations: PluginInstallation[]) => {
     const admitted = installations.filter((item) => item.presentation === "admitted");
-    // A withheld but enabled package is still the user's language source; only
-    // disabling or removing it retires the dictionary kept from the last launch.
+    // Withholding an enabled package leaves its language eligible for the
+    // dictionary the window already has.
     const offered = new Set(
       installations
         .filter((item) => item.enabled)

@@ -3456,8 +3456,8 @@ generation requests. The second Runtime used the documented second
 interrupt during drain. Ordinary plugin render failures, reload
 rejection and VoiceOver speech were outside the native sample. The
 window switched to English during the outage and returned to Chinese
-on reattachment. The follow-up will check that transition with an
-explicitly selected language.
+on reattachment. The [language continuity check](#keep-the-selected-language-during-a-runtime-outage-2026-12-02)
+reproduces the transition with an explicitly selected language.
 
 #### Repository checks
 
@@ -3469,6 +3469,65 @@ bundle passed strict macOS signature verification. Browser visual suites
 and performance benchmarks were outside this batch. The private app,
 Runtime and provider exited. Their app registration, profiles, ports,
 fixtures, logs, build outputs and package cache were removed.
+
+### Keep the selected language during a Runtime outage (2026-12-02)
+
+In signed embedded Wails at `902b1ebac`, choosing English and then
+Simplified Chinese set the language explicitly. Stopping the connected
+Runtime made the workbench and its recovery advice switch to English.
+Appearance still showed the saved `zh` preference, and the draft stayed
+in the conversation.
+
+The installed locale scope withdrew the dictionary alongside its other
+resources. When the selected dictionary is withdrawn, the i18n store
+now keeps that same resource provisionally, using the existing startup
+mechanism while an accepted package inventory is unknown. A fresh
+dictionary replaces it. Explicit language selection retires the previous
+provisional resource. A successful inventory clears it if the language
+is no longer offered or has conflicting admitted sources. A withheld
+but enabled package still offers its language. English remains the
+fallback when the selected dictionary is absent. [i18next fallback](https://www.i18next.com/principles/fallback)
+
+#### Embedded Wails and private Runtime
+
+- The candidate used a signed Wails v3.1.0 window with explicit Simplified
+  Chinese, dark appearance, 18 px interface text, Flame Orange and native
+  left tiling. The Dock catalog opened Files. Return opened the 80-paragraph
+  `language-note.md` and one wheel page put paragraph 7 at the top of the
+  reader. Escape returned focus to the file. Command-L focused the
+  conversation draft.
+- Stopping the connected Runtime kept the unavailable banner, sidebar and
+  Composer in Chinese. The Composer kept its focus and original draft. The
+  replacement Runtime reported a new instance on the same endpoint with the
+  same store. After reattachment, the localized Reload window action in
+  Files restored the file row. The draft remained editable and ended with
+  `重连后继续编辑。`.
+- The replacement Runtime accepted an explicit disable of the Chinese locale
+  package. The same open window fell back to English with the file and draft
+  still present. Re-enabling that package restored Chinese without changing
+  the saved language or moving input focus. Tab reached Add to message and
+  Shift-Tab returned to the Composer.
+
+The outage still exposes Files' registration ID as a tab title and offers
+plugin re-enablement while Runtime is unavailable. That is the next Dock
+recovery check.
+
+#### Repository checks
+
+The focused regressions exposed two baseline failures. All three passed
+with the change, including the repeated admitted-source conflict in a real
+Dougong contribution scope. Web types, 87 Web contracts, five Runtime plugin
+HTTP tests, dependency boundaries, five Lab documents, eight locales,
+bootstrap, installed resources, 26 bundle checks, production plugin linkage,
+scoped formatting and `make check-native` passed. Baseline and candidate
+bundles passed strict macOS signature verification. The native sample used
+synthetic files and a loopback provider that served four model-catalog reads
+and received zero generation requests. The restored Runtime used the
+documented second interrupt during drain. VoiceOver speech,
+system IME, browser visual suites and performance benchmarks were outside
+this batch. Both apps, their registrations and profiles, the three private
+Runtime instances, provider, ports, data, logs, outputs and package cache
+were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
