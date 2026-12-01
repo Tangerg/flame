@@ -28,7 +28,7 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 		t.Fatal(err)
 	}
 	var deletes atomic.Int32
-	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
 	proxy.ModifyResponse = func(response *http.Response) error {
 		if response.Request.Header.Get("X-Method") == "sessions.delete" && deletes.Add(1) == 1 {
 			_ = response.Body.Close()
