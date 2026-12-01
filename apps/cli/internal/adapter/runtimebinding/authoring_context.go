@@ -2,8 +2,6 @@ package runtimebinding
 
 import (
 	"context"
-	"errors"
-	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
@@ -12,11 +10,9 @@ type AuthoringContext struct{ runtime *Connection }
 
 func (a *AuthoringContext) Documents(ctx context.Context, workspacePath string) ([]protocol.AgentDoc, error) {
 	r := a.runtime
-	query, err := authoringWorkspaceQuery(workspacePath)
-	if err != nil {
-		return nil, err
-	}
-	page, err := r.client.ListAgentDocs(ctx, query, r.callOptions())
+	page, err := r.client.ListAgentDocs(ctx, protocol.WorkspaceQuery{
+		Workspace: protocol.WorkspaceRef{Path: workspacePath},
+	}, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -54,12 +50,4 @@ func agentDocumentRenderPhase(scope protocol.AgentDocScope) int {
 	default:
 		return -1
 	}
-}
-
-func authoringWorkspaceQuery(workspace string) (protocol.WorkspaceQuery, error) {
-	workspace = strings.TrimSpace(workspace)
-	if workspace == "" {
-		return protocol.WorkspaceQuery{}, errors.New("authoring context: workspace is empty")
-	}
-	return protocol.WorkspaceQuery{Workspace: protocol.WorkspaceRef{Path: workspace}}, nil
 }

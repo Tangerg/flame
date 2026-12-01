@@ -31,14 +31,13 @@ export function CwdMissingBanner() {
     setEdit((current) => (current?.target === editing?.target ? null : current));
   const submit = async (): Promise<void> => {
     const submitted = editing;
-    const next = submitted?.path.trim();
-    if (!submitted || !next || submitting.current) return;
+    if (!submitted?.path.trim() || submitting.current) return;
     submitting.current = true;
     setBusy(true);
     const ok = await submitted.target.relocate(
       submitted.target.id,
       submitted.target.revision,
-      next,
+      submitted.path,
     );
     submitting.current = false;
     setBusy(false);

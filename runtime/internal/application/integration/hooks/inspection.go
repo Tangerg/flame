@@ -53,7 +53,7 @@ func (i Inspection) ValidateFor(workspaceRoot string) error {
 }
 
 func canonicalAbsolutePath(value string) bool {
-	return value != "" && value == strings.TrimSpace(value) && filepath.IsAbs(value) && value == filepath.Clean(value)
+	return filepath.IsAbs(value) && value == filepath.Clean(value)
 }
 
 func pathContains(root, candidate string) bool {

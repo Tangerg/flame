@@ -441,7 +441,6 @@ export function useSchedules(
       instructions: edit.draft.instructions.trim(),
       cron: edit.draft.cron.trim(),
       timeZone: edit.draft.timeZone.trim(),
-      cwd: edit.draft.cwd.trim(),
       projectId: edit.draft.projectId?.trim(),
     };
     if (edit.basis)

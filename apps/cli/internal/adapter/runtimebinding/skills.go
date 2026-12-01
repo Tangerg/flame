@@ -2,7 +2,6 @@ package runtimebinding
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -11,11 +10,9 @@ import (
 )
 
 func (r *Connection) Discover(ctx context.Context, workspacePath string) (protocol.SkillDiscovery, error) {
-	query, err := skillWorkspaceQuery(workspacePath)
-	if err != nil {
-		return protocol.SkillDiscovery{}, err
-	}
-	page, err := r.client.ListDiscoveredSkills(ctx, query, r.callOptions())
+	page, err := r.client.ListDiscoveredSkills(ctx, protocol.WorkspaceQuery{
+		Workspace: protocol.WorkspaceRef{Path: workspacePath},
+	}, r.callOptions())
 	if err != nil {
 		return protocol.SkillDiscovery{}, classifyError(err)
 	}
@@ -32,11 +29,9 @@ func (r *Connection) Discover(ctx context.Context, workspacePath string) (protoc
 }
 
 func (r *Connection) InspectSkill(ctx context.Context, workspacePath, name string) (protocol.SkillDetail, error) {
-	query, err := skillWorkspaceQuery(workspacePath)
-	if err != nil {
-		return protocol.SkillDetail{}, err
-	}
-	detail, err := r.client.GetDiscoveredSkill(ctx, protocol.SkillDetailRequest{Workspace: query.Workspace, Name: name}, r.callOptions())
+	detail, err := r.client.GetDiscoveredSkill(ctx, protocol.SkillDetailRequest{
+		Workspace: protocol.WorkspaceRef{Path: workspacePath}, Name: name,
+	}, r.callOptions())
 	if err != nil {
 		return protocol.SkillDetail{}, classifyError(err)
 	}
@@ -50,11 +45,9 @@ func (r *Connection) InspectSkill(ctx context.Context, workspacePath, name strin
 }
 
 func (r *Connection) Proposals(ctx context.Context, workspacePath string) ([]workspace.SkillProposal, error) {
-	query, err := skillWorkspaceQuery(workspacePath)
-	if err != nil {
-		return nil, err
-	}
-	page, err := r.client.ListSkillProposals(ctx, query, r.callOptions())
+	page, err := r.client.ListSkillProposals(ctx, protocol.WorkspaceQuery{
+		Workspace: protocol.WorkspaceRef{Path: workspacePath},
+	}, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -127,12 +120,4 @@ func (r *Connection) decideSkillProposal(
 		return fmt.Errorf("%s: %w", operation, classifyError(err))
 	}
 	return nil
-}
-
-func skillWorkspaceQuery(workspace string) (protocol.WorkspaceQuery, error) {
-	workspace = strings.TrimSpace(workspace)
-	if workspace == "" {
-		return protocol.WorkspaceQuery{}, errors.New("skills: workspace is empty")
-	}
-	return protocol.WorkspaceQuery{Workspace: protocol.WorkspaceRef{Path: workspace}}, nil
 }

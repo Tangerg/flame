@@ -621,7 +621,7 @@ function FindingForm({
         event.preventDefault();
         if (path.trim() && Number.isSafeInteger(number) && summary.trim())
           record({
-            path: path.trim(),
+            path,
             side,
             line: number,
             summary: summary.trim(),

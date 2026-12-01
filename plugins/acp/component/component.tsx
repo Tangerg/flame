@@ -183,7 +183,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       const page = await context.track((signal) =>
         ops.query(
           list,
-          { cwd: directory.trim(), agentId: agentID, cursor },
+          { cwd: directory, agentId: agentID, cursor },
           signal,
         ),
       );
@@ -240,7 +240,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (nativeId.trim()) openSession(directory.trim(), nativeId.trim());
+            if (nativeId) openSession(directory, nativeId);
             else void find();
           }}
         >
@@ -286,7 +286,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
               onClick={(event) =>
                 void settle(
                   ops.command(create, {
-                    cwd: directory.trim(),
+                    cwd: directory,
                     agentId: agentID,
                   }),
                   event.currentTarget,
@@ -306,7 +306,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
             <Button
               type="submit"
               size="sm"
-              disabled={locked || !directory.trim() || !nativeId.trim()}
+              disabled={locked || !directory.trim() || !nativeId}
             >
               {t.open}
             </Button>
