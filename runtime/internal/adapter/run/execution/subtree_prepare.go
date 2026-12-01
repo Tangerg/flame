@@ -18,7 +18,7 @@ func (i *InteractionExecutor) PrepareWaitingSubtreeCancellation(
 ) (runs.PreparedWaitingSubtreeCancellation, error) {
 	continuation := request.Continuation()
 	ref := runs.ExecutorRef{
-		SessionID:  continuation.SessionID,
+		SessionID:  continuation.Session.ID(),
 		ExecutorID: continuation.ExecutorID,
 	}
 	session, err := i.session(ref)

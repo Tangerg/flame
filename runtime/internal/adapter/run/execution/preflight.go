@@ -23,7 +23,7 @@ func (i *InteractionExecutor) PrepareContinuation(ctx context.Context, continuat
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
 		return nil, fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
 	}
-	ref := runs.ExecutorRef{SessionID: continuation.SessionID, ExecutorID: continuation.ExecutorID}
+	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
 	if _, err := i.session(ref); errors.Is(err, runs.ErrExecutorNotLive) {
 		if err := validateRestoreWorkspace(continuation); err != nil {
 			return nil, err

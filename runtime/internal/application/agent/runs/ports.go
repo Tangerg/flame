@@ -52,13 +52,11 @@ type modelAdmitter interface {
 }
 
 type WorkingContextInput struct {
-	SessionID    identity.SessionID
-	CWD          string
-	WorkspaceCWD string
-	Project      identity.ProjectID
-	PromptText   string
-	Seed         []corechat.Message
-	FirstRun     bool
+	Session    session.Session
+	CWD        string
+	PromptText string
+	Seed       []corechat.Message
+	FirstRun   bool
 }
 
 type ExecutionContinuer interface {
@@ -211,16 +209,13 @@ type ExecutionMember struct {
 }
 
 type ExecutionContinuation struct {
-	SessionID         identity.SessionID
+	Session           session.Session
 	ExecutorID        string
 	RootRunID         identity.RunID
 	Members           []ExecutionMember
 	Checkpoint        ExecutorCheckpoint
 	Capabilities      run.Capabilities
 	GoalIncarnationID goalref.IncarnationID
-	Workspace         string
-	Project           identity.ProjectID
-	Isolated          bool
 }
 
 type isolationProvider interface {

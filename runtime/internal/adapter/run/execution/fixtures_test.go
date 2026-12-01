@@ -20,6 +20,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/jsonschema"
@@ -316,12 +317,13 @@ func rootInteractionExecutionContinuation(
 	capabilities run.Capabilities,
 ) runs.ExecutionContinuation {
 	return runs.ExecutionContinuation{
-		SessionID: checkpoint.SessionID, ExecutorID: executorID, RootRunID: testsupport.MustRunID(interactionTestRunID),
+		Session:    testsupport.MustRestoreSession(session.Snapshot{ID: checkpoint.SessionID, Workspace: testsupport.MustWorkspace(workspace)}),
+		ExecutorID: executorID, RootRunID: testsupport.MustRunID(interactionTestRunID),
 		Members: []runs.ExecutionMember{{
 			RunID: testsupport.MustRunID(interactionTestRunID), MemberID: checkpoint.RootMemberID,
 			ModelSelection: interactionTestStart().ModelSelection,
 		}},
-		Checkpoint: checkpoint, Capabilities: capabilities, Workspace: workspace,
+		Checkpoint: checkpoint, Capabilities: capabilities,
 	}
 }
 

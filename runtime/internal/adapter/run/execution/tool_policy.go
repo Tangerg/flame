@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
 )
@@ -182,11 +183,11 @@ func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {
 	if err := request.SessionID.Validate(); err != nil {
 		return err
 	}
-	if err := validateToolAuthorizationText("workspace CWD", request.WorkspaceCWD); err != nil {
-		return err
+	if _, err := session.NewWorkspace(request.WorkspaceCWD); err != nil {
+		return fmt.Errorf("execution: Tool authorization workspace: %w", err)
 	}
-	if err := validateToolAuthorizationText("CallID", request.CallID); err != nil {
-		return err
+	if request.CallID == "" || request.CallID != strings.TrimSpace(request.CallID) {
+		return errors.New("execution: Tool authorization CallID is required without surrounding whitespace")
 	}
 	if !request.SafetyClass.Valid() {
 		return fmt.Errorf("execution: Tool authorization has invalid safety class %q", request.SafetyClass)
@@ -196,13 +197,6 @@ func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {
 	}
 	if request.Arguments.Canonical() == "" {
 		return errors.New("execution: Tool authorization arguments are required")
-	}
-	return nil
-}
-
-func validateToolAuthorizationText(name, value string) error {
-	if strings.TrimSpace(value) == "" || value != strings.TrimSpace(value) {
-		return fmt.Errorf("execution: Tool authorization %s is required without surrounding whitespace", name)
 	}
 	return nil
 }

@@ -228,13 +228,11 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	draft.Project = preparation.session.Project()
 	draft.Isolated = isolated
 	draft.WorkingContext, err = c.workingContexts.ComposeWorkingContext(ctx, WorkingContextInput{
-		SessionID:    preparation.session.ID(),
-		CWD:          execCWD,
-		WorkspaceCWD: draft.WorkspaceCWD,
-		Project:      draft.Project,
-		PromptText:   preparation.promptText,
-		Seed:         draft.WorkingContext,
-		FirstRun:     !hasRootRun,
+		Session:    preparation.session,
+		CWD:        execCWD,
+		PromptText: preparation.promptText,
+		Seed:       draft.WorkingContext,
+		FirstRun:   !hasRootRun,
 	})
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: compose working context: %w", err)

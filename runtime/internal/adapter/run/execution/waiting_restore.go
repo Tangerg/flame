@@ -83,12 +83,12 @@ func (i *InteractionExecutor) publishRestored(
 }
 
 func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuation runs.ExecutionContinuation) (interactionCheckpointState, error) {
-	checkpoint, err := decodeRunCheckpoint(continuation.Checkpoint, continuation.SessionID, continuation.RootRunID)
+	checkpoint, err := decodeRunCheckpoint(continuation.Checkpoint, continuation.Session.ID(), continuation.RootRunID)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("%w: parse Interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
 	rootID := checkpoint.handoff.rootID
-	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.SessionID, rootID.String())
+	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.Session.ID(), rootID.String())
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
@@ -132,10 +132,10 @@ func (i *InteractionExecutor) publishWaitingInteraction(ctx context.Context, ses
 }
 
 func validateRestoreWorkspace(continuation runs.ExecutionContinuation) error {
-	if continuation.Isolated {
+	if continuation.Session.Isolated() {
 		return fmt.Errorf("%w: isolated workspaces are not restorable after executor loss", runs.ErrExecutorStateLost)
 	}
-	path := continuation.Workspace
+	path := continuation.Session.Workspace().Path()
 	info, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

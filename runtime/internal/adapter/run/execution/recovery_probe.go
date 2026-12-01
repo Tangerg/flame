@@ -22,7 +22,7 @@ func unresumable(
 	cause error,
 ) (runs.WaitingResumption, error) {
 	slog.WarnContext(ctx, "execution: waiting execution is not resumable",
-		telemetry.SessionID(continuation.SessionID),
+		telemetry.SessionID(continuation.Session.ID()),
 		slog.Any("executor.id", continuation.ExecutorID),
 		telemetry.RunLoss(string(loss)),
 		slog.Any("reason", reason),
@@ -47,7 +47,7 @@ func (i *InteractionExecutor) CanResumeWaitingExecution(
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
 		return unresumable(ctx, continuation, run.LossOtherBuild, "checkpoint belongs to another build", nil)
 	}
-	if continuation.Isolated {
+	if continuation.Session.Isolated() {
 		return unresumable(ctx, continuation, run.LossIsolatedWorkspace, "isolated workspace does not survive executor loss", nil)
 	}
 	if err := validateRestoreWorkspace(continuation); err != nil {

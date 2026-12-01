@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -23,10 +22,7 @@ func MemoryTarget(project identity.ProjectID, workspaceCWD string) string {
 	if !project.IsZero() {
 		return project.String()
 	}
-	if strings.TrimSpace(workspaceCWD) == "" {
-		return ""
-	}
-	return filepath.Clean(workspaceCWD)
+	return workspaceCWD
 }
 
 func (w *WorkingContextComposer) composeSystemMessage(
@@ -57,17 +53,15 @@ func (w *WorkingContextComposer) composeSystemMessage(
 		prompt.append(pinned.Text, sources[0], sources[1:]...)
 	}
 
-	if dir := strings.TrimSpace(executionCWD); dir != "" {
-		files, err := promptsource.AgentDocs{}.Find(ctx, dir, w.config.UserHome)
-		if err != nil {
-			return nil, fmt.Errorf("execution: load agent documents: %w", err)
-		}
-		documents, err := newAgentDocumentsPrompt(files, agentDocPromptMaxBytes)
-		if err != nil {
-			return nil, fmt.Errorf("execution: render agent documents: %w", err)
-		}
-		documents.appendTo(&prompt)
+	files, err := promptsource.AgentDocs{}.Find(ctx, executionCWD, w.config.UserHome)
+	if err != nil {
+		return nil, fmt.Errorf("execution: load agent documents: %w", err)
 	}
+	documents, err := newAgentDocumentsPrompt(files, agentDocPromptMaxBytes)
+	if err != nil {
+		return nil, fmt.Errorf("execution: render agent documents: %w", err)
+	}
+	documents.appendTo(&prompt)
 
 	if len(prompt.sections) == 0 {
 		return nil, nil

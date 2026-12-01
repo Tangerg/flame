@@ -93,6 +93,9 @@ names and Git's NUL-delimited pathname protocol.
 Session reads, workspace catalog grouping and Session filters use the stored
 workspace reference. Filesystem inspection refreshes its availability and
 repository root. Resolving a new workspace selection canonicalizes its path.
+Run opening, Tool approval and restart recovery use the Session's exact workspace.
+Trailing spaces in a directory name also belong to its identity when loading
+instructions. Recovery retains the Session's Project and isolation setting.
 
 Task worktrees live under the Runtime data directory. Each `task-worktrees/<id>`
 checkout has a sibling catalog file identified by the same task ID. Create a task

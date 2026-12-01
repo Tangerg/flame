@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
@@ -14,7 +16,12 @@ import (
 
 func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) {
 	const newPrompt = "Review new evidence with the read-only workspace profile."
+	const selectedInstructions = "Use the selected workspace's review guide."
+	const siblingInstructions = "Use the sibling workspace's release guide."
 	checkWorkspaceTools := func(request *chat.Request, coding, shell bool) error {
+		if !requestContainsText(request, selectedInstructions) || requestContainsText(request, siblingInstructions) {
+			return fmt.Errorf("request did not retain the selected workspace instructions")
+		}
 		for _, name := range []builtin.Name{builtin.Read, builtin.Glob, builtin.Grep} {
 			if !hasToolDefinition(request.Tools, string(name)) {
 				return fmt.Errorf("request lost the workspace read tool %s", name)
@@ -33,6 +40,16 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		return nil
 	}
 	cfg := poMCPConfig(t)
+	for _, source := range []struct{ name, instructions string }{{"review ", selectedInstructions}, {"review", siblingInstructions}} {
+		dir := filepath.Join(cfg.defaultWorkspacePath, source.name)
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(source.instructions), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg.defaultWorkspacePath = filepath.Join(cfg.defaultWorkspacePath, "review ")
 	useModel := func(call chat.ModelFunc) {
 		client, err := chatclient.New(delegateRestartModel{call})
 		if err != nil {
@@ -68,7 +85,8 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 	original := start("Review the evidence and ask before continuing.")
 	pending, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: original})
 	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
-		t.Fatalf("original Run did not wait for its question: %+v, %v", pending, err)
+		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: original}, "").(*protocol.RunRef)
+		t.Fatalf("original Run did not wait for its question: interrupts=%+v, error=%v, Run=%s", pending, err, generatedJSON(t, run))
 	}
 
 	cfg.distribution.WorkspaceTools = workspaceToolsReadOnly

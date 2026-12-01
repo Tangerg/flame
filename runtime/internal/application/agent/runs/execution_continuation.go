@@ -19,7 +19,7 @@ type WaitingSubtreeCancellationRequest struct {
 }
 
 func (r WaitingSubtreeCancellationRequest) executorRef() ExecutorRef {
-	return ExecutorRef{SessionID: r.continuation.SessionID, ExecutorID: r.continuation.ExecutorID}
+	return ExecutorRef{SessionID: r.continuation.Session.ID(), ExecutorID: r.continuation.ExecutorID}
 }
 
 func newWaitingSubtreeCancellationRequest(
@@ -108,13 +108,10 @@ func waitingContinuationFromPending(
 		return ExecutionContinuation{}, fmt.Errorf("runs: waiting root Run %q is not parked", pending.RootRunID)
 	}
 	return NewExecutionContinuation(ExecutionContinuation{
-		SessionID: root.SessionID(), ExecutorID: pending.ExecutorID,
+		Session: sess, ExecutorID: pending.ExecutorID,
 		RootRunID: pending.RootRunID, Members: members, Checkpoint: checkpoint.Clone(),
 		Capabilities:      root.Capabilities(),
 		GoalIncarnationID: root.GoalIncarnationID(),
-		Workspace:         sess.Workspace().Path(),
-		Project:           sess.Project(),
-		Isolated:          sess.Isolated(),
 	})
 }
 
@@ -181,11 +178,11 @@ func (w ExecutionContinuation) Validate() error {
 	if len(w.Members) > 1 && !w.Capabilities.ChildRuns {
 		return errors.New("runs: waiting continuation has child members without child-Run capability")
 	}
-	return w.Checkpoint.ValidateOwnership(topology.rootMemberID, w.SessionID)
+	return w.Checkpoint.ValidateOwnership(topology.rootMemberID, w.Session.ID())
 }
 
 func validateExecutionContinuationEnvelope(continuation ExecutionContinuation) error {
-	if err := continuation.SessionID.Validate(); err != nil {
+	if err := continuation.Session.ID().Validate(); err != nil {
 		return fmt.Errorf("runs: waiting continuation: %w", err)
 	}
 	if err := ValidateExecutor(continuation.ExecutorID); err != nil {
@@ -199,9 +196,6 @@ func validateExecutionContinuationEnvelope(continuation ExecutionContinuation) e
 	}
 	if err := continuation.Capabilities.Validate(); err != nil {
 		return fmt.Errorf("runs: waiting continuation capabilities: %w", err)
-	}
-	if strings.TrimSpace(continuation.Workspace) == "" || continuation.Workspace != strings.TrimSpace(continuation.Workspace) {
-		return errors.New("runs: waiting continuation workspace is required without surrounding whitespace")
 	}
 	return nil
 }

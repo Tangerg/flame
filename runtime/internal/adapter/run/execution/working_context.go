@@ -68,15 +68,11 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	ctx context.Context,
 	input runs.WorkingContextInput,
 ) ([]corechat.Message, error) {
-	if err := input.SessionID.Validate(); err != nil {
+	if err := input.Session.ID().Validate(); err != nil {
 		return nil, fmt.Errorf("execution: working context: %w", err)
 	}
-	if strings.TrimSpace(input.CWD) == "" || input.CWD != strings.TrimSpace(input.CWD) {
-		return nil, errors.New("execution: working context requires a CWD without surrounding whitespace")
-	}
-	if strings.TrimSpace(input.WorkspaceCWD) == "" ||
-		input.WorkspaceCWD != strings.TrimSpace(input.WorkspaceCWD) {
-		return nil, errors.New("execution: working context requires a workspace CWD without surrounding whitespace")
+	if !filepath.IsAbs(input.CWD) {
+		return nil, errors.New("execution: working context requires an absolute CWD")
 	}
 	if len(input.Seed) == 0 || input.Seed[len(input.Seed)-1].Role != corechat.RoleUser {
 		return nil, errors.New("execution: working-context seed must end with the current user message")
@@ -92,11 +88,11 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 		return nil, err
 	}
 
-	memory, err := w.config.AgentMemory.Context(ctx, MemoryTarget(input.Project, input.WorkspaceCWD), input.PromptText)
+	memory, err := w.config.AgentMemory.Context(ctx, MemoryTarget(input.Session.Project(), input.Session.Workspace().Path()), input.PromptText)
 	if err != nil {
 		return nil, fmt.Errorf("execution: load memory context: %w", err)
 	}
-	system, err := w.composeSystemMessage(ctx, input.CWD, input.Project, memory.Pinned)
+	system, err := w.composeSystemMessage(ctx, input.CWD, input.Session.Project(), memory.Pinned)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +117,7 @@ func (w *WorkingContextComposer) applyPromptHooks(
 	input runs.WorkingContextInput,
 	message *corechat.Message,
 ) (returned error) {
-	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
+	bound, err := w.config.Hooks.For(ctx, input.Session.Workspace().Path())
 	if err != nil {
 		return fmt.Errorf("execution: resolve prompt lifecycle hooks: %w", err)
 	}
@@ -130,11 +126,11 @@ func (w *WorkingContextComposer) applyPromptHooks(
 	var events []hookdata.Input
 	if input.FirstRun {
 		events = append(events, hookdata.Input{
-			Event: hookdata.SessionStart, SessionID: input.SessionID.String(), CWD: input.CWD,
+			Event: hookdata.SessionStart, SessionID: input.Session.ID().String(), CWD: input.CWD,
 		})
 	}
 	events = append(events, hookdata.Input{
-		Event: hookdata.UserPromptSubmit, SessionID: input.SessionID.String(),
+		Event: hookdata.UserPromptSubmit, SessionID: input.Session.ID().String(),
 		CWD: input.CWD, Prompt: input.PromptText,
 	})
 	var injected []string

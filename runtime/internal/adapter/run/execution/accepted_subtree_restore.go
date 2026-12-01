@@ -101,7 +101,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	if err != nil {
 		return nil, err
 	}
-	ref := runs.ExecutorRef{SessionID: continuation.SessionID, ExecutorID: continuation.ExecutorID}
+	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
 	boundary := interactionBoundaryWaiting
 	if disposition == runs.WaitingSubtreeResumesRunning {
 		boundary = interactionBoundaryAccepted

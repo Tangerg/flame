@@ -39,7 +39,7 @@ func (i *InteractionExecutor) continuationSession(ctx context.Context, continuat
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
 		return nil, false, fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
 	}
-	ref := runs.ExecutorRef{SessionID: continuation.SessionID, ExecutorID: continuation.ExecutorID}
+	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
 	session, err := i.session(ref)
 	if err == nil {
 		if err := session.verifyWaitingCheckpoint(continuation.Checkpoint); err != nil {
