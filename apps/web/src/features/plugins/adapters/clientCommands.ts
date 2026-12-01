@@ -6,7 +6,6 @@ import {
 } from "@flame/component-sdk";
 import { disposeSymbol } from "dougong";
 import { type ContributionScope } from "@/extensions/definePlugin";
-import { trackContributionIO } from "@/extensions/contributionIO";
 import { reportPluginError } from "@/extensions/errors";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { COMMAND } from "@/features/command/public/extensionPoints";
@@ -130,7 +129,7 @@ export function createClientCommandRegistration(
       if (registered.get(localId) !== registration)
         throw new Error("The client command has been withdrawn.");
       const sessionId = captureSessionId() || undefined;
-      const message = await trackContributionIO(lifetime, async () =>
+      const message = await lifetime.lifetime.track(async () =>
         run({
           sessionId,
           signal,
