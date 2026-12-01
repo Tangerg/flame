@@ -161,13 +161,6 @@ func (ExportFormat) wireEnumValues() []string {
 	}
 }
 
-func (FeedbackRating) wireEnumValues() []string {
-	return []string{
-		string(FeedbackPositive),
-		string(FeedbackNegative),
-	}
-}
-
 func (FileEntryType) wireEnumValues() []string {
 	return []string{
 		string(FileEntryFile),

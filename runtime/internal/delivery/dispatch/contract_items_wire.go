@@ -176,7 +176,7 @@ func registerFeedbackValues(s *Shapes) {
 		GoType: typeOf[protocol.FeedbackRequest](),
 		Constraints: append(
 			append(append(resourceIdentity("sessionId"), resourceIdentity("runId")...), resourceIdentity("itemId")...),
-			FieldConstraint{Field: "text", Kind: ConstraintPattern, Value: `\S`},
+			FieldConstraint{Field: "payload", Kind: ConstraintPattern, Value: `\S`},
 		),
 	})
 }

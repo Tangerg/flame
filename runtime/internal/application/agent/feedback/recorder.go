@@ -23,15 +23,14 @@ type ledger interface {
 type Command struct {
 	Subject annotation.Subject
 	Source  *extension.ContributionSource
-	Rating  string
-	Text    string
+	Payload framevalue.JSON
 }
 
 func (c Command) draft() extension.FeedbackDraft {
 	return extension.FeedbackDraft{
 		Source:    c.Source,
 		SessionID: c.Subject.SessionID.String(), RunID: c.Subject.RunID.String(), ItemID: c.Subject.ItemID.String(),
-		Rating: c.Rating, Text: c.Text,
+		Payload: c.Payload,
 	}
 }
 

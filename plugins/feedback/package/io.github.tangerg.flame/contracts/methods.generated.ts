@@ -9,30 +9,28 @@ export interface ContributionSource {
 
 export interface FeedbackDraft {
   itemId?: string;
-  rating?: string;
+  payload: PrepareV2InputValueJSON;
   runId?: string;
   sessionId?: string;
   source?: ContributionSource;
-  text?: string;
 }
 
-export interface FeedbackSignal {
-  rating?: string;
-  text?: string;
-}
+export type PrepareV2Input = FeedbackDraft;
 
-export type PrepareV1Input = FeedbackDraft;
+export type PrepareV2InputValueJSON = unknown;
 
-export type PrepareV1Output = FeedbackSignal;
+export type PrepareV2Output = unknown;
+
+export type PrepareV2OutputValueJSON = unknown;
 
 export interface MethodInputs {
-  "flame.feedback/prepare.v1": PrepareV1Input;
+  "flame.feedback/prepare.v2": PrepareV2Input;
 }
 export interface MethodOutputs {
-  "flame.feedback/prepare.v1": PrepareV1Output;
+  "flame.feedback/prepare.v2": PrepareV2Output;
 }
 export const METHODS = {
-  ["flame.feedback/prepare.v1"]: { kind: "command", target: "installation" },
+  ["flame.feedback/prepare.v2"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = {"protocol":"io.github.tangerg.flame/plugin/1","reference":"flame.feedback.v1","composition":"selection","scope":"installation","contract":"85d562cf84416cb2fbc300254a574333c8f5f180476193e5d5b9d1afdd6b2ba3"} as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"contribution\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"release\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"release\",\"contribution\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.RmVlZGJhY2tEcmFmdA\":{\"additionalProperties\":false,\"properties\":{\"itemId\":{\"type\":\"string\"},\"rating\":{\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\"},\"text\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"itemId\":{\"type\":\"string\"},\"rating\":{\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\"},\"text\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.feedback/prepare.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4.RmVlZGJhY2tTaWduYWw\":{\"additionalProperties\":false,\"properties\":{\"rating\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"rating\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.feedback.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = {"protocol":"io.github.tangerg.flame/plugin/1","reference":"flame.feedback.v2","composition":"selection","scope":"installation","contract":"e1704edcde91946b14957c8ba71b395463785949b6ffb8d7e01ffa9fd5f081af"} as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"contribution\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"release\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"release\",\"contribution\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.RmVlZGJhY2tEcmFmdA\":{\"additionalProperties\":false,\"properties\":{\"itemId\":{\"type\":\"string\"},\"payload\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3ZhbHVl.SlNPTg\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\"}},\"required\":[\"payload\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3ZhbHVl.SlNPTg\":true},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"itemId\":{\"type\":\"string\"},\"payload\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3ZhbHVl.SlNPTg\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\"}},\"required\":[\"payload\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.feedback/prepare.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3ZhbHVl.SlNPTg\":true},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.feedback.v2\",\"scope\":\"installation\"}";

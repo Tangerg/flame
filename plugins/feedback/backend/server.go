@@ -8,19 +8,22 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/plugins/feedback/backend/observation"
 
 	framesqlite "github.com/Tangerg/frame/sqlite"
+	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-var errEmptySignal = errors.New("feedback requires a recognized rating or nonblank text")
-
-func prepare(in extension.FeedbackDraft) (plugin.FeedbackSignal, error) {
-	if err := protocol.ValidateWireTree(protocol.FeedbackRequest{Source: in.Source, SessionID: in.SessionID, RunID: in.RunID, ItemID: in.ItemID, Rating: protocol.FeedbackRating(in.Rating), Text: in.Text}); err != nil {
-		return plugin.FeedbackSignal{}, errors.Join(errEmptySignal, err)
+func prepareFeedback(in extension.FeedbackDraft) (framevalue.JSON, error) {
+	var draft observation.Draft
+	if err := in.Payload.Decode(&draft); err != nil {
+		return framevalue.JSON{}, errors.Join(observation.ErrInvalid, err)
 	}
-	return plugin.FeedbackSignal{Rating: protocol.FeedbackRating(in.Rating), Text: in.Text}, nil
+	if err := draft.Validate(); err != nil {
+		return framevalue.JSON{}, err
+	}
+	return in.Payload, nil
 }
 
 func newServer(db framesqlite.Database) (*sdk.Server, error) {
@@ -32,16 +35,16 @@ func newServer(db framesqlite.Database) (*sdk.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.feedback", Version: "1.0.0"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "flame.feedback", Version: "2.0.0"}, nil)
 	backend, err := pluginmcp.NewBackend(server)
 	if err != nil {
 		return nil, err
 	}
-	classify := func(err error) (string, bool) { return "invalid_feedback", errors.Is(err, errEmptySignal) }
-	if err := errors.Join(pluginstorage.RegisterReceipts(backend, db), pluginstorage.RegisterCommand(backend, db, prepareMethod, classify, func(_ context.Context, _ *sdk.ServerSession, in extension.FeedbackDraft) (pluginstorage.CommandPlan[plugin.FeedbackSignal], error) {
-		signal, err := prepare(in)
+	classify := func(err error) (string, bool) { return "invalid_feedback", errors.Is(err, observation.ErrInvalid) }
+	if err := errors.Join(pluginstorage.RegisterReceipts(backend, db), pluginstorage.RegisterCommand(backend, db, prepareMethod, classify, func(_ context.Context, _ *sdk.ServerSession, in extension.FeedbackDraft) (pluginstorage.CommandPlan[framevalue.JSON], error) {
+		signal, err := prepareFeedback(in)
 		if err != nil {
-			return pluginstorage.CommandPlan[plugin.FeedbackSignal]{}, err
+			return pluginstorage.CommandPlan[framevalue.JSON]{}, err
 		}
 		return pluginstorage.NewCommandPlan(signal, nil)
 	})); err != nil {

@@ -520,7 +520,7 @@ rebuilt on `plugins.changed`.
 
 A terminal view can also name a native `hostAction`. The installation supplies
 the command name and title. The terminal owns the interaction and captures its
-original target. Feedback provides `/feedback <positive|negative> [note]` for the
+original target. Feedback provides `/feedback <JSON>` for the
 latest finished assistant reply and passes its own exact provider source to
 `feedback.create`. Trajectory provides `/export <markdown|json> [filename]` and
 `/import <path>`. The terminal handles its local files and import confirmation.

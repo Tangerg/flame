@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-01.6";
+export const PROTOCOL_VERSION = "2026-12-01.7";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 32;
@@ -622,15 +622,12 @@ export interface FeaturePreference {
   enabled: boolean;
 }
 
-export type FeedbackRating = "positive" | "negative";
-
 export interface FeedbackRequest {
   itemId?: string;
-  rating?: FeedbackRating;
+  payload: string;
   runId?: string;
   sessionId?: string;
   source?: ContributionSource;
-  text?: string;
 }
 
 export interface FieldError {
@@ -2792,7 +2789,6 @@ export const WIRE_ENUMS = {
   DiffRowType: ["hunk", "context", "added", "deleted"],
   ExportFormat: ["md", "json"],
   FailurePolicy: ["advisory", "required"],
-  FeedbackRating: ["positive", "negative"],
   FileEntryType: ["file", "dir", "symlink"],
   FileStatus: ["added", "modified", "deleted", "renamed", "untracked"],
   GoalReasonCode: ["stoppedByUser", "runtimeRestarted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted", "blockedByModel"],

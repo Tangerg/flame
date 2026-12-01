@@ -1,10 +1,19 @@
 # Feedback
 
-Feedback prepares an immutable quality observation from the user's rating or text. It preserves authored whitespace and retains the original decision under the provider command identity. The installed Web message action captures the session, run, item and selected release before dispatch. An uncertain Web command is retried with the original identity.
+The installed Web message action prepares a reaction and captures the Session,
+Run, Item and selected release before dispatch. The Feedback provider also
+accepts assessments for named criteria. Each criterion can be `met`,
+`partiallyMet` or `unmet`. The provider validates the observation and
+preserves authored text and the original decision.
 
-The terminal view contributes `/feedback <positive|negative> [note]`. The
-terminal captures the latest finished assistant reply and submits its Session,
-Run and Item IDs together with this release and contribution.
+The terminal view contributes `/feedback <JSON>`. The terminal captures the
+latest finished assistant reply and submits its Session, Run and Item IDs
+together with the contributing release. For example, enter
+`/feedback {"criteria":{"traceability":"met"},"text":"Sources are traceable."}`.
+
+Existing installations need the current `flame.feedback` release and an
+explicit provider selection for `flame.feedback.v2`. Programmatic clients send
+the provider's JSON in the `payload` string of `feedback.create`.
 
 Both the first submission and an original retry enter `ComponentContext.track`
 before starting I/O. The host retains the component use until that original

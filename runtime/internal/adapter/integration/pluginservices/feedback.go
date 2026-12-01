@@ -2,12 +2,14 @@ package pluginservices
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
+	framecall "github.com/Tangerg/frame/call"
 	framevalue "github.com/Tangerg/frame/value"
 )
 
@@ -20,7 +22,7 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 	if err != nil {
 		return extension.AnnotationSource{}, framevalue.JSON{}, err
 	}
-	reply, err := invokeResolvedCommand[extension.FeedbackDraft, pluginsdk.FeedbackSignal](ctx, c, method.Name(), input, nil, func(ctx context.Context) (plugins.ContributionBinding, error) {
+	reply, err := invokeResolvedCommand(ctx, c, method.Name(), input, framevalue.JSON.Validate, func(ctx context.Context) (plugins.ContributionBinding, error) {
 		binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
 		if err != nil {
 			return binding, err
@@ -34,9 +36,11 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 		return binding, nil
 	}, nil)
 	if err != nil {
+		if _, refused := errors.AsType[*framecall.Refusal](err); refused && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+			err = errors.Join(plugin.ErrInvalid, err)
+		}
 		return extension.AnnotationSource{}, framevalue.JSON{}, err
 	}
 	source := extension.AnnotationSource{ContributionSource: extension.ContributionSource{InstallationID: reply.binding.InstallationID.String(), Release: reply.binding.Digest.String(), Contribution: reply.binding.ContributionID.String()}, ContractReference: contract.Descriptor().Reference}
-	content, err := framevalue.EncodeJSON(reply.value)
-	return source, content, err
+	return source, reply.value, nil
 }

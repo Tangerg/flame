@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-01.6",
+  "protocolVersion": "2026-12-01.7",
   "features": [
     "reasoning",
     "multimodal",
@@ -5860,17 +5860,6 @@
       ]
     },
     {
-      "type": "FeedbackRequest",
-      "rules": [
-        {
-          "requiredAny": [
-            "rating",
-            "text"
-          ]
-        }
-      ]
-    },
-    {
       "type": "RunProgress",
       "rules": [
         {
@@ -9922,7 +9911,7 @@
           "constraint": "maxLength(256)"
         },
         {
-          "field": "text",
+          "field": "payload",
           "constraint": "pattern(\"\\\\S\")"
         }
       ]

@@ -1459,7 +1459,8 @@
     {
       "path": "github.com/Tangerg/flame/packages/go-sdk/extension",
       "imports": [
-        "github.com/Tangerg/frame/call"
+        "github.com/Tangerg/frame/call",
+        "github.com/Tangerg/frame/value"
       ],
       "constants": [
         {
@@ -1832,14 +1833,9 @@
               "tag": "json:\"itemId,omitempty\""
             },
             {
-              "name": "Rating",
-              "type": "string",
-              "tag": "json:\"rating,omitempty\""
-            },
-            {
-              "name": "Text",
-              "type": "string",
-              "tag": "json:\"text,omitempty\""
+              "name": "Payload",
+              "type": "value.JSON",
+              "tag": "json:\"payload\""
             }
           ]
         },
@@ -4296,7 +4292,6 @@
         "github.com/Tangerg/flame/packages/go-sdk/model",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp",
-        "github.com/Tangerg/flame/packages/go-sdk/protocol",
         "github.com/Tangerg/flame/packages/go-sdk/scopewire",
         "github.com/Tangerg/frame/value",
         "github.com/Tangerg/go-sdk/mcp",
@@ -4319,7 +4314,7 @@
         {
           "name": "FeedbackReference",
           "type": "untyped string",
-          "value": "\"flame.feedback.v1\""
+          "value": "\"flame.feedback.v2\""
         },
         {
           "name": "ModelCanceled",
@@ -4492,7 +4487,7 @@
         },
         {
           "name": "PrepareFeedbackMethod",
-          "signature": "func() (*mcp.Method[extension.FeedbackDraft, FeedbackSignal], error)"
+          "signature": "func() (*mcp.Method[extension.FeedbackDraft, value.JSON], error)"
         },
         {
           "name": "ReadDocumentRangeMethod",
@@ -4642,22 +4637,6 @@
               "name": "Offset",
               "type": "int64",
               "tag": "json:\"offset\""
-            }
-          ]
-        },
-        {
-          "name": "FeedbackSignal",
-          "kind": "struct",
-          "fields": [
-            {
-              "name": "Rating",
-              "type": "protocol.FeedbackRating",
-              "tag": "json:\"rating,omitempty\""
-            },
-            {
-              "name": "Text",
-              "type": "string",
-              "tag": "json:\"text,omitempty\""
             }
           ]
         },
@@ -9687,16 +9666,6 @@
           "value": "\"skills\""
         },
         {
-          "name": "FeedbackNegative",
-          "type": "FeedbackRating",
-          "value": "\"negative\""
-        },
-        {
-          "name": "FeedbackPositive",
-          "type": "FeedbackRating",
-          "value": "\"positive\""
-        },
-        {
           "name": "FileEntryDir",
           "type": "FileEntryType",
           "value": "\"dir\""
@@ -11054,7 +11023,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.6\""
+          "value": "\"2026-12-01.7\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -12806,11 +12775,6 @@
           ]
         },
         {
-          "name": "FeedbackRating",
-          "kind": "defined",
-          "underlying": "string"
-        },
-        {
           "name": "FeedbackRequest",
           "kind": "struct",
           "fields": [
@@ -12835,14 +12799,9 @@
               "tag": "json:\"itemId,omitempty\""
             },
             {
-              "name": "Rating",
-              "type": "FeedbackRating",
-              "tag": "json:\"rating,omitempty\""
-            },
-            {
-              "name": "Text",
+              "name": "Payload",
               "type": "string",
-              "tag": "json:\"text,omitempty\""
+              "tag": "json:\"payload\""
             }
           ]
         },

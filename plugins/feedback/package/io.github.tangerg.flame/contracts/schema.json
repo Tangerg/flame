@@ -27,8 +27,8 @@
         "itemId": {
           "type": "string"
         },
-        "rating": {
-          "type": "string"
+        "payload": {
+          "$ref": "#/$defs/PrepareV2InputValueJSON"
         },
         "runId": {
           "type": "string"
@@ -38,30 +38,18 @@
         },
         "source": {
           "$ref": "#/$defs/ContributionSource"
-        },
-        "text": {
-          "type": "string"
         }
       },
+      "required": [
+        "payload"
+      ],
       "type": "object"
     },
-    "FeedbackSignal": {
-      "additionalProperties": false,
-      "properties": {
-        "rating": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "PrepareV1Input": {
+    "PrepareV2Input": {
       "$ref": "#/$defs/FeedbackDraft"
     },
-    "PrepareV1Output": {
-      "$ref": "#/$defs/FeedbackSignal"
-    }
+    "PrepareV2InputValueJSON": true,
+    "PrepareV2Output": {},
+    "PrepareV2OutputValueJSON": true
   }
 }

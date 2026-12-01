@@ -16,7 +16,7 @@ func IsolatedPluginArguments(executable, release, data string, arguments []strin
 		return nil, err
 	}
 	var profile strings.Builder
-	profile.WriteString("(version 1)\n(deny default)\n(allow signal (target self))\n(allow sysctl-read)\n")
+	profile.WriteString("(version 1)\n(deny default)\n(allow signal (target self))\n(allow sysctl-read (sysctl-name \"hw.ncpu\" \"hw.pagesize\" \"hw.pagesize_compat\"))\n")
 	// dyld opens the root directory during initialization.
 	profile.WriteString("(allow file-read-data (literal \"/\"))\n")
 	fmt.Fprintf(&profile, "(allow process-exec (literal %s))\n", strconv.Quote(executable))

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "2026-12-01.6",
+  "protocolVersion": "2026-12-01.7",
   "$defs": {
     "AcquirePluginComponentRequest": {
       "type": "object",
@@ -2342,13 +2342,6 @@
         "enabled"
       ]
     },
-    "FeedbackRating": {
-      "type": "string",
-      "enum": [
-        "positive",
-        "negative"
-      ]
-    },
     "FeedbackRequest": {
       "type": "object",
       "properties": {
@@ -2357,8 +2350,9 @@
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
-        "rating": {
-          "$ref": "#/$defs/FeedbackRating"
+        "payload": {
+          "type": "string",
+          "pattern": "\\S"
         },
         "runId": {
           "type": "string",
@@ -2372,27 +2366,10 @@
         },
         "source": {
           "$ref": "#/$defs/ContributionSource"
-        },
-        "text": {
-          "type": "string",
-          "pattern": "\\S"
         }
       },
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "required": [
-                "rating"
-              ]
-            },
-            {
-              "required": [
-                "text"
-              ]
-            }
-          ]
-        }
+      "required": [
+        "payload"
       ]
     },
     "FieldError": {

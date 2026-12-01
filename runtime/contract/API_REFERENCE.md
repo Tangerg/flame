@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-01.6` · 117 methods
+Protocol `2026-12-01.7` · 117 methods
 
 ## Methods
 
@@ -1024,7 +1024,7 @@ TypeScript validator from this single registry projection.
 | `FeedbackRequest` | `runId` | `maxLength(256)` |
 | `FeedbackRequest` | `itemId` | `identity` |
 | `FeedbackRequest` | `itemId` | `maxLength(256)` |
-| `FeedbackRequest` | `text` | `pattern("\\S")` |
+| `FeedbackRequest` | `payload` | `pattern("\\S")` |
 | `SkillNameRequest` | `name` | `pattern("\\S")` |
 | `SkillDetailRequest` | `name` | `pattern("\\S")` |
 | `SkillDiagnostic` | `name` | `pattern("\\S")` |

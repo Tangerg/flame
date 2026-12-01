@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -19,18 +18,17 @@ type feedbackScreens struct {
 }
 
 func (f *feedbackScreens) recordLatest(source extension.ContributionSource, argument string) error {
-	ratingText, note, _ := strings.Cut(strings.TrimSpace(argument), " ")
-	rating := protocol.FeedbackRating(ratingText)
-	if err := protocol.ValidateWireTree(protocol.FeedbackRequest{Rating: rating}); err != nil {
-		return fmt.Errorf("rating must be %s or %s, optionally followed by a note", protocol.FeedbackPositive, protocol.FeedbackNegative)
+	payload := strings.TrimSpace(argument)
+	if payload == "" {
+		return errors.New("provide the feedback payload as JSON")
 	}
 	runID, itemID := latestAssistantTarget(f.runs.conversation().Blocks())
 	if itemID == "" {
-		return errors.New("there is no finished assistant response to rate")
+		return errors.New("there is no finished assistant response for feedback")
 	}
 	request := protocol.FeedbackRequest{
 		Source: &source, SessionID: f.session.current.ID, RunID: runID, ItemID: itemID,
-		Rating: rating, Text: strings.TrimSpace(note),
+		Payload: payload,
 	}
 	f.status.note("recording feedback")
 	if !f.tasks.application(feedbackOperation,
@@ -42,7 +40,7 @@ func (f *feedbackScreens) recordLatest(source extension.ContributionSource, argu
 				f.message("record feedback failed: " + err.Error())
 				return
 			}
-			f.message("feedback recorded · " + string(recorded.Rating) + format.Separator + "assistant item " + shortIdentity(recorded.ItemID))
+			f.message("feedback recorded" + format.Separator + "assistant item " + shortIdentity(recorded.ItemID))
 		},
 	) {
 		return feedbackOperation.busy()

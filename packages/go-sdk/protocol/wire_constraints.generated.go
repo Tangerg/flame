@@ -1064,13 +1064,8 @@ func (f FeedbackRequest) validateWire(object wireObject) []FieldError {
 			maxLength("itemId", f.ItemID, 256),
 		)
 	}
-	if object.present("text") {
-		violations.add(
-			textPattern("text", f.Text, "\\S"),
-		)
-	}
 	violations.add(
-		requiredAny([]string{"rating", "text"}, object),
+		textPattern("payload", f.Payload, "\\S"),
 	)
 	return violations
 }

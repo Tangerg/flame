@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
@@ -45,7 +46,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := rt.CreateFeedback(t.Context(), protocol.FeedbackRequest{
-		SessionID: ses.ID, Rating: protocol.FeedbackNegative, Text: "  misses the requested behavior  ",
+		SessionID: ses.ID, Payload: `{"rating":"negative","text":"  misses the requested behavior  "}`,
 	}, protocol.CommandOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -181,8 +182,9 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		t.Fatalf("Tool attempt history = %+v", trajectory.ToolAttempts)
 	}
 	if !slices.ContainsFunc(trajectory.Annotations, func(entry protocol.SessionAnnotation) bool {
-		var signal protocol.FeedbackRequest
-		return json.Unmarshal(entry.Content, &signal) == nil && signal.Text == "  misses the requested behavior  " && signal.Rating == protocol.FeedbackNegative && entry.Source.ContractReference == "flame.feedback.v1"
+		var signal map[string]string
+		return json.Unmarshal(entry.Content, &signal) == nil && signal["text"] == "  misses the requested behavior  " &&
+			signal["rating"] == "negative" && entry.Source.ContractReference == pluginsdk.FeedbackReference
 	}) {
 		t.Fatal("export rewrote the user's independent quality signal")
 	}

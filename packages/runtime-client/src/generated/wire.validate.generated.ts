@@ -92,7 +92,6 @@ export type WireTypeName =
   | "FailurePolicy"
   | "FeatureCapability"
   | "FeaturePreference"
-  | "FeedbackRating"
   | "FeedbackRequest"
   | "FieldError"
   | "FileContent"
@@ -1225,18 +1224,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   FeaturePreference: object({
     enabled: flag(),
   }, ["enabled"]),
-  FeedbackRating: enumOf(["positive", "negative"]),
-  FeedbackRequest: allOf([
-    object({
-      itemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      rating: ref(() => CHECKS.FeedbackRating),
-      runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      source: ref(() => CHECKS.ContributionSource),
-      text: allOf([text(), pattern("\\S")]),
-    }, []),
-    anyOf([fields({}, ["rating"]), fields({}, ["text"])]),
-  ]),
+  FeedbackRequest: object({
+    itemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    payload: allOf([text(), pattern("\\S")]),
+    runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    source: ref(() => CHECKS.ContributionSource),
+  }, ["payload"]),
   FieldError: object({
     detail: allOf([text(), minLength(1)]),
     field: allOf([text(), minLength(1)]),

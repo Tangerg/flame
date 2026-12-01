@@ -4,22 +4,17 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 
 	"github.com/Tangerg/frame"
+	framevalue "github.com/Tangerg/frame/value"
 )
 
-const FeedbackReference = "flame.feedback.v1"
+const FeedbackReference = "flame.feedback.v2"
 
-type FeedbackSignal struct {
-	Rating protocol.FeedbackRating `json:"rating,omitempty"`
-	Text   string                  `json:"text,omitempty"`
-}
-
-func PrepareFeedbackMethod() (*pluginmcp.Method[extension.FeedbackDraft, FeedbackSignal], error) {
-	return pluginmcp.NewMethod[extension.FeedbackDraft, FeedbackSignal](frame.MethodConfig{
-		Name: "flame.feedback/prepare.v1", Kind: frame.Command, Target: extension.ScopeInstallation,
-		Description: "Prepare the immutable quality observation for this command and retain its original decision.",
+func PrepareFeedbackMethod() (*pluginmcp.Method[extension.FeedbackDraft, framevalue.JSON], error) {
+	return pluginmcp.NewMethod[extension.FeedbackDraft, framevalue.JSON](frame.MethodConfig{
+		Name: "flame.feedback/prepare.v2", Kind: frame.Command, Target: extension.ScopeInstallation,
+		Description: "Prepare opaque JSON for this feedback command and retain its original decision.",
 	})
 }
 

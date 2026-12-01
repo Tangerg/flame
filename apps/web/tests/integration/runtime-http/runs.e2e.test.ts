@@ -1002,7 +1002,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     await runtimeEvents.return?.();
   }, 30_000);
 
-  it("aggregates durable usage and accepts write-only feedback", async () => {
+  it("aggregates durable usage and records a provider-owned assessment", async () => {
     const session = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
       title: "HTTP usage and feedback",
@@ -1023,15 +1023,30 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     const agentItem = items.find((item) => item.type === "agentMessage");
     if (!agentItem) throw new Error("metered run omitted its agent item");
 
+    const assessment = {
+      criteria: { completeness: "partiallyMet", traceability: "met" },
+      text: " HTTP feedback marker ",
+    };
     await expect(
       fixture.client.feedback.create({
         sessionId: session.id,
         runId: started.result.runId,
         itemId: agentItem.id,
-        rating: "positive",
-        text: "HTTP feedback marker",
+        payload: JSON.stringify(assessment),
       }),
     ).resolves.toBeUndefined();
+    const evidence = await fixture.client.sessions.exportTrajectory({
+      sessionId: session.id,
+    });
+    expect(evidence.trajectory.annotations).toEqual([
+      expect.objectContaining({
+        sessionId: session.id,
+        runId: started.result.runId,
+        itemId: agentItem.id,
+        source: expect.objectContaining({ contractRef: "flame.feedback.v2" }),
+        content: assessment,
+      }),
+    ]);
 
     const usage = await fixture.client.usage.session(asSessionId(session.id));
     expect(usage.byModel).toEqual(

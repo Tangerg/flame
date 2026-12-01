@@ -130,18 +130,10 @@ func registerObjectConstraints(s *Shapes) {
 }
 
 func registerRequiredAnyConstraints(s *Shapes) {
-	for _, constrained := range []struct {
-		goType      reflect.Type
-		requiredAny []string
-	}{
-		{goType: typeOf[protocol.ModelTokenLimits](), requiredAny: []string{"contextWindow", "maxInputTokens", "maxOutputTokens"}},
-		{goType: typeOf[protocol.FeedbackRequest](), requiredAny: []string{"rating", "text"}},
-	} {
-		s.constraint(ObjectConstraintSpec{
-			GoType: constrained.goType,
-			Rules:  []ConditionalRule{{RequiredAny: constrained.requiredAny}},
-		})
-	}
+	s.constraint(ObjectConstraintSpec{
+		GoType: typeOf[protocol.ModelTokenLimits](),
+		Rules:  []ConditionalRule{{RequiredAny: []string{"contextWindow", "maxInputTokens", "maxOutputTokens"}}},
+	})
 }
 
 func registerCarriedShapes(s *Shapes) {

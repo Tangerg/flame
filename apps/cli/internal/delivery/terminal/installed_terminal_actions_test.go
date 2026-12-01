@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
@@ -96,8 +95,8 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	connection, source := openTerminalIntegrationRuntime(t, provider)
 	feedback := terminalActionInstallation(t, connection, "flame.feedback")
 	host := openSessionNavigationTerminal(t, connection, connection, source)
-	invokeTerminalAction(t, host, "/feedback positive before any reply")
-	host.Shows(t, "there is no finished assistant response to rate")
+	invokeTerminalAction(t, host, `/feedback {"rating":"positive"}`)
+	host.Shows(t, "there is no finished assistant response for feedback")
 
 	invokeTerminalAction(t, host, "A prompt with a finished reply")
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
@@ -127,7 +126,7 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 		return false
 	})
 	const note = "The terminal vote kept its original reply"
-	invokeTerminalAction(t, host, "/feedback positive "+note)
+	invokeTerminalAction(t, host, `/feedback {"rating":"positive","text":"`+note+`"}`)
 	host.Shows(t, "feedback recorded")
 
 	request, err := json.Marshal(protocol.ExportTrajectoryRequest{SessionID: source.ID})
@@ -158,8 +157,8 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	if vote.SessionID != source.ID || vote.RunID != reply.RunID || vote.ItemID != reply.ID || vote.Source.ContributionSource != expected {
 		t.Fatalf("feedback attached to the wrong source or item: %+v", vote)
 	}
-	var signal plugin.FeedbackSignal
-	if err := json.Unmarshal(vote.Content, &signal); err != nil || signal.Text != note || signal.Rating != protocol.FeedbackPositive {
+	var signal map[string]string
+	if err := json.Unmarshal(vote.Content, &signal); err != nil || signal["text"] != note || signal["rating"] != "positive" {
 		t.Fatalf("invalid annotation: %+v, %v", signal, err)
 	}
 }

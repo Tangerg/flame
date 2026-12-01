@@ -141,10 +141,10 @@ uses this mode for Feedback and Session investigation.
 Declare `"isolated": true` in the Flame declaration for a release that serves
 explicit installation-scoped queries through one packaged native backend.
 The release is admitted with that execution profile. Its backend starts on
-the first explicit call. Runtime grants a read-only release directory and
-a private writable installation directory, with an environment built from
-those paths. macOS Seatbelt denies host file contents, network access and
-child processes. The profile supports only queries and carries no Host callback,
+the first explicit call. It can read the sealed release and system libraries.
+Its private installation directory is writable, and its environment is built
+from those paths. macOS Seatbelt blocks access to other file contents, network
+access and child processes. The profile supports queries with no Host callback,
 native component, Tool discovery or automation grant. Systems without Seatbelt
 report the backend unavailable.
 

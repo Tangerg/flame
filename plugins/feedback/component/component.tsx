@@ -12,10 +12,12 @@ import {
   mutationSettlementIsUnknown,
   type MutationPromise,
 } from "@flame/runtime-client";
-import type { FeedbackRating } from "@flame/runtime-client/wire";
 import { IconButton } from "@flame/ui";
 import { ThumbsUp, ThumbsDown } from "@flame/icons/react";
 import { catalogs } from "./catalogs";
+import { ratings as choices } from "./ratings.generated";
+
+type FeedbackRating = (typeof choices)[keyof typeof choices];
 
 type Attempt = { rating: FeedbackRating; command: MutationPromise<void> };
 type Selection = {
@@ -96,13 +98,13 @@ export const RateResponse = defineComponent((source) => {
     if (!message || message.role !== "assistant" || !binding) return null;
     return (
       <>
-        {(["positive", "negative"] as const).map((rating) => (
+        {Object.values(choices).map((rating) => (
           <IconButton
             key={rating}
             size="sm"
             quiet
-            icon={rating === "positive" ? ThumbsUp : ThumbsDown}
-            aria-label={t(rating === "positive" ? "good" : "poor")}
+            icon={rating === choices.positive ? ThumbsUp : ThumbsDown}
+            aria-label={t(rating === choices.positive ? "good" : "poor")}
             aria-pressed={state.accepted === rating}
             disabled={
               state.busy ||
@@ -119,7 +121,7 @@ export const RateResponse = defineComponent((source) => {
                   sessionId: asSessionId(message.sessionId),
                   runId: message.runId ? asRunId(message.runId) : undefined,
                   itemId: asItemId(message.itemId),
-                  rating,
+                  payload: JSON.stringify({ rating }),
                 }),
               )
             }

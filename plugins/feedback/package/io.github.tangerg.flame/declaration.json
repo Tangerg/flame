@@ -23,7 +23,7 @@
   "terminalViews": [
     {
       "id": "feedback",
-      "title": "Rate the latest assistant response",
+      "title": "Submit feedback JSON for the latest assistant response",
       "hostAction": "recordFeedback",
       "contribution": "feedback"
     }

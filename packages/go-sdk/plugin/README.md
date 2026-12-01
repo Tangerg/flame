@@ -725,6 +725,14 @@ and proves malformed arguments cannot reach approval or mutation. The test's
 provider omits usage: recovery preserves that absence instead of inventing tokens
 or a known price. No graphical component is loaded.
 
+## Feedback provider
+
+`FeedbackContract` selects a provider for `flame.feedback.v2`. The command
+receives the original target references and an admitted JSON payload. The
+provider owns its observation semantics and returns the JSON to retain.
+Runtime commits that result and its command acknowledgement with the exact
+provider and original Session, Run and Item identities.
+
 ## Compaction strategy
 
 `CompactionContract` declares the selectable `flame.compaction.v1` role.
