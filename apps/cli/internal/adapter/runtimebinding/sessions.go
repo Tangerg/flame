@@ -10,14 +10,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type sessionCatalogBinding interface {
-	ListSessions(context.Context, protocol.ListSessionsRequest, protocol.CallOptions) (*protocol.Page[protocol.Session], error)
-	CreateSession(context.Context, protocol.CreateSessionRequest, protocol.CommandOptions) (*protocol.Session, error)
-	UpdateSession(context.Context, protocol.UpdateSessionRequest, protocol.CommandOptions) (*protocol.Session, error)
-	ForkSession(context.Context, protocol.ForkSessionRequest, protocol.CommandOptions) (*protocol.Session, error)
-	DeleteSession(context.Context, protocol.DeleteSessionRequest, protocol.CommandOptions) error
-}
-
 func (r *Connection) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {
 	query, err := query.Normalize()
 	if err != nil {
@@ -38,7 +30,7 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 	if query.Workspace != "" {
 		request.Workspace = &protocol.WorkspaceRef{Path: query.Workspace}
 	}
-	page, err := r.sessionCatalog.ListSessions(ctx, request, r.callOptions())
+	page, err := r.client.ListSessions(ctx, request, r.callOptions())
 	if err != nil {
 		return conversation.SessionPage{}, classifyError(err)
 	}
@@ -100,7 +92,7 @@ func (r *Connection) CreateSession(ctx context.Context, input conversation.Creat
 	if validated.Workspace != "" {
 		request.Workspace = &protocol.WorkspaceRef{Path: validated.Workspace}
 	}
-	created, err := r.sessionCatalog.CreateSession(ctx, request, options)
+	created, err := r.client.CreateSession(ctx, request, options)
 	return projectSessionResult("create session", "", created, err)
 }
 
@@ -133,7 +125,7 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 	if validated.Workspace != nil {
 		request.Workspace = &protocol.WorkspaceRef{Path: *validated.Workspace}
 	}
-	updated, err := r.sessionCatalog.UpdateSession(ctx, request, options)
+	updated, err := r.client.UpdateSession(ctx, request, options)
 	return projectSessionResult("update session", input.SessionID, updated, err)
 }
 
@@ -142,7 +134,7 @@ func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSes
 	if err != nil {
 		return conversation.Session{}, err
 	}
-	forked, err := r.sessionCatalog.ForkSession(ctx, protocol.ForkSessionRequest{
+	forked, err := r.client.ForkSession(ctx, protocol.ForkSessionRequest{
 		SessionID: input.SessionID, FromRunID: input.FromRunID, Title: input.Title,
 	}, options)
 	return projectSessionResult("fork session", "", forked, err)
@@ -170,5 +162,5 @@ func (r *Connection) DeleteSession(ctx context.Context, input conversation.Delet
 	if err != nil {
 		return err
 	}
-	return classifyError(r.sessionCatalog.DeleteSession(ctx, protocol.DeleteSessionRequest{SessionID: input.SessionID}, options))
+	return classifyError(r.client.DeleteSession(ctx, protocol.DeleteSessionRequest{SessionID: input.SessionID}, options))
 }

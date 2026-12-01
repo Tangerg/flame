@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -200,7 +201,11 @@ func (r *Runtime) CreateSession(ctx context.Context, in conversation.CreateSessi
 	}
 	workspace := strings.TrimSpace(in.Workspace)
 	if workspace == "" {
-		return conversation.Session{}, errors.New("mock: workspace is required")
+		var err error
+		workspace, err = os.UserHomeDir()
+		if err != nil {
+			return conversation.Session{}, err
+		}
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

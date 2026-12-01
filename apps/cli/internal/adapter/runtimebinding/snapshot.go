@@ -10,10 +10,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type snapshotBinding interface {
-	GetSessionSnapshot(context.Context, protocol.GetSessionSnapshotRequest, protocol.CallOptions) (*protocol.SessionSnapshot, error)
-}
-
 type coldRead struct {
 	session    protocol.Session
 	runs       []protocol.RunRef
@@ -30,7 +26,7 @@ func (r *Connection) GetSession(ctx context.Context, sessionID string) (conversa
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return conversation.SessionSnapshot{}, fmt.Errorf("get session: %w", err)
 	}
-	snapshot, err := r.snapshot.GetSessionSnapshot(ctx, request, r.callOptions())
+	snapshot, err := r.client.GetSessionSnapshot(ctx, request, r.callOptions())
 	if err != nil {
 		return conversation.SessionSnapshot{}, classifyError(err)
 	}

@@ -9,23 +9,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type mcpBinding interface {
-	GetMCPToolExposure(context.Context, protocol.MCPServerRequest, protocol.CallOptions) (*protocol.MCPToolExposure, error)
-	SetMCPToolExposure(context.Context, protocol.SetMCPToolExposureRequest, protocol.CommandOptions) error
-
-	ListMCPServers(context.Context, protocol.CallOptions) (*protocol.Page[protocol.MCPServer], error)
-	CreateMCPServer(context.Context, protocol.MCPServerCandidate, protocol.CommandOptions) error
-	UpdateMCPServer(context.Context, protocol.UpdateMCPServerRequest, protocol.CommandOptions) error
-	DeleteMCPServer(context.Context, protocol.MCPDirectoryTarget, protocol.CommandOptions) error
-	TestMCPServer(context.Context, protocol.MCPServerCandidate, protocol.CallOptions) (*protocol.MCPTestResult, error)
-	ListMCPTools(context.Context, protocol.MCPListToolsRequest, protocol.CallOptions) (*protocol.Page[protocol.MCPTool], error)
-	ReconnectMCPServer(context.Context, protocol.MCPServerRequest, protocol.CommandOptions) error
-	CreateMCPAuthorizationAttempt(context.Context, protocol.CreateMCPAuthorizationAttemptRequest, protocol.CommandOptions) (*protocol.MCPAuthorizationAttemptRef, error)
-	GetMCPAuthorizationAttempt(context.Context, protocol.MCPAuthorizationAttemptRef, protocol.CallOptions) (*protocol.MCPAuthorizationAttempt, error)
-}
-
 func (r *Connection) Servers(ctx context.Context) ([]protocol.MCPServer, error) {
-	page, err := r.mcp.ListMCPServers(ctx, r.callOptions())
+	page, err := r.client.ListMCPServers(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -41,7 +26,7 @@ func (r *Connection) CreateServer(ctx context.Context, commandID authoring.Comma
 	if err != nil {
 		return err
 	}
-	return classifyError(r.mcp.CreateMCPServer(ctx, candidate, options))
+	return classifyError(r.client.CreateMCPServer(ctx, candidate, options))
 }
 
 func (r *Connection) UpdateServer(ctx context.Context, commandID authoring.CommandID, update protocol.UpdateMCPServerRequest) error {
@@ -49,14 +34,14 @@ func (r *Connection) UpdateServer(ctx context.Context, commandID authoring.Comma
 	if err != nil {
 		return err
 	}
-	return classifyError(r.mcp.UpdateMCPServer(ctx, update, options))
+	return classifyError(r.client.UpdateMCPServer(ctx, update, options))
 }
 
 func (r *Connection) DeleteServer(ctx context.Context, target protocol.MCPDirectoryTarget) error {
 	if err := protocol.ValidateWireTree(target); err != nil {
 		return fmt.Errorf("delete MCP server: %w", err)
 	}
-	return classifyError(r.mcp.DeleteMCPServer(ctx, target, r.commandOptions()))
+	return classifyError(r.client.DeleteMCPServer(ctx, target, r.commandOptions()))
 }
 
 func (r *Connection) ReconnectServer(ctx context.Context, server protocol.MCPServerID) error {
@@ -64,11 +49,11 @@ func (r *Connection) ReconnectServer(ctx context.Context, server protocol.MCPSer
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return fmt.Errorf("reconnect MCP server: %w", err)
 	}
-	return classifyError(r.mcp.ReconnectMCPServer(ctx, request, r.commandOptions()))
+	return classifyError(r.client.ReconnectMCPServer(ctx, request, r.commandOptions()))
 }
 
 func (r *Connection) TestServer(ctx context.Context, candidate protocol.MCPServerCandidate) (protocol.MCPTestOutcome, error) {
-	result, err := r.mcp.TestMCPServer(ctx, candidate, r.callOptions())
+	result, err := r.client.TestMCPServer(ctx, candidate, r.callOptions())
 	if err != nil {
 		return "", classifyError(err)
 	}
@@ -86,7 +71,7 @@ func (r *Connection) Tools(ctx context.Context, server *protocol.MCPServerID) ([
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return nil, fmt.Errorf("list MCP tools: %w", err)
 	}
-	page, err := r.mcp.ListMCPTools(ctx, request, r.callOptions())
+	page, err := r.client.ListMCPTools(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -111,7 +96,7 @@ func (r *Connection) StartAuthorization(ctx context.Context, commandID authoring
 	if err != nil {
 		return mcp.AuthorizationReference{}, err
 	}
-	result, err := r.mcp.CreateMCPAuthorizationAttempt(ctx, request, options)
+	result, err := r.client.CreateMCPAuthorizationAttempt(ctx, request, options)
 	if err != nil {
 		return mcp.AuthorizationReference{}, classifyError(err)
 	}
@@ -130,7 +115,7 @@ func (r *Connection) GetAuthorization(ctx context.Context, reference mcp.Authori
 		return protocol.MCPAuthorizationAttempt{}, fmt.Errorf("get MCP authorization: %w", err)
 	}
 	request := protocol.MCPAuthorizationAttemptRef{AttemptID: reference.ID}
-	result, err := r.mcp.GetMCPAuthorizationAttempt(ctx, request, r.callOptions())
+	result, err := r.client.GetMCPAuthorizationAttempt(ctx, request, r.callOptions())
 	if err != nil {
 		return protocol.MCPAuthorizationAttempt{}, classifyError(err)
 	}
@@ -161,7 +146,7 @@ func (r *Connection) ToolExposure(ctx context.Context, server protocol.MCPServer
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return protocol.MCPToolExposure{}, err
 	}
-	result, err := r.mcp.GetMCPToolExposure(ctx, request, r.callOptions())
+	result, err := r.client.GetMCPToolExposure(ctx, request, r.callOptions())
 	if err != nil {
 		return protocol.MCPToolExposure{}, classifyError(err)
 	}
@@ -175,5 +160,5 @@ func (r *Connection) SetToolExposure(ctx context.Context, request protocol.SetMC
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return err
 	}
-	return classifyError(r.mcp.SetMCPToolExposure(ctx, request, r.commandOptions()))
+	return classifyError(r.client.SetMCPToolExposure(ctx, request, r.commandOptions()))
 }

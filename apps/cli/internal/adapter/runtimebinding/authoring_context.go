@@ -8,10 +8,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type authoringContextBinding interface {
-	ListAgentDocs(context.Context, protocol.WorkspaceQuery, protocol.CallOptions) (*protocol.Page[protocol.AgentDoc], error)
-}
-
 type AuthoringContext struct{ runtime *Connection }
 
 func (a *AuthoringContext) Documents(ctx context.Context, workspacePath string) ([]protocol.AgentDoc, error) {
@@ -20,7 +16,7 @@ func (a *AuthoringContext) Documents(ctx context.Context, workspacePath string) 
 	if err != nil {
 		return nil, err
 	}
-	page, err := r.authoringContext.ListAgentDocs(ctx, query, r.callOptions())
+	page, err := r.client.ListAgentDocs(ctx, query, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}

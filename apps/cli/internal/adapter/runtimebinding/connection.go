@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"sync"
 
@@ -17,7 +18,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
-	"os"
 )
 
 const clientName = "flame-cli"
@@ -36,35 +36,10 @@ type Config struct {
 	RemoteToken   string
 }
 
-type discoveryBinding interface {
-	Discover(context.Context, protocol.CallOptions) (*protocol.DiscoverResponse, error)
-}
-
 type Connection struct {
-	client           *runtimeclient.Client
-	discovery        discoveryBinding
-	modelCatalog     modelCatalogBinding
-	approvals        approvalBinding
-	sessionCatalog   sessionCatalogBinding
-	snapshot         snapshotBinding
-	runCatalog       runCatalogBinding
-	runs             runBinding
-	sessions         sessionBinding
-	workspaces       workspaceBinding
-	changes          changeBinding
-	usage            usageBinding
-	modelConfig      modelConfigBinding
-	goals            goalBinding
-	skills           skillBinding
-	plugins          pluginBinding
-	mcp              mcpBinding
-	diagnosticTools  diagnosticToolBinding
-	authoringContext authoringContextBinding
-	hooks            hookBinding
-	feedback         feedbackBinding
-	meta             protocol.RequestMeta
-	loadAttachment   attachmentLoader
-	profile          Profile
+	client  *runtimeclient.Client
+	meta    protocol.RequestMeta
+	profile Profile
 }
 
 var _ changefeed.Source = (*Connection)(nil)
@@ -93,36 +68,15 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 	}
 
 	connection := &Connection{
-		client:           binding,
-		discovery:        binding,
-		modelCatalog:     binding,
-		approvals:        binding,
-		sessionCatalog:   binding,
-		snapshot:         binding,
-		runCatalog:       binding,
-		runs:             binding,
-		sessions:         binding,
-		workspaces:       binding,
-		changes:          binding,
-		usage:            binding,
-		modelConfig:      binding,
-		goals:            binding,
-		skills:           binding,
-		plugins:          binding,
-		mcp:              binding,
-		diagnosticTools:  binding,
-		authoringContext: binding,
-		hooks:            binding,
-		feedback:         binding,
-		meta:             requestMeta(cfg.ClientVersion),
-		loadAttachment:   loadAttachmentFile,
+		client: binding,
+		meta:   requestMeta(cfg.ClientVersion),
 	}
-	discovery, err := connection.discovery.Discover(ctx, connection.callOptions())
+	discovery, err := connection.client.Discover(ctx, connection.callOptions())
 	if err == nil {
 		connection.profile, err = NewProfile(discovery, connection.meta.ClientCapabilities)
 	}
 	if err != nil {
-		return connection, classifyError(err)
+		return nil, errors.Join(classifyError(err), binding.Close())
 	}
 	return connection, nil
 }
@@ -207,12 +161,6 @@ func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 	return nil
 }
 
-func (r *Connection) close(ctx context.Context) error {
-	return classifyError(r.client.Close())
-}
-
-// A failed open may be retried after successful cleanup; incomplete cleanup moves
-// the owner into shutdown until the connection is closed.
 type Owner struct {
 	mu         sync.Mutex
 	config     Config
@@ -239,24 +187,11 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 	}
 	opened, err := openConnection(ctx, o.config, target)
 	if err != nil {
-		if opened != nil {
-			err = o.rejectOpen(ctx, opened, err)
-		}
 		return nil, err
 	}
 	o.connection = opened
 	o.target = target
 	return opened, nil
-}
-
-func (o *Owner) rejectOpen(ctx context.Context, opened *Connection, openErr error) error {
-	closeErr := opened.close(ctx)
-	if closeErr == nil {
-		return openErr
-	}
-	o.connection = opened
-	o.closing = true
-	return errors.Join(openErr, fmt.Errorf("close runtime after failed negotiation: %w", closeErr))
 }
 
 func (r *Connection) Profile() Profile { return r.profile }
@@ -286,22 +221,15 @@ func (r *Connection) requireFeature(name string) error {
 	return fmt.Errorf("%w: runtime capability %q was not negotiated", conversation.ErrIncompatibleRuntime, name)
 }
 
-func (o *Owner) Shutdown(ctx context.Context) error {
+func (o *Owner) Shutdown(_ context.Context) error {
 	if o == nil {
 		return nil
 	}
 	o.mu.Lock()
+	defer o.mu.Unlock()
 	o.closing = true
-	connection := o.connection
-	o.mu.Unlock()
-	if connection == nil {
+	if o.connection == nil {
 		return nil
 	}
-	if err := connection.close(ctx); err != nil {
-		return err
-	}
-	o.mu.Lock()
-	o.connection = nil
-	o.mu.Unlock()
-	return nil
+	return o.connection.client.Close()
 }

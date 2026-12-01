@@ -12,35 +12,13 @@ import (
 	framecall "github.com/Tangerg/frame/call"
 )
 
-type pluginBinding interface {
-	QueryJSON(context.Context, string, jsontext.Value, protocol.CallOptions) (jsontext.Value, error)
-	GetPluginCommand(context.Context, protocol.PluginCommandRequest, protocol.CallOptions) (*protocol.CallPluginRequest, error)
-	RetirePluginCommand(context.Context, protocol.PluginCommandRequest, protocol.CommandOptions) error
-	ListPluginCompositions(context.Context, protocol.CallOptions) (*protocol.Page[protocol.PluginComposition], error)
-	SetPluginComposition(context.Context, protocol.SetPluginCompositionRequest, protocol.CommandOptions) (*protocol.PluginComposition, error)
-	ResolvePluginComposition(context.Context, protocol.ResolvePluginCompositionRequest, protocol.CallOptions) (*protocol.Page[protocol.PluginOperationBinding], error)
-	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest, protocol.CallOptions) (*protocol.Page[protocol.PluginPointBinding], error)
-	ResolvePluginRequirements(context.Context, protocol.ResolvePluginRequirementsRequest, protocol.CallOptions) (*protocol.Page[protocol.PluginCollaborator], error)
-	CallPlugin(context.Context, protocol.CallPluginRequest, protocol.PluginCallOptions) (*protocol.CallPluginResponse, error)
-	ListPluginProviders(context.Context, protocol.CallOptions) (*protocol.Page[protocol.PluginProviderSelection], error)
-	SelectPluginProvider(context.Context, protocol.SelectPluginProviderRequest, protocol.CommandOptions) (*protocol.PluginProviderSelection, error)
-	ListPlugins(context.Context, protocol.CallOptions) (*protocol.Page[protocol.PluginInstallation], error)
-	InstallPlugin(context.Context, protocol.InstallPluginRequest, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
-	StagePlugin(context.Context, protocol.StagePluginRequest, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
-	SelectPlugin(context.Context, protocol.PluginReleaseRef, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
-	SetPluginReleaseTracking(context.Context, protocol.SetPluginReleaseTrackingRequest, protocol.CommandOptions) (*protocol.PluginReleaseTracking, error)
-	ConfigurePlugin(context.Context, protocol.ConfigurePluginRequest, protocol.CommandOptions) (*protocol.PluginReleaseRef, error)
-	SetPluginEnablement(context.Context, protocol.SetPluginEnablementRequest, protocol.CommandOptions) (*protocol.PluginEnablement, error)
-	UninstallPlugin(context.Context, protocol.PluginRequest, protocol.CommandOptions) error
-}
-
 func (r *Connection) QueryJSON(ctx context.Context, method string, input jsontext.Value) (jsontext.Value, error) {
-	output, err := r.plugins.QueryJSON(ctx, method, input, r.callOptions())
+	output, err := r.client.QueryJSON(ctx, method, input, r.callOptions())
 	return output, classifyError(err)
 }
 
 func (r *Connection) GetPluginCommand(ctx context.Context, request protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error) {
-	value, err := r.plugins.GetPluginCommand(ctx, request, r.callOptions())
+	value, err := r.client.GetPluginCommand(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -58,11 +36,11 @@ func (r *Connection) RetirePluginCommand(ctx context.Context, request protocol.P
 	if err != nil {
 		return err
 	}
-	return classifyError(r.plugins.RetirePluginCommand(ctx, request, options))
+	return classifyError(r.client.RetirePluginCommand(ctx, request, options))
 }
 
 func (r *Connection) ListPluginCompositions(ctx context.Context) ([]protocol.PluginComposition, error) {
-	page, err := r.plugins.ListPluginCompositions(ctx, r.callOptions())
+	page, err := r.client.ListPluginCompositions(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -85,7 +63,7 @@ func (r *Connection) SetPluginComposition(ctx context.Context, request protocol.
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.plugins.SetPluginComposition(ctx, request, options)
+	value, err := r.client.SetPluginComposition(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -100,7 +78,7 @@ func (r *Connection) SetPluginComposition(ctx context.Context, request protocol.
 }
 
 func (r *Connection) ResolvePluginComposition(ctx context.Context, request protocol.ResolvePluginCompositionRequest) ([]protocol.PluginOperationBinding, error) {
-	page, err := r.plugins.ResolvePluginComposition(ctx, request, r.callOptions())
+	page, err := r.client.ResolvePluginComposition(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -108,7 +86,7 @@ func (r *Connection) ResolvePluginComposition(ctx context.Context, request proto
 }
 
 func (r *Connection) ResolvePluginPoint(ctx context.Context, request protocol.ResolvePluginPointRequest) ([]protocol.PluginPointBinding, error) {
-	page, err := r.plugins.ResolvePluginPoint(ctx, request, r.callOptions())
+	page, err := r.client.ResolvePluginPoint(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -116,7 +94,7 @@ func (r *Connection) ResolvePluginPoint(ctx context.Context, request protocol.Re
 }
 
 func (r *Connection) ResolvePluginRequirements(ctx context.Context, request protocol.ResolvePluginRequirementsRequest) ([]protocol.PluginCollaborator, error) {
-	page, err := r.plugins.ResolvePluginRequirements(ctx, request, r.callOptions())
+	page, err := r.client.ResolvePluginRequirements(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -133,7 +111,7 @@ func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPlugin
 		options.IdempotencyKey = command.IdempotencyKey
 		options.IdempotencyNamespace = command.IdempotencyNamespace
 	}
-	result, err := r.plugins.CallPlugin(ctx, request, options)
+	result, err := r.client.CallPlugin(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -161,7 +139,7 @@ func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPlugin
 }
 
 func (r *Connection) ListPluginProviders(ctx context.Context) ([]protocol.PluginProviderSelection, error) {
-	page, err := r.plugins.ListPluginProviders(ctx, r.callOptions())
+	page, err := r.client.ListPluginProviders(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -180,7 +158,7 @@ func (r *Connection) SelectPluginProvider(ctx context.Context, request protocol.
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.plugins.SelectPluginProvider(ctx, request, options)
+	value, err := r.client.SelectPluginProvider(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -191,7 +169,7 @@ func (r *Connection) SelectPluginProvider(ctx context.Context, request protocol.
 }
 
 func (r *Connection) ListPlugins(ctx context.Context) ([]protocol.PluginInstallation, error) {
-	page, err := r.plugins.ListPlugins(ctx, r.callOptions())
+	page, err := r.client.ListPlugins(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -212,7 +190,7 @@ func (r *Connection) InstallPlugin(ctx context.Context, request protocol.Install
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.plugins.InstallPlugin(ctx, request, options)
+	value, err := r.client.InstallPlugin(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -227,7 +205,7 @@ func (r *Connection) StagePlugin(ctx context.Context, request protocol.StagePlug
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.plugins.StagePlugin(ctx, request, options)
+	value, err := r.client.StagePlugin(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -242,7 +220,7 @@ func (r *Connection) SelectPlugin(ctx context.Context, request protocol.PluginRe
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.plugins.SelectPlugin(ctx, request, options)
+	value, err := r.client.SelectPlugin(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -257,7 +235,7 @@ func (r *Connection) SetPluginReleaseTracking(ctx context.Context, request proto
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.plugins.SetPluginReleaseTracking(ctx, request, options)
+	value, err := r.client.SetPluginReleaseTracking(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -272,7 +250,7 @@ func (r *Connection) ConfigurePlugin(ctx context.Context, request protocol.Confi
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.plugins.ConfigurePlugin(ctx, request, options)
+	value, err := r.client.ConfigurePlugin(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -287,7 +265,7 @@ func (r *Connection) SetPluginEnablement(ctx context.Context, request protocol.S
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.plugins.SetPluginEnablement(ctx, request, options)
+	value, err := r.client.SetPluginEnablement(ctx, request, options)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -302,5 +280,5 @@ func (r *Connection) UninstallPlugin(ctx context.Context, request protocol.Plugi
 	if err != nil {
 		return err
 	}
-	return classifyError(r.plugins.UninstallPlugin(ctx, request, options))
+	return classifyError(r.client.UninstallPlugin(ctx, request, options))
 }

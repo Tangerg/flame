@@ -8,16 +8,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type workspaceBinding interface {
-	ResolveWorkspace(context.Context, protocol.ResolveWorkspaceRequest, protocol.CallOptions) (*protocol.WorkspaceInfo, error)
-	ListWorkspaces(context.Context, protocol.CallOptions) (*protocol.Page[protocol.WorkspaceSummary], error)
-	ListWorkspaceFileChanges(context.Context, protocol.WorkspaceQuery, protocol.CallOptions) (*protocol.Page[protocol.WorkspaceFileChange], error)
-	GetWorkspaceDiff(context.Context, protocol.GetDiffRequest, protocol.CallOptions) (*protocol.Diff, error)
-	SearchWorkspaceFiles(context.Context, protocol.GrepRequest, protocol.CallOptions) (*protocol.GrepResult, error)
-	ListWorkspaceFiles(context.Context, protocol.ListFilesRequest, protocol.CallOptions) (*protocol.FileListPage, error)
-	ReadWorkspaceFile(context.Context, protocol.ReadFileRequest, protocol.CallOptions) (*protocol.FileContent, error)
-}
-
 const (
 	workspaceFilePageLimit           = 500
 	maximumWorkspaceFilePageRequests = 40
@@ -31,7 +21,7 @@ func (r *Connection) Resolve(ctx context.Context, request workspace.ResolveReque
 	if request.Path != "" {
 		wire.Ref = &protocol.WorkspaceRef{Path: request.Path}
 	}
-	resolved, err := r.workspaces.ResolveWorkspace(ctx, wire, r.callOptions())
+	resolved, err := r.client.ResolveWorkspace(ctx, wire, r.callOptions())
 	if err != nil {
 		return workspace.Workspace{}, classifyError(err)
 	}
@@ -42,7 +32,7 @@ func (r *Connection) Resolve(ctx context.Context, request workspace.ResolveReque
 }
 
 func (r *Connection) List(ctx context.Context) ([]workspace.Summary, error) {
-	page, err := r.workspaces.ListWorkspaces(ctx, r.callOptions())
+	page, err := r.client.ListWorkspaces(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -73,7 +63,7 @@ func (r *Connection) Changes(ctx context.Context, path string) ([]workspace.Chan
 	if err := r.requireFeature(protocol.FeatureGit); err != nil {
 		return nil, err
 	}
-	page, err := r.workspaces.ListWorkspaceFileChanges(ctx, protocol.WorkspaceQuery{
+	page, err := r.client.ListWorkspaceFileChanges(ctx, protocol.WorkspaceQuery{
 		Workspace: protocol.WorkspaceRef{Path: path},
 	}, r.callOptions())
 	if err != nil {
@@ -102,7 +92,7 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 	if err := r.requireFeature(protocol.FeatureGit); err != nil {
 		return workspace.Diff{}, err
 	}
-	value, err := r.workspaces.GetWorkspaceDiff(ctx, protocol.GetDiffRequest{
+	value, err := r.client.GetWorkspaceDiff(ctx, protocol.GetDiffRequest{
 		Workspace: protocol.WorkspaceRef{Path: request.Workspace}, Path: request.Path,
 		Mode: request.Mode, Format: request.Format, Limit: protocolOptionalPositiveInt(request.RowLimit.Rows()),
 	}, r.callOptions())
@@ -130,7 +120,7 @@ func (r *Connection) Search(ctx context.Context, request workspace.SearchRequest
 	if err := request.Validate(); err != nil {
 		return workspace.SearchResult{}, err
 	}
-	value, err := r.workspaces.SearchWorkspaceFiles(ctx, protocol.GrepRequest{
+	value, err := r.client.SearchWorkspaceFiles(ctx, protocol.GrepRequest{
 		Workspace: protocol.WorkspaceRef{Path: request.Workspace}, Query: request.Query,
 		Path: request.Path, Limit: protocolOptionalPositiveInt(request.Limit.Matches()), ScanAll: request.ScanAll,
 	}, r.callOptions())
@@ -175,7 +165,7 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 			return workspace.FileListing{}, err
 		}
 		cursor := cursors.cursor()
-		page, err := r.workspaces.ListWorkspaceFiles(ctx, protocol.ListFilesRequest{
+		page, err := r.client.ListWorkspaceFiles(ctx, protocol.ListFilesRequest{
 			Workspace: protocol.WorkspaceRef{Path: request.Workspace}, Path: request.Path, Glob: request.Glob,
 			Recursive: request.Recursive, IncludeIgnored: request.IncludeIgnored,
 			PageQuery: protocol.PageQuery{Limit: protocolPositiveInt(workspaceFilePageLimit), Cursor: cursor},
@@ -210,7 +200,7 @@ func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 		return workspace.FileContent{}, err
 	}
 	start, end := request.Range.Bounds()
-	value, err := r.workspaces.ReadWorkspaceFile(ctx, protocol.ReadFileRequest{
+	value, err := r.client.ReadWorkspaceFile(ctx, protocol.ReadFileRequest{
 		Workspace: protocol.WorkspaceRef{Path: request.Workspace}, Path: request.Path,
 		StartLine: protocolOptionalPositiveInt(start), EndLine: protocolOptionalPositiveInt(end),
 		MaxBytes: protocolOptionalPositiveInt(request.ByteLimit.Bytes()),

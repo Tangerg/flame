@@ -27,8 +27,6 @@ func (a attachmentTooLargeError) Error() string {
 	return fmt.Sprintf("file exceeds %d bytes", a.maximumBytes)
 }
 
-type attachmentLoader func(context.Context, string, int64) ([]byte, error)
-
 func loadAttachmentFile(ctx context.Context, path string, maximumBytes int64) (_ []byte, err error) {
 	if causeErr := context.Cause(ctx); causeErr != nil {
 		return nil, causeErr
@@ -116,7 +114,7 @@ func (r *Connection) PrepareInput(ctx context.Context, message authoring.Message
 		if err := context.Cause(ctx); err != nil {
 			return nil, err
 		}
-		data, err := r.loadAttachment(ctx, attachment.Path, authoring.MaxAttachmentBytes)
+		data, err := loadAttachmentFile(ctx, attachment.Path, authoring.MaxAttachmentBytes)
 		if err != nil {
 			return nil, fmt.Errorf("read attachment %q: %w", attachment.Name, err)
 		}

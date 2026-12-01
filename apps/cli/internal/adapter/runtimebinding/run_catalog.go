@@ -9,16 +9,11 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type runCatalogBinding interface {
-	GetRun(context.Context, protocol.GetRunRequest, protocol.CallOptions) (*protocol.RunRef, error)
-	ListRuns(context.Context, protocol.ListRunsRequest, protocol.CallOptions) (*protocol.Page[protocol.RunRef], error)
-}
-
 func (r *Connection) GetRun(ctx context.Context, runID string) (conversation.Run, error) {
 	if err := protocol.ValidateRunID(runID); err != nil {
 		return conversation.Run{}, fmt.Errorf("get run: %w", err)
 	}
-	value, err := r.runCatalog.GetRun(ctx, protocol.GetRunRequest{RunID: runID}, r.callOptions())
+	value, err := r.client.GetRun(ctx, protocol.GetRunRequest{RunID: runID}, r.callOptions())
 	if err != nil {
 		return conversation.Run{}, classifyError(err)
 	}
@@ -55,7 +50,7 @@ func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) 
 	if len(statuses) == 0 {
 		statuses = nil
 	}
-	page, err := r.runCatalog.ListRuns(ctx, protocol.ListRunsRequest{
+	page, err := r.client.ListRuns(ctx, protocol.ListRunsRequest{
 		SessionID: query.SessionID, Statuses: statuses, IncludeDescendants: query.IncludeDescendants,
 		PageQuery: protocol.PageQuery{Cursor: query.Cursor, Limit: protocolPositiveInt(limit)},
 	}, r.callOptions())

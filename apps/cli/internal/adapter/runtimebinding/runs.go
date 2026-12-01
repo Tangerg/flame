@@ -10,17 +10,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type runBinding interface {
-	GetRunAcceptance(context.Context, protocol.GetRunAcceptanceRequest, protocol.CallOptions) (*protocol.RunAcceptance, error)
-	StartRun(context.Context, protocol.StartRunRequest, protocol.CommandOptions) (*protocol.StartRunResponse, iter.Seq2[protocol.RunEvent, error], error)
-	ResumeRun(context.Context, protocol.ResumeRunRequest, protocol.CommandOptions) (*protocol.ResumeRunResponse, iter.Seq2[protocol.RunEvent, error], error)
-	SubscribeRun(context.Context, protocol.SubscribeRunRequest, protocol.RunSubscriptionOptions) (*protocol.SubscribeRunResponse, iter.Seq2[protocol.RunEvent, error], error)
-	SteerRun(context.Context, protocol.SteerRunRequest, protocol.CommandOptions) (*protocol.SteerRunResponse, error)
-	CancelRun(context.Context, protocol.CancelRunRequest, protocol.CommandOptions) (*protocol.CancelRunResponse, error)
-}
-
 func (r *Connection) GetRunAcceptance(ctx context.Context, query protocol.GetRunAcceptanceRequest) (protocol.RunAcceptance, error) {
-	result, err := r.runs.GetRunAcceptance(ctx, query, r.callOptions())
+	result, err := r.client.GetRunAcceptance(ctx, query, r.callOptions())
 	if err != nil {
 		return protocol.RunAcceptance{}, classifyError(err)
 	}
@@ -65,7 +56,7 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 		params := input.Options.Clone().Generation
 		request.Params = &params
 	}
-	ack, events, err := r.runs.StartRun(ctx, request, options)
+	ack, events, err := r.client.StartRun(ctx, request, options)
 	if err != nil {
 		return conversation.SegmentStream{}, classifyError(err)
 	}
@@ -111,7 +102,7 @@ func (r *Connection) ResumeRun(ctx context.Context, input conversation.ResumeRun
 	if err != nil {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	ack, events, err := r.runs.ResumeRun(ctx, request, options)
+	ack, events, err := r.client.ResumeRun(ctx, request, options)
 	if err != nil {
 		return conversation.SegmentStream{}, classifyError(err)
 	}
@@ -167,7 +158,7 @@ func (r *Connection) SubscribeRun(ctx context.Context, input conversation.Subscr
 
 func (r *Connection) subscribeRun(ctx context.Context, input conversation.SubscribeRun) (conversation.SegmentStream, *protocol.SessionSnapshot, error) {
 	options := protocol.RunSubscriptionOptions{RequestMeta: r.meta, AfterEventID: input.AfterEventID}
-	ack, events, err := r.runs.SubscribeRun(ctx, protocol.SubscribeRunRequest{
+	ack, events, err := r.client.SubscribeRun(ctx, protocol.SubscribeRunRequest{
 		RunID: input.RunID, SegmentID: input.SegmentID, Snapshot: input.Snapshot,
 	}, options)
 	if err != nil {
@@ -207,7 +198,7 @@ func (r *Connection) CancelRun(ctx context.Context, input conversation.CancelRun
 	if err != nil {
 		return conversation.RunCancellation{}, err
 	}
-	result, err := r.runs.CancelRun(ctx, protocol.CancelRunRequest{RunID: input.RunID, Reason: input.Reason}, options)
+	result, err := r.client.CancelRun(ctx, protocol.CancelRunRequest{RunID: input.RunID, Reason: input.Reason}, options)
 	if err != nil {
 		return conversation.RunCancellation{}, classifyError(err)
 	}
@@ -258,7 +249,7 @@ func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (pr
 	if err != nil {
 		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	receipt, err := r.runs.SteerRun(ctx, protocol.SteerRunRequest{
+	receipt, err := r.client.SteerRun(ctx, protocol.SteerRunRequest{
 		RunID: input.RunID, ExpectedSegmentID: input.SegmentID, Input: content,
 	}, options)
 	if err != nil {
