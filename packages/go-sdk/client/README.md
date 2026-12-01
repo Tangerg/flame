@@ -31,6 +31,7 @@ including validation of the returned values.
 Closing the client withdraws admission before canceling calls. Concurrent close
 callers join the same completion, including response cleanup already started by
 request cancellation. A closing response remains owned until its body closes.
+Canceled observations report the cancellation cause and discard buffered frames.
 
 HTTP metadata must retain its exact value. Invalid field bytes and surrounding
 HTTP whitespace are refused before dispatch, rather than changing a command's

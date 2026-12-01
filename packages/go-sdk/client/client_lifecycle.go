@@ -84,6 +84,9 @@ func (c *remoteCall) readError(err error) error {
 	if cause := context.Cause(c.ctx); cause != nil {
 		return cause
 	}
+	if err == nil {
+		return nil
+	}
 	if errors.Is(err, encoding.ErrInvalidUTF8) || errors.Is(err, sse.ErrEventTooLarge) || errors.Is(err, sse.ErrLineTooLong) {
 		return invalidRemote("invalid or oversized sse frame")
 	}

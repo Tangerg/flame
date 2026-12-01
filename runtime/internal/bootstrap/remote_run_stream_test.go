@@ -117,56 +117,14 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 		}
 	})
 
-	const token = "run-stream-test-token"
 	discovery, err := api.Discover(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
-		Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, token),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := server.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	handler := server.Handler()
-	methodHeader := runtimehttp.Contract().Headers.Method
-	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get(methodHeader) != delivery.RunsStart.String() {
-			handler.ServeHTTP(w, r)
-			return
-		}
-		recorded := httptest.NewRecorder()
-		handler.ServeHTTP(recorded, r)
-		body, err := misrouteRootTerminal(recorded.Body.String())
-		if err != nil {
-			t.Error(err)
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		for name, values := range recorded.Header() {
-			w.Header()[name] = values
-		}
-		w.Header().Del("Content-Length")
-		w.WriteHeader(recorded.Code)
-		if _, err := w.Write([]byte(body)); err != nil {
-			t.Error(err)
-		}
-	}))
-	t.Cleanup(remote.Close)
+	client := connectBufferedRunObserver(t, host, discovery.ServerInfo, misrouteRootTerminal)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	client, err := runtimeclient.Connect(ctx, runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
 	metadata := protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
 		Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 	}}
@@ -206,6 +164,112 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
 		t.Fatalf("durable root Run = %+v, error = %v", run, err)
 	}
+}
+
+func TestRemoteRunStreamDropsBufferedEventsOnClose(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	host, api := openProtocolRuntime(t, newReplyStub("completed before observation"))
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	discovery, err := api.Discover(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := connectBufferedRunObserver(t, host, discovery.ServerInfo, nil)
+	options := protocol.CommandOptions{
+		IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace,
+		IdempotencyKey:       "buffered-stream-session",
+	}
+	session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.IdempotencyKey = "buffered-stream-start"
+	started, events, err := client.StartRun(ctx, protocol.StartRunRequest{
+		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "produce one reply"}},
+	}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var observationErr error
+	for event, err := range events {
+		if err == nil {
+			t.Fatalf("closed client delivered buffered %s for Run %s", event.Event.Type, event.RunID)
+		}
+		observationErr = err
+	}
+	if !errors.Is(observationErr, runtimeclient.ErrClosed) {
+		t.Fatalf("closed client returned %v", observationErr)
+	}
+	run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+		t.Fatalf("durable root Run = %+v, error = %v", run, err)
+	}
+}
+
+func connectBufferedRunObserver(t *testing.T, host *Instance, info protocol.ServerInfo, transform func(string) (string, error)) *runtimeclient.Client {
+	t.Helper()
+	const token = "run-stream-test-token"
+	server, err := runtimehttp.NewServer(runtimehttp.Config{
+		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
+		Addr: "127.0.0.1:0", ServerInfo: info, Authentication: mustLocalToken(t, token),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := server.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	handler := server.Handler()
+	methodHeader := runtimehttp.Contract().Headers.Method
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(methodHeader) != delivery.RunsStart.String() {
+			handler.ServeHTTP(w, r)
+			return
+		}
+		recorded := httptest.NewRecorder()
+		handler.ServeHTTP(recorded, r)
+		body := recorded.Body.String()
+		if transform != nil {
+			var err error
+			body, err = transform(body)
+			if err != nil {
+				t.Error(err)
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+		for name, values := range recorded.Header() {
+			w.Header()[name] = values
+		}
+		w.Header().Del("Content-Length")
+		w.WriteHeader(recorded.Code)
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(remote.Close)
+
+	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return client
 }
 
 func misrouteRootTerminal(body string) (string, error) {

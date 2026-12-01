@@ -27,9 +27,10 @@ func remoteEvents(call *remoteCall, reader *sse.Reader, eventType reflect.Type, 
 			return
 		}
 		defer call.finish(nil)
-		for frame, err := range reader.Messages() {
-			if err != nil {
-				fail(call.readError(err))
+		for frame, readErr := range reader.Messages() {
+			// The SSE reader can hold frames after the transport closes.
+			if err := call.readError(readErr); err != nil {
+				fail(err)
 				return
 			}
 			event, err := decodeRemoteEvent(frame, eventType)
