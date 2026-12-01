@@ -191,7 +191,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER waiting_child_cancel_crash BEFORE UPDATE ON execution_trees
 		WHEN NEW.session_id = '%s' AND EXISTS (SELECT 1 FROM runs WHERE run_id = '%s' AND outcome = 'canceled')
 		BEGIN SELECT test_crash_waiting_child_cancel(
-			OLD.payload, (SELECT active_segment_id FROM runs WHERE run_id = '%s')
+			(`+testScopeBatches+` WHERE root_id=OLD.root_id), (SELECT active_segment_id FROM runs WHERE run_id = '%s')
 		); END`, session.ID, marker.ChildID, marker.RootID))
 	result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, protocol.CancelRunRequest{
 		RunID: marker.ChildID, Reason: waitingChildRecoveryReason,
@@ -309,12 +309,25 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	}
 }
 
+const testScopeBatches = `SELECT CAST(json_group_array(json(CAST(batch AS TEXT)) ORDER BY sequence) AS BLOB) FROM execution_tree_commits`
+const testSessionScopeBatches = testScopeBatches + ` WHERE root_id IN (SELECT root_id FROM execution_trees WHERE session_id = NEW.session_id)`
+
 func waitingChildScopeLog(payload []byte) (scoperun.Log, error) {
-	var envelope struct {
-		Log scoperun.Log `json:"log"`
+	var batches []scoperun.Batch
+	if err := json.Unmarshal(payload, &batches); err != nil {
+		return scoperun.Log{}, err
 	}
-	err := json.Unmarshal(payload, &envelope)
-	return envelope.Log, err
+	var history scoperun.Log
+	for _, batch := range batches {
+		if !history.Root.Valid() {
+			history.Root = batch.Root
+		}
+		if batch.Root != history.Root || batch.After != history.Head() {
+			return scoperun.Log{}, scoperun.ErrInvalidLog
+		}
+		history.Entries = append(history.Entries, batch.Entries()...)
+	}
+	return history, history.Validate()
 }
 
 func readWaitingChildScopeLog(t *testing.T, home string) scoperun.Log {
@@ -325,7 +338,7 @@ func readWaitingChildScopeLog(t *testing.T, home string) scoperun.Log {
 	}
 	defer db.Close()
 	var data []byte
-	if err := db.QueryRowContext(t.Context(), "SELECT payload FROM execution_trees").Scan(&data); err != nil {
+	if err := db.QueryRowContext(t.Context(), testScopeBatches).Scan(&data); err != nil {
 		t.Fatal(err)
 	}
 	log, err := waitingChildScopeLog(data)

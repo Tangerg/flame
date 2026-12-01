@@ -190,7 +190,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if err != nil || !found {
 				t.Fatalf("original head: %t,%v", found, err)
 			}
-			originalTree, err := storedScopeLog(originalHead.Payload)
+			originalTree, err := storedScopeLog(t.Context(), stores.ExecutorCheckpoints, originalHead)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -253,7 +253,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				if !found {
 					t.Fatal("recovered execution lost its original head")
 				}
-				finalTree, err := storedScopeLog(finalHead.Payload)
+				finalTree, err := storedScopeLog(t.Context(), stores.ExecutorCheckpoints, finalHead)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -429,7 +429,7 @@ func assertScheduleResolutionCommitted(t *testing.T, home, sessionID, rootID str
 	if err != nil || !found {
 		t.Fatalf("resolution cut: found=%t error=%v", found, err)
 	}
-	tree, err := storedScopeLog(head.Payload)
+	tree, err := storedScopeLog(t.Context(), stores.ExecutorCheckpoints, head)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,12 +574,15 @@ func createIntents(t *testing.T, tree scoperun.Log, root scoperun.ProcessID) []c
 	return intents
 }
 
-func storedScopeLog(payload []byte) (scoperun.Log, error) {
-	var envelope struct {
-		Log scoperun.Log `json:"log"`
-	}
-	if err := json.Unmarshal(payload, &envelope); err != nil {
+func storedScopeLog(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead) (scoperun.Log, error) {
+	root, err := scoperun.ParseProcessID(head.RootID)
+	if err != nil {
 		return scoperun.Log{}, err
 	}
-	return envelope.Log, envelope.Log.Validate()
+	entries, err := store.ReadExecutionEntries(ctx, head, 0)
+	if err != nil {
+		return scoperun.Log{}, err
+	}
+	history := scoperun.Log{Root: root, Entries: entries}
+	return history, history.Validate()
 }

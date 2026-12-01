@@ -131,7 +131,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 		questionCrashDatabase(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF outcome ON runs
 			WHEN NEW.outcome = 'completed'
 			BEGIN SELECT test_exit_during_root_completion(
-				(SELECT payload FROM execution_trees WHERE session_id = NEW.session_id)
+				(`+testSessionScopeBatches+`)
 			); END`)
 	}
 	ctx := protocolLifecycleContext(t.Context())

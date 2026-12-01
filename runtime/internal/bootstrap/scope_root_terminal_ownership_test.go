@@ -61,7 +61,7 @@ func TestScopeRootCancellationTransactionCrashHelper(t *testing.T) {
 	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER crash_scope_cancel_projection BEFORE UPDATE OF outcome ON runs
 		WHEN NEW.run_id = '%s' AND NEW.outcome = 'canceled'
 		BEGIN SELECT test_exit_during_cancel_run_projection(
-			(SELECT payload FROM execution_trees WHERE session_id = NEW.session_id)
+			(`+testSessionScopeBatches+`)
 		); END`, request.RunID))
 	call := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request,
 		protocol.CallMetadata{IdempotencyKey: activeRootCancelKey})

@@ -67,7 +67,7 @@ require (
 require (
 	github.com/Tangerg/flame/packages/go-sdk v0.1.136-dev.20261201.tbd671be638b9
 	github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4
-	github.com/Tangerg/flame/runtime v0.1.332-dev.20261201.ta30b736aa498
+	github.com/Tangerg/flame/runtime v0.1.332-dev.20261201.te8033400f9c5
 	github.com/Tangerg/frame v0.8.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
 	golang.org/x/mod v0.43.0

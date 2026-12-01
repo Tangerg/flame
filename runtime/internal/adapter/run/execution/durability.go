@@ -19,7 +19,8 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := batch.Validate(); err != nil {
+	owned, err := batch.Clone()
+	if err != nil {
 		return err
 	}
 	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, batch.Root.String())
@@ -28,7 +29,7 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	}
 	history := scoperun.Log{Root: batch.Root}
 	if found {
-		history, err = i.logCache.decode(head, batch.Root)
+		history, err = i.logCache.decode(ctx, i.executionTrees, head, batch.Root)
 		if err != nil {
 			return err
 		}
@@ -42,18 +43,15 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	if err != nil || retry {
 		return err
 	}
-	history, entriesJSON, err := i.appendedHistory(head, found, history, batch)
-	if err != nil {
-		return err
-	}
-	update, err := i.treeUpdate(head, found, history, batch, entriesJSON)
+	history.Entries = append(slices.Clip(history.Entries), owned.Entries()...)
+	update, err := i.treeUpdate(head, history, owned)
 	if err != nil {
 		return err
 	}
 	if err := i.commitTree(ctx, history, update, batch.Records); err != nil {
 		return err
 	}
-	i.logCache.remember(update.Head, history, entriesJSON)
+	i.logCache.remember(update.Head, history)
 	if err := i.material.acknowledge(history); err != nil {
 		return err
 	}
@@ -62,50 +60,28 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	return nil
 }
 
-func (i *interactionSession) appendedHistory(head runs.ExecutionTreeHead, found bool, history scoperun.Log, batch scoperun.Batch) (scoperun.Log, string, error) {
-	entryJSON, err := json.Marshal(batch.Entries(), json.Deterministic(true))
-	if err != nil {
-		return scoperun.Log{}, "", err
-	}
-	var entries []scoperun.Entry
-	if err := json.Unmarshal(entryJSON, &entries); err != nil {
-		return scoperun.Log{}, "", err
-	}
-	priorJSON := "[]"
-	if found {
-		priorJSON, err = i.logCache.encodedEntries(head, history)
-		if err != nil {
-			return scoperun.Log{}, "", err
-		}
-	}
-	history.Entries = append(slices.Clip(history.Entries), entries...)
-	return history, appendEntryJSON(priorJSON, entryJSON), nil
-}
-
-func (i *interactionSession) treeUpdate(head runs.ExecutionTreeHead, found bool, history scoperun.Log, batch scoperun.Batch, entriesJSON string) (runs.ExecutionTreeUpdate, error) {
+func (i *interactionSession) treeUpdate(previous runs.ExecutionTreeHead, history scoperun.Log, batch scoperun.Batch) (runs.ExecutionTreeUpdate, error) {
 	material, err := i.material.snapshot(history)
 	if err != nil {
 		return runs.ExecutionTreeUpdate{}, err
 	}
-	payload, err := encodeExecutionLog(history.Root, entriesJSON, material)
+	prepared, err := json.Marshal(material, json.Deterministic(true))
 	if err != nil {
 		return runs.ExecutionTreeUpdate{}, err
 	}
-	intent, err := json.Marshal(batch, json.Deterministic(true))
+	encoded, err := json.Marshal(batch, json.Deterministic(true))
 	if err != nil {
 		return runs.ExecutionTreeUpdate{}, err
 	}
-	digest := scoperun.ComputeDigest(intent).String()
-	update := runs.ExecutionTreeUpdate{Head: runs.ExecutionTreeHead{
-		SessionID: i.start.SessionID, RootID: batch.Root.String(),
-		Writer: strconv.FormatUint(uint64(history.Epoch()), 10), Sequence: uint64(history.Head()),
-		Digest: scoperun.ComputeDigest(payload).String(), Payload: payload,
-		CommitID: digest, CommitDigest: digest,
-	}}
-	if found {
-		update.PreviousWriter, update.PreviousDigest = head.Writer, head.Digest
-	}
-	return update, nil
+	return runs.ExecutionTreeUpdate{
+		PreviousWriter: previous.Writer, PreviousCommit: previous.CommitID,
+		Batch: encoded,
+		Head: runs.ExecutionTreeHead{
+			SessionID: i.start.SessionID, RootID: batch.Root.String(),
+			Writer: strconv.FormatUint(uint64(history.Epoch()), 10), Sequence: uint64(history.Head()),
+			CommitID: scoperun.ComputeDigest(encoded).String(), PreparedRequests: prepared,
+		},
+	}, nil
 }
 
 func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) (scoperun.Log, bool, error) {
@@ -119,7 +95,7 @@ func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) 
 	if err != nil || !found {
 		return scoperun.Log{}, found, err
 	}
-	history, err := i.logCache.decode(head, root)
+	history, err := i.logCache.decode(ctx, i.executionTrees, head, root)
 	if err != nil {
 		return scoperun.Log{}, false, err
 	}
@@ -130,11 +106,11 @@ func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) 
 		if expected.Root != history.Root || expected.Head() != history.Head() || expected.Epoch() != history.Epoch() {
 			return scoperun.Log{}, false, scoperun.ErrEpochConflict
 		}
-		var stored executionLogWire
-		if err := json.Unmarshal(head.Payload, &stored, json.RejectUnknownMembers(true)); err != nil {
+		var prepared []preparedRequestWire
+		if err := json.Unmarshal(head.PreparedRequests, &prepared, json.RejectUnknownMembers(true)); err != nil {
 			return scoperun.Log{}, false, err
 		}
-		if err := i.material.restore(stored.PreparedRequests); err != nil {
+		if err := i.material.restore(prepared); err != nil {
 			return scoperun.Log{}, false, err
 		}
 	}
@@ -162,24 +138,17 @@ func (i *interactionSession) Read(ctx context.Context, root scoperun.ProcessID, 
 		if !found {
 			return
 		}
-		if after >= scoperun.LSN(head.Sequence) {
-			return
-		}
-		history, err := i.logCache.decode(head, root)
+		entries, err := i.executionTrees.ReadExecutionEntries(ctx, head, after)
 		if err != nil {
 			yield(scoperun.Entry{}, err)
 			return
 		}
-		for _, entry := range history.Entries {
-			if entry.LSN <= after {
-				continue
-			}
+		for _, entry := range entries {
 			if err := ctx.Err(); err != nil {
 				yield(scoperun.Entry{}, err)
 				return
 			}
-			cloned, err := entry.Clone()
-			if !yield(cloned, err) || err != nil {
+			if !yield(entry, nil) {
 				return
 			}
 		}
@@ -463,19 +432,19 @@ func (i *interactionSession) committedTree(ctx context.Context, rootID scoperun.
 	if !found {
 		return scoperun.Log{}, errors.New("execution: committed execution tree is missing")
 	}
-	return i.logCache.decode(head, rootID)
+	return i.logCache.decode(ctx, i.executionTrees, head, rootID)
 }
 
-func decodeExecutionTree(head runs.ExecutionTreeHead, rootID scoperun.ProcessID) (scoperun.Log, error) {
-	var stored executionLogWire
-	if err := json.Unmarshal(head.Payload, &stored, json.RejectUnknownMembers(true)); err != nil {
+func readExecutionTree(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, rootID scoperun.ProcessID) (scoperun.Log, error) {
+	entries, err := store.ReadExecutionEntries(ctx, head, 0)
+	if err != nil {
 		return scoperun.Log{}, err
 	}
-	history := stored.Log
+	history := scoperun.Log{Root: rootID, Entries: entries}
 	if err := history.Validate(); err != nil {
 		return scoperun.Log{}, err
 	}
-	if history.Root != rootID || strconv.FormatUint(uint64(history.Epoch()), 10) != head.Writer || uint64(history.Head()) != head.Sequence || scoperun.ComputeDigest(head.Payload).String() != head.Digest {
+	if strconv.FormatUint(uint64(history.Epoch()), 10) != head.Writer || uint64(history.Head()) != head.Sequence {
 		return scoperun.Log{}, errors.New("execution: execution log storage identity mismatch")
 	}
 	return history, nil
@@ -514,9 +483,4 @@ func (i *interactionSession) settledToolResults(history scoperun.Log) ([]interac
 		results = append(results, rounds...)
 	}
 	return results, nil
-}
-
-type executionLogWire struct {
-	Log              scoperun.Log          `json:"log"`
-	PreparedRequests []preparedRequestWire `json:"preparedRequests,omitempty"`
 }

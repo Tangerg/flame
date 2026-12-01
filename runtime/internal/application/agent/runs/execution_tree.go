@@ -17,61 +17,40 @@ var (
 )
 
 type ExecutionTreeHead struct {
-	SessionID    identity.SessionID
-	RootID       string
-	Writer       string
-	Digest       string
-	Payload      []byte
-	Sequence     uint64
-	CommitID     string
-	CommitDigest string
+	SessionID        identity.SessionID
+	RootID           string
+	Writer           string
+	Sequence         uint64
+	CommitID         string
+	PreparedRequests []byte
 }
 
 type ExecutionTreeUpdate struct {
 	PreviousWriter string
-	PreviousDigest string
+	PreviousCommit string
 	Head           ExecutionTreeHead
+	Batch          []byte
 }
 
 func (u ExecutionTreeUpdate) Validate() error {
-	if u.Head.CommitID == "" || u.Head.CommitDigest == "" || u.Head.SessionID.IsZero() || u.Head.RootID == "" || u.Head.Writer == "" || u.Head.Digest == "" || len(u.Head.Payload) == 0 || (u.PreviousWriter == "") != (u.PreviousDigest == "") {
+	if u.Head.SessionID.IsZero() || u.Head.RootID == "" || u.Head.Writer == "" || u.Head.Sequence == 0 || u.Head.CommitID == "" || len(u.Batch) == 0 || len(u.Head.PreparedRequests) == 0 || (u.PreviousWriter == "") != (u.PreviousCommit == "") {
 		return errors.New("runs: invalid execution tree update")
 	}
-	if u.Head.Digest != scoperun.ComputeDigest(u.Head.Payload).String() {
-		return errors.New("runs: execution tree content differs from its digest")
+	if scoperun.ComputeDigest(u.Batch).String() != u.Head.CommitID {
+		return errors.New("runs: execution batch differs from its commit")
 	}
 	return nil
 }
 
-// Stores evaluate Admit inside the write that replaces the head, so two writers
-// cannot both advance from the same predecessor. A commit already recorded
-// under the update's id is accepted only as an identical replay.
-// ExecutionTreeObservation is what storage holds for an update's root. The zero
-// value is an absent tree with no recorded commit.
-type ExecutionTreeObservation struct {
-	current        ExecutionTreeHead
-	found          bool
-	recordedDigest string
-	recorded       bool
-}
-
-func ObservedExecutionTree(current ExecutionTreeHead) ExecutionTreeObservation {
-	return ExecutionTreeObservation{current: current, found: true}
-}
-
-func (o ExecutionTreeObservation) WithRecordedCommit(digest string) ExecutionTreeObservation {
-	o.recordedDigest, o.recorded = digest, true
-	return o
-}
-
-func (u ExecutionTreeUpdate) Admit(observed ExecutionTreeObservation) (replayed bool, err error) {
+// The store admits the batch and its product facts in one transaction.
+// Only the same current commit can acknowledge a retried publication.
+func (u ExecutionTreeUpdate) Admit(current ExecutionTreeHead, recorded bool) (replayed bool, err error) {
 	next := u.Head
-	current, found, recordedDigest, recorded := observed.current, observed.found, observed.recordedDigest, observed.recorded
-	if found && u.PreviousWriter == next.Writer && current.Writer != next.Writer {
+	if current.CommitID != "" && u.PreviousWriter == next.Writer && current.Writer != next.Writer {
 		return false, ErrExecutionTreeWriterConflict
 	}
 	if recorded {
-		if found && recordedDigest == next.CommitDigest && current.SameCommit(next) {
+		if current.SameCommit(next) {
 			return true, nil
 		}
 		return false, ErrExecutionTreeCommitConflict
@@ -79,7 +58,7 @@ func (u ExecutionTreeUpdate) Admit(observed ExecutionTreeObservation) (replayed 
 	if current.Writer != u.PreviousWriter {
 		return false, ErrExecutionTreeWriterConflict
 	}
-	if current.Digest != u.PreviousDigest || next.Sequence == 0 || found && next.Sequence <= current.Sequence {
+	if current.CommitID != u.PreviousCommit || next.Sequence <= current.Sequence {
 		return false, ErrExecutionTreeCommitConflict
 	}
 	return false, nil
@@ -88,6 +67,7 @@ func (u ExecutionTreeUpdate) Admit(observed ExecutionTreeObservation) (replayed 
 type ExecutionTreeStore interface {
 	ExecutionResultCommitted(context.Context, identity.SessionID, ResultPublication) (bool, error)
 	LoadExecutionTree(context.Context, identity.SessionID, string) (ExecutionTreeHead, bool, error)
+	ReadExecutionEntries(context.Context, ExecutionTreeHead, scoperun.LSN) ([]scoperun.Entry, error)
 	SaveExecutionTree(context.Context, ExecutionTreeUpdate) error
 }
 
@@ -176,7 +156,8 @@ func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 	if e.Context != nil {
 		e.Context = new(e.Context.Clone())
 	}
-	e.Update.Head.Payload = slices.Clone(e.Update.Head.Payload)
+	e.Update.Head.PreparedRequests = slices.Clone(e.Update.Head.PreparedRequests)
+	e.Update.Batch = slices.Clone(e.Update.Batch)
 	e.Children = slices.Clone(e.Children)
 	e.Facts = slices.Clone(e.Facts)
 	for index := range e.Facts {
@@ -199,5 +180,5 @@ func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 }
 
 func (h ExecutionTreeHead) SameCommit(other ExecutionTreeHead) bool {
-	return h.SessionID == other.SessionID && h.RootID == other.RootID && h.Writer == other.Writer && h.Sequence == other.Sequence && h.CommitID == other.CommitID && h.CommitDigest == other.CommitDigest && h.Digest == other.Digest && bytes.Equal(h.Payload, other.Payload)
+	return h.SessionID == other.SessionID && h.RootID == other.RootID && h.Writer == other.Writer && h.Sequence == other.Sequence && h.CommitID == other.CommitID && bytes.Equal(h.PreparedRequests, other.PreparedRequests)
 }
