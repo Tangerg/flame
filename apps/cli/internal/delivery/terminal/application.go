@@ -360,7 +360,7 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 		Element: scene.ElementConfig{Preview: a.stack.preview},
 		Items:   []scene.Item{{Element: a.shell.Element(), Size: layout.Flex(1)}, {Element: a.completion.Element(), Size: layout.Flex(1)}},
 	})
-	a.stack.setWorkbench(workbench.Element())
+	a.stack.SetContent(workbench.Element())
 
 	a.queueEditor = newQueueEditor(queueEditorConfig{
 		queue: a.queue, session: &a.lifecycle.state, run: a.runs, view: a.queueView, prompt: a.prompt,

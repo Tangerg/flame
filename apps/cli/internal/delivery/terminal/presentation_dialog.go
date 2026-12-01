@@ -34,7 +34,8 @@ func newPresentationDialog(workspace *workspaceScene, config kit.DialogConfig) *
 	body := scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: config.Behavior.Content, Size: layout.Flex(1)}},
 		Element: scene.ElementConfig{
-			Paint: func(frame scene.Frame) { p.presented.Stage(frame, p.identity) },
+			Measure: config.Behavior.Content.Measure,
+			Paint:   func(frame scene.Frame) { p.presented.Stage(frame, p.identity) },
 			Preview: func(event scene.Event) scene.EventResult {
 				shown, valid := p.presented.Value(), true
 				if _, pointer := event.Input().(input.Mouse); pointer {
@@ -54,7 +55,7 @@ func newPresentationDialog(workspace *workspaceScene, config kit.DialogConfig) *
 	dismissed := config.Behavior.Dismissed
 	config.Behavior.Dismissed = func() {
 		p.identity.retire()
-		workspace.dismissDialog(p.dialog.Element())
+		workspace.Dismiss(p.dialog.Element())
 		if dismissed != nil {
 			dismissed()
 		}
@@ -71,7 +72,7 @@ func (p *presentationDialog) Show() {
 	p.identity = &presentationIdentity{}
 	p.dialog.Controller().Show()
 	p.dialog.Element().Invalidate()
-	p.workspace.showDialog(p.dialog.Element())
+	p.workspace.Show(p.dialog.Element())
 }
 
 func (p *presentationDialog) Dismiss() {

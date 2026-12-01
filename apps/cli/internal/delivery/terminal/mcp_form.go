@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"github.com/Tangerg/oolong/ui/core/layout"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -82,7 +83,8 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 		},
 		Theme:  m.theme,
 		Glyphs: m.glyphs,
-		Where:  formDialogPlacement(wideDialogWidth, len(fields), tallDialogHeight, body),
+		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
+		Fit:    true,
 	})
 	dialog.Controller().SetDescription(label)
 	flow.dialog = dialog
@@ -198,7 +200,8 @@ func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 		},
 		Theme:  m.theme,
 		Glyphs: m.glyphs,
-		Where:  formDialogPlacement(wideDialogWidth, 0, tallDialogHeight, body),
+		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
+		Fit:    true,
 	})
 	flow.dialog = dialog
 	flow.view = body

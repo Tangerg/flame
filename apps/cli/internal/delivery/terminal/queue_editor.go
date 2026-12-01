@@ -64,7 +64,7 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		}
 		return scene.EventResult{}
 	}}})
-	q.dialog = base.NewDialog(base.DialogConfig{Title: "Queue", Content: body.Element(), Place: func(space image.Point) image.Rectangle { return q.drawer.Place(space).In(space) }, Dismissed: func() { cfg.stack.dismissDialog(q.dialog.Element()); q.drawer.Closed() }})
+	q.dialog = base.NewDialog(base.DialogConfig{Title: "Queue", Content: body.Element(), Place: func(space image.Point) image.Rectangle { return q.drawer.Place(space).In(space) }, Dismissed: func() { cfg.stack.Dismiss(q.dialog.Element()); q.drawer.Closed() }})
 	return q
 }
 
@@ -93,7 +93,7 @@ func (q *queueEditor) ShowQueue() {
 	}
 	q.drawer.ResetNotice()
 	q.dialog.Show()
-	q.workspace.showDialog(q.dialog.Element())
+	q.workspace.Show(q.dialog.Element())
 	q.run.message(fmt.Sprintf("queue · %d waiting", len(snapshot.Entries)))
 }
 

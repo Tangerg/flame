@@ -3,6 +3,7 @@ package terminal
 import (
 	"errors"
 	"fmt"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -392,7 +393,8 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 		},
 		Theme:  p.theme,
 		Glyphs: p.glyphs,
-		Where:  formDialogPlacement(standardDialogWidth, len(fields.list()), standardDialogHeight, dressed),
+		Where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		Fit:    true,
 	})
 	p.questionDialog = dialog
 	dialog.Show()

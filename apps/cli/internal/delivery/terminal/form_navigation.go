@@ -10,6 +10,7 @@ func formNavigation(body scene.Element, leave func()) scene.Element {
 	group := scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: body, Size: layout.Flex(1)}},
 		Element: scene.ElementConfig{
+			Measure: body.Measure,
 			Handle: func(event scene.Event) scene.EventResult {
 				key, ok := event.Input().(input.Key)
 				if !ok || !key.Down() || !key.Is(input.Esc, 0) {

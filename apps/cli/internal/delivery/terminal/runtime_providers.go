@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"strings"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
@@ -144,7 +145,8 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 		},
 		Theme:  m.theme,
 		Glyphs: m.glyphs,
-		Where:  formDialogPlacement(standardDialogWidth, len(form.Behavior.Fields), standardDialogHeight, dressed),
+		Where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		Fit:    true,
 	})
 	m.providerDialog = dialog
 	dialog.Show()

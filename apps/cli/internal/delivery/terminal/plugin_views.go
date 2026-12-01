@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"slices"
 	"strings"
 
@@ -506,7 +507,8 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 		},
 		Theme:  p.theme,
 		Glyphs: p.glyphs,
-		Where:  formDialogPlacement(standardDialogWidth, len(controls), tallDialogHeight, body),
+		Where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
+		Fit:    true,
 	})
 	p.dialog = dialog
 	dialog.Show()

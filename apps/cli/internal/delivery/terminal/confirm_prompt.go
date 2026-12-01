@@ -69,7 +69,7 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 	body := formBody.Element()
 	placement := layout.Placement{Width: standardDialogWidth, Height: confirmDialogHeight}
 	if content != "" {
-		viewport := base.NewViewport(base.ViewportConfig{Content: passiveElement(kit.NewParagraph(content, c.theme.Text))})
+		viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(kit.NewParagraph(content, c.theme.Text)))})
 		viewport.Scroll().SetWheel(c.wheel)
 		pane := &confirmationContentPane{viewport: viewport, form: formBody}
 		body = pane.Element()

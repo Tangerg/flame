@@ -58,11 +58,11 @@ func newShellView(header *sessionHeader, transcript *transcriptView, activity *a
 	s.rows = scene.NewGroup(scene.GroupConfig{
 		Axis: layout.Down,
 		Items: []scene.Item{
-			{Key: "header", Element: passiveElement(header)},
+			{Key: "header", Element: scene.NewElement(scene.Passive(header))},
 			{Key: transcriptPaneKey, Element: transcript.Element()},
-			{Key: "activity", Element: passiveElement(activity)},
-			{Key: "queue", Element: passiveElement(prompts)},
-			{Key: "status", Element: passiveElement(status)},
+			{Key: "activity", Element: scene.NewElement(scene.Passive(activity))},
+			{Key: "queue", Element: scene.NewElement(scene.Passive(prompts))},
+			{Key: "status", Element: scene.NewElement(scene.Passive(status))},
 			{Key: promptPaneKey, Element: authoredPrompt.Element()},
 		},
 		Element: scene.ElementConfig{

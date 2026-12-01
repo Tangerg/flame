@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -57,7 +58,7 @@ func newShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs,
 			return kit.LabelCell(kit.Label{Text: values[column], Style: styles[column], Ellipsis: glyphs.Ellipsis})
 		},
 	}
-	viewport := base.NewViewport(base.ViewportConfig{Content: passiveElement(table)})
+	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(table))})
 	viewport.SetKeys(guideKeys)
 	viewport.Scroll().SetWheel(wheel)
 	return &shortcutGuide{viewport: viewport, dialog: newPresentationDialog(stack, kit.DialogConfig{
