@@ -222,7 +222,10 @@ func (d Document) CheckDraftReplacement(expected int64, draft Draft) error {
 	if draft.content.ID != d.draft.content.ID {
 		return ErrInvalidDocument
 	}
-	if (d.draft.pdf != nil || draft.pdf != nil) && (draft.pdf == nil || d.draft.content.Project != draft.content.Project) {
+	if draft.content.Project != d.draft.content.Project {
+		return ErrNotFound
+	}
+	if d.draft.pdf != nil && draft.pdf == nil {
 		return ErrPDFProject
 	}
 	return nil

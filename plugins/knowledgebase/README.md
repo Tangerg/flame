@@ -32,8 +32,11 @@ TypeScript bindings are in `io.github.tangerg.flame/contracts`. Use ordinary
 installed contribution's exact release and contract.
 
 - `flame.knowledgebase/import.v1` accepts `content` (`id`, `title`, `source`, `text`,
-  optional `project`) and `expectedRevision`. Zero creates a new identity; replacement
-  requires the revision returned by list/import. Example input:
+  optional `project`) and `expectedRevision`. Zero creates a new identity.
+  Replacement requires the revision returned by list/import and the material's existing
+  Project scope. Omit `project` when replacing shared material. Use
+  `flame.knowledgebase/move.v1` to transfer a text material between Projects.
+  This example creates a shared guide with
   `{"content":{"id":"guide-1","title":"Guide","source":"docs/guide.md","text":"Flame owns durable Runs."},"expectedRevision":0}`.
 - `flame.knowledgebase/list.v1` takes an optional `project` and reads document headers.
 - `flame.knowledgebase/read.v2` accepts a material `id`, optional `project` and

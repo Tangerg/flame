@@ -19,10 +19,27 @@ func TestResearchMovesPreserveMaterialHistory(t *testing.T) {
 			"id": id, "project": project, "targetProject": target, "expectedRevision": revision,
 		}, key)
 	}
+	replace := func(project *string, revision int, key string) *protocol.CallPluginResponse {
+		t.Helper()
+		return study.call(testsupport.KnowledgebaseImportV1Method, testsupport.KnowledgebaseImportInput{
+			Content:          &testsupport.KnowledgebaseContent{Id: id, Project: project, Title: "Edited", Source: id + ".txt", Text: "Edited material"},
+			ExpectedRevision: generatedNumber(t, strconv.Itoa(revision)),
+		}, key)
+	}
 	if reply := move(id, from, to, 1, "move-before-import"); reply.Failure == nil || reply.Failure.Code != "not_found" {
 		t.Errorf("moving an absent document returned %+v", reply.Failure)
 	}
 	study.importSource(id, from, "Original material", 0, "import-moving-source")
+	before := study.provider.embeddings.Load()
+	for i, project := range []*string{nil, &to} {
+		reply := replace(project, 1, "replace-outside-project-"+strconv.Itoa(i))
+		if reply.Failure == nil || reply.Failure.Code != "not_found" {
+			t.Fatalf("replacement outside the material's Project returned %+v", reply)
+		}
+	}
+	if study.provider.embeddings.Load() != before {
+		t.Fatal("a replacement outside the material's Project dispatched an embedding")
+	}
 	const retained = 32
 	for revision := 1; revision <= retained; revision++ {
 		if reply := move(id, from, to, revision, "move-source-"+strconv.Itoa(revision)); reply.Failure != nil {
@@ -36,12 +53,9 @@ func TestResearchMovesPreserveMaterialHistory(t *testing.T) {
 	if reply := move(id, from, to, retained+1, "move-at-capacity"); reply.Failure == nil || reply.Failure.Code != "capacity" {
 		t.Errorf("moving past the retained revision limit returned %+v", reply.Failure)
 	}
-	before := study.provider.embeddings.Load()
+	before = study.provider.embeddings.Load()
 	reindexed := study.call(testsupport.KnowledgebaseReindexV1Method, map[string]any{"id": id, "expectedRevision": retained + 1}, "reindex-at-capacity")
-	replaced := study.call(testsupport.KnowledgebaseImportV1Method, map[string]any{
-		"content":          map[string]any{"id": id, "title": "Edited", "project": from, "source": id + ".txt", "text": "Edited material"},
-		"expectedRevision": retained + 1,
-	}, "replace-at-capacity")
+	replaced := replace(&from, retained+1, "replace-at-capacity")
 	for _, reply := range []*protocol.CallPluginResponse{reindexed, replaced} {
 		if reply.Failure == nil || reply.Failure.Code != "capacity" {
 			t.Fatalf("indexing past the retained revision limit returned %+v", reply.Failure)
