@@ -39,8 +39,11 @@ func (r OperationResult) Stream[Ack, Event any](method string) (Ack, iter.Seq2[E
 		return zero, nil, r.Failure
 	}
 	ack, ok := r.ValueAs[Ack]()
-	if !ok || r.Events == nil {
-		return zero, nil, fmt.Errorf("%s returned an invalid stream: %w", method, ErrInvalidResponse)
+	if !ok {
+		return zero, nil, fmt.Errorf("%s returned an invalid acknowledgement type: %w", method, ErrInvalidResponse)
+	}
+	if r.Events == nil {
+		return ack, nil, nil
 	}
 	return ack, func(yield func(Event, error) bool) {
 		var zero Event

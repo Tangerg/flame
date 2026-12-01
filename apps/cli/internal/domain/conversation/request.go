@@ -96,6 +96,16 @@ func (c CancelRun) Validate() error {
 }
 
 func (s SegmentStream) Validate() error {
+	if err := s.validateReference(); err != nil {
+		return err
+	}
+	if s.Events == nil {
+		return errors.New("segment stream: event stream is nil")
+	}
+	return nil
+}
+
+func (s SegmentStream) validateReference() error {
 	var problems []error
 	if err := protocol.ValidateRunID(s.RunID); err != nil {
 		problems = append(problems, err)
@@ -108,9 +118,6 @@ func (s SegmentStream) Validate() error {
 			problems = append(problems, fmt.Errorf("head %w", err))
 		}
 	}
-	if s.Events == nil {
-		problems = append(problems, errors.New("event stream is nil"))
-	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("segment stream: %w", err)
 	}
@@ -118,7 +125,7 @@ func (s SegmentStream) Validate() error {
 }
 
 func (s SegmentStream) ValidateStart() error {
-	if err := s.Validate(); err != nil {
+	if err := s.validateReference(); err != nil {
 		return err
 	}
 	if err := protocol.ValidateItemID(s.UserItemID); err != nil {
@@ -128,7 +135,7 @@ func (s SegmentStream) ValidateStart() error {
 }
 
 func (s SegmentStream) ValidateResume(runID string, message *authoring.Message) error {
-	if err := s.Validate(); err != nil {
+	if err := s.validateReference(); err != nil {
 		return err
 	}
 	if err := protocol.ValidateRunID(runID); err != nil {

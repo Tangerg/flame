@@ -69,19 +69,13 @@ async function refuseResponse(
   throw error;
 }
 
-function readRPCDocument(
-  text: string,
-  method: TransportRequest["method"],
-  requestId?: string,
-): RpcResponse {
+function readRPCDocument(text: string, requestId?: string): RpcResponse {
   const invalid = (path: string, detail: string) =>
     new RpcProtocolError("RPC response", [{ path, detail }], requestId);
   if (!text) throw invalid("$", "must not be empty");
   const inbound = parseRpcMessage(text);
   if (!inbound) throw invalid("$", "must contain a valid JSON-RPC envelope");
   if (!isResponse(inbound)) throw invalid("$", "must contain a JSON-RPC response");
-  if (isWireStreamingMethodName(method) && "result" in inbound)
-    throw invalid("$", "successful stream acknowledgement requires text/event-stream");
   return inbound;
 }
 
@@ -415,7 +409,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     }
     let inbound: RpcResponse;
     try {
-      inbound = readRPCDocument(text, msg.method, metadata.requestId);
+      inbound = readRPCDocument(text, metadata.requestId);
     } catch (error) {
       endSpan(span, error);
       throw error;

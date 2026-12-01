@@ -60,8 +60,8 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 	if err != nil {
 		return conversation.SegmentStream{}, classifyError(err)
 	}
-	if ack == nil || events == nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("start run returned an incomplete stream"))
+	if ack == nil {
+		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("start run omitted its acknowledgement"))
 	}
 	if !input.MatchesRunID(ack.RunID) {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("start run returned a different Run for the new Session"))
@@ -106,8 +106,8 @@ func (r *Connection) ResumeRun(ctx context.Context, input conversation.ResumeRun
 	if err != nil {
 		return conversation.SegmentStream{}, classifyError(err)
 	}
-	if ack == nil || events == nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("resume run returned an incomplete stream"))
+	if ack == nil {
+		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("resume run omitted its acknowledgement"))
 	}
 	stream := conversation.SegmentStream{RunID: ack.RunID, SegmentID: ack.SegmentID, Events: projectEventStream(events, ack.SegmentID)}
 	if ack.UserItemID != nil {
@@ -262,6 +262,9 @@ func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (pr
 }
 
 func projectEventStream(source iter.Seq2[protocol.RunEvent, error], streamSegmentID string) conversation.EventStream {
+	if source == nil {
+		return nil
+	}
 	return func(yield func(conversation.RunEvent, error) bool) {
 		for value, streamErr := range source {
 			if streamErr != nil {

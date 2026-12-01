@@ -11058,7 +11058,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.12\""
+          "value": "\"2026-12-02\""
         },
         {
           "name": "WorkspaceAvailable",

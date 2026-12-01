@@ -170,7 +170,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if err != nil || held.Status != protocol.RunStatusRunning || held.ActiveSegmentID != original.SegmentID.String() {
 		t.Fatalf("the original Segment lost ownership while its source was connecting: %+v, %v", held, err)
 	}
-	client, arriving := connectRecoveryObserver(t, host)
+	client, arriving := connectRunObserver(t, host, info)
 	target := protocol.SubscribeRunRequest{RunID: id, SegmentID: original.SegmentID.String(), Snapshot: true}
 	options := protocol.RunSubscriptionOptions{RequestMeta: acceptedCommandOptions().RequestMeta}
 	steer := protocol.SteerRunRequest{
@@ -281,8 +281,8 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if reply.RunID != id || reply.SegmentID != original.SegmentID.String() || reply.UserItemID == nil || *reply.UserItemID != accepted[0].InputItemID.String() {
 		t.Fatalf("Resume receipt changed across recovery: %+v", reply)
 	}
-	for event, err := range replay.Events {
-		t.Fatalf("acceptance replay returned execution work: %+v, %v", event, err)
+	if replay.Events != nil {
+		t.Fatal("acceptance replay opened an observation")
 	}
 }
 
@@ -342,12 +342,12 @@ func holdRecoveryReply(model chat.Model) (chat.Model, <-chan struct{}, func()) {
 	return waiting, entered, sync.OnceFunc(func() { close(release) })
 }
 
-func connectRecoveryObserver(t *testing.T, host *Instance) (*runtimeclient.Client, <-chan struct{}) {
+func connectRunObserver(t *testing.T, host *Instance, serverInfo protocol.ServerInfo) (*runtimeclient.Client, <-chan struct{}) {
 	t.Helper()
 	const token = "recovery-observer-test-token"
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
 		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
-		Addr: "127.0.0.1:0", ServerInfo: host.ServerInfo(), Authentication: mustLocalToken(t, token),
+		Addr: "127.0.0.1:0", ServerInfo: serverInfo, Authentication: mustLocalToken(t, token),
 	})
 	if err != nil {
 		t.Fatal(err)

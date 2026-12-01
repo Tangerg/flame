@@ -3,8 +3,10 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"iter"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -19,6 +21,89 @@ import (
 	"github.com/Tangerg/go-sdk/jsonrpc"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	model := newLifecycleModel()
+	close(model.releaseFirstCall)
+	close(model.releaseResumedCall)
+	host, api := openProtocolRuntime(t, model)
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	discovery, err := api.Discover(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, _ := connectRunObserver(t, host, discovery.ServerInfo)
+	options := protocol.CommandOptions{
+		IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace,
+		RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
+			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
+		}},
+		IdempotencyKey: "opening-receipt-session",
+	}
+	session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := protocol.StartRunRequest{
+		SessionID: session.ID,
+		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "ask one question"}},
+	}
+	options.IdempotencyKey = "original-start-receipt"
+	started, original, err := client.StartRun(ctx, start, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForRunEvents(t, collectRunEvents(original), "original Start")
+	startReceipt, replayedStart, err := client.StartRun(ctx, start, options)
+	if err != nil || !reflect.DeepEqual(startReceipt, started) {
+		t.Fatalf("Start redelivery changed its receipt: %+v, %v", startReceipt, err)
+	}
+	assertReceiptOnly := func(name string, events iter.Seq2[protocol.RunEvent, error]) {
+		t.Helper()
+		if events != nil {
+			for event, err := range events {
+				t.Errorf("redelivered %s fabricated an observation: %+v, %v", name, event, err)
+			}
+			t.Errorf("redelivered %s attached a stream", name)
+		}
+	}
+	assertReceiptOnly("Start", replayedStart)
+	callOptions := protocol.CallOptions{RequestMeta: options.RequestMeta}
+	pending, err := client.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID}, callOptions)
+	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+		t.Fatalf("parked question = %+v, %v", pending, err)
+	}
+	resume := protocol.ResumeRunRequest{
+		RunID: started.RunID,
+		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "continue with this context"}},
+		Responses: []protocol.InterruptResponse{{
+			ItemID:   pending.Data[0].Interrupts[0].ItemID,
+			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"yes"}}},
+		}},
+	}
+	options.IdempotencyKey = "original-resume-receipt"
+	resumed, original, err := client.ResumeRun(ctx, resume, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForRunEvents(t, collectRunEvents(original), "original Resume")
+	resumeReceipt, replayedResume, err := client.ResumeRun(ctx, resume, options)
+	if err != nil || !reflect.DeepEqual(resumeReceipt, resumed) {
+		t.Fatalf("Resume redelivery changed its receipt: %+v, %v", resumeReceipt, err)
+	}
+	assertReceiptOnly("Resume", replayedResume)
+	finished, err := client.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID}, callOptions)
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted || model.calls.Load() != 2 {
+		t.Fatalf("Run after redelivery = %+v, model calls = %d, error = %v", finished, model.calls.Load(), err)
+	}
+}
 
 func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 	home := t.TempDir()

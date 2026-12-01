@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-01.12` · 122 methods
+Protocol `2026-12-02` · 122 methods
 
 ## Methods
 

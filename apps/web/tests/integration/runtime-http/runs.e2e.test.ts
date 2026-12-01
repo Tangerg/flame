@@ -6,6 +6,7 @@ import {
   asSessionId,
   createFlameClient,
   createHttpTransport,
+  RpcConnectionError,
   RpcProtocolError,
 } from "@flame/runtime-client";
 import { wireMethodRequiresIdempotency, type WireMethodName } from "@flame/runtime-client/methods";
@@ -89,37 +90,40 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
 
   it("returns the original acceptance without opening another observation", async () => {
     const session = await fixture.client.sessions.create();
+    const sessionId = asSessionId(session.id);
     const gate = createProviderGate("E2E_REPLAY_RECEIPT");
     fixture.providerGate = gate;
-    const start = () =>
-      fixture.postRPC(
-        "runs.start",
-        {
-          sessionId: session.id,
-          input: [{ type: "text", text: "E2E_REPLAY_RECEIPT retain this original acceptance." }],
-        },
-        {
-          Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
-          [HTTP_HEADERS.idempotencyKey]: "run-opening-acceptance",
-        },
-      );
-    const frames = (body: string) =>
-      [...body.matchAll(/^data: (.+)$/gm)].map((match) => parseJSON(match[1]!));
     let original: Response | undefined;
-    try {
-      original = await start();
+    let replayMediaType: string | null = null;
+    const client = fixture.createRuntimeClient(async (input, init) => {
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.start")
+        return fetch(input, init);
+      original = await fetch(input, { ...init, signal: null });
       await within(gate.arrived.promise, "the original Run to reach the provider");
-      const replay = await start();
+      const replay = await fetch(input, init);
+      replayMediaType = replay.headers.get(HTTP_HEADERS.contentType);
+      return replay;
+    });
+    try {
+      const replay = await client.runs.start({
+        sessionId,
+        input: [{ type: "text", text: "E2E_REPLAY_RECEIPT retain this original acceptance." }],
+      });
+      expect(replayMediaType).toContain(RPC_HTTP.documentMediaType);
+      expect(replay.observation).toEqual({ type: "snapshot", sessionId });
+      if (!original) throw new Error("the original Start response was not captured");
+      expect(original.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.streamMediaType);
       gate.release.resolve();
-      const [originalBody, replayBody] = await Promise.all([original.text(), replay.text()]);
-      const opening = frames(originalBody);
+      const body = await original.text();
+      const opening = [...body.matchAll(/^data: (.+)$/gm)].map((match) => parseJSON(match[1]!));
       expect(opening.length).toBeGreaterThan(1);
-      expect(frames(replayBody)).toEqual([opening[0]]);
+      expect(opening[0]).toMatchObject({ result: replay.result });
+      await fixture.client.sessions.delete(sessionId);
     } finally {
       gate.release.resolve();
       if (original && !original.bodyUsed) await original.body?.cancel();
+      await client.close();
       fixture.providerGate = undefined;
-      await fixture.client.sessions.delete(asSessionId(session.id));
     }
   });
 
@@ -397,11 +401,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
   );
 
   it.each([
-    { fault: "notification before acknowledgement", phase: "opening" },
-    { fault: "duplicate acknowledgement", phase: "observation" },
+    { fault: "notification before acknowledgement", phase: "opening", error: RpcProtocolError },
+    { fault: "duplicate acknowledgement", phase: "observation", error: RpcProtocolError },
+    {
+      fault: "end before the root terminal event",
+      phase: "observation",
+      error: RpcConnectionError,
+    },
   ] as const)(
     "refuses a Run stream with $fault",
-    async ({ phase }) => {
+    async ({ fault, phase, error }) => {
       const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
       const sessionId = asSessionId(session.id);
       const gate = createProviderGate("E2E_SUBSCRIBE");
@@ -415,9 +424,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         if (!acknowledgement?.includes('"result"') || !firstEvent?.includes('"method"'))
           throw new Error("expected Runtime acknowledgement followed by a Run event");
         const frames =
-          phase === "opening"
-            ? [firstEvent, acknowledgement, ...tail]
-            : [acknowledgement, acknowledgement, firstEvent, ...tail];
+          fault === "end before the root terminal event"
+            ? [acknowledgement, "", ""]
+            : phase === "opening"
+              ? [firstEvent, acknowledgement, ...tail]
+              : [acknowledgement, acknowledgement, firstEvent, ...tail];
         return new Response(frames.join("\n\n"), {
           status: response.status,
           headers: response.headers,
@@ -450,7 +461,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
           gate.release.resolve();
           expect(await within(observation, "the invalid observation to settle")).toEqual({
             type: phase,
-            error: expect.any(RpcProtocolError),
+            error: expect.any(error),
           });
         } finally {
           gate.release.resolve();

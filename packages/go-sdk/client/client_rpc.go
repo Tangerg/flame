@@ -138,9 +138,9 @@ func (r *Client) readAcknowledgement(call *remoteCall, response *http.Response, 
 		if err != nil {
 			return protocol.OperationResult{}, call.readError(err)
 		}
-		result, err := decodeRemoteResponse(encoded, id, meta)
-		if err == nil && result.Failure == nil && meta.Kind == streamMethod {
-			err = invalidRemote("stream acknowledgement arrived without an event stream")
+		result, err := decodeRemoteResponse(encoded, id, meta, parameters)
+		if err == nil && result.Failure == nil && meta.Kind == streamMethod && meta.Operation != commandOperation {
+			return protocol.OperationResult{}, invalidRemote("stream acknowledgement arrived without an event stream")
 		}
 		return result, err
 	}
@@ -163,14 +163,9 @@ func (r *Client) readStreamAcknowledgement(call *remoteCall, body io.Reader, id 
 		if frame.ID != "" || frame.Event != defaultSSEEvent {
 			return protocol.OperationResult{}, invalidRemote("stream acknowledgement has invalid sse metadata")
 		}
-		result, err := decodeRemoteResponse(frame.Data, id, meta)
+		result, err := decodeRemoteResponse(frame.Data, id, meta, parameters)
 		if err != nil || result.Failure != nil {
 			return result, err
-		}
-		if check := meta.AcknowledgementMismatch; check != nil {
-			if field := check(parameters, result.Value); field != "" {
-				return protocol.OperationResult{}, invalidRemote(fmt.Sprintf("%s acknowledgement field %q does not match its request", meta.Name, field))
-			}
 		}
 		result.Events = remoteEvents(call, reader, meta.Event, operation, result.Value)
 		return result, nil
@@ -205,7 +200,7 @@ func encodeRemoteRequest(id jsonrpc.ID, name string, parameters any, metadata pr
 	return jsonrpc.EncodeMessage(&jsonrpc.Request{ID: id, Method: name, Params: encoded})
 }
 
-func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta) (protocol.OperationResult, error) {
+func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, parameters any) (protocol.OperationResult, error) {
 	message, err := protocol.DecodeRPCMessage(encoded)
 	if err != nil {
 		return protocol.OperationResult{}, invalidRemote("invalid json-rpc response")
@@ -233,6 +228,11 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta) (pro
 	value, err := method.decodeResult(response.Result)
 	if err != nil {
 		return protocol.OperationResult{}, invalidRemote("response violates the runtime contract")
+	}
+	if check := method.AcknowledgementMismatch; check != nil {
+		if field := check(parameters, value); field != "" {
+			return protocol.OperationResult{}, invalidRemote(fmt.Sprintf("%s acknowledgement field %q does not match its request", method.Name, field))
+		}
 	}
 	return protocol.OperationResult{Value: value}, nil
 }

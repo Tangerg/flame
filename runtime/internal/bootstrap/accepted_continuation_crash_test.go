@@ -286,8 +286,8 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	if response.SegmentID != ack.SegmentID || response.UserItemID == nil || *response.UserItemID != ack.UserItemID {
 		t.Fatalf("redelivery changed acceptance=%+v", response)
 	}
-	for event, err := range redelivered.Events {
-		t.Fatalf("terminal redelivery produced work=%+v,%v", event, err)
+	if redelivered.Events != nil {
+		t.Fatal("terminal redelivery opened an observation")
 	}
 	changed := request
 	changed.Input = []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "different input"}}

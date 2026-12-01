@@ -1,5 +1,9 @@
 import { createMemoryTransport } from "@flame/runtime-client/testing";
-import { type Transport, type TransportRequest } from "@flame/runtime-client";
+import {
+  RUNTIME_SUBSCRIBE_METHOD,
+  type Transport,
+  type TransportRequest,
+} from "@flame/runtime-client";
 import {
   type ApprovalModeResult,
   NOTIFICATIONS_RUNTIME_EVENT,
@@ -191,7 +195,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     return { ...approval };
   },
   "hooks.list": () => structuredClone(VISUAL_HOOKS),
-  "runtime.subscribe": () => ({}),
+  [RUNTIME_SUBSCRIBE_METHOD]: () => ({}),
   "plugins.call": (params, { memoryPages }) =>
     pluginCallResult(params as CallPluginRequest, memoryPages),
 };
@@ -234,6 +238,7 @@ export function createVisualRuntimeTransport(
     TransportRequest["id"],
     { topics: RuntimeSubscribeRequest["topics"]; signal?: AbortSignal }
   >();
+  const eventStreamMetadata = { eventStream: { cursor: undefined } };
   let sequence = 0;
   const publish = (type: "plugins.dataChanged" | "files.changed") => {
     sequence += 1;
@@ -250,7 +255,7 @@ export function createVisualRuntimeTransport(
       if (watch.signal?.aborted || !watch.topics.includes(type)) continue;
       transport.inject(
         { jsonrpc: "2.0", method: NOTIFICATIONS_RUNTIME_EVENT, params: { event } },
-        undefined,
+        eventStreamMetadata,
         rpcId,
       );
     }
@@ -340,14 +345,17 @@ export function createVisualRuntimeTransport(
         );
       }
       await transport.send(request, signal, options);
-      if (request.method === "runtime.subscribe" && !signal?.aborted) {
+      if (request.method === RUNTIME_SUBSCRIBE_METHOD && !signal?.aborted) {
         watches.set(request.id, {
           topics: [...(request.params as RuntimeSubscribeRequest).topics],
           signal,
         });
         signal?.addEventListener("abort", () => watches.delete(request.id), { once: true });
       }
-      transport.inject({ jsonrpc: "2.0", id: request.id, result });
+      transport.inject(
+        { jsonrpc: "2.0", id: request.id, result },
+        watches.has(request.id) ? eventStreamMetadata : undefined,
+      );
     },
   };
 }

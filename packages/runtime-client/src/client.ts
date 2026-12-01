@@ -26,6 +26,7 @@ import type {
 import {
   wireAcknowledgementCheck,
   wireMethodAcceptsReplayCursor,
+  wireMethodRequiresIdempotency,
   wireMethodReturnsValue,
   isWireStreamingMethodName,
   type WireMethodName,
@@ -176,7 +177,7 @@ interface AwaitingResponse {
   method: WireMethodName;
   delivery: ResultDelivery;
   acknowledgement: ReturnType<typeof wireAcknowledgementCheck>;
-  resolve: (value: unknown) => void;
+  resolve: (value: unknown, streamed: boolean) => void;
   reject: (err: unknown) => void;
 }
 
@@ -259,8 +260,29 @@ function rejectWithProblem(
 function settleResult(
   entry: AwaitingResponse,
   result: unknown,
-  requestId: string | undefined,
+  metadata?: TransportMessageMetadata,
 ): void {
+  const requestId = metadata?.requestId;
+  const streamed = metadata?.eventStream !== undefined;
+  if (
+    !streamed &&
+    isWireStreamingMethodName(entry.method) &&
+    !wireMethodRequiresIdempotency(entry.method)
+  ) {
+    entry.reject(
+      new RpcProtocolError(
+        "RPC response",
+        [
+          {
+            path: "$",
+            detail: "successful stream acknowledgement arrived without an event stream",
+          },
+        ],
+        requestId,
+      ),
+    );
+    return;
+  }
   let violations;
   try {
     violations = validateMethodResult(entry.method, result);
@@ -297,6 +319,7 @@ function settleResult(
         : wireMethodReturnsValue(entry.method)
           ? projectMethodResult(entry.method, result)
           : undefined,
+      streamed,
     );
   } catch (cause) {
     entry.reject(
@@ -466,7 +489,7 @@ export function createRpcClient(transport: Transport): RpcClient {
     if ("error" in message) {
       rejectWithProblem(request, message.error, metadata?.requestId);
     } else {
-      settleResult(request, message.result, metadata?.requestId);
+      settleResult(request, message.result, metadata);
     }
   }
 
@@ -505,8 +528,8 @@ export function createRpcClient(transport: Transport): RpcClient {
         method,
         delivery,
         acknowledgement: wireAcknowledgementCheck(method, req.params),
-        resolve: (value) => {
-          if (observe) {
+        resolve: (value, streamed) => {
+          if (observe && streamed) {
             let observation: StreamObservation;
             try {
               observation = observe(value as WireResult<M>);

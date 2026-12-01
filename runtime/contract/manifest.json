@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-01.12",
+  "protocolVersion": "2026-12-02",
   "features": [
     "reasoning",
     "multimodal",

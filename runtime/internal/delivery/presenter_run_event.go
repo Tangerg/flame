@@ -88,10 +88,10 @@ func presentPlanStatus(status plan.Status) protocol.PlanStatus {
 }
 
 func mapRunEvents(in iter.Seq2[runs.Event, error]) iter.Seq2[protocol.RunEvent, error] {
+	if in == nil {
+		return nil
+	}
 	return func(yield func(protocol.RunEvent, error) bool) {
-		if in == nil {
-			return
-		}
 		for event, observationErr := range in {
 			if observationErr != nil {
 				yield(protocol.RunEvent{}, wireLiveSegmentError(observationErr))

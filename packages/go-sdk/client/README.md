@@ -39,7 +39,9 @@ identity or reporting an unknown acknowledgement for a local encoding failure.
 A Run's acknowledgement binds both its root Run and Segment. The stream
 delivers child events independently and completes when the acknowledged pair
 publishes its terminal event. A notification matching just one of the two
-identities fails observation before delivery.
+identities fails observation before delivery. Keyed Start and Resume
+redelivery returns the original acknowledgement with a nil event iterator.
+Use `SubscribeRun` to open another observation of that Segment.
 
 Backend implementations use `packages/go-sdk/plugin`. Add this client only when
 they need a Runtime callback; the backend SDK does not depend on the client.

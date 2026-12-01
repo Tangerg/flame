@@ -200,6 +200,9 @@ func (e *Endpoint) execute(ctx context.Context, method *Method, parameters any) 
 	if err := method.Meta.ValidateResult(raw.value); err != nil {
 		return failed(runtimeProduced("an invalid response", err))
 	}
+	if method.Meta.Kind == KindStream && method.Meta.Idempotency != IdempotencyOwnerRun && raw.events == nil {
+		return failed(runtimeProduced("a missing event stream", fmt.Errorf("%s requires an observation", method.Meta.Name)))
+	}
 	return protocol.OperationResult{Value: raw.value, Events: validateEvents(ctx, method.Meta.Event, raw.events)}
 }
 

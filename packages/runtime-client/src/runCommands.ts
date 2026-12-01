@@ -219,22 +219,49 @@ export function createRunCommands(
       method,
       params,
       async (preparedParams, reservation, attemptSignal) => {
-        return withAcceptance<RunOpeningResult<ResumeRunResponse>, "start" | "resume">(
-          method === "runs.start" ? "start" : "resume",
+        const operation = method === "runs.start" ? "start" : "resume";
+        const opened = await withAcceptance<
+          RunOpeningResult<ResumeRunResponse> | { result: ResumeRunResponse },
+          "start" | "resume"
+        >(
+          operation,
           preparedParams,
           reservation,
           attemptSignal,
           async () => {
-            const opened = await attachRunStream<ResumeRunResponse>(attemptSignal, (options) =>
-              dispatchCommand(method, preparedParams, reservation, options),
+            const stream = streamRunEvents(runEventStreamOptions(attemptSignal));
+            let events: AsyncIterable<RunEvent> | undefined;
+            const result = await callOrDispose(stream, () =>
+              dispatchCommand(method, preparedParams, reservation, {
+                signal: stream.signal,
+                observe: (acknowledgement) => {
+                  events = stream.events;
+                  return stream.observe(acknowledgement);
+                },
+              }),
             );
-            return {
-              result: opened.result,
-              observation: { type: "stream", events: opened.events },
-            };
+            if (events) return { result, observation: { type: "stream", events } };
+            stream.dispose();
+            return { result };
           },
           openingFromReceipt,
         );
+        if ("observation" in opened) return opened;
+        const receipt = await queryAcceptance(
+          operation,
+          preparedParams,
+          reservation.lookup().namespace,
+          reservation.idempotencyKey,
+          attemptSignal,
+        );
+        if (receipt.type === "notRecorded") {
+          throw new MutationLookupError(
+            new RpcProtocolError("runs.getAcceptance result", [
+              { path: "$.type", detail: "must identify the acknowledged command" },
+            ]),
+          );
+        }
+        return { result: opened.result, observation: openingFromReceipt(receipt).observation };
       },
       { signal, original },
     );

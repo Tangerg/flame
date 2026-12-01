@@ -82,6 +82,10 @@ func attach(ctx context.Context, source RecoverySource, sessionID string, run co
 
 func releaseWhenDone(stream conversation.SegmentStream, release context.CancelFunc) conversation.SegmentStream {
 	events := stream.Events
+	if events == nil {
+		release()
+		return stream
+	}
 	stream.Events = func(yield func(conversation.RunEvent, error) bool) {
 		defer release()
 		events(yield)

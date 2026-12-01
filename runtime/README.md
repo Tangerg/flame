@@ -23,9 +23,11 @@ Runtime journal, replay cursor projection, preview suppression and generated
 client bindings all consume that classification.
 
 Core `2026-11-29.2` accepts Run replay cursors on `runs.subscribe`.
-`runs.start` and `runs.resume` return their original acknowledgement on keyed
-redelivery and close that response stream after the acknowledgement. Subscribe
-with the acknowledged Run and Segment identities to open a new observation.
+Core `2026-12-02` returns the original acknowledgement of a keyed `runs.start`
+or `runs.resume` redelivery as an HTTP JSON document. The Go bindings return
+that acknowledgement with a nil event iterator. An initial opening attaches
+an observation. Subscribe with the acknowledged Run and Segment identities
+to open a new observation.
 If the accepted Segment is recovering, subscription waits for its journal
 within the caller's lifetime. A Segment that finishes or changes before its
 journal becomes available returns the corresponding Run state.

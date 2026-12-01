@@ -2,14 +2,14 @@ import { createPushPullChannel } from "../channel";
 import type {
   Transport,
   TransportEvent,
+  TransportMessageMetadata,
   TransportRequest,
-  TransportResponseMetadata,
 } from "../transport";
 import type { WireMethodName } from "@flame/runtime-client/methods";
 import { isResponse, type RpcId, type RpcMessage } from "../rpcMessage";
 
 export interface MemoryTransport extends Transport {
-  inject(msg: RpcMessage, metadata?: TransportResponseMetadata, requestRpcId?: RpcId): void;
+  inject(msg: RpcMessage, metadata?: TransportMessageMetadata, requestRpcId?: RpcId): void;
   endStream(requestRpcId: RpcId): void;
   outbox(): TransportRequest[];
   waitForRequest<M extends WireMethodName>(

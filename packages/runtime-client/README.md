@@ -15,9 +15,11 @@ const client = createFlameClient(createHttpTransport({ baseUrl: "http://127.0.0.
 const discovery = await client.runtime.discover();
 ```
 
-A successful streaming call requires a 200 SSE response with exactly one valid
-acknowledgement followed by notifications. The request state correlates both
-document and stream responses with the original call. A second acknowledgement
+A successful subscription or original Run opening uses a 200 SSE response with
+one valid acknowledgement followed by notifications. A keyed Run opening
+redelivery returns the original acknowledgement in a 200 JSON document. The
+client reads the retained receipt to resolve the snapshot or retired observation.
+The request state correlates both response forms with the original call. A second acknowledgement
 ends the observation with a protocol error. For a Run, the acknowledgement
 also binds the observation to its root Segment. A transport
 reports the end of a stream once through `streamEnd`. The request state
@@ -25,6 +27,8 @@ determines whether that end rejects the pending response or settles the active
 stream. A 200 JSON document may carry a streaming call's refusal.
 Every notification must use the method bound to the original observation.
 SSE frames use the default message name and carry a JSON-RPC envelope.
+Custom transports identify stream acknowledgements and notifications with
+`TransportMessageMetadata.eventStream`.
 Replayable Run notifications carry an SSE id matching their admitted JSON
 event ID. A conflicting or missing frame ID ends the observation before it can
 advance the replay position.
