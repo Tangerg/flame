@@ -76,7 +76,7 @@ func (c *connector) original(ctx context.Context, profile, native string) (wire.
 }
 
 func (c *connector) save(ctx context.Context, value wire.Session) error {
-	value.Connected, value.CanFork = false, false
+	value.Connected = false
 	value.Capabilities = nil
 	raw, err := json.Marshal(sessionSnapshot{value, value.Authority})
 	if err != nil {

@@ -23,7 +23,6 @@ type Methods struct {
 	Prompt     *pluginmcp.Method[wire.PromptRequest, wire.Session]
 	Cancel     *pluginmcp.Method[wire.TurnRequest, wire.Session]
 	Permission *pluginmcp.Method[wire.AnswerRequest, wire.Session]
-	Fork       *pluginmcp.Method[wire.SessionRequest, wire.Session]
 }
 
 func New() (Methods, error) {
@@ -33,10 +32,9 @@ func New() (Methods, error) {
 	prompt, e4 := method[wire.PromptRequest, wire.Session](wire.Prompt, frame.Command, "Accept one prompt for the bound native session.")
 	cancel, e5 := method[wire.TurnRequest, wire.Session](wire.Cancel, frame.Command, "Request cancellation of the original prompt and await its stop reason.")
 	permission, e6 := method[wire.AnswerRequest, wire.Session](wire.Permission, frame.Command, "Select an option from the original pending permission.")
-	fork, e7 := method[wire.SessionRequest, wire.Session](wire.Fork, frame.Command, "Fork the native session when the agent advertises the capability.")
-	agents, e8 := method[wire.AgentsRequest, wire.AgentsResponse](wire.Agents, frame.Query, "List the approved ACP agent profiles on the Runtime machine.")
-	create, e9 := method[wire.CreateRequest, wire.Session](wire.Create, frame.Command, "Create one native ACP session and retain its original acknowledgement.")
-	return Methods{agents, list, create, open, get, prompt, cancel, permission, fork}, errors.Join(e1, e2, e3, e4, e5, e6, e7, e8, e9)
+	agents, e7 := method[wire.AgentsRequest, wire.AgentsResponse](wire.Agents, frame.Query, "List the approved ACP agent profiles on the Runtime machine.")
+	create, e8 := method[wire.CreateRequest, wire.Session](wire.Create, frame.Command, "Create one native ACP session and retain its original acknowledgement.")
+	return Methods{agents, list, create, open, get, prompt, cancel, permission}, errors.Join(e1, e2, e3, e4, e5, e6, e7, e8)
 }
 
 func method[P, R any](name string, kind frame.MethodKind, description string) (*pluginmcp.Method[P, R], error) {
@@ -48,6 +46,6 @@ func (m Methods) Capability() (*plugincontract.Capability, error) {
 		Reference: "flame.acp.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation,
 	},
 		m.Agents.Descriptor(), m.List.Descriptor(), m.Create.Descriptor(), m.Open.Descriptor(), m.Get.Descriptor(), m.Prompt.Descriptor(),
-		m.Cancel.Descriptor(), m.Permission.Descriptor(), m.Fork.Descriptor(),
+		m.Cancel.Descriptor(), m.Permission.Descriptor(),
 	)
 }

@@ -9,7 +9,6 @@ const (
 	Prompt     = "flame.acp/prompt.v1"
 	Cancel     = "flame.acp/cancel.v1"
 	Permission = "flame.acp/permission.v1"
-	Fork       = "flame.acp/fork.v1"
 )
 
 type Agent struct {
@@ -30,7 +29,6 @@ type Capabilities struct {
 	List   bool `json:"list"`
 	Load   bool `json:"load"`
 	Resume bool `json:"resume"`
-	Fork   bool `json:"fork"`
 }
 
 type ListRequest struct {
@@ -128,7 +126,6 @@ type Session struct {
 	AgentID      string              `json:"agentId,omitempty"`
 	Capabilities *Capabilities       `json:"capabilities,omitzero"`
 	Connected    bool                `json:"connected"`
-	CanFork      bool                `json:"canFork"`
 	Events       []Event             `json:"events"`
 	Permissions  []PermissionRequest `json:"permissions"`
 	Turn         *Turn               `json:"turn,omitzero"`

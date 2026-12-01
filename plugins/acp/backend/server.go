@@ -52,7 +52,6 @@ func newServer(c *connector) (*sdk.Server, error) {
 			return nativeCreation{session: value}, err
 		}),
 		registerExternal(backend, c, methods.Create, false, c.create),
-		registerExternal(backend, c, methods.Fork, false, c.fork),
 		registerLocal(backend, c, methods.Prompt, c.prompt),
 		registerLocal(backend, c, methods.Cancel, c.cancel),
 		registerLocal(backend, c, methods.Permission, c.answer),
