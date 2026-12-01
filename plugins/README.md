@@ -163,13 +163,18 @@ The output directory must not exist. Native backend compilation accepts Darwin,
 Linux and Windows on amd64 or arm64. Saved usage reports is a portable managed
 Node backend; the distribution's selected companion targets live in
 `packages/local-runtime/node-release.json`. A distribution build refuses targets
-without a selected Node artifact. The output contains the first-party catalog,
-including all workspace pages, renderers, native executables and the complete
-managed JavaScript graph. A complete distribution also carries `preset.json`.
-Its `providers` array selects initial providers by package and contribution. Runtime derives their
-roles from the published contracts and validates every choice before installing
-the catalog. A distribution that omits a default provider must omit that choice
-from its preset. Runtime applies the provider choices only on first initialization.
+without a selected Node artifact. The builder uses this directory's `preset.json`
+by default. Pass `--preset /absolute/research.json` to build another distribution.
+Its `packages` object names source directories and gives the initial enablement
+of each included package as a boolean. A false entry ships and installs the
+release with its contributions withheld until the user enables it. The default
+distribution ships the icon gallery this way. An empty object builds a catalog
+without packages. The output carries the same preset beside the chosen releases.
+
+The `providers` array selects initial providers by package identity and
+contribution from the enabled packages. Runtime derives selection roles from
+the published contracts and preflights the catalog before installation. Runtime
+applies initial enablement and provider choices on first initialization.
 The optional `instructions` text supplies the distribution's persona for new
 Runs. Runtime captures it as the first instruction source, ahead of Project
 instructions and agent documents. A preset also declares `workspaceTools`.

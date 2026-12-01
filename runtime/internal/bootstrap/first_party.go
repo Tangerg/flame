@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
@@ -29,6 +30,7 @@ const (
 )
 
 type distributionPreset struct {
+	Packages       map[string]*bool          `json:"packages"`
 	Providers      []plugins.DefaultProvider `json:"providers"`
 	Instructions   string                    `json:"instructions"`
 	WorkspaceTools workspaceToolProfile      `json:"workspaceTools"`
@@ -45,6 +47,9 @@ func readDistributionPreset(directory string) (distributionPreset, error) {
 	var preset distributionPreset
 	if err := json.Unmarshal(data, &preset, json.RejectUnknownMembers(true)); err != nil {
 		return distributionPreset{}, fmt.Errorf("runtime: decode distribution preset: %w", err)
+	}
+	if preset.Packages == nil {
+		return distributionPreset{}, errors.New("runtime: distribution packages must be an object")
 	}
 	if preset.Providers == nil {
 		return distributionPreset{}, errors.New("runtime: distribution providers must be an array")
@@ -67,7 +72,7 @@ func readDistribution(ctx context.Context, directory string, preset distribution
 	if err := frame.ContextError(ctx); err != nil {
 		return plugins.Distribution{}, err
 	}
-	if preset.Providers == nil {
+	if preset.Packages == nil {
 		return plugins.Distribution{}, errors.New("runtime: plugin distribution requires preset.json")
 	}
 	root, err := os.Open(directory)
@@ -88,11 +93,26 @@ func readDistribution(ctx context.Context, directory string, preset distribution
 		case entry.Name() == distributionPresetFile:
 			continue
 		case entry.IsDir():
-			distribution.Sources = append(distribution.Sources, filepath.Join(directory, entry.Name()))
+			enabled, declared := preset.Packages[entry.Name()]
+			if !declared {
+				return plugins.Distribution{}, fmt.Errorf("runtime: plugin distribution contains unlisted package %q", entry.Name())
+			}
+			if enabled == nil {
+				return plugins.Distribution{}, fmt.Errorf("runtime: initial enablement of distribution package %q must be a boolean", entry.Name())
+			}
+			distribution.Packages = append(distribution.Packages, plugins.DistributionPackage{
+				Source:  filepath.Join(directory, entry.Name()),
+				Enabled: *enabled,
+			})
 		default:
 			return plugins.Distribution{}, fmt.Errorf("runtime: plugin distribution contains unexpected entry %q", entry.Name())
 		}
 	}
-	slices.Sort(distribution.Sources)
+	if len(distribution.Packages) != len(preset.Packages) {
+		return plugins.Distribution{}, errors.New("runtime: declared distribution package directories are missing")
+	}
+	slices.SortFunc(distribution.Packages, func(a, b plugins.DistributionPackage) int {
+		return strings.Compare(a.Source, b.Source)
+	})
 	return distribution, nil
 }

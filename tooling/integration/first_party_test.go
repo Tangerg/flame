@@ -2,8 +2,10 @@ package integration
 
 import (
 	json "encoding/json/v2"
+	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,14 +53,41 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	}
 	ids := map[string]string{}
 	installed := map[string]protocol.PluginInstallation{}
-	backendCount := 0
+	backends := map[protocol.MCPServerID]protocol.MCPServerStateType{}
 	for _, item := range initial.Data {
-		ids[item.Selected.Name] = item.ID
-		installed[item.Selected.Name] = item
-		backendCount += len(item.Selected.Servers)
-		if item.Enabled != true || item.Presentation != protocol.PluginPresentationAdmitted {
+		name := item.Selected.Name
+		ids[name] = item.ID
+		installed[name] = item
+		if name == "flame.icon-gallery" {
+			if item.Enabled || item.Presentation != protocol.PluginPresentationWithheld {
+				t.Fatalf("gallery should be available to enable: %+v", item)
+			}
+		} else if !item.Enabled || item.Presentation != protocol.PluginPresentationAdmitted {
 			t.Fatalf("default installation = %+v", item)
 		}
+		status := protocol.MCPServerConnected
+		if name == "flame.feedback" || name == "flame.trajectory" {
+			status = protocol.MCPServerDisconnected
+		}
+		for _, server := range item.Selected.Servers {
+			backends[protocol.MCPServerID{
+				Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: item.ID},
+				Name:   server.Name,
+			}] = status
+		}
+	}
+	gallery := installed["flame.icon-gallery"]
+	if len(gallery.Selected.Components) != 1 {
+		t.Fatalf("gallery release is absent: %+v", gallery)
+	}
+	component := gallery.Selected.Components[0]
+	readGallery := protocol.ReadPluginResourceRequest{
+		PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: gallery.ID, Digest: gallery.Selected.Digest},
+		ComponentID:      component.ID,
+		Path:             component.Entry,
+	}
+	if _, err := current.ReadPluginResource(t.Context(), readGallery, protocol.CallOptions{}); !errors.Is(err, protocol.ErrPluginDisabled) {
+		t.Fatalf("disabled gallery component could be read: %v", err)
 	}
 	memory, diagnostics, usage := installed["flame.memory"], installed["flame.diagnostics"], installed["flame.usage"]
 	scheduling, reports := installed["flame.schedules"], installed["flame.usagereports"]
@@ -93,7 +122,21 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if scheduling.ID == "" {
 		t.Fatal("default schedule backend is absent")
 	}
-	waitForDefaultBackends(t, current, backendCount)
+	waitForDefaultBackends(t, current, backends)
+	session, err := current.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "Distribution verification"}, protocol.CommandOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	export, err := current.ExportSession(t.Context(), protocol.ExportSessionRequest{SessionID: session.ID, Format: protocol.ExportFormatMarkdown}, protocol.CallOptions{})
+	if err != nil || !strings.Contains(export.Markdown, session.Title) {
+		t.Fatalf("first on-demand Markdown export: %+v, %v", export, err)
+	}
+	for id := range backends {
+		if id.Origin.InstallationID == ids["flame.trajectory"] {
+			backends[id] = protocol.MCPServerConnected
+		}
+	}
+	waitForDefaultBackends(t, current, backends)
 	checkUsageReportsList(t, current, reports)
 	contract, err := plugincontract.ParseCapability([]byte(SchedulesCapabilityJSON))
 	if err != nil {
@@ -127,6 +170,9 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: usage.ID, Enabled: false}, protocol.CommandOptions{}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: gallery.ID, Enabled: true}, protocol.CommandOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	if err := current.UninstallPlugin(t.Context(), protocol.PluginRequest{InstallationID: diagnostics.ID}, protocol.CommandOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -140,6 +186,9 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	restarted, err := current.ListPlugins(t.Context(), protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := current.ReadPluginResource(t.Context(), readGallery, protocol.CallOptions{}); err != nil {
+		t.Fatalf("restart lost user-enabled gallery: %v", err)
 	}
 	if len(restarted.Data) != len(initial.Data)-1 {
 		t.Fatalf("restart restored an uninstalled default: %d", len(restarted.Data))
@@ -230,9 +279,7 @@ func checkUsageReportsList(t *testing.T, current *flameruntime.Runtime, reports 
 	}
 }
 
-// waitForDefaultBackends polls until every default backend connects, failing at
-// once if any of them fails or needs authorization.
-func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, backendCount int) {
+func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, expected map[protocol.MCPServerID]protocol.MCPServerStateType) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
@@ -242,18 +289,25 @@ func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, backend
 		}
 		ready := 0
 		for _, server := range servers.Data {
+			want, found := expected[server.ID]
+			if !found {
+				t.Fatalf("unexpected default backend: %+v", server)
+			}
 			if server.Status.Type == protocol.MCPServerFailed || server.Status.Type == protocol.MCPServerNeedsAuth {
 				t.Fatalf("default backend failed: %+v", server)
 			}
-			if server.Status.Type == protocol.MCPServerConnected {
+			if want == protocol.MCPServerDisconnected && server.Status.Type != want {
+				t.Fatalf("default backend activated before use: %+v", server)
+			}
+			if server.Status.Type == want {
 				ready++
 			}
 		}
-		if ready == backendCount {
+		if ready == len(expected) {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("default backends did not connect: %+v", servers)
+			t.Fatalf("default backends did not reach their expected states: %+v", servers)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

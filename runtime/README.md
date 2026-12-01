@@ -281,11 +281,14 @@ while settling its current retirement and preserves the cleanup error if it
 fails. A Goal pauses on that error and can resume once cleanup succeeds.
 
 The plugin distribution includes a `preset.json` file beside its release
-directories. Its `providers` array chooses initial providers by package and contribution.
-Bootstrap derives selection roles from the published declarations and validates
-choices before installing the catalog. An empty array is valid for a distribution
-without default providers. Supply the preset when starting with a fresh data
-directory. Its optional `instructions` supply the distribution persona. Runtime
+directories. Its `packages` object names the included directories and sets their
+initial enablement. Its `providers` array chooses initial providers by package
+identity and contribution from the enabled packages. Bootstrap derives selection
+roles from the published declarations and validates the catalog before installation.
+A distribution can declare an empty package object and an empty provider array.
+Supply the preset when starting with a fresh data directory. User enablement
+and provider selections persist across subsequent starts. The preset's optional
+`instructions` supply the distribution persona. Runtime
 captures the text and its digest as the first instruction source in new Runs,
 before Project instructions and agent documents. Recovery uses the captured
 instructions from the original Run.

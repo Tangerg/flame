@@ -79,6 +79,26 @@ test("the collection rejects archives inside the replaced directory", () =>
     assert.deepEqual(await readdir(output), ["previous-release.txt"]);
   }));
 
+test("an explicit preset builds only its named releases", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "flame-build-packages-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const preset = join(dir, "research.json");
+  const output = join(dir, "release");
+  const contents = JSON.stringify({
+    packages: { "locale-fr": true, "locale-de": false },
+    providers: [],
+    workspaceTools: "read-only",
+  });
+  await writeFile(preset, contents);
+  await buildCatalog(output, "--preset", preset);
+  assert.deepEqual(await readdir(output), [
+    "locale-de",
+    "locale-fr",
+    "preset.json",
+  ]);
+  assert.equal(await readFile(join(output, "preset.json"), "utf8"), contents);
+});
+
 test("replacement preserves an unrelated output directory", () =>
   withSeededOutput(async (output) => {
     await assert.rejects(

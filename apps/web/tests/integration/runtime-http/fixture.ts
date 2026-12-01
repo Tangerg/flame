@@ -416,6 +416,7 @@ export function useRuntimeFixture(
         ),
       );
       const preset = JSON.parse(await readFile(join(source, "preset.json"), "utf8")) as {
+        packages: Record<string, boolean>;
         providers: { package: string; contribution: string }[];
         instructions?: string;
       };
@@ -424,6 +425,7 @@ export function useRuntimeFixture(
         join(directory, "preset.json"),
         JSON.stringify({
           ...preset,
+          packages: Object.fromEntries(packages.map((name) => [name, preset.packages[name]])),
           providers: preset.providers.filter((provider) => names.has(provider.package)),
           instructions: instructions ?? preset.instructions,
         }),

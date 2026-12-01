@@ -46,7 +46,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 		return initializeFirstPartyPlugins(t.Context(), stores, fixture.Host, packages, directory, preset)
 	}
 	preset := filepath.Join(catalog, distributionPresetFile)
-	if err := os.WriteFile(preset, []byte(`{"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true,"zz-invalid":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.CopyFS(filepath.Join(catalog, "brand"), os.DirFS(filepath.Join(firstPartyPackages, "brand"))); err != nil {
@@ -79,7 +79,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if err := os.Remove(invalid); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(preset, []byte(`{"providers":[{"package":"flame.memory","contribution":"memory-provider"}],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[{"package":"flame.memory","contribution":"memory-provider"}],"workspaceTools":"read-only"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := initialize(catalog); err == nil {
@@ -88,7 +88,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if installed, err := stores.Installations.List(t.Context()); err != nil || len(installed) != 0 {
 		t.Fatalf("invalid provider preset published installations: %d, %v", len(installed), err)
 	}
-	if err := os.WriteFile(preset, []byte(`{"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true,"diagnostic-release":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	optional := filepath.Join(catalog, "diagnostic-release")

@@ -1,10 +1,10 @@
 import {
   access,
-  copyFile,
   lstat,
   mkdir,
   readdir,
   readFile,
+  writeFile,
 } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,6 +88,7 @@ const { values } = parseArgs({
     os: { type: "string" },
     arch: { type: "string" },
     plugin: { type: "string" },
+    preset: { type: "string" },
     archives: { type: "string" },
     "package-tool": { type: "string" },
     replace: { type: "boolean", default: false },
@@ -95,10 +96,6 @@ const { values } = parseArgs({
 });
 await validateDestination(source, values.output);
 await validateArchiveDirectory(values.output, values.archives);
-// Resolve the selection to a validated build plan before any output is touched.
-// Enumerating all plugins skips ordinary directories; an explicit --plugin must
-// name a real plugin and the plan must be non-empty, so a missing or non-plugin
-// selection cannot replace an existing release with an empty directory.
 const plugins = [];
 for (const entry of await readdir(source, { withFileTypes: true })) {
   if (!entry.isDirectory()) continue;
@@ -110,27 +107,37 @@ for (const entry of await readdir(source, { withFileTypes: true })) {
   }
   plugins.push(entry.name);
 }
-let plan = plugins;
+let plan;
+let preset;
 if (values.plugin !== undefined) {
-  if (!plugins.includes(values.plugin)) {
+  if (values.preset !== undefined)
+    throw new Error("--plugin and --preset cannot be combined");
+  plan = [values.plugin];
+} else {
+  preset = await readFile(values.preset ?? join(source, distributionPreset));
+  const { packages } = JSON.parse(preset);
+  if (
+    !packages ||
+    typeof packages !== "object" ||
+    Array.isArray(packages) ||
+    Object.values(packages).some((enabled) => typeof enabled !== "boolean")
+  ) {
+    throw new Error("distribution packages must map plugin names to booleans");
+  }
+  plan = Object.keys(packages).sort();
+}
+for (const name of plan) {
+  if (!plugins.includes(name)) {
     throw new Error(
-      `no plugin named ${JSON.stringify(values.plugin)}; available: ${plugins.join(", ")}`,
+      `no plugin named ${JSON.stringify(name)}; available: ${plugins.join(", ")}`,
     );
   }
-  plan = [values.plugin];
-}
-if (plan.length === 0) {
-  throw new Error("no plugins found to build");
 }
 await existingCatalog(values.output, values.replace);
 await publishDirectory(values.output, {
   prepare: async (candidate) => {
     await mkdir(candidate);
-    if (values.plugin === undefined)
-      await copyFile(
-        join(source, distributionPreset),
-        join(candidate, distributionPreset),
-      );
+    if (preset) await writeFile(join(candidate, distributionPreset), preset);
     for (const name of plan) {
       await buildPlugin({
         ...values,

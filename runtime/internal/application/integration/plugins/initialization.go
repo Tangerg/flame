@@ -24,8 +24,13 @@ type DefaultProvider struct {
 	Contribution string `json:"contribution"`
 }
 
+type DistributionPackage struct {
+	Source  string
+	Enabled bool
+}
+
 type Distribution struct {
-	Sources   []string
+	Packages  []DistributionPackage
 	Providers []DefaultProvider
 }
 
@@ -41,7 +46,7 @@ func Initialize(ctx context.Context, host framehost.Host, store initializationSt
 	if err != nil {
 		return err
 	}
-	if len(distribution.Sources) > plugin.MaxInstallations {
+	if len(distribution.Packages) > plugin.MaxInstallations {
 		return errors.New("plugins: first-party catalog exceeds the installation limit")
 	}
 	defaults, err := installDistribution(ctx, host, store, packages, distribution)
@@ -55,7 +60,7 @@ func Initialize(ctx context.Context, host framehost.Host, store initializationSt
 }
 
 func installDistribution(ctx context.Context, host framehost.Host, store Store, packages packages, distribution Distribution) (_ []plugin.SelectionRecord, err error) {
-	candidates := make([]distributionCandidate, 0, len(distribution.Sources))
+	candidates := make([]distributionCandidate, 0, len(distribution.Packages))
 	defer func() {
 		failed := err != nil
 		for _, source := range candidates {
@@ -66,17 +71,17 @@ func installDistribution(ctx context.Context, host framehost.Host, store Store, 
 			}
 		}
 	}()
-	byName := make(map[string]distributionCandidate, len(distribution.Sources))
-	for _, source := range distribution.Sources {
-		candidate, err := packages.Materialize(ctx, source)
+	byName := make(map[string]distributionCandidate, len(distribution.Packages))
+	for _, source := range distribution.Packages {
+		candidate, err := packages.Materialize(ctx, source.Source)
 		if err != nil {
-			return nil, fmt.Errorf("plugins: preflight distribution source %q: %w", source, err)
+			return nil, fmt.Errorf("plugins: preflight distribution source %q: %w", source.Source, err)
 		}
-		entry := distributionCandidate{source: source, candidate: candidate}
+		entry := distributionCandidate{DistributionPackage: source, candidate: candidate}
 		candidates = append(candidates, entry)
 		name := candidate.Release().Declaration().Name
 		if previous, exists := byName[name]; exists {
-			return nil, fmt.Errorf("plugins: distribution sources %q and %q publish the same package %q", previous.source, source, name)
+			return nil, fmt.Errorf("plugins: distribution sources %q and %q publish the same package %q", previous.Source, source.Source, name)
 		}
 		byName[name] = entry
 	}
@@ -86,20 +91,20 @@ func installDistribution(ctx context.Context, host framehost.Host, store Store, 
 	}
 	for _, source := range candidates {
 		if err := source.install(ctx, host, store, packages); err != nil {
-			return nil, fmt.Errorf("plugins: initialize distribution source %q: %w", source.source, err)
+			return nil, fmt.Errorf("plugins: initialize distribution source %q: %w", source.Source, err)
 		}
 	}
 	return defaults, nil
 }
 
 type distributionCandidate struct {
-	source    string
+	DistributionPackage
 	candidate Candidate
 }
 
 func (entry distributionCandidate) install(ctx context.Context, host framehost.Host, store Store, packages packages) error {
 	release := entry.candidate.Release()
-	source := entry.source
+	source := entry.Source
 	id, err := firstPartyID(release.Declaration().Name)
 	if err != nil {
 		return err
@@ -116,7 +121,7 @@ func (entry distributionCandidate) install(ctx context.Context, host framehost.H
 	if err != nil {
 		return err
 	}
-	if len(release.Declaration().Diagnostics) == 0 {
+	if entry.Enabled && len(release.Declaration().Diagnostics) == 0 {
 		installation, err = installation.Enable(release)
 		if err != nil {
 			return err
@@ -139,6 +144,9 @@ func distributionSelections(defaults []DefaultProvider, byName map[string]distri
 		entry, found := byName[initial.Package]
 		if !found {
 			return nil, fmt.Errorf("plugins: distribution provider package %q is absent", initial.Package)
+		}
+		if !entry.Enabled {
+			return nil, fmt.Errorf("plugins: distribution provider package %q must be enabled", initial.Package)
 		}
 		contribution, err := plugin.ParseContributionID(initial.Contribution)
 		if err != nil {

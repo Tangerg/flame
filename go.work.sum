@@ -154,6 +154,7 @@ github.com/Tangerg/flame/runtime v0.1.212-dev.20261128.t1ad6c7b98665/go.mod h1:p
 github.com/Tangerg/flame/runtime v0.1.220-dev.20261128.tf0bc68946d53/go.mod h1:2jT7BelCEN7hLw70p2//H1TgQ+7dX+UUjiCC7tB4wC8=
 github.com/Tangerg/flame/runtime v0.1.247-dev.20261129.tc6d717c1156e/go.mod h1:4sl3aG1NkkQBwPD3pxWokRtK3FMkTaBIxx+1kDtJM/Y=
 github.com/Tangerg/flame/runtime v0.1.249-dev.20261129.t17fb4d6860c3/go.mod h1:4sl3aG1NkkQBwPD3pxWokRtK3FMkTaBIxx+1kDtJM/Y=
+github.com/Tangerg/flame/runtime v0.1.312-dev.20261201.t650787afca8f/go.mod h1:WaB0S0VFhHvPVpGH2pIawntvqDtRDQx+F805TA5NWSg=
 github.com/Tangerg/oolong/ui v0.30.0 h1:IsYOdNn6c4DfWzGEDynw7KdEuWLESIOn1apAkRQtVOk=
 github.com/Tangerg/oolong/ui v0.30.0/go.mod h1:FJu71l8ji9ykCrdMqVrsYGZXvN+0VffoN7W2K/+BdVY=
 github.com/a2aproject/a2a-go v0.3.15 h1:h5YpCiPq3jxQ5rIns7oDjPag3ivP8u817AzdA4F+NiI=
