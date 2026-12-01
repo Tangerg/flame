@@ -5,7 +5,7 @@ import { Icon } from "@/ui/index";
 
 import { reveal } from "@/ui/index";
 import { chevron } from "@/ui/index";
-import { vocab, ButtonPrimitive } from "@flame/ui";
+import { vocab, ButtonPrimitive, Tooltip } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import {
   headlineToolMetaItem,
@@ -14,6 +14,7 @@ import {
 import { toolCallIconFor } from "@/features/agent/public/toolIcon";
 import { ToolPreview } from "@/features/chat/tools/ui/ToolPreview";
 import { activityLine, AgentActivityBody, stackedActivityDetail, ToolText } from "@/ui/agent/index";
+import { compactFilePathOverflows } from "@/ui/atoms/file-path";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
 import {
@@ -68,12 +69,14 @@ function MemberSummary({
   disclosable,
   disclosed,
   stackDetail,
+  nativeTitle,
 }: {
   tool: ToolCall;
   model: ReturnType<typeof toolCardModel>;
   disclosable: boolean;
   disclosed: boolean;
   stackDetail: boolean;
+  nativeTitle: boolean;
 }) {
   const headline = headlineToolMetaItem(model.metaItems);
   return (
@@ -89,12 +92,14 @@ function MemberSummary({
           Boolean(model.detail) && !stackDetail && gm.labelBeforeDetail,
         ]}
         wrap={disclosed}
+        nativeTitle={nativeTitle}
       />
       {model.detail && (
         <ToolText
           value={model.detail}
           styles={[stackDetail ? stackedActivityDetail.detail : gm.detail, vocab.faint]}
           wrap={stackDetail}
+          nativeTitle={nativeTitle}
         />
       )}
       {disclosable && (
@@ -129,6 +134,8 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
   const disclosable = model.disclosable;
   const disclosed = disclosable && expanded;
   const stackDetail = disclosed && model.detail?.kind === "path";
+  const compactPath =
+    disclosable && !disclosed && model.detail?.kind === "path" ? model.detail.value : undefined;
   const rowClassName = stylex.props(
     gm.row,
     activityLine.row,
@@ -144,6 +151,7 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
       disclosable={disclosable}
       disclosed={disclosed}
       stackDetail={stackDetail}
+      nativeTitle={!compactPath}
     />
   );
 
@@ -151,17 +159,27 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
     <div>
       <div {...stylex.props(gm.line, reveal.host, stackDetail && stackedActivityDetail.header)}>
         {disclosable ? (
-          <ButtonPrimitive
-            id={summaryId}
-            data-tool={tool.name}
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={bodyId}
-            onClick={() => onExpandedChange(!expanded)}
-            className={rowClassName}
+          <Tooltip
+            label={
+              <span aria-hidden="true" dir="ltr">
+                {compactPath}
+              </span>
+            }
+            disabled={!compactPath}
+            canOpen={compactFilePathOverflows}
           >
-            {summary}
-          </ButtonPrimitive>
+            <ButtonPrimitive
+              id={summaryId}
+              data-tool={tool.name}
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={bodyId}
+              onClick={() => onExpandedChange(!expanded)}
+              className={rowClassName}
+            >
+              {summary}
+            </ButtonPrimitive>
+          </Tooltip>
         ) : (
           <div id={summaryId} data-tool={tool.name} className={rowClassName}>
             {summary}

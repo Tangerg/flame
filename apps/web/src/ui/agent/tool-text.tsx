@@ -12,10 +12,12 @@ export function ToolText({
   value,
   styles,
   wrap = false,
+  nativeTitle = true,
 }: {
   value: ToolTextValue;
   styles?: StyleXArray<StyleXStyles | null | false>;
   wrap?: boolean;
+  nativeTitle?: boolean;
 }) {
   const machine = value.kind !== "prose";
   if (value.kind === "path") {
@@ -24,6 +26,7 @@ export function ToolText({
         path={value.value}
         className={stylex.props(face.mono, typeStep.code, styles).className}
         wrap={wrap}
+        nativeTitle={nativeTitle}
       />
     );
   }
@@ -34,7 +37,7 @@ export function ToolText({
         machine && [face.mono, typeStep.code],
         styles,
       )}
-      title={value.value}
+      title={nativeTitle ? value.value : undefined}
     >
       {value.value}
     </span>
