@@ -1,5 +1,11 @@
-import { Lifetime, type Cleanup, type Release } from "@frame/sdk";
-import { Capability, exactFields, validName } from "./contract.ts";
+import {
+  Lifetime,
+  validDigest,
+  validName,
+  type Cleanup,
+  type Release,
+} from "@frame/sdk";
+import { Capability, exactFields } from "./contract.ts";
 import {
   InvocationScope,
   type CallbackRef,
@@ -67,8 +73,7 @@ function validateSetupBinding(
     !validName(binding.installationId) ||
     typeof binding.contribution !== "string" ||
     !validName(binding.contribution) ||
-    typeof binding.digest !== "string" ||
-    !/^[a-f0-9]{64}$/.test(binding.digest) ||
+    !validDigest(binding.digest) ||
     new Capability(binding.contract).identity !== contract.identity
   )
     throw new Error("plugin: invalid captured dependency binding");

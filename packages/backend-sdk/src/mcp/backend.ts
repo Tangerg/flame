@@ -13,7 +13,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { parseJSON } from "@frame/sdk/json";
-import { Lifetime, FrameError, type CloseOutcome } from "@frame/sdk";
+import { Lifetime, validName, FrameError, type CloseOutcome } from "@frame/sdk";
 import {
   Capability,
   assertProtocol,
@@ -24,7 +24,6 @@ import {
   compareTokens,
   exactFields,
   freezeJSON,
-  validName,
 } from "./contract.ts";
 import { callbackRef, Refusal } from "./callback.ts";
 import wire from "./protocol.generated.json";
@@ -520,7 +519,9 @@ export class Backend {
   async #call(signal: AbortSignal): Promise<Lifetime> {
     const start = this.#start;
     if (!start)
-      throw new Error("plugin: activation is required before calling a backend");
+      throw new Error(
+        "plugin: activation is required before calling a backend",
+      );
     await start;
     signal.throwIfAborted();
     this.#activation.assertOpen();

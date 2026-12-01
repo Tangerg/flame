@@ -1,4 +1,10 @@
-import { Lifetime, type Cleanup, type Release } from "@frame/sdk";
+import {
+  Lifetime,
+  validDigest,
+  validName,
+  type Cleanup,
+  type Release,
+} from "@frame/sdk";
 import { isJSONNumber } from "@frame/sdk/json";
 import {
   canonicalJSON,
@@ -6,7 +12,6 @@ import {
   exactFields,
   freezeJSON,
   validCommand,
-  validName,
 } from "./contract.ts";
 import {
   callbackRef,
@@ -86,7 +91,7 @@ export function decodeReceipt(value: unknown): ReceiptRequest {
   if (
     !validCommand(request.id) ||
     !validName(request.method) ||
-    !/^[a-f0-9]{64}$/.test(request.inputDigest)
+    !validDigest(request.inputDigest)
   )
     throw new Error("plugin: invalid receipt identity");
   return request;
