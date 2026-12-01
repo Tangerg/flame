@@ -18,12 +18,16 @@ import (
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chatclient"
 	"github.com/Tangerg/scope/tools/content"
 )
 
 func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
-	t.Setenv("FLAME_HOME", t.TempDir())
 	workspace := t.TempDir()
+	shell := filepath.Join(t.TempDir(), "workspace-shell")
+	if err := os.WriteFile(shell, []byte("#!/bin/sh\nprintf 'distribution shell\\n'\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(workspace, "origin.txt"), []byte("server workspace\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -50,13 +54,20 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(*call))
 		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
 	})}
-	host, api, stores := openProtocolRuntimeWithStores(t, model)
+	cfg := poMCPConfig(t)
+	cfg.distribution.Shell = shell
+	client, err := chatclient.New(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.modelProviders = testChatResolver(client)
+	host, api := buildProtocolRuntime(t, cfg, cfg.stores.DataDirectory)
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)
 		}
 	})
-	if err := stores.ApprovalModes.SetDefaultMode(t.Context(), approval.ModeYolo); err != nil {
+	if err := cfg.stores.ApprovalModes.SetDefaultMode(t.Context(), approval.ModeYolo); err != nil {
 		t.Fatal(err)
 	}
 	discovery, err := api.Discover(t.Context())
@@ -199,14 +210,14 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		text, _ := page.Stdout.Text()
 		return text
 	}
-	want := "worker=" + string(pid) + "\norigin=server workspace\n"
+	want := "distribution shell\nworker=" + string(pid) + "\norigin=server workspace\n"
 	if got := read("first-log-read"); got != want {
 		t.Fatalf("original log = %q, want %q", got, want)
 	}
 	if got := read("repeat-log-read"); got != want {
 		t.Fatalf("reconnected client did not replay original log: %q", got)
 	}
-	prefixLength := int64(len("worker=" + string(pid) + "\n"))
+	prefixLength := int64(len("distribution shell\nworker=" + string(pid) + "\n"))
 	page, err := second.ReadSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref, Offset: prefixLength}, protocol.CallOptions{})
 	if err != nil || page.ShellID != ref.ShellID || page.Exit == nil || !page.Exit.Killed ||
 		page.Base64 != base64.StdEncoding.EncodeToString([]byte(want[prefixLength:])) ||

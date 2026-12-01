@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 )
 
@@ -18,7 +19,7 @@ func TestEditRefusesProtectedDirectories(t *testing.T) {
 	if err := os.WriteFile(config, []byte("[core]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tools, err := openCWDTools(root, nil, newReadTracker(), keylock.NewSet())
+	tools, err := openCWDTools(root, workspace.FileBrowser{}, nil, newReadTracker(), keylock.NewSet())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -72,7 +72,7 @@ func RunWithRuntimeCompanions(tests *testing.M) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	for _, path := range []string{deployment.RunnerExecutable(), deployment.WorktreeWriterExecutable()} {
+	for _, path := range []string{deployment.RunnerExecutable(), filepath.Join(deployment.Directory(), "flame-worktree-writer")} {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			fmt.Fprintln(os.Stderr, err)
 			return 1

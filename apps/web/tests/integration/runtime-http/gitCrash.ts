@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { mkdir, rename, watch, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import type { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
@@ -77,7 +77,7 @@ fi
     await writeFile(
       writer,
       `#!/bin/sh
-PATH=${shellWord(control + delimiter)}"$PATH" exec ${shellWord(native)} "$@"
+exec ${shellWord(native)} "$1" ${shellWord(join(control, "git"))}
 `,
       { mode: 0o700 },
     );

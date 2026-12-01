@@ -36,7 +36,7 @@ func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup str
 	if err != nil {
 		return nil, err
 	}
-	commit, err := taskGitValue(ctx, source, "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
+	commit, err := b.git.value(ctx, source, "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
 	if err != nil {
 		return nil, errors.Join(work.ErrTaskWorktreeInput, err)
 	}
@@ -62,7 +62,7 @@ func (w createWrite) validate() error {
 	return nil
 }
 
-func (w createWrite) run(ctx context.Context, control *bufio.Reader) (work.TaskWorktree, error) {
+func (w createWrite) run(ctx context.Context, git taskGit, control *bufio.Reader) (work.TaskWorktree, error) {
 	setupCtx := ctx
 	if w.Setup != "" {
 		var cancel context.CancelFunc
@@ -84,17 +84,17 @@ func (w createWrite) run(ctx context.Context, control *bufio.Reader) (work.TaskW
 	}
 	defer root.Close()
 	// The source checkout can be released after its base has been captured.
-	if _, err := taskGitValue(ctx, w.Repository, "worktree", "add", "--detach", "--quiet", "--", w.Checkout, w.Base); err != nil {
+	if _, err := git.value(ctx, w.Repository, "worktree", "add", "--detach", "--quiet", "--", w.Checkout, w.Base); err != nil {
 		return work.TaskWorktree{}, errors.Join(work.ErrVCSUnavailable, err)
 	}
 	record := taskRecord{ID: filepath.Base(w.Checkout), Source: w.Source, CommonDir: w.Repository, Base: w.Base}
-	if err := stampTaskCustody(ctx, w.Checkout, record.ID); err != nil {
+	if err := git.stampCustody(ctx, w.Checkout, record.ID); err != nil {
 		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
 	}
 	if w.Setup != "" {
 		record.Setup = w.runSetup(setupCtx)
 	}
-	task, err := (&taskCheckout{path: w.Checkout, record: record}).Inspect(ctx)
+	task, err := (&taskCheckout{path: w.Checkout, record: record, git: git}).Inspect(ctx)
 	if err != nil {
 		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
 	}

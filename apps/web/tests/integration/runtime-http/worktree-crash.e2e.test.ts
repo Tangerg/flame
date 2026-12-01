@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
 import { crashAfterGit, gitIn } from "./gitCrash";
 
-describe("Git worktree receipts after Runtime process exit", () => {
-  const fixture = useRuntimeFixture("git-crash");
+const operations = ["apply", "release"] as const;
 
-  it.each(["apply", "release"] as const)("retains the original %s receipt", async (operation) => {
+describe.each(operations)("Git worktree %s receipt after Runtime exit", (operation) => {
+  const fixture = useRuntimeFixture(`git-crash-${operation}`, { packages: [] });
+
+  it("retains the original receipt", async () => {
     const source = join(fixture.root, operation);
     await mkdir(source);
     const git = gitIn(source);
@@ -49,18 +51,9 @@ describe("Git worktree receipts after Runtime process exit", () => {
     });
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
     fixture.client = fixture.createRuntimeClient();
-    try {
-      const { capabilities } = await fixture.client.runtime.discover();
-      expect(capabilities.features.git?.enabled).toBe(false);
-      await expect(call()).resolves.toEqual(result);
-      await expect(call()).resolves.toEqual(result);
-    } finally {
-      if (operation === "apply") {
-        await fixture.client.close();
-        await fixture.stopRuntimeProcess();
-        await fixture.startRuntimeProcess();
-        fixture.client = fixture.createRuntimeClient();
-      }
-    }
+    const discovery = await fixture.client.runtime.discover();
+    expect(discovery.capabilities.features.git?.enabled).toBe(false);
+    await expect(call()).resolves.toEqual(result);
+    await expect(call()).resolves.toEqual(result);
   });
 });

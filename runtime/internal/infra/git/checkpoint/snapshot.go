@@ -10,7 +10,6 @@ import (
 	"strings"
 	"syscall"
 
-	workspacegit "github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/frame"
 )
 
@@ -126,7 +125,7 @@ func (s *Store) stageChanges(ctx context.Context, gitDir, cwd string) error {
 }
 
 func (s *Store) snapshotCandidates(ctx context.Context, gitDir, cwd string) ([]byte, error) {
-	repository, err := workspacegit.IsRepo(ctx, cwd)
+	repository, err := s.backend.IsRepo(ctx, cwd)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +135,7 @@ func (s *Store) snapshotCandidates(ctx context.Context, gitDir, cwd string) ([]b
 			args = append(args, "--exclude="+pattern)
 		}
 		// Without the pathspec Git also emits ancestor/sibling index entries.
-		return gitInOutput(ctx, cwd, append(args, "--", ".")...)
+		return gitInOutput(ctx, s.backend.Command, cwd, append(args, "--", ".")...)
 	}
 	return s.gitOutput(ctx, gitDir, cwd, args...)
 }

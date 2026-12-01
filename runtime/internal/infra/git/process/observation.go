@@ -28,6 +28,7 @@ const (
 const unbornHead = "ref: refs/heads/unborn\n"
 
 type repositoryQuery struct {
+	git         Executable
 	ctx         context.Context
 	env, prefix []string
 }
@@ -35,7 +36,7 @@ type repositoryQuery struct {
 type WorktreeQuery func(input io.Reader, args ...string) (Result, error)
 
 func (q repositoryQuery) run(input io.Reader, args ...string) (Result, error) {
-	return Run(q.ctx, q.env, input, append(slices.Clone(q.prefix), args...)...)
+	return q.git.Run(q.ctx, q.env, input, append(slices.Clone(q.prefix), args...)...)
 }
 
 func (q repositoryQuery) path(args ...string) (string, error) {
@@ -49,16 +50,16 @@ func (q repositoryQuery) path(args ...string) (string, error) {
 	return strings.TrimSuffix(string(r.Stdout), "\n"), nil
 }
 
-func CheckIgnore(ctx context.Context, dir string, names io.Reader) (Result, error) {
-	return ObserveWorktree(ctx, dir, func(query WorktreeQuery) (Result, error) {
+func (g Executable) CheckIgnore(ctx context.Context, dir string, names io.Reader) (Result, error) {
+	return g.ObserveWorktree(ctx, dir, func(query WorktreeQuery) (Result, error) {
 		return query(names, "check-ignore", "--stdin", "-z")
 	})
 }
 
 // ObserveWorktree lets related queries share a private index and object store.
-func ObserveWorktree(ctx context.Context, dir string, inspect func(WorktreeQuery) (Result, error)) (_ Result, err error) {
+func (g Executable) ObserveWorktree(ctx context.Context, dir string, inspect func(WorktreeQuery) (Result, error)) (_ Result, err error) {
 	prefix, env := worktreeInvocation(dir)
-	q := repositoryQuery{ctx: ctx, env: env, prefix: prefix}
+	q := repositoryQuery{git: g, ctx: ctx, env: env, prefix: prefix}
 	root, err := q.run(nil, "rev-parse", "--show-toplevel")
 	if err != nil || root.ExitCode != 0 {
 		return root, err

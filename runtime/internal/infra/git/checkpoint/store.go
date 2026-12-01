@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 )
 
@@ -14,12 +15,13 @@ import (
 // takes only the Session lock, so the order is deadlock-free.
 type Store struct {
 	root      string
+	backend   git.Workspace
 	treeLocks *keylock.Set
 	repoLocks *keylock.Set
 }
 
-func NewStore(dir string) *Store {
-	return &Store{root: dir, treeLocks: keylock.NewSet(), repoLocks: keylock.NewSet()}
+func NewStore(dir string, backend git.Workspace) *Store {
+	return &Store{root: dir, backend: backend, treeLocks: keylock.NewSet(), repoLocks: keylock.NewSet()}
 }
 
 func (s *Store) acquireWorkspace(ctx context.Context, sessionID, cwd string) (func(), error) {

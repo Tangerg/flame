@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-func diffBaseline(ctx context.Context, dir string, mode Mode) (Baseline, string, error) {
-	repository, err := IsRepo(ctx, dir)
+func (w Workspace) diffBaseline(ctx context.Context, dir string, mode Mode) (Baseline, string, error) {
+	repository, err := w.IsRepo(ctx, dir)
 	if err != nil {
 		return Baseline{}, "", err
 	}
@@ -15,32 +15,32 @@ func diffBaseline(ctx context.Context, dir string, mode Mode) (Baseline, string,
 		return Baseline{}, "", ErrNotRepo
 	}
 	if mode == Base {
-		base, err := mergeBase(ctx, dir)
+		base, err := w.mergeBase(ctx, dir)
 		if err != nil {
 			return Baseline{}, "", err
 		}
 		return Baseline{Type: BaselineMergeBase, Commit: base}, base, nil
 	}
-	head, err := runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", "HEAD")
+	head, err := w.runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", "HEAD")
 	if err != nil {
 		return Baseline{}, "", err
 	}
 	if commit := strings.TrimSpace(string(head)); commit != "" {
 		return Baseline{Type: BaselineHead, Commit: commit}, commit, nil
 	}
-	empty, err := run(ctx, dir, "hash-object", "-t", "tree", "--stdin")
+	empty, err := w.run(ctx, dir, "hash-object", "-t", "tree", "--stdin")
 	if err != nil {
 		return Baseline{}, "", err
 	}
 	return Baseline{Type: BaselineEmptyTree}, strings.TrimSpace(string(empty)), nil
 }
 
-func mergeBase(ctx context.Context, dir string) (string, error) {
-	baseTip, err := defaultBranchTip(ctx, dir)
+func (w Workspace) mergeBase(ctx context.Context, dir string) (string, error) {
+	baseTip, err := w.defaultBranchTip(ctx, dir)
 	if err != nil {
 		return "", err
 	}
-	head, err := runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", "HEAD")
+	head, err := w.runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", "HEAD")
 	if err != nil {
 		return "", err
 	}
@@ -49,7 +49,7 @@ func mergeBase(ctx context.Context, dir string) (string, error) {
 	}
 	// Status 1 means the histories have no common ancestor. Invalid objects,
 	// process failures, and cancellation retain their distinct error causes.
-	out, err := runAllowingExitCode(ctx, dir, 1, "merge-base", strings.TrimSpace(string(head)), baseTip)
+	out, err := w.runAllowingExitCode(ctx, dir, 1, "merge-base", strings.TrimSpace(string(head)), baseTip)
 	if err != nil {
 		return "", err
 	}
@@ -62,8 +62,8 @@ func mergeBase(ctx context.Context, dir string) (string, error) {
 
 // Full refs keep Git's short-name lookup from selecting a shadowing tag or local
 // branch.
-func defaultBranchTip(ctx context.Context, dir string) (string, error) {
-	out, err := runAllowingExitCode(ctx, dir, 1, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
+func (w Workspace) defaultBranchTip(ctx context.Context, dir string) (string, error) {
+	out, err := w.runAllowingExitCode(ctx, dir, 1, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
 	if err != nil {
 		return "", err
 	}
@@ -72,7 +72,7 @@ func defaultBranchTip(ctx context.Context, dir string) (string, error) {
 		refs = []string{ref}
 	}
 	for _, ref := range refs {
-		out, err := runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", ref)
+		out, err := w.runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", ref)
 		if err != nil {
 			return "", err
 		}

@@ -33,10 +33,10 @@ func checkBackend() error {
 	return nil
 }
 
-func seatbeltCommand(root, command string, readOnly, hidden []string) Command {
+func seatbeltCommand(root string, argv, readOnly, hidden []string) Command {
 	return Command{
 		Name: sandboxExecPath,
-		Args: []string{"-p", seatbeltProfile(root, readOnly, hidden), "/bin/sh", "-c", command},
+		Args: append([]string{"-p", seatbeltProfile(root, readOnly, hidden)}, argv...),
 		Env:  scrubbedEnv(root),
 	}
 }
@@ -146,7 +146,7 @@ func (s seatbeltRunner) Run(ctx context.Context, dir string, input toolshell.Inp
 	if s.restrictReads {
 		confined = restrictedCommand(realDir, input.Cmd, s.readOnlyPaths)
 	} else {
-		confined = seatbeltCommand(realDir, input.Cmd, s.readOnlyPaths, s.hiddenPaths)
+		confined = seatbeltCommand(realDir, []string{"/bin/sh", "-c", input.Cmd}, s.readOnlyPaths, s.hiddenPaths)
 	}
 	cmd := exec.CommandContext(runCtx, confined.Name, confined.Args...)
 	cmd.Dir = realDir

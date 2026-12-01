@@ -11,12 +11,13 @@ import (
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/fileobservation"
+	"github.com/Tangerg/flame/runtime/internal/infra/git"
 )
 
 type FileWatcher struct{ git GitWatcher }
 
-func NewFileWatcher(lifetime context.Context) FileWatcher {
-	return FileWatcher{git: newGitWatcher(lifetime)}
+func NewFileWatcher(lifetime context.Context, backend git.Workspace) FileWatcher {
+	return FileWatcher{git: newGitWatcher(lifetime, backend)}
 }
 
 func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspaceapp.ObservationChange), report func(error)) (io.Closer, error) {

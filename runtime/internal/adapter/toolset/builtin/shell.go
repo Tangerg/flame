@@ -89,7 +89,7 @@ func BuildShell(shells *exec.Shells) ([]toolcontract.Tool, error) {
 	shellTool, err := toolcontract.NewFunc[builtincontract.ShellArguments, string](
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.Shell),
-			Description: "Execute a shell command via /bin/sh -c. Returns stdout/stderr, exit code, and duration. " +
+			Description: "Execute a command with the workspace shell. Returns stdout/stderr, exit code, and duration. " +
 				"Set description to a concise action label that explains the command's purpose while it runs. " +
 				"Avoid `find`, `grep`, `cat`, `head`, `tail`, `sed`, `awk` here — use the dedicated `glob`, `grep`, and `read` tools instead; use `apply_patch` for file changes. Reserve `shell` for operations that genuinely need a shell (build commands, git, package managers, etc.). " +
 				"Each invocation starts a fresh shell — `cd`, exported variables, and shell options do not persist between calls. " +

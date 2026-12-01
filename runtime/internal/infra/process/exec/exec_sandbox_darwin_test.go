@@ -18,7 +18,7 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside.txt")
 
 	confiner, err := sandbox.NewConfiner(t.TempDir(), nil)
-	shells, err := NewShells(confiner, err, true)
+	shells, err := NewShells("/bin/zsh", confiner, err, true)
 	if err != nil {
 		t.Fatalf("new shells: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 		return output
 	}
 
-	if output := run("printf inside > inside.txt"); output.Exit.Code != 0 {
+	if output := run("test -n \"$ZSH_VERSION\" && printf inside > inside.txt"); output.Exit.Code != 0 {
 		t.Fatalf("inside write exited %d: %q", output.Exit.Code, output.Text)
 	}
 	content, err := os.ReadFile(filepath.Join(workspace, "inside.txt"))

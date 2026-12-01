@@ -20,8 +20,8 @@ const (
 	taskCustody              = "flame-task-id"
 )
 
-func stampTaskCustody(ctx context.Context, checkout, id string) error {
-	gitDir, err := taskGitValue(ctx, checkout, "rev-parse", "--absolute-git-dir")
+func (g taskGit) stampCustody(ctx context.Context, checkout, id string) error {
+	gitDir, err := g.value(ctx, checkout, "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return err
 	}
@@ -110,8 +110,8 @@ func isLinkedGitDirectory(path string) bool {
 	return filepath.IsAbs(path) && filepath.Base(filepath.Dir(path)) == gitWorktreeRegistrations
 }
 
-func (r taskRecord) registrationForRelease(ctx context.Context, checkout string) (*taskRegistration, error) {
-	gitDir, err := checkoutGitDirectory(ctx, checkout)
+func (r taskRecord) registrationForRelease(ctx context.Context, git taskGit, checkout string) (*taskRegistration, error) {
+	gitDir, err := git.checkoutDirectory(ctx, checkout)
 	if errors.Is(err, os.ErrNotExist) {
 		return r.registration()
 	}
@@ -126,7 +126,7 @@ func (r taskRecord) registrationForRelease(ctx context.Context, checkout string)
 }
 
 func (t *taskCheckout) checkoutRegistration(ctx context.Context) (*taskRegistration, error) {
-	gitDir, err := checkoutGitDirectory(ctx, t.path)
+	gitDir, err := t.git.checkoutDirectory(ctx, t.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -141,7 +141,7 @@ func (t *taskCheckout) checkoutRegistration(ctx context.Context) (*taskRegistrat
 }
 
 func (t *taskCheckout) PrepareRelease(ctx context.Context) (operation.ExternalExecution, error) {
-	registration, err := t.record.registrationForRelease(ctx, t.path)
+	registration, err := t.record.registrationForRelease(ctx, t.git, t.path)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (t *taskCheckout) PrepareRelease(ctx context.Context) (operation.ExternalEx
 	return t.writer.prepare(writeRelease, write)
 }
 
-func checkoutGitDirectory(ctx context.Context, checkout string) (string, error) {
+func (g taskGit) checkoutDirectory(ctx context.Context, checkout string) (string, error) {
 	info, err := os.Lstat(checkout)
 	if err != nil {
 		return "", err
@@ -167,12 +167,12 @@ func checkoutGitDirectory(ctx context.Context, checkout string) (string, error) 
 	if !info.IsDir() {
 		return "", nil
 	}
-	if repository, err := git.IsRepo(ctx, checkout); err != nil || !repository {
+	if repository, err := g.IsRepo(ctx, checkout); err != nil || !repository {
 		return "", err
 	}
-	top, err := taskGitValue(ctx, checkout, "rev-parse", "--show-toplevel")
+	top, err := g.value(ctx, checkout, "rev-parse", "--show-toplevel")
 	if err != nil || top != checkout {
 		return "", err
 	}
-	return taskGitValue(ctx, checkout, "rev-parse", "--absolute-git-dir")
+	return g.value(ctx, checkout, "rev-parse", "--absolute-git-dir")
 }

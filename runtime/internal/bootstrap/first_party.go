@@ -34,6 +34,13 @@ type distributionPreset struct {
 	Providers      []plugins.DefaultProvider `json:"providers"`
 	Instructions   string                    `json:"instructions"`
 	WorkspaceTools workspaceToolProfile      `json:"workspaceTools"`
+	Shell          string                    `json:"shell"`
+	WorkspaceGit   *workspaceGitPreset       `json:"workspaceGit"`
+}
+
+type workspaceGitPreset struct {
+	Executable string `json:"executable"`
+	Writer     string `json:"writer"`
 }
 
 func readDistributionPreset(directory string) (distributionPreset, error) {
@@ -53,6 +60,17 @@ func readDistributionPreset(directory string) (distributionPreset, error) {
 	}
 	if preset.Providers == nil {
 		return distributionPreset{}, errors.New("runtime: distribution providers must be an array")
+	}
+	if preset.Shell != "" && !filepath.IsAbs(preset.Shell) {
+		return distributionPreset{}, errors.New("runtime: distribution shell must be an absolute executable path")
+	}
+	if git := preset.WorkspaceGit; git != nil {
+		if git.Executable == "" || (!filepath.IsAbs(git.Executable) && filepath.Base(git.Executable) != git.Executable) {
+			return distributionPreset{}, errors.New("runtime: distribution Git requires an executable name or absolute path")
+		}
+		if !filepath.IsLocal(git.Writer) || filepath.Base(git.Writer) != git.Writer {
+			return distributionPreset{}, errors.New("runtime: distribution Git writer requires a companion filename")
+		}
 	}
 	switch preset.WorkspaceTools {
 	case workspaceToolsReadOnly, workspaceToolsCoding:

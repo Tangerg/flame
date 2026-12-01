@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/google/uuid"
 )
 
@@ -29,9 +30,11 @@ const (
 type taskWriter struct {
 	directory  string
 	executable string
+	git        taskGit
+	backend    string
 }
 
-func openTaskWriter(ctx context.Context, dataDirectory, executable string) (*taskWriter, error) {
+func openTaskWriter(ctx context.Context, dataDirectory, executable, backend string, git taskGit) (*taskWriter, error) {
 	directory := filepath.Join(dataDirectory, taskWriteDirectory)
 	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
 		return nil, err
@@ -45,7 +48,7 @@ func openTaskWriter(ctx context.Context, dataDirectory, executable string) (*tas
 	if err := lease.Release(); err != nil {
 		return nil, err
 	}
-	return &taskWriter{directory: directory, executable: executable}, nil
+	return &taskWriter{directory: directory, executable: executable, git: git, backend: backend}, nil
 }
 
 type taskWriteKind string
@@ -85,7 +88,7 @@ type checkoutRemoval struct {
 	ExpectedHead string `json:"expectedHead"`
 }
 
-func (w releaseWrite) run(ctx context.Context) error {
+func (w releaseWrite) run(ctx context.Context, git taskGit) error {
 	root, err := os.OpenRoot(filepath.Dir(w.Manifest))
 	if err != nil {
 		return err
@@ -128,7 +131,7 @@ func (w *taskWriter) Write(ctx context.Context, id uuid.UUID, plan []byte) (err 
 	if err != nil {
 		return err
 	}
-	command := exec.Command(w.executable, w.directory)
+	command := exec.Command(w.executable, w.directory, w.git.Command.Path())
 	lease, err := retainTaskWriterDirectory(command, w.directory)
 	if err != nil {
 		return err
@@ -184,7 +187,18 @@ func (w *taskWriter) RetireReceipt(id uuid.UUID) error {
 	return root.RemoveAll(id.String())
 }
 
-func RunTaskWriter(ctx context.Context, directory string, input io.Reader, encodeCreation func(work.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
+func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input io.Reader, encodeCreation func(work.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
+	if !filepath.IsAbs(gitExecutable) {
+		return work.ErrVCSUnavailable
+	}
+	command, err := process.Resolve(gitExecutable)
+	if err != nil {
+		return err
+	}
+	if command.Path() == "" {
+		return work.ErrVCSUnavailable
+	}
+	backend := taskGit{Workspace: git.Workspace{Command: command}}
 	lease := inheritedTaskWriterDirectory()
 	if lease == nil {
 		return errors.New("workspace: the task writer requires its original directory lease")
@@ -222,7 +236,7 @@ func RunTaskWriter(ctx context.Context, directory string, input io.Reader, encod
 	if err := json.Unmarshal(request.Command, &plan, json.RejectUnknownMembers(true)); err != nil {
 		return err
 	}
-	run, err := plan.execution(filepath.Join(directory, request.ID.String()), control, encodeCreation)
+	run, err := plan.execution(backend, filepath.Join(directory, request.ID.String()), control, encodeCreation)
 	if err != nil {
 		return err
 	}
@@ -252,7 +266,7 @@ func RunTaskWriter(ctx context.Context, directory string, input io.Reader, encod
 
 type taskWriteExecution func(context.Context) ([]byte, error)
 
-func (p taskWritePlan) execution(scratch string, control *bufio.Reader, encodeCreation func(work.TaskWorktree) ([]byte, error)) (taskWriteExecution, error) {
+func (p taskWritePlan) execution(git taskGit, scratch string, control *bufio.Reader, encodeCreation func(work.TaskWorktree) ([]byte, error)) (taskWriteExecution, error) {
 	if p.Kind == writeCreate {
 		var write createWrite
 		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
@@ -265,7 +279,7 @@ func (p taskWritePlan) execution(scratch string, control *bufio.Reader, encodeCr
 			return nil, errors.New("workspace: the creation writer supplies its own response")
 		}
 		return func(ctx context.Context) ([]byte, error) {
-			created, err := write.run(ctx, control)
+			created, err := write.run(ctx, git, control)
 			if err != nil {
 				return nil, err
 			}
@@ -288,7 +302,7 @@ func (p taskWritePlan) execution(scratch string, control *bufio.Reader, encodeCr
 		if !filepath.IsAbs(write.Destination) || !filepath.IsAbs(write.CommonDir) || !validTaskSHA(write.Head.Commit) {
 			return nil, errors.New("workspace: handoff requires an absolute destination, an absolute Git directory, and an approved HEAD")
 		}
-		return p.replyAfter(write.run), nil
+		return p.replyAfter(func(ctx context.Context) error { return write.run(ctx, git) }), nil
 	case writeRelease:
 		var write releaseWrite
 		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
@@ -301,14 +315,14 @@ func (p taskWritePlan) execution(scratch string, control *bufio.Reader, encodeCr
 			(!isLinkedGitDirectory(r.GitDirectory) || !filepath.IsAbs(r.Checkout) || !validTaskSHA(r.ExpectedHead)) {
 			return nil, errors.New("workspace: checkout removal requires a linked Git directory, an absolute checkout and an expected HEAD")
 		}
-		return p.replyAfter(write.run), nil
+		return p.replyAfter(func(ctx context.Context) error { return write.run(ctx, git) }), nil
 	case writeFork:
 		var fork work.WorktreeFork
 		if err := json.Unmarshal(p.Action, &fork, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
 		}
 		return p.replyAfter(func(ctx context.Context) error {
-			return writeForkCheckout(ctx, fork, filepath.Join(scratch, forkIndex))
+			return writeForkCheckout(ctx, git, fork, filepath.Join(scratch, forkIndex))
 		}), nil
 	default:
 		return nil, errors.New("workspace: unknown task write")

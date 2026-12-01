@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,6 +41,7 @@ type Shells struct {
 	closeOnce     sync.Once
 	closeErr      error
 	retainedBytes atomic.Int64
+	program       string
 	confiner      *sandbox.Confiner
 	unconfinable  error
 	alwaysJail    bool
@@ -49,6 +51,7 @@ var (
 	errShellsClosed           = errors.New("exec: shells closed")
 	errShellIdentityExhausted = errors.New("exec: shell identity sequence exhausted")
 	errShellCapacity          = errors.New("exec: retained shell capacity reached; read completed output or stop owned shells")
+	errShellUnavailable       = errors.New("exec: no shell provider is selected")
 )
 
 const (
@@ -84,16 +87,25 @@ func parseShellID(raw string) (shellID, bool) {
 
 func (s shellID) String() string { return s.value }
 
-func NewShells(confiner *sandbox.Confiner, unconfinable error, alwaysJail bool) (*Shells, error) {
+func NewShells(program string, confiner *sandbox.Confiner, unconfinable error, alwaysJail bool) (*Shells, error) {
+	if program != "" {
+		if !filepath.IsAbs(program) {
+			return nil, errors.New("exec: shell provider must be an absolute executable path")
+		}
+		if _, err := exec.LookPath(program); err != nil {
+			return nil, fmt.Errorf("exec: locate shell provider: %w", err)
+		}
+	}
 	if (confiner == nil) == (unconfinable == nil) {
 		return nil, errors.New("exec: shells need either a confiner or the reason there is none")
 	}
-	if alwaysJail && confiner == nil {
+	if program != "" && alwaysJail && confiner == nil {
 		return nil, fmt.Errorf("exec: confine every shell: %w", unconfinable)
 	}
 	return &Shells{
 		epoch:        rand.Text(),
 		shells:       map[shellID]*Shell{},
+		program:      program,
 		confiner:     confiner,
 		unconfinable: unconfinable,
 		alwaysJail:   alwaysJail,
@@ -101,13 +113,16 @@ func NewShells(confiner *sandbox.Confiner, unconfinable error, alwaysJail bool) 
 }
 
 func (s *Shells) command(cwd, command string, isolated bool) (name string, args, env []string, err error) {
+	if s.program == "" {
+		return "", nil, nil, errShellUnavailable
+	}
 	if !s.alwaysJail && !isolated {
-		return "/bin/sh", []string{"-c", command}, nil, nil
+		return s.program, []string{"-c", command}, nil, nil
 	}
 	if s.confiner == nil {
 		return "", nil, nil, fmt.Errorf("exec: isolated shell cannot be confined: %w", s.unconfinable)
 	}
-	confined, err := s.confiner.Confine(cwd, command)
+	confined, err := s.confiner.Confine(cwd, s.program, []string{"-c", command})
 	if err != nil {
 		return "", nil, nil, err
 	}

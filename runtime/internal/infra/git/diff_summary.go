@@ -22,12 +22,12 @@ type FileChange struct {
 	Binary       bool
 }
 
-func ListChanges(ctx context.Context, dir string, maxChanges int) ([]FileChange, error) {
-	comparison, _, err := resolveComparison(ctx, dir, "", Worktree)
+func (w Workspace) ListChanges(ctx context.Context, dir string, maxChanges int) ([]FileChange, error) {
+	comparison, _, err := w.resolveComparison(ctx, dir, "", Worktree)
 	if err != nil {
 		return nil, err
 	}
-	output, err := comparison.read(ctx, dir, changeSummaryFlags()...)
+	output, err := comparison.read(ctx, w.Command, dir, changeSummaryFlags()...)
 	if err != nil {
 		return nil, err
 	}

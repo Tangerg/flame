@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/scope/tools/fs"
 )
 
-func openDirectTools(root string) (_ Manifest, err error) {
+func (r DiagnosticRegistry) openDirectTools(root string) (_ Manifest, err error) {
 	authority, executor, release, err := openFilesystem(root)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("toolset: construct direct filesystem executor: %w", err)
@@ -28,7 +28,7 @@ func openDirectTools(root string) (_ Manifest, err error) {
 	if err != nil {
 		return Manifest{}, err
 	}
-	search := newRuntimeSearchTools(root)
+	search := newRuntimeSearchTools(root, r.files)
 	return Manifest{Visible: []toolcontract.Tool{withWorkspacePath(readTool, authority), withWorkspacePath(search.glob, authority), withWorkspacePath(search.grep, authority)}, close: release}, nil
 }
 

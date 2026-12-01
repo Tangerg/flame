@@ -20459,7 +20459,7 @@
           "methods": [
             {
               "name": "Confine",
-              "signature": "func(root string, command string) (Command, error)"
+              "signature": "func(root string, executable string, args []string) (Command, error)"
             }
           ]
         },
@@ -21129,10 +21129,6 @@
             },
             {
               "name": "RunnerExecutable",
-              "signature": "func() string"
-            },
-            {
-              "name": "WorktreeWriterExecutable",
               "signature": "func() string"
             }
           ]

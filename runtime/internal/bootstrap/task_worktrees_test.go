@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -98,6 +99,17 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath = source
+	gitProgram, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter := filepath.Join(t.TempDir(), "workspace-git")
+	calls := filepath.Join(t.TempDir(), "git-calls")
+	program := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\nexec %q \"$@\"\n", calls, gitProgram)
+	if err := os.WriteFile(adapter, []byte(program), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cfg.distribution.WorkspaceGit.Executable = adapter
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("Worktree verification"), nil
@@ -254,6 +266,15 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 		t.Fatalf("released workspace still exists: %v", err)
 	}
 	requireContents(source, "shared.txt", []byte("second task updated\n"))
+	routed, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, operation := range []string{"status --porcelain", "diff --no-ext-diff", "worktree add", "apply --index", "worktree remove"} {
+		if !bytes.Contains(routed, []byte(operation)) {
+			t.Errorf("operation %q did not reach the selected Git adapter", operation)
+		}
+	}
 }
 
 func TestTaskWorktreeReleasePreservesMovedRegistrationAndReplacements(t *testing.T) {

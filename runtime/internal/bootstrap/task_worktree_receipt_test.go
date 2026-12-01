@@ -58,6 +58,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 			}
 			cfg := poMCPConfig(t)
 			cfg.defaultWorkspacePath = source
+			armGit := prepareTaskGitBoundary(t, &cfg)
 			r := poMCPOpen(t, cfg)
 			task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
 				Source: protocol.WorkspaceRef{Path: source}, Base: "target",
@@ -77,7 +78,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 				method, request = delivery.TaskWorktreesApply, protocol.ApplyWorktreeHandoffRequest{ID: task.ID, Digest: preview.Digest}
 			}
 
-			entered, proceed := holdTaskGitBoundary(t, boundary)
+			entered, proceed := armGit(boundary)
 			ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 			var caller sync.WaitGroup
 			defer func() {
@@ -160,6 +161,7 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 			git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
 			cfg := poMCPConfig(t)
 			cfg.defaultWorkspacePath = source
+			armGit := prepareTaskGitBoundary(t, &cfg)
 			r := poMCPOpen(t, cfg)
 			registered := func() []string {
 				var paths []string
@@ -172,7 +174,7 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 			}
 			request := protocol.CreateTaskWorktreeRequest{Source: protocol.WorkspaceRef{Path: source}, Base: "target"}
 			options := protocol.CallMetadata{IdempotencyKey: "cancelled-worktree-creation"}
-			entered, proceed := holdTaskGitBoundary(t, boundary)
+			entered, proceed := armGit(boundary)
 			ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 			var caller sync.WaitGroup
 			defer func() {
@@ -235,13 +237,14 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 	git("commit", "--quiet", "--allow-empty", "-m", "task source base")
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath = source
+	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
 	parent := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
 		Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD",
 	}, "create-parent-before-release").(*protocol.TaskWorktree)
 	git("commit", "--quiet", "--allow-empty", "-m", "advance the primary checkout")
 
-	entered, proceed := holdTaskGitBoundary(t, beforeCheckoutRegistration)
+	entered, proceed := armGit(beforeCheckoutRegistration)
 	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 	var caller sync.WaitGroup
 	defer func() {
@@ -303,14 +306,14 @@ func restartTaskWorktreeRuntime(t *testing.T, r *poMCPRuntime, cfg assemblyConfi
 	return poMCPOpen(t, cfg)
 }
 
-func holdTaskGitBoundary(t *testing.T, boundary taskGitBoundary) (entered, proceed string) {
+func prepareTaskGitBoundary(t *testing.T, cfg *assemblyConfig) func(taskGitBoundary) (string, string) {
 	t.Helper()
 	realGit, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal(err)
 	}
 	control := t.TempDir()
-	entered, proceed = filepath.Join(control, "entered"), filepath.Join(control, "proceed")
+	entered, proceed := filepath.Join(control, "entered"), filepath.Join(control, "proceed")
 	const wrapper = `#!/bin/sh
 operation=
 previous=
@@ -327,7 +330,7 @@ for argument do
   esac
   previous=$argument
 done
-if [ "$operation" != "${FLAME_TEST_GIT_BOUNDARY#*-}" ]; then
+if [ -z "$FLAME_TEST_GIT_BOUNDARY" ] || [ "$operation" != "${FLAME_TEST_GIT_BOUNDARY#*-}" ]; then
   exec "$FLAME_TEST_REAL_GIT" "$@"
 fi
 case "$FLAME_TEST_GIT_BOUNDARY" in
@@ -343,15 +346,19 @@ before-*)
   ;;
 esac
 `
-	if err := os.WriteFile(filepath.Join(control, "git"), []byte(wrapper), 0o700); err != nil {
+	executable := filepath.Join(control, "git")
+	if err := os.WriteFile(executable, []byte(wrapper), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", control+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cfg.distribution.WorkspaceGit.Executable = executable
 	t.Setenv("FLAME_TEST_REAL_GIT", realGit)
-	t.Setenv("FLAME_TEST_GIT_BOUNDARY", string(boundary))
+	t.Setenv("FLAME_TEST_GIT_BOUNDARY", "")
 	t.Setenv("FLAME_TEST_GIT_ENTERED", entered)
 	t.Setenv("FLAME_TEST_GIT_PROCEED", proceed)
-	return entered, proceed
+	return func(boundary taskGitBoundary) (string, string) {
+		t.Setenv("FLAME_TEST_GIT_BOUNDARY", string(boundary))
+		return entered, proceed
+	}
 }
 
 func awaitTaskGitBoundary(t *testing.T, ctx context.Context, entered string, result <-chan protocol.OperationResult) {

@@ -36,7 +36,7 @@ func runtimeConfigWithRequiredDeps(t *testing.T) assemblyConfig {
 	}
 	t.Cleanup(func() { _ = stores.Close() })
 	return assemblyConfig{
-		distribution:     distributionPreset{WorkspaceTools: workspaceToolsCoding},
+		distribution:     testDistributionPreset(t),
 		deployment:       testsupport.CurrentDistribution(t),
 		processRunner:    testProcessRunner(t),
 		stores:           stores,

@@ -24,7 +24,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/infra/git"
 )
 
 func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, buildTools toolEnvironmentBuilder) (_ *Instance, err error) {
@@ -143,7 +142,7 @@ func buildAssemblyCore(
 	if err != nil {
 		return nil, fmt.Errorf("runtime: construct Project coordinator: %w", err)
 	}
-	taskWorktreeBackend, err := workspaceadapter.NewTaskWorktrees(ctx, cfg.stores.DataDirectory, cfg.deployment.WorktreeWriterExecutable(), cfg.sandboxReadOnlyPaths)
+	taskWorktreeBackend, err := workspaceadapter.NewTaskWorktrees(ctx, cfg.stores.DataDirectory, workspaceServices.worktreeWriter, workspaceServices.worktreeBackend, workspaceServices.git, cfg.sandboxReadOnlyPaths)
 	if err != nil {
 		return nil, fmt.Errorf("runtime: prepare task worktree storage: %w", err)
 	}
@@ -199,7 +198,7 @@ func buildAssemblyCore(
 				WorkspaceWatch:         readServices.workspaceWatch,
 				WorkspaceAuthoredWatch: workspaceServices.authoredWatch,
 				Goals:                  goalDriver,
-				GitAvailable:           git.Available(),
+				GitAvailable:           workspaceServices.worktreeBackend != "",
 				IsolationAvailable:     sandbox.Available(),
 			},
 			sessions:   sessionCoordinator,

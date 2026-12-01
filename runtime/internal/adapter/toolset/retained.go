@@ -2,6 +2,7 @@ package toolset
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -25,12 +26,14 @@ type Capture struct {
 	UserMCP        []mcp.UserToolBinding        `json:"userMcp,omitempty"`
 	Workflows      workflowOffers               `json:"workflows,omitzero"`
 
-	CodingWorkspaceTools bool `json:"codingWorkspaceTools"`
+	CodingWorkspaceTools bool   `json:"codingWorkspaceTools"`
+	ShellBackend         string `json:"shellBackend,omitzero"`
 }
 
 func (m Manifest) Capture() (Capture, error) {
 	capture := Capture{
 		CodingWorkspaceTools: m.codingWorkspaceTools,
+		ShellBackend:         m.shellBackend,
 		SkillDiscovery:       m.skillDiscovery, ScriptEngine: m.scriptEngine, Workflows: m.workflows,
 	}
 	for _, tools := range [2][]toolcontract.Tool{m.Visible, m.Deferred} {
@@ -62,6 +65,14 @@ func (m Manifest) Capture() (Capture, error) {
 }
 
 func (c Capture) Validate() error {
+	if c.ShellBackend != "" {
+		if !c.CodingWorkspaceTools {
+			return errors.New("toolset: a captured shell requires coding workspace tools")
+		}
+		if _, err := framevalue.ParseDigest(c.ShellBackend); err != nil {
+			return fmt.Errorf("toolset: captured Shell backend: %w", err)
+		}
+	}
 	if c.ScriptEngine != (extension.ContributionSource{}) {
 		if err := c.ScriptEngine.Validate(); err != nil {
 			return fmt.Errorf("toolset: captured script engine: %w", err)

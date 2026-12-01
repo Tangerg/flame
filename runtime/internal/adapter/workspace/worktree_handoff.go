@@ -12,7 +12,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
@@ -50,28 +49,28 @@ func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, erro
 		return reviewedHandoff{}, work.ErrTaskWorktreeNotFound
 	}
 	source := t.record.Source
-	head, err := readHandoffHead(ctx, source)
+	head, err := t.git.handoffHead(ctx, source)
 	if err != nil {
 		return reviewedHandoff{}, err
 	}
 	if head.Commit != t.record.Base {
 		return reviewedHandoff{}, work.ErrTaskWorktreeChanged
 	}
-	current, err := taskCommonDir(ctx, source)
+	current, err := t.git.commonDirectory(ctx, source)
 	if err != nil {
 		return reviewedHandoff{}, err
 	}
 	if current != t.record.CommonDir {
 		return reviewedHandoff{}, work.ErrTaskWorktreeChanged
 	}
-	status, err := taskGitBytes(ctx, source, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	status, err := t.git.output(ctx, source, "status", "--porcelain=v1", "-z", "--untracked-files=all")
 	if err != nil {
 		return reviewedHandoff{}, err
 	}
 	if len(status) > 0 {
 		return reviewedHandoff{}, fmt.Errorf("%w: destination has local changes", work.ErrTaskWorktreeChanged)
 	}
-	patch, err := reviewableWorktreePatch(ctx, t.path, t.record.Base)
+	patch, err := t.git.reviewablePatch(ctx, t.path, t.record.Base)
 	if err != nil {
 		return reviewedHandoff{}, err
 	}
@@ -81,8 +80,8 @@ func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, erro
 	}, nil
 }
 
-func reviewableWorktreePatch(ctx context.Context, checkout, base string) ([]byte, error) {
-	patch, err := git.WorktreePatch(ctx, checkout, base, maxHandoffPatchBytes)
+func (g taskGit) reviewablePatch(ctx context.Context, checkout, base string) ([]byte, error) {
+	patch, err := g.WorktreePatch(ctx, checkout, base, maxHandoffPatchBytes)
 	if err != nil {
 		return nil, vcsError(err)
 	}
@@ -105,8 +104,8 @@ func (h handoffHead) branch() *string {
 }
 
 // Switching branches can keep the current commit, so both come from one Git worktree entry.
-func readHandoffHead(ctx context.Context, checkout string) (handoffHead, error) {
-	raw, err := taskGitBytes(ctx, checkout, "worktree", "list", "--porcelain", "-z")
+func (g taskGit) handoffHead(ctx context.Context, checkout string) (handoffHead, error) {
+	raw, err := g.output(ctx, checkout, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return handoffHead{}, errors.Join(work.ErrTaskWorktreeChanged, err)
 	}
@@ -150,15 +149,15 @@ type handoffWrite struct {
 	Patch       string      `json:"patch"`
 }
 
-func (w handoffWrite) run(ctx context.Context) error {
-	common, err := taskCommonDir(ctx, w.Destination)
+func (w handoffWrite) run(ctx context.Context, git taskGit) error {
+	common, err := git.commonDirectory(ctx, w.Destination)
 	if err != nil {
 		return errors.Join(work.ErrTaskWorktreeChanged, err)
 	}
 	if common != w.CommonDir {
 		return work.ErrTaskWorktreeChanged
 	}
-	directory, err := checkoutGitDirectory(ctx, w.Destination)
+	directory, err := git.checkoutDirectory(ctx, w.Destination)
 	if err != nil {
 		return errors.Join(work.ErrTaskWorktreeChanged, err)
 	}
@@ -167,8 +166,8 @@ func (w handoffWrite) run(ctx context.Context) error {
 	}
 	refs := process.WorktreeRefs{GitDir: directory, CommonDir: common}
 	applied := false
-	err = refs.WithHead(ctx, w.Destination, w.Head.Commit, func(write process.WorktreeWrite) error {
-		head, err := readHandoffHead(ctx, w.Destination)
+	err = refs.WithHead(ctx, git.Command, w.Destination, w.Head.Commit, func(write process.WorktreeWrite) error {
+		head, err := git.handoffHead(ctx, w.Destination)
 		if err != nil {
 			return err
 		}

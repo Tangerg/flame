@@ -22,7 +22,10 @@ type WorktreeRefs struct {
 	CommonDir string
 }
 
-func (r WorktreeRefs) WithHead(ctx context.Context, directory, expected string, write func(WorktreeWrite) error) (err error) {
+func (r WorktreeRefs) WithHead(ctx context.Context, git Executable, directory, expected string, write func(WorktreeWrite) error) (err error) {
+	if git.path == "" {
+		return ErrUnavailable
+	}
 	const head = "HEAD"
 	prefix, env := worktreeInvocation(directory)
 	headArgs := append(prefix, "--git-dir="+r.GitDir)
@@ -31,7 +34,7 @@ func (r WorktreeRefs) WithHead(ctx context.Context, directory, expected string, 
 	if linked {
 		mode = verifyDirectRef
 	}
-	check, err := prepareRefCheck(ctx, env, headArgs, head, expected, mode)
+	check, err := git.prepareRefCheck(ctx, env, headArgs, head, expected, mode)
 	if err != nil {
 		return err
 	}
@@ -41,13 +44,13 @@ func (r WorktreeRefs) WithHead(ctx context.Context, directory, expected string, 
 	// Linked HEAD and its branch can live in separate reftable stores.
 	// Holding HEAD first fixes the branch for the second transaction.
 	if linked {
-		branch, branchErr := linkedHeadBranch(ctx, env, headArgs, head)
+		branch, branchErr := git.linkedHeadBranch(ctx, env, headArgs, head)
 		if branchErr != nil {
 			return branchErr
 		}
 		if branch != "" {
 			common := append(prefix, "--git-dir="+r.CommonDir)
-			branchCheck, lockErr := prepareRefCheck(ctx, env, common, branch, expected, verifyRefTarget)
+			branchCheck, lockErr := git.prepareRefCheck(ctx, env, common, branch, expected, verifyRefTarget)
 			if lockErr != nil {
 				return lockErr
 			}
@@ -57,7 +60,7 @@ func (r WorktreeRefs) WithHead(ctx context.Context, directory, expected string, 
 	}
 
 	return write(func(input io.Reader, args ...string) (Result, error) {
-		command := gitCommand(ctx, env, append(prefix, args...)...)
+		command := git.gitCommand(ctx, env, append(prefix, args...)...)
 		command.Stdin = input
 		// The native write keeps its protection even if its parent exits.
 		command.ExtraFiles = leases
@@ -65,9 +68,9 @@ func (r WorktreeRefs) WithHead(ctx context.Context, directory, expected string, 
 	})
 }
 
-func linkedHeadBranch(ctx context.Context, env, prefix []string, head string) (string, error) {
+func (git Executable) linkedHeadBranch(ctx context.Context, env, prefix []string, head string) (string, error) {
 	const detachedHeadExit = 1
-	symbolic, err := Run(ctx, env, nil, append(prefix, "symbolic-ref", "--quiet", "--no-recurse", head)...)
+	symbolic, err := git.Run(ctx, env, nil, append(prefix, "symbolic-ref", "--quiet", "--no-recurse", head)...)
 	if err != nil {
 		return "", err
 	}
@@ -98,7 +101,7 @@ type refCheck struct {
 	stderr  *capture.Writer
 }
 
-func prepareRefCheck(ctx context.Context, env, prefix []string, ref, expected string, mode refCheckMode) (_ *refCheck, err error) {
+func (git Executable) prepareRefCheck(ctx context.Context, env, prefix []string, ref, expected string, mode refCheckMode) (_ *refCheck, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -110,7 +113,7 @@ func prepareRefCheck(ctx context.Context, env, prefix []string, ref, expected st
 
 	// The pipe, rather than the caller's context, owns the prepared transaction.
 	args := append(prefix, "update-ref", "--stdin", "-z")
-	command := gitCommand(context.WithoutCancel(ctx), env, args...)
+	command := git.gitCommand(context.WithoutCancel(ctx), env, args...)
 	command.Stdin = reader
 	stderr := capture.NewWriter(maxErrorBytes)
 	command.Stderr = stderr

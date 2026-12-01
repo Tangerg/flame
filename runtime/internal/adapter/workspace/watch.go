@@ -15,17 +15,17 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
-	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/fsnotify/fsnotify"
 )
 
 type GitWatcher struct {
+	backend  git.Workspace
 	lifetime context.Context
 }
 
-func newGitWatcher(lifetime context.Context) GitWatcher {
-	return GitWatcher{lifetime: lifetime}
+func newGitWatcher(lifetime context.Context, backend git.Workspace) GitWatcher {
+	return GitWatcher{backend: backend, lifetime: lifetime}
 }
 
 const gitWatchDebounce = 200 * time.Millisecond
@@ -36,8 +36,11 @@ func (g GitWatcher) Watch(roots []string, notify func([]string), report func(err
 	if g.lifetime == nil || notify == nil || report == nil {
 		return nil, errors.New("workspace: Git watcher lifetime, notifier and reporter are required")
 	}
+	if g.backend.Command.Path() == "" {
+		return nopWatch{}, nil
+	}
 	lifetime, stop := context.WithCancel(g.lifetime)
-	repositories, err := watchedRepositories(lifetime, roots)
+	repositories, err := g.watchedRepositories(lifetime, roots)
 	if err != nil {
 		stop()
 		return nil, vcsError(err)
@@ -52,7 +55,8 @@ func (g GitWatcher) Watch(roots []string, notify func([]string), report func(err
 		return nil, err
 	}
 	w := &gitWatch{
-		fsw: fsw, notify: notify, report: report, repositories: repositories, lifetime: lifetime, stop: stop,
+		backend: g.backend,
+		fsw:     fsw, notify: notify, report: report, repositories: repositories, lifetime: lifetime, stop: stop,
 		done: make(chan struct{}), exited: make(chan struct{}),
 	}
 	if err := w.reconcileDirectories(); err != nil {
@@ -70,7 +74,7 @@ type watchedRepository struct {
 	fingerprint [sha256.Size]byte
 }
 
-func watchedRepositories(lifetime context.Context, roots []string) ([]watchedRepository, error) {
+func (g GitWatcher) watchedRepositories(lifetime context.Context, roots []string) ([]watchedRepository, error) {
 	type repositoryWatchKey struct {
 		workspace string
 		gitDir    string
@@ -78,7 +82,7 @@ func watchedRepositories(lifetime context.Context, roots []string) ([]watchedRep
 	seen := make(map[repositoryWatchKey]struct{}, len(roots))
 	repositories := make([]watchedRepository, 0, len(roots))
 	for _, root := range roots {
-		gitDir, commonDir, ok, err := gitDirectoriesOf(lifetime, root)
+		gitDir, commonDir, ok, err := g.gitDirectoriesOf(lifetime, root)
 		if err != nil {
 			return nil, fmt.Errorf("discover git watch directories for %q: %w", root, err)
 		}
@@ -93,7 +97,7 @@ func watchedRepositories(lifetime context.Context, roots []string) ([]watchedRep
 			continue
 		}
 		seen[identity] = struct{}{}
-		fingerprint, err := semanticGitFingerprint(lifetime, root)
+		fingerprint, err := semanticGitFingerprint(lifetime, g.backend, root)
 		if err != nil {
 			return nil, fmt.Errorf("read initial git state for %q: %w", root, err)
 		}
@@ -105,19 +109,19 @@ func watchedRepositories(lifetime context.Context, roots []string) ([]watchedRep
 	return repositories, nil
 }
 
-func gitDirectoriesOf(lifetime context.Context, root string) (gitDir, commonDir string, found bool, err error) {
+func (g GitWatcher) gitDirectoriesOf(lifetime context.Context, root string) (gitDir, commonDir string, found bool, err error) {
 	ctx, cancel := context.WithTimeout(lifetime, gitObservationTimeout)
 	defer cancel()
-	found, err = git.IsRepo(ctx, root)
+	found, err = g.backend.IsRepo(ctx, root)
 	if err != nil || !found {
 		return "", "", false, err
 	}
-	gitDirOutput, err := gitObservation(ctx, root, "rev-parse", "--absolute-git-dir")
+	gitDirOutput, err := gitObservation(ctx, g.backend, root, "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return "", "", false, err
 	}
 	gitDir = strings.TrimRight(string(gitDirOutput), "\r\n")
-	commonDirOutput, err := gitObservation(ctx, root, "rev-parse", "--git-common-dir")
+	commonDirOutput, err := gitObservation(ctx, g.backend, root, "rev-parse", "--git-common-dir")
 	if err != nil {
 		return "", "", false, err
 	}
@@ -157,6 +161,7 @@ func addGitWatch(watcher *fsnotify.Watcher, added map[string]struct{}, directory
 }
 
 type gitWatch struct {
+	backend      git.Workspace
 	fsw          *fsnotify.Watcher
 	notify       func([]string)
 	report       func(error)
@@ -283,7 +288,7 @@ func (g *gitWatch) semanticStateChanged() ([]string, error) {
 	var failures []error
 	for index := range g.repositories {
 		repository := &g.repositories[index]
-		next, err := semanticGitFingerprint(g.lifetime, repository.root)
+		next, err := semanticGitFingerprint(g.lifetime, g.backend, repository.root)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("read git state for %q: %w", repository.root, err))
 			continue
@@ -296,17 +301,17 @@ func (g *gitWatch) semanticStateChanged() ([]string, error) {
 	return changed, errors.Join(failures...)
 }
 
-func semanticGitFingerprint(lifetime context.Context, root string) ([sha256.Size]byte, error) {
-	head, err := gitObservation(lifetime, root, "rev-parse", "--verify", "HEAD")
+func semanticGitFingerprint(lifetime context.Context, backend git.Workspace, root string) ([sha256.Size]byte, error) {
+	head, err := gitObservation(lifetime, backend, root, "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		// An unborn repository has no commit yet. Its symbolic ref still matters:
 		// changing the branch name is a semantic move even before the first commit.
-		head, err = gitObservation(lifetime, root, "symbolic-ref", "--quiet", "HEAD")
+		head, err = gitObservation(lifetime, backend, root, "symbolic-ref", "--quiet", "HEAD")
 		if err != nil {
 			return [sha256.Size]byte{}, err
 		}
 	}
-	index, err := gitObservation(lifetime, root, "ls-files", "--stage", "-z")
+	index, err := gitObservation(lifetime, backend, root, "ls-files", "--stage", "-z")
 	if err != nil {
 		return [sha256.Size]byte{}, err
 	}
@@ -317,10 +322,10 @@ func semanticGitFingerprint(lifetime context.Context, root string) ([sha256.Size
 	return sha256.Sum256(state), nil
 }
 
-func gitObservation(lifetime context.Context, root string, args ...string) ([]byte, error) {
+func gitObservation(lifetime context.Context, backend git.Workspace, root string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(lifetime, gitObservationTimeout)
 	defer cancel()
-	result, err := process.At(ctx, root, args...)
+	result, err := backend.Command.At(ctx, root, args...)
 	if err != nil {
 		return nil, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}

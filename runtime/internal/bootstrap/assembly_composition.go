@@ -22,6 +22,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
+	"github.com/Tangerg/flame/runtime/internal/infra/git"
+	gitprocess "github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
 type policyComposition struct {
@@ -76,11 +78,15 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 }
 
 type workspaceComposition struct {
-	scope          *workspace.Scope
-	authoredWatch  *workspace.AuthoredWatch
-	skillLibraries *workspaceadapter.SkillLibraries
-	skillStore     *skillauthoring.Store
-	checkpoints    *workspaceadapter.Checkpoints
+	scope           *workspace.Scope
+	git             git.Workspace
+	files           workspaceadapter.FileBrowser
+	worktreeWriter  string
+	worktreeBackend string
+	authoredWatch   *workspace.AuthoredWatch
+	skillLibraries  *workspaceadapter.SkillLibraries
+	skillStore      *skillauthoring.Store
+	checkpoints     *workspaceadapter.Checkpoints
 }
 
 func buildWorkspaceComposition(cfg assemblyConfig) (workspaceComposition, error) {
@@ -104,12 +110,32 @@ func buildWorkspaceComposition(cfg assemblyConfig) (workspaceComposition, error)
 	if err != nil {
 		return workspaceComposition{}, fmt.Errorf("runtime: build skill libraries: %w", err)
 	}
+	var backend git.Workspace
+	var writer, backendID string
+	if selection := cfg.distribution.WorkspaceGit; selection != nil {
+		command, err := gitprocess.Resolve(selection.Executable)
+		if err != nil {
+			return workspaceComposition{}, err
+		}
+		backend = git.Workspace{Command: command}
+		writer = filepath.Join(cfg.deployment.Directory(), selection.Writer)
+		if command.Path() != "" {
+			backendID, err = nativeBackendID(command.Path(), writer)
+			if err != nil {
+				return workspaceComposition{}, fmt.Errorf("runtime: bind Git workspace backend: %w", err)
+			}
+		}
+	}
 	return workspaceComposition{
-		scope:          scope,
-		authoredWatch:  authoredWatch,
-		skillLibraries: skillLibraries,
-		skillStore:     skillStore,
-		checkpoints:    workspaceadapter.NewCheckpoints(cfg.checkpointDir),
+		scope:           scope,
+		git:             backend,
+		files:           workspaceadapter.FileBrowser{Git: backend},
+		worktreeWriter:  writer,
+		worktreeBackend: backendID,
+		authoredWatch:   authoredWatch,
+		skillLibraries:  skillLibraries,
+		skillStore:      skillStore,
+		checkpoints:     workspaceadapter.NewCheckpoints(cfg.checkpointDir, backend),
 	}, nil
 }
 
@@ -263,7 +289,7 @@ func buildExecutionComposition(
 		return executionComposition{}, err
 	}
 	lifetime.executor = interactionExecutor
-	toolRegistry, err := toolset.NewDiagnosticRegistry(cfg.defaultWorkspacePath)
+	toolRegistry, err := toolset.NewDiagnosticRegistry(cfg.defaultWorkspacePath, workspaceServices.files)
 	if err != nil {
 		return executionComposition{}, err
 	}

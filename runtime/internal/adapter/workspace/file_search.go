@@ -23,14 +23,14 @@ func (g *workspaceGrep) wantsMore() bool {
 	return g.plan.ScanAll || g.collectMatches && len(g.result.Matches) < g.plan.Limit
 }
 
-func (FileBrowser) Grep(ctx context.Context, root string, input workspaceapp.GrepPlan) (_ workspaceapp.GrepResult, err error) {
+func (b FileBrowser) Grep(ctx context.Context, root string, input workspaceapp.GrepPlan) (_ workspaceapp.GrepResult, err error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return workspaceapp.GrepResult{}, cause
 	}
 	if input.Pattern == nil || input.Limit <= 0 || input.Limit > workspaceapp.MaxGrepLimit {
 		return workspaceapp.GrepResult{}, workspaceapp.ErrInvalidGrepQuery
 	}
-	entries, err := SearchFiles(ctx, root, input.Path, "")
+	entries, err := b.SearchFiles(ctx, root, input.Path, "")
 	if err != nil {
 		if errors.Is(err, workspaceapp.ErrFileListTooLarge) {
 			return workspaceapp.GrepResult{}, errors.Join(workspaceapp.ErrGrepResultTooLarge, err)

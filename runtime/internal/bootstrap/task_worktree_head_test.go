@@ -34,6 +34,7 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 	}
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath = source
+	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
 		Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD",
@@ -44,7 +45,7 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 	}
 	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskWorktreeRequest{ID: task.ID}, "").(*protocol.WorktreeHandoff)
 
-	entered, proceed := holdTaskGitBoundary(t, boundary)
+	entered, proceed := armGit(boundary)
 	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 	var caller sync.WaitGroup
 	defer func() {

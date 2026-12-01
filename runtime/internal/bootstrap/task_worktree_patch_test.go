@@ -214,13 +214,14 @@ func TestWorkspacePatchReportsAFileRemovedDuringRead(t *testing.T) {
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath = source
+	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
 	const name = "vanishing.txt"
 	file := filepath.Join(source, name)
 	if err := os.WriteFile(file, []byte("temporary content\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	entered, proceed := holdTaskGitBoundary(t, beforeUntrackedInclusion)
+	entered, proceed := armGit(beforeUntrackedInclusion)
 	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 	var caller sync.WaitGroup
 	defer func() {

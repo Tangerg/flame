@@ -28,6 +28,7 @@ type Manifest struct {
 	close          func() error
 
 	codingWorkspaceTools bool
+	shellBackend         string
 }
 
 func (m Manifest) Clone() Manifest {
@@ -65,6 +66,7 @@ type manifestBuilder struct {
 	err            error
 
 	codingWorkspaceTools bool
+	shellBackend         string
 }
 
 func (m *manifestBuilder) direct(tools ...toolcontract.Tool) {
@@ -137,6 +139,7 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 		close:          m.close,
 
 		codingWorkspaceTools: m.codingWorkspaceTools,
+		shellBackend:         m.shellBackend,
 	}, nil
 }
 

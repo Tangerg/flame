@@ -7,9 +7,11 @@ import (
 	"io"
 	"math"
 	"os"
+	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	framevalue "github.com/Tangerg/frame/value"
 )
 
 func buildIDFromFile(path string) (string, error) {
@@ -39,4 +41,16 @@ func buildIDFromOpenedFile(path string, file *os.File, before os.FileInfo) (stri
 	var digest [sha256.Size]byte
 	copy(digest[:], hash.Sum(nil))
 	return runs.BuildFromSHA256(digest).String(), nil
+}
+
+func nativeBackendID(paths ...string) (string, error) {
+	var selection strings.Builder
+	for _, path := range paths {
+		build, err := buildIDFromFile(path)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(&selection, "%q %s\n", path, build)
+	}
+	return framevalue.Hash([]byte(selection.String())).String(), nil
 }

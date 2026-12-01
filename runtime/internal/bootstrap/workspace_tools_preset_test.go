@@ -14,15 +14,20 @@ import (
 
 func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) {
 	const newPrompt = "Review new evidence with the read-only workspace profile."
-	checkWorkspaceTools := func(request *chat.Request, coding bool) error {
+	checkWorkspaceTools := func(request *chat.Request, coding, shell bool) error {
 		for _, name := range []builtin.Name{builtin.Read, builtin.Glob, builtin.Grep} {
 			if !hasToolDefinition(request.Tools, string(name)) {
 				return fmt.Errorf("request lost the workspace read tool %s", name)
 			}
 		}
-		for _, name := range []builtin.Name{builtin.Edit, builtin.ApplyPatch, builtin.Shell, builtin.ReadShellOutput, builtin.StopShell, builtin.ReleaseShell} {
+		for _, name := range []builtin.Name{builtin.Edit, builtin.ApplyPatch} {
 			if offered := hasToolDefinition(request.Tools, string(name)); offered != coding {
 				return fmt.Errorf("workspace tool %s offered=%t, want %t", name, offered, coding)
+			}
+		}
+		for _, name := range []builtin.Name{builtin.Shell, builtin.ReadShellOutput, builtin.StopShell, builtin.ReleaseShell} {
+			if offered := hasToolDefinition(request.Tools, string(name)); offered != shell {
+				return fmt.Errorf("workspace tool %s offered=%t, want %t", name, offered, shell)
 			}
 		}
 		return nil
@@ -38,7 +43,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 
 	cfg.distribution.WorkspaceTools = workspaceToolsCoding
 	useModel(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		if err := checkWorkspaceTools(request, true); err != nil {
+		if err := checkWorkspaceTools(request, true, true); err != nil {
 			return nil, err
 		}
 		return toolCallResponse(chat.ToolCall{
@@ -68,7 +73,8 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 
 	cfg.distribution.WorkspaceTools = workspaceToolsReadOnly
 	useModel(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		if err := checkWorkspaceTools(request, !requestContainsText(request, newPrompt)); err != nil {
+		coding := !requestContainsText(request, newPrompt)
+		if err := checkWorkspaceTools(request, coding, coding); err != nil {
 			return nil, err
 		}
 		return completedTextResponse("Finished with the admitted workspace tools."), nil
@@ -92,5 +98,27 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
 			t.Fatalf("Run %s failed to use its admitted workspace tools: %+v", id, finished)
 		}
+	}
+	cfg.distribution.WorkspaceTools = workspaceToolsCoding
+	cfg.distribution.Shell = ""
+	cfg.distribution.WorkspaceGit = nil
+	useModel(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if err := checkWorkspaceTools(request, true, false); err != nil {
+			return nil, err
+		}
+		return completedTextResponse("Reviewed using the available workspace tools."), nil
+	})
+	r = reopenPluginRuntime(t, r, &cfg)
+	discovery, err := r.api.Discover(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if feature := discovery.Capabilities.Features[protocol.FeatureGit]; feature.Enabled {
+		t.Fatal("distribution without a Git backend advertised Git")
+	}
+	id := start("Review using the configured file tools.")
+	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
+	if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		t.Fatalf("Run failed with the optional backends absent: %+v", finished)
 	}
 }

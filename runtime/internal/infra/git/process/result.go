@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -21,7 +22,31 @@ const (
 	processWaitDelay = time.Second
 )
 
-var ErrOutputTooLarge = errors.New("process: output too large")
+var (
+	ErrOutputTooLarge = errors.New("process: output too large")
+	ErrUnavailable    = errors.New("git: executable unavailable")
+)
+
+type Executable struct{ path string }
+
+func Resolve(name string) (Executable, error) {
+	if name == "" {
+		return Executable{}, nil
+	}
+	path, err := exec.LookPath(name)
+	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
+		return Executable{}, nil
+	}
+	if err != nil {
+		return Executable{}, fmt.Errorf("git: locate executable: %w", err)
+	}
+	if !filepath.IsAbs(path) {
+		return Executable{}, errors.New("git: executable must resolve to an absolute path")
+	}
+	return Executable{path: path}, nil
+}
+
+func (g Executable) Path() string { return g.path }
 
 type Result struct {
 	Stdout   []byte
@@ -29,14 +54,17 @@ type Result struct {
 	ExitCode int
 }
 
-func Run(ctx context.Context, overrides []string, input io.Reader, args ...string) (Result, error) {
-	command := gitCommand(ctx, overrides, args...)
+func (g Executable) Run(ctx context.Context, overrides []string, input io.Reader, args ...string) (Result, error) {
+	if g.path == "" {
+		return Result{}, ErrUnavailable
+	}
+	command := g.gitCommand(ctx, overrides, args...)
 	command.Stdin = input
 	return runCommand(ctx, command)
 }
 
-func gitCommand(ctx context.Context, overrides []string, args ...string) *exec.Cmd {
-	command := exec.CommandContext(ctx, "git", args...)
+func (g Executable) gitCommand(ctx context.Context, overrides []string, args ...string) *exec.Cmd {
+	command := exec.CommandContext(ctx, g.path, args...)
 	command.Env = environment(overrides...)
 	command.WaitDelay = processWaitDelay
 	procgroup.Prepare(command)
@@ -142,17 +170,17 @@ func readOutput(ctx context.Context, source io.Reader) ([]byte, error) {
 
 var parsingLocale = []string{"LC_ALL=C", "LANG=C"}
 
-func At(ctx context.Context, dir string, args ...string) (Result, error) {
+func (g Executable) At(ctx context.Context, dir string, args ...string) (Result, error) {
 	if len(args) > 0 {
 		switch args[0] {
 		case "status", "diff", "ls-files":
-			return ObserveWorktree(ctx, dir, func(query WorktreeQuery) (Result, error) {
+			return g.ObserveWorktree(ctx, dir, func(query WorktreeQuery) (Result, error) {
 				return query(nil, args...)
 			})
 		}
 	}
 	prefix, env := worktreeInvocation(dir)
-	return Run(ctx, env, nil, append(prefix, args...)...)
+	return g.Run(ctx, env, nil, append(prefix, args...)...)
 }
 
 const preservePatchWhitespace = "--whitespace=nowarn"
@@ -162,14 +190,14 @@ func (write WorktreeWrite) StagePatch(gitDir, worktree, patch string) (Result, e
 		"apply", "--index", preservePatchWhitespace, "-")
 }
 
-func PrepareCheckoutTree(ctx context.Context, repository, head, patch, index string) (string, error) {
+func (g Executable) PrepareCheckoutTree(ctx context.Context, repository, head, patch, index string) (string, error) {
 	if patch == "" {
 		return head, nil
 	}
 	prefix, env := worktreeInvocation(repository)
 	env = append(env, "GIT_INDEX_FILE="+index)
 	run := func(input io.Reader, args ...string) (string, error) {
-		result, err := Run(ctx, env, input, append(prefix, args...)...)
+		result, err := g.Run(ctx, env, input, append(prefix, args...)...)
 		if err != nil {
 			return "", err
 		}

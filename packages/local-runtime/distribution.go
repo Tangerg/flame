@@ -46,7 +46,3 @@ func (d Distribution) Directory() string { return d.directory }
 func (d Distribution) PluginDirectory() string { return filepath.Join(d.directory, "plugins") }
 
 func (d Distribution) RunnerExecutable() string { return filepath.Join(d.directory, "frame-runner") }
-
-func (d Distribution) WorktreeWriterExecutable() string {
-	return filepath.Join(d.directory, "flame-worktree-writer")
-}

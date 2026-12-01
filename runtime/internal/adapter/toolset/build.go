@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -39,6 +40,9 @@ type BuildConfig struct {
 
 	SandboxShell         bool
 	SandboxReadOnlyPaths []string
+	ShellProgram         string
+	ShellBackend         string
+	Files                workspace.FileBrowser
 
 	CodingWorkspaceTools bool
 }
@@ -66,13 +70,9 @@ func Build(config BuildConfig) (_ Built, err error) {
 	tracker := newReadTracker()
 
 	confiner, confErr := sandbox.NewConfiner(config.UserHome, config.SandboxReadOnlyPaths)
-	shells, err := exec.NewShells(confiner, confErr, config.SandboxShell)
+	shells, err := exec.NewShells(config.ShellProgram, confiner, confErr, config.SandboxShell)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build shells: %w", err)
-	}
-	shellTools, err := builtin.BuildShell(shells)
-	if err != nil {
-		return Built{}, fmt.Errorf("toolset: build shell tools: %w", err)
 	}
 	cleanupOnError := true
 	defer func() {
@@ -80,6 +80,13 @@ func Build(config BuildConfig) (_ Built, err error) {
 			err = errors.Join(err, shells.KillAll())
 		}
 	}()
+	var shellTools []toolcontract.Tool
+	if config.ShellProgram != "" {
+		shellTools, err = builtin.BuildShell(shells)
+		if err != nil {
+			return Built{}, fmt.Errorf("toolset: build shell tools: %w", err)
+		}
+	}
 
 	askUserTool, err := builtin.NewAskUser(config.Interrupt)
 	if err != nil {
@@ -110,6 +117,8 @@ func Build(config BuildConfig) (_ Built, err error) {
 		SkillUsage:    config.SkillUsage,
 		SkillsUserDir: config.SkillsUserDir, SkillSources: config.SkillSources,
 		Shell:               shellTools,
+		ShellBackend:        config.ShellBackend,
+		Files:               config.Files,
 		AskUser:             askUserTool,
 		GoalAvailable:       config.GoalAvailable,
 		PlanAvailable:       config.PlanAvailable,

@@ -12,6 +12,6 @@ func platformRunner(Config) (commandRunner, error) {
 	return nil, checkBackend()
 }
 
-func seatbeltCommand(string, string, []string, []string) Command {
+func seatbeltCommand(string, []string, []string, []string) Command {
 	return Command{}
 }

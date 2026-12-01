@@ -14,14 +14,15 @@ import (
 
 type Checkpoints struct {
 	store *checkpoint.Store
+	git   git.Workspace
 }
 
-func NewCheckpoints(checkpointDir string) *Checkpoints {
+func NewCheckpoints(checkpointDir string, backend git.Workspace) *Checkpoints {
 	var store *checkpoint.Store
-	if checkpointDir != "" && git.Available() {
-		store = checkpoint.NewStore(checkpointDir)
+	if checkpointDir != "" && backend.Command.Path() != "" {
+		store = checkpoint.NewStore(checkpointDir, backend)
 	}
-	return &Checkpoints{store: store}
+	return &Checkpoints{store: store, git: backend}
 }
 
 func (c *Checkpoints) CheckpointsEnabled() bool {
@@ -34,7 +35,7 @@ func (c *Checkpoints) Snapshot(ctx context.Context, sessionID identity.SessionID
 	}
 	// Only a real git repo is checkpointed: its .gitignore bounds the whole-tree git
 	// add, while a non-repo directory such as home would stage millions of files.
-	repository, err := git.IsRepo(ctx, cwd)
+	repository, err := c.git.IsRepo(ctx, cwd)
 	if err != nil {
 		return fmt.Errorf("checkpoints: inspect workspace: %w", err)
 	}

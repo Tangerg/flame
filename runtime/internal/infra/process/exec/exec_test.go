@@ -10,7 +10,7 @@ import (
 
 func unconfinedShells(t *testing.T) *Shells {
 	t.Helper()
-	shells, err := NewShells(nil, sandbox.ErrUnavailable, false)
+	shells, err := NewShells("/bin/sh", nil, sandbox.ErrUnavailable, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +19,7 @@ func unconfinedShells(t *testing.T) *Shells {
 
 func TestLaunchIsolatedWithoutConfinerFailsClosed(t *testing.T) {
 	cause := errors.New("sandbox: read-only path must be absolute")
-	shells, err := NewShells(nil, cause, false)
+	shells, err := NewShells("/bin/sh", nil, cause, false)
 	if err != nil {
 		t.Fatal(err)
 	}

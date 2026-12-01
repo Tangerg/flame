@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/runtime/internal/infra/git"
+	gitprocess "github.com/Tangerg/flame/runtime/internal/infra/git/process"
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
@@ -146,7 +148,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 			t.Error(err)
 		}
 	})
-	resources := &retirementResources{Checkpoints: workspaceadapter.NewCheckpoints(filepath.Join(db.DataDirectory, "checkpoints")), isolator: isolator}
+	resources := &retirementResources{Checkpoints: workspaceadapter.NewCheckpoints(filepath.Join(db.DataDirectory, "checkpoints"), retirementGit(t)), isolator: isolator}
 	ledger := retirementLedger{ResourceRetirementStore: db.ResourceRetirements}
 	writes := retirementWrites{SessionStores: stores.SessionStores}
 	crash := func() { os.Exit(77) }
@@ -433,7 +435,7 @@ func TestCommittedResourceRetirementCrashRecovery(t *testing.T) {
 			if _, pending, err := stores.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || pending {
 				t.Fatalf("startup retained responsibility: %t, %v", pending, err)
 			}
-			checkpoints := workspaceadapter.NewCheckpoints(filepath.Join(stores.DataDirectory, "checkpoints"))
+			checkpoints := workspaceadapter.NewCheckpoints(filepath.Join(stores.DataDirectory, "checkpoints"), retirementGit(t))
 			if err := checkpoints.Restore(t.Context(), testsupport.MustSessionID("ses_retirement"), filepath.Join(root, "project"), testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
 				t.Fatalf("old checkpoint survived startup: %v", err)
 			}
@@ -455,4 +457,13 @@ type acceptedModelSelections struct{}
 
 func (acceptedModelSelections) AdmitSelection(context.Context, flamemodel.Selection) error {
 	return nil
+}
+
+func retirementGit(t *testing.T) git.Workspace {
+	t.Helper()
+	executable, err := gitprocess.Resolve("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return git.Workspace{Command: executable}
 }

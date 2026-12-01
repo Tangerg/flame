@@ -58,7 +58,7 @@ func TestMain(tests *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		status = 1
 	}
-	for _, path := range []string{deployment.RunnerExecutable(), deployment.WorktreeWriterExecutable(), deployment.PluginSandboxExecutable()} {
+	for _, path := range []string{deployment.RunnerExecutable(), filepath.Join(deployment.Directory(), "flame-worktree-writer"), deployment.PluginSandboxExecutable()} {
 		if err := os.Remove(path); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			status = 1

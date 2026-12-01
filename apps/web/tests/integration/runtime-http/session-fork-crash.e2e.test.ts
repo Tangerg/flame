@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS, type Session } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
@@ -161,6 +161,20 @@ describe("independent Session fork admission", () => {
     await writeFile(join(source, file), "later source content\n");
     await git("add", "--", file);
     await git("commit", "--quiet", "-m", "advance the source after admission");
+    const replacement = join(fixture.root, "different-git-provider");
+    await mkdir(replacement);
+    await writeFile(join(replacement, "git"), "#!/bin/sh\nexit 99\n", { mode: 0o700 });
+    await fixture.startRuntimeProcess({
+      executableSearchPath: replacement + delimiter + (process.env.PATH ?? ""),
+    });
+    fixture.client = fixture.createRuntimeClient();
+    await expect(call()).resolves.toMatchObject({
+      error: { data: { problem: { type: "idempotency_in_progress" } } },
+    });
+    await expect(stat(preview.destination.path)).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await fixture.client.sessions.list()).data.map(({ id }) => id)).toEqual([parent.id]);
+    await fixture.client.close();
+    await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess();
     fixture.client = fixture.createRuntimeClient();
     const child = (await fixture.client.sessions.list()).data.find(({ id }) => id !== parent.id);

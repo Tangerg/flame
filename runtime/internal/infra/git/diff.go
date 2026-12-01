@@ -76,18 +76,18 @@ type DiffBudget struct {
 	Bytes int
 }
 
-func Diff(ctx context.Context, dir, relPath string, mode Mode, projection Projection, budget DiffBudget) (DiffResult, error) {
+func (w Workspace) Diff(ctx context.Context, dir, relPath string, mode Mode, projection Projection, budget DiffBudget) (DiffResult, error) {
 	if projection != Rows && projection != Visual {
 		return DiffResult{}, fmt.Errorf("git: unsupported diff projection %q", projection)
 	}
 	if budget.Files <= 0 || budget.Rows <= 0 {
 		return DiffResult{}, fmt.Errorf("%w: diff projection requires positive limits", ErrResultTooLarge)
 	}
-	comparison, baseline, err := resolveComparison(ctx, dir, relPath, mode)
+	comparison, baseline, err := w.resolveComparison(ctx, dir, relPath, mode)
 	if err != nil {
 		return DiffResult{}, err
 	}
-	output, err := comparison.capture(ctx, dir, budget.Bytes, append(changeSummaryFlags(), "--patch")...)
+	output, err := comparison.capture(ctx, w.Command, dir, budget.Bytes, append(changeSummaryFlags(), "--patch")...)
 	if err != nil {
 		return DiffResult{}, err
 	}
@@ -106,20 +106,20 @@ func Diff(ctx context.Context, dir, relPath string, mode Mode, projection Projec
 	return result, nil
 }
 
-func RawDiff(ctx context.Context, dir, relPath string, mode Mode, maxBytes int) (RawDiffResult, error) {
-	comparison, baseline, err := resolveComparison(ctx, dir, relPath, mode)
+func (w Workspace) RawDiff(ctx context.Context, dir, relPath string, mode Mode, maxBytes int) (RawDiffResult, error) {
+	comparison, baseline, err := w.resolveComparison(ctx, dir, relPath, mode)
 	if err != nil {
 		return RawDiffResult{}, err
 	}
-	output, err := comparison.capture(ctx, dir, maxBytes)
+	output, err := comparison.capture(ctx, w.Command, dir, maxBytes)
 	if err != nil {
 		return RawDiffResult{}, err
 	}
 	return RawDiffResult{Baseline: baseline, Patch: string(output.data)}, nil
 }
 
-func resolveComparison(ctx context.Context, dir, relPath string, mode Mode) (worktreeComparison, Baseline, error) {
-	baseline, revision, err := diffBaseline(ctx, dir, mode)
+func (w Workspace) resolveComparison(ctx context.Context, dir, relPath string, mode Mode) (worktreeComparison, Baseline, error) {
+	baseline, revision, err := w.diffBaseline(ctx, dir, mode)
 	if err != nil {
 		return worktreeComparison{}, Baseline{}, err
 	}

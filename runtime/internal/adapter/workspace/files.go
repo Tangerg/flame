@@ -31,15 +31,15 @@ var backstopExclude = map[string]bool{
 	".cache": true, "coverage": true, ".turbo": true, ".svn": true, ".hg": true,
 }
 
-func SearchFiles(ctx context.Context, root, selected, glob string) ([]workspaceapp.FileEntry, error) {
+func (b FileBrowser) SearchFiles(ctx context.Context, root, selected, glob string) ([]workspaceapp.FileEntry, error) {
 	scope, err := resolveFileSelection(root, selected)
 	if err != nil {
 		return nil, err
 	}
-	return scope.list(ctx, workspaceapp.FileListOptions{Recursive: true, Glob: glob})
+	return scope.list(ctx, b.Git, workspaceapp.FileListOptions{Recursive: true, Glob: glob})
 }
 
-func (scope fileSelection) list(ctx context.Context, opts workspaceapp.FileListOptions) (_ []workspaceapp.FileEntry, err error) {
+func (scope fileSelection) list(ctx context.Context, backend git.Workspace, opts workspaceapp.FileListOptions) (_ []workspaceapp.FileEntry, err error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
@@ -58,7 +58,7 @@ func (scope fileSelection) list(ctx context.Context, opts workspaceapp.FileListO
 	if insideGitMetadata(scope.physical) {
 		return []workspaceapp.FileEntry{}, nil
 	}
-	files, tracked, err := scope.trackedFiles(ctx, opts.IncludeIgnored)
+	files, tracked, err := scope.trackedFiles(ctx, backend, opts.IncludeIgnored)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (scope fileSelection) list(ctx context.Context, opts workspaceapp.FileListO
 	return scope.entries(ctx, files, opts, glob)
 }
 
-func (scope fileSelection) trackedFiles(ctx context.Context, includeIgnored bool) ([]string, bool, error) {
+func (scope fileSelection) trackedFiles(ctx context.Context, backend git.Workspace, includeIgnored bool) ([]string, bool, error) {
 	if includeIgnored {
 		return nil, false, nil
 	}
@@ -77,7 +77,7 @@ func (scope fileSelection) trackedFiles(ctx context.Context, includeIgnored bool
 	if !scope.directory {
 		directory, selectedFile = filepath.Split(directory)
 	}
-	files, err := git.ListFiles(ctx, directory, selectedFile, maxListEntries)
+	files, err := backend.ListFiles(ctx, directory, selectedFile, maxListEntries)
 	switch {
 	case errors.Is(err, git.ErrNotRepo), errors.Is(err, git.ErrUnavailable):
 		return nil, false, nil

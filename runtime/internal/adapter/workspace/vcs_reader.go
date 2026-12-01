@@ -9,10 +9,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 )
 
-type VCS struct{}
+type VCS struct{ Git git.Workspace }
 
-func (VCS) Changes(ctx context.Context, root string, maxChanges int) ([]workspaceapp.FileChange, error) {
-	changes, err := git.ListChanges(ctx, root, maxChanges)
+func (v VCS) Changes(ctx context.Context, root string, maxChanges int) ([]workspaceapp.FileChange, error) {
+	changes, err := v.Git.ListChanges(ctx, root, maxChanges)
 	if err != nil {
 		return nil, vcsError(err)
 	}
@@ -27,7 +27,7 @@ func (VCS) Changes(ctx context.Context, root string, maxChanges int) ([]workspac
 	return out, nil
 }
 
-func (VCS) StructuredDiff(
+func (v VCS) StructuredDiff(
 	ctx context.Context,
 	root, path string,
 	mode workspaceapp.DiffMode,
@@ -42,7 +42,7 @@ func (VCS) StructuredDiff(
 	if err != nil {
 		return workspaceapp.StructuredDiffResult{}, err
 	}
-	result, err := git.Diff(ctx, root, path, source, projection, git.DiffBudget{Files: budget.Files, Rows: budget.Rows, Bytes: budget.Bytes})
+	result, err := v.Git.Diff(ctx, root, path, source, projection, git.DiffBudget{Files: budget.Files, Rows: budget.Rows, Bytes: budget.Bytes})
 	if err != nil {
 		return workspaceapp.StructuredDiffResult{}, vcsError(err)
 	}
@@ -73,12 +73,12 @@ func (VCS) StructuredDiff(
 	}, nil
 }
 
-func (VCS) RawDiff(ctx context.Context, root, path string, mode workspaceapp.DiffMode, maxBytes int) (workspaceapp.RawDiffResult, error) {
+func (v VCS) RawDiff(ctx context.Context, root, path string, mode workspaceapp.DiffMode, maxBytes int) (workspaceapp.RawDiffResult, error) {
 	source, err := diffSource(mode)
 	if err != nil {
 		return workspaceapp.RawDiffResult{}, err
 	}
-	result, err := git.RawDiff(ctx, root, path, source, maxBytes)
+	result, err := v.Git.RawDiff(ctx, root, path, source, maxBytes)
 	if err != nil {
 		return workspaceapp.RawDiffResult{}, vcsError(err)
 	}

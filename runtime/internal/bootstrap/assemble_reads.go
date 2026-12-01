@@ -33,11 +33,11 @@ func assembleReadServices(
 	sessionCoordinator *sessions.Coordinator,
 	sessionStores *persistence.SessionStores,
 ) (readServices, error) {
-	workspaceFiles, err := workspace.NewFiles(workspaceServices.scope, workspaceadapter.FileBrowser{})
+	workspaceFiles, err := workspace.NewFiles(workspaceServices.scope, workspaceServices.files)
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: build workspace files: %w", err)
 	}
-	workspaceVCS, err := workspace.NewVCS(workspaceServices.scope, workspaceadapter.VCS{})
+	workspaceVCS, err := workspace.NewVCS(workspaceServices.scope, workspaceadapter.VCS{Git: workspaceServices.git})
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: build workspace vcs: %w", err)
 	}
@@ -49,7 +49,7 @@ func assembleReadServices(
 	}
 	workspaceWatch, err := workspace.NewWatch(
 		workspaceServices.scope,
-		workspaceadapter.NewFileWatcher(lifetime.context),
+		workspaceadapter.NewFileWatcher(lifetime.context, workspaceServices.git),
 	)
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: build workspace git watch: %w", err)

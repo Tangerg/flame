@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/google/uuid"
 )
 
@@ -35,16 +34,17 @@ func (b *TaskWorktrees) PreviewFork(ctx context.Context, path, id string) (work.
 	if source != path {
 		return work.WorktreeFork{}, work.ErrTaskWorktreeInput
 	}
-	head, err := taskGitValue(ctx, source, "rev-parse", "--verify", "HEAD")
+	head, err := b.git.value(ctx, source, "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		return work.WorktreeFork{}, err
 	}
-	patch, err := reviewableWorktreePatch(ctx, source, head)
+	patch, err := b.git.reviewablePatch(ctx, source, head)
 	if err != nil {
 		return work.WorktreeFork{}, err
 	}
 	return work.WorktreeFork{
 		ID: id, Source: source, Repository: common, Head: head, Path: b.checkoutPath(id), Patch: string(patch),
+		Backend: b.taskWriter.backend,
 	}, nil
 }
 
@@ -60,6 +60,9 @@ func (b *TaskWorktrees) RequireVacantCheckout(id string) error {
 }
 
 func (b *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork work.WorktreeFork) error {
+	if fork.Backend != b.taskWriter.backend {
+		return fmt.Errorf("%w: the original worktree backend is unavailable", work.ErrVCSUnavailable)
+	}
 	start, err := b.prepare(writeFork, fork)
 	if err != nil {
 		return err
@@ -78,13 +81,13 @@ func (b *TaskWorktrees) ReadForkReceipt(id uuid.UUID) (*work.ForkWriteReceipt, e
 	return &work.ForkWriteReceipt{Refusal: payload}, nil
 }
 
-func writeForkCheckout(ctx context.Context, fork work.WorktreeFork, index string) error {
+func writeForkCheckout(ctx context.Context, git taskGit, fork work.WorktreeFork, index string) error {
 	if !isTaskID(fork.ID) || !validTaskSHA(fork.Head) || filepath.Base(fork.Path) != fork.ID ||
 		!filepath.IsAbs(fork.Path) || !filepath.IsAbs(fork.Repository) || !filepath.IsAbs(fork.Source) {
 		return work.ErrTaskWorktreeInput
 	}
 	// An inapplicable patch must fail before Git registers a checkout.
-	tree, err := process.PrepareCheckoutTree(ctx, fork.Repository, fork.Head, fork.Patch, index)
+	tree, err := git.Command.PrepareCheckoutTree(ctx, fork.Repository, fork.Head, fork.Patch, index)
 	if err != nil {
 		return errors.Join(work.ErrTaskWorktreeChanged, err)
 	}
@@ -97,15 +100,15 @@ func writeForkCheckout(ctx context.Context, fork work.WorktreeFork, index string
 		return err
 	}
 	defer root.Close()
-	if _, err := taskGitValue(ctx, fork.Repository, "worktree", "add", "--detach", "--quiet", "--no-checkout", "--", fork.Path, fork.Head); err != nil {
+	if _, err := git.value(ctx, fork.Repository, "worktree", "add", "--detach", "--quiet", "--no-checkout", "--", fork.Path, fork.Head); err != nil {
 		return errors.Join(work.ErrVCSUnavailable, err)
 	}
 	// Keep the approved HEAD while Git populates the index and working tree
 	// from the prepared tree. A later failure leaves the admitted write unconfirmed.
-	if _, err := taskGitValue(ctx, fork.Path, "read-tree", "--reset", "-u", tree); err != nil {
+	if _, err := git.value(ctx, fork.Path, "read-tree", "--reset", "-u", tree); err != nil {
 		return errors.Join(operation.ErrOutcomePending, err)
 	}
-	if err := stampTaskCustody(ctx, fork.Path, fork.ID); err != nil {
+	if err := git.stampCustody(ctx, fork.Path, fork.ID); err != nil {
 		return errors.Join(operation.ErrOutcomePending, err)
 	}
 	record := taskRecord{ID: fork.ID, Source: fork.Source, CommonDir: fork.Repository, Base: fork.Head}

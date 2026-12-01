@@ -33,17 +33,17 @@ func (o worktreeComparisonOutput) status(path string, status Status) Status {
 	return status
 }
 
-func WorktreePatch(ctx context.Context, dir, revision string, maxBytes int) ([]byte, error) {
+func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxBytes int) ([]byte, error) {
 	comparison := worktreeComparison{revision: revision, includeUntracked: true}
-	output, err := comparison.capture(ctx, dir, maxBytes, "--binary")
+	output, err := comparison.capture(ctx, w.Command, dir, maxBytes, "--binary")
 	return output.data, err
 }
 
-func (comparison worktreeComparison) capture(ctx context.Context, dir string, maxBytes int, flags ...string) (worktreeComparisonOutput, error) {
+func (comparison worktreeComparison) capture(ctx context.Context, command process.Executable, dir string, maxBytes int, flags ...string) (worktreeComparisonOutput, error) {
 	if maxBytes <= 0 {
 		return worktreeComparisonOutput{}, fmt.Errorf("%w: diff requires a positive byte limit", ErrResultTooLarge)
 	}
-	output, err := comparison.read(ctx, dir, flags...)
+	output, err := comparison.read(ctx, command, dir, flags...)
 	if err != nil {
 		return worktreeComparisonOutput{}, err
 	}
@@ -53,7 +53,7 @@ func (comparison worktreeComparison) capture(ctx context.Context, dir string, ma
 	return output, nil
 }
 
-func (comparison worktreeComparison) read(ctx context.Context, dir string, flags ...string) (worktreeComparisonOutput, error) {
+func (comparison worktreeComparison) read(ctx context.Context, command process.Executable, dir string, flags ...string) (worktreeComparisonOutput, error) {
 	pathspec, err := workspacePathspec(dir, comparison.path)
 	if err != nil {
 		return worktreeComparisonOutput{}, err
@@ -61,7 +61,7 @@ func (comparison worktreeComparison) read(ctx context.Context, dir string, flags
 	args := append([]string{"diff", "--no-ext-diff", "--no-textconv", "--no-color"}, flags...)
 	args = append(args, "-M", "--relative", comparison.revision, "--", pathspec)
 	var untracked map[string]struct{}
-	result, err := process.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
+	result, err := command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
 		if comparison.includeUntracked {
 			paths, err := untrackedPaths(query, pathspec)
 			if err != nil {

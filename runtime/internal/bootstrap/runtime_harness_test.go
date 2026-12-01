@@ -38,6 +38,15 @@ func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.H
 	return buildProtocolRuntime(t, cfg, stores.DataDirectory)
 }
 
+func testDistributionPreset(t *testing.T) distributionPreset {
+	t.Helper()
+	preset, err := readDistributionPreset(testsupport.CurrentDistribution(t).PluginDirectory())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return preset
+}
+
 func protocolRuntimeConfig(t *testing.T, stores *persistence.Bundle, model chat.Model) assemblyConfig {
 	t.Helper()
 	client, err := chatclient.New(model)
@@ -51,7 +60,7 @@ func protocolRuntimeConfig(t *testing.T, stores *persistence.Bundle, model chat.
 		stores.Providers,
 		"sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		testsupport.CurrentDistribution(t),
-		distributionPreset{WorkspaceTools: workspaceToolsCoding},
+		testDistributionPreset(t),
 	)
 	cfg.modelProviders = testChatResolver(client)
 	cfg.userHome = stores.DataDirectory

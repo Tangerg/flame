@@ -230,6 +230,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath = source
+	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
 		Source: protocol.WorkspaceRef{Path: source}, Base: "target",
@@ -246,7 +247,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	archive.Artifact.Session.Workspace = task.Workspace
-	entered, proceed := holdTaskGitBoundary(t, beforeCheckoutReleasePreflight)
+	entered, proceed := armGit(beforeCheckoutReleasePreflight)
 
 	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 	release := make(chan protocol.OperationResult, 1)

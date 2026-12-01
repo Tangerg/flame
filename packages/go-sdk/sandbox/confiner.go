@@ -38,18 +38,18 @@ func NewConfiner(userHome string, readOnlyPaths []string) (*Confiner, error) {
 	return &Confiner{readOnlyPaths: readable, hiddenPaths: []string{hidden}}, nil
 }
 
-func (c *Confiner) Confine(root, command string) (Command, error) {
+func (c *Confiner) Confine(root, executable string, args []string) (Command, error) {
 	if c == nil || len(c.hiddenPaths) == 0 {
 		return Command{}, errors.New("sandbox: constructed confiner is required")
 	}
-	if command == "" {
-		return Command{}, errors.New("sandbox: command is required")
+	if !filepath.IsAbs(executable) {
+		return Command{}, errors.New("sandbox: executable must be absolute")
 	}
 	realRoot, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(root)
 	if err != nil {
 		return Command{}, fmt.Errorf("sandbox: resolve root: %w", err)
 	}
-	return seatbeltCommand(realRoot, command, c.readOnlyPaths, c.hiddenPaths), nil
+	return seatbeltCommand(realRoot, append([]string{executable}, args...), c.readOnlyPaths, c.hiddenPaths), nil
 }
 
 func resolveReadOnlyPaths(in []string) ([]string, error) {

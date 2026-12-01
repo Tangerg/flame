@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 )
 
-func (FileBrowser) ListDirectory(ctx context.Context, root string, plan workspaceapp.DirectoryListPlan) (_ workspaceapp.DirectoryPage, err error) {
+func (b FileBrowser) ListDirectory(ctx context.Context, root string, plan workspaceapp.DirectoryListPlan) (_ workspaceapp.DirectoryPage, err error) {
 	scope, err := resolveFileSelection(root, plan.Path)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
@@ -44,7 +44,7 @@ func (FileBrowser) ListDirectory(ctx context.Context, root string, plan workspac
 	if err := seekDirectory(ctx, directory, plan.Offset); err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
-	result, err := scope.readPage(ctx, directory, plan, revision)
+	result, err := scope.readPage(ctx, b.Git, directory, plan, revision)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
@@ -67,7 +67,7 @@ const (
 	directoryScanPerItem = 4
 )
 
-func (scope fileSelection) readPage(ctx context.Context, directory *os.File, plan workspaceapp.DirectoryListPlan, revision string) (workspaceapp.DirectoryPage, error) {
+func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, revision string) (workspaceapp.DirectoryPage, error) {
 	result := workspaceapp.DirectoryPage{Revision: revision, NextOffset: plan.Offset}
 	budget := max(minimumDirectoryScan, plan.Limit*directoryScanPerItem)
 	for result.ScannedEntries < budget && len(result.Entries) < plan.Limit {
@@ -78,7 +78,7 @@ func (scope fileSelection) readPage(ctx context.Context, directory *os.File, pla
 		if readErr != nil && !errors.Is(readErr, io.EOF) {
 			return workspaceapp.DirectoryPage{}, fmt.Errorf("read directory page: %w", readErr)
 		}
-		if err := scope.page(ctx, children, plan.IncludeIgnored, &result); err != nil {
+		if err := scope.page(ctx, backend, children, plan.IncludeIgnored, &result); err != nil {
 			return workspaceapp.DirectoryPage{}, err
 		}
 		if errors.Is(readErr, io.EOF) {
@@ -107,8 +107,8 @@ func seekDirectory(ctx context.Context, directory *os.File, offset int) error {
 	return nil
 }
 
-func (s fileSelection) page(ctx context.Context, children []os.DirEntry, includeIgnored bool, result *workspaceapp.DirectoryPage) error {
-	excluded, err := s.excludedChildren(ctx, children, includeIgnored)
+func (s fileSelection) page(ctx context.Context, backend git.Workspace, children []os.DirEntry, includeIgnored bool, result *workspaceapp.DirectoryPage) error {
+	excluded, err := s.excludedChildren(ctx, backend, children, includeIgnored)
 	if err != nil {
 		return err
 	}
@@ -132,7 +132,7 @@ func (s fileSelection) page(ctx context.Context, children []os.DirEntry, include
 	return nil
 }
 
-func (s fileSelection) excludedChildren(ctx context.Context, children []os.DirEntry, includeIgnored bool) ([]bool, error) {
+func (s fileSelection) excludedChildren(ctx context.Context, backend git.Workspace, children []os.DirEntry, includeIgnored bool) ([]bool, error) {
 	names := make([]string, len(children))
 	for index, child := range children {
 		names[index] = child.Name()
@@ -142,7 +142,7 @@ func (s fileSelection) excludedChildren(ctx context.Context, children []os.DirEn
 	repository := false
 	if !includeIgnored && len(names) > 0 {
 		var err error
-		ignored, err = git.IgnoredChildren(ctx, directory, names)
+		ignored, err = backend.IgnoredChildren(ctx, directory, names)
 		switch {
 		case err == nil:
 			repository = true
@@ -157,7 +157,7 @@ func (s fileSelection) excludedChildren(ctx context.Context, children []os.DirEn
 		case child.Name() == git.MetadataDirectory:
 			excluded[index] = true
 		case ignored[names[index]] && child.IsDir():
-			tracked, err := git.HasTrackedFiles(ctx, directory, names[index])
+			tracked, err := backend.HasTrackedFiles(ctx, directory, names[index])
 			if err != nil {
 				return nil, err
 			}

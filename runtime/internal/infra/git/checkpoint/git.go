@@ -30,7 +30,7 @@ func (s *Store) gitOutput(ctx context.Context, gitDir, workTree string, args ...
 	if workTree != "" {
 		environment = append(environment, "GIT_WORK_TREE="+workTree)
 	}
-	result, err := process.Run(ctx, environment, nil, args...)
+	result, err := s.backend.Command.Run(ctx, environment, nil, args...)
 	if err != nil {
 		return nil, fmt.Errorf("checkpoint: git %s: %w", args[0], err)
 	}
@@ -64,13 +64,13 @@ func gitExitCode(err error) int {
 	return -1
 }
 
-func gitIn(ctx context.Context, cwd string, args ...string) (string, error) {
-	output, err := gitInOutput(ctx, cwd, args...)
+func gitIn(ctx context.Context, command process.Executable, cwd string, args ...string) (string, error) {
+	output, err := gitInOutput(ctx, command, cwd, args...)
 	return strings.TrimSpace(string(output)), err
 }
 
-func gitInOutput(ctx context.Context, cwd string, args ...string) ([]byte, error) {
-	result, err := process.At(ctx, cwd, args...)
+func gitInOutput(ctx context.Context, command process.Executable, cwd string, args ...string) ([]byte, error) {
+	result, err := command.At(ctx, cwd, args...)
 	if err != nil {
 		return nil, fmt.Errorf("checkpoint: source git %s: %w", args[0], err)
 	}

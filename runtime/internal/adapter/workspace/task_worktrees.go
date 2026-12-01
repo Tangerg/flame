@@ -13,7 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
+	"github.com/Tangerg/flame/runtime/internal/infra/git"
 )
 
 const (
@@ -29,12 +29,12 @@ type TaskWorktrees struct {
 	toolDirs []string
 }
 
-func NewTaskWorktrees(ctx context.Context, dataDirectory, writerExecutable string, toolDirs []string) (*TaskWorktrees, error) {
+func NewTaskWorktrees(ctx context.Context, dataDirectory, writerExecutable, writerBackend string, backend git.Workspace, toolDirs []string) (*TaskWorktrees, error) {
 	canonical, err := filesystem.CanonicalPath(filepath.Join(dataDirectory, taskCatalogDirectory))
 	if err != nil {
 		return nil, err
 	}
-	writer, err := openTaskWriter(ctx, dataDirectory, writerExecutable)
+	writer, err := openTaskWriter(ctx, dataDirectory, writerExecutable, writerBackend, taskGit{Workspace: backend})
 	if err != nil {
 		return nil, err
 	}
@@ -53,6 +53,7 @@ type taskCheckout struct {
 	path   string
 	record taskRecord
 	writer *taskWriter
+	git    taskGit
 }
 
 func taskRecordName(id string) string { return id + taskRecordSuffix }
@@ -67,7 +68,7 @@ func (b *TaskWorktrees) CheckoutPath(id string) (string, error) {
 }
 
 func (b *TaskWorktrees) resolveTaskSource(ctx context.Context, path string) (string, string, error) {
-	source, err := taskGitValue(ctx, path, "rev-parse", "--show-toplevel")
+	source, err := b.git.value(ctx, path, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", "", errors.Join(work.ErrVCSUnavailable, err)
 	}
@@ -78,7 +79,7 @@ func (b *TaskWorktrees) resolveTaskSource(ctx context.Context, path string) (str
 	if _, inside := relativeInTree(source, b.root); inside {
 		return "", "", fmt.Errorf("%w: task storage must be outside the source checkout", work.ErrTaskWorktreeInput)
 	}
-	common, err := taskCommonDir(ctx, source)
+	common, err := b.git.commonDirectory(ctx, source)
 	return source, common, err
 }
 
@@ -159,7 +160,7 @@ func (b *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
 	if !filepath.IsAbs(record.Source) || !filepath.IsAbs(record.CommonDir) || !validTaskSHA(record.Base) {
 		return nil, errors.New("workspace: invalid task worktree record")
 	}
-	return &taskCheckout{path: path, record: record, writer: b.taskWriter}, nil
+	return &taskCheckout{path: path, record: record, writer: b.taskWriter, git: b.git}, nil
 }
 
 func (t *taskCheckout) SourcePath() string { return t.record.Source }
@@ -179,21 +180,23 @@ func (t *taskCheckout) view(registration *taskRegistration) work.TaskWorktree {
 	}
 }
 
-func taskCommonDir(ctx context.Context, path string) (string, error) {
-	common, err := taskGitValue(ctx, path, "rev-parse", "--path-format=absolute", "--git-common-dir")
+type taskGit struct{ git.Workspace }
+
+func (g taskGit) commonDirectory(ctx context.Context, path string) (string, error) {
+	common, err := g.value(ctx, path, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return "", err
 	}
 	return (filesystem.DirectoryResolver{}).ResolveExistingDir(common)
 }
 
-func taskGitValue(ctx context.Context, path string, args ...string) (string, error) {
-	raw, err := taskGitBytes(ctx, path, args...)
+func (g taskGit) value(ctx context.Context, path string, args ...string) (string, error) {
+	raw, err := g.output(ctx, path, args...)
 	return strings.TrimSuffix(string(raw), "\n"), err
 }
 
-func taskGitBytes(ctx context.Context, path string, args ...string) ([]byte, error) {
-	result, err := process.At(ctx, path, args...)
+func (g taskGit) output(ctx context.Context, path string, args ...string) ([]byte, error) {
+	result, err := g.Command.At(ctx, path, args...)
 	if err != nil {
 		return nil, err
 	}

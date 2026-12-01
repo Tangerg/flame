@@ -11,14 +11,15 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/infra/git"
 
 	"github.com/Tangerg/frame"
 	"github.com/Tangerg/scope/tools/textread"
 )
 
-type FileBrowser struct{}
+type FileBrowser struct{ Git git.Workspace }
 
-func (FileBrowser) List(ctx context.Context, root string, options workspaceapp.FileListOptions) ([]workspaceapp.FileEntry, error) {
+func (b FileBrowser) List(ctx context.Context, root string, options workspaceapp.FileListOptions) ([]workspaceapp.FileEntry, error) {
 	scope, err := resolveFileSelection(root, options.Path)
 	if err != nil {
 		return nil, err
@@ -26,7 +27,7 @@ func (FileBrowser) List(ctx context.Context, root string, options workspaceapp.F
 	if !scope.directory {
 		return nil, fmt.Errorf("%w: %q is not a directory", workspaceapp.ErrInvalidFileListPath, options.Path)
 	}
-	return scope.list(ctx, options)
+	return scope.list(ctx, b.Git, options)
 }
 
 func openFailure(path string, err error) error {

@@ -47,7 +47,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		stores.Providers,
 		"sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		testsupport.CurrentDistribution(t),
-		distributionPreset{WorkspaceTools: workspaceToolsCoding},
+		testDistributionPreset(t),
 	)
 	cfg.modelProviders = testChatResolver(client)
 	cfg.userHome = home

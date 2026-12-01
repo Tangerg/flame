@@ -611,6 +611,7 @@ func currentSchema() []string {
 			repository    TEXT NOT NULL,
 			base          TEXT NOT NULL,
 			patch         TEXT NOT NULL,
+			backend       TEXT NOT NULL,
 			writer_id     TEXT NOT NULL UNIQUE,
 			receipt_key   TEXT NOT NULL UNIQUE REFERENCES idempotency_records(key),
 			history       BLOB NOT NULL

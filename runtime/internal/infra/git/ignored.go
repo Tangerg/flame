@@ -5,8 +5,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
-	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
 const (
@@ -14,8 +12,8 @@ const (
 	noIgnoredPaths         = 1
 )
 
-func IgnoredChildren(ctx context.Context, dir string, names []string) (map[string]bool, error) {
-	repository, err := IsRepo(ctx, dir)
+func (w Workspace) IgnoredChildren(ctx context.Context, dir string, names []string) (map[string]bool, error) {
+	repository, err := w.IsRepo(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +27,7 @@ func IgnoredChildren(ctx context.Context, dir string, names []string) (map[strin
 		input.WriteString(name)
 		input.WriteByte(0)
 	}
-	result, err := process.CheckIgnore(ctx, dir, strings.NewReader(input.String()))
+	result, err := w.Command.CheckIgnore(ctx, dir, strings.NewReader(input.String()))
 	output, err := readCommandOutput([]string{"check-ignore"}, result, err, noIgnoredPaths)
 	if err != nil {
 		return nil, err
@@ -48,11 +46,11 @@ func IgnoredChildren(ctx context.Context, dir string, names []string) (map[strin
 	return ignored, nil
 }
 
-func HasTrackedFiles(ctx context.Context, root, selected string) (bool, error) {
+func (w Workspace) HasTrackedFiles(ctx context.Context, root, selected string) (bool, error) {
 	scope, err := workspacePathspec(root, selected)
 	if err != nil {
 		return false, err
 	}
-	output, err := run(ctx, root, "ls-files", "--cached", "-z", "--", scope)
+	output, err := w.run(ctx, root, "ls-files", "--cached", "-z", "--", scope)
 	return len(output) > 0, err
 }

@@ -106,7 +106,7 @@ type runtimeSearchTools struct {
 	grep toolcontract.Tool
 }
 
-func newRuntimeSearchTools(root string) runtimeSearchTools {
+func newRuntimeSearchTools(root string, files workspaceadapter.FileBrowser) runtimeSearchTools {
 	glob := mustRuntimeSearchFunc(
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.Glob), Effect: toolcontract.EffectSafe,
@@ -114,7 +114,7 @@ func newRuntimeSearchTools(root string) runtimeSearchTools {
 				"Use grep to search file contents." + runtimeSearchBudgetDescription(maxRuntimeGlobPatternBytes),
 		},
 		func(ctx context.Context, request runtimeGlobRequest) (runtimePathSearchResponse, error) {
-			return runtimeGlob(ctx, root, request)
+			return runtimeGlob(ctx, files, root, request)
 		},
 	)
 	grep := mustRuntimeSearchFunc(
@@ -124,7 +124,7 @@ func newRuntimeSearchTools(root string) runtimeSearchTools {
 				"Use glob to choose files and read to inspect surrounding lines. Coverage reports excluded and unread files; total is exact only when complete=true. Search normally stops when enough matching lines have been found. Set scan_all=true only when an exhaustive count is useful." + runtimeSearchBudgetDescription(maxRuntimeSearchPatternBytes),
 		},
 		func(ctx context.Context, request runtimeGrepRequest) (runtimeSearchResponse, error) {
-			return runtimeGrep(ctx, root, request)
+			return runtimeGrep(ctx, files, root, request)
 		},
 	)
 	return runtimeSearchTools{
@@ -144,7 +144,7 @@ func mustRuntimeSearchFunc[Input, Output any](
 	return result
 }
 
-func runtimeGlob(ctx context.Context, root string, request runtimeGlobRequest) (runtimePathSearchResponse, error) {
+func runtimeGlob(ctx context.Context, files workspaceadapter.FileBrowser, root string, request runtimeGlobRequest) (runtimePathSearchResponse, error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return runtimePathSearchResponse{}, cause
 	}
@@ -156,7 +156,7 @@ func runtimeGlob(ctx context.Context, root string, request runtimeGlobRequest) (
 		return runtimePathSearchResponse{}, err
 	}
 	limit := lo.FromPtrOr(request.MaxResults, workspaceapp.DefaultGrepLimit)
-	entries, err := workspaceadapter.SearchFiles(ctx, root, path, request.Pattern)
+	entries, err := files.SearchFiles(ctx, root, path, request.Pattern)
 	if err != nil {
 		return runtimePathSearchResponse{}, fmt.Errorf("toolset: glob workspace: %w", err)
 	}
@@ -191,7 +191,7 @@ func runtimeGlob(ctx context.Context, root string, request runtimeGlobRequest) (
 	return response, nil
 }
 
-func runtimeGrep(ctx context.Context, root string, request runtimeGrepRequest) (runtimeSearchResponse, error) {
+func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root string, request runtimeGrepRequest) (runtimeSearchResponse, error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return runtimeSearchResponse{}, cause
 	}
@@ -207,7 +207,7 @@ func runtimeGrep(ctx context.Context, root string, request runtimeGrepRequest) (
 		return runtimeSearchResponse{}, err
 	}
 	limit := lo.FromPtrOr(request.MaxResults, workspaceapp.DefaultGrepLimit)
-	result, err := (workspaceadapter.FileBrowser{}).Grep(ctx, root, workspaceapp.GrepPlan{
+	result, err := files.Grep(ctx, root, workspaceapp.GrepPlan{
 		Path: path, Pattern: pattern, Limit: limit, ScanAll: request.ScanAll,
 	})
 	if err != nil {

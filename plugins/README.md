@@ -180,11 +180,18 @@ applies initial enablement and provider choices on first initialization.
 The optional `instructions` text supplies the distribution's persona for new
 Runs. Runtime captures it as the first instruction source, ahead of Project
 instructions and agent documents. A preset also declares `workspaceTools`.
-`coding` includes workspace reads, searches, edits, patches and the local Shell
+`coding` includes workspace reads, searches, edits, patches and the selected Shell
 tools. `read-only` offers workspace reads and searches. A research distribution
 can pair `read-only` with research instructions and the existing Knowledge base,
 Web and Deliverables packages. Installed Tools keep their own admission and
 approval. Accepted Runs retain the workspace Tool choice captured at opening.
+
+The distribution selects the trusted native Shell and Git workspace adapters
+with `shell` and `workspaceGit`. These choices take effect when Runtime starts.
+A read-only distribution can leave both out. Workspace views and installed
+Tools continue to use their own package enablement. The [Runtime
+distribution contract](../runtime/README.md) describes the native program and
+worktree writer requirements.
 The same build copies each backend's generated contracts and declared resources.
 It invokes the prebuilt `pluginpack` author command to write the neutral
 `manifest.json`, using the same Flame-to-Frame projection as Runtime. Raw source

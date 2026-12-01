@@ -7,13 +7,14 @@ import (
 	"path/filepath"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	oteltool "github.com/Tangerg/scope/otel/tool"
 )
 
-func NewDiagnosticRegistry(directory string) (DiagnosticRegistry, error) {
+func NewDiagnosticRegistry(directory string, files workspace.FileBrowser) (DiagnosticRegistry, error) {
 	if !filepath.IsAbs(directory) {
 		return DiagnosticRegistry{}, errors.New("toolset: diagnostic catalog directory must be absolute")
 	}
@@ -21,16 +22,17 @@ func NewDiagnosticRegistry(directory string) (DiagnosticRegistry, error) {
 	if err != nil {
 		return DiagnosticRegistry{}, fmt.Errorf("toolset: instrument diagnostic tool calls: %w", err)
 	}
-	return DiagnosticRegistry{directory: filepath.Clean(directory), telemetry: telemetry}, nil
+	return DiagnosticRegistry{directory: filepath.Clean(directory), files: files, telemetry: telemetry}, nil
 }
 
 type DiagnosticRegistry struct {
 	directory string
+	files     workspace.FileBrowser
 	telemetry oteltool.Middleware
 }
 
 func (r DiagnosticRegistry) List(context.Context) (_ []tool.Tool, err error) {
-	manifest, err := openDirectTools(r.directory)
+	manifest, err := r.openDirectTools(r.directory)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +60,7 @@ func (r DiagnosticRegistry) Invoke(ctx context.Context, root, name string, argum
 	if name == "" {
 		return tool.Result{}, errors.New("toolset: direct tool name must not be empty")
 	}
-	direct, err := openDirectTools(root)
+	direct, err := r.openDirectTools(root)
 	if err != nil {
 		return tool.Result{}, err
 	}

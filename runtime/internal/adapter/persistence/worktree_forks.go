@@ -27,9 +27,9 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 		}
 		tree := intent.Checkout
 		row, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_worktree_forks(
-			checkout_id, checkout_path, source_path, repository, base, patch, writer_id, receipt_key, history
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
-			tree.ID, tree.Path, tree.Source, tree.Repository, tree.Head, tree.Patch, intent.WriteID, intent.Receipt.Key, history)
+			checkout_id, checkout_path, source_path, repository, base, patch, backend, writer_id, receipt_key, history
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
+			tree.ID, tree.Path, tree.Source, tree.Repository, tree.Head, tree.Patch, tree.Backend, intent.WriteID, intent.Receipt.Key, history)
 		if err != nil {
 			return fmt.Errorf("sqlite: admit worktree fork: %w", err)
 		}
@@ -44,7 +44,7 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 	})
 }
 
-const pendingForksQuery = `SELECT f.checkout_id, f.checkout_path, f.source_path, f.repository, f.base, f.patch,
+const pendingForksQuery = `SELECT f.checkout_id, f.checkout_path, f.source_path, f.repository, f.base, f.patch, f.backend,
 	f.writer_id, f.receipt_key, r.fingerprint
 	FROM pending_worktree_forks f JOIN idempotency_records r ON r.key = f.receipt_key`
 
@@ -81,7 +81,7 @@ func (s *SessionStores) PendingWorktreeForks(ctx context.Context) ([]sessions.Wo
 func scanWorktreeFork(row scanRow) (sessions.WorktreeForkIntent, error) {
 	var intent sessions.WorktreeForkIntent
 	tree := &intent.Checkout
-	err := row.Scan(&tree.ID, &tree.Path, &tree.Source, &tree.Repository, &tree.Head, &tree.Patch,
+	err := row.Scan(&tree.ID, &tree.Path, &tree.Source, &tree.Repository, &tree.Head, &tree.Patch, &tree.Backend,
 		&intent.WriteID, &intent.Receipt.Key, &intent.Receipt.Fingerprint)
 	return intent, err
 }

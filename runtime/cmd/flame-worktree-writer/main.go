@@ -10,11 +10,11 @@ import (
 )
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "worktree writer: the original receipt directory is required")
+	if len(os.Args) != 3 {
+		fmt.Fprintln(os.Stderr, "worktree writer: the original receipt directory and Git executable are required")
 		os.Exit(2)
 	}
-	if err := workspace.RunTaskWriter(context.Background(), os.Args[1], os.Stdin, delivery.EncodeTaskCreationReceipt, delivery.EncodeTaskWriteRefusal); err != nil {
+	if err := workspace.RunTaskWriter(context.Background(), os.Args[1], os.Args[2], os.Stdin, delivery.EncodeTaskCreationReceipt, delivery.EncodeTaskWriteRefusal); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

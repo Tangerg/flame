@@ -178,6 +178,13 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return environment, err
 	}
+	var shellBackend string
+	if cfg.distribution.Shell != "" {
+		shellBackend, err = nativeBackendID(cfg.distribution.Shell)
+		if err != nil {
+			return environment, fmt.Errorf("runtime: bind Shell backend: %w", err)
+		}
+	}
 	buildConfig := toolset.BuildConfig{
 		Lifetime:      deps.lifetime,
 		UserHome:      cfg.userHome,
@@ -195,6 +202,9 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		SkillProposals:       environment.skills,
 		SandboxShell:         cfg.sandboxShell,
 		SandboxReadOnlyPaths: cfg.sandboxReadOnlyPaths,
+		ShellProgram:         cfg.distribution.Shell,
+		ShellBackend:         shellBackend,
+		Files:                deps.workspace.files,
 
 		CodingWorkspaceTools: cfg.distribution.WorkspaceTools == workspaceToolsCoding,
 	}

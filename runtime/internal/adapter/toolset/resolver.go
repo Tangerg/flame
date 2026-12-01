@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/background"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
@@ -33,6 +34,8 @@ type Resolver struct {
 	readTracker   *readTracker
 	pathLocker    *keylock.Set
 	shell         []toolcontract.Tool
+	shellBackend  string
+	files         workspace.FileBrowser
 	planAvailable func(context.Context) (bool, error)
 	staticSpecs   []staticSpec
 	resolveScript ScriptResolver
@@ -103,6 +106,8 @@ type resolverDeps struct {
 	SkillsUserDir       string
 	SkillUsage          builtin.SkillUsageRecorder
 	Shell               []toolcontract.Tool
+	ShellBackend        string
+	Files               workspace.FileBrowser
 	AskUser             toolcontract.Tool
 	EnterPlan           toolcontract.Tool
 	ExitPlan            toolcontract.Tool
@@ -147,6 +152,8 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		skillsUserDir: d.SkillsUserDir, skillSources: d.SkillSources,
 		skillUsage:    d.SkillUsage,
 		shell:         slices.Clone(d.Shell),
+		shellBackend:  d.ShellBackend,
+		files:         d.Files,
 		goalAvailable: d.GoalAvailable,
 		resolveScript: d.ResolveScript,
 		planAvailable: d.PlanAvailable,
@@ -208,7 +215,7 @@ func (r *Resolver) ForgetWorkspace(root string) {
 }
 
 func (r *Resolver) toolsForCWD(cwd string) (cwdTools, error) {
-	return openCWDTools(cwd, r.codeIntel, r.readTracker, r.pathLocker)
+	return openCWDTools(cwd, r.files, r.codeIntel, r.readTracker, r.pathLocker)
 }
 
 func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retained *Retained, restrictions *domaintool.Restrictions) (Manifest, error) {
@@ -308,7 +315,11 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 		tools.close = release
 	}
 	tools.deferred = append(tools.deferred, mcpTools...)
-	if codingWorkspaceTools {
+	if retained != nil && retained.ShellBackend != "" && retained.ShellBackend != r.shellBackend {
+		return manifestBuilder{}, fmt.Errorf("%w: the captured Shell backend is unavailable", plugin.ErrStale)
+	}
+	if codingWorkspaceTools && (retained == nil || retained.ShellBackend != "") {
+		tools.shellBackend = r.shellBackend
 		tools.direct(r.shell...)
 	}
 	if err := r.resolveSkillTools(ctx, cwd, retained, &tools); err != nil {

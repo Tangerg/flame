@@ -12,6 +12,10 @@ func TestObservationCannotRunWorkspaceGitHelpers(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX fixture")
 	}
+	backend, err := Resolve("git")
+	if err != nil || backend.Path() == "" {
+		t.Fatalf("resolve Git fixture: %v", err)
+	}
 	dir := t.TempDir()
 	git := func(args ...string) {
 		t.Helper()
@@ -42,7 +46,7 @@ func TestObservationCannotRunWorkspaceGitHelpers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"status", "--porcelain=v1", "--ignore-submodules=dirty"}, {"diff", "--numstat", "--no-textconv", "--no-ext-diff", "HEAD"}} {
-		r, err := At(t.Context(), dir, args...)
+		r, err := backend.At(t.Context(), dir, args...)
 		if err != nil || r.ExitCode != 0 || len(r.Stdout) == 0 {
 			t.Fatalf("git %v: %+v, %v", args, r, err)
 		}
@@ -51,7 +55,7 @@ func TestObservationCannotRunWorkspaceGitHelpers(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".git", "info", "attributes"), []byte("*.txt -diff filter=fixture=typed\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	infoDiff, err := At(t.Context(), dir, "diff", "--numstat", "--no-ext-diff", "--no-textconv", "HEAD")
+	infoDiff, err := backend.At(t.Context(), dir, "diff", "--numstat", "--no-ext-diff", "--no-textconv", "HEAD")
 	if err != nil || string(infoDiff.Stdout) != "-\t-\ta.txt\n" {
 		t.Fatalf("metadata attributes differ: %+v, %v", infoDiff, err)
 	}

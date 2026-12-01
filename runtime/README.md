@@ -294,7 +294,7 @@ before Project instructions and agent documents. Recovery uses the captured
 instructions from the original Run.
 
 A distribution preset must declare `workspaceTools`. The bundled `coding`
-profile offers the built-in workspace reads, searches, edits, patch and Shell
+profile offers workspace reads, searches, edits, patch and the configured Shell
 Tools. A `read-only` research distribution offers built-in workspace reads and
 searches and can use installed research Tools under their existing policy. The
 profile selects the default model-visible workspace Tools. Installation and
@@ -303,6 +303,29 @@ profile. Runtime restores accepted Runs with the choice captured at admission.
 An initialized data directory can open without the distribution catalog; new
 Runs then receive the `read-only` built-in workspace Tools. First initialization
 still requires a preset.
+
+The preset can select two trusted native adapters at Runtime startup. `shell`
+names an absolute interpreter that accepts `-c`. The bundled distribution uses
+`/bin/sh`. An omitted interpreter withdraws the Shell Tools. Runtime applies
+confinement to the chosen interpreter and continues to own the process group,
+Session association, retained output and stop or release operations. A waiting
+Run retains its offered interpreter binding, including the executable digest.
+Upgrade deployment executables with Runtime stopped.
+
+`workspaceGit` selects an `executable` and a `writer`. The executable may be an
+absolute path or a name resolved once on the Runtime machine. The writer is an
+executable companion beside Runtime. File browsing and model search use the same
+Git executable as status, diff, watches, checkpoints and the worktree writer.
+Without this adapter, ordinary filesystem reads and searches remain available
+and Git capability is unavailable. The writer receives the exact Git path
+through its launch arguments and retains the original lease and receipt.
+An admitted fork can start only with its captured Git and writer binding.
+Runtime can consume the existing receipt when the Git workspace adapter is absent.
+
+Rebuild Runtime and the worktree writer together. The fork journal schema
+records the backend identity. For a development data directory created with
+the earlier schema, finish pending worktree operations with the corresponding
+build and open the new build with a fresh data directory.
 
 Runtime is not another agent framework. Scope owns process execution, strategies, tools, and provider libraries; Runtime adapts those capabilities to Flame's Session, Run, Goal, Plan, persistence, recovery, and protocol model.
 
