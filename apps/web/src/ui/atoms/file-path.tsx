@@ -21,15 +21,24 @@ const styles = stylex.create({
   },
 });
 
+export function compactFilePathOverflows(trigger: Element): boolean {
+  return [...trigger.querySelectorAll("[data-file-path-segment]")].some(
+    (segment) => segment.scrollWidth > segment.clientWidth,
+  );
+}
+
 export function FilePath({
   path,
   className,
   wrap = false,
+  nativeTitle = true,
 }: {
   path: string;
   className?: string;
   wrap?: boolean;
+  nativeTitle?: boolean;
 }) {
+  const title = nativeTitle ? path : undefined;
   if (wrap) {
     const segments = path.split("/");
     const filename = segments.pop();
@@ -37,7 +46,7 @@ export function FilePath({
       <span
         dir="ltr"
         className={clsx(stylex.props(styles.wrapped).className, className)}
-        title={path}
+        title={title}
       >
         {segments.length > 0 && (
           <span {...stylex.props(styles.directoryInk)}>
@@ -58,16 +67,22 @@ export function FilePath({
   const root = stylex.props(styles.root);
 
   return (
-    <span {...root} className={clsx(root.className, className)} title={path}>
+    <span {...root} className={clsx(root.className, className)} title={title}>
       {directory !== "" && (
-        <span dir="rtl" {...stylex.props(styles.directory, styles.directoryInk, vocab.truncate)}>
+        <span
+          dir="rtl"
+          data-file-path-segment=""
+          {...stylex.props(styles.directory, styles.directoryInk, vocab.truncate)}
+        >
           <span dir="ltr">{directory}</span>
         </span>
       )}
       {hasDirectorySeparator && (
         <span {...stylex.props(styles.separator, styles.directoryInk)}>/</span>
       )}
-      <span {...stylex.props(styles.filename, vocab.truncate)}>{name}</span>
+      <span data-file-path-segment="" {...stylex.props(styles.filename, vocab.truncate)}>
+        {name}
+      </span>
     </span>
   );
 }

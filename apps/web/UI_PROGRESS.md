@@ -3295,6 +3295,65 @@ The private model inputs and passive observer were removed from the
 checkout. All seven native launches exited. The exact app registration,
 profiles, loopback listener, logs and private build outputs were removed.
 
+### Identify a captured file before expanding its tool result (2026-12-02)
+
+The signed Wails narrative contains two Read records for `Checkout.tsx`.
+The compact rows in a narrow window showed the same trailing directory
+and basename. Keyboard focus outlined each button while its visual label
+still hid the distinguishing `packages/alpha` or `packages/beta` prefix.
+Expanding the result exposed its path. These are the same recorded
+inputs used in the earlier expanded-header check.
+
+The grouped member now uses its existing disclosure button as the shared
+Tooltip trigger. The compact path supplies its literal full value when
+either of its two visible text segments overflows. The tooltip projects
+text already present in the button's accessible name. The button keeps
+its disclosure, focus and adjacent actions as the user moves between
+the hint, the recorded result and the file reader.
+
+Better Accessibility and Better Typography guide the task. The Chrome
+overflow guidance explains why a native title alone misses keyboard
+reading. Radix and the existing Flame tooltip establish local Escape
+and the focus trigger. ZCode's tool summaries and HeroUI's tooltip
+examples provide the record and control contexts.
+[Chrome single-line overflow](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-atoms/single-line-overflow)
+[Radix Tooltip](https://www.radix-ui.com/primitives/docs/components/tooltip#keyboard-interactions)
+
+#### Native Wails
+
+- Chinese, dark, 18 px, custom blue and motion off. Native left tiling
+  places the conversation beside a 320 px Dock. Tab shows the exact
+  alpha path while the result is collapsed. Escape clears that hint
+  with focus on the same button. Return expands the record and its
+  Open current file action reaches the alpha preview. Escape restores
+  that exact action. Tab to the collapsed beta row shows its complete
+  path while the Dock still holds alpha. The short `src/checkout/api/pay.ts`
+  needs no hint.
+- Actual pointer movement onto the collapsed beta row shows its path.
+  Clicking expands the expected result. Its file action opens the beta
+  preview, and Escape goes back to the beta action. Wheel reading and
+  Command-L continue the draft as `核对付款重试证据。继续核对两个来源。`.
+- English, light, 14 px and full motion in the normal window. Both
+  long labels are compact with Diff beside the conversation. Tab
+  reveals alpha on three lines. Return with the hint visible expands
+  the result, and Return from that same button collapses it.
+
+The three app launches use the signed Wails host and the canonical
+narrative Lab data. The initial private compile caught a duplicate URL
+field in the overlay, which was corrected before launch. The reader
+uses captured file responses. Live filesystem content, VoiceOver
+speech and system IME are outside this sample.
+
+#### Repository checks
+
+Web types, 84 Web contracts, dependency boundaries, five Lab documents,
+eight locales, bootstrap, installed resources, 26 bundle checks,
+production plugin linkage, scoped formatting and `make check-native`
+passed on `90e71edf0`. The private host also passed strict macOS signature
+verification. Runtime HTTP and browser visual suites were outside this
+batch. All three instances exited and the exclusive app registration,
+profiles, loopback listener, logs and worktree outputs were removed.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:
