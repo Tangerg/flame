@@ -5,6 +5,8 @@ import { rehydrateOrDefault, ScopedPersistence } from "@/lib/persistedStore";
 import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/application/navigation";
 import {
   type DockTabPosition,
+  type WorkspaceFileIntent,
+  type WorkspaceFileMode,
   type WorkspaceFileViewer,
   type WorkspaceInspection,
   type WorkspaceViewMemory,
@@ -17,7 +19,13 @@ const persistedDockScopeSchema = z.object({
   dockViewIds: z.array(z.string().refine((id) => id !== WORKSPACE_DOCK_CATALOG)),
   lastViewId: z.string().nullable(),
   fileFocus: z.object({ path: z.string(), revision: z.string().regex(NON_NEGATIVE_DECIMAL) }),
-  fileViewer: z.object({ path: z.string(), line: z.number().int().nonnegative() }).nullable(),
+  fileViewer: z
+    .object({
+      path: z.string(),
+      line: z.number().int().nonnegative(),
+      mode: z.enum(["source", "rendered"]).optional(),
+    })
+    .nullable(),
   memory: z.object({
     expandedDirs: z.array(z.string()),
     lastFilePath: z.string().nullable(),
@@ -83,7 +91,8 @@ interface ContextDockActions {
   reorderDockTab: (id: string, toIndex: number) => DockTabPosition | null;
   dockTabToShow: (defaultViewId: string) => string;
   focusFile: (path: string) => void;
-  setFileViewer: (viewer: WorkspaceFileViewer | null) => void;
+  setFileViewer: (intent: WorkspaceFileIntent | null, mode?: WorkspaceFileMode) => void;
+  setFileViewerMode: (intent: WorkspaceFileIntent, mode: WorkspaceFileMode) => void;
   remember: (change: Partial<WorkspaceViewMemory>) => void;
   setToolExpanded: (id: string, expanded: boolean) => void;
   activateSessionScope: (sessionId: string | null) => string | null;
@@ -116,7 +125,9 @@ export function createContextDockStore() {
   function cloneSessionScope(scope: ContextDockSessionScope): ContextDockSessionScope {
     return {
       fileFocus: scope.fileFocus,
-      fileViewer: scope.fileViewer ? { ...scope.fileViewer } : null,
+      fileViewer: scope.fileViewer
+        ? { ...scope.fileViewer, intent: { ...scope.fileViewer.intent } }
+        : null,
       expandedToolIds: new Set(scope.expandedToolIds),
       dockViewIds: [...scope.dockViewIds],
       lastViewId: scope.lastViewId,
@@ -138,7 +149,9 @@ export function createContextDockStore() {
         dockViewIds: scope.dockViewIds,
         lastViewId: scope.lastViewId,
         fileFocus: { path: scope.fileFocus.path, revision: scope.fileFocus.revision.toString() },
-        fileViewer: scope.fileViewer,
+        fileViewer: scope.fileViewer
+          ? { ...scope.fileViewer.intent, mode: scope.fileViewer.mode }
+          : null,
         memory: {
           ...scope.memory,
           expandedDirs: [...scope.memory.expandedDirs],
@@ -148,12 +161,15 @@ export function createContextDockStore() {
   }
 
   function restorePersistedScope(scope: PersistedDockScope): ContextDockSessionScope {
+    const { fileViewer } = scope;
     return {
       ...emptySessionScope(),
       dockViewIds: [...new Set(scope.dockViewIds)],
       lastViewId: scope.lastViewId,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
-      fileViewer: scope.fileViewer,
+      fileViewer: fileViewer
+        ? { intent: { path: fileViewer.path, line: fileViewer.line }, mode: fileViewer.mode }
+        : null,
       memory: scope.memory,
     };
   }
@@ -208,21 +224,28 @@ export function createContextDockStore() {
           set((state) => ({
             fileFocus: state.fileFocus.moveTo(path),
           })),
-        setFileViewer: (fileViewer) =>
+        setFileViewer: (intent, mode) =>
           set((state) =>
-            fileViewer
+            intent
               ? {
-                  fileViewer,
+                  fileViewer:
+                    state.fileViewer?.intent === intent ? state.fileViewer : { intent, mode },
                   memory: {
                     ...state.memory,
-                    lastFilePath: fileViewer.path,
+                    lastFilePath: intent.path,
                     expandedDirs: [
-                      ...new Set([...state.memory.expandedDirs, ...ancestorsOf(fileViewer.path)]),
+                      ...new Set([...state.memory.expandedDirs, ...ancestorsOf(intent.path)]),
                     ],
                   },
                 }
-              : { fileViewer },
+              : { fileViewer: null },
           ),
+        setFileViewerMode: (intent, mode) => {
+          const { fileViewer } = get();
+          if (fileViewer?.intent === intent && fileViewer.mode !== mode) {
+            set({ fileViewer: { ...fileViewer, mode } });
+          }
+        },
         remember: (change) => set((state) => ({ memory: { ...state.memory, ...change } })),
         setToolExpanded: (id, expanded) => {
           const next = new Set(get().expandedToolIds);

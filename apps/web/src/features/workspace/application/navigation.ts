@@ -7,6 +7,7 @@ import {
   type WorkspaceDrawer,
   type WorkspaceDockSnapshot,
   type WorkspaceFileFocusSnapshot,
+  type WorkspaceFileIntent,
   type WorkspaceFileViewer,
   type WorkspaceInspection,
   type WorkspaceViewPresentation,
@@ -187,7 +188,7 @@ export function openWorkspaceFile(
   path: string,
   line?: number,
   origin?: HTMLElement,
-): WorkspaceFileViewer {
+): WorkspaceFileIntent {
   return workspaceAccess.navigation.openFile(path, line, origin);
 }
 

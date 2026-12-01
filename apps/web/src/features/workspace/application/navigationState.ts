@@ -3,9 +3,16 @@ export interface DockTabPosition {
   total: number;
 }
 
+export interface WorkspaceFileIntent {
+  readonly path: string;
+  readonly line: number;
+}
+
+export type WorkspaceFileMode = "source" | "rendered";
+
 export interface WorkspaceFileViewer {
-  path: string;
-  line: number;
+  readonly intent: WorkspaceFileIntent;
+  readonly mode?: WorkspaceFileMode;
 }
 
 export interface WorkspaceInspection {
@@ -98,6 +105,7 @@ export interface WorkspaceNavigationPort {
   dock(): WorkspaceDockSnapshot;
   setSettingsPane(pane: string): void;
   focusFile(path: string): void;
-  openFile(path: string, line?: number, origin?: HTMLElement): WorkspaceFileViewer;
+  openFile(path: string, line?: number, origin?: HTMLElement): WorkspaceFileIntent;
+  setFileViewerMode(intent: WorkspaceFileIntent, mode: WorkspaceFileMode): void;
   closeFile(): void;
 }

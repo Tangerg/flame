@@ -177,7 +177,8 @@ export function createWorkspaceNavigation(
       useContextDockStore.setState({ inspection: inspection.previous });
       const returnDockId = resolveInspectionReturnDock(inspection, state.dockViewIds);
       if (inspection.returnViewId === "file" || inspection.returnDockId === "file") {
-        state.setFileViewer(inspection.returnFileViewer);
+        const returning = inspection.returnFileViewer;
+        state.setFileViewer(returning?.intent ?? null, returning?.mode);
       }
       if (returnDockId) state.adoptDockLocation(returnDockId);
       navigation.go({
@@ -305,11 +306,13 @@ export function createWorkspaceNavigation(
     focusFile: (path) => useContextDockStore.getState().focusFile(path),
     openFile: (path, line, origin) => {
       inspectFrom("file", origin);
-      const viewer = { path, line: line ?? 0 };
-      useContextDockStore.getState().setFileViewer(viewer);
+      const intent = { path, line: line ?? 0 };
+      useContextDockStore.getState().setFileViewer(intent);
       if (origin || navigation.get().view !== "file") showDockView("file", "alone");
-      return viewer;
+      return intent;
     },
+    setFileViewerMode: (intent, mode) =>
+      useContextDockStore.getState().setFileViewerMode(intent, mode),
     closeFile: () => {
       useContextDockStore.getState().setFileViewer(null);
       if (navigation.get().view === "file") selectChat();

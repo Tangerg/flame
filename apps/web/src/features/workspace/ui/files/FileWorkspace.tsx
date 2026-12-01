@@ -11,7 +11,7 @@ import {
   useWorkspaceFileViewer,
   useWorkspaceInspection,
 } from "@/features/workspace/public/navigation";
-import { type WorkspaceFileViewer } from "@/features/workspace/application/navigationState";
+import { type WorkspaceFileIntent } from "@/features/workspace/application/navigationState";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { type LocalFileActions } from "@/features/workspace/ui/files/LocalFileFeedback";
 import { FilePreview } from "@/features/workspace/ui/files/FilePreview";
@@ -34,11 +34,12 @@ export function FileWorkspace() {
   const t = useT();
   const { feedback, run, reset } = useAsyncFeedback();
   const viewer = useWorkspaceFileViewer();
+  const intent = viewer?.intent;
   const inspecting = useWorkspaceInspection()?.viewId === "file";
   const workspace = useActiveSessionWorkspace();
   const panelRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const restartFrom = useRef<WorkspaceFileViewer>(null);
+  const restartFrom = useRef<WorkspaceFileIntent>(null);
   const fileActions: LocalFileActions = {
     open(cwd, path) {
       void run(
@@ -60,13 +61,13 @@ export function FileWorkspace() {
     const restarted = restartFrom.current;
     restartFrom.current = null;
     // The error action has already handed off focus inside the same reader.
-    if (restarted && viewer?.line === 0 && viewer.path === restarted.path) return;
+    if (restarted && intent?.line === 0 && intent.path === restarted.path) return;
     const panel = panelRef.current;
     if (!panel) return;
     const active = panel.ownerDocument.activeElement;
     if (active !== panel.ownerDocument.body && !panel.contains(active)) return;
     backRef.current?.focus({ preventScroll: true });
-  }, [viewer]);
+  }, [intent]);
   if (!viewer)
     return (
       <WorkspaceViewLayout>
@@ -85,8 +86,8 @@ export function FileWorkspace() {
         backRef={inspecting ? undefined : backRef}
         fileActions={fileActions}
         onOpenFromStart={() => {
-          restartFrom.current = viewer;
-          openWorkspaceFile(workspaceAccess, viewer.path);
+          restartFrom.current = viewer.intent;
+          openWorkspaceFile(workspaceAccess, viewer.intent.path);
         }}
       />
     </div>

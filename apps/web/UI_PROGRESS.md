@@ -3743,7 +3743,8 @@ the cascade on the banner itself. The final bundle uses the placement wrapper.
 
 The reload restored the File preview and file path with Preview selected.
 The explicit Source choice had survived switching panes and Settings in the
-old document. Its lifetime across a window reload is the next reading check.
+old document. The [reading mode check](#restore-the-selected-file-reading-mode-after-reload-2026-12-02)
+covers its lifetime across a window reload.
 
 #### Repository checks
 
@@ -3761,6 +3762,71 @@ benchmarks were outside this check. The restored Runtime used the documented
 second interrupt during drain. All three private apps, their registration
 and profile, four Runtime instances and child processes, the provider,
 listeners, fixtures, diagnostics, logs, build outputs and cache were removed.
+
+### Restore the selected file reading mode after reload (2026-12-02)
+
+The [recovery action check](#keep-the-reload-action-with-the-visible-reader-2026-12-02)
+restored the same Markdown path and Session draft with Preview selected after
+the user had selected Source. The Dock persisted the file address. The
+reader held the choice in component state.
+
+The Dock's existing Session and Runtime store record now saves the explicit
+mode alongside the file path and line. Its stable file intent drives read
+queries, scroll arrival and entry focus. Changing the mode reuses that
+intent. A fresh open keeps the existing defaults of Preview for the whole
+file and Source for a line target. A retained earlier read can change its
+own displayed mode while a replacement line fails. The optional field also
+reads the previous version's saved path and line.
+
+ZCode's `PreviewPane.tsx` resets Markdown mode when its requested source
+changes. Flame retains its established Segmented control and preserves the
+choice when a reload restores the same open reader. React's state lifecycle
+and Radix's keyboard guidance inform this boundary.
+[React state and identity](https://react.dev/learn/preserving-and-resetting-state) · [Radix Toggle Group](https://www.radix-ui.com/primitives/docs/components/toggle-group#keyboard-interactions)
+
+#### Embedded Wails and private Runtime
+
+- In signed Wails v3.1.0 at `db1195371` with the fix, the Chinese dark 18 px
+  Flame Orange window was tiled left. Click and Return opened `source-review.md`.
+  Right Arrow chose Source and kept focus on its radio. A wheel page reached the
+  lines around 43. Runtime rejected the request for line 900 and the previous
+  Source stayed visible. Clicking Preview displayed the same accepted file
+  with the rejection still present. A new request reached the source range
+  at line 83. Escape focused the exact original Files row and Return opened
+  the whole file in Preview.
+- After selecting Source and typing the unsent draft, End set the Dock to
+  320 px. A second Session opened the same file in its default Preview.
+  Returning to the first Session retained Source and the draft. Runtime
+  stopped and a new instance became ready on the same endpoint and store.
+  Shift-Tab and Return used the actual Composer Reload window action.
+  The same file and Source choice returned. The other Session still showed
+  Preview, and the first still showed Source on return.
+- Opening the reader full width, switching to English light and default size,
+  and using the native Fill command kept Source. Tab reached the selected
+  mode. Closing the full-width presentation returned to the same Dock reader.
+  Opening the same path afresh from Files selected Preview. Escape restored
+  the file row and Command-L continued the draft to `Source checked.`.
+
+The restored full-width File preview offered two controls named Close. The
+header Close returned to the existing Dock reader. Tab and Return on the
+inner Close removed the open File preview and selected Files. The next
+check follows both destinations and their control names.
+
+#### Repository checks
+
+The new Dock contract qualifies the legacy record, a same-intent return, a
+new store reading two saved Session modes and a stale choice for a fresh
+same-path intent. Web types, 89 Web contracts, dependency boundaries, five
+Lab documents, eight locales, bootstrap, installed resources, 26 bundle
+checks, production plugin linkage, scoped Prettier, `git diff --check`,
+`make check-native`, both production builds and strict macOS signature
+verification passed. The provider served three catalog reads and zero
+generation requests. Exact scroll offset after a window reload, VoiceOver
+speech, system IME, separate Runtime HTTP tests, browser visual suites and
+performance benchmarks were outside this check. The restored Runtime used
+the documented second interrupt during drain. The private app, profile,
+registration, both Runtime instances and their children, provider, listeners,
+scratch workspace, logs, build outputs and cache were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

@@ -29,7 +29,7 @@ import { useT } from "@/lib/i18n/index";
 import { useRendererTitle } from "@/features/plugins/public/renderers";
 import { FileView } from "@/features/workspace/ui/files/FileView";
 import { type WorkspaceFileContent } from "@/features/workspace/application/workspaceQueries";
-import { type WorkspaceFileViewer } from "@/features/workspace/application/navigationState";
+import { type WorkspaceFileIntent } from "@/features/workspace/application/navigationState";
 import { fileRendererCandidates } from "@/features/workspace/application/fileRenderer";
 import { type FileReadPaging } from "@/features/workspace/ui/files/fileReadWindow";
 
@@ -171,7 +171,7 @@ export function FileReadingBody({
   path: string;
   cwd: string | undefined;
   targetLine: number;
-  intent: WorkspaceFileViewer | null;
+  intent: WorkspaceFileIntent | null;
   reader: Omit<ReturnType<typeof useFileReaderInput>, "onKeyDown" | "onCopy">;
   renderer: ReturnType<typeof fileRendererCandidates>[number] | undefined;
   previewRef: Ref<HTMLDivElement>;

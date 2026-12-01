@@ -4,7 +4,6 @@ import * as stylex from "@stylexjs/stylex";
 import {
   Fragment,
   useRef,
-  useState,
   type ComponentProps,
   type Ref,
   type ReactNode,
@@ -33,7 +32,10 @@ import { useT } from "@/lib/i18n/index";
 import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout";
 import { type ActiveSessionWorkspaceSelection } from "@/features/agent/public/session";
 import { closeWorkspaceFile } from "@/features/workspace/public/navigation";
-import { type WorkspaceFileViewer } from "@/features/workspace/application/navigationState";
+import {
+  type WorkspaceFileMode,
+  type WorkspaceFileViewer,
+} from "@/features/workspace/application/navigationState";
 import { useRendererChoice } from "@/features/plugins/public/renderers";
 import { fileRendererCandidates } from "@/features/workspace/application/fileRenderer";
 import { isUnsupportedMethod } from "@/lib/rpcErrors";
@@ -74,8 +76,8 @@ function FilePreviewMode({
   onChange,
   ref,
 }: {
-  mode: "source" | "rendered";
-  onChange: (mode: "source" | "rendered") => void;
+  mode: WorkspaceFileMode;
+  onChange: (mode: WorkspaceFileMode) => void;
   ref: Ref<HTMLDivElement>;
 }) {
   const t = useT();
@@ -157,20 +159,6 @@ function FileReadFeedback({
   );
 }
 
-type PreviewMode = "rendered" | "source";
-
-// A line target opens the source; otherwise the rendered view leads. A choice
-// belongs to the file intent it was made for.
-function usePreviewMode(intent: WorkspaceFileViewer) {
-  const defaultMode: PreviewMode = intent.line > 0 ? "source" : "rendered";
-  const [choice, setChoice] = useState<{
-    intent: WorkspaceFileViewer;
-    mode: PreviewMode;
-  }>(() => ({ intent, mode: defaultMode }));
-  const mode = choice.intent === intent ? choice.mode : defaultMode;
-  return [mode, (next: PreviewMode) => setChoice({ intent, mode: next })] as const;
-}
-
 function UnsupportedFile({
   path,
   cwd,
@@ -245,7 +233,7 @@ function renderedPresentation({
 }: {
   rendererAvailable: boolean;
   wholeFile: boolean;
-  mode: ReturnType<typeof usePreviewMode>[0];
+  mode: WorkspaceFileMode;
   unsupported: boolean;
 }) {
   const canRender = wholeFile && !unsupported;
@@ -346,7 +334,7 @@ export function FilePreview({
   const visible = useContentVisible();
 
   const t = useT();
-  const targetLine = viewer.line;
+  const { path, line: targetLine } = viewer.intent;
   const scrollPort = useRef<HTMLDivElement>(null);
   const {
     cwd,
@@ -359,6 +347,7 @@ export function FilePreview({
     awaitingPrevious,
     displayedRead,
     displayedViewer,
+    setDisplayedMode,
     retainedPending,
     pagePending,
     moreBefore,
@@ -368,13 +357,13 @@ export function FilePreview({
   } = useFileReadWindow(workspace, viewer, scrollPort);
 
   const renderers = useExtensionPoint(WORKSPACE_FILE_RENDERER);
-  const extension = fileExtension(viewer.path);
+  const extension = fileExtension(path);
   const { renderer, control } = useRendererChoice(
     "file",
     extension,
     fileRendererCandidates(renderers, extension),
   );
-  const [mode, setMode] = usePreviewMode(displayedViewer);
+  const mode = displayedViewer.mode ?? (displayedViewer.intent.line > 0 ? "source" : "rendered");
 
   const { onKeyDown, onCopy, ...reader } = useFileReaderInput(data?.content);
 
@@ -388,10 +377,10 @@ export function FilePreview({
   });
   const readingControlRef = useRetiringControlFocus(scrollPort, visible && retained);
 
-  const icon = fileIconName(viewer.path);
-  const { name, directory } = splitFilePath(viewer.path);
+  const icon = fileIconName(path);
+  const { name, directory } = splitFilePath(path);
   const nameRef = useRef<HTMLSpanElement>(null);
-  const nameClamped = useClampedText(nameRef, viewer.path);
+  const nameClamped = useClampedText(nameRef, path);
   const {
     refreshFailed,
     rejectedJump,
@@ -423,7 +412,7 @@ export function FilePreview({
     <WorkspaceViewLayout
       scrollRef={scrollPort}
       scrollInset="flush"
-      scrollLabel={viewer.path}
+      scrollLabel={path}
       onScrollKeyDown={onKeyDown}
       onScrollCopy={onCopy}
       beforeScroll={
@@ -462,7 +451,7 @@ export function FilePreview({
       }
       icon={<Icon name={icon} size="sm" />}
       identity={
-        <Tooltip label={<span dir="ltr">{viewer.path}</span>} disabled={!nameClamped}>
+        <Tooltip label={<span dir="ltr">{path}</span>} disabled={!nameClamped}>
           <span
             ref={nameRef}
             role={nameClamped ? "group" : undefined}
@@ -482,12 +471,12 @@ export function FilePreview({
       })}
       controls={
         modeSwitch ? (
-          <FilePreviewMode ref={readingControlRef} mode={mode} onChange={setMode} />
+          <FilePreviewMode ref={readingControlRef} mode={mode} onChange={setDisplayedMode} />
         ) : undefined
       }
       actions={
         <FilePreviewActions
-          path={viewer.path}
+          path={path}
           cwd={cwd}
           rendererControl={canRender ? control : undefined}
           onGoToLine={readable ? goToLine : undefined}
@@ -496,7 +485,7 @@ export function FilePreview({
       }
     >
       {unsupported ? (
-        <UnsupportedFile path={viewer.path} cwd={cwd} fileActions={fileActions} />
+        <UnsupportedFile path={path} cwd={cwd} fileActions={fileActions} />
       ) : (
         <DataView
           items={data ? [data] : []}
@@ -515,10 +504,10 @@ export function FilePreview({
           {(items) => (
             <FileReadingBody
               file={items[0]!}
-              path={viewer.path}
+              path={path}
               cwd={cwd}
-              targetLine={displayedViewer.line}
-              intent={displayedRead?.viewer ?? null}
+              targetLine={displayedViewer.intent.line}
+              intent={displayedRead?.viewer.intent ?? null}
               reader={reader}
               renderer={showRendered ? renderer : undefined}
               previewRef={readingControlRef}
