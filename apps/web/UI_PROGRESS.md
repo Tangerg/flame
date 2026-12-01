@@ -3233,6 +3233,68 @@ inputs match the native qualification. The signed native gate passed
 again after rebasing. The three private app instances, registration,
 profiles, loopback listener, logs and worktree build outputs were removed.
 
+### Complete names in provider-grouped catalogs (2026-12-02)
+
+In the signed Wails baseline, two OpenAI models that ended in `Audit`
+and `Build` displayed the same ellipsis in the provider list. Both hints
+said Tools. The mixed search already let the model and provider caption
+wrap. In a provider group, choosing the visible name could land on the
+wrong model because the shared row switched to a single-line label
+when the group supplied the provider identity.
+
+`ui/atoms/catalog-picker.tsx` now gives every primary label the row's
+existing inline-size limit and inherited word wrapping. Short labels
+fit on one line. Mixed search keeps the provider caption, and an
+individual provider's list keeps the source name in its group heading.
+Better Layout and Better Typography guide the choice to let a name
+use the available width before the user commits a selection.
+[MDN overflow-wrap reference](https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap)
+
+#### Native Wails
+
+- Chinese, dark, 18 px, custom blue and motion off. Native left tiling
+  gave a 1121 × 950 CSS px viewport and a 320 px Dock. Inside the 312 px
+  label column, the single-line baseline text needed 899 and 897 px.
+  Each candidate option occupied four lines and showed its distinct
+  suffix. The row expanded from 30 to 114 px. A short row stayed 30 px
+  high. Pointer opened the selector, wheel moved its list, and the arrow
+  keys and Return applied the exact Build option. Reopening showed
+  Build as current. The mixed search showed both names with OpenAI.
+  Escape cleared the search first, then returned to the model button.
+  Command-L continued the original draft. The Dock's Browse panels
+  popup selected Client Diagnostics and Escape restored its button.
+- English, light, 14 px, Flame Orange and full motion at 1440 × 900.
+  Typing Files in the inline Dock catalog and pressing Return focused
+  Files. Opening the model picker then showed both full identities on
+  three lines, and a short name stayed on one. Arrow keys and Return
+  selected Build and restored the model button with Files still open.
+
+This sample uses the signed macOS host, production pickers and an
+isolated Lab catalog. It exercises native wheel, pointer and keyboard
+input, without a live provider model selection or inference request.
+VoiceOver speech and system IME candidate selection are outside the
+sample. The recheck used the Lab's actual entry path and registered
+locale after correcting two launch arguments.
+
+#### Repository checks
+
+Web types, 84 contract tests, dependency boundaries, all five Lab
+documents, eight locales, bootstrap, installed resources, 26 bundle
+checks, production plugin linkage, scoped formatting and
+`make check-native` passed on `038052b60`. Setup, production staging and
+the narrow Chinese native path passed again after the lockfile update
+at `c56176675`. After the Frame SDK update at `fbc10dfab`, Web types,
+84 contracts, dependency boundaries, Lab documents, installed resources,
+production plugin linkage and the signed native check passed again. A
+new Wails build repeated the four-line labels, keyboard selection and
+draft retention. The subsequent MCP invalidation changes at `a559f4e10`
+are confined to Runtime and leave the qualified inputs identical.
+
+Runtime HTTP and browser visual suites were outside this catalog batch.
+The private model inputs and passive observer were removed from the
+checkout. All seven native launches exited. The exact app registration,
+profiles, loopback listener, logs and private build outputs were removed.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

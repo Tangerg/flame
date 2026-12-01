@@ -18,7 +18,6 @@ import { Popover } from "@flame/ui";
 import { floatingRow } from "@flame/ui";
 import { guardComboboxEnter } from "@flame/ui";
 
-import { vocab } from "@flame/ui/vocabulary";
 const styles = stylex.create({
   content: { display: "flex", flex: 1, minHeight: 0, flexDirection: "column", gap: space.s1 },
   emptyFlush: { padding: { default: null, ":is([data-empty])": 0 } },
@@ -264,7 +263,7 @@ function CatalogRow(
       {item.leading}
       <span {...stylex.props(styles.rowText)}>
         <span {...stylex.props(styles.rowLine, caption ? styles.captionedLine : undefined)}>
-          <span {...stylex.props(caption ? styles.fitRowText : vocab.truncate)}>{item.label}</span>
+          <span {...stylex.props(styles.fitRowText)}>{item.label}</span>
           {caption && (
             <span {...stylex.props(styles.caption, styles.fitRowText, type.uiXs)}>{caption}</span>
           )}
