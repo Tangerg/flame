@@ -194,6 +194,9 @@ func (i Installation) Stage(selected, candidate Release) (StagedRelease, error) 
 }
 
 func validateStaged(selected, candidate Release) error {
+	if candidate.declaration.Isolated != selected.declaration.Isolated {
+		return fmt.Errorf("%w: staged release changes the installation's isolation profile", ErrInvalid)
+	}
 	if candidate.Name() != selected.Name() {
 		return fmt.Errorf("%w: staged package identity", ErrInvalid)
 	}

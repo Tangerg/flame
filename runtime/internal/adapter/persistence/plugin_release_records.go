@@ -11,6 +11,7 @@ import (
 )
 
 type storedDeclaration struct {
+	Isolated      bool                 `json:"isolated,omitzero"`
 	Name          string               `json:"name"`
 	Version       string               `json:"version"`
 	Description   string               `json:"description"`
@@ -213,6 +214,7 @@ func convertEach[T, U any](values []T, convert func(T) U) []U {
 
 func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 	return storedDeclaration{
+		Isolated:    declaration.Isolated,
 		Name:        declaration.Name,
 		Version:     declaration.Version,
 		Description: declaration.Description,
@@ -253,6 +255,7 @@ func (s storedDeclaration) declaration() (plugin.Declaration, error) {
 		servers = nil
 	}
 	return plugin.Declaration{
+		Isolated:    s.Isolated,
 		Name:        s.Name,
 		Version:     s.Version,
 		Description: s.Description,

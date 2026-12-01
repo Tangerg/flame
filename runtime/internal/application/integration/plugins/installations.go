@@ -156,18 +156,26 @@ func (c *Coordinator) inspect(ctx context.Context, snapshot plugin.Snapshot) (In
 	return inspection, nil
 }
 
-func (c *Coordinator) Install(ctx context.Context, source string, reply operation.Reply[plugin.Installation]) (err error) {
+type InstallRequest struct {
+	Source           string
+	RequireIsolation bool
+}
+
+func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply operation.Reply[plugin.Installation]) (err error) {
 	id, err := identity.ParseInstallation(uuid.NewString())
 	if err != nil {
 		return fmt.Errorf("plugins: allocate installation identity: %w", err)
 	}
-	candidate, err := c.packages.Materialize(ctx, source)
+	candidate, err := c.packages.Materialize(ctx, request.Source)
 	if err != nil {
 		return fmt.Errorf("plugins: materialize package: %w", err)
 	}
 	defer finishCandidate(ctx, candidate, id, &err)
 	release := candidate.Release()
-	installation, err := plugin.New(id, source, release)
+	if request.RequireIsolation && !release.Declaration().Isolated {
+		return fmt.Errorf("%w: source does not declare the isolated execution profile", plugin.ErrInvalid)
+	}
+	installation, err := plugin.New(id, request.Source, release)
 	if err != nil {
 		return fmt.Errorf("plugins: admit installation: %w", err)
 	}

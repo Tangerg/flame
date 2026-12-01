@@ -68,8 +68,15 @@ func (r *Releases) Connection(ctx context.Context, installation plugin.Installat
 	if !ok {
 		return mcpapp.Launch{}, false, fmt.Errorf("%w: server %q realized no process", plugin.ErrInvalid, name)
 	}
+	stdio := &mcpapp.Stdio{Command: process.Command, ExpectedExecutable: expected, Args: process.Args, Env: process.Env, Dir: process.Dir}
+	if declaration.Isolated {
+		stdio, err = r.isolatedPluginLaunch(process, directory, data)
+		if err != nil {
+			return mcpapp.Launch{}, false, err
+		}
+	}
 	transferred = true
-	return mcpapp.Launch{Server: server, Stdio: &mcpapp.Stdio{Command: process.Command, ExpectedExecutable: expected, Args: process.Args, Env: process.Env, Dir: process.Dir}, Retire: lease}, true, nil
+	return mcpapp.Launch{Server: server, Stdio: stdio, Retire: lease}, true, nil
 }
 
 func (r *Releases) expectedExecutable(declared plugin.Server, variant distribution.Variant, manifest distribution.Manifest) (framevalue.Digest, error) {

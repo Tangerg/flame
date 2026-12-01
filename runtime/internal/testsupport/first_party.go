@@ -63,7 +63,7 @@ func RunWithFirstPartyPackages(tests *testing.M) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	for _, path := range []string{deployment.RunnerExecutable(), deployment.WorktreeWriterExecutable()} {
+	for _, path := range []string{deployment.RunnerExecutable(), deployment.WorktreeWriterExecutable(), deployment.PluginSandboxExecutable()} {
 		if err := os.Remove(path); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -141,7 +141,7 @@ func prepareNativeCompanions(directory string) error {
 		return fmt.Errorf("locate native companion sources")
 	}
 	command := exec.Command("go", "build", "-mod=readonly", "-o", directory,
-		"github.com/Tangerg/frame/cmd/frame-runner", "./cmd/flame-worktree-writer")
+		"github.com/Tangerg/frame/cmd/frame-runner", "./cmd/flame-worktree-writer", "./cmd/flame-plugin-sandbox")
 	command.Dir = filepath.Join(filepath.Dir(file), "../..")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()

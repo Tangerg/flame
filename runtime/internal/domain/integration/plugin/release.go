@@ -120,6 +120,7 @@ type Skill struct {
 }
 
 type Declaration struct {
+	Isolated      bool
 	Name          string
 	Version       string
 	Description   string
@@ -188,6 +189,9 @@ func NewRelease(digest framevalue.Digest, declaration Declaration) (Release, err
 	builder, err := NewBuilder(declaration.Name, declaration.Version, declaration.Description)
 	if err != nil {
 		return Release{}, err
+	}
+	if declaration.Isolated {
+		builder.RequireIsolation()
 	}
 	// Later entries resolve earlier ones: a terminal view names a contribution,
 	// which names a server.
@@ -270,6 +274,8 @@ func NewBuilder(name, version, description string) (*Builder, error) {
 	}
 	return &Builder{declaration: Declaration{Name: name, Version: version, Description: description}, bindings: map[inputSlot]bool{}}, nil
 }
+
+func (b *Builder) RequireIsolation() { b.declaration.Isolated = true }
 
 func (b *Builder) Report(diagnostic Diagnostic) {
 	b.declaration.Diagnostics = append(b.declaration.Diagnostics, diagnostic)
@@ -375,6 +381,11 @@ func (b *Builder) Release(digest framevalue.Digest) (Release, error) {
 }
 
 func (b *Builder) Declaration() (Declaration, error) {
+	if b.declaration.Isolated {
+		if err := b.declaration.validateIsolation(); err != nil {
+			return Declaration{}, err
+		}
+	}
 	if len(b.declaration.Diagnostics) > maxDiagnostics {
 		return Declaration{}, fmt.Errorf("%w: diagnostic capacity", ErrInvalid)
 	}

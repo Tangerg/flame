@@ -47,6 +47,7 @@ export async function stageProductDistribution(
       directory,
       "github.com/Tangerg/frame/cmd/frame-runner",
       "./cmd/flame-worktree-writer",
+      "./cmd/flame-plugin-sandbox",
     ],
     runtimeModule,
     buildEnv,

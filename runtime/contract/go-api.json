@@ -11054,7 +11054,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-01.5\""
+          "value": "\"2026-12-01.6\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -13616,6 +13616,11 @@
           "kind": "struct",
           "fields": [
             {
+              "name": "Isolated",
+              "type": "bool",
+              "tag": "json:\"isolated,omitzero\""
+            },
+            {
               "name": "Source",
               "type": "string",
               "tag": "json:\"source\""
@@ -16175,6 +16180,11 @@
           "name": "PluginRelease",
           "kind": "struct",
           "fields": [
+            {
+              "name": "Isolated",
+              "type": "bool",
+              "tag": "json:\"isolated,omitzero\""
+            },
             {
               "name": "Digest",
               "type": "string",
@@ -20244,6 +20254,14 @@
           "signature": "func() bool"
         },
         {
+          "name": "EnterPluginIsolation",
+          "signature": "func(arguments []string) error"
+        },
+        {
+          "name": "IsolatedPluginArguments",
+          "signature": "func(executable string, release string, data string, arguments []string) ([]string, error)"
+        },
+        {
           "name": "New",
           "signature": "func(ctx context.Context, config Config, source string) (*Workspace, error)"
         },
@@ -20965,6 +20983,10 @@
             },
             {
               "name": "PluginDirectory",
+              "signature": "func() string"
+            },
+            {
+              "name": "PluginSandboxExecutable",
               "signature": "func() string"
             },
             {

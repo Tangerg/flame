@@ -24,6 +24,8 @@ func run() error {
 	switch os.Args[1] {
 	case "proxy":
 		return mcpfixture.Forward(context.Background(), os.Args[2])
+	case "isolation":
+		return mcpfixture.ServeIsolation(context.Background())
 	case "blocked":
 		if err := os.WriteFile(os.Args[2], []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
 			return err

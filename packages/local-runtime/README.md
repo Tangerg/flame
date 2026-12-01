@@ -24,8 +24,8 @@ Missing and unpublished paths remain 404, including refused lookups outside the
 captured filesystem authority.
 
 `CurrentDistribution` resolves the running executable and captures its physical
-directory. The first-party catalog, Frame runner, worktree writer and managed
-Node use this captured distribution. Launching through a symlink selects the
+directory. The first-party catalog, Frame runner, worktree writer, plugin
+sandbox launcher and managed Node use this captured distribution. Launching through a symlink selects the
 companions beside the executable it points to.
 
 The original runner owns process creation, fencing and wait proofs; Runtime never

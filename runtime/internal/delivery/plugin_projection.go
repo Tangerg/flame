@@ -110,7 +110,7 @@ func presentPluginRelease(release plugin.Release) (protocol.PluginRelease, error
 		return protocol.PluginRelease{}, err
 	}
 	return protocol.PluginRelease{
-		Digest: release.Digest().String(), Name: v.Name, Version: v.Version, Description: v.Description,
+		Digest: release.Digest().String(), Name: v.Name, Version: v.Version, Description: v.Description, Isolated: v.Isolated,
 		Components:    presentAll(v.Components, presentClientComponent),
 		TerminalViews: presentAll(v.TerminalViews, presentTerminalView),
 		Points: presentAll(v.Points, func(value plugin.Point) protocol.PluginPoint {

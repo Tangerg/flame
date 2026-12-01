@@ -18,6 +18,7 @@ type Actor struct {
 	server          mcpserver.ServerName
 	bindings        *plugin.RequiredBindings
 	backgroundGrant bool
+	noCallbacks     bool
 	background      *project.BackgroundEvent
 }
 
@@ -50,6 +51,13 @@ func (a Actor) WithBindings(bindings *plugin.RequiredBindings) Actor {
 	a.bindings = bindings
 	return a
 }
+
+func (a Actor) WithoutCallbacks() Actor {
+	a.noCallbacks = true
+	return a
+}
+
+func (a Actor) AllowsCallbacks() bool { return !a.noCallbacks }
 
 func (a Actor) WithBackgroundGrant() Actor {
 	a.backgroundGrant = true

@@ -405,6 +405,14 @@ Installation, explicit release selection and opting into a release catalog are
 trust decisions. Selection preserves
 desired enablement and refuses a candidate missing required retained inputs before mutation.
 
+To require macOS isolation when installing an explicit-query package, use
+the following form. `plugins list --json` exposes the selected release's
+`isolated` property. Upgrade within the same execution profile.
+
+```sh
+flame plugins install --request '{"source":"/absolute/releases/query.zip","isolated":true}'
+```
+
 Search a publisher's HTTPS catalog by package name or description. The result
 includes versions, target platforms, archive URLs, archive checksums and Frame
 release digests. Omit the query to list the catalog.

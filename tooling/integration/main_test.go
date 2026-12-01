@@ -25,7 +25,7 @@ func TestMain(tests *testing.M) {
 	_, source, _, _ := runtime.Caller(0)
 	repository := filepath.Clean(filepath.Join(filepath.Dir(source), "../.."))
 	buildCompanions := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-mod=readonly", "-trimpath", "-o", deployment.Directory(),
-		"github.com/Tangerg/frame/cmd/frame-runner", "github.com/Tangerg/flame/runtime/cmd/flame-worktree-writer")
+		"github.com/Tangerg/frame/cmd/frame-runner", "github.com/Tangerg/flame/runtime/cmd/flame-worktree-writer", "github.com/Tangerg/flame/runtime/cmd/flame-plugin-sandbox")
 	buildCompanions.Dir = filepath.Join(repository, "tooling")
 	buildCompanions.Env = append(os.Environ(), "GOWORK=off")
 	buildCompanions.Stdout, buildCompanions.Stderr = os.Stdout, os.Stderr
@@ -58,7 +58,7 @@ func TestMain(tests *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		status = 1
 	}
-	for _, path := range []string{deployment.RunnerExecutable(), deployment.WorktreeWriterExecutable()} {
+	for _, path := range []string{deployment.RunnerExecutable(), deployment.WorktreeWriterExecutable(), deployment.PluginSandboxExecutable()} {
 		if err := os.Remove(path); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			status = 1

@@ -3,8 +3,8 @@ module github.com/Tangerg/flame/apps/desktop
 go 1.27.4
 
 require (
-	github.com/Tangerg/flame/packages/go-sdk v0.1.126-dev.20261201.tc19e03c19c6b
-	github.com/Tangerg/flame/packages/local-runtime v0.1.16-dev.20261130.ta0f7b3ac459f
+	github.com/Tangerg/flame/packages/go-sdk v0.1.127-dev.20261201.t7c54d0888fac
+	github.com/Tangerg/flame/packages/local-runtime v0.1.17-dev.20261201.te7648922339d
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/tools v0.52.1-0.20261106145633-d407941a339a

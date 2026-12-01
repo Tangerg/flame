@@ -280,6 +280,9 @@ func (p *Pool) OpenRPC(ctx context.Context, id mcpserver.ID, session *sdk.Client
 	if err != nil {
 		return sdk.ParamsBase{}, nil, err
 	}
+	if !actor.AllowsCallbacks() {
+		return sdk.ParamsBase{}, func() {}, nil
+	}
 	ref, release, err := p.callbacks.OpenRPC(operation.WithActor(ctx, actor), session, callbackPayloadLimits, callbacks...)
 	if err != nil {
 		return sdk.ParamsBase{}, nil, err
@@ -329,8 +332,12 @@ type ToolHost func(context.Context) (sdk.ParamsBase, func() error, error)
 type InstalledToolPreparation func(context.Context, Executable, ToolHost) (ToolCall, func() error, error)
 
 func (p *Pool) OpenCallbacks(ctx context.Context, id mcpserver.ID, session *sdk.ClientSession, responseBytes int64, callbacks ...pluginmcp.Callback) (sdk.ParamsBase, func(), error) {
-	if _, err := p.SessionActor(ctx, id, session); err != nil {
+	actor, err := p.SessionActor(ctx, id, session)
+	if err != nil {
 		return sdk.ParamsBase{}, nil, err
+	}
+	if !actor.AllowsCallbacks() {
+		return sdk.ParamsBase{}, nil, plugin.ErrInvalid
 	}
 	limits := pluginmcp.CallbackLimits{MaxRequestBytes: CallbackPayloadBytes, MaxResponseBytes: responseBytes}
 	ref, closeGrant, err := p.callbacks.Open(ctx, session, limits, callbacks...)

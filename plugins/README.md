@@ -136,6 +136,23 @@ or shutdown. Background and after-Run contributions require eager servers.
 On-demand servers do not join MCP Tool discovery. The default distribution
 uses this mode for Feedback and Session investigation.
 
+### Isolated native queries
+
+Declare `"isolated": true` in the Flame declaration for a release that serves
+explicit installation-scoped queries through one packaged native backend.
+The release is admitted with that execution profile. Its backend starts on
+the first explicit call. Runtime grants a read-only release directory and
+a private writable installation directory, with an environment built from
+those paths. macOS Seatbelt denies host file contents, network access and
+child processes. The profile supports only queries and carries no Host callback,
+native component, Tool discovery or automation grant. Systems without Seatbelt
+report the backend unavailable.
+
+An isolated installation can stage and select only isolated releases. This
+also applies to followed catalogs. To require the profile at installation,
+pass `isolated: true` in the Runtime install request. An ordinary native release
+cannot satisfy that request.
+
 Build target-specific packages from the repository's local `go.work`:
 
 ```sh

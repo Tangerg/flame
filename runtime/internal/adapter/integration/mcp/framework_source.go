@@ -141,6 +141,9 @@ func (s *ProcessSource) Configure(ctx context.Context, setup framehost.Setup, se
 	if err != nil {
 		return nil, sdk.ParamsBase{}, err
 	}
+	if snapshot.Selected.Declaration().Isolated {
+		actor = actor.WithoutCallbacks()
+	}
 	bindings, err := plugins.ProjectRequiredBindings(ctx, s.installations, snapshot, serverName, setup.Snapshot())
 	if err != nil {
 		return nil, sdk.ParamsBase{}, err
@@ -164,7 +167,7 @@ func (s *ProcessSource) Configure(ctx context.Context, setup framehost.Setup, se
 	if err := s.admitProcess(setup, session, actor, server); err != nil {
 		return nil, sdk.ParamsBase{}, err
 	}
-	if !actor.AllowsBackground() && len(bindings.Snapshot()) == 0 {
+	if !actor.AllowsCallbacks() || (!actor.AllowsBackground() && len(bindings.Snapshot()) == 0) {
 		return contributions, sdk.ParamsBase{}, nil
 	}
 	reference, err := s.grantCallbacks(ctx, setup, session, actor)

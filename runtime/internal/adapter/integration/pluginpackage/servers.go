@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginprocess "github.com/Tangerg/flame/packages/go-sdk/plugin/process"
+	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -196,7 +197,7 @@ func declaredServer(installation plugin.Installation, release plugin.Release, de
 	if declared.Transport() == mcpserver.TransportStreamableHTTP {
 		connection = mcpserver.HTTPConnection{}
 	}
-	return mcpserver.Server{Source: source, Name: declared.Name, Connection: connection, Enabled: installation.ServerEnabled(declared.Name), OnDemand: declared.OnDemand, Description: declaration.Description}, nil
+	return mcpserver.Server{Source: source, Name: declared.Name, Connection: connection, Enabled: installation.ServerEnabled(declared.Name), OnDemand: declared.OnDemand || declaration.Isolated, Description: declaration.Description}, nil
 }
 
 func (r *Releases) dataRoot(id identity.InstallationID) string {
@@ -219,6 +220,9 @@ func unchangedDataRoot(data string) error {
 }
 
 func (r *Releases) descriptorServer(installation plugin.Installation, release plugin.Release, declaration plugin.Declaration, declared plugin.Server, dir, data string) (mcpserver.Server, error) {
+	if declaration.Isolated && !sandbox.Available() {
+		return mcpserver.Server{}, fmt.Errorf("%w: isolated backends require macOS Seatbelt", plugin.ErrUnavailable)
+	}
 	server, err := declaredServer(installation, release, declaration, declared)
 	if err != nil {
 		return mcpserver.Server{}, err

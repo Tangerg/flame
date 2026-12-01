@@ -135,6 +135,7 @@ type PluginInputState struct {
 	Value *string              `json:"value,omitzero"`
 }
 type PluginRelease struct {
+	Isolated      bool                      `json:"isolated,omitzero"`
 	Digest        string                    `json:"digest"`
 	Name          string                    `json:"name"`
 	Version       string                    `json:"version,omitempty"`
@@ -275,7 +276,8 @@ type PluginComponent struct {
 	Name *string             `json:"name,omitzero"`
 }
 type InstallPluginRequest struct {
-	Source string `json:"source"`
+	Isolated bool   `json:"isolated,omitzero"`
+	Source   string `json:"source"`
 }
 type StagePluginRequest struct {
 	InstallationID string `json:"installationId"`

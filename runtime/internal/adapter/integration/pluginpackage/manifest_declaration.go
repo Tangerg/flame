@@ -22,6 +22,7 @@ const (
 	protocolMember        = "protocol"
 	managedBackendsMember = "managedBackends"
 	onDemandServersMember = "onDemandServers"
+	isolatedMember        = "isolated"
 	contributesMember     = "contributes"
 )
 
@@ -108,6 +109,13 @@ func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Co
 	if !found {
 		return nil
 	}
+	if raw, found := members[isolatedMember]; found {
+		var isolated bool
+		if err := json.Unmarshal(raw, &isolated); err != nil || !isolated {
+			return fmt.Errorf("%w: isolated release declaration must be true", plugin.ErrInvalid)
+		}
+		release.RequireIsolation()
+	}
 	if raw, found := members[managedBackendsMember]; found {
 		if err := admitManagedBackends(raw, release, root, nativeServers); err != nil {
 			return err
@@ -162,7 +170,7 @@ func loadDeclaration(ctx context.Context, raw jsontext.Value, release *plugin.Bu
 	if err == nil {
 		err = json.Unmarshal(body, &members)
 	}
-	if err != nil || members == nil || json.Unmarshal(members[protocolMember], &requiredProtocol) != nil || requiredProtocol != plugincontract.Protocol || !onlyMembers(members, contributions, protocolMember, managedBackendsMember, onDemandServersMember, contributesMember) {
+	if err != nil || members == nil || json.Unmarshal(members[protocolMember], &requiredProtocol) != nil || requiredProtocol != plugincontract.Protocol || !onlyMembers(members, contributions, protocolMember, managedBackendsMember, onDemandServersMember, isolatedMember, contributesMember) {
 		report(release, plugin.Component{Kind: plugin.ComponentFlameExtension}, plugin.DiagnosticInvalidDeclaration)
 		return nil, false
 	}

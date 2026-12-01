@@ -7,6 +7,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
@@ -125,7 +126,7 @@ func (s *Handler) ListPlugins(ctx context.Context) (*protocol.Page[protocol.Plug
 
 func (s *Handler) InstallPlugin(ctx context.Context, in protocol.InstallPluginRequest) (*protocol.PluginReleaseRef, error) {
 	var installation plugin.Installation
-	if err := s.plugins.Install(ctx, in.Source, operation.DirectReply(&installation)); err != nil {
+	if err := s.plugins.Install(ctx, plugins.InstallRequest{Source: in.Source, RequireIsolation: in.Isolated}, operation.DirectReply(&installation)); err != nil {
 		return nil, wirePluginError(err)
 	}
 	return presentPluginReleaseRef(installation.ID().String(), installation.Selected()), nil
@@ -135,7 +136,7 @@ func (s *Handler) commitPluginInstall(ctx context.Context, in protocol.InstallPl
 	reply := atomicReply(outcome.complete, func(installation plugin.Installation) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentPluginReleaseRef(installation.ID().String(), installation.Selected()))
 	})
-	return outcome.settleRefusal(ctx, wirePluginError(s.plugins.Install(ctx, in.Source, reply)))
+	return outcome.settleRefusal(ctx, wirePluginError(s.plugins.Install(ctx, plugins.InstallRequest{Source: in.Source, RequireIsolation: in.Isolated}, reply)))
 }
 
 func (s *Handler) StagePlugin(ctx context.Context, in protocol.StagePluginRequest) (*protocol.PluginReleaseRef, error) {

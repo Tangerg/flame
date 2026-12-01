@@ -1656,6 +1656,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     session: ref(() => CHECKS.Session),
   }, ["session"]),
   InstallPluginRequest: object({
+    isolated: flag(),
     source: allOf([text(), minLength(1), maxLength(4096)]),
   }, ["source"]),
   Interrupt: allOf([
@@ -3022,6 +3023,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     diagnostics: array(ref(() => CHECKS.PluginDiagnostic)),
     digest: text(),
     inputs: array(ref(() => CHECKS.PluginInput)),
+    isolated: flag(),
     locales: array(ref(() => CHECKS.PluginLocale)),
     name: text(),
     pointValues: array(ref(() => CHECKS.PluginPointValue)),
