@@ -94,7 +94,13 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	provider, entered, finishModel := openSteeringModel(t)
 	connection, source := openTerminalIntegrationRuntime(t, provider)
 	feedback := terminalActionInstallation(t, connection, "flame.feedback")
-	host := openSessionNavigationTerminal(t, connection, connection, source)
+	// Observe the one-line command acknowledgement before subscribing to
+	// background refreshes that can replace it.
+	notifications := make(chan struct{})
+	config := sessionNavigationConfig(connection, connection, source)
+	config.Changes = delayedSessionNotifications{connection, notifications}
+	host, _, _ := runUIFromConfig(t, config)
+	host.Shows(t, "Ask flame")
 	invokeTerminalAction(t, host, `/feedback {"rating":"positive"}`)
 	host.Shows(t, "there is no finished assistant response for feedback")
 
@@ -106,28 +112,28 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("Runtime did not enter the loopback provider", context.Cause(ctx))
 	}
+	const replyText = "holding the first model call"
+	host.Shows(t, replyText)
 	finishModel()
-	var reply conversation.Block
-	host.Until(t, "the reply to be committed", func() bool {
-		snapshot, err := connection.GetSession(ctx, source.ID)
-		if err != nil {
-			t.Error(err)
-			return false
-		}
-		if _, active := snapshot.ActiveRun(); active {
-			return false
-		}
-		for _, block := range snapshot.Transcript {
-			if block.Kind == conversation.BlockAssistant && block.Text == "holding the first model call" {
-				reply = block
-				return true
-			}
-		}
-		return false
+	host.Shows(t, "enter send")
+	snapshot, err := connection.GetSession(ctx, source.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, active := snapshot.ActiveRun(); active {
+		t.Fatal("terminal offered to send before its Run settled")
+	}
+	index := slices.IndexFunc(snapshot.Transcript, func(block conversation.Block) bool {
+		return block.Kind == conversation.BlockAssistant && block.Text == replyText
 	})
+	if index < 0 {
+		t.Fatal("finished reply is missing from the Session")
+	}
+	reply := snapshot.Transcript[index]
 	const note = "The terminal vote kept its original reply"
 	invokeTerminalAction(t, host, `/feedback {"rating":"positive","text":"`+note+`"}`)
 	host.Shows(t, "feedback recorded")
+	close(notifications)
 
 	request, err := json.Marshal(protocol.ExportTrajectoryRequest{SessionID: source.ID})
 	if err != nil {

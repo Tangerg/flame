@@ -33,6 +33,7 @@ import {
   collectRunEvents,
   collectSessionRuntimeEvents,
   nextRuntimeEvent,
+  watchRuntimeTopic,
   within,
 } from "./observation";
 import { faultStreamOpening, faultUnaryResponse } from "./transportFaults";
@@ -247,12 +248,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       sessionsAfterStoreMismatch.data.some((session) => session.title === staleStoreTitle),
     ).toBe(false);
 
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["sessions.changed"] },
-      streamController.signal,
-    );
-    const events = subscription.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeTopic(fixture.client, "sessions.changed");
 
     const created = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
@@ -260,8 +256,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     });
     const sessionId = asSessionId(created.id);
     expect(created.revision).toBe(1);
-    const changed = await nextRuntimeEvent(events, "sessions.changed");
-    expect(changed.type === "sessions.changed" && changed.sessionIds).toContain(created.id);
+    await collectSessionRuntimeEvents(events, ["sessions.changed"], sessionId);
 
     const fetched = await fixture.client.sessions.get(sessionId);
     expect(fetched).toEqual(created);
@@ -279,9 +274,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     await expect(fixture.client.sessions.get(sessionId)).rejects.toSatisfy(
       (error: unknown) => error instanceof RpcError && error.data.type === "session_not_found",
     );
-
-    streamController.abort();
-    await events.return?.();
   }, 30_000);
 
   it("refuses invalid topics before opening or joining a shared subscription", async () => {
