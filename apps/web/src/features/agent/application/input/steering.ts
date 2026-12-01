@@ -103,7 +103,10 @@ function observeSteer(
   const prepared = structuredClone(input);
   const localId = messageId;
   if (!view.getSession(sessionId)?.view.messages.some((message) => message.id === localId))
-    view.appendLocalUserMessage(sessionId, localId, prepared);
+    view.appendSteerInput(sessionId, localId, prepared, {
+      runId,
+      delivery: start === "deliver" ? "pending" : "unknown",
+    });
   const clearProvisional = () => {
     const message = view
       .getSession(sessionId)
@@ -174,12 +177,16 @@ function observeSteer(
             messages &&
             !messages.some((message) => message.id === localId || message.id === result.userItemId)
           ) {
-            view.appendLocalUserMessage(sessionId, localId, prepared);
+            view.appendSteerInput(sessionId, result.userItemId, prepared, {
+              runId,
+              receipt: "accepted",
+            });
+          } else {
+            view.reconcileMessageIdentity(sessionId, localId, result.userItemId, {
+              runId,
+              receipt: "accepted",
+            });
           }
-          view.reconcileMessageIdentity(sessionId, localId, result.userItemId, {
-            runId,
-            receipt: "accepted",
-          });
           effect.settle();
         }
         void view
