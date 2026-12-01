@@ -43,19 +43,19 @@ require (
 )
 
 require (
-	github.com/Tangerg/flame/packages/go-sdk v0.1.135-dev.20261201.t13cf765224aa
+	github.com/Tangerg/flame/packages/go-sdk v0.1.136-dev.20261201.tbd671be638b9
 	github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4
-	github.com/Tangerg/frame v0.7.1-0.20261201163730-3c8d168ad997
+	github.com/Tangerg/frame v0.8.0
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
-	github.com/Tangerg/scope/agent v0.64.1-0.20261201150646-67a2767e7e24
-	github.com/Tangerg/scope/core v0.64.1-0.20261201134940-44d4cde7d4b3
-	github.com/Tangerg/scope/mcp v0.64.0
-	github.com/Tangerg/scope/models/catalog v0.64.0
-	github.com/Tangerg/scope/otel v0.64.0
-	github.com/Tangerg/scope/otel/agent v0.64.1-0.20261201140242-cd184d4a02b1
-	github.com/Tangerg/scope/skills v0.64.0
-	github.com/Tangerg/scope/tools v0.64.0
-	github.com/Tangerg/scope/tools/skills v0.64.0
+	github.com/Tangerg/scope/agent v0.65.0
+	github.com/Tangerg/scope/core v0.65.0
+	github.com/Tangerg/scope/mcp v0.65.0
+	github.com/Tangerg/scope/models/catalog v0.65.0
+	github.com/Tangerg/scope/otel v0.65.0
+	github.com/Tangerg/scope/otel/agent v0.65.0
+	github.com/Tangerg/scope/skills v0.65.0
+	github.com/Tangerg/scope/tools v0.65.0
+	github.com/Tangerg/scope/tools/skills v0.65.0
 	github.com/Tangerg/sse v0.0.6
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0
