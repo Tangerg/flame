@@ -7,23 +7,8 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
-
-type transcriptReadingIntent struct {
-	anchor                              transcriptEntryID
-	anchorOffset, offset, width, height int
-	follow                              bool
-}
-
-type transcriptSelectionPoint struct {
-	entry    transcriptEntryID
-	body     *transcriptEntry
-	position text.Position
-}
-
-type transcriptSelectionIntent struct{ start, end transcriptSelectionPoint }
 
 func snapshotTranscriptEntry(entry *transcriptEntry) *transcriptEntry {
 	return newTranscriptEntry(entry.theme, entry.glyphs, snapshotTranscriptBlock(entry.content))
@@ -64,161 +49,23 @@ func snapshotTranscriptBlock(block base.Block) base.Block {
 	}
 }
 
-func (entry *transcriptEntry) passive() *transcriptEntry {
-	if entry.document != nil {
-		body, _ := entry.document.Current().Body.(*transcriptEntry)
-		return body
-	}
-	return entry.projection
-}
-
-func (t *transcriptView) retainReadingIntent() transcriptReadingIntent {
-	intent := transcriptReadingIntent{follow: true}
-	if t.windowIntent != nil {
-		intent = *t.windowIntent
-	}
-	if t.content == nil {
-		return intent
-	}
-	previous := t.content.Layout()
-	if previous.Width() == 0 {
-		return intent
-	}
-	intent.width, intent.height = previous.Width(), t.viewport.Value()
-	intent.follow, intent.offset = t.scroll.FollowingEnd(), t.scroll.Offset()
-	if native, local, ok := previous.At(previous.StartRow() + intent.offset); ok {
-		intent.anchor, intent.anchorOffset = t.nativeEntries[native], local
-	}
-	if t.selectionIntent == nil && t.selection.Active() {
-		start, end := t.selection.Range()
-		first, firstOK := previous.Block(start.Content).(*transcriptEntry)
-		last, lastOK := previous.Block(end.Content).(*transcriptEntry)
-		if firstOK && lastOK {
-			t.selectionIntent = &transcriptSelectionIntent{
-				start: transcriptSelectionPoint{entry: t.nativeEntries[start.Content], body: first, position: start.Position},
-				end:   transcriptSelectionPoint{entry: t.nativeEntries[end.Content], body: last, position: end.Position},
-			}
-		}
-	}
-	return intent
-}
-
 func (t *transcriptView) resetWindow() {
-	t.selectionIntent = nil
-	t.installWindow(transcriptReadingIntent{follow: true})
-}
-
-func (t *transcriptView) rebuildWindow() { t.installWindow(t.retainReadingIntent()) }
-
-func (t *transcriptView) installWindow(intent transcriptReadingIntent) {
 	if t.content != nil {
 		t.content.Close()
 	}
-
 	view := kit.NewTranscript(kit.TranscriptConfig{
-		Behavior: base.TranscriptConfig{Key: "conversation-window", MaxItems: max(len(t.order), 1)}, Theme: t.theme, Glyphs: t.glyphs,
+		Behavior: base.TranscriptConfig{Key: "conversation-window", MaxItems: t.retain}, Theme: t.theme, Glyphs: t.glyphs,
 	})
 	t.content = view.Controller()
 	t.scroll, t.selection = t.content.Scroll(), t.content.Selection()
 	t.scroll.SetWheel(t.wheel)
-	t.nativeEntries = make(map[base.BlockID]transcriptEntryID, len(t.order))
-	for _, id := range t.order {
-		entry := t.entries[id]
-		var item *base.TranscriptItem
-		var err error
-		if entry.document != nil {
-			item, err = t.content.AddDocument(entry.document)
-		} else {
-			item, err = t.content.Add(entry.projection)
-		}
-		if err != nil {
-			panic(err)
-		}
-		entry.nativeID = item.ID()
-		t.nativeEntries[item.ID()] = id
-	}
-	t.restoreReadingIntent(intent)
-
-	if t.selectionIntent != nil {
-		intent := t.selectionIntent
-		first, last := t.entries[intent.start.entry], t.entries[intent.end.entry]
-		if first == nil || last == nil || first.passive() != intent.start.body || last.passive() != intent.end.body {
-			t.selectionIntent = nil
-		}
-	}
+	t.scroll.ToBottom()
+	t.nativeEntries = make(map[base.BlockID]transcriptEntryID)
 	view.Element().SetPaint(t.Draw)
 	view.Element().SetFocusable(func() bool { return false })
 	if err := t.group.Set(scene.Item{Element: view.Element()}); err != nil {
 		panic(err)
 	}
-}
-
-func (t *transcriptView) restoreReadingIntent(intent transcriptReadingIntent) {
-	t.windowIntent = &intent
-	if intent.follow {
-		t.scroll.ToBottom()
-		return
-	}
-	t.scroll.ToTop()
-	offset := t.intentOffset(intent)
-	t.scroll.Reveal(offset, offset+max(intent.height, 1)-1)
-}
-
-// An anchored intent survives re-layout by re-measuring the entries above its anchor.
-func (t *transcriptView) intentOffset(intent transcriptReadingIntent) int {
-	if intent.anchor == 0 {
-		return intent.offset
-	}
-	offset := 0
-	for _, id := range t.order {
-		if id == intent.anchor {
-			return offset + intent.anchorOffset
-		}
-		if id > intent.anchor {
-			return offset
-		}
-		if body := t.entries[id].passive(); body != nil {
-			offset += body.HeightForWidth(intent.width)
-		}
-	}
-	return offset
-}
-
-func (t *transcriptView) projectSelection(layout base.TranscriptLayout, intent *transcriptSelectionIntent) (base.TextRange, bool) {
-	project := func(saved transcriptSelectionPoint) (base.TextPoint, bool) {
-		entry := t.entries[saved.entry]
-		if entry == nil || entry.passive() != saved.body {
-			return base.TextPoint{}, false
-		}
-		top, height, exists := layout.Extent(entry.nativeID)
-		if !exists {
-			return base.TextPoint{}, false
-		}
-		rows := layout.Rows(top, height)
-		for index, row := range rows {
-			selected, valid := layout.Hit(base.Point{Row: top + index, Col: row.Offset})
-			if valid {
-				selected.Start.Position = saved.position
-				_, valid = layout.Caret(selected.Start)
-				return selected.Start, valid
-			}
-		}
-		return base.TextPoint{}, false
-	}
-	first, firstOK := project(intent.start)
-	last, lastOK := project(intent.end)
-	return base.TextRange{Start: first, End: last}, firstOK && lastOK
-}
-
-func (t *transcriptView) restoreSelection() {
-	layout := t.content.Layout()
-	if t.selectionIntent == nil || layout.Width() == 0 {
-		return
-	}
-	if selected, valid := t.projectSelection(layout, t.selectionIntent); valid {
-		t.selection.Set(selected)
-	}
-	t.selectionIntent = nil
 }
 
 func paintReadingSelection(view grid.View, from int, layout base.TranscriptLayout, selection *base.Selection, style grid.Style) {

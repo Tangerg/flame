@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -30,8 +29,8 @@ type transcriptEntry struct {
 	rail       selectionRail
 	settled    bool
 	projection *transcriptEntry
-	document   *content.StreamDocument
-	nativeID   base.BlockID
+
+	nativeID base.BlockID
 }
 
 var (

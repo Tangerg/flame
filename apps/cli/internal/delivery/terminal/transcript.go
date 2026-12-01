@@ -28,17 +28,17 @@ type transcriptView struct {
 	look   markdown.Look
 	syntax highlight.Renderer
 
-	content          *base.Transcript
-	scroll           *base.Scroll
-	selection        *base.Selection
-	group            *scene.Group
-	order            []transcriptEntryID
-	nextEntry        transcriptEntryID
-	selectionIntent  *transcriptSelectionIntent
-	nativeEntries    map[base.BlockID]transcriptEntryID
-	projected        scene.Snapshot[base.TranscriptLayout]
-	viewport         scene.Snapshot[int]
-	windowIntent     *transcriptReadingIntent
+	content   *base.Transcript
+	scroll    *base.Scroll
+	selection *base.Selection
+	group     *scene.Group
+	order     []transcriptEntryID
+	nextEntry transcriptEntryID
+
+	nativeEntries map[base.BlockID]transcriptEntryID
+	projected     scene.Snapshot[base.TranscriptLayout]
+	viewport      scene.Snapshot[int]
+
 	search           transcriptSearch
 	retain           int
 	details          bool
@@ -193,15 +193,7 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 	t.viewport.Stage(frame, viewportHeight)
 	t.projected.Stage(frame, window.Content)
 	window.Content.Draw(window.Body, window.BodyFrom)
-	selection := t.selection
-	if intent := t.selectionIntent; intent != nil {
-		if restored, ok := t.projectSelection(window.Content, intent); ok {
-			projected := &base.Selection{}
-			projected.Set(restored)
-			selection = projected
-		}
-	}
-	paintReadingSelection(window.Body, window.BodyFrom, window.Content, selection, t.theme.Selection)
+	paintReadingSelection(window.Body, window.BodyFrom, window.Content, t.selection, t.theme.Selection)
 	matches, current := t.search.presentationFor(window.Content)
 	paintReadingMatches(window.Body, window.BodyFrom, matches, current, t.theme)
 	t.paintSelectionMarker(window)
@@ -241,7 +233,6 @@ func (t *transcriptView) Handle(event input.Event) bool {
 	if t.handleKey(event) {
 		return true
 	}
-	t.restoreSelection()
 	handled := t.content.Handle(event)
 	mouse, ok := event.(input.Mouse)
 	if !ok {
@@ -264,8 +255,7 @@ func (t *transcriptView) handleKey(event input.Event) bool {
 	if !t.focused {
 		return false
 	}
-	if key.Code == input.Esc && (t.selection.Active() || t.selectionIntent != nil) {
-		t.selectionIntent = nil
+	if key.Code == input.Esc && t.selection.Active() {
 		t.selection.Clear()
 		return true
 	}
@@ -423,7 +413,15 @@ func (t *transcriptView) place(block base.Block, state transcriptEntryState) tra
 	t.order = append(t.order, id)
 	entry.settled = state == settledEntry
 	entry.projection = snapshotTranscriptEntry(entry)
-	t.rebuildWindow()
+	if err := t.content.SetMaxItems(max(t.retain, len(t.order))); err != nil {
+		panic(err)
+	}
+	item, err := t.content.Add(entry.projection)
+	if err != nil {
+		panic(err)
+	}
+	entry.nativeID = item.ID()
+	t.nativeEntries[item.ID()] = id
 	if image, ok := block.(*terminalImageBlock); ok {
 		t.prepareImage(id, image)
 	}
@@ -449,8 +447,9 @@ func (t *transcriptView) settleEntry(id transcriptEntryID) {
 func (t *transcriptView) projectEntry(id transcriptEntryID) {
 	if entry := t.entries[id]; entry != nil {
 		entry.projection = snapshotTranscriptEntry(entry)
-		entry.document = nil
-		t.rebuildWindow()
+		if err := t.content.Replace(entry.nativeID, entry.projection); err != nil {
+			panic(err)
+		}
 	}
 }
 
@@ -468,9 +467,9 @@ func (t *transcriptView) DiscardExcess() {
 	}
 	discarded := slices.Clone(t.order[:excess])
 	t.order = slices.Clone(t.order[excess:])
-	// The new window releases every old native reference before semantic resources retire.
-	t.rebuildWindow()
+	t.content.DiscardBefore(t.entries[t.order[0]].nativeID)
 	for _, id := range discarded {
+		delete(t.nativeEntries, t.entries[id].nativeID)
 		t.releaseEntry(t.entries[id])
 		delete(t.entries, id)
 	}
@@ -497,7 +496,6 @@ func (t *transcriptView) Reset() {
 	t.entries = make(map[transcriptEntryID]*transcriptEntry)
 	t.order = nil
 	t.selected = nil
-	t.selectionIntent = nil
 	t.resetWindow()
 	for _, entry := range old {
 		t.releaseEntry(entry)
