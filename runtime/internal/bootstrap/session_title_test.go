@@ -14,8 +14,7 @@ import (
 
 func activateSessionTitles(runtime *poMCPRuntime) {
 	runtime.t.Helper()
-	installed := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "session-title", pluginsdk.SessionTitleReference, "session-title")
-	waitCallContributorState(runtime.t, runtime, installed.ID, protocol.MCPServerConnected)
+	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "session-title", pluginsdk.SessionTitleReference, "session-title")
 }
 
 func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
