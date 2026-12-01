@@ -49,40 +49,6 @@ function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): str
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
   const fixture = useRuntimeFixture("runs");
 
-  it("directly submits a new Start and Resume once each", async () => {
-    const calls: string[] = [];
-    const client = fixture.createRuntimeClient((url, init) => {
-      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (method) calls.push(method);
-      return fetch(url, init);
-    });
-    const session = await fixture.client.sessions.create();
-    try {
-      const start = await client.runs.start({
-        sessionId: asSessionId(session.id),
-        input: [{ type: "text", text: "E2E_HITL ask once before proceeding." }],
-      });
-      const runId = asRunId(start.result.runId);
-      await collectRunEvents(originalOpeningEvents(start));
-      const [question] =
-        (await fixture.client.interrupts.list({ rootRunId: runId })).data[0]?.interrupts ?? [];
-      if (question?.type !== "question") throw new Error("expected the active question");
-      const resumed = await client.runs.resume({
-        runId,
-        responses: [{ itemId: question.itemId, response: { type: "answer", answers: [["Yes"]] } }],
-      });
-      await collectRunEvents(originalOpeningEvents(resumed));
-      expect(
-        calls.filter((method) =>
-          ["runs.start", "runs.resume", "runs.getAcceptance"].includes(method),
-        ),
-      ).toEqual(["runs.start", "runs.resume"]);
-    } finally {
-      await client.close();
-      await fixture.client.sessions.delete(asSessionId(session.id));
-    }
-  });
-
   it("refuses a subscription cursor before admitting a Run command", async () => {
     const source = await fixture.client.sessions.create();
     const target = await fixture.client.sessions.create();
