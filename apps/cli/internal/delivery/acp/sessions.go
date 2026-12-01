@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -14,7 +13,7 @@ func (a *agent) newSession(ctx context.Context, _ *acp.AgentConn, request *acp.N
 	if err := checkSessionServers(request.McpServers); err != nil {
 		return nil, err
 	}
-	session, err := a.runtime.CreateSession(ctx, conversation.CreateSession{Workspace: request.Cwd})
+	session, err := a.runtime.CreateSession(ctx, request.Cwd)
 	if err != nil {
 		return nil, runtimeError(err)
 	}
@@ -25,7 +24,7 @@ func (a *agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp
 	cursor, _ := request.Cursor.Get()
 	query := conversation.SessionQuery{Cursor: cursor, PageSize: conversation.DefaultPageSize()}
 	if cwd, exists := request.Cwd.Get(); exists {
-		resolved, err := a.runtime.Resolve(ctx, workspace.ResolveRequest{Path: cwd})
+		resolved, err := a.runtime.Resolve(ctx, cwd)
 		if err != nil {
 			return nil, runtimeError(err)
 		}
@@ -77,7 +76,7 @@ func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, s
 	if err := protocol.ValidateSessionID(string(id)); err != nil {
 		return conversation.SessionSnapshot{}, invalidParams("invalid session identifier")
 	}
-	resolved, err := a.runtime.Resolve(ctx, workspace.ResolveRequest{Path: cwd})
+	resolved, err := a.runtime.Resolve(ctx, cwd)
 	if err != nil {
 		return conversation.SessionSnapshot{}, runtimeError(err)
 	}

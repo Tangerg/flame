@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
@@ -18,6 +19,7 @@ func pendingInputIssue(key authoring.CommandID, err error) error {
 
 // Explicit retry keeps the user's original command, target and reviewed answers.
 func (a *app) retryInput(key string) error {
+	key = strings.TrimSpace(key)
 	id := a.runs.session.current.ID
 	if pending, ok := a.workbench.PendingSteer(id); ok && string(pending.CommandID()) == key {
 		if a.steering.deliverPending(pending) {

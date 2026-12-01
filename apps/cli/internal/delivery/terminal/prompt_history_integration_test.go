@@ -14,7 +14,7 @@ func TestPromptHistoryDoesNotRestoreAnotherSessionsDraft(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	destination, err := connection.CreateSession(ctx, conversation.CreateSession{Workspace: t.TempDir()})
+	destination, err := connection.CreateSession(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

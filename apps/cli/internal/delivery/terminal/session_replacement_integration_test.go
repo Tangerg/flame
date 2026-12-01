@@ -92,8 +92,8 @@ type observedSessionCreations struct {
 	created chan<- conversation.Session
 }
 
-func (r *observedSessionCreations) CreateSession(ctx context.Context, request conversation.CreateSession) (conversation.Session, error) {
-	session, err := r.Connection.CreateSession(ctx, request)
+func (r *observedSessionCreations) CreateSession(ctx context.Context, workspacePath string) (conversation.Session, error) {
+	session, err := r.Connection.CreateSession(ctx, workspacePath)
 	if err == nil {
 		select {
 		case r.created <- session:

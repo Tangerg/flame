@@ -157,8 +157,7 @@ func validatePluginDirectories(directories []string) []error {
 	var problems []error
 	seen := make(map[string]struct{}, len(directories))
 	for _, directory := range directories {
-		directory = strings.TrimSpace(directory)
-		if directory == "" {
+		if strings.TrimSpace(directory) == "" {
 			problems = append(problems, errors.New("plugins.directories contains an empty path"))
 			continue
 		}

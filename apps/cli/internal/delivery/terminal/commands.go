@@ -288,7 +288,6 @@ func (a *app) runCommand(name, argument string, accept func()) {
 		a.message("/" + command.Name + " unavailable: " + availability.Reason())
 		return
 	}
-	argument = strings.TrimSpace(argument)
 	if err := registration.arguments.ValidateInvocation(command.Name, argument); err != nil {
 		a.message(err.Error())
 		return
@@ -302,7 +301,7 @@ func (a *app) pendingDraft() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, _, command := parseSlashCommand(strings.TrimSpace(message.Text)); command {
+	if _, _, command := parseSlashCommand(message.Text); command {
 		message.Text = ""
 	}
 	return !message.IsEmpty(), nil

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -462,7 +461,7 @@ func (a *app) submit() {
 		a.sendNextQueuedIfBusy()
 		return
 	}
-	if name, arg, command := parseSlashCommand(strings.TrimSpace(message.Text)); command {
+	if name, arg, command := parseSlashCommand(message.Text); command {
 		a.runCommand(name, arg, func() {
 			a.composer.replaceDraft(authoring.Message{Attachments: message.Attachments})
 			a.operations.Cancel(completionOperation)

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
@@ -94,5 +95,14 @@ printf '%s\n' '{"protocol":2,"message":"read local notes"}'
 	}
 	if err := host.Unload("portable-notes"); err != nil || len(host.Commands()) != 0 {
 		t.Fatalf("unload local package: commands %v, %v", host.Commands(), err)
+	}
+
+	missingEntry := strings.Replace(manifest, `"entry": "read-notes"`, `"entry": "read-notes "`, 1)
+	if err := os.WriteFile(manifestPath, []byte(missingEntry), 0600); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err = extensions.Discover(t.Context(), sideload.New([]string{root}))
+	if err != nil || len(discovered.Plugins) != 0 || len(discovered.Issues) != 1 {
+		t.Fatalf("package with a different entry = %+v, %v", discovered, err)
 	}
 }

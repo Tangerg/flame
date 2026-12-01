@@ -17,7 +17,7 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	defer cancel()
 	create := func(title string) conversation.Session {
 		t.Helper()
-		created, err := connection.CreateSession(ctx, conversation.CreateSession{})
+		created, err := connection.CreateSession(ctx, "")
 		if err != nil {
 			t.Fatal(err)
 		}

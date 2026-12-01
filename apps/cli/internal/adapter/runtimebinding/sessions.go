@@ -2,11 +2,9 @@ package runtimebinding
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -26,9 +24,7 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 		PageQuery: protocol.PageQuery{Limit: protocolPositiveInt(limit), Cursor: query.Cursor},
 		Search:    query.Search,
 		IDPrefix:  query.IDPrefix,
-	}
-	if query.Workspace != "" {
-		request.Workspace = &protocol.WorkspaceRef{Path: query.Workspace}
+		Workspace: optionalWorkspaceRef(query.Workspace),
 	}
 	page, err := r.client.ListSessions(ctx, request, r.callOptions())
 	if err != nil {
@@ -75,24 +71,8 @@ func projectSession(value protocol.Session) conversation.Session {
 	}
 }
 
-func (r *Connection) CreateSession(ctx context.Context, input conversation.CreateSession) (conversation.Session, error) {
-	if err := input.Validate(); err != nil {
-		return conversation.Session{}, err
-	}
-	options := r.commandOptions()
-	validated := input
-	if input.Workspace != "" {
-		resolved, resolveErr := r.Resolve(ctx, workspace.ResolveRequest{Path: input.Workspace})
-		if resolveErr != nil {
-			return conversation.Session{}, fmt.Errorf("create session workspace: %w", resolveErr)
-		}
-		validated.Workspace = resolved.Path
-	}
-	request := protocol.CreateSessionRequest{}
-	if validated.Workspace != "" {
-		request.Workspace = &protocol.WorkspaceRef{Path: validated.Workspace}
-	}
-	created, err := r.client.CreateSession(ctx, request, options)
+func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (conversation.Session, error) {
+	created, err := r.client.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: optionalWorkspaceRef(workspacePath)}, r.commandOptions())
 	return projectSessionResult("create session", "", created, err)
 }
 
@@ -105,15 +85,6 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 			return conversation.Session{}, err
 		}
 	}
-	options := r.commandOptions()
-	validated := input
-	if input.Workspace != nil {
-		resolved, resolveErr := r.Resolve(ctx, workspace.ResolveRequest{Path: *input.Workspace})
-		if resolveErr != nil {
-			return conversation.Session{}, fmt.Errorf("update session workspace: %w", resolveErr)
-		}
-		validated.Workspace = &resolved.Path
-	}
 	request := protocol.UpdateSessionRequest{
 		SessionID: input.SessionID, ExpectedRevision: input.ExpectedRevision,
 		Title: input.Title, Favorite: input.Favorite,
@@ -122,10 +93,10 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 		request.Provider = &input.Model.Provider
 		request.Model = &input.Model.Model
 	}
-	if validated.Workspace != nil {
-		request.Workspace = &protocol.WorkspaceRef{Path: *validated.Workspace}
+	if input.Workspace != nil {
+		request.Workspace = &protocol.WorkspaceRef{Path: *input.Workspace}
 	}
-	updated, err := r.client.UpdateSession(ctx, request, options)
+	updated, err := r.client.UpdateSession(ctx, request, r.commandOptions())
 	return projectSessionResult("update session", input.SessionID, updated, err)
 }
 

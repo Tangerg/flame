@@ -50,7 +50,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeSafe); err != nil {
 		t.Fatal(err)
 	}
-	session, err := connection.CreateSession(t.Context(), conversation.CreateSession{Workspace: workspace})
+	session, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)
 	}

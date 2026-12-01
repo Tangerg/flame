@@ -48,7 +48,7 @@ func (*Runtime) Read(context.Context, workspace.ReadRequest) (_ workspace.FileCo
 	return
 }
 
-func (*Runtime) Resolve(context.Context, workspace.ResolveRequest) (_ workspace.Workspace, err error) {
+func (*Runtime) Resolve(context.Context, string) (_ workspace.Workspace, err error) {
 	err = errUnsupported
 	return
 }

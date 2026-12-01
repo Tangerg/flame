@@ -6,16 +6,19 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
 )
@@ -126,6 +129,39 @@ func verifyCommittedForkOpening(t *testing.T, cancelOpening bool) {
 	}
 }
 
+func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
+	connection, source := openSessionNavigationRuntime(t)
+	selected := filepath.Join(source.Workspace.Path, "review ")
+	for _, dir := range []string{selected, filepath.Join(source.Workspace.Path, "review")} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	config := sessionNavigationConfig(connection, connection, source)
+	config.LocalDirectory = t.TempDir()
+	host, _, _ := runUIFromConfig(t, config)
+	host.Shows(t, "Ask flame")
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	changes, err := connection.Subscribe(ctx, changefeed.Subscription{Topics: []protocol.RuntimeTopic{protocol.TopicSessionsChanged}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	invokeTerminalAction(t, host, "/relocate "+selected)
+	for event, err := range changes {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(event.SessionIDs, source.ID) {
+			break
+		}
+	}
+	snapshot, err := connection.GetSession(ctx, source.ID)
+	if err != nil || snapshot.Session.Workspace.Path != selected {
+		t.Fatalf("relocated workspace = %q, %v, want %q", snapshot.Session.Workspace.Path, err, selected)
+	}
+}
+
 func openSessionNavigationRuntime(t *testing.T) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -154,7 +190,7 @@ func openTerminalIntegrationRuntime(t *testing.T, providerURL string) (*runtimeb
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := connection.CreateSession(t.Context(), conversation.CreateSession{Workspace: workspace})
+	source, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)
 	}

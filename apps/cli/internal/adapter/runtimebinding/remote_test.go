@@ -48,7 +48,7 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, err := connection.CreateSession(t.Context(), conversation.CreateSession{Workspace: workspace})
+	created, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)
 	}

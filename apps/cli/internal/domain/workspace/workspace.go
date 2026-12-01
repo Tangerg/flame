@@ -30,14 +30,3 @@ func (s Summary) Clone() Summary {
 	}
 	return s
 }
-
-type ResolveRequest struct {
-	Path string
-}
-
-func (r ResolveRequest) Validate() error {
-	if r.Path != "" {
-		return protocol.ValidateWireTree((protocol.WorkspaceRef{Path: r.Path}))
-	}
-	return nil
-}

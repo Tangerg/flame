@@ -195,11 +195,10 @@ func (r *Runtime) sessionSnapshotLocked(id string) (conversation.SessionSnapshot
 	return snapshot, nil
 }
 
-func (r *Runtime) CreateSession(ctx context.Context, in conversation.CreateSession) (conversation.Session, error) {
+func (r *Runtime) CreateSession(ctx context.Context, workspace string) (conversation.Session, error) {
 	if err := context.Cause(ctx); err != nil {
 		return conversation.Session{}, err
 	}
-	workspace := strings.TrimSpace(in.Workspace)
 	if workspace == "" {
 		var err error
 		workspace, err = os.UserHomeDir()
@@ -248,7 +247,7 @@ func (r *Runtime) UpdateSession(ctx context.Context, in conversation.UpdateSessi
 		candidate.Title = title
 	}
 	if in.Workspace != nil {
-		candidate.Workspace = availableWorkspace(strings.TrimSpace(*in.Workspace))
+		candidate.Workspace = availableWorkspace(*in.Workspace)
 	}
 	if in.Model != nil {
 		candidate.Provider = in.Model.Provider

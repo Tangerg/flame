@@ -63,7 +63,7 @@ func TestOneShotQueriesAcceptedStartAndResumeAfterDeliveryExpiry(t *testing.T) {
 	if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeSafe); err != nil {
 		t.Fatal(err)
 	}
-	session, err := connection.CreateSession(t.Context(), conversation.CreateSession{Workspace: runtimefixture.TempDirectory(t)})
+	session, err := connection.CreateSession(t.Context(), runtimefixture.TempDirectory(t))
 	if err != nil {
 		t.Fatal(err)
 	}

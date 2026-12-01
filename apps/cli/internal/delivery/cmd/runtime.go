@@ -26,11 +26,11 @@ type RuntimeProfile interface {
 }
 
 type Runtime interface {
-	Resolve(context.Context, workspace.ResolveRequest) (workspace.Workspace, error)
+	Resolve(context.Context, string) (workspace.Workspace, error)
 	PrepareInput(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
-	CreateSession(context.Context, conversation.CreateSession) (conversation.Session, error)
+	CreateSession(context.Context, string) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession, authoring.CommandID) (conversation.Session, error)
 	DeleteSession(context.Context, conversation.DeleteSession) error

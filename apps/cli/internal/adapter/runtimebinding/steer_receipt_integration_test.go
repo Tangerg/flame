@@ -45,7 +45,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	if _, err := connection.SetApprovalMode(t.Context(), mode); err != nil {
 		t.Fatal(err)
 	}
-	session, err := connection.CreateSession(t.Context(), conversation.CreateSession{Workspace: runtimefixture.TempDirectory(t)})
+	session, err := connection.CreateSession(t.Context(), runtimefixture.TempDirectory(t))
 	if err != nil {
 		t.Fatal(err)
 	}

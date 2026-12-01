@@ -52,7 +52,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	workspace := t.TempDir()
 	connection := openIntegrationRuntime(t, workspace)
 	ctx := t.Context()
-	created, err := connection.CreateSession(ctx, conversation.CreateSession{Workspace: workspace})
+	created, err := connection.CreateSession(ctx, workspace)
 	if err != nil {
 		t.Fatal(err)
 	}

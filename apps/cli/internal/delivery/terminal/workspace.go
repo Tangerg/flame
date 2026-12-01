@@ -2,10 +2,7 @@ package terminal
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -13,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -51,12 +47,12 @@ func (l *sessionLifecycle) chooseWorkspaceChoice(choice workspaceChoice) {
 		l.root.message("workspace is no longer available · " + choice.workspace.Path)
 		return
 	}
-	l.resolveAndStartWorkspace(choice.workspace.Path)
+	l.startSessionInWorkspace(choice.workspace.Path)
 }
 
 func (l *sessionLifecycle) chooseWorkspace(argument string) error {
 	if strings.TrimSpace(argument) != "" {
-		l.resolveAndStartWorkspace(argument)
+		l.startSessionInWorkspace(argument)
 		return nil
 	}
 	l.loadWorkspaceChoices()
@@ -132,63 +128,13 @@ func mergeWorkspaceChoices(
 	return choices
 }
 
-func (l *sessionLifecycle) resolveAndStartWorkspace(requested string) {
-	path, err := l.resolveWorkspaceInput(requested)
-	if err != nil {
-		l.root.message(err.Error())
-		return
-	}
-	l.status.note("resolving workspace")
-	l.tasks.session(workspaceQueryOperation,
-		func(ctx context.Context) (workspace.Workspace, error) {
-			return l.workspaces.Resolve(ctx, workspace.ResolveRequest{Path: path})
-		},
-		func(resolved workspace.Workspace, err error) {
-			if err != nil {
-				l.root.message("resolve workspace: " + err.Error())
-				return
-			}
-			if !resolved.IsAvailable() {
-				l.root.message("workspace is unavailable · " + resolved.Path)
-				return
-			}
-			l.startSessionInWorkspace(resolved.Path)
-		},
-	)
-}
-
-func (l *sessionLifecycle) RelocateSession(requested string) error {
+func (l *sessionLifecycle) RelocateSession(path string) error {
 	if err := l.root.requireRuntimeFeature(protocol.FeatureRelocate); err != nil {
 		return err
 	}
-	path, err := l.resolveWorkspaceInput(requested)
-	if err != nil {
-		return err
-	}
-	l.status.note("resolving workspace")
-	l.tasks.session(workspaceQueryOperation,
-		func(ctx context.Context) (workspace.Workspace, error) {
-			return l.workspaces.Resolve(ctx, workspace.ResolveRequest{Path: path})
-		},
-		func(resolved workspace.Workspace, err error) {
-			if err != nil {
-				l.root.message("resolve workspace: " + err.Error())
-				return
-			}
-			if !resolved.IsAvailable() {
-				l.root.message("workspace is unavailable · " + resolved.Path)
-				return
-			}
-			l.relocateSession(resolved.Path)
-		},
-	)
-	return nil
-}
-
-func (l *sessionLifecycle) relocateSession(path string) {
 	if path == l.state.current.Workspace.Path {
 		l.root.message("session already uses " + path)
-		return
+		return nil
 	}
 	sessionID := l.state.current.ID
 	text := sessionChangeText{working: "relocating session", committed: "relocated session"}
@@ -202,6 +148,7 @@ func (l *sessionLifecycle) relocateSession(path string) {
 		})
 		return sessionMutationResult{session: updated}, err
 	})
+	return nil
 }
 
 func (l *sessionLifecycle) startSessionInWorkspace(workspace string) {
@@ -210,48 +157,7 @@ func (l *sessionLifecycle) startSessionInWorkspace(workspace string) {
 		text = sessionChangeText{working: "current session missing · creating a replacement", committed: "created replacement session"}
 	}
 	l.runSessionMutation(text, openCreatedSession, func(ctx context.Context) (sessionMutationResult, error) {
-		created, err := l.runtime.CreateSession(ctx, conversation.CreateSession{Workspace: workspace})
+		created, err := l.runtime.CreateSession(ctx, workspace)
 		return sessionMutationResult{session: created}, err
 	})
-}
-
-func resolveWorkspace(current, requested string) (string, error) {
-	requested = strings.TrimSpace(requested)
-	if requested == "" {
-		return "", errors.New("workspace path is empty")
-	}
-	if requested == "~" || strings.HasPrefix(requested, "~"+string(filepath.Separator)) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("resolve workspace home: %w", err)
-		}
-		if requested == "~" {
-			requested = home
-		} else {
-			requested = home + string(filepath.Separator) + strings.TrimPrefix(requested, "~"+string(filepath.Separator))
-		}
-	}
-	resolved, err := filesystem.ResolvePath(current, requested)
-	if err != nil {
-		return "", fmt.Errorf("resolve workspace: %w", err)
-	}
-	info, err := os.Stat(resolved)
-	if err != nil {
-		return "", fmt.Errorf("inspect workspace: %w", err)
-	}
-	if !info.IsDir() {
-		return "", errors.New("workspace is not a directory")
-	}
-	return resolved, nil
-}
-
-func (l *sessionLifecycle) resolveWorkspaceInput(requested string) (string, error) {
-	if l.localDirectory == "" {
-		return resolveWorkspace(l.state.current.Workspace.Path, requested)
-	}
-	ref := protocol.WorkspaceRef{Path: strings.TrimSpace(requested)}
-	if err := protocol.ValidateWireTree(ref); err != nil {
-		return "", fmt.Errorf("workspace reference: %w", err)
-	}
-	return ref.Path, nil
 }

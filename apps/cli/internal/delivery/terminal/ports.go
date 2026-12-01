@@ -18,7 +18,7 @@ type Runtime interface {
 	PrepareInput(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
-	CreateSession(context.Context, conversation.CreateSession) (conversation.Session, error)
+	CreateSession(context.Context, string) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession, authoring.CommandID) (conversation.Session, error)
 	RollbackSession(context.Context, conversation.RollbackSession) (conversation.RollbackResult, error)
@@ -42,7 +42,6 @@ type ApprovalPolicy interface {
 }
 
 type Workspaces interface {
-	Resolve(context.Context, workspace.ResolveRequest) (workspace.Workspace, error)
 	List(context.Context) ([]workspace.Summary, error)
 	Diff(context.Context, workspace.DiffRequest) (workspace.Diff, error)
 	Search(context.Context, workspace.SearchRequest) (workspace.SearchResult, error)

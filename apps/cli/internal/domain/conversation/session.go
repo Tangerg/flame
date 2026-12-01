@@ -105,9 +105,6 @@ func (s SessionQuery) Normalize() (SessionQuery, error) {
 	if err := protocol.ValidateWireTree(protocol.ListSessionsRequest{Search: s.Search, IDPrefix: s.IDPrefix}); err != nil {
 		return SessionQuery{}, fmt.Errorf("session query: %w", err)
 	}
-	if err := (workspace.ResolveRequest{Path: s.Workspace}).Validate(); err != nil {
-		return SessionQuery{}, fmt.Errorf("session query: %w", err)
-	}
 	return s, nil
 }
 
@@ -443,17 +440,6 @@ func (c *Conversation) RestoreAttachedSnapshot(snapshot SessionSnapshot, stream 
 		return err
 	}
 	c.checkpoint = stream.HeadEventID
-	return nil
-}
-
-type CreateSession struct {
-	Workspace string
-}
-
-func (c CreateSession) Validate() error {
-	if err := (workspace.ResolveRequest{Path: strings.TrimSpace(c.Workspace)}).Validate(); err != nil {
-		return fmt.Errorf("session create: %w", err)
-	}
 	return nil
 }
 

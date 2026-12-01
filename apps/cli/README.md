@@ -158,6 +158,8 @@ through the client's filesystem. The terminal uses this same local directory for
 attachments, prompt editing, imports, and exports throughout Session switches.
 Remote workspace references retain their exact spelling and are interpreted and
 validated by the executing Runtime, including when it uses another operating system.
+The terminal sends the directory supplied to `/workspace` and `/relocate`
+with the Session command. Runtime resolves it when committing the change.
 
 Without `--session`, `flame run` commits the Session, first Run and acceptance
 receipt together. A refusal during Run preparation leaves the Session catalog

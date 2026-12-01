@@ -357,7 +357,6 @@ func resolveEntry(directory, entry string) (executableSource, string, error) {
 }
 
 func validateEntryPath(directory, entry string) (string, string, error) {
-	entry = strings.TrimSpace(entry)
 	if entry == "" || filepath.IsAbs(entry) || strings.Contains(entry, `\`) {
 		return "", "", fmt.Errorf("entry %q must be a relative slash-separated path", entry)
 	}

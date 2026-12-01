@@ -13,15 +13,15 @@ const (
 	maximumWorkspaceFilePageRequests = 40
 )
 
-func (r *Connection) Resolve(ctx context.Context, request workspace.ResolveRequest) (workspace.Workspace, error) {
-	if err := request.Validate(); err != nil {
-		return workspace.Workspace{}, err
+func optionalWorkspaceRef(path string) *protocol.WorkspaceRef {
+	if path == "" {
+		return nil
 	}
-	wire := protocol.ResolveWorkspaceRequest{}
-	if request.Path != "" {
-		wire.Ref = &protocol.WorkspaceRef{Path: request.Path}
-	}
-	resolved, err := r.client.ResolveWorkspace(ctx, wire, r.callOptions())
+	return &protocol.WorkspaceRef{Path: path}
+}
+
+func (r *Connection) Resolve(ctx context.Context, path string) (workspace.Workspace, error) {
+	resolved, err := r.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Ref: optionalWorkspaceRef(path)}, r.callOptions())
 	if err != nil {
 		return workspace.Workspace{}, classifyError(err)
 	}

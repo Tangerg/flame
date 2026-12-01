@@ -11,11 +11,12 @@ import (
 const commandPrefix = "/"
 
 func parseSlashCommand(line string) (name, argument string, ok bool) {
+	line = strings.TrimLeftFunc(line, unicode.IsSpace)
 	if !strings.HasPrefix(line, commandPrefix) {
 		return "", "", false
 	}
 	name, argument, _ = strings.Cut(strings.TrimPrefix(line, commandPrefix), " ")
-	return name, strings.TrimSpace(argument), true
+	return name, strings.TrimLeftFunc(argument, unicode.IsSpace), true
 }
 
 func splitCommandArgument(value string) (identity, remainder string, ok bool) {

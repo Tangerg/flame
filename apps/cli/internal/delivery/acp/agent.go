@@ -19,9 +19,9 @@ import (
 
 type Runtime interface {
 	runworkflow.Runtime
-	CreateSession(context.Context, conversation.CreateSession) (conversation.Session, error)
+	CreateSession(context.Context, string) (conversation.Session, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	Resolve(context.Context, workspace.ResolveRequest) (workspace.Workspace, error)
+	Resolve(context.Context, string) (workspace.Workspace, error)
 }
 
 type agent struct {
