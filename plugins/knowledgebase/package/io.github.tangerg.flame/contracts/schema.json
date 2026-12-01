@@ -335,10 +335,10 @@
       ],
       "type": "object"
     },
-    "CompareQuotesV1Input": {
+    "CompareQuotesV2Input": {
       "$ref": "#/$defs/QuoteComparisonInput"
     },
-    "CompareQuotesV1InputQuotesBasis": {
+    "CompareQuotesV2InputQuotesBasis": {
       "additionalProperties": false,
       "properties": {
         "currency": {
@@ -357,7 +357,7 @@
       ],
       "type": "object"
     },
-    "CompareQuotesV1InputWireMaterialCitation": {
+    "CompareQuotesV2InputWireMaterialCitation": {
       "additionalProperties": false,
       "properties": {
         "documentId": {
@@ -435,10 +435,10 @@
       ],
       "type": "object"
     },
-    "CompareQuotesV1Output": {
+    "CompareQuotesV2Output": {
       "$ref": "#/$defs/QuoteComparison"
     },
-    "CompareQuotesV1OutputQuotesBasis": {
+    "CompareQuotesV2OutputQuotesBasis": {
       "additionalProperties": false,
       "properties": {
         "currency": {
@@ -457,7 +457,7 @@
       ],
       "type": "object"
     },
-    "CompareQuotesV1OutputWireClaimEvidence": {
+    "CompareQuotesV2OutputWireClaimEvidence": {
       "additionalProperties": false,
       "properties": {
         "documentId": {
@@ -1548,7 +1548,7 @@
       "additionalProperties": false,
       "properties": {
         "basis": {
-          "$ref": "#/$defs/CompareQuotesV1OutputQuotesBasis"
+          "$ref": "#/$defs/CompareQuotesV2OutputQuotesBasis"
         },
         "rows": {
           "items": {
@@ -1578,7 +1578,7 @@
           "type": "string"
         },
         "basis": {
-          "$ref": "#/$defs/CompareQuotesV1InputQuotesBasis"
+          "$ref": "#/$defs/CompareQuotesV2InputQuotesBasis"
         },
         "offers": {
           "items": {
@@ -2472,7 +2472,7 @@
           "$ref": "#/$defs/Line"
         },
         "evidence": {
-          "$ref": "#/$defs/CompareQuotesV1OutputWireClaimEvidence"
+          "$ref": "#/$defs/CompareQuotesV2OutputWireClaimEvidence"
         },
         "label": {
           "type": "string"
@@ -2488,6 +2488,9 @@
             }
           ],
           "type": "string"
+        },
+        "termsEvidence": {
+          "$ref": "#/$defs/CompareQuotesV2OutputWireClaimEvidence"
         }
       },
       "required": [
@@ -2505,15 +2508,19 @@
           "type": "string"
         },
         "price": {
-          "$ref": "#/$defs/CompareQuotesV1InputWireMaterialCitation"
+          "$ref": "#/$defs/CompareQuotesV2InputWireMaterialCitation"
         },
         "terms": {
           "$ref": "#/$defs/Terms"
+        },
+        "termsSource": {
+          "$ref": "#/$defs/CompareQuotesV2InputWireMaterialCitation"
         }
       },
       "required": [
         "label",
         "price",
+        "termsSource",
         "terms"
       ],
       "type": "object"

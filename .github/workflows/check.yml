@@ -25,10 +25,18 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm install --global npm@"$NPM_VERSION"
+      - name: Stage English OCR data
+        run: |
+          tessdata=$(mktemp -d "$RUNNER_TEMP/flame-ocr.XXXXXX")
+          tessdata=$(cd "$tessdata" && pwd -P)
+          curl --fail --location --output "$tessdata/eng.traineddata" \
+            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata
+          echo "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  $tessdata/eng.traineddata" | shasum -a 256 --check
+          echo "FLAME_DELIVERABLES_TESSDATA=$tessdata" >> "$GITHUB_ENV"
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes apparmor-profiles bubblewrap util-linux libreoffice poppler-utils
+          sudo apt-get install --yes apparmor-profiles bubblewrap util-linux libreoffice poppler-utils tesseract-ocr
           sudo install -m 0644 /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/bwrap-userns-restrict
           sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
           bwrap --unshare-all --die-with-parent --new-session --cap-drop ALL \
@@ -37,6 +45,8 @@ jobs:
           echo "FLAME_DELIVERABLES_PDFINFO=/usr/bin/pdfinfo" >> "$GITHUB_ENV"
           echo "FLAME_DELIVERABLES_PDFTOPPM=/usr/bin/pdftoppm" >> "$GITHUB_ENV"
           echo "FLAME_DELIVERABLES_PDFTOTEXT=/usr/bin/pdftotext" >> "$GITHUB_ENV"
+          echo "FLAME_DELIVERABLES_TESSERACT=/usr/bin/tesseract" >> "$GITHUB_ENV"
+          echo "FLAME_DELIVERABLES_TOOL_ROOTS=[\"$FLAME_DELIVERABLES_TESSDATA\"]" >> "$GITHUB_ENV"
       - name: Install macOS renderers
         if: runner.os == 'macOS'
         run: |
@@ -50,18 +60,20 @@ jobs:
           sudo git -C "$ports" checkout --quiet --detach FETCH_HEAD
           (cd "$ports" && sudo /opt/local/bin/portindex)
           echo "file://$ports [default]" | sudo tee /opt/local/etc/macports/sources.conf
-          sudo /opt/local/bin/port -N install poppler
+          sudo /opt/local/bin/port -N install poppler tesseract
           office_executable=$(node tooling/office-toolchain.mjs --output "$GITHUB_WORKSPACE/out/toolchains")
           office_root=$(dirname "$(dirname "$office_executable")")
           echo "FLAME_DELIVERABLES_OFFICE=$office_executable" >> "$GITHUB_ENV"
           echo "FLAME_DELIVERABLES_PDFINFO=/opt/local/bin/pdfinfo" >> "$GITHUB_ENV"
           echo "FLAME_DELIVERABLES_PDFTOPPM=/opt/local/bin/pdftoppm" >> "$GITHUB_ENV"
           echo "FLAME_DELIVERABLES_PDFTOTEXT=/opt/local/bin/pdftotext" >> "$GITHUB_ENV"
-          echo "FLAME_DELIVERABLES_TOOL_ROOTS=[\"$office_root\",\"/opt/local\"]" >> "$GITHUB_ENV"
+          echo "FLAME_DELIVERABLES_TESSERACT=/opt/local/bin/tesseract" >> "$GITHUB_ENV"
+          echo "FLAME_DELIVERABLES_TOOL_ROOTS=[\"$office_root\",\"/opt/local\",\"$FLAME_DELIVERABLES_TESSDATA\"]" >> "$GITHUB_ENV"
       - run: make setup
       - run: make check
         env:
           FLAME_DELIVERABLES_NATIVE_TESTS: "1"
+          FLAME_DELIVERABLES_OCR_TESTS: "1"
       - if: runner.os == 'macOS'
         run: make check-author
   native:

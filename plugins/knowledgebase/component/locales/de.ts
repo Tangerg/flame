@@ -58,6 +58,9 @@ export const de = {
   quoteTargetCurrency: "Vergleichswährung (ISO-Code)",
   quoteUnit: "Gemeinsame Einheit",
   quoteOffer: "Lieferant und Angebot",
+  quoteTermsSource: "Beleg für Angebotsbedingungen",
+  quoteSelectTerms:
+    "Füge einen Beleg für die Angebotsbedingungen aus dieser Materialversion hinzu.",
   quoteSourceCurrency: "Angebotswährung (ISO-Code)",
   quoteRate: "Wechselkurs zur Vergleichswährung",
   quoteQuantity: "Menge in der gemeinsamen Einheit",

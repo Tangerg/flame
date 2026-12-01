@@ -296,9 +296,11 @@ Typed Memory entries also retain original decision, patch and target admission;
 terminal delivery consumes pending readouts and renders retry instructions.
 `application/mutation` shares exact replay admission across Run and Session
 workflows. Root composition opens Workbench lazily and supplies consumer-owned
-Runtime ports. Executable plugins live in `adapter/sideload`, with command contracts
-in `application/extensions`. Built-in Oolong block and tool presentations stay private
-to terminal; command output renderers stay private to `delivery/cmd`.
+Runtime ports. The CLI-local executable adapter lives in `adapter/sideload`,
+with command contracts in `application/extensions`. Runtime-installed terminal
+views use the public package catalog and captured invocation binding. Built-in
+Oolong block and tool presentations stay private to terminal; command output
+renderers stay private to `delivery/cmd`.
 
 Tool presentation consumes the SDK's canonical built-in names, shell arguments
 and normalized results, and Scope's filesystem and HTTP request types. Unknown
@@ -376,9 +378,10 @@ those local commands and their dependents for the current CLI process.
 
 `flame plugins call --request '<JSON>'` takes a `route` with the exact installation,
 digest, contribution, contract, method and target, plus an `input` string containing
-feature JSON. Memory, Schedules and Saved usage reports publish terminal forms on
-their installed business contracts. The pending-command file uses the nested
-route and retains the original input bytes.
+feature JSON. Installed packages publish their terminal management and native
+actions through [terminal views](../../plugins/README.md#terminal-views).
+The pending-command file uses the nested route and retains the original input
+bytes.
 
 `flame plugins providers` reads explicit provider choices. Use
 `flame plugins select-provider --request '{"role":"memory","installationId":"…","contribution":"memory-provider"}'`

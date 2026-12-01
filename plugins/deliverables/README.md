@@ -579,8 +579,10 @@ exercise the production confinement, actual DOCX/XLSX/PPTX rendering and observe
 workbook formula results. Ordinary tests remain independent of host renderer
 installation. For the mixed-PDF qualification, configure the Poppler and
 Tesseract settings and set `FLAME_DELIVERABLES_OCR_TESTS=1` when running
-`engine.native.test.ts`. The workspace CI jobs install LibreOffice and Poppler for
-native rendering checks. The native save panel requires qualification on macOS.
+`engine.native.test.ts` or the Runtime research scenario. Workspace CI
+configures LibreOffice, Poppler and Tesseract, and verifies the same English OCR
+data on both platforms before running checks. The native save panel requires
+qualification on macOS.
 
 The public component SDK now requires binary `saveFile`; `saveTextFile` has been
 removed from the host contract. Rebuild the host and external SDK consumers

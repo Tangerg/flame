@@ -123,11 +123,16 @@ that granted access to its native source.
 
 In a Project Session, use the installed `review-supplier-quotes` skill to
 review a supplier comparison in the conversation. The review button calls the
-captured comparison query for the exact source cells and confirmed terms.
-Its table shows the inspected prices and the standardized unit prices from
-Analysis. A changed price needs recheck and has no current normalized value.
+captured comparison query for the exact price cells, terms evidence and confirmed
+normalization inputs. For each offer, select a separate citation from the same
+material revision for the quoted terms. The table shows the inspected evidence
+and the standardized unit prices from Analysis. A change to either cited range
+withdraws that offer's calculation and the group summary until the offer is
+reviewed. Calculations for unaffected offers stay available.
 Open the original selection in Project research to review evidence or accept a
 new conclusion.
+Recreate existing quote-review panels with `flame.knowledgebase/compare-quotes.v2`
+to supply the terms citation.
 
 Use the installed `review-research-evidence` skill to verify competing evidence
 and reuse an accepted research method in a new Project Session. Open the

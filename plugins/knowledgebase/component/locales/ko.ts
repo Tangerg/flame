@@ -55,6 +55,8 @@ export const ko = {
   quoteTargetCurrency: "비교 통화(ISO 코드)",
   quoteUnit: "공통 단위",
   quoteOffer: "공급업체 및 견적 이름",
+  quoteTermsSource: "견적 조건 근거",
+  quoteSelectTerms: "이 자료 버전에서 견적 조건을 인용해 추가하세요.",
   quoteSourceCurrency: "견적 통화(ISO 코드)",
   quoteRate: "비교 통화 환율",
   quoteQuantity: "공통 단위로 환산한 수량",

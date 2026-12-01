@@ -8,12 +8,13 @@ Use the Project of the current Session. Read the retained pages with
 `read_knowledge_table`. In Project research, ask the user to verify any OCR
 price or unclear term against its original document. Keep the material ID,
 revision, page, line and inclusive columns for each selected price. Confirm the
-common currency and unit, each offer's currency conversion rate and quantity in
-that unit, and the applicable tax rate and inclusion. Use confirmed terms and
-decimal strings.
+common currency and unit, each offer's conversion rate and quantity in that
+unit, and the applicable tax rate and inclusion. Capture a separate
+`termsSource` citation from the same material revision for the quoted terms that
+inform those choices. Use confirmed terms and decimal strings.
 
 Use `ui_catalog` to discover the installed `knowledgebase-operations`
-contribution and its exact `flame.knowledgebase/compare-quotes.v1` query. In
+contribution and its exact `flame.knowledgebase/compare-quotes.v2` query. In
 `ui_present`, declare the captured query with id `compare`. Give the user a
 button whose `compare` event context contains the original Project, the
 selected Analysis installation, the common basis and the offers with their
@@ -26,9 +27,10 @@ Use the row fields `label`, `state`, `calculation/state`, `calculation/unitPrice
 `evidence/lastColumn`. Label the standardized unit price with the confirmed
 basis and show the returned rule from `/data/operations/compare/data/rule`.
 Keep the comparison and original price bound to the query output. A row in
-`recheck` retains the inspected excerpt and needs a new selection before
-comparison. An `unavailable` row has no accessible evidence. Leave missing
-values empty.
+`recheck` retains the inspected price and `termsEvidence` excerpts and needs
+new evidence before it can be compared. Open the excerpt whose `needsRecheck`
+is true. The group summary requires current evidence for the full selection.
+An `unavailable` row has no accessible evidence. Leave missing values empty.
 
 For more source context, offer a separate button for the original page using
 the captured `flame.knowledgebase/read.v1` query with the Project, material

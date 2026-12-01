@@ -53,6 +53,8 @@ export const zh = {
   quoteTargetCurrency: "比较币种（ISO 代码）",
   quoteUnit: "统一计价单位",
   quoteOffer: "供应商及报价标识",
+  quoteTermsSource: "报价条款证据",
+  quoteSelectTerms: "请从该材料版本添加一条报价条款的引用。",
   quoteSourceCurrency: "原报价币种（ISO 代码）",
   quoteRate: "换算为比较币种的汇率",
   quoteQuantity: "按统一单位计的数量",

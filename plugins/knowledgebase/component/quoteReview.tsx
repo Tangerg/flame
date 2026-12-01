@@ -28,7 +28,7 @@ import {
   type Citation,
 } from "./researchTarget";
 
-const compare = "flame.knowledgebase/compare-quotes.v1";
+const compare = "flame.knowledgebase/compare-quotes.v2";
 type Input = MethodInputs[typeof compare];
 type Result = MethodOutputs[typeof compare];
 type Operations = ReturnType<
@@ -36,6 +36,7 @@ type Operations = ReturnType<
 >;
 const emptyOffer = {
   label: "",
+  termsSource: "",
   currency: "",
   rate: "",
   commonQuantity: "",
@@ -43,6 +44,17 @@ const emptyOffer = {
   taxIncluded: false,
 };
 type OfferDraft = typeof emptyOffer;
+
+function citationPosition(citation: Citation): string {
+  const first = String(citation.firstLine);
+  const last = String(citation.lastLine);
+  const lines = first === last ? first : `${first}–${last}`;
+  const columns =
+    citation.firstColumn === undefined
+      ? ""
+      : ` · ${String(citation.firstColumn)}–${String(citation.lastColumn)}`;
+  return `${String(citation.page)}:${lines}${columns}`;
+}
 
 export function QuoteReview({
   context,
@@ -74,15 +86,27 @@ export function QuoteReview({
     error?: string;
   }>();
   const [providerError, setProviderError] = useState<string>();
-  const cells = citations.flatMap((price) =>
-    price.firstColumn === undefined
-      ? []
-      : [{ price, key: researchTarget(citationTarget(project, price)) }],
-  );
-  const uniqueCells = [
-    ...new Map(cells.map((cell) => [cell.key, cell])).values(),
+  const sources = [
+    ...new Map(
+      citations.map((citation) => [
+        researchTarget(citationTarget(project, citation)),
+        citation,
+      ]),
+    ),
   ];
-  const available = uniqueCells.length >= 2;
+  const cells = sources.flatMap(([key, price]) => {
+    if (price.firstColumn === undefined) return [];
+    const terms = new Map(
+      sources.filter(
+        ([sourceKey, source]) =>
+          sourceKey !== key &&
+          source.documentId === price.documentId &&
+          String(source.revision) === String(price.revision),
+      ),
+    );
+    return [{ key, price, terms }];
+  });
+  const available = cells.length >= 2;
 
   useEffect(() => {
     const owner = context.binding;
@@ -123,12 +147,17 @@ export function QuoteReview({
     : providers.length === 1
       ? providers[0]
       : "";
-  const offers = uniqueCells.flatMap(({ price, key }) => {
-    const draft = drafts[key];
-    if (!draft?.label.trim()) return [];
+  const named = cells.flatMap((cell) => {
+    const draft = drafts[cell.key];
+    return draft?.label.trim() ? [{ ...cell, draft }] : [];
+  });
+  const offers = named.flatMap(({ price, terms, draft }) => {
+    const termsSource = terms.get(draft.termsSource);
+    if (!termsSource) return [];
     return [
       {
         price,
+        termsSource,
         label: draft.label.trim(),
         terms: {
           currency: draft.currency.trim().toUpperCase(),
@@ -182,6 +211,7 @@ export function QuoteReview({
     request.basis.currency.length === 3 &&
     request.basis.unit &&
     offers.length >= 2 &&
+    offers.length === named.length &&
     offers.every(
       ({ terms }) =>
         terms.currency.length === 3 &&
@@ -235,14 +265,13 @@ export function QuoteReview({
               />
             </FormField>
           </FormRow>
-          {uniqueCells.map(({ price, key }) => {
+          {cells.map(({ price, key, terms }) => {
             const draft = drafts[key] ?? emptyOffer;
             return (
               <RecordGroup key={key}>
                 <Metadata>
                   {price.documentId} · v{String(price.revision)} ·{" "}
-                  {String(price.page)}:{String(price.firstLine)} ·{" "}
-                  {String(price.firstColumn)}–{String(price.lastColumn)}
+                  {citationPosition(price)}
                 </Metadata>
                 <FormField label={t("quoteOffer")}>
                   <TextField
@@ -255,6 +284,27 @@ export function QuoteReview({
                 </FormField>
                 {draft.label.trim() && (
                   <>
+                    {terms.size ? (
+                      <FormField label={t("quoteTermsSource")}>
+                        <Select
+                          label={t("quoteTermsSource")}
+                          value={
+                            terms.has(draft.termsSource)
+                              ? draft.termsSource
+                              : null
+                          }
+                          options={[...terms].map(([value, source]) => ({
+                            value,
+                            label: citationPosition(source),
+                          }))}
+                          onValueChange={(value) =>
+                            setTerm(key, "termsSource", value)
+                          }
+                        />
+                      </FormField>
+                    ) : (
+                      <Metadata>{t("quoteSelectTerms")}</Metadata>
+                    )}
                     <FormRow>
                       <FormField label={t("quoteSourceCurrency")}>
                         <TextField
@@ -335,20 +385,25 @@ export function QuoteReview({
                       : row.state,
                 )}
           </RecordBody>
-          {row.evidence && (
-            <Button
-              onClick={(event) =>
-                context.views?.open(
-                  context.component.componentId,
-                  researchTarget(citationTarget(project, row.evidence!)),
-                  event.currentTarget,
-                )
-              }
-            >
-              {row.evidence.title} · {String(row.evidence.page)}:
-              {String(row.evidence.firstLine)} · {row.evidence.excerpt}
-            </Button>
-          )}
+          {[row.evidence, row.termsEvidence].map((evidence) => {
+            if (!evidence) return null;
+            const target = researchTarget(citationTarget(project, evidence));
+            return (
+              <Button
+                key={target}
+                onClick={(event) =>
+                  context.views?.open(
+                    context.component.componentId,
+                    target,
+                    event.currentTarget,
+                  )
+                }
+              >
+                {evidence.title} · {citationPosition(evidence)} ·{" "}
+                {evidence.excerpt}
+              </Button>
+            );
+          })}
         </RecordGroup>
       ))}
       {result?.rule && <Metadata>{result.rule}</Metadata>}

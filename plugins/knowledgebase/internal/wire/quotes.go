@@ -2,12 +2,13 @@ package wire
 
 import "github.com/Tangerg/flame/plugins/knowledgebase/contracts/quotes"
 
-const CompareQuotes = "flame.knowledgebase/compare-quotes.v1"
+const CompareQuotes = "flame.knowledgebase/compare-quotes.v2"
 
 type SupplierQuote struct {
-	Label string           `json:"label" jsonschema:"minLength=1,maxLength=120"`
-	Price MaterialCitation `json:"price"`
-	Terms quotes.Terms     `json:"terms"`
+	Label       string           `json:"label" jsonschema:"minLength=1,maxLength=120"`
+	Price       MaterialCitation `json:"price"`
+	TermsSource MaterialCitation `json:"termsSource"`
+	Terms       quotes.Terms     `json:"terms"`
 }
 
 type QuoteSelection struct {
@@ -22,10 +23,11 @@ type QuoteComparisonInput struct {
 }
 
 type SupplierComparison struct {
-	Label       string         `json:"label"`
-	Evidence    *ClaimEvidence `json:"evidence,omitempty"`
-	State       ClaimState     `json:"state"`
-	Calculation *quotes.Line   `json:"calculation,omitempty"`
+	Label         string         `json:"label"`
+	Evidence      *ClaimEvidence `json:"evidence,omitempty"`
+	TermsEvidence *ClaimEvidence `json:"termsEvidence,omitempty"`
+	State         ClaimState     `json:"state"`
+	Calculation   *quotes.Line   `json:"calculation,omitempty"`
 }
 
 type QuoteComparison struct {

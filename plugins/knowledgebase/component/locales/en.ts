@@ -55,6 +55,9 @@ export const en = {
   quoteTargetCurrency: "Comparison currency (ISO code)",
   quoteUnit: "Common unit",
   quoteOffer: "Supplier and quote label",
+  quoteTermsSource: "Terms evidence",
+  quoteSelectTerms:
+    "Add a citation for the offer terms from this material revision.",
   quoteSourceCurrency: "Quoted currency (ISO code)",
   quoteRate: "Exchange rate to comparison currency",
   quoteQuantity: "Quantity in the common unit",

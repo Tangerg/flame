@@ -58,7 +58,7 @@ func define() (*plugincontract.Capability, error) {
 	}
 	compareQuotes, err := pluginmcp.NewMethod[wire.QuoteComparisonInput, wire.QuoteComparison](frame.MethodConfig{
 		Name: wire.CompareQuotes, Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Compare current supplier price cells in a Project using the selected Analysis installation and explicit currency, quantity, and tax terms.",
+		Description: "Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary.",
 	})
 	if err != nil {
 		return nil, err

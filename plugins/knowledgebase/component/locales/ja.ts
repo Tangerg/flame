@@ -56,6 +56,8 @@ export const ja = {
   quoteTargetCurrency: "比較通貨（ISO コード）",
   quoteUnit: "共通単位",
   quoteOffer: "仕入先と見積もり名",
+  quoteTermsSource: "見積もり条件の根拠",
+  quoteSelectTerms: "この資料の版から見積もり条件の引用を追加してください。",
   quoteSourceCurrency: "見積もり通貨（ISO コード）",
   quoteRate: "比較通貨への換算レート",
   quoteQuantity: "共通単位での数量",

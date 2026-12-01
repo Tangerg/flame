@@ -56,6 +56,9 @@ export const fr = {
   quoteTargetCurrency: "Devise de comparaison (code ISO)",
   quoteUnit: "Unité commune",
   quoteOffer: "Fournisseur et offre",
+  quoteTermsSource: "Source des conditions",
+  quoteSelectTerms:
+    "Ajoutez une citation des conditions de l’offre tirée de cette version du document.",
   quoteSourceCurrency: "Devise de l’offre (code ISO)",
   quoteRate: "Taux de change vers la devise de comparaison",
   quoteQuantity: "Quantité dans l’unité commune",

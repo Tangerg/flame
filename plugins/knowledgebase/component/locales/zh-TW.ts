@@ -53,6 +53,8 @@ export const zhTW = {
   quoteTargetCurrency: "比較幣別（ISO 代碼）",
   quoteUnit: "統一計價單位",
   quoteOffer: "供應商及報價名稱",
+  quoteTermsSource: "報價條款證據",
+  quoteSelectTerms: "請從該資料版本新增一項報價條款的引用。",
   quoteSourceCurrency: "原報價幣別（ISO 代碼）",
   quoteRate: "換算為比較幣別的匯率",
   quoteQuantity: "以統一單位計算的數量",

@@ -11,7 +11,7 @@ import (
 )
 
 var errAnalysisUnavailable = errors.New("knowledge base: enable and select an Analysis installation to compare supplier quotes")
-var errQuoteSelection = errors.New("knowledge base: choose a label and an exact price cell for each supplier offer")
+var errQuoteSelection = errors.New("knowledge base: choose a label, price cell and terms evidence from the same material revision for each offer")
 
 func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonInput) (wire.QuoteComparison, error) {
 	var empty wire.QuoteComparison
@@ -27,20 +27,34 @@ func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonI
 	positions := make([]int, 0, len(input.Offers))
 	err := l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
 		for index, offer := range input.Offers {
-			if strings.TrimSpace(offer.Label) == "" || offer.Price.FirstLine != offer.Price.LastLine || offer.Price.FirstColumn == 0 {
+			price, terms := offer.Price, offer.TermsSource
+			if strings.TrimSpace(offer.Label) == "" || price.FirstLine != price.LastLine || price.FirstColumn == 0 ||
+				terms.DocumentID != price.DocumentID || terms.Revision != price.Revision || terms == price {
 				return errQuoteSelection
 			}
 			row := &view.Rows[index]
 			row.Label, row.State = offer.Label, wire.ClaimUnavailable
-			evidence, err := l.store.readEvidence(ctx, input.Project, offer.Price)
+			current, original, err := l.store.resolveSource(ctx, input.Project, price.DocumentID, price.Revision)
 			if errors.Is(err, knowledge.ErrNotFound) {
 				continue
 			}
 			if err != nil {
 				return err
 			}
+			evidence, err := original.evidence(current, price)
+			if err != nil {
+				return err
+			}
+			termsEvidence, err := original.evidence(current, terms)
+			if err != nil {
+				return err
+			}
+			if strings.TrimSpace(termsEvidence.Excerpt) == "" {
+				return errQuoteSelection
+			}
 			row.Evidence = &evidence
-			if evidence.NeedsRecheck {
+			row.TermsEvidence = &termsEvidence
+			if evidence.NeedsRecheck || termsEvidence.NeedsRecheck {
 				row.State = wire.ClaimRecheck
 				continue
 			}
@@ -67,6 +81,9 @@ func (l *library) compareQuotes(ctx context.Context, input wire.QuoteComparisonI
 	for index, position := range positions {
 		view.Rows[position].Calculation = &result.Lines[index]
 	}
-	view.Rule, view.Summary = result.Rule, result.Summary
+	view.Rule = result.Rule
+	if len(positions) == len(view.Rows) {
+		view.Summary = result.Summary
+	}
 	return view, nil
 }

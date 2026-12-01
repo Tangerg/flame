@@ -491,10 +491,10 @@
       }
     },
     {
-      "name": "flame.knowledgebase/compare-quotes.v1",
+      "name": "flame.knowledgebase/compare-quotes.v2",
       "kind": "query",
       "target": "installation",
-      "description": "Compare current supplier price cells in a Project using the selected Analysis installation and explicit currency, quantity, and tax terms.",
+      "description": "Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary.",
       "input": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM": {
@@ -650,11 +650,15 @@
               },
               "terms": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.VGVybXM"
+              },
+              "termsSource": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg"
               }
             },
             "required": [
               "label",
               "price",
+              "termsSource",
               "terms"
             ],
             "type": "object"
@@ -906,6 +910,9 @@
                   }
                 ],
                 "type": "string"
+              },
+              "termsEvidence": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ"
               }
             },
             "required": [

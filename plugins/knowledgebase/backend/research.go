@@ -44,6 +44,10 @@ func (s *store) readEvidence(ctx context.Context, project string, citation wire.
 	if err != nil {
 		return wire.ClaimEvidence{}, err
 	}
+	return original.evidence(current, citation)
+}
+
+func (original materialSource) evidence(current materialSource, citation wire.MaterialCitation) (wire.ClaimEvidence, error) {
 	before, valid := citation.Excerpt(original.Text)
 	if !valid {
 		return wire.ClaimEvidence{}, errClaimInvalid

@@ -6,7 +6,7 @@ Generated from the feature's Go-owned method contracts.
 | --- | --- | --- | --- |
 | `flame.knowledgebase/accept-claim.v1` | command | installation | Accept an exact research statement and reason with validated citations in one Project. |
 | `flame.knowledgebase/accept-work.v1` | command | installation | Accept a reusable method version, current claim revisions, and exact native Project deliverable bytes. |
-| `flame.knowledgebase/compare-quotes.v1` | query | installation | Compare current supplier price cells in a Project using the selected Analysis installation and explicit currency, quantity, and tax terms. |
+| `flame.knowledgebase/compare-quotes.v2` | query | installation | Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary. |
 | `flame.knowledgebase/correct-pdf-page.v1` | command | installation | Correct one inspected page at its current material revision and retain the exact native PDF and render reference. |
 | `flame.knowledgebase/delete.v1` | command | installation | Delete a document and its index at the inspected revision. |
 | `flame.knowledgebase/import-pdf.v1` | command | installation | Index a Project PDF from an exact render owned by the selected Deliverables installation. |
