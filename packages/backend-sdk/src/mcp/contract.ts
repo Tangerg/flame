@@ -1,13 +1,13 @@
-import { createHash } from "node:crypto";
 import {
   Capability as PortableCapability,
+  digestJSON,
+  exactFields,
   type MethodDescriptor,
 } from "@frame/sdk/node";
-import { canonicalJSON, freezeJSON } from "@frame/sdk/json";
+import { freezeJSON } from "@frame/sdk/json";
 import { validName } from "@frame/sdk";
 import wire from "./protocol.generated.json";
 
-export { canonicalJSON, freezeJSON } from "@frame/sdk/json";
 export type { MethodDescriptor } from "@frame/sdk/node";
 export type Method = ReturnType<PortableCapability["method"]>;
 export const PROTOCOL = wire.constants.protocol;
@@ -25,10 +25,6 @@ export interface CapabilityDescriptor {
   readonly methods: readonly MethodDescriptor[];
 }
 
-export function digestJSON(value: unknown): string {
-  return createHash("sha256").update(canonicalJSON(value)).digest("hex");
-}
-
 export function validCommand(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -36,27 +32,6 @@ export function validCommand(value: unknown): value is string {
     !/\p{Surrogate}/u.test(value) &&
     [...value].length <= wire.limits.maxCommandIDCharacters
   );
-}
-
-export function compareTokens(left: string, right: string): number {
-  return Buffer.compare(Buffer.from(left), Buffer.from(right));
-}
-
-export function exactFields(
-  value: unknown,
-  required: readonly string[],
-  optional: readonly string[] = [],
-): asserts value is Record<string, unknown> {
-  if (
-    value === null ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    required.some((key) => !Object.hasOwn(value, key)) ||
-    Object.keys(value).some(
-      (key) => !required.includes(key) && !optional.includes(key),
-    )
-  )
-    throw new Error("plugin: invalid protocol members");
 }
 
 export function declareMethod(source: unknown): Method {

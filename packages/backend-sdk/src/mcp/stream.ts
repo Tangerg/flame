@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { exactFields, type Method } from "./contract.ts";
+import { exactFields } from "@frame/sdk/node";
+import type { Method } from "./contract.ts";
 import { callbackRef, callHost, streamDelivery } from "./callback.ts";
 import type { CallContext } from "./invocation.ts";
 
