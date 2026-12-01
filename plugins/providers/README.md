@@ -71,9 +71,12 @@ request extensions from `anthropic-compatible/anthropic_request` and
 
 The backend retains original command input and results in its private database.
 An interrupted exchange remains unconfirmed and cannot be sent again under the
-same command identity. Scope collects the acknowledged deltas and preserves the
-provider binding's refusal when request preparation fails. The stream receipt
-stores the digest of the complete Scope response and any observed failure.
+same command identity. A redirect during a POST exchange produces a provider
+refusal before a second request can be sent under that receipt. Read-only
+discovery follows Scope's origin policy. Scope collects the acknowledged deltas
+and preserves the provider binding's refusal when request preparation fails.
+The stream receipt stores the digest of the complete Scope response and any
+observed failure.
 Runtime verifies the digest before delivering the ending delta. Closing a handle
 fences new work and joins accepted exchanges. Private connections and receipts
 contain secrets and stay in backend storage.
