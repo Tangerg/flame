@@ -378,7 +378,6 @@ export class Backend {
     for (const value of contributions) {
       exactFields(value, ["id", "export", "requires"], ["background"]);
       if (
-        typeof value.id !== "string" ||
         !validName(value.id) ||
         ids.has(value.id) ||
         typeof value.export !== "string" ||

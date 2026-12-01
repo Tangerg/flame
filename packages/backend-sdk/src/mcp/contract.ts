@@ -104,15 +104,13 @@ export class Capability {
       reference: descriptor.reference,
       methods: descriptor.methods,
     });
-    const methods = [...this.portable.descriptor.methods].sort((left, right) =>
-      compareTokens(left.name, right.name),
-    );
+    const methods = this.portable.descriptor.methods;
     this.descriptor = Object.freeze({
       protocol: PROTOCOL,
       reference: this.portable.descriptor.reference,
       composition: descriptor.composition,
       scope: descriptor.scope,
-      methods: Object.freeze(methods),
+      methods,
     });
     this.identity = digestJSON({
       ...this.descriptor,

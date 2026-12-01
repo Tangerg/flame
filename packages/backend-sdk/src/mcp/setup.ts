@@ -38,7 +38,6 @@ export function validateRequirements(
   for (const dependency of dependencies) {
     exactFields(dependency, ["id", "contract", "optional", "bindings"]);
     if (
-      typeof dependency.id !== "string" ||
       !validName(dependency.id) ||
       requirements.has(dependency.id) ||
       typeof dependency.optional !== "boolean" ||
@@ -69,9 +68,7 @@ function validateSetupBinding(
     "contract",
   ]);
   if (
-    typeof binding.installationId !== "string" ||
     !validName(binding.installationId) ||
-    typeof binding.contribution !== "string" ||
     !validName(binding.contribution) ||
     !validDigest(binding.digest) ||
     new Capability(binding.contract).identity !== contract.identity
@@ -100,7 +97,6 @@ export function assertBackground(background: unknown): void {
   exactFields(background, ["scope", "reference"]);
   if (
     background.scope !== InvocationScope.Installation ||
-    typeof background.reference !== "string" ||
     !validName(background.reference)
   )
     throw new Error("plugin: background must identify its installation");

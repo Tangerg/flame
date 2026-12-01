@@ -141,9 +141,6 @@ export class ComponentModules {
   #sealed = false;
   #retiring?: Promise<void>;
   #phase: DocumentPhase = "active";
-  // An acquisition completes only after this Realm's control pump prepares its plan.
-  // Concurrent acquisitions can hold every browser connection to the Runtime origin
-  // and starve the pump they wait for, so the Realm admits one at a time.
   readonly #reloadListeners = new Set<() => void>();
 
   constructor(
