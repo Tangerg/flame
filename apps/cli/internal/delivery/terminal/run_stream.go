@@ -123,6 +123,10 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbenc
 			if errors.Is(err, conversation.ErrOpeningRetired) {
 				return errors.Join(err, r.retireQueuedCommand(input.SessionID, input.CommandID))
 			}
+			if mutation.OutcomeUnknown(err) {
+				r.report(workbenchRunOutbox, pendingInputIssue(input.CommandID, err))
+				return err
+			}
 			return errors.Join(err, r.requeueDefinitivelyRefusedStart(input, err))
 		},
 	})
@@ -160,9 +164,9 @@ func (r *runs) acceptStartedRun(input authoring.StartRun, runID string) {
 }
 
 func (r *runs) requeueDefinitivelyRefusedStart(input authoring.StartRun, failure error) error {
-	callFailure, refused := errors.AsType[*startRunCallError](failure)
+	_, refused := errors.AsType[*startRunCallError](failure)
 	_, dispatchingPresent := r.queue.Dispatching(input.SessionID)
-	if !refused || mutation.OutcomeUnknown(callFailure.err) || !dispatchingPresent {
+	if !refused || !dispatchingPresent {
 		return nil
 	}
 	if err := r.queue.RequeueDispatch(input.SessionID, input.CommandID); err != nil {

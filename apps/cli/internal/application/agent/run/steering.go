@@ -156,14 +156,15 @@ func RecoverSteer(
 	if !exists {
 		return SteerResult{}, nil
 	}
+	result := SteerResult{Pending: pending}
 	receipt, err := readRunAcceptance(ctx, runtime, protocol.RunCommandSteer, pending.CommandID(), pending.Replay(), policy)
 	if err != nil {
-		return SteerResult{}, err
+		return result, err
 	}
 	if receipt.Type == protocol.RunAcceptanceNotRecorded {
-		return SteerResult{}, fmt.Errorf("%w: Runtime has not recorded the Steer; use /retry-input %s to submit it again", authoring.ErrCommandOutcomeUnknown, pending.CommandID())
+		return result, fmt.Errorf("%w: Runtime has not recorded the original steer", authoring.ErrCommandOutcomeUnknown)
 	}
-	result, err := (SteerResult{Pending: pending}).withAcceptance(receipt)
+	result, err = result.withAcceptance(receipt)
 	if err != nil {
 		return SteerResult{}, err
 	}

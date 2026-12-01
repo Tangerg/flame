@@ -168,7 +168,7 @@ func (s *steerDesk) settleSteer(result runworkflow.SteerResult, deliveryErr erro
 		s.composer.replaceDraft(recovered)
 		s.notify("steer run failed: " + deliveryErr.Error())
 	case mutation.Unknown:
-		s.notify(fmt.Sprintf("steer unconfirmed · /retry-input %s · %v", result.Pending.CommandID(), deliveryErr))
+		s.report(workbenchSteerOutbox, pendingInputIssue(result.Pending.CommandID(), deliveryErr))
 	default:
 		s.notify("steer settlement returned an invalid outcome")
 	}

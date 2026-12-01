@@ -8,8 +8,13 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
+
+func pendingInputIssue(key authoring.CommandID, err error) error {
+	return fmt.Errorf("unconfirmed · /retry-input %s · %w", key, err)
+}
 
 // Explicit retry keeps the user's original command, target and reviewed answers.
 func (a *app) retryInput(key string) error {
@@ -99,9 +104,11 @@ func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
 				r.settleAcknowledgedResume(command.CommandID)
 				return
 			}
-			if !mutation.OutcomeUnknown(err) {
-				err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, command.CommandID))
+			if mutation.OutcomeUnknown(err) {
+				r.report(workbenchResumeOutbox, pendingInputIssue(command.CommandID, err))
+				return
 			}
+			err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, command.CommandID))
 			r.link.message("reconcile earlier interrupt delivery: " + err.Error())
 		})
 	})
@@ -145,6 +152,9 @@ func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
 			switch {
 			case err == nil || errors.Is(err, conversation.ErrOpeningRetired):
 				err = r.retireQueuedCommand(command.SessionID, command.CommandID)
+			case mutation.OutcomeUnknown(err):
+				r.report(workbenchRunOutbox, pendingInputIssue(command.CommandID, err))
+				return
 			default:
 				err = fmt.Errorf("reconcile pending run: %w", err)
 			}

@@ -38,7 +38,7 @@ func openTerminalSession(
 			if !mutation.OutcomeUnknown(err) {
 				return openedSession{}, failure
 			}
-			opened.steerIssue = failure
+			opened.steerIssue = pendingInputIssue(recovered.Pending.CommandID(), failure)
 		}
 		opened.steer = recovered
 		if pending, ok := authoring.PendingSessionRollback(sessionID); ok && pending.Restoration == nil {

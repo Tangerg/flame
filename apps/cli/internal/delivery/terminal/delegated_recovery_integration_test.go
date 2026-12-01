@@ -122,7 +122,15 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				Hooks: connection.Hooks(), Feedback: connection.Feedback(),
 				SessionID: session.ID, OpenWorkbench: openWorkbench, Settings: settings.Default(),
 			})
-			if !pendingAtStartup {
+			if pendingAtStartup {
+				host.Shows(t, "/retry-input")
+				if len(backend.observed) != 0 {
+					t.Fatal("opening the workbench resubmitted the saved decision")
+				}
+				if !host.Type("/retry-input "+string(stagedCommand)) || !host.Press(input.Enter) {
+					t.Fatal("terminal refused the original saved decision")
+				}
+			} else {
 				host.Shows(t, "Tool approval")
 				host.Press(input.Enter)
 			}

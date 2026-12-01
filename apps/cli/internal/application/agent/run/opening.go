@@ -110,7 +110,7 @@ func openCommand(
 			return Opening{}, err
 		}
 		if receipt.Type == protocol.RunAcceptanceNotRecorded {
-			return Opening{}, fmt.Errorf("%w: Runtime has not recorded the original %s; use /retry-input %s to submit it again", authoring.ErrCommandOutcomeUnknown, operation, key)
+			return Opening{}, fmt.Errorf("%w: Runtime has not recorded the original %s", authoring.ErrCommandOutcomeUnknown, operation)
 		}
 		return recordedOpening(receipt, corresponds)
 	}
