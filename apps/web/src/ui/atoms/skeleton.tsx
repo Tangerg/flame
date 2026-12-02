@@ -96,19 +96,21 @@ export function SkeletonList({
   variant = "stacked",
 }: {
   count?: number;
-  label?: string;
+  label?: string | null;
   variant?: SkeletonListVariant;
 }) {
+  const announcesLoading = label !== null;
+  const Container = announcesLoading ? "output" : "div";
   return (
-    <output
+    <Container
       {...stylex.props(variant === "compact" ? styles.listCompact : styles.listStacked)}
       aria-busy="true"
-      aria-live="polite"
+      aria-live={announcesLoading ? "polite" : undefined}
     >
-      <span className="sr-only">{label}</span>
+      {announcesLoading && <span className="sr-only">{label}</span>}
       {Array.from({ length: count }, (_, i) => (
         <SkeletonRow key={i} variant={variant} />
       ))}
-    </output>
+    </Container>
   );
 }

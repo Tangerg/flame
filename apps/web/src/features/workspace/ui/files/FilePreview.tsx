@@ -327,7 +327,7 @@ export function FilePreview({
   );
   const {
     cwd,
-    read: { isPlaceholderData, isFetching, error, refetch },
+    read: { isFetching, error, refetch },
     page,
     targetLine,
     data,
@@ -345,6 +345,7 @@ export function FilePreview({
     awaitingPrevious,
     displayedViewer,
     setDisplayedMode,
+    requestPending,
     retainedPending,
     pagePending,
     moreBefore,
@@ -389,7 +390,7 @@ export function FilePreview({
     retainedPrevious,
     awaitingPrevious,
     retainedPending,
-    placeholderFetching: isPlaceholderData && isFetching,
+    requestPending,
   });
 
   const readable = data !== undefined && !unsupported;
@@ -423,7 +424,10 @@ export function FilePreview({
         <>
           <FileReadNotice
             announcement={
-              unsupportedTitle ?? failureTitle ?? (pagePending ? t("common.loading") : statusLabel)
+              unsupportedTitle ??
+              failureTitle ??
+              statusLabel ??
+              (loading || pagePending ? t("common.loading") : undefined)
             }
             feedback={
               refreshFailed
@@ -515,6 +519,7 @@ export function FilePreview({
             refetch,
           })}
           skeletonCount={12}
+          loadingLabel={null}
           error={readError}
         >
           {(items) => (

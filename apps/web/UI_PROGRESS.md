@@ -5427,9 +5427,52 @@ result for the current request.
 
 The observed behavior fulfills the replacement and return contract in
 the recorded Lab. `make setup`, `make stage-web`, all five Lab documents,
-strict signature verification and `git diff --check` passed. The next
-replay can hold two distinct line requests for the same file and check
-whether the pending line is identifiable before either result arrives.
+strict signature verification and `git diff --check` passed.
+
+#### Name the line being opened
+
+At `87ce98799`, a replay of Workspace `dock-files` with
+`agent-state=table-reading` put `line-window.txt:40` and
+`line-window.txt:160` in Observation 18. The loopback provider held both
+line windows. The header showed the same filename for either selection,
+and the native accessibility tree exposed the generic **Loading…**.
+
+The file reader now names the requested line while its current query
+fetches the first accepted data for that window. The header and the
+existing polite status use the same localized label. The preview's
+status handles loading feedback, and the shared skeleton draws the
+placeholder. A background refresh with accepted data keeps the range
+summary.
+
+- Signed Wails at Actual Size, 1121 × 950, a 320 px Dock and 18 px text
+  showed **Going to line 40** and then **Going to line 160** in English
+  light with motion off. Escape focused the first reference. Tab and
+  Enter opened the second. The first result arrived after its abort
+  signal, and the status still named line 160 beside the focused
+  Composer. Delivery of the active result replaced the status with
+  **Lines 160–360 of 360**, with Source starting at line 160.
+- Chinese dark with Blue (`#3B82F6`) and full motion repeated both
+  pending states. A pointer click opened the second reference, and
+  both the header and the native accessibility tree showed
+  `正在跳转到第 160 行`. The old result left the status and the
+  edited Chinese draft in place. Pointer Back returned focus to the
+  second reference after the active window arrived.
+- From the accepted English window, a held jump to line 361 named
+  that target while keeping Source. The rejection replaced the pending
+  status and retained the range and Go to line focus. Back returned to
+  the second reference, and Command-L resumed the exact draft. The
+  separate **Data view** Lab loading variant still exposed its label.
+
+The native check covered recorded provider responses and the macOS
+accessibility tree. Web typecheck, 93 Web contracts, 932 keys across
+eight locales, five Lab documents, 26 bundle tests and the production
+artifact graph, workspace boundaries, scoped Prettier and
+`git diff --check` passed. The scoped interface and Web Design
+Guidelines reviews found no actionable regressions.
+[Lab reproduction](lab/README.md#use)
+
+The next replay can hold **Open from start** after a rejected opening
+reference and check return to the original link while recovery loads.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

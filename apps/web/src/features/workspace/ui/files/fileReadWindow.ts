@@ -97,6 +97,7 @@ export function useFileReadWindow(
   const request = resolving ? undefined : fileReadRequest(cwd, requestedViewer);
   const read = useWorkspaceReadFile(request);
   const acceptedData = read.isPlaceholderData ? undefined : read.data;
+  const requestPending = request !== undefined && acceptedData === undefined && read.isFetching;
   // Use the current viewer's exact read while its proposed replacement is unavailable.
   const previousRequest =
     transition && acceptedData === undefined && !resolving
@@ -105,7 +106,7 @@ export function useFileReadWindow(
   const previousData = useCachedWorkspaceReadFile(previousRequest);
   const data = previousRequest ? previousData : read.data;
   const retainedPrevious = previousData !== undefined;
-  const retainedPending = retainedPrevious && read.isFetching;
+  const retainedPending = retainedPrevious && requestPending;
   const loading = resolving || (data === undefined && (read.isPending || read.isPlaceholderData));
   const shown = acceptedData !== undefined || retainedPrevious;
   const displayedViewer = retainedPrevious ? viewer : requestedViewer;
@@ -224,6 +225,7 @@ export function useFileReadWindow(
       navigation.updateFileViewer(intent, (current) =>
         current.mode === mode ? current : { ...current, mode },
       ),
+    requestPending,
     retainedPending,
     pagePending,
     moreBefore,
@@ -260,7 +262,7 @@ interface FileReadFacts {
   retainedPrevious: boolean;
   awaitingPrevious: boolean;
   retainedPending: boolean;
-  placeholderFetching: boolean;
+  requestPending: boolean;
 }
 
 // A line jump either waits, is rejected while the previous read stays, or fails.
@@ -272,7 +274,7 @@ function describeJump(t: Translate, read: FileReadFacts) {
     jump && read.retainedPrevious && read.error != null
       ? t("file.error.requestedLine", { line: read.targetLine })
       : undefined;
-  const pending = jump && (read.awaitingPrevious ? read.retainedPending : read.placeholderFetching);
+  const pending = jump && read.requestPending;
   const pendingLabel = pending ? t("file.goToLine.pending", { line: read.targetLine }) : undefined;
   return {
     rejectedJump,

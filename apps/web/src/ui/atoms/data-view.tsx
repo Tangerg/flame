@@ -20,7 +20,8 @@ interface Props<T> {
   failure?: unknown;
   skeletonCount?: number;
   skeletonVariant?: SkeletonListVariant;
-  loadingLabel?: string;
+  // Pass null when the caller announces loading in its own live region.
+  loadingLabel?: string | null;
   empty?: EmptyConfig;
   unsupported?: UnsupportedConfig;
   error?: Partial<Omit<EmptyConfig, "icon">> & { retryLabel?: string };
@@ -49,7 +50,7 @@ export function DataView<T>({
       <SkeletonList
         count={skeletonCount}
         variant={skeletonVariant}
-        label={loadingLabel ?? t("common.loading")}
+        label={loadingLabel === undefined ? t("common.loading") : loadingLabel}
       />
     );
   }
