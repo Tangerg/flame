@@ -418,6 +418,7 @@ export const zh = {
   "comments.all": "全部",
   "comments.none": "还没有评论。",
   "comments.noneOpen": "没有未解决的评论。",
+  "comments.originalRevision": "原始修订版本",
   "comments.gone": "已不在当前修订中",
   "comments.document": "整份文档",
   "comments.resolved": "已解决",

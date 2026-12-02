@@ -418,6 +418,7 @@ export const zhTW = {
   "comments.all": "全部",
   "comments.none": "還沒有留言。",
   "comments.noneOpen": "沒有未解決的留言。",
+  "comments.originalRevision": "原始修訂版本",
   "comments.gone": "已不在目前修訂中",
   "comments.document": "整份文件",
   "comments.resolved": "已解決",

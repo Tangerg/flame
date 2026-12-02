@@ -255,10 +255,7 @@ export function SlideStudio({
           state={state}
           document={live.document}
           selection={slideComment(savedSlide, element?.id, t)}
-          describe={(anchor) =>
-            describeSlideObject(savedLayout, anchor.object!, t)
-          }
-          onLocate={locate}
+          describe={(object) => describeSlideObject(savedLayout, object, t)}
           handoff={handoff}
           dateTime={dateTime}
           t={t}

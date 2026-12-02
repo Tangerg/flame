@@ -385,8 +385,7 @@ export function WorkbookStudio({
           state={state}
           document={live.document}
           selection={cellComment(sheet, focusRef, t)}
-          describe={(anchor) => describeCell(layout, anchor.object!, t)}
-          onLocate={locate}
+          describe={(object) => describeCell(layout, object, t)}
           handoff={handoff}
           dateTime={dateTime}
           t={t}

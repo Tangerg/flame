@@ -42,10 +42,10 @@ export class DocumentNavigation {
     return () => this.#listeners.delete(listener);
   };
 
-  open = ({ id, revision }: Selection) => {
+  open = (selection: DocumentSelection) => {
     if (this.signal.aborted) return;
     this.#retireLink();
-    this.#select({ id, revision });
+    this.#select({ ...selection });
   };
 
   replace(previous: Selection | undefined, next: Selection) {

@@ -201,10 +201,11 @@ settles the suggestion once, and the model can read the outcome.
 
 "Comments" holds threads anchored where they were made: the revision, the
 editor's object (a slide or element, a cell or a block) and that object's text
-then. A thread is listed under the object as the shown revision names it; when
-that revision no longer has the object, the thread says so and keeps its quote.
-Block identities are positions, so on another revision a block counts as the
-anchored one only while its text still matches. People open, reply to, resolve
+then. A Word block's position belongs to its original revision. Showing its
+thread from a different revision opens that exact revision and block. A cell,
+slide or element can be shown in the current revision while its identity is
+present there. If it is gone, the thread opens the original location and retains
+its quote. People open, reply to, resolve
 and reopen threads; the model reads them with `threads` and answers with
 `reply`, optionally naming the revision that addresses the comment, and never
 resolves one. "Hand to Agent" carries a thread's identity and its first

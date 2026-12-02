@@ -440,6 +440,7 @@ export const ja = {
   "comments.all": "すべて",
   "comments.none": "コメントはまだありません。",
   "comments.noneOpen": "未解決のコメントはありません。",
+  "comments.originalRevision": "元のリビジョン",
   "comments.gone": "このリビジョンにはもうありません",
   "comments.document": "ドキュメント全体",
   "comments.resolved": "解決済み",

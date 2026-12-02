@@ -18,8 +18,6 @@ import { formatTimestamp } from "./archive";
 import { selectionPreamble, type LiveState, type useHandoff } from "./live";
 import type { DocumentRead, Thread } from "./types";
 
-export type Anchor = Thread["anchor"];
-
 // What a new comment is anchored to: the editor's selected object and its
 // text now, or the whole document.
 export type CommentTarget = { object: string; quote: string; label: string };
@@ -29,6 +27,27 @@ export function quoteOf(text: string): string {
   return characters.length > FIELD_LIMITS.quote
     ? characters.slice(0, FIELD_LIMITS.quote - 1).join("") + "…"
     : text;
+}
+
+export function commentLocation(
+  { documentId, anchor }: Thread,
+  viewed: DocumentRead["revision"],
+  describe: (object: string) => string | undefined,
+  t: Translate,
+) {
+  const { object, revision } = anchor;
+  if (!object) return { label: t("comments.document") };
+  const atSource = revision === viewed.id;
+  // Word reuses block positions after insertions and deletions.
+  const label =
+    atSource || viewed.format !== "docx" ? describe(object) : undefined;
+  if (label)
+    return { label, target: { id: documentId, revision: viewed.id, object } };
+  if (atSource) return { label: t("comments.gone") };
+  return {
+    label: t("comments.originalRevision"),
+    target: { id: documentId, revision, object },
+  };
 }
 
 function Reference({
@@ -71,8 +90,7 @@ function ThreadEntry({
   state,
   document,
   thread,
-  label,
-  onLocate,
+  describe,
   handoff,
   dateTime,
   t,
@@ -80,14 +98,19 @@ function ThreadEntry({
   state: LiveState;
   document: DocumentRead;
   thread: Thread;
-  label: string;
-  onLocate?: () => void;
+  describe(object: string): string | undefined;
   handoff: ReturnType<typeof useHandoff>;
   dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
   const [reply, setReply] = useState("");
   const target = { id: thread.documentId, thread: thread.id };
+  const { label, target: location } = commentLocation(
+    thread,
+    document.revision,
+    describe,
+    t,
+  );
   const first = thread.messages[0]!;
   return (
     <Disclosure
@@ -162,7 +185,11 @@ function ThreadEntry({
         >
           {t(thread.status === "open" ? "comments.resolve" : "comments.reopen")}
         </Button>
-        {onLocate && <Button onClick={onLocate}>{t("comments.locate")}</Button>}
+        {location && (
+          <Button onClick={() => state.open(location)}>
+            {t("comments.locate")}
+          </Button>
+        )}
         <Reference
           thread={thread}
           label={label}
@@ -182,7 +209,6 @@ export function Comments({
   document,
   selection,
   describe,
-  onLocate,
   handoff,
   dateTime,
   t,
@@ -190,10 +216,7 @@ export function Comments({
   state: LiveState;
   document: DocumentRead;
   selection?: CommentTarget;
-  // The anchored object as the shown revision names it, or nothing when that
-  // revision no longer has it.
-  describe(anchor: Anchor): string | undefined;
-  onLocate(object: string): void;
+  describe(object: string): string | undefined;
   handoff: ReturnType<typeof useHandoff>;
   dateTime: Intl.DateTimeFormat;
   t: Translate;
@@ -255,26 +278,18 @@ export function Comments({
       )}
       {shown.length ? (
         <RecordGroup variant="list" aria-label={t("comments.title")}>
-          {shown.map((thread) => {
-            const object = thread.anchor.object;
-            const named = object ? describe(thread.anchor) : undefined;
-            const label = object
-              ? (named ?? t("comments.gone"))
-              : t("comments.document");
-            return (
-              <ThreadEntry
-                key={thread.id}
-                state={state}
-                document={document}
-                thread={thread}
-                label={label}
-                onLocate={named ? () => onLocate(object!) : undefined}
-                handoff={handoff}
-                dateTime={dateTime}
-                t={t}
-              />
-            );
-          })}
+          {shown.map((thread) => (
+            <ThreadEntry
+              key={thread.id}
+              state={state}
+              document={document}
+              thread={thread}
+              describe={describe}
+              handoff={handoff}
+              dateTime={dateTime}
+              t={t}
+            />
+          ))}
         </RecordGroup>
       ) : (
         <Metadata>

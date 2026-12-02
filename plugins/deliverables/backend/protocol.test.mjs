@@ -2,6 +2,7 @@ import mcpProtocol from "@flame/backend-sdk/mcp/protocol" with { type: "json" };
 import protocol from "@flame/backend-sdk/protocol" with { type: "json" };
 import { rolldown } from "rolldown";
 import { buildBackend } from "@flame/backend-sdk/build";
+import { createTranslator } from "@flame/component-sdk";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, realpath, rm, watch } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
@@ -26,7 +27,9 @@ import { inspectFile } from "./formats";
 import { OfficePackage } from "./formats/archive";
 import { LIMITS } from "../contracts/limits";
 import { mergeSuggestion as adoptDocumentSuggestion } from "../component/docs-draft";
-import { quoteOf } from "../component/comments";
+import { commentLocation, quoteOf } from "../component/comments";
+import { DocumentNavigation } from "../component/documentNavigation";
+import { en } from "../component/locales/en";
 const bundlePreparationTimeoutMilliseconds = 60_000;
 const requestTimeoutMilliseconds = 90_000;
 const scenarioTimeoutMilliseconds = 90_000;
@@ -1181,7 +1184,7 @@ it(
           title: "Notes",
           blocks: [
             { type: "paragraph", runs: [{ text: paragraph }] },
-            { type: "paragraph", runs: [{ text: "Costs are flat." }] },
+            { type: "paragraph", runs: [{ text: paragraph }] },
           ],
         }),
         provenance,
@@ -1228,6 +1231,33 @@ it(
       },
       "delete-block",
     );
+    const afterDeletion = JSON.parse(
+      (await next.invoke(METHODS.blocks, { id, revision: edited.id }))
+        .layoutJSON,
+    );
+    expect(afterDeletion.blocks[0].id).toBe(block.id);
+    expect(afterDeletion.blocks[0].runs[0].text).toBe(paragraph);
+    const location = commentLocation(
+      opened,
+      edited,
+      (object) =>
+        afterDeletion.blocks.find((entry) => entry.id === object)?.runs[0].text,
+      createTranslator({ en }, "en"),
+    );
+    const navigation = new DocumentNavigation(
+      new AbortController().signal,
+      async (documentId) =>
+        (await next.invoke(METHODS.read, { id: documentId })).document.head,
+      () => {},
+    );
+    navigation.open(location.target);
+    const selected = navigation.snapshot().selection;
+    expect(selected).toEqual({ id, revision: created.id, object: block.id });
+    const source = await next.invoke(METHODS.blocks, {
+      id: selected.id,
+      revision: selected.revision,
+    });
+    expect(JSON.parse(source.layoutJSON).blocks).toHaveLength(2);
     const replied = await next.tool("reply", {
       id,
       thread: opened.id,

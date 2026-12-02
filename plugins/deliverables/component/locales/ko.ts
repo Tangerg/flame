@@ -437,6 +437,7 @@ export const ko = {
   "comments.all": "전체",
   "comments.none": "아직 댓글이 없습니다.",
   "comments.noneOpen": "미해결 댓글이 없습니다.",
+  "comments.originalRevision": "원래 리비전",
   "comments.gone": "이 수정본에 더 이상 없음",
   "comments.document": "문서 전체",
   "comments.resolved": "해결됨",

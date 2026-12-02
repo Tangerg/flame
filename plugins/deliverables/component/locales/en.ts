@@ -441,6 +441,7 @@ export const en = {
   "comments.all": "All",
   "comments.none": "No comments yet.",
   "comments.noneOpen": "No open comments.",
+  "comments.originalRevision": "Original revision",
   "comments.gone": "No longer in this revision",
   "comments.document": "Whole document",
   "comments.resolved": "Resolved",

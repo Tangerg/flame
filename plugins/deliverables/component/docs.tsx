@@ -35,7 +35,7 @@ import {
 } from "./docs-draft";
 import { InsertedBlock, SavedBlock, type Selection } from "./docs-blocks";
 import { BlockChanges, RevisionChanges, blockTitle } from "./changes";
-import { Comments, quoteOf, type Anchor } from "./comments";
+import { Comments } from "./comments";
 import { Suggestions } from "./suggestions";
 import { editableTarget } from "./slides-inspector";
 
@@ -148,22 +148,13 @@ function blockComment(
   );
 }
 
-// Block identities are positions, so on another revision the block at the
-// anchored position is the same one only while its text still matches.
 function describeBlock(
   layout: DocumentLayout,
-  viewed: string,
-  anchor: Anchor,
+  object: string,
   t: Translate,
 ): string | undefined {
-  const block = layout.blocks.find((entry) => entry.id === anchor.object);
-  if (!block) return undefined;
-  if (
-    anchor.revision !== viewed &&
-    quoteOf(blockText(block)) !== (anchor.quote ?? "")
-  )
-    return undefined;
-  return blockLabel(block, t);
+  const block = layout.blocks.find((entry) => entry.id === object);
+  return block && blockLabel(block, t);
 }
 
 export function DocumentStudio({
@@ -267,8 +258,7 @@ export function DocumentStudio({
           state={state}
           document={live.document}
           selection={blockComment(layout, current?.target, t)}
-          describe={(anchor) => describeBlock(layout, live.viewed, anchor, t)}
-          onLocate={locate}
+          describe={(object) => describeBlock(layout, object, t)}
           handoff={handoff}
           dateTime={dateTime}
           t={t}
