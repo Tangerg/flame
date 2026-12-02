@@ -89,7 +89,11 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 		return err
 	}
 	draft.Options = runOptions
-	input, err := runtime.PrepareInput(cmd.Context(), draft.Message)
+	attachments, err := runtime.CaptureAttachments(cmd.Context(), draft.Message)
+	if err != nil {
+		return fmt.Errorf("prepare run input: %w", err)
+	}
+	input, err := draft.Message.InputWithAttachments(attachments)
 	if err != nil {
 		return fmt.Errorf("prepare run input: %w", err)
 	}

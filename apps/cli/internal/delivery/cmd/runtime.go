@@ -27,7 +27,7 @@ type RuntimeProfile interface {
 
 type Runtime interface {
 	Resolve(context.Context, string) (workspace.Workspace, error)
-	PrepareInput(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
+	CaptureAttachments(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)

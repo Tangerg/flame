@@ -134,7 +134,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err != nil || repeated.Rollback != nil || repeated.Draft.Text != wantDraft {
 		t.Fatalf("reopened %d draft bytes, receipt %+v, error %v; want the same draft without another receipt", len(repeated.Draft.Text), repeated.Rollback, err)
 	}
-	if _, err := connection.PrepareInput(ctx, repeated.Draft); err == nil || !strings.Contains(err.Error(), "message text has") {
+	if _, err := connection.CaptureAttachments(ctx, repeated.Draft); err == nil || !strings.Contains(err.Error(), "message text has") {
 		t.Fatalf("prepare oversized recovered draft = %v; want the send limit before dispatch", err)
 	}
 	current, err := connection.GetSession(ctx, created.ID)

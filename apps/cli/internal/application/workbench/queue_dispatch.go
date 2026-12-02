@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 )
 
-func (q *Queue) PrepareDispatch(sessionID string, commandID authoring.CommandID, replay authoring.ReplayGuard, input *PreparedInput) (PendingRun, error) {
+func (q *Queue) PrepareDispatch(sessionID string, commandID authoring.CommandID, replay authoring.ReplayGuard, input *PreparedAttachments) (PendingRun, error) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
 	current, err := q.current(sessionID, commandID)
@@ -26,7 +26,7 @@ func (q *Queue) PrepareDispatch(sessionID string, commandID authoring.CommandID,
 	if err != nil {
 		return PendingRun{}, err
 	}
-	key := inputRecordKey(sessionID, startInput, commandID)
+	key := attachmentRecordKey(sessionID, startAttachments, commandID)
 	if err := q.replaceHead(sessionID, prepared, input.records(key)...); err != nil {
 		return PendingRun{}, err
 	}

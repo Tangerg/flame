@@ -23,7 +23,7 @@ func StageSteer(
 	request authoring.SteerDraft,
 	sourceDraft authoring.Message,
 	policy mutation.ReplayPolicy,
-	input *workbench.PreparedInput,
+	input *workbench.PreparedAttachments,
 ) (workbench.PendingSteer, error) {
 	if store == nil {
 		return workbench.PendingSteer{}, workbench.ErrUnavailable

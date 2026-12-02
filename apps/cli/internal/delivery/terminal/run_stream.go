@@ -58,14 +58,14 @@ func (r *runs) startQueuedRun(pending workbench.PendingRun, status string) bool 
 		return r.startPreparedRun(pending, nil, status)
 	}
 	started := r.tasks.sessionFence(inputPreparationOperation,
-		func(ctx context.Context) (*workbench.PreparedInput, error) {
-			blocks, err := r.runtime.PrepareInput(ctx, pending.Command.Message)
+		func(ctx context.Context) (*workbench.PreparedAttachments, error) {
+			attachments, err := r.runtime.CaptureAttachments(ctx, pending.Command.Message)
 			if err != nil {
 				return nil, err
 			}
-			return r.workbench.PrepareInput(ctx, pending.Command.Message, blocks)
+			return r.workbench.PrepareAttachments(ctx, pending.Command.Message, attachments)
 		},
-		func(prepared *workbench.PreparedInput, err error) {
+		func(prepared *workbench.PreparedAttachments, err error) {
 			if err == nil && r.startPreparedRun(pending, prepared, status) {
 				return
 			}
@@ -84,7 +84,7 @@ func (r *runs) startQueuedRun(pending workbench.PendingRun, status string) bool 
 	return started
 }
 
-func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbench.PreparedInput, status string) bool {
+func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbench.PreparedAttachments, status string) bool {
 	if err := r.execution.conversation.Starting(); err != nil {
 		r.fail(err)
 		return false

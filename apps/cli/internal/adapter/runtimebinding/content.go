@@ -95,14 +95,11 @@ func (c contextReader) Read(buffer []byte) (int, error) {
 	return c.Reader.Read(buffer)
 }
 
-func (r *Connection) PrepareInput(ctx context.Context, message authoring.Message) ([]protocol.ContentBlock, error) {
+func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.Message) ([]protocol.ContentBlock, error) {
 	if err := message.ValidateForSend(); err != nil {
 		return nil, err
 	}
-	blocks := make([]protocol.ContentBlock, 0, 1+len(message.Attachments))
-	if message.HasTextInput() {
-		blocks = append(blocks, protocol.ContentBlock{Type: protocol.ContentBlockText, Text: message.Text})
-	}
+	blocks := make([]protocol.ContentBlock, 0, len(message.Attachments))
 	for _, attachment := range message.Attachments {
 		if err := context.Cause(ctx); err != nil {
 			return nil, err

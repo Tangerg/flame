@@ -134,7 +134,7 @@ func (s SteerRun) Validate() error {
 	return s.SteerTarget.validate()
 }
 
-func (s RunStartParameters) clone() RunStartParameters {
+func (s RunStartParameters) Clone() RunStartParameters {
 	if s.Opening != nil {
 		s.Opening = new(*s.Opening)
 	}
@@ -143,9 +143,9 @@ func (s RunStartParameters) clone() RunStartParameters {
 }
 
 func (s RunDraft) Clone() RunDraft {
-	return RunDraft{RunStartParameters: s.RunStartParameters.clone(), Message: s.Message.Clone()}
+	return RunDraft{RunStartParameters: s.RunStartParameters.Clone(), Message: s.Message.Clone()}
 }
 
 func (s StartRun) Clone() StartRun {
-	return StartRun{RunStartParameters: s.RunStartParameters.clone(), Input: slices.Clone(s.Input)}
+	return StartRun{RunStartParameters: s.RunStartParameters.Clone(), Input: slices.Clone(s.Input)}
 }

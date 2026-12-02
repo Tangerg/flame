@@ -7,17 +7,14 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-func (*Runtime) PrepareInput(ctx context.Context, message authoring.Message) ([]protocol.ContentBlock, error) {
+func (*Runtime) CaptureAttachments(ctx context.Context, message authoring.Message) ([]protocol.ContentBlock, error) {
 	if err := context.Cause(ctx); err != nil {
 		return nil, err
 	}
 	if err := message.ValidateForSend(); err != nil {
 		return nil, err
 	}
-	var input []protocol.ContentBlock
-	if message.HasTextInput() {
-		input = append(input, protocol.ContentBlock{Type: protocol.ContentBlockText, Text: message.Text})
-	}
+	var attachments []protocol.ContentBlock
 	for _, attachment := range message.Attachments {
 		block := protocol.ContentBlock{Type: attachment.Kind}
 		if attachment.Kind == protocol.ContentBlockImage {
@@ -25,7 +22,7 @@ func (*Runtime) PrepareInput(ctx context.Context, message authoring.Message) ([]
 		} else {
 			block.Text = attachment.Name
 		}
-		input = append(input, block)
+		attachments = append(attachments, block)
 	}
-	return input, nil
+	return attachments, nil
 }

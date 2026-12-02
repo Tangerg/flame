@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
 func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
@@ -57,9 +56,7 @@ func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 	if head, ok := queue.BeginDispatch(sessionID); !ok || head.Command.CommandID != first.CommandID {
 		t.Fatal("queue did not dispatch the oldest prompt")
 	}
-	input, err := store.PrepareInput(t.Context(), message, []protocol.ContentBlock{
-		{Type: protocol.ContentBlockText, Text: message.Text},
-	})
+	input, err := store.PrepareAttachments(t.Context(), message, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,9 +146,7 @@ func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 		t.Fatalf("reopened queue offered %+v, %t, want %+v", head, started, second)
 	}
 
-	prepared, err := reopenedStore.PrepareInput(t.Context(), head.Command.Message, []protocol.ContentBlock{
-		{Type: protocol.ContentBlockText, Text: head.Command.Message.Text},
-	})
+	prepared, err := reopenedStore.PrepareAttachments(t.Context(), head.Command.Message, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,21 +11,21 @@ import (
 )
 
 type PendingSteer struct {
-	inputDigest  inputDigest
-	inputFailure error
-	sessionID    string
-	draft        authoring.SteerDraft
-	input        []protocol.ContentBlock
-	stagedAt     time.Time
-	replay       authoring.ReplayGuard
+	attachmentDigest  attachmentDigest
+	attachmentFailure error
+	sessionID         string
+	draft             authoring.SteerDraft
+	attachments       []protocol.ContentBlock
+	stagedAt          time.Time
+	replay            authoring.ReplayGuard
 }
 
 type pendingSteerRecord struct {
-	InputDigest inputDigest           `json:"inputDigest,omitzero"`
-	SessionID   string                `json:"sessionId"`
-	Draft       authoring.SteerDraft  `json:"draft"`
-	StagedAt    time.Time             `json:"stagedAt"`
-	Replay      authoring.ReplayGuard `json:"replay"`
+	AttachmentDigest attachmentDigest      `json:"attachmentDigest,omitzero"`
+	SessionID        string                `json:"sessionId"`
+	Draft            authoring.SteerDraft  `json:"draft"`
+	StagedAt         time.Time             `json:"stagedAt"`
+	Replay           authoring.ReplayGuard `json:"replay"`
 }
 
 func NewPendingSteer(
@@ -47,7 +47,7 @@ func NewPendingSteer(
 }
 
 func (p PendingSteer) Validate() error {
-	if err := p.inputDigest.validate(); err != nil {
+	if err := p.attachmentDigest.validate(); err != nil {
 		return err
 	}
 	if err := protocol.ValidateSessionID(p.sessionID); err != nil {
@@ -80,26 +80,26 @@ func (p PendingSteer) validateSession(sessionID string) error {
 
 func (p PendingSteer) clone() PendingSteer {
 	p.draft = p.draft.Clone()
-	p.input = slices.Clone(p.input)
+	p.attachments = slices.Clone(p.attachments)
 	return p
 }
 
 func pendingSteerEqual(left, right PendingSteer) bool {
 	return left.sessionID == right.sessionID && left.draft.SteerTarget == right.draft.SteerTarget &&
-		left.draft.Message.Equal(right.draft.Message) && left.inputDigest == right.inputDigest &&
+		left.draft.Message.Equal(right.draft.Message) && left.attachmentDigest == right.attachmentDigest &&
 		left.stagedAt.Equal(right.stagedAt) && left.replay == right.replay
 }
 
 func (p PendingSteer) record() pendingSteerRecord {
 	return pendingSteerRecord{
-		InputDigest: p.inputDigest,
-		SessionID:   p.sessionID, Draft: p.draft.Clone(), StagedAt: p.stagedAt, Replay: p.replay,
+		AttachmentDigest: p.attachmentDigest,
+		SessionID:        p.sessionID, Draft: p.draft.Clone(), StagedAt: p.stagedAt, Replay: p.replay,
 	}
 }
 
 func restorePendingSteer(record pendingSteerRecord) (PendingSteer, error) {
 	pending, err := NewPendingSteer(record.SessionID, record.Draft, record.StagedAt, record.Replay)
-	pending.inputDigest = record.InputDigest
+	pending.attachmentDigest = record.AttachmentDigest
 	return pending, err
 }
 
@@ -120,13 +120,13 @@ func (s *Store) PendingSteer(sessionID string) (PendingSteer, bool) {
 	return pending.clone(), true
 }
 
-func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Message, input *PreparedInput) (PendingSteer, error) {
+func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Message, input *PreparedAttachments) (PendingSteer, error) {
 	pending = pending.clone()
 	blocks, digest, err := input.bind(s, pending.draft.Message)
 	if err != nil {
 		return PendingSteer{}, err
 	}
-	pending.input, pending.inputDigest = blocks, digest
+	pending.attachments, pending.attachmentDigest = blocks, digest
 	if !slices.Equal(sourceDraft.Attachments, pending.draft.Message.Attachments) {
 		return PendingSteer{}, errors.New("pending steer does not own the source draft attachments")
 	}
@@ -148,7 +148,7 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 	}
 	update.draft = authoring.Message{}
 	update.steer = &pending
-	key := inputRecordKey(pending.sessionID, steerInput, pending.draft.CommandID)
+	key := attachmentRecordKey(pending.sessionID, steerAttachments, pending.draft.CommandID)
 	if err := s.commitSessions([]sessionUpdate{update}, input.records(key)...); err != nil {
 		return PendingSteer{}, err
 	}

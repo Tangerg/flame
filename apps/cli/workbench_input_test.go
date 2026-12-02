@@ -21,7 +21,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	assertSnapshots := func(want int) {
 		t.Helper()
 		var count int
-		if err := database.QueryRow(`SELECT count(*) FROM authoring_records WHERE key GLOB 'input/*'`).Scan(&count); err != nil {
+		if err := database.QueryRow(`SELECT count(*) FROM authoring_records WHERE key GLOB 'attachment/*'`).Scan(&count); err != nil {
 			t.Fatal(err)
 		}
 		if count != want {
@@ -32,7 +32,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	const otherSession = "ses_other_attachment"
 	const attachmentContent = "original attached text"
 	const attachmentName = "attachment.txt"
-	message := authoring.Message{Text: "read the attachment", Attachments: []authoring.Attachment{{
+	message := authoring.Message{Text: strings.Repeat("P", 1<<20), Attachments: []authoring.Attachment{{
 		ID: attachmentName, Name: attachmentName, Kind: protocol.ContentBlockText,
 		Path: filepath.Join(directory, attachmentName), Size: int64(len(attachmentContent)),
 	}}}
@@ -40,7 +40,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 		{Type: protocol.ContentBlockText, Text: message.Text},
 		{Type: protocol.ContentBlockText, Text: attachmentContent},
 	}
-	prepared, err := store.PrepareInput(t.Context(), message, blocks)
+	prepared, err := store.PrepareAttachments(t.Context(), message, blocks[1:])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +63,14 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	commandID := stage(session)
 	otherCommandID := stage(otherSession)
 	assertSnapshots(2)
+	var bodyBytes, blockCount int
+	if err := database.QueryRow("SELECT length(body), json_array_length(CAST(body AS TEXT)) FROM authoring_records WHERE key GLOB 'attachment/*' LIMIT 1").Scan(&bodyBytes, &blockCount); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("stored attachment snapshot: %d bytes, %d blocks", bodyBytes, blockCount)
+	if blockCount != len(message.Attachments) {
+		t.Fatalf("durable snapshot block count = %d, want %d", blockCount, len(message.Attachments))
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +142,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 		{Type: protocol.ContentBlockText, Text: message.Text},
 		{Type: protocol.ContentBlockText, Text: text},
 	}
-	prepared, err := store.PrepareInput(t.Context(), message, input)
+	prepared, err := store.PrepareAttachments(t.Context(), message, input[1:])
 	if err != nil {
 		t.Fatal(err)
 	}

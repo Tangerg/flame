@@ -16,7 +16,7 @@ import (
 // Feature-specific capabilities stay separate so an unavailable negotiated feature
 // is nil instead of a partially functioning method set.
 type Runtime interface {
-	PrepareInput(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
+	CaptureAttachments(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)

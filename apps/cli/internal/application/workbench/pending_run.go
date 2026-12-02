@@ -26,11 +26,11 @@ type PendingRun struct {
 }
 
 type RunDispatch struct {
-	InputDigest  inputDigest           `json:"inputDigest,omitzero"`
-	Replay       authoring.ReplayGuard `json:"replay"`
-	Cancellation *StartCancellation    `json:"cancellation,omitzero"`
-	input        []protocol.ContentBlock
-	inputFailure error
+	AttachmentDigest  attachmentDigest      `json:"attachmentDigest,omitzero"`
+	Replay            authoring.ReplayGuard `json:"replay"`
+	Cancellation      *StartCancellation    `json:"cancellation,omitzero"`
+	attachments       []protocol.ContentBlock
+	attachmentFailure error
 }
 
 type StartCancellation struct {
@@ -60,7 +60,7 @@ func (p PendingRun) clone() PendingRun {
 	p.Command = p.Command.Clone()
 	if p.Dispatch != nil {
 		dispatch := *p.Dispatch
-		dispatch.input = slices.Clone(dispatch.input)
+		dispatch.attachments = slices.Clone(dispatch.attachments)
 		if dispatch.Cancellation != nil {
 			dispatch.Cancellation = new(*dispatch.Cancellation)
 		}
@@ -89,7 +89,7 @@ func (p PendingRun) validate(sessionID string) error {
 }
 
 func (d RunDispatch) validate() error {
-	if err := d.InputDigest.validate(); err != nil {
+	if err := d.AttachmentDigest.validate(); err != nil {
 		return err
 	}
 	if err := d.Replay.Validate(); err != nil {
@@ -104,7 +104,7 @@ func (d RunDispatch) validate() error {
 	return d.Cancellation.Replay.Validate()
 }
 
-func (p PendingRun) prepare(replay authoring.ReplayGuard, blocks []protocol.ContentBlock, digest inputDigest) (PendingRun, error) {
+func (p PendingRun) prepare(replay authoring.ReplayGuard, blocks []protocol.ContentBlock, digest attachmentDigest) (PendingRun, error) {
 	if p.claim != preparingPrompt || p.Dispatch != nil {
 		return PendingRun{}, errors.New("prompt preparation no longer owns the queue head")
 	}
@@ -112,7 +112,7 @@ func (p PendingRun) prepare(replay authoring.ReplayGuard, blocks []protocol.Cont
 		return PendingRun{}, err
 	}
 	p.claim = unclaimedPrompt
-	p.Dispatch = &RunDispatch{InputDigest: digest, Replay: replay, input: blocks}
+	p.Dispatch = &RunDispatch{AttachmentDigest: digest, Replay: replay, attachments: blocks}
 	return p, nil
 }
 

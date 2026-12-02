@@ -70,14 +70,14 @@ func (s *steerDesk) steerRun(instruction string) error {
 		}
 	}
 	started := s.tasks.sessionFence(inputPreparationOperation,
-		func(ctx context.Context) (*workbench.PreparedInput, error) {
-			blocks, err := s.runtime.PrepareInput(ctx, request.Message)
+		func(ctx context.Context) (*workbench.PreparedAttachments, error) {
+			attachments, err := s.runtime.CaptureAttachments(ctx, request.Message)
 			if err != nil {
 				return nil, err
 			}
-			return s.workbench.PrepareInput(ctx, request.Message, blocks)
+			return s.workbench.PrepareAttachments(ctx, request.Message, attachments)
 		},
-		func(prepared *workbench.PreparedInput, prepareErr error) {
+		func(prepared *workbench.PreparedAttachments, prepareErr error) {
 			if prepareErr != nil {
 				s.notify("prepare steer input: " + prepareErr.Error())
 				s.drainQueue()
@@ -101,7 +101,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 	return nil
 }
 
-func (s *steerDesk) deliverPreparedSteer(request authoring.SteerDraft, sourceDraft authoring.Message, input *workbench.PreparedInput) error {
+func (s *steerDesk) deliverPreparedSteer(request authoring.SteerDraft, sourceDraft authoring.Message, input *workbench.PreparedAttachments) error {
 	sessionID := s.session.current.ID
 	var pending workbench.PendingSteer
 	err := s.composer.commitAuthoring(func() error {

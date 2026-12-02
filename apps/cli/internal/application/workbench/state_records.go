@@ -152,8 +152,8 @@ func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error
 	for index := range state.PendingRuns {
 		pending := &state.PendingRuns[index]
 		if pending.Dispatch != nil {
-			key := inputRecordKey(sessionID, startInput, pending.Command.CommandID)
-			pending.Dispatch.input, pending.Dispatch.inputFailure = s.readInput(key, pending.Dispatch.InputDigest)
+			key := attachmentRecordKey(sessionID, startAttachments, pending.Command.CommandID)
+			pending.Dispatch.attachments, pending.Dispatch.attachmentFailure = s.readAttachments(key, pending.Dispatch.AttachmentDigest)
 		}
 	}
 	if state.PendingRollback != nil {
@@ -173,8 +173,8 @@ func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error
 		if err := pending.validateSession(sessionID); err != nil {
 			return fmt.Errorf("pending steer: %w", err)
 		}
-		key := inputRecordKey(sessionID, steerInput, pending.draft.CommandID)
-		pending.input, pending.inputFailure = s.readInput(key, pending.inputDigest)
+		key := attachmentRecordKey(sessionID, steerAttachments, pending.draft.CommandID)
+		pending.attachments, pending.attachmentFailure = s.readAttachments(key, pending.attachmentDigest)
 		steer = &pending
 	}
 	s.installSessionState(sessionID, sessionAuthoring{
@@ -233,9 +233,9 @@ func (s *Store) commitSessions(updates []sessionUpdate, changes ...RecordChange)
 			return err
 		}
 		changes = append(changes, record)
-		keptInputs := update.inputKeys()
-		for _, key := range s.sessionUpdate(update.sessionID).inputKeys() {
-			if !slices.Contains(keptInputs, key) {
+		keptAttachments := update.attachmentKeys()
+		for _, key := range s.sessionUpdate(update.sessionID).attachmentKeys() {
+			if !slices.Contains(keptAttachments, key) {
 				changes = append(changes, RecordChange{Key: key})
 			}
 		}
@@ -249,16 +249,16 @@ func (s *Store) commitSessions(updates []sessionUpdate, changes ...RecordChange)
 	return nil
 }
 
-func (u sessionUpdate) inputKeys() []string {
+func (u sessionUpdate) attachmentKeys() []string {
 	var keys []string
 	if len(u.runs) != 0 {
 		head := u.runs[0]
-		if head.Dispatch != nil && head.Dispatch.InputDigest != "" {
-			keys = append(keys, inputRecordKey(u.sessionID, startInput, head.Command.CommandID))
+		if head.Dispatch != nil && head.Dispatch.AttachmentDigest != "" {
+			keys = append(keys, attachmentRecordKey(u.sessionID, startAttachments, head.Command.CommandID))
 		}
 	}
-	if u.steer != nil && u.steer.inputDigest != "" {
-		keys = append(keys, inputRecordKey(u.sessionID, steerInput, u.steer.draft.CommandID))
+	if u.steer != nil && u.steer.attachmentDigest != "" {
+		keys = append(keys, attachmentRecordKey(u.sessionID, steerAttachments, u.steer.draft.CommandID))
 	}
 	return keys
 }

@@ -50,6 +50,8 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 		t.Fatal(err)
 	}
 	runTestBinary(t, binary, environment, "-C", local, "run", "--session", result.SessionID, "--file", filename)
+	const mixedText = "  review this file  "
+	runTestBinary(t, binary, environment, "-C", local, "run", "--session", result.SessionID, "--file", filename, mixedText)
 	snapshot := decodeCommandJSON[struct {
 		Transcript []struct {
 			Kind conversation.BlockKind `json:"kind"`
@@ -62,7 +64,8 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 			userText = append(userText, item.Text)
 		}
 	}
-	want := []string{argument + "\n\n" + piped, "--- attached file: \"source.txt\" ---\n" + piped + "\n--- end attached file ---"}
+	attached := "--- attached file: \"source.txt\" ---\n" + piped + "\n--- end attached file ---"
+	want := []string{argument + "\n\n" + piped, attached, mixedText + "\n\n" + attached}
 	if !slices.Equal(userText, want) {
 		t.Fatalf("saved user messages = %q; want %q", userText, want)
 	}
