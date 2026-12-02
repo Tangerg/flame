@@ -4496,6 +4496,70 @@ pending. When the old probe completed, that empty form showed
 showed Save enabled during a probe. Check how the source retires a
 discarded probe and presents the existing write lock.
 
+### Cancel the connection test with its discarded draft (2026-12-02)
+
+`MCPSettings` holds the cancellation controller in the existing
+entry for each active connection test. Explicit Cancel and the Edit
+toggle discard the draft and cancel that request. The request's
+settlement releases its existing resource lock. Add, Save, Delete,
+Reconnect, Sign in and enablement show when the same resource is
+locked. The pending Test action can hold focus, and pressing Tab
+can leave it for Cancel. Better Accessibility guides the focus and
+availability behavior.
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 used a fresh private packaged Runtime with
+  `flame.mcp 2.1.0` at `40ddb3017b30`. The distributed ESM
+  matched the regenerated resource. The original private server
+  was connected with a three-second limit and zero tools.
+- In Chinese dark at 18 px with Flame Orange and native left
+  tiling, a valid Add draft probed the 6.5-second endpoint. Add
+  became unavailable while Cancel remained active. Escape returned
+  to Add server. The immediately reopened default form had an
+  empty Server name, no pending test and no old result.
+- After a wheel scroll, English light at the default size with
+  native Fill opened the original server. While testing, Delete,
+  Save, Reconnect and enablement were unavailable. Test initially
+  held focus. Tab moved to Cancel, and the successful result
+  restored the controls with focus still on Cancel.
+- A second delayed test in Edit was ended by the same Edit
+  trigger. Reopening showed the accepted URL and three-second
+  limit. Escape returned to Edit. Closing Settings returned to
+  the original Session, and the unsent draft accepted more text.
+  The loopback service recorded both delayed initializations
+  canceled and the normal test completing its tool-list read.
+  The public directory retained the original entry and revision.
+
+#### Repository checks
+
+The new gated Runtime HTTP regression exposed a stale reachable
+result on the base after the draft and pending marker were gone.
+The complete MCP Runtime HTTP file passed all eight tests after
+the fix, including a fresh probe after the discarded one. The
+added test is formatted and the pre-existing tests remain byte
+identical. Scoped production Prettier, component build and type
+check, 54 plugin script tests, 26 plugin source tests, 30 plugin
+catalogs across eight locales and reproducible resources passed.
+Eight Linux-only Computer tests were skipped on macOS.
+
+Web types, 89 Web contracts, dependency boundaries, 927 host keys
+across eight locales, five Lab documents, bootstrap, component
+resources, 26 bundle checks, production linkage, native checks,
+both builds, strict signatures and `git diff --check` passed.
+Native OAuth, external tools, VoiceOver speech, physical IME,
+broader Runtime HTTP suites, browser suites and benchmarks were
+outside this check. The documented second interrupt stopped the
+draining Runtime. All 23 scoped processes, both listeners, the
+private app registration and profile, fixtures, logs, build
+outputs and the private cache were removed.
+
+During the second delayed edit, replacing the test's URL with the
+current endpoint still showed Testing connection and held the lock
+while the old request ran. The draft was editable and the Edit
+toggle canceled the test. Check when a changed draft should retire
+its pending connection test and allow the edited values to be tried.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

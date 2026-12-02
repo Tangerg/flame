@@ -63,7 +63,7 @@ interface Snapshot {
   drafts: ReadonlyMap<string, MCPServerEdit>;
   commands: ReadonlyMap<string, Command>;
   feedback: ReadonlyMap<string, Feedback>;
-  probing: ReadonlySet<string>;
+  probing: Pick<ReadonlySet<string>, "has">;
   authorizations: ReadonlyMap<string, AuthorizationObservation>;
   importText: string;
   importProgress?: CommandBatch["progress"];
@@ -71,6 +71,7 @@ interface Snapshot {
 }
 interface SettingsState extends Snapshot {
   commands: ReadonlyMap<string, ActiveCommand>;
+  probing: ReadonlyMap<string, AbortController>;
 }
 const ADD = "add";
 export const IMPORT = "import";
@@ -86,7 +87,7 @@ const initial = (): SettingsState => ({
   drafts: new Map(),
   commands: new Map(),
   feedback: new Map(),
-  probing: new Set(),
+  probing: new Map(),
   authorizations: new Map(),
   importText: "",
 });
@@ -229,6 +230,7 @@ export class MCPSettings {
   }
   discardDraft(context: SettingsContext, key: string) {
     this.#assert(context);
+    this.#snapshot.probing.get(key)?.abort();
     this.#removeDraft(key);
     this.#feedback(key);
     this.#publish();
@@ -421,13 +423,18 @@ export class MCPSettings {
   async test(context: SettingsContext, key: string, draft: MCPServerEdit) {
     this.#assert(context);
     if (this.busy(key) || this.#snapshot.probing.has(key)) return;
+    const controller = new AbortController();
     this.#snapshot = {
       ...this.#snapshot,
-      probing: new Set(this.#snapshot.probing).add(key),
+      probing: new Map(this.#snapshot.probing).set(key, controller),
     };
     this.#feedback(key);
     this.#publish();
-    const signal = AbortSignal.any([context.signal, this.#source.signal]);
+    const signal = AbortSignal.any([
+      context.signal,
+      this.#source.signal,
+      controller.signal,
+    ]);
     try {
       const result = await context.track(() =>
         context.runtime.mcp.test(candidate(draft.toInput()), signal),
@@ -447,7 +454,7 @@ export class MCPSettings {
         this.#feedback(key, { kind: "error", error });
     } finally {
       if (!this.#source.signal.aborted) {
-        const probing = new Set(this.#snapshot.probing);
+        const probing = new Map(this.#snapshot.probing);
         probing.delete(key);
         this.#snapshot = { ...this.#snapshot, probing };
         this.#publish();

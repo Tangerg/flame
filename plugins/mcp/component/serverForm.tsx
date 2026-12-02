@@ -126,6 +126,7 @@ export function ServerForm({
   const saving = state.commands.has(key);
   const blocked = busy && !saving;
   const probing = state.probing.has(key);
+  const writeBlocked = blocked || probing;
   const jsonErrorId = useId();
   const [deleteTarget, setDeleteTarget] = useState<MCPDirectoryTarget>();
   const cancel = () => {
@@ -245,7 +246,7 @@ export function ServerForm({
               variant="tonal"
               tone="negative"
               size="sm"
-              disabled={blocked}
+              disabled={writeBlocked}
               pending={saving}
               onClick={() => setDeleteTarget(edit.target)}
             >
@@ -280,7 +281,7 @@ export function ServerForm({
         <Button
           variant="primary"
           size="sm"
-          disabled={!valid || blocked}
+          disabled={!valid || writeBlocked}
           pending={saving}
           onClick={() => void onSave()}
         >
@@ -305,7 +306,7 @@ export function ServerForm({
               </Button>
               <Button
                 tone="negative"
-                disabled={blocked}
+                disabled={writeBlocked}
                 pending={saving}
                 onClick={() => {
                   if (deleteTarget) void onDelete(deleteTarget);

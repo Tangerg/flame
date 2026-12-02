@@ -19,9 +19,10 @@ writes leaves the remaining import ready to submit. Reconciliation is available
 once the current write has an uncertain outcome. Accepted writes refresh read
 projections without making a failed read appear to undo a successful command.
 
-Escape inside Add or Edit follows the inline Cancel action, retains the source
-draft, and returns focus to the corresponding opener. A nested confirmation
-handles Escape in its own dialog.
+Escape inside Add or Edit follows the inline Cancel action, discards the draft,
+cancels its connection test, and returns focus to the opener. A connection test
+blocks writes to its resource until the request settles. Editing and Cancel
+stay available. A nested confirmation handles Escape in its own dialog.
 
 Tool visibility and auto-approve writes own one command and feedback key per exact
 server, separate from that server's configuration editor, while still locking the
@@ -29,8 +30,8 @@ same server resource, including its in-flight connection test. Their progress,
 refusal and reconciliation appear in Tools.
 Editing or closing the configuration draft leaves them in place, and an accepted
 policy write never closes the editor or reports its draft as saved. The editor
-shows Saving… only for its own submission; other work on the server makes it
-read-only.
+shows Saving… only for its own submission. Pending or unconfirmed tool-policy
+writes make the editor read-only.
 
 Each tool row is one focus reading unit: its identity, both permission switches,
 description and any name-conflict sources. When a switch takes focus, the shared

@@ -80,7 +80,7 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
   const key = serverKey(server.id);
   const target = directoryTarget(server);
   const command = state.commands.get(key);
-  const busy = settings.busy(key);
+  const busy = settings.busy(key) || state.probing.has(key);
   const [editing, setEditing] = useState<HTMLElement | null>(null);
   const panelId = useId();
   const observation = state.authorizations.get(key);
