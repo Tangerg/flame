@@ -1,3 +1,4 @@
+import type { OperationContext } from "./operations";
 import type { ClientTelemetry } from "./telemetry";
 export { OperationFailure } from "@flame/runtime-client";
 import {
@@ -17,7 +18,6 @@ import type {
   ResultShape,
   SafetyClass,
   Session,
-  PluginOperationBinding,
   Target,
   WorkspaceRef,
   PluginPointReference,
@@ -358,21 +358,19 @@ export interface SystemNotificationChannel {
 
 export type ComponentSessionOpenOutcome = "opened" | "missing" | "superseded";
 
-export interface ComponentContext {
+export interface ComponentContext extends OperationContext {
   readonly component: Readonly<ComponentReference>;
   readonly file?: Readonly<CapturedFile>;
   readonly toolResult?: Readonly<CapturedToolResult>;
   readonly message?: CapturedMessage;
   readonly interaction?: CapturedToolInteraction;
   readonly composer?: CapturedComposer;
-  readonly runtime: FlameClient;
   readonly telemetry: ClientTelemetry;
   readonly workspace?: Readonly<WorkspaceContext>;
   readonly workspaceFiles?: CapturedWorkspaceFiles;
   readonly project?: Readonly<CapturedProject>;
   readonly sessionId?: string;
   readonly sessionTarget?: CapturedSession;
-  readonly binding?: Readonly<PluginOperationBinding>;
   readonly openSession?: (
     sessionId: string,
     options?: { readonly refreshHistory?: boolean },
@@ -397,10 +395,6 @@ export interface ComponentContext {
   // Accepted saves are joined by this captured lifetime. They do not change any
   // plugin delivery, revision or approval fact; the host only owns file transfer.
   saveFile(request: SaveFileRequest): Promise<FileSaveResult>;
-  readonly signal: AbortSignal;
-  // Reserve work before starting it; preserve the original command promise and
-  // its retry identity. The factory is invoked synchronously after admission.
-  track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P;
   compose(composition: ComponentComposition): ReactNode;
 }
 

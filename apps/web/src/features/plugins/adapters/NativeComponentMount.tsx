@@ -6,21 +6,38 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import { bindComponent, mount, type Mounted } from "@frame/sdk/react";
+import type { Service } from "@frame/sdk";
+import type { ObjectRef } from "@frame/sdk/protocol";
 import { type Use } from "@frame/sdk/browser";
 import { releaseComponent, trackComponentWork } from "./componentLifetime";
-import { type ComponentContext, type SaveFileRequest } from "@flame/component-sdk";
-import {
-  type ComponentAcquisition,
-  type SourceComponent,
-} from "@/features/plugins/adapters/componentModules";
+import type {
+  ComponentContext,
+  ComponentDefinition,
+  PluginComponent,
+  SaveFileRequest,
+} from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import { Placed, useContentVisible, usePlacement, type Placement, isConcealed } from "@flame/ui";
 
 const styles = stylex.create({ container: { display: "contents" } });
 const ComponentUse = createContext<Use | undefined>(undefined);
+
+export interface ComponentAcquisition {
+  readonly use: Use;
+  readonly reference: ObjectRef;
+  readonly contract: Service<SourceComponent>;
+  flush(): Promise<void>;
+}
+
+export type SourceComponent = ComponentType<
+  ComponentProps<PluginComponent> & {
+    instantiate(definition: ComponentDefinition, resources: AbortSignal): PluginComponent;
+  }
+>;
 
 type Props = ComponentProps<SourceComponent> & {
   acquire(parent?: Use): Promise<ComponentAcquisition>;

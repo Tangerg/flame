@@ -1,9 +1,8 @@
-import type { UpdateMCPServerRequest } from "@flame/runtime-client/wire";
+import type { MCPTransport, UpdateMCPServerRequest } from "@flame/runtime-client/wire";
 import {
   directoryTarget,
   updateRequest,
   type MCPServerSettings,
-  type MCPTransport,
 } from "./model";
 import {
   type MCPConnectionInput,

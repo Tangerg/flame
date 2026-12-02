@@ -9,7 +9,6 @@ import type {
 } from "@flame/runtime-client/wire";
 import type { MCPHandshakeTimeout } from "./timeout";
 import type { MCPServerInput, MCPServerUpdateInput } from "./input";
-export type { MCPServerID, MCPTransport };
 export interface MCPServerSettings {
   id: MCPServerID;
   revision?: string;

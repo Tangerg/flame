@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseJSON } from "@frame/sdk/json";
 import { validateWire } from "@flame/runtime-client/validation";
-import { type MCPTransport } from "./model";
+import type { MCPTransport } from "@flame/runtime-client/wire";
 import { type MCPServerInput } from "./input";
 import {
   MCPHandshakeTimeoutError,

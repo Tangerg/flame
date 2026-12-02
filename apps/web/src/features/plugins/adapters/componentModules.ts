@@ -1,8 +1,8 @@
-import { createElement, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { Lifetime, Service, FrameError, defineUnit, sameContract } from "@frame/sdk";
 import { parseJSON } from "@frame/sdk/json";
 import { ControlPump, HTTPControl, RealmModules, Runtime, type Use } from "@frame/sdk/browser";
-import { type ObjectRef, type PlannedUnit } from "@frame/sdk/protocol";
+import { type PlannedUnit } from "@frame/sdk/protocol";
 import { type FlameClient, type MutationPromise } from "@flame/runtime-client";
 import {
   type PluginBrowserSession,
@@ -21,7 +21,11 @@ import {
 } from "@flame/component-sdk/runtime-profile";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
-import { NativeComponentMount } from "@/features/plugins/adapters/NativeComponentMount";
+import {
+  NativeComponentMount,
+  type ComponentAcquisition,
+  type SourceComponent,
+} from "@/features/plugins/adapters/NativeComponentMount";
 import { releaseComponent } from "./componentLifetime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
@@ -30,19 +34,6 @@ export interface LoadedComponent {
   signal: AbortSignal;
   reload(): Promise<void>;
 }
-
-export interface ComponentAcquisition {
-  readonly use: Use;
-  readonly reference: ObjectRef;
-  readonly contract: Service<SourceComponent>;
-  flush(): Promise<void>;
-}
-
-export type SourceComponent = ComponentType<
-  ComponentProps<PluginComponent> & {
-    instantiate(definition: ComponentDefinition, resources: AbortSignal): PluginComponent;
-  }
->;
 
 type BrowserRealmClient = Pick<FlameClient, "close"> & {
   readonly plugins: Pick<
