@@ -59,6 +59,15 @@ export class ComposerDraft {
     return this.content.text;
   }
 
+  get isEmpty(): boolean {
+    return (
+      this.content.isEmpty &&
+      this.imageAttachments.length === 0 &&
+      this.pastes.length === 0 &&
+      this.references.length === 0
+    );
+  }
+
   get attachmentsReady(): boolean {
     return this.imageAttachments.every((attachment) => attachment.status === "ready");
   }

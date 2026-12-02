@@ -66,15 +66,8 @@ export function createComposer(
     const capture = state.captureDraft(sessionId);
     if (!capture.current()) return;
     const apply = () => capture.current() && begin(capture);
-    if (
-      draft.imageAttachments.length > 0 ||
-      draft.pastes.length > 0 ||
-      draft.references.length > 0
-    ) {
-      requestConfirmation(apply);
-    } else {
-      apply();
-    }
+    if (draft.isEmpty) apply();
+    else requestConfirmation(apply);
   };
   const access: ComposerStatePort = {
     useDraftKey: () => useComposerStore((state) => owner.draftKey(state.composer.activeSessionId)),

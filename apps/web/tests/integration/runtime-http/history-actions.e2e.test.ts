@@ -7,6 +7,7 @@ import {
   editAndRerunMessage,
   editMessageInComposer,
 } from "@/features/chat/message-actions/public/messageActions";
+import { DraftContent } from "@/features/composer/domain/draft";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { collectRunEvents, originalOpeningEvents, within } from "./observation";
@@ -215,17 +216,31 @@ describe("Web history actions through Runtime", () => {
         runs: [{ id: first.result.runId }, { id: secondRunId }],
       });
 
-      editMessageInComposer(composer.access, steer, (apply) => apply());
+      const unsent = "These notes have not been sent.";
+      composer.access.checkpoint(DraftContent.fromText(unsent));
+      let replaceDraft: (() => boolean) | undefined;
+      editMessageInComposer(composer.access, steer, (apply) => {
+        replaceDraft = apply;
+      });
+      expect(composer.access.captureSubmission().value).toBe(unsent);
+      expect(replaceDraft?.()).toBe(true);
       expect(composer.access.captureSubmission().value).toBe(steerText);
-      composer.store.getState().clear();
+      let rewind: (() => boolean) | undefined;
       editAndRerunMessage(
         web.notifications,
         access,
         composer.access,
         opening,
         "history",
-        (_scope, apply) => expect(apply()).toBe(true),
+        (_scope, apply) => {
+          rewind = apply;
+        },
       );
+      expect(composer.access.captureSubmission().value).toBe(steerText);
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
+        runs: [{ id: first.result.runId }, { id: secondRunId }],
+      });
+      expect(rewind?.()).toBe(true);
       await expect.poll(() => composer.access.captureSubmission().value).toBe(openingText);
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [{ id: first.result.runId }],
