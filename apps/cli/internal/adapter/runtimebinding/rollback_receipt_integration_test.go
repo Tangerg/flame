@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,7 +95,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	call, disconnect := context.WithCancel(ctx)
 	defer disconnect()
 	interrupted := interruptedRollbackReply{Connection: connection, disconnect: disconnect}
-	const newerDraft = droppedInput + " Include the later evidence."
+	newerDraft := droppedInput + strings.Repeat("n", authoring.MaxMessageTextBytes-len(droppedInput))
 	if err := store.SaveDraft(created.ID, authoring.Message{Text: newerDraft}); err != nil {
 		t.Fatal(err)
 	}
@@ -123,14 +124,41 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	restored, err := reopened.ActivateSession(activation)
 	wantDraft := droppedInput + "\n\n" + newerDraft
 	if err != nil || restored.Rollback == nil || restored.Rollback.DroppedCount != 1 || !restored.Rollback.Merged || restored.Draft.Text != wantDraft {
-		t.Fatalf("recovered rollback draft = %+v, %v; want the original input of Run %q before the newer draft", restored, err, dropped)
+		t.Fatalf("recovered %d draft bytes, receipt %+v, error %v; want original input of Run %q before the newer draft", len(restored.Draft.Text), restored.Rollback, err, dropped)
 	}
-	repeated, err := reopened.ActivateSession(activation)
+	if err := reopened.Close(); err != nil {
+		t.Fatal(err)
+	}
+	restarted := openTestWorkbench(t, directory)
+	repeated, err := restarted.ActivateSession(activation)
 	if err != nil || repeated.Rollback != nil || repeated.Draft.Text != wantDraft {
-		t.Fatalf("draft after consuming rollback = %+v, %v; want the same draft without another receipt", repeated, err)
+		t.Fatalf("reopened %d draft bytes, receipt %+v, error %v; want the same draft without another receipt", len(repeated.Draft.Text), repeated.Rollback, err)
+	}
+	if _, err := connection.StartRun(ctx, testStartRequest(created.ID, repeated.Draft)); !errors.Is(err, authoring.ErrCommandNotDispatched) {
+		t.Fatalf("start recovered draft = %v; want rejection before dispatch", err)
 	}
 	current, err := connection.GetSession(ctx, created.ID)
 	if err != nil || len(current.Runs) != 2 || current.Runs[0].ID != kept || current.Runs[1].ID != later {
 		t.Fatalf("Runs after recovery = %+v, %v; want the surviving and later Runs", current.Runs, err)
 	}
+	if _, err := restarted.StashDraft(created.ID, repeated.Draft); err != nil {
+		t.Fatal(err)
+	}
+	if err := restarted.Close(); err != nil {
+		t.Fatal(err)
+	}
+	edited := openTestWorkbench(t, directory)
+	stashes := edited.Stashes()
+	if len(stashes) != 1 || stashes[0].Message.Text != wantDraft {
+		t.Fatal("stashed draft did not retain the recovered text")
+	}
+	amended := authoring.Message{Text: droppedInput}
+	if err := edited.SaveDraft(created.ID, amended); err != nil {
+		t.Fatal(err)
+	}
+	ready, err := edited.ActivateSession(activation)
+	if err != nil || !ready.Draft.Equal(amended) {
+		t.Fatalf("edited %d draft bytes, error %v; want shortened draft", len(ready.Draft.Text), err)
+	}
+	startRun(ready.Draft.Text)
 }

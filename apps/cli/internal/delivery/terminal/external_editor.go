@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/mattn/go-shellwords"
@@ -43,8 +43,8 @@ func configuredDraftEditor() (*draftEditor, error) {
 }
 
 func (d *draftEditor) Edit(ctx context.Context, session program.Session, workspace, original string) (edited string, err error) {
-	if len(original) > authoring.MaxMessageTextBytes {
-		return "", fmt.Errorf("editor draft exceeds %d bytes", authoring.MaxMessageTextBytes)
+	if len(original) > workbench.MaxStateRecordBytes {
+		return "", fmt.Errorf("editor draft exceeds %d bytes", workbench.MaxStateRecordBytes)
 	}
 	path, err := writeEditorDraft(original)
 	if err != nil {
@@ -103,7 +103,7 @@ func readEditedDraft(path string) (string, error) {
 	if err := validateEditedDraft(source); err != nil {
 		return "", err
 	}
-	file, opened, err := filesystem.OpenFileExpected(path, source, authoring.MaxMessageTextBytes)
+	file, opened, err := filesystem.OpenFileExpected(path, source, workbench.MaxStateRecordBytes)
 	if err != nil {
 		return "", openedDraftError(err)
 	}
@@ -111,12 +111,12 @@ func readEditedDraft(path string) (string, error) {
 	if err := validateEditedDraft(opened); err != nil {
 		return "", err
 	}
-	content, err := io.ReadAll(io.LimitReader(file, authoring.MaxMessageTextBytes+1))
+	content, err := io.ReadAll(io.LimitReader(file, workbench.MaxStateRecordBytes+1))
 	if err != nil {
 		return "", fmt.Errorf("read edited draft: %w", err)
 	}
-	if len(content) > authoring.MaxMessageTextBytes {
-		return "", fmt.Errorf("edited draft exceeds %d bytes", authoring.MaxMessageTextBytes)
+	if len(content) > workbench.MaxStateRecordBytes {
+		return "", fmt.Errorf("edited draft exceeds %d bytes", workbench.MaxStateRecordBytes)
 	}
 	if err := filesystem.VerifyPathVersion(file, opened, path); err != nil {
 		if errors.Is(err, filesystem.ErrChanged) {
@@ -137,7 +137,7 @@ func openedDraftError(err error) error {
 	case errors.Is(err, filesystem.ErrNotRegular):
 		return errors.New("edited draft is not a regular file")
 	case errors.Is(err, filesystem.ErrFileTooLarge):
-		return fmt.Errorf("edited draft exceeds %d bytes", authoring.MaxMessageTextBytes)
+		return fmt.Errorf("edited draft exceeds %d bytes", workbench.MaxStateRecordBytes)
 	default:
 		return fmt.Errorf("open edited draft: %w", err)
 	}
@@ -147,8 +147,8 @@ func validateEditedDraft(info os.FileInfo) error {
 	if !info.Mode().IsRegular() {
 		return errors.New("edited draft is not a regular file")
 	}
-	if info.Size() > authoring.MaxMessageTextBytes {
-		return fmt.Errorf("edited draft exceeds %d bytes", authoring.MaxMessageTextBytes)
+	if info.Size() > workbench.MaxStateRecordBytes {
+		return fmt.Errorf("edited draft exceeds %d bytes", workbench.MaxStateRecordBytes)
 	}
 	return nil
 }

@@ -160,7 +160,7 @@ func promptMessage(blocks []acp.ContentBlock) (authoring.Message, error) {
 		}
 	}
 	message := authoring.Message{Text: text.String()}
-	if err := message.Validate(); err != nil {
+	if err := message.ValidateForSend(); err != nil {
 		return authoring.Message{}, invalidParams(err.Error())
 	}
 	return message, nil

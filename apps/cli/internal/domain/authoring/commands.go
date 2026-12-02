@@ -66,7 +66,7 @@ func (s StartRun) Validate() error {
 			problems = append(problems, err)
 		}
 	}
-	if err := s.Message.Validate(); err != nil {
+	if err := s.Message.ValidateForSend(); err != nil {
 		problems = append(problems, err)
 	}
 	if err := s.Options.Validate(); err != nil {
@@ -91,7 +91,7 @@ func (s SteerRun) Validate() error {
 	if err := protocol.ValidateSegmentID(s.SegmentID); err != nil {
 		problems = append(problems, err)
 	}
-	if err := s.Message.Validate(); err != nil {
+	if err := s.Message.ValidateForSend(); err != nil {
 		problems = append(problems, err)
 	}
 	if err := errors.Join(problems...); err != nil {

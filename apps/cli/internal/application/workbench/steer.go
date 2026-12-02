@@ -137,7 +137,7 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 	if !slices.Equal(sourceDraft.Attachments, pending.command.Message.Attachments) {
 		return PendingSteer{}, errors.New("pending steer does not own the source draft attachments")
 	}
-	if err := sourceDraft.Validate(); err != nil {
+	if err := sourceDraft.ValidateDraft(); err != nil {
 		return PendingSteer{}, fmt.Errorf("pending steer source draft: %w", err)
 	}
 
@@ -200,10 +200,8 @@ func (s *Store) RejectPendingSteer(
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
 		return authoring.Message{}, err
 	}
-	if !currentDraft.IsEmpty() {
-		if err := currentDraft.Validate(); err != nil {
-			return authoring.Message{}, fmt.Errorf("current session draft: %w", err)
-		}
+	if err := validateSessionDraft(currentDraft); err != nil {
+		return authoring.Message{}, err
 	}
 
 	s.mu.Lock()

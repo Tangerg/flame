@@ -39,7 +39,7 @@ func (s Stash) Validate() error {
 	if s.CreatedAt.IsZero() {
 		return errors.New("stash creation time is empty")
 	}
-	if err := s.Message.Validate(); err != nil {
+	if err := s.Message.ValidateDraft(); err != nil {
 		return fmt.Errorf("stash prompt: %w", err)
 	}
 	return nil
@@ -128,7 +128,7 @@ func (s *Store) SaveDraft(sessionID string, message authoring.Message) error {
 
 func (s *Store) newStash(message authoring.Message) (Stash, error) {
 	message = message.Clone()
-	if err := message.Validate(); err != nil {
+	if err := message.ValidateDraft(); err != nil {
 		return Stash{}, fmt.Errorf("stash prompt: %w", err)
 	}
 	var identity [stashIDEntropyBytes]byte

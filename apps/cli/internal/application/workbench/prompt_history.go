@@ -29,7 +29,7 @@ func (s *Store) MoveDraftToHistory(sessionID string, message authoring.Message) 
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
 		return err
 	}
-	if err := message.Validate(); err != nil {
+	if err := message.ValidateForSend(); err != nil {
 		return fmt.Errorf("move draft to history: %w", err)
 	}
 	s.mu.Lock()
@@ -73,7 +73,7 @@ func encodePromptHistory(candidates []authoring.Message) ([]authoring.Message, R
 		if len(values) != 0 {
 			width += len(",")
 		}
-		if size+width > maximumStateBytes {
+		if size+width > MaxStateRecordBytes {
 			break
 		}
 		values = append(values, value)

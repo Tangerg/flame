@@ -17,15 +17,19 @@ type Message struct {
 	Attachments []Attachment `json:"attachments"`
 }
 
-func (m Message) Validate() error {
+func (m Message) ValidateForSend() error {
 	if len(m.Text) > MaxMessageTextBytes {
 		return fmt.Errorf("message text has %d bytes; limit is %d", len(m.Text), MaxMessageTextBytes)
 	}
-	if m.IsEmpty() {
-		return errors.New("message is empty")
-	}
 	if len(m.Attachments) > MaxMessageAttachments {
 		return fmt.Errorf("message has %d attachments; limit is %d", len(m.Attachments), MaxMessageAttachments)
+	}
+	return m.ValidateDraft()
+}
+
+func (m Message) ValidateDraft() error {
+	if m.IsEmpty() {
+		return errors.New("message is empty")
 	}
 	ids := make(map[string]struct{}, len(m.Attachments))
 	paths := make(map[string]struct{}, len(m.Attachments))

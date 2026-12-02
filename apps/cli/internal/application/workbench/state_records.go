@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	maximumStateBytes   = 16 << 20
+	MaxStateRecordBytes = 16 << 20
 	sessionRecordPrefix = "session/"
 )
 
@@ -31,7 +31,7 @@ func validateSessionDraft(draft authoring.Message) error {
 	if draft.IsEmpty() {
 		return nil
 	}
-	if err := draft.Validate(); err != nil {
+	if err := draft.ValidateDraft(); err != nil {
 		return fmt.Errorf("session draft: %w", err)
 	}
 	return nil
@@ -42,7 +42,7 @@ func (s *Store) loadState() error {
 		return fmt.Errorf("load prompt history: %w", err)
 	}
 	for index, message := range s.history {
-		if err := message.Validate(); err != nil {
+		if err := message.ValidateForSend(); err != nil {
 			return fmt.Errorf("load prompt history entry %d: %w", index+1, err)
 		}
 	}
@@ -74,7 +74,7 @@ func (s *Store) loadState() error {
 }
 
 func (s *Store) load(name string, value any) error {
-	body, err := s.persistence.Read(name, maximumStateBytes)
+	body, err := s.persistence.Read(name, MaxStateRecordBytes)
 	if err != nil {
 		return err
 	}
@@ -285,8 +285,8 @@ func encodeRecord(key string, value any) (RecordChange, error) {
 	if err != nil {
 		return RecordChange{}, fmt.Errorf("encode workbench record %q: %w", key, err)
 	}
-	if len(encoded) > maximumStateBytes {
-		return RecordChange{}, fmt.Errorf("workbench record %q exceeds %d bytes", key, maximumStateBytes)
+	if len(encoded) > MaxStateRecordBytes {
+		return RecordChange{}, fmt.Errorf("workbench record %q exceeds %d bytes", key, MaxStateRecordBytes)
 	}
 	return RecordChange{Key: key, Body: encoded}, nil
 }

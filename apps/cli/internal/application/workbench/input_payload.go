@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-const maximumInputBytes = 6 * (authoring.MaxMessageTextBytes + authoring.MaxMessageAttachments*authoring.MaxAttachmentBytes + 2*maximumStateBytes + 1024)
+const maximumInputBytes = 6 * (authoring.MaxMessageTextBytes + authoring.MaxMessageAttachments*authoring.MaxAttachmentBytes + 2*MaxStateRecordBytes + 1024)
 
 type inputDigest string
 

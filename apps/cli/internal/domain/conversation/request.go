@@ -76,7 +76,7 @@ func (r ResumeRun) Validate() error {
 		seen[response.ItemID] = struct{}{}
 	}
 	if r.Message != nil {
-		if err := r.Message.Validate(); err != nil {
+		if err := r.Message.ValidateForSend(); err != nil {
 			return fmt.Errorf("resume run: %w", err)
 		}
 	}

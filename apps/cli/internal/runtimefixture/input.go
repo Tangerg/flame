@@ -11,7 +11,7 @@ func (*Runtime) PrepareInput(ctx context.Context, message authoring.Message) ([]
 	if err := context.Cause(ctx); err != nil {
 		return nil, err
 	}
-	if err := message.Validate(); err != nil {
+	if err := message.ValidateForSend(); err != nil {
 		return nil, err
 	}
 	if len(message.Attachments) == 0 {

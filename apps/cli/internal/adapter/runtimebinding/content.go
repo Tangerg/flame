@@ -101,7 +101,7 @@ func (c contextReader) Read(buffer []byte) (int, error) {
 }
 
 func (r *Connection) PrepareInput(ctx context.Context, message authoring.Message) ([]protocol.ContentBlock, error) {
-	if err := message.Validate(); err != nil {
+	if err := message.ValidateForSend(); err != nil {
 		return nil, err
 	}
 	if err := r.requireInputCapabilities(message); err != nil {

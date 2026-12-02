@@ -152,7 +152,7 @@ func mergeSessionDraft(existing, incoming authoring.Message) (authoring.Message,
 		if value.message.IsEmpty() {
 			continue
 		}
-		if err := value.message.Validate(); err != nil {
+		if err := value.message.ValidateDraft(); err != nil {
 			return authoring.Message{}, fmt.Errorf("%s session draft: %w", value.label, err)
 		}
 	}
@@ -193,9 +193,6 @@ func mergeSessionDraft(existing, incoming authoring.Message) (authoring.Message,
 		merged.Attachments = append(merged.Attachments, item)
 		byID[item.ID] = item
 		byPath[item.Path] = item
-	}
-	if err := merged.Validate(); err != nil {
-		return authoring.Message{}, fmt.Errorf("merged session draft: %w", err)
 	}
 	return merged, nil
 }
