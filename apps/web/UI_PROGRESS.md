@@ -5775,9 +5775,46 @@ Web Design Guidelines review covered the reader, returned overview
 and empty comparison.
 [Lab reproduction](lab/README.md#use)
 
-Replay the refresh when the open file is the only match for the
-active filter. Check the empty filter state and Clear while the
-accepted comparison still contains other files.
+#### Give an empty Diff filter one result message
+
+At `7ba4abef7`, filtering the 65-file Workspace comparison to
+`module-006.ts` left a single match. Refreshing its reader returned
+to the overview with the query intact after the accepted comparison
+lost that file. The 320 px Dock showed **64 changed files**,
+**0 of 64 files match**, and **No matching files** in succession.
+The missing-file reason and Clear identified what happened and how
+to continue. `DiffOverview` now shows the match count when the filter
+has results. The empty result keeps its title and the overview keeps
+the accepted comparison total.
+
+The same signed Wails Lab replay at Actual Size used a 1121 × 950
+window, a 320 px Dock and 18 px text. Both languages showed one match
+before the refresh and one no-match message afterward, with the
+missing-file reason and full path visible.
+
+- English light with motion off activated Refresh by keyboard.
+  Escape cleared the query and kept focus in Filter. The 64 accepted
+  rows returned. Tab and Enter opened `module-000.ts`, and Command-L
+  returned to the original draft.
+- Chinese dark with Blue (`#3B82F6`) and full motion preserved the
+  focus and edits in the Composer when the refresh resolved. Clicking
+  Clear returned focus to the filter and showed the 64 accepted files.
+  Filtering again to `module-00` showed 9 of 64. Command-L returned
+  to the draft with edits made before and after the refresh resolved.
+
+Each replay made two comparison reads, the initial list and the
+refresh. Clearing and reapplying a filter used the accepted results.
+Plugin and Web typechecks, 93 Web contracts, 26 bundle tests and the
+production artifact graph, five Lab documents, eight-locale Web and
+plugin catalog checks, bootstrap, plugin resources and module linkage,
+workspace boundaries, scoped formatting and `git diff --check` passed.
+The source review covered the Diff overview and its filter owner.
+Native acceptance used captured comparison responses.
+[Lab reproduction](lab/README.md#use)
+
+Next, inspect the accessibility feedback while focus stays in Filter.
+Type a query with matches, extend it to no matches, then clear it. Check
+whether the result is conveyed without moving away from the input.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

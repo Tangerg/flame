@@ -135,7 +135,7 @@ export function DiffOverview({
         count: files.length,
       })}
       description={
-        filtered
+        filtered && matching.length > 0
           ? t("files.match", { count: matching.length, total: files.length })
           : undefined
       }
