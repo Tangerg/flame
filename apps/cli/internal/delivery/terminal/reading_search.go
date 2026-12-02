@@ -137,14 +137,14 @@ func (s *readingSearch) listen(ctx context.Context, tasks taskRunner, lease oper
 }
 
 func (s *readingSearch) accept(content *base.Transcript, result readingSearchResult) (bool, error) {
-	if result.Err != nil {
-		return true, result.Err
-	}
 	err := content.SetMatches(result.request.layout, result.Matches)
 	if errors.Is(err, base.ErrStaleMatches) {
 		return false, nil
 	}
-	return true, err
+	if err != nil {
+		return true, err
+	}
+	return true, result.Err
 }
 
 func stepReadingMatch(content *base.Transcript, delta int) (int, bool) {
