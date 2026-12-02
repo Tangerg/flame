@@ -20,5 +20,6 @@ export const es: Record<string, string> = {
   "code.wrap": "Activar ajuste de línea",
   "code.unwrap": "Desactivar ajuste de línea",
   "data.empty": "No hay datos para mostrar",
+  "data.missing": "Sin valor",
   "slider.label": "Valor del parámetro",
 };

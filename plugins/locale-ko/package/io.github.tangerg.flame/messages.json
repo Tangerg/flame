@@ -438,6 +438,8 @@
   "approval.args.invalid": "JSON 객체를 입력하세요.",
   "question.progress": "{{current}} / {{total}}",
   "question.recommended": "추천",
+  "question.action.open": "질문에 답하기",
+  "question.action.close": "질문 닫기",
   "question.action.previous": "이전 질문",
   "question.action.next": "다음 질문",
   "question.action.skip": "건너뛰기",

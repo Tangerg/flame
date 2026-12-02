@@ -48,10 +48,23 @@ export const fr: Record<string, string> = {
   "report.error.refresh":
     "Le rapport enregistré n’a pas pu être actualisé : {{error}}. Le dernier rapport accepté reste visible.",
   "report.error.read": "Le rapport enregistré n’a pas pu être lu : {{error}}.",
-  "report.totals.title": "Totaux",
+  "overview.title": "Vue d’ensemble",
+  "overview.attempts_one": "{{calls}} tentative de modèle",
+  "overview.attempts_many": "{{calls}} tentatives de modèle",
+  "overview.attempts_other": "{{calls}} tentatives de modèle",
+  "overview.summary_one":
+    "{{calls}} tentative de modèle · {{reported}} avec utilisation · {{priced}} avec un prix",
+  "overview.summary_many":
+    "{{calls}} tentatives de modèle · {{reported}} avec utilisation · {{priced}} avec un prix",
+  "overview.summary_other":
+    "{{calls}} tentatives de modèle · {{reported}} avec utilisation · {{priced}} avec un prix",
+  "totals.label": "Totaux d’utilisation enregistrée",
+  "fact.known.inputTokens": "Tokens d’entrée connus",
+  "fact.tokens.inputTokens": "Tokens d’entrée",
+  "fact.known.outputTokens": "Tokens de sortie connus",
+  "fact.tokens.outputTokens": "Tokens de sortie",
+  "accounting.title": "Détails comptables",
   "fact.attempts": "Tentatives de modèle",
-  "fact.inputTokens": "Tokens d’entrée connus",
-  "fact.outputTokens": "Tokens de sortie connus",
   "fact.knownSubtotal": "Sous-total du prix connu (USD)",
   "fact.totalCost": "Coût total (USD)",
   "fact.usageRecorded": "Utilisation enregistrée",

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { selectCurrentRootAttention } from "@/features/agent/application/view/runTree";
 import { type AgentSessionView } from "@/features/agent/public/sessionView";
 import { useSidebarDrawer, useSidebarLayout } from "@/features/workspace/public/sidebarDrawer";
@@ -10,6 +10,7 @@ import { type VisualAgentState } from "./agentSessionSnapshots";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
+import { Button } from "@flame/ui";
 const STATE_LABELS: Record<VisualAgentState, string> = {
   empty: "Empty",
   "runtime-down": "Runtime down",
@@ -48,8 +49,20 @@ const STATE_LABELS: Record<VisualAgentState, string> = {
   waves: "Waves",
 };
 
-function StateSidebar({ state }: { state: VisualAgentState }) {
+function StateSidebar({
+  state,
+  deliverQuestion,
+}: {
+  state: VisualAgentState;
+  deliverQuestion?: () => void;
+}) {
   const listRef = useRef<HTMLDivElement>(null);
+  const [queued, setQueued] = useState(false);
+  useEffect(() => {
+    if (!queued || !deliverQuestion) return;
+    const timer = window.setTimeout(deliverQuestion, 3000);
+    return () => window.clearTimeout(timer);
+  }, [queued, deliverQuestion]);
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -68,6 +81,11 @@ function StateSidebar({ state }: { state: VisualAgentState }) {
   return (
     <div data-fixture-chrome="" {...stylex.props(fx.pane)}>
       <AgentSurfaceHeader corner="drawer" divider={false} />
+      {deliverQuestion && (
+        <Button variant="soft" size="sm" disabled={queued} onClick={() => setQueued(true)}>
+          Deliver question in 3 seconds
+        </Button>
+      )}
       <div ref={listRef} {...stylex.props(fx.scroller)}>
         <span {...stylex.props(fx.listHead, typeStep.uiMd)}>Agent states</span>
         {(Object.keys(STATE_LABELS) as VisualAgentState[]).map((candidate) => (
@@ -91,9 +109,11 @@ function StateSidebar({ state }: { state: VisualAgentState }) {
 export function VisualAgentStateFixture({
   state,
   view,
+  deliverQuestion,
 }: {
   state: VisualAgentState;
   view: AgentSessionView;
+  deliverQuestion?: () => void;
 }) {
   const attention = selectCurrentRootAttention(view);
   const drawer = useSidebarDrawer();
@@ -109,7 +129,7 @@ export function VisualAgentStateFixture({
       onSidebarToggle={drawer.toggle}
       sidebarExpandLabel="Expand the agent fixture sidebar"
       sidebarCollapseLabel="Collapse the agent fixture sidebar"
-      sidebar={<StateSidebar state={state} />}
+      sidebar={<StateSidebar state={state} deliverQuestion={deliverQuestion} />}
       main={
         <div
           {...stylex.props(fx.contents)}

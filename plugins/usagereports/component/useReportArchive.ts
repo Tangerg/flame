@@ -155,7 +155,7 @@ export function useReportArchive(context: BoundContext, locale: string) {
     shown.current = opened;
   }, [opened]);
 
-  const openedId = opened?.header.id;
+  const openedId = opened?.record.id;
   useLayoutEffect(() => {
     const requested = pendingFocus.current;
     pendingFocus.current = null;
@@ -196,22 +196,23 @@ export function useReportArchive(context: BoundContext, locale: string) {
     inspecting.current = request;
     const signal = AbortSignal.any([ownerSignal(), request.signal]);
     setOpened((previous) =>
-      previous?.header.id === id
+      previous?.record.id === id
         ? { ...previous, loading: true, error: undefined }
         : previous,
     );
     try {
       const accepted = await operations.query(METHODS.get, { id }, signal);
+      if (accepted.id !== id) throw new Error("the returned report has a different identity");
       if (!signal.aborted)
         setOpened((previous) =>
-          previous?.header.id === id
-            ? { ...previous, loading: false, accepted }
+          previous?.record.id === id
+            ? { record: accepted, loading: false }
             : previous,
         );
     } catch (error) {
       if (!signal.aborted)
         setOpened((previous) =>
-          previous?.header.id === id
+          previous?.record.id === id
             ? { ...previous, loading: false, error: failure(error) }
             : previous,
         );
@@ -229,7 +230,7 @@ export function useReportArchive(context: BoundContext, locale: string) {
         scroll: scrollPositions(panel.current),
       };
     pendingFocus.current = { target: "report", active };
-    setOpened({ header: structuredClone(header), loading: true });
+    setOpened({ record: structuredClone(header), loading: true });
     void read(header.id);
   }
 
@@ -263,7 +264,7 @@ export function useReportArchive(context: BoundContext, locale: string) {
     signal: AbortSignal,
   ) {
     setOutcome({ kind: "removed" });
-    if (shown.current?.header.id === removed.id) leave(active, "archive");
+    if (shown.current?.record.id === removed.id) leave(active, "archive");
     await refresh(signal);
   }
 
@@ -363,7 +364,8 @@ export function useReportArchive(context: BoundContext, locale: string) {
   function requestRemoval() {
     if (!opened || !canAuthor()) return;
     setOutcome(undefined);
-    setRemoving(structuredClone(opened.header));
+    const { id, period, observedAt, since } = opened.record;
+    setRemoving({ id, period, observedAt, since });
   }
 
   function confirmRemoval() {

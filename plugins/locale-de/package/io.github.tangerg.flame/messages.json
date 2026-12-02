@@ -444,6 +444,8 @@
   "approval.args.invalid": "Gib ein JSON-Objekt ein.",
   "question.progress": "{{current}} von {{total}}",
   "question.recommended": "Empfohlen",
+  "question.action.open": "Fragen beantworten",
+  "question.action.close": "Fragen schließen",
   "question.action.previous": "Vorherige Frage",
   "question.action.next": "Nächste Frage",
   "question.action.skip": "Überspringen",

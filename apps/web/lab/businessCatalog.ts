@@ -169,6 +169,22 @@ export const businessStories: readonly LabStory[] = [
   {
     kind: "component",
     panel: "business",
+    id: "business-quote-sources",
+    title: { en: "Quote sources", "zh-CN": "报价来源" },
+    summary: {
+      en: "Read the price and terms excerpts, then inspect the exact revision opened by each action.",
+      "zh-CN": "分别阅读价格和条款摘录，检查每个打开动作指向的确切修订。",
+    },
+    group: messages.groups.workspace,
+    source: "plugins/knowledgebase/component/QuoteSources.tsx",
+    width: 320,
+    height: 460,
+    variants: [{ id: "comparison", title: { en: "Price and terms", "zh-CN": "价格与条款" } }],
+    load: () => import("./businessQuoteSources").then((module) => ({ default: module.QuoteSourcesExample })),
+  },
+  {
+    kind: "component",
+    panel: "business",
     id: "business-message",
     ...messages.stories.message,
     group: messages.groups.workspace,

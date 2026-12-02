@@ -20,9 +20,8 @@ export type ArchiveRead = {
   error?: string;
 };
 export type OpenedReport = {
-  header: Header;
+  record: Header | Report;
   loading: boolean;
-  accepted?: Report;
   error?: string;
 };
 export type ArchiveReturn = { opener?: HTMLElement; scroll: ScrollPosition[] };

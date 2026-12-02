@@ -506,6 +506,31 @@ sets the initial workspace layout; the existing workspace sidebar actions may th
 collapse, expand and resize it without replacing the current Composer. Recorded
 state-sidebar rows remain inert rather than simulating a Runtime transition.
 
+## Design comparisons
+
+| Decision | Lab | Production |
+| --- | --- | --- |
+| Select a value or run a command | `select` and `action-menu` in Foundation | [Usage period](../../../plugins/usage/component/component.tsx) and [package commands](../src/features/plugins/ui/PackageManager.tsx) |
+| Read a title or open a record | `records` in Foundation and `business-navigation` in Business | [Saved report headings and archive rows](../../../plugins/usagereports/component/views.tsx) |
+| Edit a field or confirm a destructive action | `modal-dialog` in Foundation, including the confirmation variant | [Rename a Project](../src/features/projects/ui/ProjectNameDialog.tsx) and [delete a Session](../src/features/sidebar/ui/SessionRow.tsx) |
+| Follow the scope and coverage of a report | `dock-usage` and `dock-usage-reports` in the Workspace fixture | [Realtime Usage](../../../plugins/usage/component/component.tsx) and [saved reports](../../../plugins/usagereports/component/views.tsx) |
+| Read sources and compare results | `business-quote-sources` in Business, and `a2ui.html?scenario=quotes` or `?scenario=analysis` | [Quote sources](../../../plugins/knowledgebase/component/quoteReview.tsx), [Sales results](../../../plugins/analysis/component/result.tsx), and [GenUI table and evidence](../../../plugins/genui/component/renderingCatalog.tsx) |
+| Compare ordinary and generated fields | `form` in Foundation and `a2ui.html` | [Form fields](../../../packages/ui/src/form.tsx) and [GenUI inputs](../../../plugins/genui/component/renderingCatalog.tsx) |
+
+Open `/lab/fixture.html?fixture=agent&state=question&question-arrival` to
+queue a question three seconds ahead. Focus the Composer and start a draft or
+marked text before it arrives. Open the question with the keyboard, page to
+the text answer, close it with Escape, and reopen it. Check both drafts and
+the captured question receipt after submitting. The same scene uses the
+production Composer, question card, and conversation projection.
+
+The saved usage fixture includes a complete report, complete usage with partial
+pricing and a recorded zero, partial coverage for both usage and pricing, and
+an attempt without reported usage or cost.
+The quote source example exposes each opened revision in the observation log.
+The generated field example includes a continuous range with a fractional
+initial value.
+
 ## Design references
 
 - [Cards](https://cards.uidesigncourse.com/) and its

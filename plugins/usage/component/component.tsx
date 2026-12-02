@@ -48,7 +48,7 @@ import { de } from "./locales/de";
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 type Formatters = {
-  number: (value: number) => string;
+  number: (value?: number) => string;
   cost: (amount?: number) => string;
 };
 
@@ -61,7 +61,7 @@ function makeFormatters(locale: string, t: Translate): Formatters {
   // Six places would round a nonzero sub-micro charge into a recorded zero.
   const tiny = new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 });
   return {
-    number: (value) => number.format(value),
+    number: (value) => (value === undefined ? t("cost.notReported") : number.format(value)),
     cost: (amount) =>
       amount === undefined
         ? t("cost.notReported")
@@ -133,24 +133,11 @@ function UsageReport({
       text.toLocaleLowerCase().includes(query),
     ),
   );
+  // ModelUsage omits zero fields. Coverage says whether the zero has evidence.
+  const implicitTokens = report.coverage.reportedCalls > 0 ? 0 : undefined;
   return (
     <>
-      <PanelSection
-        title={t("overview.title")}
-        // Coverage is stated only when partial; the accounting details keep the full ratios.
-        description={t(
-          report.coverage.reportedCalls === report.coverage.calls &&
-            report.coverage.pricedCalls === report.coverage.calls
-            ? "overview.attempts"
-            : "overview.summary",
-          {
-            count: report.coverage.calls,
-            calls: fmt.number(report.coverage.calls),
-            reported: fmt.number(report.coverage.reportedCalls),
-            priced: fmt.number(report.coverage.pricedCalls),
-          },
-        )}
-      >
+      <PanelSection title={t("overview.title")}>
         <Stats
           id="totals"
           aria-label={t("totals.label")}
@@ -160,14 +147,28 @@ function UsageReport({
               : [t("fact.totalCost"), fmt.cost(report.total.costUsd)],
             [
               t(tokenFact("inputTokens", report.coverage)),
-              fmt.number(report.total.inputTokens ?? 0),
+              fmt.number(report.total.inputTokens ?? implicitTokens),
             ],
             [
               t(tokenFact("outputTokens", report.coverage)),
-              fmt.number(report.total.outputTokens ?? 0),
+              fmt.number(report.total.outputTokens ?? implicitTokens),
             ],
           ]}
         />
+        <Metadata>
+          {t(
+            report.coverage.reportedCalls === report.coverage.calls &&
+              report.coverage.pricedCalls === report.coverage.calls
+              ? "overview.attempts"
+              : "overview.summary",
+            {
+              count: report.coverage.calls,
+              calls: fmt.number(report.coverage.calls),
+              reported: fmt.number(report.coverage.reportedCalls),
+              priced: fmt.number(report.coverage.pricedCalls),
+            },
+          )}
+        </Metadata>
         <Disclosure title={t("accounting.title")}>
           <Facts
             values={[
@@ -177,7 +178,7 @@ function UsageReport({
                 (key) =>
                   [
                     t(tokenFact(key, report.coverage)),
-                    fmt.number(report.total[key] ?? 0),
+                    fmt.number(report.total[key] ?? implicitTokens),
                   ] as const,
               ),
               [t("fact.attempts"), fmt.number(report.coverage.calls)],
@@ -235,28 +236,28 @@ function UsageReport({
                           calls: fmt.number(bucket.coverage.calls),
                         })}
                       </span>
-                      <span>
-                        {t(
-                          tokensExact(bucket.coverage)
-                            ? "bucket.input"
-                            : "bucket.knownInput",
-                          {
-                            count: bucket.total.inputTokens ?? 0,
-                            tokens: fmt.number(bucket.total.inputTokens ?? 0),
-                          },
-                        )}
-                      </span>
-                      <span>
-                        {t(
-                          tokensExact(bucket.coverage)
-                            ? "bucket.output"
-                            : "bucket.knownOutput",
-                          {
-                            count: bucket.total.outputTokens ?? 0,
-                            tokens: fmt.number(bucket.total.outputTokens ?? 0),
-                          },
-                        )}
-                      </span>
+                      {bucket.coverage.reportedCalls > 0 && (
+                        <>
+                          <span>
+                            {t(
+                              tokensExact(bucket.coverage) ? "bucket.input" : "bucket.knownInput",
+                              {
+                                count: bucket.total.inputTokens ?? 0,
+                                tokens: fmt.number(bucket.total.inputTokens ?? 0),
+                              },
+                            )}
+                          </span>
+                          <span>
+                            {t(
+                              tokensExact(bucket.coverage) ? "bucket.output" : "bucket.knownOutput",
+                              {
+                                count: bucket.total.outputTokens ?? 0,
+                                tokens: fmt.number(bucket.total.outputTokens ?? 0),
+                              },
+                            )}
+                          </span>
+                        </>
+                      )}
                     </RecordMeta>
                   }
                 />
@@ -284,7 +285,9 @@ function UsageReport({
                         (key) =>
                           [
                             t(tokenFact(key, bucket.coverage)),
-                            fmt.number(bucket.total[key] ?? 0),
+                            fmt.number(
+                              bucket.total[key] ?? (bucket.coverage.reportedCalls > 0 ? 0 : undefined),
+                            ),
                           ] as const,
                       ),
                     ]}

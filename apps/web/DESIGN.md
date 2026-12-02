@@ -606,6 +606,37 @@ failure marks come from the call status, even when no explanatory text exists.
 An earlier revision spelled this as an RPC log entry inside card chrome. The
 narrative line is what replaced it.
 
+### Select values, run actions, and read records
+
+Use Select for a field value. Use ActionMenu for commands on the current object.
+Theme and font settings use a radio menu so each value can show its own swatch or
+font specimen. Keep keyboard focus, checked state, current location, and disclosure
+expansion independently visible.
+
+Use RecordHeading for a record's title and supporting text. Put RecordSummary
+inside the navigation control that opens a record. Keep secondary actions beside
+that control. A hosted PanelHeader keeps the visible title in the shell and
+preserves the accessible title in the content.
+
+Use FormField for one named input and FormGroup or FormSection for related
+controls. Keep field feedback with its input as the container narrows. A routine
+editor starts on its field. A destructive confirmation starts on Cancel and
+identifies the exact object affected. Use the Button hierarchy that matches the
+action's scope, and reserve a danger tone for the action's consequence.
+
+### Read quantities and evidence
+
+Place the main Stats before coverage and use Facts for accounting details.
+Keep the observed period with its values and name incomplete usage and pricing
+separately. Show stable values during refresh, with feedback in their own scope.
+A comparison table keeps its units with the column headers and its row
+identity visible while scrolling. Long prose and excerpts wrap where they are
+read and can be selected. Put a source's identity, revision and position before
+its excerpt, followed by an explicit action to open it.
+
+The [Lab comparisons](lab/README.md#design-comparisons) link these choices to the
+production surfaces.
+
 ### No bottom status bar
 
 There is no dense bottom data row. Run telemetry (tokens / cost / rate) lives in the **composer footer**; global status + notifications live in the **sidebar footer**. A persistent mono data strip read as "console" — the chrome stays calm.
@@ -651,7 +682,7 @@ tool-call success (use `success`), input focus rings, or decorative fills.
 - Use `font-feature-settings: "tnum"` on every numeric display.
 - Default the Work Index to **expanded** (275px); collapse it fully off-canvas on
   demand (⌘B), while keeping one recovery control in the content header.
-- Render tool calls as RPC logs (mono signature + duration line — the one place mono stays).
+- Compose tool calls with the [tool-call row](#tool-call-row--one-line-on-the-work-narrative).
 - Pair display weight 600 with body weight 400. Hierarchy via size + weight contrast, never weight 700+.
 
 ### Don't

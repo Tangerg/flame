@@ -12,13 +12,13 @@ export function interfaceRequest() {
           sendDataModel: false,
           dataModel: {
             data: { title: "Release 9007199254740993" },
-            draft: { note: "original", portal: "" },
+            draft: { note: "original", portal: "", threshold: 0.375 },
           },
           components: [
             {
               id: "root",
               component: "Column",
-              children: ["title", "note", "send", "dialog"],
+              children: ["title", "note", "threshold", "send", "dialog"],
             },
             {
               id: "title",
@@ -30,6 +30,14 @@ export function interfaceRequest() {
               component: "TextField",
               label: "Review note",
               value: { "@path": "/draft/note" },
+            },
+            {
+              id: "threshold",
+              component: "Slider",
+              label: "Review confidence threshold",
+              min: 0,
+              max: 1,
+              value: { "@path": "/draft/threshold" },
             },
             {
               id: "send",
@@ -97,8 +105,8 @@ export function dataReviewRequest() {
               component: "DataTable",
               label: "Monthly sales",
               columns: [
-                { field: "month", label: "Month" },
-                { field: "margin", label: "Margin (USD cents)" },
+                { field: "month", label: "Month", kind: "rowHeader" },
+                { field: "margin", label: "Margin (USD cents)", kind: "quantity" },
               ],
               rows: { "@path": "/data/months" },
             },
@@ -190,9 +198,9 @@ export function quoteReviewRequest() {
               component: "DataTable",
               label: "Supplier quote evidence",
               columns: [
-                { field: "label", label: "Supplier" },
+                { field: "label", label: "Supplier", kind: "rowHeader" },
                 { field: "state", label: "Source state" },
-                { field: "calculation/unitPrice", label: "USD per unit" },
+                { field: "calculation/unitPrice", label: "USD per unit", kind: "quantity" },
                 { field: "evidence/excerpt", label: "Inspected price" },
                 { field: "evidence/revision", label: "Revision" },
                 { field: "evidence/page", label: "Page" },

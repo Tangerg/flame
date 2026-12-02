@@ -60,6 +60,10 @@ export const en = {
   quoteUnit: "Common unit",
   quoteOffer: "Supplier and quote label",
   quoteTermsSource: "Terms evidence",
+  quotePriceSource: "Price source",
+  quoteEvidenceRevision: "Revision {{revision}}",
+  quoteEvidenceExcerpt: "Source excerpt",
+  quoteEvidenceOpen: "Open source",
   quoteSelectTerms:
     "Add a citation for the offer terms from this material revision.",
   quoteSourceCurrency: "Quoted currency (ISO code)",

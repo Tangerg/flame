@@ -15,6 +15,7 @@ import {
   PanelSection,
   RecordBody,
   RecordGroup,
+  RecordHeading,
   Select,
   TextField,
 } from "@flame/ui";
@@ -27,6 +28,7 @@ import {
   researchTarget,
   type Citation,
 } from "./researchTarget";
+import { citationPosition, QuoteSources } from "./QuoteSources";
 
 const compare = "flame.knowledgebase/compare-quotes.v2";
 type Input = MethodInputs[typeof compare];
@@ -45,17 +47,6 @@ const emptyOffer = {
 };
 type OfferDraft = typeof emptyOffer;
 
-function citationPosition(citation: Citation): string {
-  const first = String(citation.firstLine);
-  const last = String(citation.lastLine);
-  const lines = first === last ? first : `${first}–${last}`;
-  const columns =
-    citation.firstColumn === undefined
-      ? ""
-      : ` · ${String(citation.firstColumn)}–${String(citation.lastColumn)}`;
-  return `${String(citation.page)}:${lines}${columns}`;
-}
-
 export function QuoteReview({
   context,
   project,
@@ -73,6 +64,7 @@ export function QuoteReview({
   t: ReturnType<typeof useTranslator>;
   onUse: (basis: string) => void;
 }) {
+  const views = context.views;
   const [providers, setProviders] = useState<string[]>([]);
   const [provider, setProvider] = useState("");
   const [currency, setCurrency] = useState("");
@@ -366,37 +358,29 @@ export function QuoteReview({
       {visible?.error && <p role="alert">{visible.error}</p>}
       {result?.rows.map((row, index) => (
         <RecordGroup key={index}>
-          <RecordBody>
-            {row.label} ·{" "}
-            {row.calculation?.unitPrice !== undefined
-              ? `${row.calculation.unitPrice} ${result.basis.currency}/${result.basis.unit}`
-              : t(
-                  row.calculation?.state === "invalid_price"
-                    ? "quoteInvalidPrice"
-                    : row.calculation?.state === "invalid_terms"
-                      ? "quoteInvalidTerms"
-                      : row.state,
-                )}
-          </RecordBody>
-          {[row.evidence, row.termsEvidence].map((evidence) => {
-            if (!evidence) return null;
-            const target = researchTarget(citationTarget(project, evidence));
-            return (
-              <Button
-                key={target}
-                onClick={(event) =>
-                  context.views?.open(
-                    context.component.componentId,
-                    target,
-                    event.currentTarget,
+          <RecordHeading
+            title={row.label}
+            description={
+              row.calculation?.unitPrice !== undefined
+                ? `${row.calculation.unitPrice} ${result.basis.currency}/${result.basis.unit}`
+                : t(
+                    row.calculation?.state === "invalid_price"
+                      ? "quoteInvalidPrice"
+                      : row.calculation?.state === "invalid_terms"
+                        ? "quoteInvalidTerms"
+                        : row.state,
                   )
-                }
-              >
-                {evidence.title} · {citationPosition(evidence)} ·{" "}
-                {evidence.excerpt}
-              </Button>
-            );
-          })}
+            }
+          />
+          <QuoteSources
+            project={project}
+            price={row.evidence}
+            terms={row.termsEvidence}
+            t={t}
+            open={
+              views && ((target, opener) => views.open(context.component.componentId, target, opener))
+            }
+          />
         </RecordGroup>
       ))}
       {result?.rule && <Metadata>{result.rule}</Metadata>}

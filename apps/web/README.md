@@ -35,6 +35,11 @@ Edit and rerun takes the original input from the committed rollback receipt.
 The composer recovers it into the captured Session and preserves text and
 attachments authored while the rollback was pending. Session reads update the
 conversation independently after the command settles.
+An arriving question adds an Answer questions action beside the mounted
+Composer. Opening the question or changing pages moves focus to the answer
+control while preserving the message draft. Escape closes the open question
+and returns to its trigger. The same pending request retains its answer draft
+until the Runtime closes it.
 When regeneration cannot start a new Run, the composer keeps its input beside
 the Session's existing draft. An unresolved Run opening retains its original
 command identity.

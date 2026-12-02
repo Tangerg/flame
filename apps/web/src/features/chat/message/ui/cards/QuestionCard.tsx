@@ -5,7 +5,7 @@ import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "reac
 import { ChoiceList, ChoiceOption } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Surface } from "@/ui/index";
-import { Badge, Button, IconButton, TextArea, TextField } from "@flame/ui";
+import { Badge, Button, IconButton, isConcealed, TextArea, TextField } from "@flame/ui";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import {
@@ -141,7 +141,7 @@ interface Props {
   questions: QuestionItem[];
   answered?: boolean;
   answers?: string[][];
-  beforeSubmit?(): void;
+  opened?: boolean;
 }
 
 const RECOMMENDED_SUFFIX = " (Recommended)";
@@ -198,7 +198,7 @@ export function QuestionCard({
   questions,
   answered,
   answers,
-  beforeSubmit,
+  opened,
 }: Props) {
   const t = useT();
   const questionCardId = useId();
@@ -208,6 +208,7 @@ export function QuestionCard({
   const [settledOpen, setSettledOpen] = useState(false);
   const requestRef = useRef<HTMLDivElement>(null);
   const questionFocusIntent = useRef<{ origin: Element | null } | null>(null);
+  const previouslyOpened = useRef(false);
   const activeQuestionRef = useRef<HTMLDivElement>(null);
   const actions = useQuestionCardActions({ sessionId, resumeRunId, itemId, questions, draft });
   const activeIndex = Math.min(questionIndex, Math.max(questions.length - 1, 0));
@@ -220,29 +221,36 @@ export function QuestionCard({
   const isLastQuestion = activeIndex >= questions.length - 1;
 
   useLayoutEffect(() => {
+    const opening = opened === true && !previouslyOpened.current;
+    previouslyOpened.current = opened === true;
     const intent = questionFocusIntent.current;
-    if (!intent) {
-      requestRef.current?.focus();
-      return;
-    }
     questionFocusIntent.current = null;
+    if (!opening && !intent) return;
+    const request = requestRef.current;
     const question = activeQuestionRef.current;
+    if (!request || !question) return;
+    const doc = request.ownerDocument;
+    const origin = intent ? intent.origin : doc.activeElement;
     const canceledState = { value: false };
     // Let composite items publish their roving indexes before moving page focus.
     queueMicrotask(() => {
-      const active = document.activeElement;
+      const active = doc.activeElement;
       const ownsFocus =
-        active === intent.origin || (!intent.origin?.isConnected && active === document.body);
-      if (canceledState.value || !question?.isConnected || !ownsFocus) return;
+        active === origin || (!origin?.isConnected && active === doc.body);
+      if (canceledState.value || !question.isConnected || isConcealed(question) || !ownsFocus)
+        return;
       const target =
-        question.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ??
-        question.querySelector<HTMLElement>('[role="radio"], [role="checkbox"], textarea, input');
-      target?.focus();
+        question.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ??
+        question.querySelector<HTMLElement>(
+          ':is([role="radio"], [role="checkbox"], textarea, input:not([type="hidden"])):not(:disabled)',
+        ) ??
+        request;
+      target.focus();
     });
     return () => {
       canceledState.value = true;
     };
-  }, [activeIndex]);
+  }, [activeIndex, opened]);
 
   const navigateQuestion = (nextIndex: number) => {
     const bounded = Math.min(Math.max(nextIndex, 0), Math.max(questions.length - 1, 0));
@@ -273,10 +281,8 @@ export function QuestionCard({
 
   const submitOrAdvance = (nextDraft: QuestionDraft) => {
     setDraft(nextDraft);
-    if (isLastQuestion) {
-      beforeSubmit?.();
-      actions.submit(nextDraft);
-    } else navigateQuestion(activeIndex + 1);
+    if (isLastQuestion) actions.submit(nextDraft);
+    else navigateQuestion(activeIndex + 1);
   };
 
   const selectOptions = (
@@ -314,6 +320,8 @@ export function QuestionCard({
       variant="prompt"
       inset="none"
       tabIndex={-1}
+      role="group"
+      aria-labelledby={promptId}
       data-slot="question-request-surface"
       data-chrome-focus
       className={stylex.props(ms.cardClip, qc.request).className}

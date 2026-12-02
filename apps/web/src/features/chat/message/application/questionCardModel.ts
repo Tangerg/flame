@@ -20,7 +20,7 @@ interface QuestionCardSettledView {
 
 type QuestionBlock = Extract<ContentBlock, { kind: "question" }>;
 
-interface PendingQuestionRequest {
+export interface PendingQuestionRequest {
   block: QuestionBlock;
   resumeRunId: string;
   itemId: string;

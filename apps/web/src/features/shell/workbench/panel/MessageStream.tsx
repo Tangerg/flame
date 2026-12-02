@@ -117,7 +117,7 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
           </div>
         ) : undefined
       }
-      initialEndLayoutReady={!draftLoading || ctx.questionInComposer !== undefined}
+      initialEndLayoutReady={!draftLoading}
       onFollowChange={(list, atEnd) =>
         setReader((current) =>
           current?.list === list && current.atEnd === atEnd ? current : { sessionId, list, atEnd },

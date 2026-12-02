@@ -19,6 +19,7 @@ import {
   RecordSummary,
   Hang,
   Select,
+  Stats,
   Toolbar,
 } from "@flame/ui";
 import { LIMITS } from "../contracts/limits";
@@ -31,6 +32,7 @@ import {
   type Header,
   type OpenedReport,
   type Period,
+  type Report,
   type ReportTitleFor,
 } from "./model";
 import { type ReportArchive } from "./useReportArchive";
@@ -47,29 +49,25 @@ export function ArchiveControls({
   const period = catalog.period;
   const { heading, refreshButton, saveButton, backButton } = refs;
   return opened ? (
-    <>
-      <Toolbar
-        label={t("report.scope.label")}
-        actions={
-          <IconButton
-            icon={Refresh}
-            aria-label={t("report.refresh")}
-            size="md"
-            pending={opened.loading}
-            onClick={() => report.refresh(opened.header.id)}
-          />
-        }
+    <Toolbar label={t("report.scope.label")}>
+      <BackButton ref={backButton} aria-label={t("report.back")} onClick={report.back} />
+      <PanelTitle
+        ref={heading}
+        tabIndex={-1}
+        size="sm"
+        aria-level={2}
+        style={{ flexBasis: 0 }}
       >
-        <BackButton
-          ref={backButton}
-          aria-label={t("report.back")}
-          onClick={report.back}
-        />
-        <PanelTitle ref={heading} tabIndex={-1} size="sm" aria-level={2}>
-          {titleFor(opened.header)}
-        </PanelTitle>
-      </Toolbar>
-    </>
+        {titleFor(opened.record)}
+      </PanelTitle>
+      <IconButton
+        icon={Refresh}
+        aria-label={t("report.refresh")}
+        size="md"
+        pending={opened.loading}
+        onClick={() => report.refresh(opened.record.id)}
+      />
+    </Toolbar>
   ) : (
     <Toolbar
       label={t("archive.actions.label")}
@@ -228,83 +226,56 @@ export function SavedReport({
   t: Translate;
   fmt: Formatters;
 }) {
-  const { header, accepted: report } = opened;
-  const summary = report?.summary;
+  const { record } = opened;
+  const summary = "summary" in record ? record.summary : undefined;
+  const period = t("period.windowed", {
+    label: t(`period.${record.period}.label`),
+    window: t(`period.${record.period}.window`),
+  });
+  const capturedScope = [
+    [t("fact.observation"), observed(record, fmt)],
+    [t("fact.lowerBound"), lowerBound(record, t, fmt)],
+  ] as const;
   return (
     <>
-      <Facts
-        values={[
-          [
-            t("fact.period"),
-            t("period.windowed", {
-              label: t(`period.${header.period}.label`),
-              window: t(`period.${header.period}.window`),
-            }),
-          ],
-          [t("fact.observation"), observed(header, fmt)],
-          [t("fact.lowerBound"), lowerBound(header, t, fmt)],
-        ]}
-      />
-      {opened.loading && (
-        <Metadata role="status">{t("report.reading")}</Metadata>
-      )}
-      {opened.error && (
-        <Metadata role="alert">
-          {report
-            ? t("report.error.refresh", { error: opened.error })
-            : t("report.error.read", { error: opened.error })}
-        </Metadata>
-      )}
-      {summary && (
-        <PanelSection title={t("report.totals.title")}>
-          <Facts
-            values={[
-              [t("fact.attempts"), fmt.count(summary.coverage.calls)],
-              [t("fact.inputTokens"), fmt.count(summary.total.inputTokens)],
-              [t("fact.outputTokens"), fmt.count(summary.total.outputTokens)],
-              [t("fact.knownSubtotal"), fmt.amount(summary.recordedCostUsd)],
-              [t("fact.totalCost"), fmt.amount(summary.total.costUsd)],
-              [
-                t("fact.usageRecorded"),
-                `${summary.coverage.reportedCalls}/${summary.coverage.calls}`,
-              ],
-              [
-                t("fact.pricedAttempts"),
-                `${summary.coverage.pricedCalls}/${summary.coverage.calls}`,
-              ],
-              [
-                t("fact.outcomeUnknown"),
-                fmt.count(summary.coverage.unknownCalls),
-              ],
-            ]}
-          />
-          {summary.byDay.length > 0 && (
-            <Disclosure title={t("report.breakdown.title")}>
-              <RecordGroup variant="list">
-                {summary.byDay.map((day) => (
-                  <ListRow key={day.key}>
-                    <RecordHeading
-                      title={day.key}
-                      description={t("report.breakdown.row", {
-                        // Selects the plural form only; the exact JSONNumber is displayed.
-                        count: Number(day.coverage.calls.toString()),
-                        attempts: fmt.count(day.coverage.calls),
-                        cost: fmt.amount(day.recordedCostUsd),
-                      })}
-                    />
-                  </ListRow>
-                ))}
-              </RecordGroup>
-            </Disclosure>
-          )}
-        </PanelSection>
-      )}
+      <PanelSection title={t("overview.title")} description={period}>
+        {opened.loading && <Metadata role="status">{t("report.reading")}</Metadata>}
+        {opened.error && (
+          <Metadata role="alert">
+            {t(summary ? "report.error.refresh" : "report.error.read", { error: opened.error })}
+          </Metadata>
+        )}
+        {summary ? (
+          <ReportTotals summary={summary} capturedScope={capturedScope} t={t} fmt={fmt} />
+        ) : (
+          <Facts values={capturedScope} />
+        )}
+        {summary && summary.byDay.length > 0 && (
+          <Disclosure title={t("report.breakdown.title")}>
+            <RecordGroup variant="list">
+              {summary.byDay.map((day) => (
+                <ListRow key={day.key}>
+                  <RecordHeading
+                    title={day.key}
+                    description={t("report.breakdown.row", {
+                      // Selects the plural form only; the exact JSONNumber is displayed.
+                      count: Number(day.coverage.calls.toString()),
+                      attempts: fmt.count(day.coverage.calls),
+                      cost: fmt.amount(day.recordedCostUsd),
+                    })}
+                  />
+                </ListRow>
+              ))}
+            </RecordGroup>
+          </Disclosure>
+        )}
+      </PanelSection>
       <Disclosure title={t("report.identity.title")}>
         <Facts
           values={[
-            [t("fact.reportId"), header.id],
-            [t("fact.observedAt"), header.observedAt],
-            [t("fact.lowerBoundUtc"), header.since],
+            [t("fact.reportId"), record.id],
+            [t("fact.observedAt"), record.observedAt],
+            [t("fact.lowerBoundUtc"), record.since],
           ]}
         />
       </Disclosure>
@@ -319,6 +290,68 @@ export function SavedReport({
           {t("report.remove")}
         </Button>
       </Toolbar>
+    </>
+  );
+}
+
+function ReportTotals({
+  summary,
+  capturedScope,
+  t,
+  fmt,
+}: {
+  summary: Report["summary"];
+  capturedScope: readonly (readonly [string, string])[];
+  t: Translate;
+  fmt: Formatters;
+}) {
+  const { coverage, total } = summary;
+  // ModelUsage omits zero fields. Coverage says whether the zero has evidence.
+  const implicitTokens = String(coverage.reportedCalls) === "0" ? undefined : 0;
+  const fullUsage = String(coverage.reportedCalls) === String(coverage.calls);
+  const fullPricing = String(coverage.pricedCalls) === String(coverage.calls);
+  const calls = fmt.count(coverage.calls);
+  const reported = fmt.count(coverage.reportedCalls);
+  const priced = fmt.count(coverage.pricedCalls);
+  return (
+    <>
+      <Stats
+        aria-label={t("totals.label")}
+        values={[
+          total.costUsd === undefined
+            ? [t("fact.knownSubtotal"), fmt.amount(summary.recordedCostUsd)]
+            : [t("fact.totalCost"), fmt.amount(total.costUsd)],
+          [
+            t(fullUsage ? "fact.tokens.inputTokens" : "fact.known.inputTokens"),
+            fmt.count(total.inputTokens ?? implicitTokens),
+          ],
+          [
+            t(fullUsage ? "fact.tokens.outputTokens" : "fact.known.outputTokens"),
+            fmt.count(total.outputTokens ?? implicitTokens),
+          ],
+        ]}
+      />
+      <Metadata>
+        {t(fullUsage && fullPricing ? "overview.attempts" : "overview.summary", {
+          count: Number(String(coverage.calls)),
+          calls,
+          reported,
+          priced,
+        })}
+      </Metadata>
+      <Disclosure title={t("accounting.title")}>
+        <Facts
+          values={[
+            ...capturedScope,
+            [t("fact.knownSubtotal"), fmt.amount(summary.recordedCostUsd)],
+            [t("fact.totalCost"), fmt.amount(total.costUsd)],
+            [t("fact.attempts"), calls],
+            [t("fact.usageRecorded"), `${reported}/${calls}`],
+            [t("fact.pricedAttempts"), `${priced}/${calls}`],
+            [t("fact.outcomeUnknown"), fmt.count(coverage.unknownCalls)],
+          ]}
+        />
+      </Disclosure>
     </>
   );
 }

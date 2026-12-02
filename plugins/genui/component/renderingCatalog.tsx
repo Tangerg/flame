@@ -17,9 +17,12 @@ import { type Translate } from "@flame/component-sdk";
 import {
   Button,
   Checkbox,
+  FormField,
   Metadata,
   ModalDialog,
+  RecordBody,
   RecordGroup,
+  RecordHeading,
   Tabs,
   TextArea,
   TextField,
@@ -75,6 +78,22 @@ const justification = {
   spaceEvenly: "space-evenly",
   stretch: "stretch",
 } as const;
+
+const fieldLayout = {
+  display: "grid",
+  gap: token.layout.labelGap,
+  minWidth: 0,
+};
+
+function FieldErrors({ id, errors }: { id: string; errors?: readonly string[] }) {
+  if (!errors?.length) return null;
+  return (
+    <span id={id} role="alert" style={{ fontSize: token.fontSize.uiSm }}>
+      {errors.join(" ")}
+    </span>
+  );
+}
+
 type ReactRenderers<Components extends Record<string, ComponentApi>> = {
   [Name in keyof Components]: Parameters<
     typeof createComponentImplementation<Components[Name]>
@@ -212,55 +231,50 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       value: text(props.value ?? ""),
       placeholder:
         props.placeholder === undefined ? undefined : text(props.placeholder),
-      "aria-label": text(props.label),
       "aria-invalid": props.isValid === false,
       "aria-describedby": props.validationErrors?.length ? id : undefined,
     };
     return (
-      <label>
-        <span>{text(props.label)}</span>
-        {props.variant === "longText" ? (
-          <TextArea
-            {...field}
-            onChange={(event) => props.setValue(event.target.value)}
-          />
-        ) : (
-          <TextField
-            {...field}
-            type={
-              props.variant === "obscured"
-                ? "password"
-                : props.variant === "number"
-                  ? "number"
-                  : "text"
-            }
-            onChange={(event) => props.setValue(event.target.value)}
-          />
-        )}
-        <span
-          id={id}
-          role={props.validationErrors?.length ? "alert" : undefined}
-        >
-          {props.validationErrors?.join(" ")}
-        </span>
-      </label>
+      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
+        <FormField label={text(props.label)}>
+          {props.variant === "longText" ? (
+            <TextArea
+              {...field}
+              onChange={(event) => props.setValue(event.target.value)}
+            />
+          ) : (
+            <TextField
+              {...field}
+              type={
+                props.variant === "obscured"
+                  ? "password"
+                  : props.variant === "number"
+                    ? "number"
+                    : "text"
+              }
+              onChange={(event) => props.setValue(event.target.value)}
+            />
+          )}
+        </FormField>
+        <FieldErrors id={id} errors={props.validationErrors} />
+      </div>
     );
   },
   checkbox: ({ props }) => {
     const id = useId();
     const errors = props.validationErrors ?? [];
     return (
-      <div style={{ flexGrow: props.weight }}>
-        <Checkbox
-          label={text(props.label)}
-          checked={props.value === true}
-          onCheckedChange={props.setValue}
-          aria-invalid={props.isValid === false}
-          aria-describedby={errors.length ? id : undefined}
-        />
-        <span id={id} role={errors.length ? "alert" : undefined}>
-          {errors.join(" ")}
-        </span>
+      <div style={{ flexGrow: props.weight, minWidth: 0 }}>
+        <FormField>
+          <Checkbox
+            label={text(props.label)}
+            checked={props.value === true}
+            onCheckedChange={props.setValue}
+            aria-invalid={props.isValid === false}
+            aria-describedby={errors.length ? id : undefined}
+          />
+          <FieldErrors id={id} errors={errors} />
+        </FormField>
       </div>
     );
   },
@@ -299,36 +313,39 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
   },
   slider: ({ props }) => {
     const { t } = useDisplay();
+    const id = useId();
     const min = props.min ?? 0;
+    const value = props.value ?? min;
+    const label = props.label === undefined ? t("slider.label") : text(props.label);
     return (
-      <label
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) max-content",
-          gap: token.space.s2,
-          alignItems: "center",
-          maxWidth: "24rem",
-        }}
-      >
-        <span style={{ gridColumn: "1 / -1" }}>
-          {props.label === undefined ? t("slider.label") : text(props.label)}
-        </span>
-        <input
-          type="range"
-          min={min}
-          max={props.max}
-          step={props.steps ? (props.max - min) / props.steps : "any"}
-          value={props.value ?? min}
-          aria-invalid={props.isValid === false}
-          style={{ width: "100%", accentColor: "currentColor" }}
-          onChange={(event) =>
-            props.setValue(event.currentTarget.valueAsNumber)
-          }
-        />
-        <output style={{ fontVariantNumeric: "tabular-nums" }}>
-          {props.value ?? min}
-        </output>
-      </label>
+      <div style={{ ...fieldLayout, maxWidth: "24rem" }}>
+        <FormField label={label}>
+          <span
+            style={{
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 1fr) max-content",
+              gap: token.space.s2,
+              alignItems: "center",
+            }}
+          >
+            <input
+              type="range"
+              min={min}
+              max={props.max}
+              step={props.steps ? (props.max - min) / props.steps : "any"}
+              value={value}
+              aria-invalid={props.isValid === false}
+              aria-describedby={props.validationErrors?.length ? id : undefined}
+              style={{ width: "100%", margin: 0, accentColor: token.color.accent }}
+              onChange={(event) => props.setValue(event.currentTarget.valueAsNumber)}
+            />
+            <span aria-hidden="true" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {value}
+            </span>
+          </span>
+        </FormField>
+        <FieldErrors id={id} errors={props.validationErrors} />
+      </div>
     );
   },
   dataTable: ({ props }) => {
@@ -336,12 +353,14 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     return (
       <DataTable
         label={text(props.label)}
-        columns={props.columns.map(({ field, label }) => ({
+        columns={props.columns.map(({ field, label, kind }) => ({
           field,
           label: text(label),
+          kind,
         }))}
         rows={dataRecords(props.rows)}
         empty={t("data.empty")}
+        missing={t("data.missing")}
       />
     );
   },
@@ -359,20 +378,16 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
   },
   evidence: ({ props, buildChild }) => (
     <RecordGroup>
-      {props.title !== undefined && <strong>{text(props.title)}</strong>}
-      {props.location !== undefined && (
+      {props.title !== undefined ? (
+        <RecordHeading
+          title={text(props.title)}
+          description={props.location === undefined ? undefined : text(props.location)}
+        />
+      ) : props.location !== undefined ? (
         <Metadata>{text(props.location)}</Metadata>
-      )}
+      ) : null}
       {props.excerpt !== undefined && (
-        <blockquote
-          style={{
-            margin: 0,
-            whiteSpace: "pre-wrap",
-            overflowWrap: "anywhere",
-          }}
-        >
-          {text(props.excerpt)}
-        </blockquote>
+        <RecordBody as="blockquote">{text(props.excerpt)}</RecordBody>
       )}
       {props.child && buildChild(props.child)}
     </RecordGroup>

@@ -53,6 +53,9 @@ const rowField = z
     }
   }, "The field must be a valid A2UI data path.")
   .describe("A JSON Pointer within each row, such as calculation/unitPrice.");
+const tableColumnKind = z.enum(["rowHeader", "quantity"]);
+export type TableColumnKind = z.infer<typeof tableColumnKind>;
+
 const DataTableApi = {
   name: "DataTable",
   schema: z
@@ -64,6 +67,11 @@ const DataTableApi = {
             .object({
               field: rowField,
               label: DynamicStringSchema,
+              kind: tableColumnKind
+                .optional()
+                .describe(
+                  "Use rowHeader for the row identity, or quantity for numbers and exact decimal strings. Name the quantity's unit in the label.",
+                ),
             })
             .strict(),
         )

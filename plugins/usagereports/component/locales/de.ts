@@ -48,10 +48,20 @@ export const de: Record<string, string> = {
     "Der gespeicherte Bericht konnte nicht aktualisiert werden: {{error}}. Der zuletzt akzeptierte Bericht bleibt sichtbar.",
   "report.error.read":
     "Der gespeicherte Bericht konnte nicht gelesen werden: {{error}}.",
-  "report.totals.title": "Summen",
+  "overview.title": "Übersicht",
+  "overview.attempts_one": "{{calls}} Modellversuch",
+  "overview.attempts_other": "{{calls}} Modellversuche",
+  "overview.summary_one":
+    "{{calls}} Modellversuch · {{reported}} mit Nutzung · {{priced}} mit Preis",
+  "overview.summary_other":
+    "{{calls}} Modellversuche · {{reported}} mit Nutzung · {{priced}} mit Preis",
+  "totals.label": "Summen der erfassten Nutzung",
+  "fact.known.inputTokens": "Bekannte Eingabe-Tokens",
+  "fact.tokens.inputTokens": "Eingabe-Tokens",
+  "fact.known.outputTokens": "Bekannte Ausgabe-Tokens",
+  "fact.tokens.outputTokens": "Ausgabe-Tokens",
+  "accounting.title": "Abrechnungsdetails",
   "fact.attempts": "Modellversuche",
-  "fact.inputTokens": "Bekannte Eingabe-Tokens",
-  "fact.outputTokens": "Bekannte Ausgabe-Tokens",
   "fact.knownSubtotal": "Zwischensumme bekannter Preise (USD)",
   "fact.totalCost": "Gesamtkosten (USD)",
   "fact.usageRecorded": "Nutzung erfasst",

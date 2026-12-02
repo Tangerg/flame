@@ -34,12 +34,16 @@ archive or a newly calculated replacement.
 The component uses public SDK queries and original-command recovery. It cancels
 retired reads, retains the last accepted report after a read failure, and displays
 wide integers and exact JSON numbers without rounding them through JavaScript
-`number`. Missing values remain missing; recorded zero remains zero. Numeric
+`number`. Usage coverage distinguishes an omitted zero from an unobserved
+token total. Optional prices preserve the recorded value or its absence. Numeric
 amounts keep up to six unpadded decimal places, except that a nonzero amount
 below 0.000001 shows up to six significant digits; exact literals keep their text.
 Daily attempt copy selects its locale plural form from the saved count, which is
 still displayed exactly. The daily breakdown is offered only when the saved
 report has daily rows.
+The report overview uses the accepted snapshot for both scope and totals. It
+leads with cost and input and output tokens, then identifies usage and pricing
+coverage. Accounting details show the capture bounds and source counts.
 
 A display-locale change preserves the mounted component's pending reads and
 action observations. Back and a replacement read retire the previous report

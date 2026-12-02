@@ -14,6 +14,7 @@ import {
   quoteReviewRequest,
 } from "../../../plugins/genui/contracts/fixture";
 import { createLabEnvironment } from "./environment";
+import { failureSelection } from "./selection";
 import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
 import { PierreFile } from "@/lib/highlight/PierreFile";
 import { disposeOnHmr } from "@/lib/hmr";
@@ -34,7 +35,8 @@ const component = {
   componentId: "report",
 };
 const GenUI = definition.create({ runtimeIdentity: runtime, component, signal: lifetime.signal });
-const scenario = new URLSearchParams(window.location.search).get("scenario");
+const query = new URLSearchParams(window.location.search);
+const scenario = query.get("scenario");
 const request =
   scenario === "quotes"
     ? quoteReviewRequest()
@@ -42,12 +44,8 @@ const request =
       ? dataReviewRequest()
       : interfaceRequest();
 const result = Presentation.accept(PresentationRequest.parse(request), []).json();
-const environment = await createLabEnvironment({
-  theme: "light",
-  locale: "en",
-  motion: "off",
-  fontSize: 16,
-});
+const appearance = failureSelection(query, "fixture");
+const environment = await createLabEnvironment(appearance);
 function Document() {
   const owner = useMemo(() => new AbortController(), []);
   useEffect(() => () => owner.abort(), [owner]);
@@ -97,7 +95,7 @@ function Document() {
     }),
     [owner],
   );
-  return <GenUI context={context} locale="en" />;
+  return <GenUI context={context} locale={appearance.locale} />;
 }
 async function highlightsProbe(worker: boolean): Promise<string> {
   try {

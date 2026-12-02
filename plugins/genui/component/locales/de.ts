@@ -20,5 +20,6 @@ export const de: Record<string, string> = {
   "code.wrap": "Zeilenumbruch aktivieren",
   "code.unwrap": "Zeilenumbruch deaktivieren",
   "data.empty": "Keine Daten zur Anzeige",
+  "data.missing": "Kein Wert",
   "slider.label": "Parameterwert",
 };

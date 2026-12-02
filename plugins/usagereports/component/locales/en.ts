@@ -47,10 +47,20 @@ export const en: Record<string, string> = {
   "report.error.refresh":
     "The saved report couldn’t be refreshed: {{error}}. The last accepted report remains visible.",
   "report.error.read": "The saved report couldn’t be read: {{error}}.",
-  "report.totals.title": "Totals",
+  "overview.title": "Overview",
+  "overview.attempts_one": "{{calls}} model attempt",
+  "overview.attempts_other": "{{calls}} model attempts",
+  "overview.summary_one":
+    "{{calls}} model attempt · {{reported}} with usage · {{priced}} priced",
+  "overview.summary_other":
+    "{{calls}} model attempts · {{reported}} with usage · {{priced}} priced",
+  "totals.label": "Recorded usage totals",
+  "fact.known.inputTokens": "Known input tokens",
+  "fact.tokens.inputTokens": "Input tokens",
+  "fact.known.outputTokens": "Known output tokens",
+  "fact.tokens.outputTokens": "Output tokens",
+  "accounting.title": "Accounting details",
   "fact.attempts": "Model attempts",
-  "fact.inputTokens": "Known input tokens",
-  "fact.outputTokens": "Known output tokens",
   "fact.knownSubtotal": "Known price subtotal (USD)",
   "fact.totalCost": "Total cost (USD)",
   "fact.usageRecorded": "Usage recorded",

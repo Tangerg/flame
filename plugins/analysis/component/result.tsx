@@ -6,8 +6,10 @@ import {
   FormField,
   Metadata,
   PanelSection,
+  ScrollRegion,
   TextField,
 } from "@flame/ui";
+import * as token from "@flame/ui/tokens.stylex";
 import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 
 type View = MethodOutputs["flame.analysis/read-sales-result.v1"];
@@ -20,12 +22,23 @@ const columns = [
   ["margin", "scenarioMargin"],
 ] as const;
 const amountStyle: CSSProperties = {
-  padding: "6px 10px",
+  padding: `${token.space.s2} ${token.space.s3}`,
   textAlign: "end",
   whiteSpace: "nowrap",
   fontVariantNumeric: "tabular-nums",
 };
-const monthStyle: CSSProperties = { ...amountStyle, textAlign: "start" };
+const monthStyle: CSSProperties = {
+  ...amountStyle,
+  textAlign: "start",
+  position: "sticky",
+  insetInlineStart: 0,
+  backgroundColor: token.surface.canvas,
+  zIndex: 1,
+};
+const totalStyle: CSSProperties = {
+  borderBlockStart: `1px solid ${token.surface.divider}`,
+  fontWeight: token.weight.medium,
+};
 
 export function SalesResult({
   view,
@@ -49,9 +62,9 @@ export function SalesResult({
     currency: "USD",
     style: "currency",
   });
-  const amounts = (record: View["result"]["totals"]) =>
+  const amounts = (record: View["result"]["totals"], total = false) =>
     columns.map(([label, key]) => (
-      <td key={label} style={amountStyle}>
+      <td key={label} style={total ? { ...amountStyle, ...totalStyle } : amountStyle}>
         {key === "rows"
           ? projectNumber(record[key]).toLocaleString(locale)
           : usd.format(projectNumber(record[key]) / 100)}
@@ -71,13 +84,9 @@ export function SalesResult({
         {result.dataset.filename} · v{String(result.dataset.revision)} ·{" "}
         {String(result.parameters.costBasisPoints)}
       </Metadata>
-      <div
-        role="region"
-        tabIndex={0}
-        aria-label={t("resultList")}
-        style={{ overflowX: "auto" }}
-      >
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <ScrollRegion label={t("resultList")}>
+        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
+          <caption className="sr-only">{t("resultList")}</caption>
           <thead>
             <tr>
               <th scope="col" style={monthStyle}>
@@ -100,18 +109,16 @@ export function SalesResult({
               </tr>
             ))}
           </tbody>
-          <tfoot
-            style={{ borderTop: "1px solid currentColor", fontWeight: 600 }}
-          >
+          <tfoot>
             <tr>
-              <th scope="row" style={monthStyle}>
+              <th scope="row" style={{ ...monthStyle, ...totalStyle }}>
                 {t("total")}
               </th>
-              {amounts(result.totals)}
+              {amounts(result.totals, true)}
             </tr>
           </tfoot>
         </table>
-      </div>
+      </ScrollRegion>
       <Disclosure title={t("margin")}>
         {result.months.map((item) => {
           const margin = projectNumber(item.scenarioMargin);

@@ -29,7 +29,7 @@ function Archive({ context, locale }: { context: BoundContext; locale: string })
   const titleFor = reportTitles(
     [
       ...(catalog.read.accepted ?? []),
-      opened?.header,
+      opened?.record,
       removal.target,
       outcome?.kind === "savedArchived" ? outcome.header : undefined,
     ],

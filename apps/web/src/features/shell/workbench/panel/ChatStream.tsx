@@ -14,6 +14,7 @@ import {
   useSetWorkspaceToolExpanded,
 } from "@/features/workspace/public/navigation";
 import { ChatErrorBoundary } from "@/features/shell/workbench/panel/ChatErrorBoundary";
+import { ComposerQuestion } from "@/features/shell/workbench/panel/ComposerQuestion";
 import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurface";
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
@@ -22,10 +23,9 @@ import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionProblemBanner } from "@/features/shell/workbench/panel/SessionProblemBanner";
 import { EmptyChatHeading } from "@/features/shell/workbench/panel/FolderSelector";
 import { pendingQuestionRequest } from "@/features/chat/public/message/rendering";
-import { QuestionCard } from "@/features/chat/public/message/rendering";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { ScrollRegion, handoffFocus } from "@flame/ui";
+import { ScrollRegion } from "@flame/ui";
 import { useContentVisible } from "@/ui/index";
 import { useAgentShellElement } from "@/ui/agent/index";
 import {
@@ -136,25 +136,6 @@ export function ChatStream() {
     [sessionId, expandedToolIds, setToolExpanded, pendingQuestion],
   );
 
-  const composer = pendingQuestion ? (
-    <QuestionCard
-      // The composer slot survives changes to which question owns its draft.
-      key={tupleKey(sessionId, pendingQuestion.resumeRunId, pendingQuestion.itemId)}
-      sessionId={sessionId}
-      status={pendingQuestion.block.status}
-      resumeRunId={pendingQuestion.resumeRunId}
-      itemId={pendingQuestion.itemId}
-      questions={pendingQuestion.block.questions}
-      answered={pendingQuestion.block.answered}
-      answers={pendingQuestion.block.answers}
-      beforeSubmit={() => {
-        const source = composerOverlayRef.current;
-        if (source) handoffFocus(source, paneRef.current?.closest<HTMLElement>('[role="region"]'));
-      }}
-    />
-  ) : (
-    <ComposerSurface />
-  );
   const beforeItems = useEarlierHistoryCursor();
   const started = rows.length > 0 || beforeItems !== null;
 
@@ -274,7 +255,14 @@ export function ChatStream() {
             floating={started}
             notices={<ChatBanners sessionId={sessionId} />}
           >
-            {composer}
+            {pendingQuestion && (
+              <ComposerQuestion
+                key={tupleKey(sessionId, pendingQuestion.resumeRunId, pendingQuestion.itemId)}
+                sessionId={sessionId}
+                request={pendingQuestion}
+              />
+            )}
+            <ComposerSurface />
           </FloatingComposer>
           {!started && (
             <div ref={emptyFooterRef} {...stylex.props(rc.box, rc.gutter, cst.hideWhenEmpty)}>

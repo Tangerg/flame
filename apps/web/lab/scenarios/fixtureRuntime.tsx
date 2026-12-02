@@ -446,6 +446,9 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       const snapshot = query.has("resume-ready")
         ? delegatedApprovalSnapshot()
         : structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[state]);
+      const questionArrival = query.has("question-arrival");
+      if (questionArrival && state !== "question")
+        throw new Error("Question arrival requires the two-question fixture");
       extendRecordedSource(snapshot);
       const runtimeClient = await installVisualRuntimeClient(
         snapshot,
@@ -454,7 +457,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           throw new Error("The Agent fixture has no workspace diff read");
         },
       );
-      const view = await installVisualAgentFixture(
+      const { view, deliverQuestion } = await installVisualAgentFixture(
         visualClient,
         () => runtimeClient,
         state,
@@ -462,12 +465,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         snapshot,
         VISUAL_CAPABILITIES,
         fileListState,
+        questionArrival,
       );
       visualClient.workspace.layout.setState({
         sidebarCollapsed: !sidebarOpen,
         sidebarLayout: null,
       });
-      return <VisualAgentStateFixture state={state} view={view} />;
+      return <VisualAgentStateFixture state={state} view={view} deliverQuestion={deliverQuestion} />;
     }
 
     const { i18nPlugin } = await import("@/features/i18n/index");

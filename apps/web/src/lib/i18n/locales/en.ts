@@ -500,6 +500,8 @@ export const en = {
   "approval.args.invalid": "Enter a JSON object.",
   "question.progress": "{{current}} of {{total}}",
   "question.recommended": "Recommended",
+  "question.action.open": "Answer questions",
+  "question.action.close": "Close questions",
   "question.action.previous": "Previous question",
   "question.action.next": "Next question",
   "question.action.skip": "Skip",

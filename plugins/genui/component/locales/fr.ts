@@ -20,5 +20,6 @@ export const fr: Record<string, string> = {
   "code.wrap": "Activer le retour à la ligne",
   "code.unwrap": "Désactiver le retour à la ligne",
   "data.empty": "Aucune donnée à afficher",
+  "data.missing": "Aucune valeur",
   "slider.label": "Valeur du paramètre",
 };

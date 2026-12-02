@@ -176,6 +176,8 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   stats: {
+    containerType: "inline-size",
+    containerName: "stats",
     display: "flex",
     flexWrap: "wrap",
     gap: layout.contentGap,
@@ -192,6 +194,11 @@ const styles = stylex.create({
   count: {
     minWidth: 0,
     overflowWrap: "anywhere",
+    fontSize: {
+      default: "var(--fs-display-lg)",
+      "@container stats (17rem <= width < 23rem)": "var(--fs-display-sm)",
+      "@container stats (width < 17rem)": "var(--fs-ui-md)",
+    },
     fontWeight: weight.medium,
     fontVariantNumeric: "tabular-nums",
   },
@@ -402,8 +409,14 @@ export function RecordButton({
     </Button>
   );
 }
-export function RecordBody({ children }: { children: ReactNode }) {
-  return <p {...stylex.props(styles.body)}>{children}</p>;
+export function RecordBody({
+  as: Tag = "p",
+  children,
+}: {
+  as?: "p" | "blockquote";
+  children: ReactNode;
+}) {
+  return <Tag {...stylex.props(styles.body)}>{children}</Tag>;
 }
 export function DocumentBody({ children }: { children: ReactNode }) {
   return (
@@ -443,7 +456,9 @@ export function Stats({
       {values.map(([label, value], index) => (
         <div key={index} {...stylex.props(styles.stat)}>
           <dt {...stylex.props(styles.label, type.uiSm)}>{label}</dt>
-          <dd {...stylex.props(styles.count, type.displayLg)}>{value}</dd>
+          <dd {...stylex.props(type.displayLg, styles.count)}>
+            <bdi>{value}</bdi>
+          </dd>
         </div>
       ))}
     </dl>

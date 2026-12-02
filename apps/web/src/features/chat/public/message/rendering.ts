@@ -5,6 +5,9 @@ export { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 export { MESSAGE_CONTENT_SELECTOR } from "@/features/chat/message/ui/messageContent";
 export { isMermaidDiagramText } from "@/features/chat/message/ui/markdown/MermaidBlock";
 export { revealUserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
-export { pendingQuestionRequest } from "@/features/chat/message/application/questionCardModel";
+export {
+  pendingQuestionRequest,
+  type PendingQuestionRequest,
+} from "@/features/chat/message/application/questionCardModel";
 export { useWarmMarkdownRenderer } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 export { readingColumn } from "@/features/chat/message/ui/readingColumn";

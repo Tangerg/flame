@@ -48,10 +48,23 @@ export const es: Record<string, string> = {
   "report.error.refresh":
     "No se pudo actualizar el informe guardado: {{error}}. El último informe aceptado sigue visible.",
   "report.error.read": "No se pudo leer el informe guardado: {{error}}.",
-  "report.totals.title": "Totales",
+  "overview.title": "Resumen",
+  "overview.attempts_one": "{{calls}} intento de modelo",
+  "overview.attempts_many": "{{calls}} intentos de modelo",
+  "overview.attempts_other": "{{calls}} intentos de modelo",
+  "overview.summary_one":
+    "{{calls}} intento de modelo · {{reported}} con uso · {{priced}} con precio",
+  "overview.summary_many":
+    "{{calls}} intentos de modelo · {{reported}} con uso · {{priced}} con precio",
+  "overview.summary_other":
+    "{{calls}} intentos de modelo · {{reported}} con uso · {{priced}} con precio",
+  "totals.label": "Totales de uso registrado",
+  "fact.known.inputTokens": "Tokens de entrada conocidos",
+  "fact.tokens.inputTokens": "Tokens de entrada",
+  "fact.known.outputTokens": "Tokens de salida conocidos",
+  "fact.tokens.outputTokens": "Tokens de salida",
+  "accounting.title": "Detalles de contabilidad",
   "fact.attempts": "Intentos de modelo",
-  "fact.inputTokens": "Tokens de entrada conocidos",
-  "fact.outputTokens": "Tokens de salida conocidos",
   "fact.knownSubtotal": "Subtotal de precio conocido (USD)",
   "fact.totalCost": "Coste total (USD)",
   "fact.usageRecorded": "Uso registrado",

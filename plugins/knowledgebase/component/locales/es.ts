@@ -61,6 +61,10 @@ export const es = {
   quoteUnit: "Unidad común",
   quoteOffer: "Proveedor y oferta",
   quoteTermsSource: "Evidencia de las condiciones",
+  quotePriceSource: "Fuente del precio",
+  quoteEvidenceRevision: "Revisión {{revision}}",
+  quoteEvidenceExcerpt: "Extracto de la fuente",
+  quoteEvidenceOpen: "Abrir la fuente",
   quoteSelectTerms:
     "Añade una cita de las condiciones de la oferta en esta revisión del material.",
   quoteSourceCurrency: "Moneda de la oferta (código ISO)",

@@ -19,5 +19,6 @@ export const zhTW: Record<string, string> = {
   "code.wrap": "啟用自動換行",
   "code.unwrap": "關閉自動換行",
   "data.empty": "暫無資料",
+  "data.missing": "無值",
   "slider.label": "參數值",
 };

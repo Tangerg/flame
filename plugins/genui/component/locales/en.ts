@@ -20,5 +20,6 @@ export const en: Record<string, string> = {
   "code.wrap": "Enable word wrap",
   "code.unwrap": "Disable word wrap",
   "data.empty": "No data to display",
+  "data.missing": "No value",
   "slider.label": "Parameter value",
 };

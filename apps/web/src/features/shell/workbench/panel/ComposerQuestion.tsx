@@ -1,0 +1,84 @@
+import * as stylex from "@stylexjs/stylex";
+import { useCallback, useId, useRef, useState } from "react";
+import { Button, Metadata, handoffFocus, isImeKey } from "@flame/ui";
+import { space } from "@flame/ui/tokens.stylex";
+import { QuestionCard, type PendingQuestionRequest } from "@/features/chat/public/message/rendering";
+import { useT } from "@/lib/i18n/index";
+
+const styles = stylex.create({
+  request: { marginBlockEnd: space.s2 },
+  bar: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.s2,
+    paddingInline: space.s1,
+  },
+  card: { marginBlockStart: space.s2 },
+});
+
+export function ComposerQuestion({
+  sessionId,
+  request,
+}: {
+  sessionId: string;
+  request: PendingQuestionRequest;
+}) {
+  const t = useT();
+  const cardId = useId();
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const retainFocus = useCallback((source: HTMLDivElement | null) => {
+    if (!source) return;
+    const conversation = source.closest<HTMLElement>('[role="region"]');
+    return () => {
+      handoffFocus(source, conversation);
+    };
+  }, []);
+
+  const close = () => {
+    toggle.current?.focus({ preventScroll: true });
+    setOpen(false);
+  };
+
+  return (
+    <div
+      ref={retainFocus}
+      {...stylex.props(styles.request)}
+      onKeyDown={(event) => {
+        if (!open || event.key !== "Escape" || event.defaultPrevented || isImeKey(event.nativeEvent))
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}
+    >
+      <div {...stylex.props(styles.bar)}>
+        {!open && <Metadata>{t("announce.needsInput")}</Metadata>}
+        <Button
+          ref={toggle}
+          variant={open ? "ghost" : "soft"}
+          size="sm"
+          aria-controls={cardId}
+          aria-expanded={open}
+          onClick={open ? close : () => setOpen(true)}
+        >
+          {t(open ? "question.action.close" : "question.action.open")}
+        </Button>
+      </div>
+      <div id={cardId} hidden={!open} {...stylex.props(styles.card)}>
+        <QuestionCard
+          sessionId={sessionId}
+          status={request.block.status}
+          resumeRunId={request.resumeRunId}
+          itemId={request.itemId}
+          questions={request.block.questions}
+          answered={request.block.answered}
+          answers={request.block.answers}
+          opened={open}
+        />
+      </div>
+    </div>
+  );
+}

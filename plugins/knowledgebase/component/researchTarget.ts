@@ -1,6 +1,5 @@
 import { projectNumber } from "@frame/sdk/json";
 import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import type { readMaterial } from "./operations";
 
 export type Citation =
   MethodInputs["flame.knowledgebase/accept-claim.v1"]["citations"][number];
@@ -9,7 +8,7 @@ export const researchView = "project-research";
 
 export type ResearchTarget = {
   project: string;
-  material?: MethodInputs[typeof readMaterial]["id"];
+  material?: Citation["documentId"];
   claim?: string;
   work?: string;
   revision?: number;
@@ -54,8 +53,9 @@ export function readResearchTarget(value: string): ResearchTarget | undefined {
   if (separator < 0) return value ? { project: value } : undefined;
   const project = value.slice(0, separator);
   try {
-    const selection = JSON.parse(value.slice(separator + 1));
-    if (!project || !selection || typeof selection !== "object") return;
+    const parsed: unknown = JSON.parse(value.slice(separator + 1));
+    if (!project || !parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+    const selection = parsed as Record<string, unknown>;
     const number = (input: unknown) =>
       typeof input === "number" && Number.isSafeInteger(input) && input > 0
         ? input

@@ -77,6 +77,10 @@ at `calculation/unitPrice` and the inspected text at `evidence/excerpt`.
 Missing values have no plotted bar. The component Lab scene
 `/lab/a2ui.html?scenario=quotes` shows a comparison with a source needing
 recheck.
+Use the optional DataTable column `kind` of `rowHeader` for the row identity or
+`quantity` for numeric values and exact decimal strings. Name units in the
+column labels. Quantity cells keep their original precision and align to the
+end. A leading row header stays visible during horizontal scrolling.
 
 Use `Evidence` for a title, exact revision and location, and a source excerpt from
 a material or claim query. Its optional child is a trusted component, such as a

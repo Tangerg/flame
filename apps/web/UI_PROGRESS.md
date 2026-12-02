@@ -8,6 +8,42 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Question arrival, accounting, and evidence reading (2026-12-02)
+
+Question arrival leaves the mounted Composer and its current selection in
+place. The pending action opens the answer card on the selected or first input.
+Paging, closing and reopening retain the question draft under its original
+request identity. When the request settles, the conversation region receives
+focus if the retiring card held it. The [Lab arrival scenario](lab/README.md#design-comparisons)
+exercises the same Composer and transcript owners.
+
+Live and saved Usage put cost and tokens before coverage and accounting
+details. The saved header and totals come from one accepted record. An omitted
+token value reads as zero when the coverage establishes reported usage. Prices
+retain their own coverage and absence. The compact Stats layout kept the
+grouped value `9,007,199,254,740,993` on one line at a 320 px Dock and 18 px text.
+
+Quote sources expose separate price and terms revisions, selectable excerpts,
+and exact opening targets. GenUI uses the same quote body and form spacing.
+Explicit table column kinds pin row identity and align exact decimal quantities
+while preserving their literal text. The shared named scroll region carries
+keyboard panning. Continuous GenUI sliders still accept a fractional value.
+
+The signed Wails Lab accepted native AppKit marked text through question
+arrival and committed the Chinese text to the same Composer. It also
+qualified pagination, IME Escape, answer-draft retention, the captured receipt,
+and focus on the conversation when the question retired. Native inspection
+also confirmed the archive opener and generated quote table. Chromium and WebKit
+qualified four archive coverage cases, the original archive opener, quote
+source selections and targets, and the generated table and slider. They also
+kept a selected draft range through a reflow and a draft value through replay.
+The 390 px touch preview qualified the quote actions, command menu and value
+selector.
+The Web suite passed 275 tests. The portable module checks, Web bundle,
+five-document Lab build, and signed native package check passed. The current
+Runtime Usage contract also passed with complete model identities and a
+recorded zero subtotal.
+
 ## Generated reports in the conversation (2026-11-26)
 
 Task: read a generated report, inspect its recorded tool evidence, and continue the conversation.

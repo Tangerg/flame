@@ -450,6 +450,8 @@
   "approval.args.invalid": "Entrez un objet JSON.",
   "question.progress": "{{current}} sur {{total}}",
   "question.recommended": "Recommandé",
+  "question.action.open": "Répondre aux questions",
+  "question.action.close": "Fermer les questions",
   "question.action.previous": "Question précédente",
   "question.action.next": "Question suivante",
   "question.action.skip": "Ignorer",

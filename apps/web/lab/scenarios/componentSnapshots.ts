@@ -367,7 +367,7 @@ export const VISUAL_USAGE: UsageSummary = {
 };
 
 const visualSavedDailyUsage = {
-  total: { inputTokens: 9_007_199_254_740_993n, outputTokens: 0 },
+  total: { inputTokens: 9_007_199_254_740_993n },
   recordedCostUsd: 0,
   coverage: {
     calls: 6,
@@ -377,6 +377,20 @@ const visualSavedDailyUsage = {
     completedCalls: 6,
     failedCalls: 0,
     unknownCalls: 0,
+  },
+};
+
+const visualPartialUsage = {
+  total: { inputTokens: 420, outputTokens: 18 },
+  recordedCostUsd: 0.025,
+  coverage: {
+    calls: 3,
+    reportedCalls: 2,
+    pricedCalls: 1,
+    startedCalls: 0,
+    completedCalls: 2,
+    failedCalls: 0,
+    unknownCalls: 1,
   },
 };
 
@@ -409,6 +423,51 @@ export const VISUAL_USAGE_REPORTS: readonly UsageReportOutputs[typeof USAGE_REPO
         byScope: [{ key: "run", ...visualSavedDailyUsage }],
         sessions: 2,
         runs: 6,
+      },
+    },
+    {
+      id: "c".repeat(64),
+      period: "daily",
+      observedAt: "2026-10-19T08:00:00Z",
+      since: "2026-10-18T08:00:00Z",
+      summary: {
+        observedAt: "2026-10-19T08:00:00Z",
+        since: "2026-10-18T08:00:00Z",
+        ...visualPartialUsage,
+        byProvider: [{ key: "openai", ...visualPartialUsage }],
+        byModel: [{ key: "openai/gpt-5.6-sol", ...visualPartialUsage }],
+        byDay: [{ key: "2026-10-18", ...visualPartialUsage }],
+        byOrigin: [{ key: "human", ...visualPartialUsage }],
+        byScope: [{ key: "run", ...visualPartialUsage }],
+        sessions: 1,
+        runs: 3,
+      },
+    },
+    {
+      id: "d".repeat(64),
+      period: "daily",
+      observedAt: "2026-10-18T08:00:00Z",
+      since: "2026-10-17T08:00:00Z",
+      summary: {
+        observedAt: "2026-10-18T08:00:00Z",
+        since: "2026-10-17T08:00:00Z",
+        total: {},
+        coverage: {
+          calls: 1,
+          reportedCalls: 0,
+          pricedCalls: 0,
+          startedCalls: 1,
+          completedCalls: 0,
+          failedCalls: 0,
+          unknownCalls: 0,
+        },
+        byProvider: [],
+        byModel: [],
+        byDay: [],
+        byOrigin: [],
+        byScope: [],
+        sessions: 1,
+        runs: 1,
       },
     },
   ];

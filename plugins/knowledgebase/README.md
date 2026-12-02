@@ -245,7 +245,9 @@ the comparison currency and unit, the quantity covered by each price expressed
 in that unit, and the tax and exchange-rate terms you verified. An offer in
 the comparison currency uses a rate of 1. For example, a 10% tax is 1,000
 basis points. Select **Compare prices** to see the normalized prices, spread,
-and exact excerpts. Use the source button to open the cited revision.
+and exact excerpts. Expand the price and terms excerpts independently to read or
+copy their original text. Each source lists its revision and location and opens the
+exact citation from its own action.
 
 Price and terms columns must cover whole fields, bounded by whitespace or the
 ends of the source line. A terms citation can cover a whole line containing both

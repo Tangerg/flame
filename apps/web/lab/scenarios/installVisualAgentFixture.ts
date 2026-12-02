@@ -77,6 +77,7 @@ import {
   projectRuntimeAgentSnapshot,
   type RuntimeAgentSessionSnapshot,
   AGENT_SESSION_TAIL_EVENTS,
+  RUNTIME_AGENT_SESSION_SNAPSHOTS,
   VISUAL_GOALS,
   VISUAL_ROOT_RUN_ID,
   VISUAL_SESSION_ID,
@@ -484,7 +485,15 @@ export async function installVisualAgentFixture(
   snapshot: RuntimeAgentSessionSnapshot,
   capabilities: ServerCapabilities,
   fileListState?: VisualFileListState,
-): Promise<AgentSessionView> {
+  questionArrival = false,
+) {
+  const waiting = questionArrival
+    ? { runs: snapshot.runs, pendingInterruptSets: snapshot.pendingInterruptSets }
+    : undefined;
+  if (waiting) {
+    snapshot.runs = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.running.runs);
+    snapshot.pendingInterruptSets = [];
+  }
   seedCommandOutput(snapshot, commandOutput);
   const projectless = state === "empty" || state === "runtime-down";
   const initial = visualSession(state, snapshot);
@@ -678,5 +687,18 @@ export async function installVisualAgentFixture(
     );
   });
 
-  return view;
+  return {
+    view,
+    deliverQuestion: waiting
+      ? () => {
+          snapshot.runs = waiting.runs;
+          snapshot.pendingInterruptSets = waiting.pendingInterruptSets;
+          publishVisualView(
+            store,
+            projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+            "Failed to publish the arriving question",
+          );
+        }
+      : undefined,
+  };
 }
