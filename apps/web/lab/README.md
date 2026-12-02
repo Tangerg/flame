@@ -587,6 +587,11 @@ press Down three times, and pan right to **Checks**. Its sticky header
 keeps a clean upper edge. Scroll the wrapped `DockResizer.tsx` patch,
 then return to the table and continue from the same row and column.
 
+In the same scene, scroll until the file reference at Observation 18 is fully
+visible. Tab from **Table content** focuses `reading-blocks.md:64` at that row.
+Repeat from **Table content** in the expanded preview. Open the reference
+with Enter and use **Back to conversation** to resume at **Expand table**.
+
 Open `/lab/a2ui.html?scenario=validation&font-size=18` and choose **Show
 interface**. Shorten the review note, set the threshold to its minimum with
 Home, and uncheck the source confirmation. The controls expose their associated

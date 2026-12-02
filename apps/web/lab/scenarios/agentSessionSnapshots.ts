@@ -1123,11 +1123,13 @@ const TABLE_READING_MARKDOWN = [
   "",
   "| Observation | Owner | Checks |",
   "| --- | --- | ---: |",
-  ...Array.from(
-    { length: 80 },
-    (_, index) =>
-      `| Observation ${index + 1} | Application boundary for recorded observation | ${index + 1} |`,
-  ),
+  ...Array.from({ length: 80 }, (_, index) => {
+    const row = index + 1;
+    let owner = "Application boundary for recorded observation";
+    if (row === 1) owner = "Read `README.md:1` for context";
+    if (row === 18) owner = "Read `reading-blocks.md:64` for evidence";
+    return `| Observation ${row} | ${owner} | ${row} |`;
+  }),
   "",
   "The explanation continues after the recorded evidence.",
 ].join("\n");

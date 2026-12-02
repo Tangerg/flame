@@ -5287,8 +5287,46 @@ recorded data. Web typecheck, 93 contracts, the five Lab documents, 26
 bundle tests and the production artifact graph, workspace boundaries,
 scoped CSS formatting and `git diff --check` passed. The interface and
 Web Design Guidelines reviews found no actionable regressions in the
-inline reader. The next reading check can follow a file reference from the
-expanded table into the Dock and back to the same part of the reply.
+inline reader.
+[Lab reproduction](lab/README.md#design-comparisons)
+
+#### Tab enters the table at the current reading position
+
+At `8557d1c4a`, the `table-reading` scene replay added captured file
+references at Observations 1 and 18. In signed Wails at Actual Size,
+the 1121 × 950 window with a 320 px Dock and 18 px text left the inline
+table at y1572. The expanded reader began at Observation 17 with
+`reading-blocks.md:64` in view. Tab from either Table content region
+focused `README.md:1` and pulled the table back to the first row.
+
+MarkdownTable now hands plain forward Tab from the scrolled region to
+the first fully visible body action. It uses the existing focus handoff
+and measures against the scrollport below the sticky header, with the
+preview's opening scale reflected in the bounds. Earlier actions remain
+reachable with Shift+Tab. At the top, from a focused action, or when the
+viewport has no eligible action, normal Tab order applies. Modern Web
+Guidance informed keeping the reading region as the initial dialog focus.
+[WAI dialog keyboard guidance](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#keyboard_interaction)
+
+- English light with motion off focused the Observation 18 reference
+  from both table regions. Shift+Tab reached the earlier README and Tab
+  returned to the later reference. Enter highlighted line 64 in Source.
+  Pointer Back returned to **Expand table** and the inline viewport was
+  still at y1572. Ordinary dialog Escape restored the same button.
+- Chinese dark with Blue (`#3B82F6`) and full motion put the visible
+  focus ring on Observation 18 when Tab followed expansion. A pointer
+  activation opened the file, and Escape restored **Expand table** and
+  y1572. At y2470 with no visible action, Tab still reached `README.md:1`.
+  Opening it from the inline table and returning focused that exact link.
+  Command-L resumed the original drafts in both themes.
+
+The built Lab over loopback used recorded file and Diff data. Web
+typecheck, 93 contracts, five Lab documents, 26 bundle tests and the
+production artifact graph, workspace boundaries, scoped formatting and
+`git diff --check` passed. The interface and Web Design Guidelines reviews
+found no actionable regressions in the table entry and return flow. The
+next pass can follow a captured file read failure from a table reference
+and check recovery at the same row.
 [Lab reproduction](lab/README.md#design-comparisons)
 
 ## Error notes leave retrying to their buttons (2026-11-26)

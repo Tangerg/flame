@@ -1,10 +1,19 @@
 import { iconGlyph } from "@/ui/icons/index";
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { FileReferencePresentationContext } from "@/features/workspace/public/FileRefLink";
 import { copyRichText } from "@/lib/clipboard";
 import { useT } from "@/lib/i18n/index";
 import {
+  handoffFocus,
   IconButton,
+  isImeKey,
   LightboxDialog,
   scrollReaderWithForeignSelection,
   scrollReaderWithLocalArrow,
@@ -26,13 +35,16 @@ interface BodyRowAnchor {
 
 function bodyViewport(table: HTMLTableElement, viewport: HTMLElement) {
   const frame = viewport.getBoundingClientRect();
-  const top = frame.top + viewport.clientTop;
-  const left = frame.left + viewport.clientLeft;
+  // The expanded reader is scaled during the opening transition.
+  const scaleX = frame.width / Math.max(viewport.offsetWidth, 1);
+  const scaleY = frame.height / Math.max(viewport.offsetHeight, 1);
+  const top = frame.top + viewport.clientTop * scaleY;
+  const left = frame.left + viewport.clientLeft * scaleX;
   return {
     top: Math.max(top, table.tHead?.getBoundingClientRect().bottom ?? top),
-    bottom: top + viewport.clientHeight,
+    bottom: top + viewport.clientHeight * scaleY,
     left,
-    right: left + viewport.clientWidth,
+    right: left + viewport.clientWidth * scaleX,
   };
 }
 
@@ -72,21 +84,63 @@ function inlineTable(viewport: HTMLElement): HTMLTableElement | null {
   return table instanceof HTMLTableElement ? table : null;
 }
 
-function visibleCellFocus(viewport: HTMLElement, table: HTMLTableElement | null): Element | null {
-  const focused = viewport.ownerDocument.activeElement;
-  if (!table || !focused || !table.contains(focused) || table.tHead?.contains(focused)) {
-    return null;
-  }
-  const area = bodyViewport(table, viewport);
-  const bounds = focused.getBoundingClientRect();
-  return bounds.width > 0 &&
+function fitsBodyViewport(element: Element, area: ReturnType<typeof bodyViewport>): boolean {
+  const bounds = element.getBoundingClientRect();
+  return (
+    bounds.width > 0 &&
     bounds.height > 0 &&
     bounds.top >= area.top - SCROLL_EDGE_TOLERANCE &&
     bounds.bottom <= area.bottom + SCROLL_EDGE_TOLERANCE &&
     bounds.left >= area.left - SCROLL_EDGE_TOLERANCE &&
     bounds.right <= area.right + SCROLL_EDGE_TOLERANCE
-    ? focused
-    : null;
+  );
+}
+
+function visibleCellFocus(viewport: HTMLElement, table: HTMLTableElement | null): Element | null {
+  const focused = viewport.ownerDocument.activeElement;
+  if (!table || !focused || !table.contains(focused) || table.tHead?.contains(focused)) {
+    return null;
+  }
+  return fitsBodyViewport(focused, bodyViewport(table, viewport)) ? focused : null;
+}
+
+function tabToVisibleBodyAction(
+  event: KeyboardEvent<HTMLElement>,
+  table: HTMLTableElement | null,
+): void {
+  if (
+    !table ||
+    event.key !== "Tab" ||
+    event.defaultPrevented ||
+    !event.cancelable ||
+    event.shiftKey ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    isImeKey(event.nativeEvent)
+  )
+    return;
+
+  const viewport = table.closest<HTMLElement>('[role="region"][aria-label]');
+  if (
+    !viewport ||
+    event.target !== viewport ||
+    viewport.ownerDocument.activeElement !== viewport ||
+    viewport.scrollTop <= SCROLL_EDGE_TOLERANCE
+  )
+    return;
+
+  // The scrollport precedes every row in tab order, even after the reader scrolls.
+  const area = bodyViewport(table, viewport);
+  const actions = table.querySelectorAll<HTMLElement>(
+    ':scope > tbody :is(a[href], button, [role="button"][tabindex])',
+  );
+  for (const action of actions) {
+    if (action.tabIndex < 0 || !fitsBodyViewport(action, area) || !handoffFocus(viewport, action))
+      continue;
+    event.preventDefault();
+    return;
+  }
 }
 
 function revealedFocusTop(
@@ -364,6 +418,7 @@ export function MarkdownTable({ markdownSource, children }: Props) {
         <LightboxDialog
           open={previewOpen}
           onOpenChange={handlePreviewOpenChange}
+          onKeyDown={(event) => tabToVisibleBodyAction(event, previewTableRef.current)}
           prepareDocument={preparePreview}
           finalFocus={preview !== "navigated"}
           title={t("message.table.preview")}
@@ -413,6 +468,7 @@ export function MarkdownTable({ markdownSource, children }: Props) {
         aria-label={reachable ? t("message.table.content") : undefined}
         data-focus-inset={reachable ? "" : undefined}
         onKeyDown={(event) => {
+          tabToVisibleBodyAction(event, tableRef.current);
           scrollReaderWithForeignSelection(event, "both", "nearest");
           // WebKit can move the document caret and jump to a different table row.
           scrollReaderWithLocalArrow(event);
