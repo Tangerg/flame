@@ -43,19 +43,19 @@ require (
 )
 
 require (
-	github.com/Tangerg/flame/packages/go-sdk v0.1.140-dev.20261202.t8c16373be269
+	github.com/Tangerg/flame/packages/go-sdk v0.1.141-dev.20261202.t42b64ead7211
 	github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4
 	github.com/Tangerg/frame v0.8.1
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
-	github.com/Tangerg/scope/agent v0.65.0
-	github.com/Tangerg/scope/core v0.65.0
-	github.com/Tangerg/scope/mcp v0.65.0
-	github.com/Tangerg/scope/models/catalog v0.65.0
-	github.com/Tangerg/scope/otel v0.65.0
-	github.com/Tangerg/scope/otel/agent v0.65.0
-	github.com/Tangerg/scope/skills v0.65.0
-	github.com/Tangerg/scope/tools v0.65.0
-	github.com/Tangerg/scope/tools/skills v0.65.0
+	github.com/Tangerg/scope/agent v0.66.0
+	github.com/Tangerg/scope/core v0.66.0
+	github.com/Tangerg/scope/mcp v0.66.0
+	github.com/Tangerg/scope/models/catalog v0.66.0
+	github.com/Tangerg/scope/otel v0.66.0
+	github.com/Tangerg/scope/otel/agent v0.66.0
+	github.com/Tangerg/scope/skills v0.66.0
+	github.com/Tangerg/scope/tools v0.66.0
+	github.com/Tangerg/scope/tools/skills v0.66.0
 	github.com/Tangerg/sse v0.0.6
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0

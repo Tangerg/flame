@@ -75,12 +75,12 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 		switch item.Type {
 		case protocol.ItemTypeAgentMessage:
 			visible++
-			if item.Status != protocol.ItemStatusIncomplete || len(item.Content) != 1 || item.Content[0].Text != strings.Repeat("prefix ", 2048) {
+			if item.Status != protocol.ItemStatusIncomplete || len(item.Content) != 1 || item.Content[0].Text != strings.Repeat("prefix ", 2048)+"ACBdenied" {
 				t.Fatalf("lost text observation: %+v", item)
 			}
 		case protocol.ItemTypeReasoning:
 			visible++
-			if item.Status != protocol.ItemStatusIncomplete || item.Text != "beforeafter" {
+			if item.Status != protocol.ItemStatusIncomplete || item.Text != "beforeafterlater" {
 				t.Fatalf("lost reasoning observation: %+v", item)
 			}
 		case protocol.ItemTypeToolCall:
@@ -125,7 +125,11 @@ func (incompleteObservationModel) Stream(context.Context, *chat.Request) iter.Se
 				return
 			}
 		}
-		if !yield(&chat.ResponseDelta{Parts: []chat.PartDelta{after, toolCall}}, nil) {
+		a, b, c, refusal := chat.NewTextDelta("A"), chat.NewTextDelta("B"), chat.NewTextDelta("C"), chat.NewRefusalDelta("denied")
+		a.Index, b.Index, c.Index, refusal.Index = 3, 4, 3, 5
+		later := chat.NewReasoningDelta("later", nil)
+		later.Index = 6
+		if !yield(&chat.ResponseDelta{Parts: []chat.PartDelta{a, b, refusal, later, c, after, toolCall}}, nil) {
 			return
 		}
 		yield(nil, errors.New("provider stream interrupted"))

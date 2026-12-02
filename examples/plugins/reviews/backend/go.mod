@@ -3,15 +3,15 @@ module github.com/Tangerg/flame/examples/plugins/reviews/backend
 go 1.27.4
 
 require (
-	github.com/Tangerg/flame/packages/go-sdk v0.1.140-dev.20261202.t8c16373be269
+	github.com/Tangerg/flame/packages/go-sdk v0.1.141-dev.20261202.t42b64ead7211
 	github.com/Tangerg/frame v0.8.1
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
-	github.com/Tangerg/scope/core v0.65.0
+	github.com/Tangerg/scope/core v0.66.0
 )
 
 require (
-	github.com/Tangerg/scope/mcp v0.65.0 // indirect
-	github.com/Tangerg/scope/otel v0.65.0 // indirect
+	github.com/Tangerg/scope/mcp v0.66.0 // indirect
+	github.com/Tangerg/scope/otel v0.66.0 // indirect
 	github.com/Tangerg/sse v0.0.6 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect

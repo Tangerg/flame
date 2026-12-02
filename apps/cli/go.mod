@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/Tangerg/acp v0.4.0
-	github.com/Tangerg/flame/packages/go-sdk v0.1.140-dev.20261202.t8c16373be269
+	github.com/Tangerg/flame/packages/go-sdk v0.1.141-dev.20261202.t42b64ead7211
 	github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4
 	github.com/Tangerg/frame v0.8.1
 	github.com/Tangerg/oolong/extensions/highlight v0.27.2
@@ -12,7 +12,7 @@ require (
 	github.com/Tangerg/oolong/extensions/markdown v0.30.0
 	github.com/Tangerg/oolong/extensions/mermaid v0.29.0
 	github.com/Tangerg/oolong/ui v0.31.1
-	github.com/Tangerg/scope/tools v0.65.0
+	github.com/Tangerg/scope/tools v0.66.0
 	github.com/mattn/go-shellwords v1.0.16
 	github.com/muesli/cancelreader v0.2.2
 	github.com/spf13/cobra v1.10.2
@@ -26,7 +26,7 @@ require (
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
 	github.com/Tangerg/go-sdk v1.9.0-scope.1 // indirect
-	github.com/Tangerg/scope/core v0.65.0 // indirect
+	github.com/Tangerg/scope/core v0.66.0 // indirect
 	github.com/Tangerg/sse v0.0.6 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect

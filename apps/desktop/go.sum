@@ -1,13 +1,13 @@
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 h1:N3IGoHHp9pb6mj1cbXbuaSXV/UMKwmbKLf53nQmtqMA=
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3/go.mod h1:QtOLZGz8olr4qH2vWK0QH0w0O4T9fEIjMuWpKUsH7nc=
-github.com/Tangerg/flame/packages/go-sdk v0.1.140-dev.20261202.t8c16373be269 h1:nfHJFpedIYqPkM8gserHlLyp9Zt0jSuGNm/TTZwS30M=
-github.com/Tangerg/flame/packages/go-sdk v0.1.140-dev.20261202.t8c16373be269/go.mod h1:Ijn4b5SGl9qL8jlgIUbEiuf3tb3ypB9cTcJudTnaDmo=
+github.com/Tangerg/flame/packages/go-sdk v0.1.141-dev.20261202.t42b64ead7211 h1:uGC3RkAhyNnFmf5G7Ze/vO/+xvK+sOyrxHbgQCt/UNs=
+github.com/Tangerg/flame/packages/go-sdk v0.1.141-dev.20261202.t42b64ead7211/go.mod h1:9+V39CeRdyI7A0FNERPHNnaDVJbrM3BB3KM6ND3+Rls=
 github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4 h1:C0QhBohB4fjFOEtuIVRQZ9t2/pkULrC/V9NRLmLhvwo=
 github.com/Tangerg/flame/packages/local-runtime v0.1.19-dev.20261201.t33c9650af2a4/go.mod h1:k7GImwPntRgT/FNYEO+2Bx351W/ULxJUH2cU0y3zKRg=
 github.com/Tangerg/frame v0.8.1 h1:HjSDwdbZ4GRQw3SdwpHSG5Oi8zGcG1Qjhix3IFGoeOQ=
 github.com/Tangerg/frame v0.8.1/go.mod h1:sB3x+Pza6uiOif4GkXZBwmtBUPogvua6HX7kF429ddI=
-github.com/Tangerg/scope/core v0.65.0 h1:4yj7J5jv14h+H6lyhFNe2msvytB1/FVuDHbKDt/9NME=
-github.com/Tangerg/scope/core v0.65.0/go.mod h1:pzBzmt8hi7nhM0lfH9qvNXONyt3L9f5p6mzAYL742Pc=
+github.com/Tangerg/scope/core v0.66.0 h1:Xb5B3ETtbroGhel4FhO8mux5Sg0ux85wMRk7DUnQNVA=
+github.com/Tangerg/scope/core v0.66.0/go.mod h1:pzBzmt8hi7nhM0lfH9qvNXONyt3L9f5p6mzAYL742Pc=
 github.com/bahlo/generic-list-go v0.2.0 h1:5sz/EEAK+ls5wF+NeqDpk5+iNdMDXrh3z3nPnH1Wvgk=
 github.com/bahlo/generic-list-go v0.2.0/go.mod h1:2KvAjgMlE5NNynlg/5iLrrCCZ2+5xWbdbCW3pNTGyYg=
 github.com/buger/jsonparser v1.6.1 h1:I0phFv0PlbLHnM7TZAVjZ2MJ2/eWRTDyuO7GLR98IEs=

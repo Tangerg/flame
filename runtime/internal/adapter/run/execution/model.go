@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"slices"
 	"strings"
 	"time"
 
@@ -150,7 +151,6 @@ func (o *observedInteractionModel) Stream(
 
 type streamedResponse struct {
 	accumulated              corechat.ResponseAccumulator
-	text, reasoning          strings.Builder
 	dispatchedAt             time.Time
 	firstOutputLatencyMillis *int64
 }
@@ -159,14 +159,6 @@ func (s *streamedResponse) add(chunk *corechat.ResponseDelta, receivedAt time.Ti
 	if err := s.accumulated.Add(chunk); err != nil {
 		return err
 	}
-	for _, part := range chunk.Parts {
-		switch part.Kind {
-		case corechat.PartDeltaText, corechat.PartDeltaRefusal:
-			s.text.WriteString(part.Text)
-		case corechat.PartDeltaReasoning:
-			s.reasoning.WriteString(part.Text)
-		}
-	}
 	if s.firstOutputLatencyMillis == nil && hasModelOutput(chunk) {
 		s.firstOutputLatencyMillis = new(receivedAt.Sub(s.dispatchedAt).Milliseconds())
 	}
@@ -174,7 +166,20 @@ func (s *streamedResponse) add(chunk *corechat.ResponseDelta, receivedAt time.Ti
 }
 
 func (s *streamedResponse) observation() runs.ModelObservation {
-	return runs.ModelObservation{Text: s.text.String(), Reasoning: s.reasoning.String()}
+	return observedParts(s.accumulated.Parts())
+}
+
+func observedParts(parts iter.Seq[corechat.Part]) runs.ModelObservation {
+	var text, reasoning strings.Builder
+	for part := range parts {
+		switch part.Kind {
+		case corechat.PartText, corechat.PartRefusal:
+			text.WriteString(part.Text)
+		case corechat.PartReasoning:
+			reasoning.WriteString(part.Text)
+		}
+	}
+	return runs.ModelObservation{Text: text.String(), Reasoning: reasoning.String()}
 }
 
 func (o *observedInteractionModel) finishFailedCall(
@@ -249,15 +254,7 @@ func (o *observedInteractionModel) settleFailedCall(ctx context.Context, invocat
 		response := source.Response()
 		failed.KnownResponse = response
 		if response != nil && response.Output.Message != nil {
-			failed.Observation = runs.ModelObservation{}
-			for _, part := range response.Output.Message.Parts {
-				switch part.Kind {
-				case corechat.PartText, corechat.PartRefusal:
-					failed.Observation.Text += part.Text
-				case corechat.PartReasoning:
-					failed.Observation.Reasoning += part.Text
-				}
-			}
+			failed.Observation = observedParts(slices.Values(response.Output.Message.Parts))
 		}
 	}
 	return o.session.commitFact(
