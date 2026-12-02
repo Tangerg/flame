@@ -5537,9 +5537,51 @@ verification and `git diff --check` passed. Test data and the HTML
 control stayed in the disposable loopback replay.
 [Lab reproduction](lab/README.md#use)
 
-The next replay can check the earlier duplicate `invalid_params` read
-against an isolated Runtime and trace when the file reader can show
-**Open from start**.
+#### Offer recovery on the first invalid file read
+
+At `d53372d83`, an isolated Runtime opened a 360-line file through its
+public Go binding. The bounded read at line 360 succeeded, the unbounded
+read returned lines 1–360, and the request for lines 361–561 returned
+`invalid_params`. A private Workspace Lab relay forwarded the same
+request and result between the real Runtime and the native reader.
+
+In the baseline, the shared Web query default repeated the invalid
+request 1,006 ms after the first response. **Going to line 361** and the
+skeleton stayed up while the second request was held. **Open from start**
+appeared after that second rejection.
+
+The shared Web query policy now settles a typed Runtime
+`invalid_params` rejection on its first result. Other failures retain
+the default one retry, and explicit query options retain precedence.
+The Runtime HTTP regression uses the production query client and a
+real out-of-range workspace read to check the single attempt.
+
+- Signed Wails at Actual Size, 1121 × 950, a 320 px Dock and 18 px
+  text repeated the English light scene with motion off. After the
+  first rejection the native status and recovery card named line 361,
+  and the relay recorded one invalid request. **Open from start**
+  handed focus to the reader. Escape returned to the exact table
+  reference while the whole read was held, and Command-L resumed
+  the draft. The file arrived at line 1 beside the focused Composer.
+- Chinese dark with Blue (`#3B82F6`) and full motion repeated the
+  single invalid request. When the relay interrupted the first
+  whole-file request with HTTP 503, the query repeated it once and
+  the live Runtime supplied the file. Pointer Back focused the
+  reference during the retry and the edited draft stayed active.
+  A later invalid jump kept the accepted lines 40–240 and Go to line
+  focus. Entering line 360 showed its real Source and cleared the
+  rejection.
+
+The targeted Runtime HTTP test, Web typecheck, 93 contracts, 932 keys
+across eight locales, five Lab documents, 26 bundle tests and the
+production artifact graph, workspace boundaries, scoped formatting
+and `git diff --check` passed. Scoped interface and Web Design
+Guidelines review covered the loading, rejection and recovery states.
+[Lab reproduction](lab/README.md#use)
+
+The last accepted window used both range endpoints in the header and
+rendered `第 360–360 行，共 360 行`. Compare that single-line case with
+a multi-line range and keep the current total visible.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

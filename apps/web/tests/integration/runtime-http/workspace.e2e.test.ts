@@ -9,6 +9,8 @@ import {
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, RPC_HTTP, type TaskWorktree } from "@flame/runtime-client/wire";
 import type { WireMethodName } from "@flame/runtime-client/methods";
+import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
+import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
 import { parseVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
 import {
@@ -707,6 +709,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     streamController.abort();
     await runtimeEvents.return?.();
   }, 30_000);
+
+  it("settles an out-of-range file read on the first Runtime rejection", async () => {
+    const path = "rejected-range.txt";
+    await writeFile(join(fixture.root, path), "first line");
+    const workspace = fixture.client.workspace({ path: fixture.root });
+    const request = { path, startLine: 2, endLine: 2 };
+    const queryKey = [WORKSPACE_READ_FILE_KEY, { cwd: fixture.root, ...request }] as const;
+    let attempts = 0;
+    try {
+      await expect(
+        queryClient.fetchQuery({
+          queryKey,
+          queryFn: ({ signal }) => {
+            attempts += 1;
+            return workspace.files.read(request, signal);
+          },
+        }),
+      ).rejects.toSatisfy(
+        (error: unknown) => error instanceof RpcError && error.data.type === "invalid_params",
+      );
+      expect(attempts).toBe(1);
+    } finally {
+      queryClient.removeQueries({ queryKey, exact: true });
+    }
+  });
 
   it("consumes workspace files and hook trust through bound APIs", async () => {
     const repositoryRoot = join(fixture.root, "workspace-side-api-project");
