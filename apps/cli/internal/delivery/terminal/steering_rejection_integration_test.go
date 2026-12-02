@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -47,7 +48,8 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	host.Shows(t, "holding the first model call")
 	const name = "retained-steer-input.txt"
 	attachment := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(attachment, []byte("retained input content"), 0o600); err != nil {
+	const content = "retained input content"
+	if err := os.WriteFile(attachment, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	submit("/attach " + attachment)
@@ -59,8 +61,16 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	case <-ctx.Done():
 		t.Fatal("the original steer was not ready for dispatch", context.Cause(ctx))
 	}
-	if len(original.Message.Attachments) != 1 || original.Message.Attachments[0].Name != name {
-		t.Fatalf("original steer attachments = %+v", original.Message.Attachments)
+	if len(original.Input) != 2 || !strings.Contains(original.Input[1].Text, content) {
+		t.Fatalf("original steer input = %+v", original.Input)
+	}
+	pending, found := currentStore().PendingSteer(source.ID)
+	if !found {
+		t.Fatal("held steer disappeared from the Workbench")
+	}
+	attachments := pending.Message().Attachments
+	if len(attachments) != 1 || attachments[0].Name != name {
+		t.Fatalf("pending steer attachments = %+v", attachments)
 	}
 	const draft = "draft after a refused steer"
 	database := inspectSessionWorkbench(t, directory)
@@ -103,7 +113,7 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := authoring.Message{Text: draft, Attachments: original.Message.Attachments}
+	want := authoring.Message{Text: draft, Attachments: attachments}
 	if saved, _ := reopened.Draft(source.ID); !saved.Equal(want) {
 		t.Fatalf("restored draft = %+v, want %+v", saved, want)
 	}

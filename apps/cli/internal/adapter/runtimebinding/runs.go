@@ -236,11 +236,7 @@ func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (pr
 	if err := input.Validate(); err != nil {
 		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	content, err := input.Message.PreparedInput(input.Input)
-	if err != nil {
-		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-	}
-	if err := r.requireInputCapabilities(content); err != nil {
+	if err := r.requireInputCapabilities(input.Input); err != nil {
 		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	options, err := r.commandOptionsFor(input.CommandID)
@@ -248,7 +244,7 @@ func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (pr
 		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	receipt, err := r.client.SteerRun(ctx, protocol.SteerRunRequest{
-		RunID: input.RunID, ExpectedSegmentID: input.SegmentID, Input: content,
+		RunID: input.RunID, ExpectedSegmentID: input.SegmentID, Input: input.Input,
 	}, options)
 	if err != nil {
 		return protocol.SteerRunResponse{}, classifyError(err)

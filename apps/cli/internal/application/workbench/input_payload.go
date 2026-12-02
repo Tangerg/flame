@@ -149,8 +149,9 @@ func (p PendingSteer) ReplayCommand() (authoring.SteerRun, error) {
 	if p.inputFailure != nil {
 		return authoring.SteerRun{}, p.inputFailure
 	}
-	if _, err := p.command.Message.PreparedInput(p.command.Input); err != nil {
+	input, err := p.draft.Message.PreparedInput(p.input)
+	if err != nil {
 		return authoring.SteerRun{}, err
 	}
-	return p.command.Clone(), nil
+	return authoring.SteerRun{SteerTarget: p.draft.SteerTarget, Input: slices.Clone(input)}, nil
 }

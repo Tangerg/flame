@@ -180,8 +180,8 @@ func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error
 		if err := pending.validateSession(sessionID); err != nil {
 			return fmt.Errorf("pending steer: %w", err)
 		}
-		key := inputRecordKey(sessionID, steerInput, pending.command.CommandID)
-		pending.command.Input, pending.inputFailure = s.readInput(key, pending.inputDigest)
+		key := inputRecordKey(sessionID, steerInput, pending.draft.CommandID)
+		pending.input, pending.inputFailure = s.readInput(key, pending.inputDigest)
 		steer = &pending
 	}
 	s.installSessionState(sessionID, sessionAuthoring{
@@ -268,7 +268,7 @@ func (u sessionUpdate) inputKeys() []string {
 		keys = append(keys, inputRecordKey(u.sessionID, resumeInput, u.resume.Command.CommandID))
 	}
 	if u.steer != nil && u.steer.inputDigest != "" {
-		keys = append(keys, inputRecordKey(u.sessionID, steerInput, u.steer.command.CommandID))
+		keys = append(keys, inputRecordKey(u.sessionID, steerInput, u.steer.draft.CommandID))
 	}
 	return keys
 }

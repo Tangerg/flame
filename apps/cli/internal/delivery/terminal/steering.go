@@ -30,26 +30,26 @@ type steerDesk struct {
 	readTranscript func(context.Context, string) (conversation.SessionSnapshot, error)
 }
 
-func (s *steerDesk) steerRequest(instruction string) (authoring.SteerRun, authoring.Message, error) {
+func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, authoring.Message, error) {
 	if strings.TrimSpace(instruction) == "" {
-		return authoring.SteerRun{}, authoring.Message{}, errors.New("/steer needs a non-empty instruction")
+		return authoring.SteerDraft{}, authoring.Message{}, errors.New("/steer needs a non-empty instruction")
 	}
 	observed := s.runs.conversation()
 	runID, segmentID := observed.RunID(), observed.SegmentID()
 	if runID == "" || segmentID == "" || observed.Phase() != conversation.Running {
-		return authoring.SteerRun{}, authoring.Message{}, errors.New("no observed run segment is available to steer")
+		return authoring.SteerDraft{}, authoring.Message{}, errors.New("no observed run segment is available to steer")
 	}
 	draft, err := s.composer.message()
 	if err != nil {
-		return authoring.SteerRun{}, authoring.Message{}, err
+		return authoring.SteerDraft{}, authoring.Message{}, err
 	}
 	message := authoring.Message{Text: instruction, Attachments: slices.Clone(draft.Attachments)}
 	if err := s.composer.validate(message); err != nil {
-		return authoring.SteerRun{}, authoring.Message{}, err
+		return authoring.SteerDraft{}, authoring.Message{}, err
 	}
-	request := authoring.SteerRun{CommandID: mutation.NewCommandID(), RunID: runID, SegmentID: segmentID, Message: message}
+	request := authoring.SteerDraft{SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: runID, SegmentID: segmentID}, Message: message}
 	if err := request.Validate(); err != nil {
-		return authoring.SteerRun{}, authoring.Message{}, err
+		return authoring.SteerDraft{}, authoring.Message{}, err
 	}
 	return request, draft, nil
 }
@@ -101,7 +101,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 	return nil
 }
 
-func (s *steerDesk) deliverPreparedSteer(request authoring.SteerRun, sourceDraft authoring.Message, input *workbench.PreparedInput) error {
+func (s *steerDesk) deliverPreparedSteer(request authoring.SteerDraft, sourceDraft authoring.Message, input *workbench.PreparedInput) error {
 	sessionID := s.session.current.ID
 	var pending workbench.PendingSteer
 	err := s.composer.commitAuthoring(func() error {

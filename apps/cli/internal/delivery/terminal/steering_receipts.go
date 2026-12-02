@@ -100,10 +100,10 @@ func (s *steerReceipts) track(pending workbench.PendingSteer) *steerReceipt {
 			return entry
 		}
 	}
-	command := pending.Command()
+	target := pending.Target()
 	entry := &steerReceipt{
 		sessionID: pending.SessionID(), commandID: pending.CommandID(),
-		runID: command.RunID, userItems: make(map[string]struct{}),
+		runID: target.RunID, userItems: make(map[string]struct{}),
 	}
 	s.entries = append(s.entries, entry)
 	return entry

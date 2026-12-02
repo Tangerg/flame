@@ -10,12 +10,20 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type SteerRun struct {
+type SteerTarget struct {
 	CommandID CommandID
 	RunID     string
 	SegmentID string
-	Message   Message
-	Input     []protocol.ContentBlock
+}
+
+type SteerDraft struct {
+	SteerTarget
+	Message Message
+}
+
+type SteerRun struct {
+	SteerTarget
+	Input []protocol.ContentBlock
 }
 
 type RunStartParameters struct {
@@ -91,7 +99,7 @@ func (s StartRun) Validate() error {
 	return s.RunStartParameters.validate()
 }
 
-func (s SteerRun) Validate() error {
+func (s SteerTarget) validate() error {
 	var problems []error
 	if s.CommandID != "" {
 		if err := s.CommandID.Validate(); err != nil {
@@ -104,24 +112,26 @@ func (s SteerRun) Validate() error {
 	if err := protocol.ValidateSegmentID(s.SegmentID); err != nil {
 		problems = append(problems, err)
 	}
-	if err := s.Message.ValidateForSend(); err != nil {
-		problems = append(problems, err)
-	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("steer run: %w", err)
 	}
 	return nil
 }
 
-func (s SteerRun) Clone() SteerRun {
+func (s SteerDraft) Validate() error {
+	return errors.Join(s.SteerTarget.validate(), s.Message.ValidateForSend())
+}
+
+func (s SteerDraft) Clone() SteerDraft {
 	s.Message = s.Message.Clone()
-	s.Input = slices.Clone(s.Input)
 	return s
 }
 
-func (s SteerRun) Equal(other SteerRun) bool {
-	return s.CommandID == other.CommandID && s.RunID == other.RunID &&
-		s.SegmentID == other.SegmentID && s.Message.Equal(other.Message) && slices.EqualFunc(s.Input, other.Input, protocol.ContentBlock.Equal)
+func (s SteerRun) Validate() error {
+	if len(s.Input) == 0 {
+		return errors.New("steer run: input is empty")
+	}
+	return s.SteerTarget.validate()
 }
 
 func (s RunStartParameters) clone() RunStartParameters {

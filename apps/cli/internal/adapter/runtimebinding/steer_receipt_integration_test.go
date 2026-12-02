@@ -89,10 +89,9 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	}
 	mark("first provider entered; steer requested")
 	const instruction = "    finish with the steered marker  \n"
-	unacknowledged := dispatchSteerWithoutLocalSettlement(t, ctx, connection, session.ID, authoring.SteerRun{
-		CommandID: mutation.NewCommandID(),
-		RunID:     opened.RunID, SegmentID: opened.SegmentID,
-		Message: authoring.Message{Text: instruction},
+	unacknowledged := dispatchSteerWithoutLocalSettlement(t, ctx, connection, session.ID, authoring.SteerDraft{
+		SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: opened.RunID, SegmentID: opened.SegmentID},
+		Message:     authoring.Message{Text: instruction},
 	})
 	receipt := unacknowledged.receipt
 	if recoveryType == protocol.RunAcceptanceAccepted {
@@ -190,7 +189,7 @@ type unacknowledgedSteer struct {
 	policy    mutation.ReplayPolicy
 }
 
-func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, connection *Connection, sessionID string, command authoring.SteerRun) unacknowledgedSteer {
+func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, connection *Connection, sessionID string, command authoring.SteerDraft) unacknowledgedSteer {
 	t.Helper()
 	directory := t.TempDir()
 	now := time.Now()

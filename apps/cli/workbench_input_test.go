@@ -3,7 +3,9 @@ package main
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -13,20 +15,8 @@ import (
 
 func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	directory := t.TempDir()
-	open := func() *workbench.Store {
-		t.Helper()
-		store, err := openWorkbenchDirectory(directory)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := store.Close(); err != nil {
-				t.Error(err)
-			}
-		})
-		return store
-	}
-	store := open()
+
+	store := openAttachmentWorkbench(t, directory)
 	database := inspectWorkbenchDatabase(t, directory)
 	assertSnapshots := func(want int) {
 		t.Helper()
@@ -76,7 +66,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store = open()
+	store = openAttachmentWorkbench(t, directory)
 	queue = store.Queue()
 	assertRecovered := func(sessionID string) {
 		t.Helper()
@@ -97,7 +87,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store = open()
+	store = openAttachmentWorkbench(t, directory)
 	queue = store.Queue()
 	assertRecovered(otherSession)
 	if retired, err := queue.SettleDispatch(otherSession, otherCommandID); err != nil || !retired {
@@ -107,7 +97,71 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if history := open().History(); len(history) != 1 || !history[0].Equal(message) {
+	if history := openAttachmentWorkbench(t, directory).History(); len(history) != 1 || !history[0].Equal(message) {
 		t.Fatalf("reopened history = %+v, want one recall entry for the repeated prompt", history)
+	}
+}
+
+func openAttachmentWorkbench(t *testing.T, directory string) *workbench.Store {
+	t.Helper()
+	store, err := openWorkbenchDirectory(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return store
+}
+
+func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
+	const sessionID = "ses_steer_attachment"
+	directory := t.TempDir()
+	store := openAttachmentWorkbench(t, directory)
+	text := strings.Repeat("x", workbench.MaxStateRecordBytes+1)
+	file := authoring.Attachment{
+		ID: "log", Name: "build.log", Path: filepath.Join(directory, "build.log"),
+		Kind: protocol.ContentBlockText, MimeType: "text/plain", Size: int64(len(text)),
+	}
+	message := authoring.Message{Text: "inspect the build log", Attachments: []authoring.Attachment{file}}
+	source := authoring.Message{Text: "/steer " + message.Text, Attachments: message.Attachments}
+	if err := store.SaveDraft(sessionID, source); err != nil {
+		t.Fatal(err)
+	}
+	input := []protocol.ContentBlock{
+		{Type: protocol.ContentBlockText, Text: message.Text},
+		{Type: protocol.ContentBlockText, Text: text},
+	}
+	prepared, err := store.PrepareInput(t.Context(), message, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := authoring.SteerDraft{
+		SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: "run_steer_attachment", SegmentID: "seg_steer_attachment"},
+		Message:     message,
+	}
+	pending, err := workbench.NewPendingSteer(sessionID, draft, time.Now(), authoring.UnprotectedGuard())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StagePendingSteer(pending, source, prepared); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened := openAttachmentWorkbench(t, directory)
+	restored, found := reopened.PendingSteer(sessionID)
+	if !found {
+		t.Fatal("reopened Workbench lost the pending steer")
+	}
+	replay, err := restored.ReplayCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replay.SteerTarget != draft.SteerTarget || !slices.EqualFunc(replay.Input, input, protocol.ContentBlock.Equal) {
+		t.Fatal("reopened steer did not retain its original target and exact input")
 	}
 }

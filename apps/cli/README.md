@@ -74,6 +74,10 @@ Stashing a draft moves its visible content directly to a saved stash.
 A terminal `/steer ` command preserves the instruction after the first separating
 space, including indentation and trailing whitespace. The composer keeps the
 source draft until the Workbench has staged the command and its attachments.
+Attachment payloads for pending starts and steers live in their own records.
+The Session stores the command metadata and digest. A development Workbench with
+a pending steer saved by the former format must finish it with that CLI version
+or use a fresh Workbench directory.
 Steer recovery queries the original acceptance in the same Runtime store. A
 recorded acceptance settles the Workbench entry even after its replay deadline.
 The transcript confirms when the instruction enters the model context.

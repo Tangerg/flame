@@ -406,12 +406,12 @@ func (r *Runtime) SteerRun(ctx context.Context, in authoring.SteerRun) (protocol
 	if err := r.sessions[run.sessionID].requireRevisionCapacity(sessionEventRevisionChange()); err != nil {
 		return protocol.SteerRunResponse{}, err
 	}
-	itemID := r.identities.next(itemIdentity)
-	if err := r.emitLocked(run, conversation.BlockCompleted{Block: conversation.Block{
-		ID: itemID, Kind: conversation.BlockUser,
-		Text: in.Message.Text, Attachments: slices.Clone(in.Message.Attachments),
-	}}); err != nil {
+	user := conversation.Block{ID: r.identities.next(itemIdentity), Kind: conversation.BlockUser}
+	if err := user.SetMessageContent(in.Input); err != nil {
 		return protocol.SteerRunResponse{}, err
 	}
-	return protocol.SteerRunResponse{UserItemID: itemID}, nil
+	if err := r.emitLocked(run, conversation.BlockCompleted{Block: user}); err != nil {
+		return protocol.SteerRunResponse{}, err
+	}
+	return protocol.SteerRunResponse{UserItemID: user.ID}, nil
 }

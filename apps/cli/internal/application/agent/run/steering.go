@@ -20,7 +20,7 @@ type steerRuntime interface {
 func StageSteer(
 	store *workbench.Store,
 	sessionID string,
-	request authoring.SteerRun,
+	request authoring.SteerDraft,
 	sourceDraft authoring.Message,
 	policy mutation.ReplayPolicy,
 	input *workbench.PreparedInput,
@@ -75,8 +75,8 @@ func (r SteerResult) UserItemID() string { return r.userItemID }
 func (r SteerResult) Retired() bool { return r.settlement == steerRetired }
 
 func (r SteerResult) withAcceptance(receipt protocol.RunAcceptance) (SteerResult, error) {
-	command := r.Pending.Command()
-	if receipt.SessionID != r.Pending.SessionID() || receipt.RunID != command.RunID || receipt.SegmentID != command.SegmentID {
+	target := r.Pending.Target()
+	if receipt.SessionID != r.Pending.SessionID() || receipt.RunID != target.RunID || receipt.SegmentID != target.SegmentID {
 		return r, fmt.Errorf("%w: steer acceptance does not match the submitted session, run and segment", authoring.ErrCommandOutcomeUnknown)
 	}
 	if err := protocol.ValidateItemID(receipt.UserItemID); err != nil {

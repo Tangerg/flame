@@ -14,7 +14,8 @@ type PendingSteer struct {
 	inputDigest  inputDigest
 	inputFailure error
 	sessionID    string
-	command      authoring.SteerRun
+	draft        authoring.SteerDraft
+	input        []protocol.ContentBlock
 	stagedAt     time.Time
 	replay       authoring.ReplayGuard
 }
@@ -22,20 +23,20 @@ type PendingSteer struct {
 type pendingSteerRecord struct {
 	InputDigest inputDigest           `json:"inputDigest,omitzero"`
 	SessionID   string                `json:"sessionId"`
-	Command     authoring.SteerRun    `json:"command"`
+	Draft       authoring.SteerDraft  `json:"draft"`
 	StagedAt    time.Time             `json:"stagedAt"`
 	Replay      authoring.ReplayGuard `json:"replay"`
 }
 
 func NewPendingSteer(
 	sessionID string,
-	command authoring.SteerRun,
+	draft authoring.SteerDraft,
 	stagedAt time.Time,
 	replayGuard authoring.ReplayGuard,
 ) (PendingSteer, error) {
 	pending := PendingSteer{
 		sessionID: sessionID,
-		command:   command.Clone(),
+		draft:     draft.Clone(),
 		stagedAt:  stagedAt.UTC(),
 		replay:    replayGuard,
 	}
@@ -52,10 +53,10 @@ func (p PendingSteer) Validate() error {
 	if err := protocol.ValidateSessionID(p.sessionID); err != nil {
 		return fmt.Errorf("pending steer: %w", err)
 	}
-	if err := p.command.Validate(); err != nil {
+	if err := p.draft.Validate(); err != nil {
 		return err
 	}
-	if p.command.CommandID == "" {
+	if p.draft.CommandID == "" {
 		return errors.New("pending steer command id is empty")
 	}
 	if p.stagedAt.IsZero() {
@@ -78,32 +79,34 @@ func (p PendingSteer) validateSession(sessionID string) error {
 }
 
 func (p PendingSteer) clone() PendingSteer {
-	p.command = p.command.Clone()
+	p.draft = p.draft.Clone()
+	p.input = slices.Clone(p.input)
 	return p
 }
 
 func pendingSteerEqual(left, right PendingSteer) bool {
-	return left.sessionID == right.sessionID && left.command.Equal(right.command) &&
+	return left.sessionID == right.sessionID && left.draft.SteerTarget == right.draft.SteerTarget &&
+		left.draft.Message.Equal(right.draft.Message) && left.inputDigest == right.inputDigest &&
 		left.stagedAt.Equal(right.stagedAt) && left.replay == right.replay
 }
 
 func (p PendingSteer) record() pendingSteerRecord {
 	return pendingSteerRecord{
 		InputDigest: p.inputDigest,
-		SessionID:   p.sessionID, Command: p.command.Clone(), StagedAt: p.stagedAt, Replay: p.replay,
+		SessionID:   p.sessionID, Draft: p.draft.Clone(), StagedAt: p.stagedAt, Replay: p.replay,
 	}
 }
 
 func restorePendingSteer(record pendingSteerRecord) (PendingSteer, error) {
-	pending, err := NewPendingSteer(record.SessionID, record.Command, record.StagedAt, record.Replay)
+	pending, err := NewPendingSteer(record.SessionID, record.Draft, record.StagedAt, record.Replay)
 	pending.inputDigest = record.InputDigest
 	return pending, err
 }
 
 func (p PendingSteer) SessionID() string              { return p.sessionID }
-func (p PendingSteer) CommandID() authoring.CommandID { return p.command.CommandID }
-func (p PendingSteer) Command() authoring.SteerRun    { return p.command.Clone() }
-func (p PendingSteer) Message() authoring.Message     { return p.command.Message.Clone() }
+func (p PendingSteer) CommandID() authoring.CommandID { return p.draft.CommandID }
+func (p PendingSteer) Target() authoring.SteerTarget  { return p.draft.SteerTarget }
+func (p PendingSteer) Message() authoring.Message     { return p.draft.Message.Clone() }
 func (p PendingSteer) StagedAt() time.Time            { return p.stagedAt }
 func (p PendingSteer) Replay() authoring.ReplayGuard  { return p.replay }
 
@@ -119,12 +122,12 @@ func (s *Store) PendingSteer(sessionID string) (PendingSteer, bool) {
 
 func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Message, input *PreparedInput) (PendingSteer, error) {
 	pending = pending.clone()
-	blocks, digest, err := input.bind(s, pending.command.Message)
+	blocks, digest, err := input.bind(s, pending.draft.Message)
 	if err != nil {
 		return PendingSteer{}, err
 	}
-	pending.command.Input, pending.inputDigest = blocks, digest
-	if !slices.Equal(sourceDraft.Attachments, pending.command.Message.Attachments) {
+	pending.input, pending.inputDigest = blocks, digest
+	if !slices.Equal(sourceDraft.Attachments, pending.draft.Message.Attachments) {
 		return PendingSteer{}, errors.New("pending steer does not own the source draft attachments")
 	}
 	if err := sourceDraft.ValidateDraft(); err != nil {
@@ -145,7 +148,7 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 	}
 	update.draft = authoring.Message{}
 	update.steer = &pending
-	key := inputRecordKey(pending.sessionID, steerInput, pending.command.CommandID)
+	key := inputRecordKey(pending.sessionID, steerInput, pending.draft.CommandID)
 	if err := s.commitSessions([]sessionUpdate{update}, input.records(key)...); err != nil {
 		return PendingSteer{}, err
 	}
@@ -154,7 +157,7 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 }
 
 func (a sessionAuthoring) requireSteer(commandID authoring.CommandID) (*PendingSteer, error) {
-	if a.steer == nil || a.steer.command.CommandID != commandID {
+	if a.steer == nil || a.steer.draft.CommandID != commandID {
 		return nil, errors.New("pending steer command identity changed")
 	}
 	return a.steer, nil
@@ -176,7 +179,7 @@ func (s *Store) AcknowledgePendingSteer(sessionID string, commandID authoring.Co
 	}
 
 	update.steer = nil
-	return s.recordPromptSettlement(update, pending.command.Message)
+	return s.recordPromptSettlement(update, pending.draft.Message)
 }
 
 func (s *Store) RejectPendingSteer(
@@ -201,7 +204,7 @@ func (s *Store) RejectPendingSteer(
 	if err != nil {
 		return authoring.Message{}, err
 	}
-	update.draft = mergeSteerAttachments(currentDraft, pending.command.Message.Attachments)
+	update.draft = mergeSteerAttachments(currentDraft, pending.draft.Message.Attachments)
 	update.steer = nil
 	if err := s.commitSessions([]sessionUpdate{update}); err != nil {
 		return authoring.Message{}, err
