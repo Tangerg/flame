@@ -5393,10 +5393,43 @@ content, accessibility tree and keyboard and pointer navigation. Web
 typecheck, 93 contracts, 932 keys across eight locales, five Lab documents,
 26 bundle tests and the production artifact graph, workspace boundaries,
 scoped formatting and `git diff --check` passed. The interface review
-and Web Design Guidelines review found no actionable regressions. The
-next read can replace a pending file preview and check whether its late
-result can affect the current file or draft.
+and Web Design Guidelines review found no actionable regressions.
 [Lab reproduction](lab/README.md#use)
+
+#### Keep the replacement file when an older read completes
+
+At `90cd8e34f`, a private replay of Workspace `dock-files` with
+`agent-state=table-reading` put `reading-blocks.md:64` and
+`line-window.txt:40` in Observation 18. The first read stayed pending
+after Escape focused its reference. Tab reached the second reference,
+which opened **Lines 40–240 of 360**. Command-L resumed the draft before
+the first response was delivered.
+
+The loopback replay held the provider result at its data boundary. In both
+themes the receipt recorded the line-64 request, its abort signal, release
+and delivery in that order. The provider delivered the captured result
+with its signal already aborted. The workspace query owns each read by
+workspace, path and requested line window. The file preview presents the
+result for the current request.
+
+- English light with motion off at Actual Size, 1121 × 950, a 320 px
+  Dock and 18 px text received a late `unsupported_mime` result. The
+  selected file still showed its accepted range and the live status
+  history contained no error for the old read. The draft held focus and
+  accepted more text. Pointer Back focused `line-window.txt:40`.
+- Chinese dark with Blue (`#3B82F6`) and full motion received a late
+  successful read. The replacement file still showed line 77 at the
+  top of the scroller before and after delivery. The current draft
+  accepted more text and Back focused the same second reference.
+- Explicitly reopening `reading-blocks.md:64` started a new read with
+  an active signal. It showed the unsupported notice in English and
+  the captured Source in Chinese. Escape returned to that reference.
+
+The observed behavior fulfills the replacement and return contract in
+the recorded Lab. `make setup`, `make stage-web`, all five Lab documents,
+strict signature verification and `git diff --check` passed. The next
+replay can hold two distinct line requests for the same file and check
+whether the pending line is identifiable before either result arrives.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
