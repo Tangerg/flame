@@ -35,6 +35,7 @@ const menuStyles = stylex.create({
     overscrollBehavior: "contain",
   },
   label: { minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" },
+  iconItem: { alignContent: "center", alignItems: "start" },
 });
 
 const MENU_CONTENT = [
@@ -83,14 +84,17 @@ type ContextSubmenuTriggerProps = ComponentProps<
   typeof ContextMenuPrimitive.SubmenuTrigger
 >;
 
-interface ContextIconItemProps extends Omit<
-  ContextItemProps,
-  "children" | "onClick" | "onSelect"
-> {
+interface IconItemContentProps {
   glyph: IconGlyph;
+  children: ReactNode;
+}
+
+interface ContextIconItemProps
+  extends
+    Omit<ContextItemProps, "children" | "onClick" | "onSelect">,
+    IconItemContentProps {
   onSelect: NonNullable<ContextItemProps["onClick"]>;
   destructive?: boolean;
-  children: ReactNode;
 }
 
 function DropdownContent({
@@ -301,6 +305,30 @@ function ContextSubmenuTrigger({
   );
 }
 
+function IconItemContent({ glyph, children }: IconItemContentProps) {
+  return (
+    <>
+      <span {...stylex.props(vocab.firstLine)}>
+        <Icon glyph={glyph} size="md" />
+      </span>
+      <span {...stylex.props(menuStyles.label)}>{children}</span>
+    </>
+  );
+}
+
+function DropdownIconItem({
+  glyph,
+  children,
+  ...props
+}: Omit<DropdownItemProps, "children"> &
+  IconItemContentProps & { destructive?: boolean }) {
+  return (
+    <DropdownItem {...props} layout="glyph" styles={menuStyles.iconItem}>
+      <IconItemContent glyph={glyph}>{children}</IconItemContent>
+    </DropdownItem>
+  );
+}
+
 function ContextIconItem({
   glyph,
   onSelect,
@@ -313,12 +341,12 @@ function ContextIconItem({
     <ContextItem
       {...props}
       layout="glyph"
+      styles={menuStyles.iconItem}
       destructive={destructive}
       onClick={onSelect}
       className={className}
     >
-      <Icon glyph={glyph} size="md" />
-      <span {...stylex.props(menuStyles.label)}>{children}</span>
+      <IconItemContent glyph={glyph}>{children}</IconItemContent>
     </ContextItem>
   );
 }
@@ -347,6 +375,7 @@ export const DropdownMenu = {
   Trigger: MenuPrimitive.Trigger,
   Content: DropdownContent,
   Item: DropdownItem,
+  IconItem: DropdownIconItem,
   RadioGroup: DropdownRadioGroup,
   RadioItem: DropdownRadioItem,
   RadioItemIndicator: MenuPrimitive.RadioItemIndicator,

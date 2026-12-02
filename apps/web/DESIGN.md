@@ -620,6 +620,9 @@ Use Select for a field value. Use ActionMenu for commands on the current object.
 Theme and font settings use a radio menu so each value can show its own swatch or
 font specimen. Keep keyboard focus, checked state, current location, and disclosure
 expansion independently visible.
+Keep command labels readable at the popup's width. In icon menus, align the glyph
+with the first label line. Menu row presets respect the theme's minimum touch
+target.
 
 Use RecordHeading for a record's title and supporting text. Put RecordSummary
 inside the navigation control that opens a record. Keep secondary actions beside

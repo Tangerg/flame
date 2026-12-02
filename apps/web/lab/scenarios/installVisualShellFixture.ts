@@ -187,7 +187,7 @@ function dataProviderPlugin(state: VisualWorkIndexState): AnyPlugin {
   });
 }
 
-function sessionActionsPlugin(runtimeClient: () => FlameClient): AnyPlugin {
+function sessionActionsPlugin(runtimeClient: () => FlameClient, longTitle: boolean): AnyPlugin {
   return definePlugin({
     name: "flame.visual.session-actions",
     setup(ctx) {
@@ -197,8 +197,12 @@ function sessionActionsPlugin(runtimeClient: () => FlameClient): AnyPlugin {
       if (!entry) throw new Error('published trajectory declaration has no "rename-session"');
       lifetime.add(SESSION_ACTION, {
         id: "package:visual:rename-session",
-        title: entry.title,
-        localizedTitles: entry.localizedTitles,
+        title: longTitle
+          ? "Rename this session for the cross-workspace operations and records review"
+          : entry.title,
+        localizedTitles: longTitle
+          ? { ...entry.localizedTitles, zh: "为跨工作区运营与记录审查重新命名当前会话" }
+          : entry.localizedTitles,
         component: ({ session }) =>
           createElement(InstalledSessionActionComponent, {
             ...sources,
@@ -256,6 +260,7 @@ export async function installVisualShellFixture(
   theme: VisualShellTheme,
   sidebarOpen: boolean,
   overlay: VisualShellOverlay | null = null,
+  longSessionAction = false,
 ): Promise<void> {
   queryClient.clear();
   queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { retry: false });
@@ -276,7 +281,7 @@ export async function installVisualShellFixture(
   await loadPluginsForTest(
     visualRuntimeStream(visual),
     visualNavigationBootstrap(visual),
-    sessionActionsPlugin(runtimeClient),
+    sessionActionsPlugin(runtimeClient, longSessionAction),
     dataProviderPlugin(state),
     flameLight(visual.theme.access.preference),
     defaultAccents,

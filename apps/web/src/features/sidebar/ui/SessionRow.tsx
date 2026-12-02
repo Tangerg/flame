@@ -13,7 +13,7 @@ import { ConfirmDialog } from "@/ui/index";
 import { ContextMenu, DropdownMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
-import { IconButton, useContentVisible, vocab } from "@flame/ui";
+import { IconButton, useContentVisible } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
@@ -212,15 +212,14 @@ export function SessionRow({
       />
       <DropdownMenu.Content align="start" sideOffset={4}>
         {menu.map((item) => (
-          <DropdownMenu.Item
+          <DropdownMenu.IconItem
             key={item.id}
-            layout="glyph"
+            glyph={iconGlyph(item.icon)}
             onClick={item.run}
             destructive={item.destructive}
           >
-            <Icon name={item.icon} size="md" />
-            <span {...stylex.props(vocab.truncate)}>{item.label}</span>
-          </DropdownMenu.Item>
+            {item.label}
+          </DropdownMenu.IconItem>
         ))}
       </DropdownMenu.Content>
     </DropdownMenu.Root>

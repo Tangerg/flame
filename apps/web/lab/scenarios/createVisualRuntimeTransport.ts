@@ -8,6 +8,7 @@ import {
   type ApprovalModeResult,
   NOTIFICATIONS_RUNTIME_EVENT,
   type RuntimeSubscribeRequest,
+  type RPCFailureData,
   type ResolveWorkspaceRequest,
   type WorkspaceInfo,
   type MCPServer,
@@ -23,6 +24,7 @@ import {
   type SkillDetail,
   type SkillDetailRequest,
   type SkillProposalRef,
+  type UsageSummaryRequest,
   PROBLEM_CODES,
 } from "@flame/runtime-client/wire";
 import {
@@ -216,6 +218,7 @@ export function createVisualRuntimeTransport(
   readDiff: (signal?: AbortSignal, request?: GetDiffRequest) => Promise<Diff>,
   configuration: {
     acceptSkillProposals?: boolean;
+    failUsageRefresh?: boolean;
     modelFacts?: VisualModelFacts;
     mcpServers?: MCPServer[];
     skillDocuments?: readonly SkillDetail[];
@@ -240,6 +243,7 @@ export function createVisualRuntimeTransport(
   >();
   const eventStreamMetadata = { eventStream: { cursor: undefined } };
   let sequence = 0;
+  let refuseSevenDayRead = configuration.failUsageRefresh === true;
   const publish = (type: "plugins.dataChanged" | "files.changed") => {
     sequence += 1;
     const event =
@@ -285,18 +289,28 @@ export function createVisualRuntimeTransport(
     },
     async send(request, signal, options) {
       signal?.throwIfAborted();
-      if (REFUSED_METHODS.has(request.method)) {
+      const refusedUsageRefresh =
+        refuseSevenDayRead &&
+        request.method === "usage.summary" &&
+        (request.params as UsageSummaryRequest | undefined)?.sinceDays === 7;
+      if (refusedUsageRefresh || REFUSED_METHODS.has(request.method)) {
+        if (refusedUsageRefresh) refuseSevenDayRead = false;
+        const problem = refusedUsageRefresh ? "internal_error" : "method_not_found";
         await transport.send(request, signal, options);
         transport.inject({
           jsonrpc: "2.0",
           id: request.id,
           error: {
-            code: PROBLEM_CODES.method_not_found,
-            message: "method_not_found",
+            code: PROBLEM_CODES[problem],
+            message: problem,
             data: {
-              type: "method_not_found",
-              detail: `Visual Runtime has no response for "${request.method}"`,
-            },
+              problem: {
+                type: problem,
+                detail: refusedUsageRefresh
+                  ? "The recorded Usage refresh was refused."
+                  : `Visual Runtime has no response for "${request.method}"`,
+              },
+            } satisfies RPCFailureData,
           },
         });
         return;

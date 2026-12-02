@@ -22,9 +22,15 @@ export const floatingRowStyles = stylex.create({
     gridTemplateColumns: "minmax(0, 1fr) calc(var(--spacing) * 3.5)",
   },
   pickWide: { "--menu-glyph": "calc(var(--spacing) * 6)" },
-  sm: { minHeight: "var(--menu-row-height)", paddingBlock: "1px" },
-  md: { minHeight: "calc(var(--spacing) * 8)", paddingBlock: space.s1 },
-  lg: { minHeight: "calc(var(--spacing) * 9)", paddingBlock: space.s1_5 },
+  sm: { paddingBlock: "1px" },
+  md: {
+    "--menu-item-height": "calc(var(--spacing) * 8)",
+    paddingBlock: space.s1,
+  },
+  lg: {
+    "--menu-item-height": "calc(var(--spacing) * 9)",
+    paddingBlock: space.s1_5,
+  },
   destructive: {
     color: {
       default: color.negative,

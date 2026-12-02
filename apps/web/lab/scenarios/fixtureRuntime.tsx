@@ -243,6 +243,10 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
     ): Promise<FlameClient> {
       const transport = createVisualRuntimeTransport(snapshot, capabilities, readDiff, {
         acceptSkillProposals,
+        failUsageRefresh:
+          fixture === "workspace" &&
+          workspaceState === "dock-usage" &&
+          query.has("usage-refresh-error"),
         sessionCatalog,
         modelFacts:
           workspaceState === "dock-schedules-models"
@@ -427,6 +431,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           theme,
           sidebarOpen,
           shellOverlay,
+          query.has("long-session-action"),
         );
         return <VisualShellFixture state={workIndexState} />;
       }

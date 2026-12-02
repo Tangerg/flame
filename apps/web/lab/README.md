@@ -519,6 +519,18 @@ state-sidebar rows remain inert rather than simulating a Runtime transition.
 | Copy evidence as an answer arrives | Agent `answer-opening` with `evidence-arrival=search` or `evidence-arrival=reply` | [Conversation activity](../src/features/chat/message/ui/BlockRenderer.tsx) and [recorded result reader](../../../plugins/tool-results/component/recorded-rows.tsx) |
 | Compare ordinary and generated fields | `form` in Foundation and `a2ui.html` | [Form fields](../../../packages/ui/src/form.tsx) and [GenUI inputs](../../../plugins/genui/component/renderingCatalog.tsx) |
 
+In Shell `populated`, add `long-session-action` to give the installed Rename
+action a longer title in English and Simplified Chinese (`locale=zh`). Open
+**More actions** for the pinned session at 390 px with touch and `font-size=18`.
+Read the full label, open the editor,
+and close it to return to the session. With a keyboard, also open that session's
+context menu with Shift+F10. Use `overlay=commands` in Shell to inspect the
+command search results with their trailing shortcuts.
+
+In Workspace `settings` with `pane=plugins`, enter an unmatched installed
+package name. Activate **Clear installed package filter** in the result to
+return to the search field and the same package rows.
+
 Open `/lab/fixture.html?fixture=agent&state=question&question-arrival` to
 queue a question three seconds ahead. Focus the Composer and start a draft or
 marked text before it arrives. Open the question with the keyboard, page to
@@ -543,6 +555,10 @@ In `dock-usage`, search for ` openai ` and confirm that padding the term
 with spaces gives the same rows. Search for an unmatched term, then activate
 the empty result's Clear filter action. Focus returns to the filter and the
 overview still shows the accepted totals.
+Add `usage-refresh-error` to refuse the first read for **Last 7 days**. Select
+that period after the initial all-time overview appears. The error identifies
+the rejected read, while the overview names the last accepted period and keeps
+its totals and the current filter. **Refresh** retries the selected period.
 
 The saved usage fixture includes a complete report, complete usage with partial
 pricing and a recorded zero, partial coverage for both usage and pricing, and

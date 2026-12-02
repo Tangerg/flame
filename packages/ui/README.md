@@ -307,6 +307,9 @@ receives its actual trigger as the opener for an inline editor. `triggerContent`
 replaces the default ellipsis with a text trigger for named action menus; an
 ellipsis menu ends on its trigger's trailing edge, a named one opens from its
 trigger's start so its items begin under the label.
+`DropdownMenu.IconItem` and `ContextMenu.IconItem` use the same wrapping label
+and first-line glyph alignment. The menu surface owns the minimum control
+target. Floating row sizes can raise that minimum and supply the row padding.
 `finalFocus` delegates a task handoff to Base UI's popup focus lifecycle, for
 example when admitting a command disables its original trigger. Omitting it
 retains the ordinary trigger return. Hidden owners suppress the handoff as well

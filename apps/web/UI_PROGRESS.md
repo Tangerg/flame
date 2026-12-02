@@ -8,6 +8,38 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Readable menus and recovery in narrow panels (2026-12-02)
+
+The Session row's More and context menus share the wrapping command label and
+first-line glyph alignment. Floating row sizes now supply a preferred height
+to the shared menu surface, which enforces the touch target. At 390 px and
+18 px text, the short touch rows grew from 30 to 44 px. The long installed
+Rename command fits in three lines, with its glyph within 1 px of the first
+line's center in Chromium and WebKit. Both engines returned to the same
+session after closing Rename and kept the command palette's shortcut visible.
+Chromium also fit the Simplified Chinese label in two lines and kept the
+selected Usage period identifiable in its 44 px touch row.
+Signed Wails confirmed keyboard menu navigation, rename cancellation and
+context menu focus return at desktop size.
+
+An unmatched installed package filter offers a text action in the result.
+Clearing there returns focus to the search field and reveals the same installed
+rows. Chromium, WebKit and signed Wails verified that round trip.
+
+A new Lab scenario refuses the first Usage read for Last 7 days. At a 320 px
+Dock and 18 px text, both browser engines kept the previous period, totals,
+source filter and open accounting details. The error describes the failed
+read, and Refresh retries the selected period. The fixture uses recorded
+totals to verify reading continuity and retry.
+[Lab reproductions](lab/README.md#design-comparisons)
+
+Web typechecking, all 275 Web tests across 43 files, and 26 bundle tests
+passed. The production artifact graph, locale and bootstrap checks, plugin
+resource and module checks, workspace boundaries, the five Lab documents,
+and the signed macOS package and native checks also passed.
+The full Web run used base `323ee299d`. The publication base additionally
+includes the CLI attachment storage change `4197e1e30`.
+
 ## Keep the reading place as the workbench changes (2026-12-02)
 
 Starting an adjacent Search moved the standalone Read into a tool group.

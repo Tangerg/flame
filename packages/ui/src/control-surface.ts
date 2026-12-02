@@ -43,7 +43,8 @@ export const FIELD_SURFACE = stylex.create({
 export const MENU_SURFACE = stylex.create({
   content: { padding: layout.menuInset, scrollPaddingBlock: layout.menuInset },
   item: {
-    minHeight: "max(var(--menu-row-height), var(--control-target-min))",
+    minHeight:
+      "max(var(--menu-item-height, var(--menu-row-height)), var(--control-target-min))",
     gap: layout.controlGap,
     borderRadius: radius.menu,
     borderWidth: 0,

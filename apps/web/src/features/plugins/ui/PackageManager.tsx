@@ -65,6 +65,12 @@ const styles = stylex.create({
     paddingInline: rowInset.inline,
     paddingBlockEnd: space.s3,
   },
+  filterFeedback: {
+    display: "grid",
+    justifyItems: "start",
+    gap: space.s2,
+    minWidth: 0,
+  },
 });
 
 // The dialog presents the identity captured when the edit opened, so a live
@@ -147,6 +153,7 @@ export function PackageManager() {
   const t = useT();
   const catalog = usePackages();
   const catalogTitle = useRef<HTMLSpanElement>(null);
+  const filterInput = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState("");
   const query = filter.trim();
   const needle = query.toLowerCase();
@@ -248,6 +255,7 @@ export function PackageManager() {
               <>
                 <Hang>
                   <SearchField
+                    ref={filterInput}
                     size="sm"
                     aria-label={filterLabel}
                     placeholder={filterLabel}
@@ -257,9 +265,25 @@ export function PackageManager() {
                     onClear={() => setFilter("")}
                   />
                 </Hang>
-                <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>
-                  {!hasMatches && t("packages.filter.empty", { query })}
-                </Metadata>
+                <div
+                  className={hasMatches ? "sr-only" : stylex.props(styles.filterFeedback).className}
+                >
+                  <Metadata role="status">
+                    {!hasMatches && t("packages.filter.empty", { query })}
+                  </Metadata>
+                  {!hasMatches && (
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      onClick={() => {
+                        setFilter("");
+                        filterInput.current?.focus();
+                      }}
+                    >
+                      {t("packages.filter.clear")}
+                    </Button>
+                  )}
+                </div>
                 <RecordGroup variant="list" hidden={!hasMatches}>
                   {entries.map(({ installation, visible }) => (
                     <ContentVisibility key={installation.id} visible={visible}>
