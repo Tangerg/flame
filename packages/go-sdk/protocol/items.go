@@ -71,6 +71,15 @@ const (
 )
 
 //flame:enum
+type UserInputOrigin string
+
+const (
+	UserInputOpening UserInputOrigin = "opening"
+	UserInputResume  UserInputOrigin = "resume"
+	UserInputSteer   UserInputOrigin = "steer"
+)
+
+//flame:enum
 type MessagePhase string
 
 const (
@@ -128,6 +137,7 @@ type Item struct {
 	DurationMillis *int64     `json:"durationMillis,omitzero"`
 
 	Content          []ContentBlock   `json:"content,omitempty"`
+	InputOrigin      UserInputOrigin  `json:"inputOrigin,omitempty"`
 	Phase            MessagePhase     `json:"phase,omitempty"`
 	Text             string           `json:"text,omitempty"`
 	Redacted         bool             `json:"redacted,omitzero"`

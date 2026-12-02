@@ -9,10 +9,10 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-02.1";
+export const PROTOCOL_VERSION = "2026-12-02.2";
 
 // The only Session Artifact version this runtime imports or exports.
-export const SESSION_ARTIFACT_VERSION = 33;
+export const SESSION_ARTIFACT_VERSION = 34;
 
 export const GOAL_WORKFLOW = "flame.goal-workflow.v1";
 // The maximum length of one opaque pagination cursor on the public wire.
@@ -332,7 +332,7 @@ export type ApprovalSubject =
 export type ApprovalSubjectType = "all" | "exact" | "glob";
 
 export type ArtifactItem =
-  | { type: "userMessage"; content: ContentBlock[]; createdAt: string; id: string; runId: string; status: "completed" }
+  | { type: "userMessage"; content: ContentBlock[]; createdAt: string; id: string; inputOrigin: UserInputOrigin; runId: string; status: "completed" }
   | { type: "agentMessage"; content: ContentBlock[]; createdAt: string; id: string; phase: MessagePhase; runId: string; status: "completed" | "incomplete" }
   | { type: "reasoning"; createdAt: string; id: string; redacted?: boolean; runId: string; status: "completed" | "incomplete"; text: string }
   | { type: "question"; createdAt: string; id: string; question: Question; runId: string; status: "completed" }
@@ -911,7 +911,7 @@ export interface InvokeToolRequest {
 }
 
 export type Item =
-  | { type: "userMessage"; content: ContentBlock[]; createdAt: string; id: string; runId: string; status: "completed" }
+  | { type: "userMessage"; content: ContentBlock[]; createdAt: string; id: string; inputOrigin: UserInputOrigin; runId: string; status: "completed" }
   | { type: "agentMessage"; content?: ContentBlock[]; createdAt: string; id: string; phase?: MessagePhase; runId: string; status: "running" | "completed" | "incomplete" }
   | { type: "reasoning"; createdAt: string; id: string; redacted?: boolean; runId: string; status: "running" | "completed" | "incomplete"; text?: string }
   | { type: "question"; createdAt: string; id: string; question: Question; runId: string; status: "completed" }
@@ -2364,7 +2364,7 @@ export interface SessionSnapshot {
   plan?: Plan;
   runs: RunRef[];
   session: Session;
-  steerInputs?: SteerInput[];
+  unappliedSteerInputs?: SteerInput[];
 }
 
 export type SessionStatus = "running" | "waiting" | "idle";
@@ -2775,6 +2775,8 @@ export interface UsageSummaryRequest {
   sinceDays?: number;
 }
 
+export type UserInputOrigin = "opening" | "resume" | "steer";
+
 export interface UtilityRole {
   model?: string;
   provider?: string;
@@ -2947,6 +2949,7 @@ export const WIRE_ENUMS = {
   TrajectoryEntryType: ["run", "model", "endpoint", "item"],
   TransportKind: ["http"],
   UnresolvedEffectCause: ["termination", "runtimeFailure"],
+  UserInputOrigin: ["opening", "resume", "steer"],
   WorkspaceAvailability: ["available", "missing"],
 } as const;
 

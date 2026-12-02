@@ -922,6 +922,8 @@
   "common.copyFailed": "Kopieren fehlgeschlagen",
   "message.image.fit": "Bild einpassen",
   "chat.conversation": "Unterhaltung",
+  "chat.history.loadEarlier": "Ältere Nachrichten laden",
+  "chat.history.earlierFailed": "Ältere Nachrichten konnten nicht geladen werden.",
   "message.mermaid.pan": "Diagramm verschieben",
   "diff.unmodifiedLines": "{count, plural, one {# unveränderte Zeile} other {# unveränderte Zeilen}}",
   "diff.unknownUnmodifiedLines": "Unveränderter Kontext ist in diesem Patch nicht enthalten.",

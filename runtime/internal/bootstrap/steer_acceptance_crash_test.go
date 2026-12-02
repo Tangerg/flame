@@ -102,7 +102,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		t.Fatalf("cold receipt=%+v,%v", receipt, err)
 	}
 	snapshot, err := api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: receipt.SessionID})
-	if err != nil || len(snapshot.SteerInputs) != 1 || snapshot.SteerInputs[0].UserItemID != receipt.UserItemID {
+	if err != nil || len(snapshot.UnappliedSteerInputs) != 1 || snapshot.UnappliedSteerInputs[0].UserItemID != receipt.UserItemID {
 		t.Fatalf("cold pending snapshot=%+v,%v", snapshot, err)
 	}
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].ID != receipt.RunID || snapshot.Runs[0].Status != protocol.RunStatusFinished {

@@ -23,8 +23,8 @@ import {
 } from "@/features/agent/adapters/wireInput";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
+import { runtimeItem } from "@/features/agent/adapters/runtimeAgentFacts";
 import {
-  readSnapshotHistory,
   recoveredCommandBelongs,
   runtimeSessionMaterial,
   runtimeSteerInput,
@@ -132,8 +132,10 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       // states reflect one Runtime snapshot taken after those observations.
       const commands = await client.runs.recoverCommands(signal);
       signal?.throwIfAborted();
-      const tail = await client.sessions.snapshot({ sessionId: sid, includeDescendants }, signal);
-      const snapshot = await readSnapshotHistory(client, tail, signal);
+      const snapshot = await client.sessions.snapshot(
+        { sessionId: sid, includeDescendants },
+        signal,
+      );
       const material = runtimeSessionMaterial(this.sharedMaterial, sessionId, snapshot);
       const unresolvedOpenings: AgentOpeningCommand[] = [];
       const retiredSteers: AgentSteerInput[] = [];
@@ -184,6 +186,29 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       if (isErrorType(error, "session_not_found")) return null;
       throw error;
     }
+  }
+
+  async loadSessionHistoryPage(sessionId: string, beforeItems: string, signal?: AbortSignal) {
+    const page = await this.runtimeClient().items.list(
+      {
+        scope: { type: "session", sessionId: asSessionId(sessionId) },
+        order: "desc",
+        cursor: beforeItems,
+      },
+      signal,
+    );
+    return { items: page.data.map(runtimeItem).reverse(), beforeItems: page.nextCursor };
+  }
+
+  async loadOpeningItemId(runId: string, signal?: AbortSignal) {
+    const page = await this.runtimeClient().items.list(
+      { scope: { type: "run", runId: asRunId(runId) }, limit: 1 },
+      signal,
+    );
+    const opening = page.data[0];
+    return opening?.type === "userMessage" && opening.inputOrigin === "opening"
+      ? opening.id
+      : undefined;
   }
 
   async loadSessionUsage(sessionId: string, signal?: AbortSignal) {

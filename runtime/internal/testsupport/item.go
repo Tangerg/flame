@@ -121,7 +121,7 @@ func MustRestoreItem(input ItemInput) transcript.Item {
 func (input *ItemInput) payload() transcript.Body {
 	switch input.Kind {
 	case transcript.UserMessage:
-		return transcript.UserMessageBody{Content: input.Content}
+		return transcript.UserMessageBody{Origin: transcript.UserInputOpening, Content: input.Content}
 	case transcript.AgentMessage:
 		return transcript.AgentMessageBody{Phase: input.MessagePhase, Content: input.Content}
 	case transcript.Reasoning:

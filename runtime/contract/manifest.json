@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-02.1",
+  "protocolVersion": "2026-12-02.2",
   "features": [
     "reasoning",
     "multimodal",
@@ -4405,6 +4405,7 @@
             "runId",
             "status",
             "createdAt",
+            "inputOrigin",
             "content"
           ],
           "allowedValues": [
@@ -5446,6 +5447,7 @@
             "runId",
             "status",
             "createdAt",
+            "inputOrigin",
             "content"
           ],
           "allowedValues": [
@@ -8590,11 +8592,11 @@
       "rules": [
         {
           "field": "version",
-          "constraint": "minimum(33)"
+          "constraint": "minimum(34)"
         },
         {
           "field": "version",
-          "constraint": "maximum(33)"
+          "constraint": "maximum(34)"
         }
       ]
     },

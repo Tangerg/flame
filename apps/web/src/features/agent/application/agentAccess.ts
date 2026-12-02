@@ -24,6 +24,7 @@ import { subscribeAnySessionRunning } from "./run/rootAttention";
 import { retrySteerInput } from "./input/steering";
 import { forgetRules, setApprovalMode } from "./approvalPolicy";
 import { submitPendingApproval } from "./hitl/submitPendingApproval";
+import { loadEarlierSessionHistory } from "./session/earlierHistory";
 
 export function createAgentAccess(dependencies: AgentDependencies) {
   return {
@@ -40,6 +41,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     subscribeActiveSessionId: subscribeActiveSessionId.bind(undefined, dependencies),
     createSession: createSession.bind(undefined, dependencies),
     activeAgentConversation: activeAgentConversation.bind(undefined, dependencies),
+    loadEarlierSessionHistory: loadEarlierSessionHistory.bind(undefined, dependencies),
     forkAgentSession: forkSessionAt.bind(undefined, dependencies),
     rollbackSessionFromMessage: rollbackSessionFromMessage.bind(undefined, dependencies),
     regenerateSessionRun: regenerateSessionRun.bind(undefined, dependencies),

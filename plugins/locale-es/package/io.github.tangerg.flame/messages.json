@@ -944,6 +944,8 @@
   "common.copyFailed": "No se pudo copiar",
   "message.image.fit": "Ajustar imagen",
   "chat.conversation": "Conversación",
+  "chat.history.loadEarlier": "Cargar mensajes anteriores",
+  "chat.history.earlierFailed": "No se pudieron cargar los mensajes anteriores.",
   "message.mermaid.pan": "Mover diagrama",
   "diff.unmodifiedLines": "{count, plural, one {# línea sin cambios} other {# líneas sin cambios}}",
   "diff.unknownUnmodifiedLines": "El contexto sin cambios no está incluido en este parche.",

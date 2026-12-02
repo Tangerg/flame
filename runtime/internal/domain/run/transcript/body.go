@@ -20,8 +20,17 @@ type Body interface {
 }
 
 type UserMessageBody struct {
+	Origin  UserInputOrigin
 	Content []ContentBlock
 }
+
+type UserInputOrigin string
+
+const (
+	UserInputOpening UserInputOrigin = "opening"
+	UserInputResume  UserInputOrigin = "resume"
+	UserInputSteer   UserInputOrigin = "steer"
+)
 
 type AgentMessageBody struct {
 	Phase   MessagePhase
@@ -61,6 +70,11 @@ func (CompactionBody) Kind() ItemKind   { return Compaction }
 func (p UserMessageBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted {
 		return errors.New("transcript: userMessage must be complete")
+	}
+	switch p.Origin {
+	case UserInputOpening, UserInputResume, UserInputSteer:
+	default:
+		return fmt.Errorf("transcript: unknown user input origin %q", p.Origin)
 	}
 	return validateMessageContent(p.Content, ContentBlock.ValidateUserInput)
 }
@@ -181,7 +195,7 @@ func validateMessageContent(content []ContentBlock, validate func(ContentBlock) 
 }
 
 func (p UserMessageBody) clone() Body {
-	return UserMessageBody{Content: CloneContent(p.Content)}
+	return UserMessageBody{Origin: p.Origin, Content: CloneContent(p.Content)}
 }
 
 func (p AgentMessageBody) clone() Body {
@@ -214,7 +228,7 @@ func (p CompactionBody) clone() Body { return p }
 
 func (p UserMessageBody) equal(other Body) bool {
 	o, ok := other.(UserMessageBody)
-	return ok && slices.EqualFunc(p.Content, o.Content, ContentBlock.Equal)
+	return ok && p.Origin == o.Origin && slices.EqualFunc(p.Content, o.Content, ContentBlock.Equal)
 }
 
 func (p AgentMessageBody) equal(other Body) bool {

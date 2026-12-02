@@ -178,6 +178,7 @@ func artifactItemFromTranscript(item transcript.Item) (protocol.ArtifactItem, er
 	switch payload := payload.(type) {
 	case transcript.UserMessageBody:
 		content = payload.Content
+		out.InputOrigin = protocol.UserInputOrigin(payload.Origin)
 	case transcript.AgentMessageBody:
 		out.Phase = presentMessagePhase(payload.Phase)
 		content = payload.Content

@@ -2,6 +2,8 @@ export {
   useActiveConversationMessages,
   useHasPrecedingRootRun,
   useActiveConversationRows,
+  useEarlierHistoryCursor,
+  useLoadEarlierSessionHistory,
 } from "@/features/agent/application/conversation/readModel";
 export type {
   TranscriptRow,

@@ -1,4 +1,5 @@
 import type { ContentBlock as AgentMessagePart } from "@flame/runtime-client";
+import type { UserInputOrigin } from "@flame/runtime-client/wire";
 import type { CapturedToolSource } from "@flame/component-sdk";
 import { type ResultShape } from "@/foundation/protocolValues.generated";
 import { type ItemStatus as AgentItemStatus } from "@/foundation/protocolValues.generated";
@@ -53,6 +54,7 @@ export interface AgentToolInvocation {
 export type AgentItem =
   | {
       type: "userMessage";
+      inputOrigin: UserInputOrigin;
       content: AgentMessagePart[];
       createdAt: string;
       id: string;

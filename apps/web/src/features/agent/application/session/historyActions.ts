@@ -1,5 +1,5 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { selectOpeningUserMessage, type Message } from "@/features/agent/public/sessionView";
+import { type Message } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
 import { type AgentInput } from "@/features/agent/domain/input";
 import { type RestoreType } from "@/features/agent/application/runtimeGateway";
@@ -10,7 +10,6 @@ import {
   selectRootRollbackBoundary,
 } from "@/features/agent/application/view/runTree";
 import { synchronizeRewrittenSessionView } from "@/features/agent/application/session/synchronizeRewrittenSessionView";
-import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 
 type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };
@@ -116,9 +115,9 @@ async function rollbackBeforeRun(
   const boundary = selectRootRollbackBoundary(material.snapshot.runs, runId);
   if (!boundary) return { status: "unavailable" };
   if (openingItemId !== undefined) {
-    const { messages } = projectAgentSessionSnapshot(material.snapshot);
-    if (selectOpeningUserMessage(messages, runId)?.id !== openingItemId)
-      return { status: "unavailable" };
+    const opening = await owner.settle(runtime.loadOpeningItemId(runId));
+    owner.assertCurrent();
+    if (opening !== openingItemId) return { status: "unavailable" };
   }
   const keep = boundary.toRunId;
   const wantsFiles = restoreType !== "history";

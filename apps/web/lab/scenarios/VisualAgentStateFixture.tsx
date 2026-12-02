@@ -28,6 +28,7 @@ const STATE_LABELS: Record<VisualAgentState, string> = {
   delegated: "Delegated tree",
   "long-content": "Long content",
   "long-conversation": "Long conversation",
+  "history-paged": "Earlier messages",
   "prose-blocks": "Reading blocks",
   "code-reading": "Code reading",
   "code-history": "Code history",

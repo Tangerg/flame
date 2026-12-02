@@ -1,0 +1,70 @@
+import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import { reduceDurableItem } from "@/features/agent/application/fold/reducer";
+import { type AgentHistoryPage } from "@/features/agent/application/runtimeGateway";
+import {
+  EMPTY_AGENT_SESSION_VIEW,
+  type AgentSessionView,
+  type Message,
+} from "@/features/agent/public/sessionView";
+
+export async function loadEarlierSessionHistory(
+  agent: AgentDependencies,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const entry = agent.view.getSession(sessionId);
+  const beforeItems = entry?.view.beforeItems;
+  if (!entry || !beforeItems || signal?.aborted) return false;
+  const page = await agent.runtime.loadSessionHistoryPage(sessionId, beforeItems, signal);
+  if (signal?.aborted) return false;
+  return agent.view.commitEarlierHistory(
+    sessionId,
+    { beforeItems, viewEpoch: entry.viewEpoch },
+    page,
+  );
+}
+
+export function prependEarlierHistory(
+  view: AgentSessionView,
+  page: AgentHistoryPage,
+): AgentSessionView {
+  const currentItems = new Set<string>();
+  for (const message of view.messages) {
+    currentItems.add(message.id);
+    for (const block of message.blocks) {
+      if ("itemId" in block && block.itemId) currentItems.add(block.itemId);
+    }
+  }
+  let earlier = { ...EMPTY_AGENT_SESSION_VIEW, runsById: view.runsById };
+  for (const item of page.items) {
+    if (!currentItems.has(item.id)) earlier = reduceDurableItem(earlier, item);
+  }
+  return {
+    ...view,
+    beforeItems: page.beforeItems ?? null,
+    messages: joinEarlierTurns(earlier, view.messages),
+    toolCalls: { ...earlier.toolCalls, ...view.toolCalls },
+  };
+}
+
+function joinEarlierTurns(earlier: AgentSessionView, current: Message[]): Message[] {
+  const firstCurrentByRun = new Map<string, Message>();
+  for (const message of current) {
+    if (message.runId && !firstCurrentByRun.has(message.runId))
+      firstCurrentByRun.set(message.runId, message);
+  }
+  const joined = new Map<string, Message>();
+  const prefix = earlier.messages.filter((message) => {
+    const runId = message.runId;
+    if (!runId || earlier.assistantTurnByRunId[runId] !== message.id) return true;
+    const next = firstCurrentByRun.get(runId);
+    if (next?.role !== "assistant" || next.phase !== "commentary") return true;
+    joined.set(next.id, {
+      ...next,
+      createdAt: message.createdAt,
+      blocks: [...message.blocks, ...next.blocks],
+    });
+    return false;
+  });
+  return [...prefix, ...current.map((message) => joined.get(message.id) ?? message)];
+}

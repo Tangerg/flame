@@ -3,7 +3,10 @@ import { companion } from "@flame/brand-assets";
 import { tupleKey } from "@/lib/tupleKey";
 import { useT } from "@/lib/i18n/index";
 import { memo, useLayoutEffect, useMemo, useRef } from "react";
-import { useActiveConversationRows } from "@/features/agent/public/conversation";
+import {
+  useActiveConversationRows,
+  useEarlierHistoryCursor,
+} from "@/features/agent/public/conversation";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { Slot } from "@/extensions/host/Slot";
 import {
@@ -152,7 +155,8 @@ export function ChatStream() {
   ) : (
     <ComposerSurface />
   );
-  const started = rows.length > 0;
+  const beforeItems = useEarlierHistoryCursor();
+  const started = rows.length > 0 || beforeItems !== null;
 
   const paneRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -236,7 +240,13 @@ export function ChatStream() {
               </div>
               <div {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}>
                 <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
-                  <MessageStream key={sessionId} rows={rows} ctx={ctx} sessionId={sessionId} />
+                  <MessageStream
+                    key={sessionId}
+                    rows={rows}
+                    ctx={ctx}
+                    sessionId={sessionId}
+                    hasEarlier={beforeItems !== null}
+                  />
                 </ChatErrorBoundary>
               </div>
             </>

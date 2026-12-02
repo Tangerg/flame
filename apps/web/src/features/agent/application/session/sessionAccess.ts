@@ -11,6 +11,7 @@ import {
 import { type DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
 import { type TranscriptRow } from "@/features/agent/application/conversation/transcriptRows";
 import {
+  type AgentHistoryPage,
   type AgentOpeningCommand,
   type AgentSteerInput,
 } from "@/features/agent/application/runtimeGateway";
@@ -89,6 +90,11 @@ export interface AgentViewRefreshToken {
   readonly viewRevision: bigint;
 }
 
+export interface AgentHistoryAnchor {
+  beforeItems: string;
+  viewEpoch: bigint;
+}
+
 export interface AgentProjectionMaterial<T> {
   readonly generation: bigint;
   readonly value: T | undefined;
@@ -102,6 +108,7 @@ export interface AgentSessionViewPort {
   useRootNarrativeMessages(): Message[];
   useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];
+  useEarlierHistoryCursor(): string | null;
   useProblem(): DisplayedSessionProblem | null;
   useOpeningCommands(): readonly AgentOpeningCommand[];
   useSharedMaterial<T = unknown>(path?: string): AgentProjectionMaterial<T>;
@@ -110,6 +117,11 @@ export interface AgentSessionViewPort {
   getCurrentView(): AgentSessionView;
   getSessions(): Record<string, AgentSessionViewEntry>;
   getSession(sessionId: string): AgentSessionViewEntry | undefined;
+  commitEarlierHistory(
+    sessionId: string,
+    anchor: AgentHistoryAnchor,
+    page: AgentHistoryPage,
+  ): boolean;
   dropMessage(sessionId: string, messageId: string): void;
   appendRetiredSteer(sessionId: string, steer: AgentSteerInput): void;
   projectSteerDelivery(

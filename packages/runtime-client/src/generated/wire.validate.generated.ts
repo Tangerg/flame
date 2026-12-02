@@ -476,6 +476,7 @@ export type WireTypeName =
   | "UsageCoverage"
   | "UsageSummary"
   | "UsageSummaryRequest"
+  | "UserInputOrigin"
   | "UtilityRole"
   | "VisualDiff"
   | "WatchSpec"
@@ -630,6 +631,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       error: ref(() => CHECKS.ArtifactProblem),
       finishedAt: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      inputOrigin: ref(() => CHECKS.UserInputOrigin),
       phase: ref(() => CHECKS.MessagePhase),
       question: ref(() => CHECKS.Question),
       redacted: flag(),
@@ -659,13 +661,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         text: absent(),
         tool: absent(),
         type: literal("userMessage"),
-      }, ["content", "createdAt", "id", "runId", "status", "type"]),
+      }, ["content", "createdAt", "id", "inputOrigin", "runId", "status", "type"]),
       fields({
         approvalDecision: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        inputOrigin: absent(),
         question: absent(),
         redacted: absent(),
         safetyClass: absent(),
@@ -683,6 +686,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        inputOrigin: absent(),
         phase: absent(),
         question: absent(),
         safetyClass: absent(),
@@ -699,6 +703,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        inputOrigin: absent(),
         phase: absent(),
         redacted: absent(),
         safetyClass: absent(),
@@ -716,6 +721,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         error: fields({
           type: enumOf(["internal_error", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"]),
         }, []),
+        inputOrigin: absent(),
         phase: absent(),
         question: absent(),
         redacted: absent(),
@@ -730,6 +736,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        inputOrigin: absent(),
         phase: absent(),
         question: absent(),
         redacted: absent(),
@@ -1817,6 +1824,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       error: ref(() => CHECKS.ProblemData),
       finishedAt: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      inputOrigin: ref(() => CHECKS.UserInputOrigin),
       phase: ref(() => CHECKS.MessagePhase),
       question: ref(() => CHECKS.Question),
       redacted: flag(),
@@ -1846,13 +1854,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         text: absent(),
         tool: absent(),
         type: literal("userMessage"),
-      }, ["content", "createdAt", "id", "runId", "status", "type"]),
+      }, ["content", "createdAt", "id", "inputOrigin", "runId", "status", "type"]),
       fields({
         approvalDecision: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        inputOrigin: absent(),
         question: absent(),
         redacted: absent(),
         safetyClass: absent(),
@@ -1870,6 +1879,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        inputOrigin: absent(),
         phase: absent(),
         question: absent(),
         safetyClass: absent(),
@@ -1886,6 +1896,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        inputOrigin: absent(),
         phase: absent(),
         redacted: absent(),
         safetyClass: absent(),
@@ -1900,6 +1911,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         content: absent(),
         createdAt: absent(),
         droppedMessages: absent(),
+        inputOrigin: absent(),
         phase: absent(),
         question: absent(),
         redacted: absent(),
@@ -1914,6 +1926,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        inputOrigin: absent(),
         phase: absent(),
         question: absent(),
         redacted: absent(),
@@ -4628,7 +4641,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     runs: array(ref(() => CHECKS.ArtifactRun)),
     session: ref(() => CHECKS.ArtifactSession),
     toolResults: array(ref(() => CHECKS.ArtifactToolResult)),
-    version: allOf([integer(), minimum("33"), maximum("33")]),
+    version: allOf([integer(), minimum("34"), maximum("34")]),
   }, ["items", "messages", "runs", "session", "toolResults", "version"]),
   SessionForkPreview: object({
     destination: ref(() => CHECKS.WorkspaceRef),
@@ -4685,7 +4698,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     plan: ref(() => CHECKS.Plan),
     runs: array(ref(() => CHECKS.RunRef)),
     session: ref(() => CHECKS.Session),
-    steerInputs: array(ref(() => CHECKS.SteerInput)),
+    unappliedSteerInputs: array(ref(() => CHECKS.SteerInput)),
   }, ["interrupts", "items", "runs", "session"]),
   SessionStatus: enumOf(["running", "waiting", "idle"]),
   SessionTrajectory: object({
@@ -5262,6 +5275,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   UsageSummaryRequest: object({
     sinceDays: allOf([integer(), minimum("1")]),
   }, []),
+  UserInputOrigin: enumOf(["opening", "resume", "steer"]),
   UtilityRole: object({
     model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),

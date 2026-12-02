@@ -16,28 +16,13 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
   for (const pending of snapshot.pendingInterruptSets) {
     view = foldPendingInterruptSet(view, pending);
   }
-  for (const accepted of snapshot.steerInputs ?? []) {
-    const identity = accepted.userItemId;
-    const present = view.messages.find((message) => message.id === identity);
-    if (present) {
-      if (present.role !== "user" || present.runId !== accepted.runId)
-        throw new Error("agent.snapshot.steerInputOwnerMismatch");
-      view = {
-        ...view,
-        messages: view.messages.map((message) =>
-          message.id === identity
-            ? { ...message, steer: { runId: accepted.runId, receipt: "accepted" } }
-            : message,
-        ),
-      };
-      continue;
-    }
+  for (const accepted of snapshot.unappliedSteerInputs ?? []) {
     view = {
       ...view,
       messages: [
         ...view.messages,
         {
-          id: identity,
+          id: accepted.userItemId,
           role: "user",
           runId: null,
           blocks: userContentBlocks(accepted.input.parts.map(agentInputMessagePart)),
@@ -53,5 +38,5 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
     };
   }
   if (snapshot.plan) view = onPlanUpdated(view, snapshot.plan);
-  return view;
+  return { ...view, beforeItems: snapshot.beforeItems ?? null };
 }

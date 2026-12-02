@@ -49,6 +49,7 @@ export type RuntimeAgentSessionSnapshot = Omit<
   items: Item[];
   pendingInterruptSets: PendingInterruptSet[];
   runs: RunRef[];
+  earlierPage?: { cursor: string; items: Item[] };
 };
 
 const SAFETY_CLASS: Record<string, "safe" | "write" | "exec" | "network"> = {
@@ -118,7 +119,9 @@ function message(
     createdAt: CREATED_AT,
     content: [{ type: "text" as const, text }],
   };
-  return type === "agentMessage" ? { type, phase, ...facts } : { type, ...facts };
+  return type === "agentMessage"
+    ? { type, phase, ...facts }
+    : { type, inputOrigin: "opening", ...facts };
 }
 
 const PROMPT = message(
@@ -1444,6 +1447,12 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     items: [PROMPT, RESPONSE],
     pendingInterruptSets: [],
   },
+  "history-paged": {
+    runs: [run("finished", { finishedAt: CREATED_AT, outcome: { type: "completed" } })],
+    items: [RESPONSE],
+    pendingInterruptSets: [],
+    earlierPage: { cursor: "visual-earlier-page", items: [PROMPT] },
+  },
   "answer-opening": {
     runs: [run("running")],
     items: [PROMPT],
@@ -2240,11 +2249,13 @@ export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
   return snapshot;
 }
 
-export function projectRuntimeAgentSnapshot(
-  snapshot: RuntimeAgentSessionSnapshot,
-): AgentSessionSnapshot {
+export function projectRuntimeAgentSnapshot({
+  earlierPage,
+  ...snapshot
+}: RuntimeAgentSessionSnapshot): AgentSessionSnapshot {
   return {
     ...snapshot,
+    beforeItems: earlierPage?.cursor,
     runs: snapshot.runs.map(runtimeRunFact),
     items: snapshot.items.map(runtimeItem),
     pendingInterruptSets: snapshot.pendingInterruptSets.map(runtimePendingInterruptSet),
@@ -2298,6 +2309,7 @@ const RUNTIME_AGENT_SESSION_TAIL_EVENTS: Readonly<Record<VisualAgentState, TailF
   delegated: [],
   "long-content": [],
   "long-conversation": [],
+  "history-paged": [],
   "prose-blocks": [],
   "code-reading": [],
   "code-history": [],

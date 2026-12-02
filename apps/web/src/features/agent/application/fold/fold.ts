@@ -167,6 +167,15 @@ export function appendUserMessage(
   state: AgentSessionView,
   item: ItemOf<"userMessage">,
 ): AgentSessionView {
+  const input = {
+    inputOrigin: item.inputOrigin,
+    runId: item.runId,
+    createdAt: item.createdAt,
+    blocks: userContentBlocks(item.content),
+    ...(item.inputOrigin === "steer"
+      ? { steer: { runId: item.runId, receipt: "accepted" as const } }
+      : {}),
+  };
   const durable = state.messages.find((message) => message.id === item.id);
   if (durable) {
     const withOwner =
@@ -178,9 +187,7 @@ export function appendUserMessage(
               message.id === item.id
                 ? {
                     ...message,
-                    runId: item.runId,
-                    createdAt: item.createdAt,
-                    blocks: userContentBlocks(item.content),
+                    ...input,
                   }
                 : message,
             ),
@@ -190,9 +197,7 @@ export function appendUserMessage(
   const msg: Message = {
     id: item.id,
     role: "user",
-    createdAt: item.createdAt,
-    runId: item.runId,
-    blocks: userContentBlocks(item.content),
+    ...input,
   };
   return closeAssistantTurn({ ...state, messages: [...state.messages, msg] }, item.runId);
 }

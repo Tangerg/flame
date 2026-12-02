@@ -173,16 +173,17 @@ func crashParkedProtocolRuntime(t *testing.T) parkedProtocolMarker {
 }
 
 type protocolLifecycleFixture struct {
-	t         *testing.T
-	home      string
-	ctx       context.Context
-	model     *lifecycleModel
-	host      *Instance
-	api       *delivery.Handler
-	stores    *persistence.Bundle
-	sessionID string
-	started   *protocol.StartRunResponse
-	closed    bool
+	t           *testing.T
+	home        string
+	ctx         context.Context
+	model       *lifecycleModel
+	host        *Instance
+	api         *delivery.Handler
+	stores      *persistence.Bundle
+	sessionID   string
+	steerItemID string
+	started     *protocol.StartRunResponse
+	closed      bool
 }
 
 func newProtocolLifecycleFixture(t *testing.T) *protocolLifecycleFixture {
@@ -266,6 +267,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	if err != nil || receipt.Type != protocol.RunAcceptanceAccepted || receipt.UserItemID != steered.Value.(*protocol.SteerRunResponse).UserItemID {
 		p.t.Fatalf("steer receipt=%+v,%v, ack=%+v", receipt, err, steered.Value)
 	}
+	p.steerItemID = receipt.UserItemID
 	close(p.model.releaseFirstCall)
 	waitForRunEvents(p.t, startEventsDone, "waiting segment")
 
@@ -429,12 +431,12 @@ func (p *protocolLifecycleFixture) assertColdState() {
 		p.t.Fatal("cold items do not contain the structured steering message")
 	}
 	snapshot, err := restartedAPI.GetSessionSnapshot(p.ctx, protocol.GetSessionSnapshotRequest{SessionID: p.sessionID})
-	if err != nil || len(snapshot.SteerInputs) != 1 || len(snapshot.SteerInputs[0].Input) != 1 || snapshot.SteerInputs[0].Input[0].Text != protocolLifecycleSteeringText {
-		p.t.Fatalf("cold Steer origin=%+v,%v", snapshot, err)
+	if err != nil || len(snapshot.UnappliedSteerInputs) != 0 {
+		p.t.Fatalf("applied input retained a pending steer projection: %+v, %v", snapshot, err)
 	}
 	applied := false
 	for _, item := range snapshot.Items {
-		if item.ID == snapshot.SteerInputs[0].UserItemID && item.Type == protocol.ItemTypeUserMessage && item.RunID == p.started.RunID {
+		if item.ID == p.steerItemID && item.Type == protocol.ItemTypeUserMessage && item.RunID == p.started.RunID && item.InputOrigin == protocol.UserInputSteer {
 			applied = true
 		}
 	}

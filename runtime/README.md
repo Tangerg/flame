@@ -2217,8 +2217,12 @@ the operation is not an atomic filesystem or filesystem-plus-history transaction
 `sessions.snapshot` reads the Session, recent Items and open interrupts from
 one Runtime checkpoint. Its optional `beforeItems` continues the older
 transcript through `items.list` with Session scope and `order: "desc"`. The
-snapshot's Items are chronological. An open interrupt can retain an older Item
-in the snapshot, so consumers join paged Items by identity.
+snapshot's Items are chronological. An open interrupt or in-flight tool can
+retain an older Item in the snapshot, so consumers join paged Items by identity.
+
+Each user Item records whether its input opened the Run, resumed it, or
+steered a running Segment. Rewind receipts restore the original opening input.
+Session Artifact v34 carries the same origin through export, import, and fork.
 
 `runs.subscribe` accepts a `snapshot` object to attach at a checkpoint and
 observe events after it. Omit that object to observe Run events without a
@@ -2238,9 +2242,19 @@ page budget.
 
 Steer admission and receipt lookup use the same actor-scoped command key. The pending input owns its Item identity and content. Checkpoints retain that input and its original command binding so recovery can derive the Scope Signal identity and the acceptance from the same facts.
 
-Protocol `2026-10-14.1` makes keyed Steer acceptance Run-owned. Its original namespace, key, request fingerprint, reserved Item identity and immutable input commit with the Scope Signal admission head and execution context. `runs.getAcceptance` supports `steer` without redelivery or writer recovery. A consumed Signal receipt is not an applied input: only the exact completed User Item proves application. Protocol `2026-10-14.3` projects those receipts through `sessions.snapshot.steerInputs` while their original material remains present, including after the exact Item commits or the Run finishes. Until the receipt arrives the client displays its command in the composer. It joins the receipt and committed Item by the returned identity in either arrival order. Replaying a recorded command returns its original identity even when the original Run finished or its material was retired; importing the same Run ID never refills a retired receipt. Ordinary active execution still follows its existing crash policy.
+The original namespace, key, request fingerprint, reserved Item identity and
+immutable input commit with the Scope Signal admission head and execution
+context. `runs.getAcceptance` reads that receipt without redelivery. A completed
+user Item with origin `steer` proves application. While that Item is absent,
+the Session snapshot carries the accepted receipt in `unappliedSteerInputs`.
+Replaying a recorded command returns its original identity, including after its
+Run finishes or its material is retired. Importing the same Run ID leaves a
+retired receipt sealed.
 
-Upgrade Runtime, Desktop and CLI together. The current SQLite command-record shape refuses older data directories without conversion. Retain the old directory separately and use a fresh directory. The SDK journal stores the original request for Start, Resume, Steer and task worktree commands. Omitted original request bodies cannot be recovered from their hash.
+Upgrade Runtime, Desktop and CLI together. User Items now require their saved
+input origin. Use a fresh Runtime data directory and retain earlier data
+separately. The SDK journal holds the original Start, Resume, Steer and task
+worktree requests for retry.
 
 ## Command completion and configuration boundaries
 

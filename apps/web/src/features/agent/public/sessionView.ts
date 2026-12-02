@@ -9,6 +9,7 @@ import {
 } from "@/foundation/protocolValues.generated";
 export type { AgentMessagePhase, ToolCategory, AgentRunStatus };
 import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
+import type { UserInputOrigin } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 type MessageRole = "user" | "assistant" | "system";
 
@@ -41,6 +42,7 @@ export interface Message {
   phase?: AgentMessagePhase;
   createdAt?: string;
   runId: string | null;
+  inputOrigin?: UserInputOrigin;
   blocks: ContentBlock[];
   steer?: {
     runId: string;
@@ -55,7 +57,7 @@ export function selectOpeningUserMessage(
   messages: readonly Message[],
   runId: string,
 ): Message | undefined {
-  return messages.find((message) => message.role === "user" && message.runId === runId);
+  return messages.find((message) => message.runId === runId && message.inputOrigin === "opening");
 }
 
 export interface RunUsage {
@@ -153,6 +155,7 @@ interface PendingInterruptGroup {
 
 export interface AgentSessionView {
   messages: Message[];
+  beforeItems: string | null;
   toolCalls: Record<string, ToolCall>;
   /** Iteration preserves Runtime snapshot and subsequent Run admission order. */
   runsById: ReadonlyMap<string, AgentRunView>;
@@ -164,6 +167,7 @@ export interface AgentSessionView {
 
 export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
   messages: [],
+  beforeItems: null,
   toolCalls: {},
   runsById: new Map(),
   assistantTurnByRunId: {},

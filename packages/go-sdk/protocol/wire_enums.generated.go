@@ -672,6 +672,14 @@ func (UnresolvedEffectCause) wireEnumValues() []string {
 	}
 }
 
+func (UserInputOrigin) wireEnumValues() []string {
+	return []string{
+		string(UserInputOpening),
+		string(UserInputResume),
+		string(UserInputSteer),
+	}
+}
+
 func (WorkspaceAvailability) wireEnumValues() []string {
 	return []string{
 		string(WorkspaceAvailable),

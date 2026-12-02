@@ -855,6 +855,8 @@ export const en = {
   "message.user.unfold": "Show full message",
   "message.user.fold": "Show less",
   "chat.conversation": "Conversation",
+  "chat.history.loadEarlier": "Load earlier messages",
+  "chat.history.earlierFailed": "Earlier messages couldn’t be loaded.",
   "message.mermaid.pan": "Pan diagram",
   "message.mermaid.fit": "Fit",
   "message.mermaid.centerActualSize": "Center at actual size",

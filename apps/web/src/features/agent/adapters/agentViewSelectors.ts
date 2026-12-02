@@ -162,6 +162,7 @@ export function createAgentViewSelectors(
     useRootNarrativeMessages,
     useSteerInputs,
     useTranscriptRows,
+    useEarlierHistoryCursor: () => useActiveAgentView((view) => view.beforeItems),
     useAgentProblem,
     useAgentSharedMaterial,
     getCurrentSessionView,

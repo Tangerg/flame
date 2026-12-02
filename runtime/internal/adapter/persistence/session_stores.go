@@ -78,13 +78,15 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 		if err != nil {
 			return err
 		}
-		page, err := window.ReadSessionTail(sessionID, func(limit int, visit transcript.ItemVisitor) error {
-			return s.transcript.WalkSessionItems(ctx, sessionID, transcript.NewestFirst, 0, limit, visit)
-		})
+		interrupts, err := s.interrupts.List(ctx, sessionID)
 		if err != nil {
 			return err
 		}
-		steerInputs, err := s.commandAcceptances.SessionSteerInputs(ctx, sessionID)
+		page, err := s.readSessionItems(ctx, sessionID, window, interrupts)
+		if err != nil {
+			return err
+		}
+		steerInputs, err := s.commandAcceptances.UnappliedSteerInputs(ctx, sessionID)
 		if err != nil {
 			return err
 		}
@@ -92,26 +94,6 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 		if err != nil {
 			return err
 		}
-		interrupts, err := s.interrupts.List(ctx, sessionID)
-		if err != nil {
-			return err
-		}
-		for _, pending := range interrupts {
-			for _, open := range pending.Interrupts {
-				if slices.ContainsFunc(page.Items, func(item transcript.Item) bool { return item.ID() == open.ItemID }) {
-					continue
-				}
-				item, found, err := s.transcript.Item(ctx, open.ItemID)
-				if err != nil {
-					return err
-				}
-				if !found {
-					return fmt.Errorf("sqlite: open interrupt item %q is missing", open.ItemID)
-				}
-				page.Items = append(page.Items, item)
-			}
-		}
-		slices.Reverse(page.Items)
 		state, err := s.plan.State(ctx, sessionID)
 		if err != nil {
 			return err
@@ -126,13 +108,45 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 			currentGoal = &stored
 		}
 		snapshot = sessions.MaterialSnapshot{
-			SteerInputs: steerInputs,
-			Session:     ses, Items: page.Items, BeforeItems: page.NextCursor, Runs: runs, Interrupts: interrupts, Plan: state,
+			UnappliedSteerInputs: steerInputs,
+			Session:              ses, Items: page.Items, BeforeItems: page.NextCursor, Runs: runs, Interrupts: interrupts, Plan: state,
 			Goal: currentGoal,
 		}
 		return nil
 	})
 	return snapshot, err
+}
+
+func (s *SessionStores) readSessionItems(ctx context.Context, sessionID identity.SessionID, window sessions.ItemWindow, interrupts []runsapp.Pending) (sessions.ItemPage, error) {
+	page, err := window.ReadSessionTail(sessionID, func(limit int, visit transcript.ItemVisitor) error {
+		return s.transcript.WalkSessionItems(ctx, sessionID, transcript.NewestFirst, 0, limit, visit)
+	})
+	if err != nil {
+		return sessions.ItemPage{}, err
+	}
+	if page.NextCursor != "" {
+		var pendingIDs []identity.ItemID
+		for _, pending := range interrupts {
+			for _, open := range pending.Interrupts {
+				pendingIDs = append(pendingIDs, open.ItemID)
+			}
+		}
+		openItems, err := s.transcript.OpenSessionItems(ctx, sessionID, pendingIDs)
+		if err != nil {
+			return sessions.ItemPage{}, err
+		}
+		current := make(map[identity.ItemID]struct{}, len(page.Items))
+		for _, item := range page.Items {
+			current[item.ID()] = struct{}{}
+		}
+		for _, item := range openItems {
+			if _, shown := current[item.ID()]; !shown {
+				page.Items = append(page.Items, item)
+			}
+		}
+	}
+	slices.Reverse(page.Items)
+	return page, nil
 }
 
 func (s *SessionStores) ReadSnapshot(ctx context.Context, sessionID identity.SessionID) (sessions.Snapshot, error) {

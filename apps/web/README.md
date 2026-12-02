@@ -1094,9 +1094,12 @@ during that read, before admitting another input. These are receipt projections,
 not a second transcript, scheduler or command store.
 
 Session recovery observes the original command receipts before taking a
-Runtime snapshot. The snapshot supplies recent Items, Run states and retained
-Steer inputs together. Earlier Items come from the snapshot's history cursor.
-A retired Steer is shown as a local receipt with
+Runtime snapshot. The snapshot supplies recent Items, Run states and unapplied
+Steer receipts together. Load earlier messages adds a page at the transcript's
+current cursor. Transcript search requests the earlier pages while it is open.
+Each user Item carries its input origin, so rewind can name the opening even
+when a later instruction arrived first in the visible window. A retired Steer
+is shown as a local receipt with
 its original input. Recovery acknowledges the journal after publishing the view.
 A pending Start or Resume card carries its original retry capability. The
 mounted Session accepts activation from the command currently in its view.

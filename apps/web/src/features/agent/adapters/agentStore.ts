@@ -5,6 +5,7 @@ import {
 import { type CancelRunResponse, type RunEvent, type RunRef } from "@flame/runtime-client";
 import {
   type AgentSessionViewEntry,
+  type AgentHistoryAnchor,
   type AgentViewRefreshToken,
   type CancelRunAction,
   type ResumeRunAction,
@@ -40,7 +41,11 @@ import {
   runtimeCancelResult,
   runtimeRunFact,
 } from "@/features/agent/adapters/runtimeAgentFacts";
-import { type AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
+import {
+  type AgentHistoryPage,
+  type AgentOpeningCommand,
+} from "@/features/agent/application/runtimeGateway";
+import { prependEarlierHistory } from "@/features/agent/application/session/earlierHistory";
 interface SessionEntry extends AgentSessionViewEntry {
   // problem is presentation the user and local commands own; an authoritative
   // refresh replaces view but never this.
@@ -61,6 +66,11 @@ interface AgentStore {
   ) => boolean;
   appendLocalMessage: (sessionId: string, message: Message) => void;
   ensureSession: (sessionId: string) => void;
+  commitEarlierHistory: (
+    sessionId: string,
+    anchor: AgentHistoryAnchor,
+    page: AgentHistoryPage,
+  ) => boolean;
   beginViewRefresh: (sessionId: string, queued: QueuedRunEvents) => AgentViewRefreshToken | null;
   commitViewRefresh: (
     sessionId: string,
@@ -258,6 +268,23 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           projectionGenerationSequence: viewEpoch,
         };
       }),
+    commitEarlierHistory: (sessionId, anchor, page) => {
+      let committed = false;
+      set((state) => {
+        const entry = state.sessions[sessionId];
+        if (
+          !entry ||
+          entry.viewEpoch !== anchor.viewEpoch ||
+          entry.view.beforeItems !== anchor.beforeItems
+        )
+          return state;
+        committed = true;
+        return patchSessionState(state, sessionId, {
+          view: prependEarlierHistory(entry.view, page),
+        });
+      });
+      return committed;
+    },
     beginViewRefresh: (sessionId, queued) => {
       let token: AgentViewRefreshToken | null = null;
       set((state) => {

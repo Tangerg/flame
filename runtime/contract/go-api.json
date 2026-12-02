@@ -10849,7 +10849,7 @@
         {
           "name": "SessionArtifactVersion",
           "type": "untyped int",
-          "value": "33"
+          "value": "34"
         },
         {
           "name": "SessionProjectClear",
@@ -11057,9 +11057,24 @@
           "value": "\"termination\""
         },
         {
+          "name": "UserInputOpening",
+          "type": "UserInputOrigin",
+          "value": "\"opening\""
+        },
+        {
+          "name": "UserInputResume",
+          "type": "UserInputOrigin",
+          "value": "\"resume\""
+        },
+        {
+          "name": "UserInputSteer",
+          "type": "UserInputOrigin",
+          "value": "\"steer\""
+        },
+        {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-02.1\""
+          "value": "\"2026-12-02.2\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -11741,6 +11756,11 @@
               "name": "Content",
               "type": "[]ContentBlock",
               "tag": "json:\"content,omitempty\""
+            },
+            {
+              "name": "InputOrigin",
+              "type": "UserInputOrigin",
+              "tag": "json:\"inputOrigin,omitempty\""
             },
             {
               "name": "Phase",
@@ -13803,6 +13823,11 @@
               "name": "Content",
               "type": "[]ContentBlock",
               "tag": "json:\"content,omitempty\""
+            },
+            {
+              "name": "InputOrigin",
+              "type": "UserInputOrigin",
+              "tag": "json:\"inputOrigin,omitempty\""
             },
             {
               "name": "Phase",
@@ -18460,9 +18485,9 @@
           "kind": "struct",
           "fields": [
             {
-              "name": "SteerInputs",
+              "name": "UnappliedSteerInputs",
               "type": "[]SteerInput",
-              "tag": "json:\"steerInputs,omitempty\""
+              "tag": "json:\"unappliedSteerInputs,omitempty\""
             },
             {
               "name": "Session",
@@ -19890,6 +19915,11 @@
               "tag": "json:\"sinceDays,omitzero\""
             }
           ]
+        },
+        {
+          "name": "UserInputOrigin",
+          "kind": "defined",
+          "underlying": "string"
         },
         {
           "name": "UtilityRole",

@@ -44,13 +44,10 @@ func TimelineFromRuns(runs []run.Run) Timeline {
 func OpeningUserMessagesByRun(items []Item) map[identity.RunID][]ContentBlock {
 	out := make(map[identity.RunID][]ContentBlock)
 	for _, item := range items {
-		message, ok := item.body.(UserMessageBody)
-		if !ok {
+		if !item.OpensRun() {
 			continue
 		}
-		if _, exists := out[item.RunID()]; exists {
-			continue
-		}
+		message := item.body.(UserMessageBody)
 		out[item.RunID()] = CloneContent(message.Content)
 	}
 	return out

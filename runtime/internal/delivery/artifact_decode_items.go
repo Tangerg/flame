@@ -63,7 +63,7 @@ func portableItemBody(kind transcript.ItemKind, status transcript.ItemStatus, pa
 	}
 	switch kind {
 	case transcript.UserMessage:
-		return transcript.UserMessageBody{Content: content}, nil
+		return transcript.UserMessageBody{Origin: transcript.UserInputOrigin(artifact.InputOrigin), Content: content}, nil
 	case transcript.AgentMessage:
 		return transcript.AgentMessageBody{Phase: portableMessagePhase(artifact.Phase), Content: content}, nil
 	case transcript.Reasoning:

@@ -70,10 +70,14 @@ func (s *commandAcceptanceStore) admitSteer(ctx context.Context, acceptance runs
 
 const commandAcceptanceColumns = `kind, key, fingerprint, operation, session_id, run_id, segment_id, user_item_id, material_run_id, steer_input`
 
-func (s *commandAcceptanceStore) SessionSteerInputs(ctx context.Context, sessionID identity.SessionID) ([]runs.CommandAcceptance, error) {
+func (s *commandAcceptanceStore) UnappliedSteerInputs(ctx context.Context, sessionID identity.SessionID) ([]runs.CommandAcceptance, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.CommandAcceptance, error) {
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT `+commandAcceptanceColumns+` FROM idempotency_records
 		WHERE kind=? AND operation=? AND session_id=? AND material_run_id IS NOT NULL
+		AND NOT EXISTS (
+			SELECT 1 FROM history_items AS h
+			WHERE h.item_id = idempotency_records.user_item_id AND h.session_id = idempotency_records.session_id
+		)
 		ORDER BY key`, idempotencyRunAcceptance, runs.CommandSteerInput, sessionID)
 		if err != nil {
 			return nil, err

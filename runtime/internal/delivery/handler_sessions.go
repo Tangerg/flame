@@ -152,8 +152,8 @@ func (s *Handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSession
 	for _, item := range snapshot.Items {
 		out.Items = append(out.Items, presentItem(item))
 	}
-	for _, accepted := range snapshot.SteerInputs {
-		out.SteerInputs = append(out.SteerInputs, presentSteerInput(accepted))
+	for _, accepted := range snapshot.UnappliedSteerInputs {
+		out.UnappliedSteerInputs = append(out.UnappliedSteerInputs, presentSteerInput(accepted))
 	}
 	for _, record := range snapshot.Runs {
 		if !in.IncludeDescendants && record.Lineage().IsChild() {

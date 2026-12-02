@@ -900,6 +900,8 @@
   "common.copyFailed": "コピーできませんでした",
   "message.image.fit": "全体を表示",
   "chat.conversation": "会話",
+  "chat.history.loadEarlier": "以前のメッセージを読み込む",
+  "chat.history.earlierFailed": "以前のメッセージを読み込めませんでした。",
   "message.mermaid.pan": "図を移動",
   "diff.unmodifiedLines": "未変更の {count} 行",
   "diff.unknownUnmodifiedLines": "このパッチに未変更のコンテキストは含まれていません。",

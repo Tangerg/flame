@@ -15,14 +15,14 @@ import (
 )
 
 type MaterialSnapshot struct {
-	SteerInputs []runs.CommandAcceptance
-	Session     session.Session
-	Items       []transcript.Item
-	BeforeItems string
-	Runs        []run.Run
-	Interrupts  []runs.Pending
-	Plan        plan.Current
-	Goal        *goal.Goal
+	UnappliedSteerInputs []runs.CommandAcceptance
+	Session              session.Session
+	Items                []transcript.Item
+	BeforeItems          string
+	Runs                 []run.Run
+	Interrupts           []runs.Pending
+	Plan                 plan.Current
+	Goal                 *goal.Goal
 }
 
 func (c *Coordinator) MaterialView(ctx context.Context, sessionID identity.SessionID, window ItemWindow) (MaterialSnapshot, View, error) {

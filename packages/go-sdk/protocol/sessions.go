@@ -52,14 +52,14 @@ type GetSessionSnapshotRequest struct {
 }
 
 type SessionSnapshot struct {
-	SteerInputs []SteerInput          `json:"steerInputs,omitempty"`
-	Session     Session               `json:"session"`
-	Items       []Item                `json:"items"`
-	BeforeItems string                `json:"beforeItems,omitempty"`
-	Runs        []RunRef              `json:"runs"`
-	Interrupts  []PendingInterruptSet `json:"interrupts"`
-	Plan        *Plan                 `json:"plan,omitzero"`
-	Goal        *Goal                 `json:"goal,omitzero"`
+	UnappliedSteerInputs []SteerInput          `json:"unappliedSteerInputs,omitempty"`
+	Session              Session               `json:"session"`
+	Items                []Item                `json:"items"`
+	BeforeItems          string                `json:"beforeItems,omitempty"`
+	Runs                 []RunRef              `json:"runs"`
+	Interrupts           []PendingInterruptSet `json:"interrupts"`
+	Plan                 *Plan                 `json:"plan,omitzero"`
+	Goal                 *Goal                 `json:"goal,omitzero"`
 }
 
 type DeleteSessionRequest struct {
@@ -159,7 +159,7 @@ type ExportSessionResponse struct {
 	Markdown string           `json:"markdown,omitempty"`
 }
 
-const SessionArtifactVersion = 33
+const SessionArtifactVersion = 34
 
 const MaximumSessionArtifactBytes = 64 << 20
 
@@ -239,6 +239,7 @@ type ArtifactItem struct {
 	DurationMillis *int64     `json:"durationMillis,omitzero"`
 
 	Content          []ContentBlock   `json:"content,omitempty"`
+	InputOrigin      UserInputOrigin  `json:"inputOrigin,omitempty"`
 	Phase            MessagePhase     `json:"phase,omitempty"`
 	Text             string           `json:"text,omitempty"`
 	Redacted         bool             `json:"redacted,omitzero"`

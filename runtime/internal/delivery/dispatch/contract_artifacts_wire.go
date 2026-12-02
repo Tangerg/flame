@@ -36,7 +36,7 @@ func registerArtifactUnions(s *Shapes) {
 		GoType: typeOf[protocol.ArtifactItem](),
 		Variants: []VariantSpec{
 			{
-				Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"content"}),
+				Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"inputOrigin", "content"}),
 				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
 			}, {
 				Tag: string(protocol.ItemTypeAgentMessage), Required: slices.Concat(createdItemFields, []string{"phase", "content"}),

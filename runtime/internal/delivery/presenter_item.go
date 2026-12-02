@@ -20,6 +20,7 @@ func presentItem(item transcript.Item) protocol.Item {
 	switch payload := payload.(type) {
 	case transcript.UserMessageBody:
 		out.Content = presentContents(payload.Content)
+		out.InputOrigin = protocol.UserInputOrigin(payload.Origin)
 	case transcript.AgentMessageBody:
 		out.Phase = presentMessagePhase(payload.Phase)
 		out.Content = presentContents(payload.Content)

@@ -443,7 +443,11 @@ func (r *reducer) openUserMessage() ([]ProjectionEvent, error) {
 		return nil, nil
 	}
 	id, now := userMessageItemID(r.cfg.Opened.ActiveSegmentID()), r.now()
-	item, err := transcript.NewUserMessage(r.itemIdentity(id, now), input)
+	origin := transcript.UserInputOpening
+	if r.cfg.Continuation != nil {
+		origin = transcript.UserInputResume
+	}
+	item, err := transcript.NewUserMessage(r.itemIdentity(id, now), origin, input)
 	if err != nil {
 		return nil, err
 	}
@@ -477,7 +481,7 @@ func (r *reducer) steerMessagesApplied(e SteerMessagesApplied) ([]ProjectionEven
 		id := applied.ItemID
 		now := r.now()
 		content := transcript.CloneContent(message)
-		item, err := transcript.NewUserMessage(r.itemIdentity(id, now), content)
+		item, err := transcript.NewUserMessage(r.itemIdentity(id, now), transcript.UserInputSteer, content)
 		if err != nil {
 			return nil, err
 		}

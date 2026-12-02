@@ -1,17 +1,14 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { asRunId, asSegmentId, type FlameClient } from "@flame/runtime-client";
 import { revalidateAgentSessionMaterial } from "@/features/agent/application/session/refreshSessionProjection";
-import {
-  readSnapshotHistory,
-  runtimeSessionMaterial,
-} from "@/features/agent/adapters/runtimeSessionMaterial";
+import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSessionMaterial";
 import {
   retireRunStream,
   settleRunStreamOpening,
 } from "@/features/agent/adapters/runStreamOpening";
 export async function snapshotRunStream(
   agentAccess: AgentDependencies,
-  client: Pick<FlameClient, "runs" | "items">,
+  client: Pick<FlameClient, "runs">,
   sessionId: string,
   runId: string,
   segmentId: string,
@@ -32,9 +29,8 @@ export async function snapshotRunStream(
           signal,
         );
         if (!stream) return null;
-        const tail = stream.result.snapshot;
-        if (!tail) throw new Error("agent: snapshot subscription omitted its Session material");
-        const snapshot = await readSnapshotHistory(client, tail, signal);
+        const snapshot = stream.result.snapshot;
+        if (!snapshot) throw new Error("agent: snapshot subscription omitted its Session material");
         return runtimeSessionMaterial(agentAccess.sharedMaterial, sessionId, snapshot);
       },
       { signal, canCommit },

@@ -8,7 +8,7 @@ import { type RunStream } from "@/features/agent/adapters/agentRunPump";
 import { retireRunStream } from "@/features/agent/adapters/runStreamOpening";
 import { snapshotRunStream } from "@/features/agent/adapters/snapshotRunStream";
 interface AgentSessionRecoveryOptions {
-  client: Pick<FlameClient, "runs" | "items">;
+  client: Pick<FlameClient, "runs">;
   sessionId: string;
   signal: AbortSignal;
   isCanceled: () => boolean;

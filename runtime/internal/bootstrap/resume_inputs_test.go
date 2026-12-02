@@ -77,9 +77,15 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 
 	for index := range questions {
 		if index == questions-1 {
-			pendingSnapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
-			if err != nil || len(pendingSnapshot.SteerInputs) != 1 || pendingSnapshot.SteerInputs[0].UserItemID != steerItemID {
+			pendingSnapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{
+				SessionID: session.ID, ItemReadWindow: protocol.ItemReadWindow{ItemByteLimit: new(32)},
+			})
+			if err != nil || len(pendingSnapshot.UnappliedSteerInputs) != 1 || pendingSnapshot.UnappliedSteerInputs[0].UserItemID != steerItemID {
 				t.Fatalf("pending steer: %+v, %v", pendingSnapshot, err)
+			}
+			if pendingSnapshot.BeforeItems == "" || len(pendingSnapshot.Interrupts) != 1 ||
+				!slices.ContainsFunc(pendingSnapshot.Items, func(item protocol.Item) bool { return item.Type == protocol.ItemTypeQuestion }) {
+				t.Fatal("the recent history window did not preserve the open question")
 			}
 			if slices.ContainsFunc(pendingSnapshot.Items, func(item protocol.Item) bool { return item.ID == steerItemID }) {
 				t.Fatal("root input was applied before the child completed")
@@ -125,8 +131,8 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		t.Fatalf("steer receipt=%+v, %v, want original input %q", receipt, err, steerItemID)
 	}
 	snapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
-	if err != nil || !slices.ContainsFunc(snapshot.Items, func(item protocol.Item) bool {
-		return item.ID == steerItemID && item.RunID == started.RunID && item.Type == protocol.ItemTypeUserMessage
+	if err != nil || len(snapshot.UnappliedSteerInputs) != 0 || !slices.ContainsFunc(snapshot.Items, func(item protocol.Item) bool {
+		return item.ID == steerItemID && item.RunID == started.RunID && item.InputOrigin == protocol.UserInputSteer
 	}) {
 		t.Fatalf("the original steer has no committed user Item in the Session: %v", err)
 	}

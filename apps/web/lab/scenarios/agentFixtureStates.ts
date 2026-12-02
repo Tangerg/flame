@@ -16,6 +16,7 @@ export const VISUAL_AGENT_STATES = [
   "delegated",
   "long-content",
   "long-conversation",
+  "history-paged",
   "prose-blocks",
   "code-reading",
   "code-history",

@@ -1,8 +1,4 @@
-import {
-  type FlameClient,
-  type RunCommandRecovery,
-  type SessionSnapshot,
-} from "@flame/runtime-client";
+import { type RunCommandRecovery, type SessionSnapshot } from "@flame/runtime-client";
 import { type SteerInput } from "@flame/runtime-client/wire";
 import {
   type AgentOpeningCommand,
@@ -20,30 +16,6 @@ import {
 import { contentBlocksToAgentInput } from "@/features/agent/adapters/wireInput";
 import { disposeAsyncIterable } from "@/lib/asyncOwnership";
 
-export async function readSnapshotHistory(
-  client: Pick<FlameClient, "items">,
-  snapshot: SessionSnapshot,
-  signal?: AbortSignal,
-): Promise<SessionSnapshot> {
-  if (!snapshot.beforeItems) return snapshot;
-  const captured = new Map(snapshot.items.map((item) => [item.id, item]));
-  const history: SessionSnapshot["items"] = [];
-  for (let cursor = snapshot.beforeItems; cursor;) {
-    const page = await client.items.list(
-      { scope: { type: "session", sessionId: snapshot.session.id }, order: "desc", cursor },
-      signal,
-    );
-    for (const item of page.data) {
-      history.push(captured.get(item.id) ?? item);
-      captured.delete(item.id);
-    }
-    cursor = page.nextCursor ?? "";
-  }
-  history.reverse();
-  for (const item of snapshot.items) if (captured.has(item.id)) history.push(item);
-  return { ...snapshot, items: history };
-}
-
 export function runtimeSessionMaterial(
   sharedMaterial: AgentSharedMaterial,
   sessionId: string,
@@ -53,9 +25,10 @@ export function runtimeSessionMaterial(
   return {
     snapshot: {
       items: snapshot.items.map(runtimeItem),
+      beforeItems: snapshot.beforeItems,
       runs: snapshot.runs.map(runtimeRunFact),
       pendingInterruptSets: snapshot.interrupts.map(runtimePendingInterruptSet),
-      steerInputs: snapshot.steerInputs?.map(runtimeSteerInput),
+      unappliedSteerInputs: snapshot.unappliedSteerInputs?.map(runtimeSteerInput),
       ...(plan ? { plan } : {}),
     },
     rollbackBasis: {

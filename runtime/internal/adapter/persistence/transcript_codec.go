@@ -72,24 +72,25 @@ func decodeUserContent(encoded []byte) ([]transcript.ContentBlock, error) {
 }
 
 type transcriptItemPayload struct {
-	Status                 transcript.ItemStatus   `json:"status"`
-	FinishedAt             *int64                  `json:"finishedAt,omitzero"`
-	ExecutionDurationNanos *int64                  `json:"executionDurationNanos,omitzero"`
-	Kind                   transcript.ItemKind     `json:"kind"`
-	Phase                  transcript.MessagePhase `json:"phase,omitempty"`
-	Content                []contentPayload        `json:"content,omitempty"`
-	Text                   string                  `json:"text,omitempty"`
-	Redacted               bool                    `json:"redacted,omitzero"`
-	Question               *questionPayload        `json:"question,omitzero"`
-	Tool                   *toolInvocationPayload  `json:"tool,omitzero"`
-	SafetyClass            tool.SafetyClass        `json:"safetyClass,omitempty"`
-	ApprovalDecision       approval.Decision       `json:"approvalDecision,omitempty"`
-	EditedArguments        string                  `json:"editedArguments,omitempty"`
-	DenialReason           string                  `json:"denialReason,omitempty"`
-	RememberScope          approval.Scope          `json:"rememberScope,omitempty"`
-	Failure                *toolFailurePayload     `json:"failure,omitzero"`
-	Summary                string                  `json:"summary,omitempty"`
-	DroppedMessages        int                     `json:"droppedMessages,omitzero"`
+	Status                 transcript.ItemStatus      `json:"status"`
+	FinishedAt             *int64                     `json:"finishedAt,omitzero"`
+	ExecutionDurationNanos *int64                     `json:"executionDurationNanos,omitzero"`
+	Kind                   transcript.ItemKind        `json:"kind"`
+	InputOrigin            transcript.UserInputOrigin `json:"inputOrigin,omitempty"`
+	Phase                  transcript.MessagePhase    `json:"phase,omitempty"`
+	Content                []contentPayload           `json:"content,omitempty"`
+	Text                   string                     `json:"text,omitempty"`
+	Redacted               bool                       `json:"redacted,omitzero"`
+	Question               *questionPayload           `json:"question,omitzero"`
+	Tool                   *toolInvocationPayload     `json:"tool,omitzero"`
+	SafetyClass            tool.SafetyClass           `json:"safetyClass,omitempty"`
+	ApprovalDecision       approval.Decision          `json:"approvalDecision,omitempty"`
+	EditedArguments        string                     `json:"editedArguments,omitempty"`
+	DenialReason           string                     `json:"denialReason,omitempty"`
+	RememberScope          approval.Scope             `json:"rememberScope,omitempty"`
+	Failure                *toolFailurePayload        `json:"failure,omitzero"`
+	Summary                string                     `json:"summary,omitempty"`
+	DroppedMessages        int                        `json:"droppedMessages,omitzero"`
 }
 
 type contentPayload struct {
@@ -140,6 +141,7 @@ func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
 	var content []transcript.ContentBlock
 	switch variant := item.Body().(type) {
 	case transcript.UserMessageBody:
+		payload.InputOrigin = variant.Origin
 		content = variant.Content
 	case transcript.AgentMessageBody:
 		payload.Phase, content = variant.Phase, variant.Content
@@ -215,7 +217,7 @@ func decodeTranscriptItem(data []byte) (transcript.ItemSnapshot, error) {
 	snapshot := transcript.ItemSnapshot{Status: payload.Status}
 	switch payload.Kind {
 	case transcript.UserMessage:
-		snapshot.Body = transcript.UserMessageBody{Content: content}
+		snapshot.Body = transcript.UserMessageBody{Origin: payload.InputOrigin, Content: content}
 	case transcript.AgentMessage:
 		snapshot.Body = transcript.AgentMessageBody{Phase: payload.Phase, Content: content}
 	case transcript.Reasoning:

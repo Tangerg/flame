@@ -153,7 +153,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       const result = await within(command.done, "reading the complete CLI transcript");
       expect(result.code, result.stderr).toBe(0);
       expect(result.stdout).toContain(originalPrompt);
-      expect(JSON.parse(result.stdout).transcript).toHaveLength(2);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        transcript: [expect.anything(), expect.anything()],
+      });
     } finally {
       if (command.child.exitCode === null) command.child.kill("SIGKILL");
       await command.done;

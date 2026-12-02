@@ -900,6 +900,8 @@
   "common.copyFailed": "복사할 수 없음",
   "message.image.fit": "창에 맞추기",
   "chat.conversation": "대화",
+  "chat.history.loadEarlier": "이전 메시지 불러오기",
+  "chat.history.earlierFailed": "이전 메시지를 불러올 수 없습니다.",
   "message.mermaid.pan": "다이어그램 이동",
   "diff.unmodifiedLines": "변경되지 않은 {count}개 줄",
   "diff.unknownUnmodifiedLines": "이 패치에는 변경되지 않은 문맥이 포함되어 있지 않습니다.",

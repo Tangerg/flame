@@ -65,6 +65,7 @@ func (s HistorySnapshot) validateRuns() (map[identity.RunID]struct{}, error) {
 
 func (s HistorySnapshot) validateItems(runs map[identity.RunID]struct{}) (map[identity.ItemID]transcript.Item, error) {
 	items := make(map[identity.ItemID]transcript.Item, len(s.Items))
+	started := make(map[identity.RunID]struct{}, len(runs))
 	for _, item := range s.Items {
 		if item.ID().IsZero() || item.SessionID() != s.Session.ID() {
 			return nil, fmt.Errorf("sessions: snapshot item %q belongs to session %q, want %q", item.ID(), item.SessionID(), s.Session.ID())
@@ -76,6 +77,10 @@ func (s HistorySnapshot) validateItems(runs map[identity.RunID]struct{}) (map[id
 		if _, found := runs[item.RunID()]; !found {
 			return nil, fmt.Errorf("sessions: snapshot item %q references unknown run %q", item.ID(), item.RunID())
 		}
+		if _, seen := started[item.RunID()]; seen && item.OpensRun() {
+			return nil, fmt.Errorf("sessions: opening item %q follows other items in run %q", item.ID(), item.RunID())
+		}
+		started[item.RunID()] = struct{}{}
 		switch item.Status() {
 		case transcript.ItemCompleted, transcript.ItemIncomplete:
 		case transcript.ItemRunning:

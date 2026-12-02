@@ -46,8 +46,13 @@ type ItemSnapshot struct {
 	Body     Body
 }
 
-func NewUserMessage(identity ItemIdentity, content []ContentBlock) (Item, error) {
-	return RestoreItem(ItemSnapshot{Identity: identity, Status: ItemCompleted, Body: UserMessageBody{Content: content}})
+func (i Item) OpensRun() bool {
+	message, ok := i.body.(UserMessageBody)
+	return ok && message.Origin == UserInputOpening
+}
+
+func NewUserMessage(identity ItemIdentity, origin UserInputOrigin, content []ContentBlock) (Item, error) {
+	return RestoreItem(ItemSnapshot{Identity: identity, Status: ItemCompleted, Body: UserMessageBody{Origin: origin, Content: content}})
 }
 
 func NewAgentMessage(identity ItemIdentity, phase MessagePhase, content []ContentBlock) (Item, error) {

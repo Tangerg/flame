@@ -28,6 +28,7 @@ export function createAgentState(
     useRootNarrativeMessages,
     useSteerInputs,
     useTranscriptRows,
+    useEarlierHistoryCursor,
     useAgentSharedMaterial,
     useAgentOpeningCommands,
   } = createAgentViewSelectors(useAgentStore, navigation);
@@ -162,6 +163,7 @@ export function createAgentState(
     useRootNarrativeMessages,
     useSteerInputs,
     useTranscriptRows,
+    useEarlierHistoryCursor,
     useProblem: useAgentProblem,
     useOpeningCommands: useAgentOpeningCommands,
     useSharedMaterial: useAgentSharedMaterial,
@@ -169,6 +171,8 @@ export function createAgentState(
     getCurrentView: getCurrentSessionView,
     getSessions: () => useAgentStore.getState().sessions,
     getSession: (sessionId) => useAgentStore.getState().sessions[sessionId],
+    commitEarlierHistory: (sessionId, anchor, page) =>
+      useAgentStore.getState().commitEarlierHistory(sessionId, anchor, page),
     dropMessage: (sessionId, messageId) =>
       useAgentStore.getState().dropMessage(sessionId, messageId),
     projectSteerDelivery: (sessionId, messageId, command) =>

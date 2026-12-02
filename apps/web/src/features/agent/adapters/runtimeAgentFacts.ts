@@ -166,6 +166,7 @@ export function runtimeItem(item: Item): AgentItem {
     case "userMessage":
       return {
         type: "userMessage",
+        inputOrigin: item.inputOrigin,
         id: item.id,
         runId: item.runId,
         status: item.status,

@@ -21,6 +21,7 @@ import { type CommandResult, type ServerCapabilities } from "@flame/runtime-clie
 
 import { subagentsView } from "@/features/chat/message/subagents";
 import { registerApprovalPolicyDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
+import { runtimeItem } from "@/features/agent/adapters/runtimeAgentFacts";
 import { reduceAgentEvent } from "@/features/agent/application/fold/reducer";
 import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
@@ -297,6 +298,17 @@ function visualAgentRuntimeGateway(
       },
       projectAssociatedSharedMaterial: (shared) => shared,
     }),
+    loadSessionHistoryPage: async (_sessionId, cursor, signal) => {
+      signal?.throwIfAborted();
+      const page = snapshot.earlierPage;
+      if (!page || page.cursor !== cursor) throw new Error("Visual history page is unavailable");
+      return { items: page.items.map(runtimeItem) };
+    },
+    loadOpeningItemId: async (runId) =>
+      [...(snapshot.earlierPage?.items ?? []), ...snapshot.items].find(
+        (item) =>
+          item.type === "userMessage" && item.runId === runId && item.inputOrigin === "opening",
+      )?.id,
     loadSessionUsage: async () => ({}),
     rollbackSession: async () => ({ droppedRuns: [] }),
     steerRun: (runId, segmentId, input) => {

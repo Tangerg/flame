@@ -900,6 +900,8 @@
   "common.copyFailed": "无法复制",
   "message.image.fit": "适应窗口",
   "chat.conversation": "对话",
+  "chat.history.loadEarlier": "加载更早的消息",
+  "chat.history.earlierFailed": "无法加载更早的消息。",
   "message.mermaid.pan": "拖动画布",
   "diff.unmodifiedLines": "{count} 行未更改的内容",
   "diff.unknownUnmodifiedLines": "此补丁未包含未更改的上下文。",

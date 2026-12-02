@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -247,14 +248,14 @@ func (t *TranscriptStore) WalkSessionItems(ctx context.Context, sessionID identi
 	if err := validateResource("page Session history", sessionID); err != nil {
 		return err
 	}
-	return t.walkItems(ctx, `h.session_id = ?`, sessionID, order, fromSequence, limit, visit)
+	return t.walkItems(ctx, `h.session_id = ?`, []any{sessionID}, order, fromSequence, limit, visit)
 }
 
 func (t *TranscriptStore) WalkRunItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
 	if err := validateResource("page Run history", runID); err != nil {
 		return err
 	}
-	return t.walkItems(ctx, `h.run_id = ?`, runID, order, fromSequence, limit, visit)
+	return t.walkItems(ctx, `h.run_id = ?`, []any{runID}, order, fromSequence, limit, visit)
 }
 
 func (t *TranscriptStore) WalkRunTreeItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
@@ -272,10 +273,29 @@ func (t *TranscriptStore) WalkRunTreeItems(ctx context.Context, runID identity.R
 			  JOIN subtree AS parent ON child.parent_run_id = parent.run_id
 		)
 		SELECT run_id FROM subtree
-	)`, runID, order, fromSequence, limit, visit)
+	)`, []any{runID}, order, fromSequence, limit, visit)
 }
 
-func (t *TranscriptStore) walkItems(ctx context.Context, scope string, subject any, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
+func (t *TranscriptStore) OpenSessionItems(ctx context.Context, sessionID identity.SessionID, pending []identity.ItemID) ([]transcript.Item, error) {
+	filter := `h.item_id IN (
+		SELECT item_id FROM tool_invocations WHERE session_id = ? AND state = ?
+	)`
+	args := []any{sessionID, runs.ToolInvocationStarted}
+	if len(pending) != 0 {
+		filter += ` OR h.item_id IN (` + placeholders(len(pending)) + `)`
+		for _, id := range pending {
+			args = append(args, id)
+		}
+	}
+	var items []transcript.Item
+	err := t.walkItems(ctx, filter, args, transcript.NewestFirst, 0, 0, func(entry transcript.SequencedItem) (bool, error) {
+		items = append(items, entry.Item)
+		return true, nil
+	})
+	return items, err
+}
+
+func (t *TranscriptStore) walkItems(ctx context.Context, filter string, args []any, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
 	return t.db.read(ctx, func(ctx context.Context) error {
 		if err := order.Validate(); err != nil {
 			return fmt.Errorf("sqlite: page history items: %w", err)
@@ -286,8 +306,7 @@ func (t *TranscriptStore) walkItems(ctx context.Context, scope string, subject a
 		if limit < 0 {
 			return errors.New("sqlite: history page limit must not be negative")
 		}
-		query := `SELECT h.seq, ` + storedTranscriptColumns + `, b.body ` + storedTranscriptFrom + ` WHERE ` + scope
-		args := []any{subject}
+		query := `SELECT h.seq, ` + storedTranscriptColumns + `, b.body ` + storedTranscriptFrom + ` WHERE (` + filter + `)`
 		bound, direction := `h.seq > ?`, ``
 		if order == transcript.NewestFirst {
 			bound, direction = `h.seq < ?`, ` DESC`

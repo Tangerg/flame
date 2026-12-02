@@ -1,4 +1,5 @@
 import { asRunId, asSegmentId, asSessionId } from "@flame/runtime-client";
+import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { messageContextMenuModel } from "@/features/chat/message-actions/application/messageContextMenuModel";
@@ -13,6 +14,94 @@ import { openWebComposer, openWebSession } from "./webSessionFixture";
 
 describe("Web history actions through Runtime", () => {
   const fixture = useRuntimeFixture("history-actions", { packages: ["providers"] });
+
+  it("reopens before reading old pages and preserves the exact opening identity", async () => {
+    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+    const sessionId = asSessionId(session.id);
+    const opening = "E2E_HISTORY_PAGE open the Run.";
+    const gate = createProviderGate("E2E_HISTORY_PAGE");
+    fixture.providerGate = gate;
+    const started = await fixture.client.runs.start({
+      sessionId,
+      input: [{ type: "text", text: opening }],
+    });
+    const runId = asRunId(started.result.runId);
+    const finished = collectRunEvents(originalOpeningEvents(started));
+    void finished.catch(() => {});
+    let appliedId: string;
+    try {
+      await within(gate.arrived.promise, "the Run waiting for its provider");
+      const accepted = await fixture.client.runs.steer(
+        runId,
+        asSegmentId(started.result.segmentId),
+        [{ type: "text", text: "Apply only this later instruction." }],
+      );
+      appliedId = accepted.userItemId;
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+    }
+    await within(finished, "the Run applying its later instruction");
+
+    const { artifact } = await fixture.client.sessions.export(sessionId, "json");
+    if (!artifact) throw new Error("expected the steered Run to be exportable");
+    const openingId = started.result.userItemId;
+    if (!openingId) throw new Error("expected the committed opening item");
+    await fixture.client.sessions.import({
+      ...artifact,
+      items: artifact.items.map((item) =>
+        item.type === "userMessage" && item.id === openingId
+          ? {
+              ...item,
+              content: [{ type: "text", text: opening + "Earlier content. ".repeat(70_000) }],
+            }
+          : item,
+      ),
+    });
+    let historyQueries = 0;
+    const client = fixture.createSharedClient((input, init) => {
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "items.list") historyQueries++;
+      return fetch(input, init);
+    });
+    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const access = web.agent.access;
+    try {
+      await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
+      expect(historyQueries).toBe(0);
+      const recent = access.activeAgentConversation()?.messages ?? [];
+      expect(recent.some(({ id }) => id === openingId)).toBe(false);
+      const steer = recent.find(({ id }) => id === appliedId);
+      if (!steer) throw new Error("expected the applied steer in the recent window");
+      expect(
+        messageContextMenuModel({
+          msg: steer,
+          copy: { canCopy: true, plain: "" },
+          canRestoreFilesBeforeRun: false,
+          conversation: recent,
+        }).user,
+      ).toMatchObject({ editInComposer: true, editRerun: false, restore: false });
+
+      await expect(access.loadEarlierSessionHistory(sessionId)).resolves.toBe(true);
+      expect(historyQueries).toBe(1);
+      expect(
+        access.activeAgentConversation()?.messages.filter(({ role }) => role === "user"),
+      ).toMatchObject([
+        { id: openingId, inputOrigin: "opening" },
+        { id: appliedId, inputOrigin: "steer" },
+      ]);
+      await expect(access.loadEarlierSessionHistory(sessionId)).resolves.toBe(false);
+      await expect(
+        access.rollbackSessionFromMessage(sessionId, { id: appliedId, runId }),
+      ).resolves.toEqual({ status: "unavailable" });
+      await expect(
+        access.rollbackSessionFromMessage(sessionId, { id: openingId, runId }),
+      ).resolves.toMatchObject({ status: "committed" });
+      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({ data: [] });
+    } finally {
+      web.dispose();
+      await client.close();
+    }
+  }, 30_000);
 
   it("rewinds only from the chosen opening and keeps its preceding Run", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });

@@ -944,6 +944,8 @@
   "common.copyFailed": "Copie impossible",
   "message.image.fit": "Ajuster l’image",
   "chat.conversation": "Conversation",
+  "chat.history.loadEarlier": "Charger les messages précédents",
+  "chat.history.earlierFailed": "Impossible de charger les messages précédents.",
   "message.mermaid.pan": "Déplacer le diagramme",
   "diff.unmodifiedLines": "{count, plural, one {# ligne inchangée} other {# lignes inchangées}}",
   "diff.unknownUnmodifiedLines": "Le contexte inchangé n’est pas inclus dans ce patch.",
