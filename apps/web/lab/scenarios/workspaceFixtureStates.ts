@@ -82,8 +82,6 @@ export const VISUAL_WORKSPACE_SCENARIOS = [
 
 export type VisualWorkspaceState = (typeof VISUAL_WORKSPACE_SCENARIOS)[number]["id"];
 
-export type VisualWorkspaceTheme = "light" | "dark";
-
 export function isVisualWorkspaceState(value: string | null): value is VisualWorkspaceState {
   return VISUAL_WORKSPACE_SCENARIOS.some(({ id }) => id === value);
 }

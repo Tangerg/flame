@@ -9,7 +9,6 @@ import type { VisualSettingsPane, VisualWorkspaceState } from "./scenarios/works
 export type LabLocale = "zh-CN" | "en";
 export type LabText = Readonly<Record<LabLocale, string>>;
 export type LabPanel = "foundation" | "business";
-export type LabTheme = "light" | "dark";
 export type LabMotion = "off" | "full";
 export type ObservationValue = string | number | boolean | null;
 
