@@ -2,6 +2,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { type FocusEvent } from "react";
 import {
   collapseWorkspaceDock,
+  resolveInspectionReturn,
   showWorkspaceDock,
   useWorkspaceDock,
   useWorkspaceInspection,
@@ -16,19 +17,21 @@ import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspecti
 export function returnAction(
   t: Translate,
   inspection: ReturnType<typeof useWorkspaceInspection>,
+  dockViewIds: readonly string[],
   viewTitle: (id: string) => string | undefined,
   onReturn: () => void,
 ): { label: string; onReturn: () => void } | undefined {
   if (!inspection) return undefined;
-  return { label: returnLabel(t, inspection, viewTitle), onReturn };
+  return { label: returnLabel(t, inspection, dockViewIds, viewTitle), onReturn };
 }
 
 function returnLabel(
   t: Translate,
   inspection: NonNullable<ReturnType<typeof useWorkspaceInspection>>,
+  dockViewIds: readonly string[],
   viewTitle: (id: string) => string | undefined,
 ): string {
-  const returnViewId = inspection.returnViewId ?? inspection.returnDockId;
+  const { viewId: returnViewId } = resolveInspectionReturn(inspection, dockViewIds);
   if (returnViewId === "subagents" && inspection.returnSubagentRunId)
     return t("dock.action.returnToTask");
   if (returnViewId === WORKSPACE_DOCK_CATALOG) return t("dock.action.returnToCatalog");

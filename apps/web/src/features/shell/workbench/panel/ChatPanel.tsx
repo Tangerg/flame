@@ -228,7 +228,6 @@ export function ChatPanel({ ref }: Props) {
     mainViewId: activeMainView,
     fullPaneViewId: settingsOpen ? WORKSPACE_SETTINGS_VIEW : fullPaneViewId,
     dockViewId: dock.activeViewId,
-    dockViewIds: ownedDockViewIds,
     dockAvailable,
     dockVisible: !settingsOpen && dockVisible,
   });
@@ -240,7 +239,7 @@ export function ChatPanel({ ref }: Props) {
 
   const viewsById = new Map(views.map((view) => [view.id, view]));
   const viewTitle = useWorkspaceViewTitles(viewsById, mountedViewIds, activeSessionId);
-  const dockReturn = returnAction(t, inspection, viewTitle, returnToSource);
+  const dockReturn = returnAction(t, inspection, dock.viewIds, viewTitle, returnToSource);
   const { phase } = useRuntimeServiceStatus();
   const installedViewsPending = useInstalledViewsPending();
   const isViewLoading = (id: string) =>

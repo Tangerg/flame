@@ -4690,12 +4690,86 @@ documented second interrupt during the drain. The 24 remaining scoped
 process identities and both listeners retired. The exact app registration,
 profile, fixture data, logs, build outputs and private cache were removed.
 
-The native citation path exposed a different return label on screen
-and in the accessibility tree. In the wider English window the Dock
-showed **Files** beside Back, while its accessible name was
-**Back to conversation**. A pointer click focused the exact
-conversation reference. Check how the same return destination can
-drive both labels, including when space is tight.
+The native citation path showed the Files tab beside the compact Back
+button. The accessibility name was **Back to conversation** and the
+pointer action focused the exact reference. This prompted a check of
+what Back names and restores after its captured source tab closes.
+
+### Name the available return destination (2026-12-02)
+
+The signed baseline opened Files from the Dock catalog, then opened a
+file row. Closing other panels left the file preview selected. Its
+return arrow still named Files. Enter focused the conversation and
+left a second arrow for the closed Files panel's original catalog
+visit.
+
+`resolveInspectionReturn` uses current Dock membership and the
+captured main view to name and locate the return. The shell uses
+that resolution for the compact action and focus. Navigation restores
+the eligible previous inspection and its source-specific File viewer,
+target or Sub-agent state. When the source Dock tab has closed, the
+action names Conversation. The return focuses that region and retires
+the old branch while the current material stays open.
+
+The keyboard guidance returns focus to the available workflow after
+a trigger disappears. Focus on a surviving tab remains
+with the existing tab behavior until the return action is invoked.
+[W3C keyboard focus guidance](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/) · [W3C Tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/)
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 at `4334e4f23` and the candidate used one
+  private packaged Runtime with 51 installation records. In the
+  Chinese light baseline, pointer Back to Files restored the exact
+  `return.md` row while Files was present. Close other panels left
+  the stale Back to Files name. Shift-Tab and Return focused
+  Conversation with Back to panel list still in the Dock. The draft
+  continued. An initial zero-hold Return stayed on the file row.
+  Pointer entry established the baseline, and explicit held Return
+  opened the focused row in the candidate.
+- In Chinese dark at 18 px with Flame Orange, native left tiling
+  and the 320 px Dock minimum, the candidate still returned to the
+  exact Files row under expanded `notes`. After Close other panels,
+  focus remained on the selected File preview tab. Shift-Tab reached
+  the arrow with the complete **返回对话** Tooltip. Return focused
+  Conversation with the same selected preview and a retired catalog
+  return action. Command-L continued the unsent draft.
+- In English light at the default size with native Fill, Back from
+  full-width `second.md` restored its exact row. Closing the
+  inactive Files tab directly updated the remaining preview's Back
+  name. The full-width action also read **Back to conversation**.
+  Pointer Back focused Conversation and kept the same document
+  beside the draft. The Composer accepted further text. The private
+  Session retained zero Runs.
+- A wheel page inside `long-return.md` reached marker 08. Browse
+  panels opened Files, which opened `second.md`. The first pointer
+  return focused the exact `second.md` row. The second restored
+  `long-return.md`, focused its original Browse panels trigger and
+  showed the file heading. Returning to the originally visible
+  paragraph is the next reader check.
+
+#### Repository checks
+
+Scoped Prettier, Web types, 89 Web contracts, dependency boundaries,
+927 host keys across eight locales, five Lab documents, bootstrap,
+component resources, 26 bundle checks, production plugin linkage,
+`make check-native`, the packaged Runtime and both desktop builds
+passed. The packages and both private copies passed strict signature
+verification. `git diff --check` passed. Closed Sub-agent or plugin-specific
+origin routes, VoiceOver speech, physical IME, broader Runtime HTTP
+suites, browser suites and benchmarks were outside this acceptance.
+
+The two designated Wails processes exited normally. A state read on
+the old baseline handle relaunched the private bundle without its
+fixture environment. That read did not issue UI input. The extra
+process had zero TCP sockets when inspected and was retired by
+exact binary path and PID. The UI evidence came from the designated
+private Runtime launches.
+
+The Runtime used its documented second interrupt during drain. All
+23 captured Runtime and provider process identities and both
+listeners retired. Both app registrations, their profiles, fixture
+data, logs, build outputs and private cache were removed.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

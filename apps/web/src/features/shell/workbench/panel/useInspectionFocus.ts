@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { handoffFocus, isConcealed, isImeKey } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
 import {
-  resolveInspectionReturnDock,
+  resolveInspectionReturn,
   returnFromWorkspaceInspection,
   selectWorkspaceChat,
   useWorkspaceSubagentRunId,
@@ -13,6 +13,7 @@ import {
 import { type WorkspaceInspection } from "@/features/workspace/public/navigation";
 interface ReturnFocus {
   inspection: WorkspaceInspection;
+  destination: ReturnType<typeof resolveInspectionReturn>;
   activeElement: Element | null;
   sessionId: string;
 }
@@ -35,22 +36,24 @@ interface ComposerRequest {
 // An inspection's source is presented again once its main view, its dock view,
 // or the conversation is back, for the same subagent run when it came from one.
 function returnSourcePresented(
-  request: WorkspaceInspection,
+  { inspection, destination }: ReturnFocus,
   presented: {
-    returnDockId: string | null | undefined;
     mainViewId: string | null;
     presentedViewId: string | null;
-    subagentRunId: string | null | undefined;
+    conversationVisible: boolean;
+    subagentRunId: string | null;
   },
 ): boolean {
-  const back = request.returnViewId
-    ? presented.mainViewId === request.returnViewId
-    : presented.returnDockId
-      ? presented.presentedViewId === presented.returnDockId
-      : presented.mainViewId === null;
-  const fromSubagents =
-    request.returnViewId === "subagents" || request.returnDockId === "subagents";
-  return back && (!fromSubagents || presented.subagentRunId === request.returnSubagentRunId);
+  const back = destination.mainViewId
+    ? presented.mainViewId === destination.mainViewId
+    : destination.dockViewId
+      ? presented.presentedViewId === destination.dockViewId
+      : presented.conversationVisible;
+  return (
+    back &&
+    (destination.viewId !== "subagents" ||
+      presented.subagentRunId === inspection.returnSubagentRunId)
+  );
 }
 
 export function useInspectionFocus({
@@ -59,7 +62,6 @@ export function useInspectionFocus({
   mainViewId,
   fullPaneViewId,
   dockViewId,
-  dockViewIds,
   dockAvailable,
   dockVisible,
 }: {
@@ -68,7 +70,6 @@ export function useInspectionFocus({
   mainViewId: string | null;
   fullPaneViewId: string | null;
   dockViewId: string | null;
-  dockViewIds: readonly string[];
   dockAvailable: boolean;
   dockVisible: boolean;
 }) {
@@ -140,7 +141,7 @@ export function useInspectionFocus({
       delivered.current = null;
       return;
     }
-    if (returningRef.current?.inspection.previous === inspection) {
+    if (returningRef.current?.destination.previous === inspection) {
       delivered.current = inspection;
       return;
     }
@@ -163,33 +164,33 @@ export function useInspectionFocus({
   useLayoutEffect(() => {
     const returning = returningRef.current;
     if (!returning) return;
-    const request = returning.inspection;
-    if (returning.sessionId !== sessionId || inspection !== request.previous) {
+    const { inspection: request, destination } = returning;
+    if (returning.sessionId !== sessionId || inspection !== destination.previous) {
       returningRef.current = null;
       return;
     }
-    const returnDockId = resolveInspectionReturnDock(request, dockViewIds);
     const presentedViewId = fullPaneViewId ?? (dockVisible ? dockViewId : null);
     if (
-      !returnSourcePresented(request, {
-        returnDockId,
+      !returnSourcePresented(returning, {
         mainViewId,
         presentedViewId,
+        conversationVisible: fullPaneViewId === null,
         subagentRunId,
       })
     )
       return;
     const doc = request.origin.ownerDocument;
     if (doc.activeElement === returning.activeElement || doc.activeElement === doc.body) {
-      if (request.origin.isConnected) {
-        const restoreEditor = composerAccess.captureEditorFocusReturn(request.origin);
-        if (!restoreEditor) request.origin.focus();
-        else if (!isConcealed(request.origin)) restoreEditor();
+      const { origin } = destination;
+      if (origin?.isConnected) {
+        const restoreEditor = composerAccess.captureEditorFocusReturn(origin);
+        if (!restoreEditor) origin.focus();
+        else if (!isConcealed(origin)) restoreEditor();
       }
-      if (doc.activeElement !== request.origin) {
+      if (!origin || doc.activeElement !== origin) {
         (fullPaneViewId !== null
           ? mainViewRef
-          : returnDockId
+          : destination.dockViewId
             ? dockRef
             : conversationRef
         ).current?.focus({
@@ -205,7 +206,6 @@ export function useInspectionFocus({
     mainViewId,
     fullPaneViewId,
     dockViewId,
-    dockViewIds,
     dockVisible,
     subagentRunId,
   ]);
@@ -277,8 +277,12 @@ export function useInspectionFocus({
   const returnToSource = () => {
     if (!inspection) return;
     const activeElement = inspection.origin.ownerDocument.activeElement;
-    returningRef.current = { inspection, activeElement, sessionId };
-    const presentation = dockAvailable || inspection.previous ? "dock" : "main";
+    const destination = resolveInspectionReturn(
+      inspection,
+      workspaceAccess.navigation.dock().viewIds,
+    );
+    returningRef.current = { inspection, destination, activeElement, sessionId };
+    const presentation = dockAvailable || destination.previous ? "dock" : "main";
     if (!returnFromWorkspaceInspection(workspaceAccess, inspection, presentation))
       returningRef.current = null;
   };

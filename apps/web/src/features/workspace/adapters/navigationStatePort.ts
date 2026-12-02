@@ -1,7 +1,7 @@
 import { type ShellLayoutStore } from "@/features/workspace/adapters/shellLayoutStore";
 import {
   markedDockViewId,
-  resolveInspectionReturnDock,
+  resolveInspectionReturn,
   WORKSPACE_DOCK_CATALOG,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
@@ -174,20 +174,21 @@ export function createWorkspaceNavigation(
     returnFromInspection: (inspection, presentation = "dock") => {
       const state = useContextDockStore.getState();
       if (state.inspection !== inspection) return false;
-      useContextDockStore.setState({ inspection: inspection.previous });
-      const returnDockId = resolveInspectionReturnDock(inspection, state.dockViewIds);
-      if (inspection.returnViewId === "file" || inspection.returnDockId === "file") {
+      const { mainViewId, dockViewId, viewId, previous } = resolveInspectionReturn(
+        inspection,
+        state.dockViewIds,
+      );
+      useContextDockStore.setState({ inspection: previous });
+      if (viewId === "file") {
         const returning = inspection.returnFileViewer;
         state.setFileViewer(returning?.intent ?? null, returning?.mode);
       }
-      if (returnDockId) state.adoptDockLocation(returnDockId);
+      if (dockViewId) state.adoptDockLocation(dockViewId);
       navigation.go({
-        view: returnDockId && presentation === "main" ? returnDockId : inspection.returnViewId,
-        ...(returnDockId ? { dock: returnDockId } : {}),
-        ...(inspection.returnViewId || returnDockId ? { target: inspection.returnTarget } : {}),
-        ...(inspection.returnViewId === "subagents" || inspection.returnDockId === "subagents"
-          ? { subagent: inspection.returnSubagentRunId }
-          : {}),
+        view: dockViewId && presentation === "main" ? dockViewId : mainViewId,
+        ...(dockViewId ? { dock: dockViewId } : {}),
+        ...(viewId ? { target: inspection.returnTarget } : {}),
+        ...(viewId === "subagents" ? { subagent: inspection.returnSubagentRunId } : {}),
       });
       return true;
     },

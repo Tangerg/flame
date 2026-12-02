@@ -26,7 +26,7 @@ export {
   useSetWorkspaceToolExpanded,
   useWorkspaceFileViewer,
   useWorkspaceSettingsPaneTarget,
-  resolveInspectionReturnDock,
+  resolveInspectionReturn,
 } from "@/features/workspace/application/navigation";
 export type { WorkspaceInspection } from "@/features/workspace/application/navigationState";
 
