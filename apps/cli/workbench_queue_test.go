@@ -161,6 +161,10 @@ func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	expected, err := reopenedStore.ReplayStart(sessionID, canceled.Command.CommandID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := reopenedStore.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -172,11 +176,7 @@ func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 		pending.Cancellation() == nil || *pending.Cancellation() != *canceled.Cancellation() {
 		t.Fatalf("recovered dispatch = %+v, want original cancellation %v", pending, canceled.Cancellation())
 	}
-	expected, err := canceled.ReplayCommand()
-	if err != nil {
-		t.Fatal(err)
-	}
-	original, err := pending.ReplayCommand()
+	original, err := recoveredStore.ReplayStart(sessionID, pending.Command.CommandID)
 	if err != nil || !reflect.DeepEqual(original, expected) {
 		t.Fatalf("replay = %+v, %v, want %+v", original, err, expected)
 	}

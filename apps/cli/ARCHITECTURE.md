@@ -278,6 +278,8 @@ the current callback can stage a command for delivery.
 Workbench prepares attachment bytes in memory. Dispatch admission commits the
 snapshot and its digest with the original pending command. The separate record
 preserves the attachment limit independently of the authoring-record budget.
+Startup restores command metadata. When delivery needs the input, Workbench looks up
+the current command by identity and verifies the stored bytes against its digest.
 Settlement, rejection and session retirement remove the snapshot with its
 command. Missing or damaged content blocks redelivery while the Runtime receipt
 remains available for reconciliation. The adapter checks the original physical

@@ -206,7 +206,7 @@ func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, conn
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := pending.ReplayCommand()
+	request, err := store.ReplaySteer(sessionID, pending.CommandID())
 	if err != nil {
 		t.Fatal(err)
 	}

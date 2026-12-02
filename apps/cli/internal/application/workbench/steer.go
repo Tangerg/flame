@@ -11,13 +11,11 @@ import (
 )
 
 type PendingSteer struct {
-	attachmentDigest  attachmentDigest
-	attachmentFailure error
-	sessionID         string
-	draft             authoring.SteerDraft
-	attachments       []protocol.ContentBlock
-	stagedAt          time.Time
-	replay            authoring.ReplayGuard
+	attachmentDigest attachmentDigest
+	sessionID        string
+	draft            authoring.SteerDraft
+	stagedAt         time.Time
+	replay           authoring.ReplayGuard
 }
 
 type pendingSteerRecord struct {
@@ -80,7 +78,6 @@ func (p PendingSteer) validateSession(sessionID string) error {
 
 func (p PendingSteer) clone() PendingSteer {
 	p.draft = p.draft.Clone()
-	p.attachments = slices.Clone(p.attachments)
 	return p
 }
 
@@ -122,11 +119,12 @@ func (s *Store) PendingSteer(sessionID string) (PendingSteer, bool) {
 
 func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Message, input *PreparedAttachments) (PendingSteer, error) {
 	pending = pending.clone()
-	blocks, digest, err := input.bind(s, pending.draft.Message)
+	key := attachmentRecordKey(pending.sessionID, steerAttachments, pending.draft.CommandID)
+	digest, changes, err := input.bind(s, pending.draft.Message, key)
 	if err != nil {
 		return PendingSteer{}, err
 	}
-	pending.attachments, pending.attachmentDigest = blocks, digest
+	pending.attachmentDigest = digest
 	if !slices.Equal(sourceDraft.Attachments, pending.draft.Message.Attachments) {
 		return PendingSteer{}, errors.New("pending steer does not own the source draft attachments")
 	}
@@ -148,8 +146,7 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 	}
 	update.draft = authoring.Message{}
 	update.steer = &pending
-	key := attachmentRecordKey(pending.sessionID, steerAttachments, pending.draft.CommandID)
-	if err := s.commitSessions([]sessionUpdate{update}, input.records(key)...); err != nil {
+	if err := s.commitSessions([]sessionUpdate{update}, changes...); err != nil {
 		return PendingSteer{}, err
 	}
 

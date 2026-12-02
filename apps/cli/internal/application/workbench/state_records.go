@@ -149,13 +149,6 @@ func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error
 	if err := validatePendingRunSequence(sessionID, state.PendingRuns); err != nil {
 		return err
 	}
-	for index := range state.PendingRuns {
-		pending := &state.PendingRuns[index]
-		if pending.Dispatch != nil {
-			key := attachmentRecordKey(sessionID, startAttachments, pending.Command.CommandID)
-			pending.Dispatch.attachments, pending.Dispatch.attachmentFailure = s.readAttachments(key, pending.Dispatch.AttachmentDigest)
-		}
-	}
 	if state.PendingRollback != nil {
 		if err := state.PendingRollback.Validate(); err != nil {
 			return fmt.Errorf("pending rollback: %w", err)
@@ -173,8 +166,6 @@ func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error
 		if err := pending.validateSession(sessionID); err != nil {
 			return fmt.Errorf("pending steer: %w", err)
 		}
-		key := attachmentRecordKey(sessionID, steerAttachments, pending.draft.CommandID)
-		pending.attachments, pending.attachmentFailure = s.readAttachments(key, pending.attachmentDigest)
 		steer = &pending
 	}
 	s.installSessionState(sessionID, sessionAuthoring{

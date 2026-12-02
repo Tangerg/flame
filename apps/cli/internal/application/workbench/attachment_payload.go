@@ -7,7 +7,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -44,7 +43,6 @@ func attachmentRecordKey(sessionID string, operation attachmentOperation, comman
 type PreparedAttachments struct {
 	owner   *Store
 	message authoring.Message
-	blocks  []protocol.ContentBlock
 	digest  attachmentDigest
 	encoded []byte
 }
@@ -59,42 +57,33 @@ func (s *Store) PrepareAttachments(ctx context.Context, message authoring.Messag
 	if len(attachments) == 0 {
 		return nil, nil
 	}
-	prepared := &PreparedAttachments{owner: s, message: message.Clone(), blocks: slices.Clone(attachments)}
-	encoded, err := json.Marshal(prepared.blocks, stateJSONOptions)
+	encoded, err := json.Marshal(attachments, stateJSONOptions)
 	if err != nil {
 		return nil, fmt.Errorf("encode prepared attachments: %w", err)
 	}
 	if int64(len(encoded)) > maximumAttachmentRecordBytes {
 		return nil, errors.New("encoded attachments exceed the attachment budget")
 	}
-	prepared.digest = attachmentDigest(fmt.Sprintf("%x", sha256.Sum256(encoded)))
-	prepared.encoded = encoded
+	digest := attachmentDigest(fmt.Sprintf("%x", sha256.Sum256(encoded)))
 	if err := context.Cause(ctx); err != nil {
 		return nil, err
 	}
-	return prepared, nil
+	return &PreparedAttachments{owner: s, message: message.Clone(), digest: digest, encoded: encoded}, nil
 }
 
-func (p *PreparedAttachments) bind(s *Store, message authoring.Message) ([]protocol.ContentBlock, attachmentDigest, error) {
+func (p *PreparedAttachments) bind(s *Store, message authoring.Message, key string) (attachmentDigest, []RecordChange, error) {
 	if p == nil {
-		return nil, "", message.ValidateAttachmentContent(nil)
+		return "", nil, message.ValidateAttachmentContent(nil)
 	}
 	if p.owner != s || !p.message.Equal(message) {
-		return nil, "", errors.New("prepared attachments belong to another store or message")
+		return "", nil, errors.New("prepared attachments belong to another store or message")
 	}
-	return slices.Clone(p.blocks), p.digest, nil
+	return p.digest, []RecordChange{{Key: key, Body: p.encoded}}, nil
 }
 
-func (p *PreparedAttachments) records(key string) []RecordChange {
-	if p == nil || p.encoded == nil {
-		return nil
-	}
-	return []RecordChange{{Key: key, Body: p.encoded}}
-}
-
-func (s *Store) readAttachments(key string, digest attachmentDigest) ([]protocol.ContentBlock, error) {
+func (s *Store) replayInput(message authoring.Message, key string, digest attachmentDigest) ([]protocol.ContentBlock, error) {
 	if digest == "" {
-		return nil, nil
+		return message.InputWithAttachments(nil)
 	}
 	if err := digest.validate(); err != nil {
 		return nil, err
@@ -113,30 +102,48 @@ func (s *Store) readAttachments(key string, digest attachmentDigest) ([]protocol
 	if len(attachments) == 0 {
 		return nil, fmt.Errorf("%w: content is empty", authoring.ErrCommandInputUnavailable)
 	}
-	return attachments, nil
+	return message.InputWithAttachments(attachments)
 }
 
-func (p PendingRun) ReplayCommand() (authoring.StartRun, error) {
+func (s *Store) ReplayStart(sessionID string, commandID authoring.CommandID) (authoring.StartRun, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.dispatchReadyLocked(); err != nil {
+		return authoring.StartRun{}, err
+	}
+	pending, err := s.queue.current(sessionID, commandID)
+	if err != nil {
+		return authoring.StartRun{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+	}
+	return s.startCommand(pending)
+}
+
+func (s *Store) startCommand(p PendingRun) (authoring.StartRun, error) {
 	if p.Dispatch == nil {
 		return authoring.StartRun{}, errors.New("queued run has no replayable dispatch")
 	}
-	if p.Dispatch.attachmentFailure != nil {
-		return authoring.StartRun{}, p.Dispatch.attachmentFailure
-	}
-	input, err := p.Command.Message.InputWithAttachments(p.Dispatch.attachments)
+	key := attachmentRecordKey(p.Command.SessionID, startAttachments, p.Command.CommandID)
+	input, err := s.replayInput(p.Command.Message, key, p.Dispatch.AttachmentDigest)
 	if err != nil {
 		return authoring.StartRun{}, err
 	}
 	return authoring.StartRun{RunStartParameters: p.Command.RunStartParameters.Clone(), Input: input}, nil
 }
 
-func (p PendingSteer) ReplayCommand() (authoring.SteerRun, error) {
-	if p.attachmentFailure != nil {
-		return authoring.SteerRun{}, p.attachmentFailure
+func (s *Store) ReplaySteer(sessionID string, commandID authoring.CommandID) (authoring.SteerRun, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.dispatchReadyLocked(); err != nil {
+		return authoring.SteerRun{}, err
 	}
-	input, err := p.draft.Message.InputWithAttachments(p.attachments)
+	pending, err := s.sessions[sessionID].requireSteer(commandID)
+	if err != nil {
+		return authoring.SteerRun{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+	}
+	key := attachmentRecordKey(sessionID, steerAttachments, commandID)
+	input, err := s.replayInput(pending.draft.Message, key, pending.attachmentDigest)
 	if err != nil {
 		return authoring.SteerRun{}, err
 	}
-	return authoring.SteerRun{SteerTarget: p.draft.SteerTarget, Input: input}, nil
+	return authoring.SteerRun{SteerTarget: pending.draft.SteerTarget, Input: input}, nil
 }
