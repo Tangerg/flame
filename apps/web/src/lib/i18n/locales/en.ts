@@ -865,6 +865,7 @@ export const en = {
   "message.mermaid.zoomIn": "Zoom in diagram",
   "message.mermaid.zoomOut": "Zoom out diagram",
   "file.range": "Lines {{start}}–{{end}} of {{total}}",
+  "file.range.single": "Line {{line}} of {{total}}",
   "file.copyPath": "Copy path",
 
   "file.reveal": "Show in Finder",

@@ -324,5 +324,8 @@ export function fileRangeSummary(
   t: ReturnType<typeof useT>,
   data: { startLine: number; endLine: number; totalLines: number },
 ): string {
+  if (data.startLine === data.endLine) {
+    return t("file.range.single", { line: data.startLine, total: data.totalLines });
+  }
   return t("file.range", { start: data.startLine, end: data.endLine, total: data.totalLines });
 }

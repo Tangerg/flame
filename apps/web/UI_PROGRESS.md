@@ -5579,9 +5579,42 @@ and `git diff --check` passed. Scoped interface and Web Design
 Guidelines review covered the loading, rejection and recovery states.
 [Lab reproduction](lab/README.md#use)
 
-The last accepted window used both range endpoints in the header and
-rendered `第 360–360 行，共 360 行`. Compare that single-line case with
-a multi-line range and keep the current total visible.
+#### Name a one-line partial read
+
+At `db5e1a6c3`, opening `line-window.txt` from Files in Workspace
+`dock-files` with `agent-state=idle` and jumping to line 360 showed
+**Lines 360–360 of 360** above one source line. In Chinese, jumping to
+line 2 and using **Show 1 earlier line** also produced a repeated
+endpoint for the accepted first line.
+
+The file reader now chooses a complete localized phrase when the
+accepted window begins and ends on the same line. The file total stays
+with the line number. The existing multi-line summary and whole-file
+presentation still apply to their respective reads.
+
+- Signed Wails at Actual Size, 1121 × 950, a 320 px Dock and 18 px text
+  showed **Line 360 of 360** above the marked Source line in English
+  light with motion off. The full file kept its short identity and
+  a jump to line 40 showed **Lines 40–240 of 360**. Escape focused
+  the exact Files row and Command-L resumed the draft.
+- Chinese dark with Blue (`#3B82F6`) and full motion showed
+  `第 360 行，共 360 行` at the end. From lines 2–202, **Show 1 earlier
+  line** showed `第 1 行，共 360 行` with Source line 1. Focus stayed in
+  the reader as the paging action retired. Pointer Back focused the
+  same Files row, and the Chinese draft accepted more text.
+
+The native checks used the captured file in the loopback Lab. Web
+typecheck, 93 contracts, 933 keys across eight locales, bootstrap
+projections, published component resource checks, five Lab documents,
+26 bundle tests and the production artifact graph, workspace
+boundaries, scoped formatting and `git diff --check` passed. The
+scoped interface and Web Design Guidelines reviews found no
+actionable regressions.
+[Lab reproduction](lab/README.md#use)
+
+The next replay can hold and reject **Show 1 earlier line** from
+lines 2–202. Check how the error identifies the requested line
+while the accepted page stays readable.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

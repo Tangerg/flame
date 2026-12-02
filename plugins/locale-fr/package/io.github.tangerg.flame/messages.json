@@ -824,6 +824,7 @@
   "message.mermaid.zoomIn": "Agrandir le diagramme",
   "message.mermaid.zoomOut": "Réduire le diagramme",
   "file.range": "Lignes {{start}}–{{end}} sur {{total}}",
+  "file.range.single": "Ligne {{line}} sur {{total}}",
   "file.copyPath": "Copier le chemin",
   "file.reveal": "Afficher dans le Finder",
   "file.openFailed": "Impossible d’ouvrir {{path}}. Réessayez.",
