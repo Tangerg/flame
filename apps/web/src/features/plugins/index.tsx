@@ -23,8 +23,8 @@ export function createInstalledPluginLoader(installed: InstalledPluginsOwner) {
         order: -20,
         component: () => <RealmReloadNotice owner={installed} />,
       });
-      installed.start(ctx, ctx.dependencies.runtime);
       ctx.lifetime.defer(installed.dispose);
+      installed.start(ctx, ctx.dependencies.runtime);
     },
   });
 }

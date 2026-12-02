@@ -1,6 +1,9 @@
 import { QueryObserver } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
-import { createSidecarClient } from "@flame/runtime-client";
+import { describe, expect, it, vi } from "vitest";
+import { ContributionScope } from "@/extensions/contributionScope";
+import { usePluginErrorStore } from "@/extensions/errors";
+import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
+import { createSidecarClient, type FlameClient } from "@flame/runtime-client";
 import { HTTP_HEADERS, type PluginInstallation } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
@@ -23,6 +26,39 @@ import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
   const fixture = useRuntimeFixture("plugin-catalog");
+
+  function createCatalog(client: () => FlameClient) {
+    const workspace = createWorkspace(
+      createMemoryNavigator(),
+      { kind: "web", openPath: async () => false, revealPath: async () => false },
+      () => false,
+    );
+    const appearance = createAppearanceStore(() => localStorage);
+    const namespace = fixture.negotiated?.limits.idempotency.namespace;
+    if (!namespace) throw new Error("the Runtime store was not negotiated");
+    const installed = createInstalledPlugins(
+      {
+        client,
+        useStoreNamespace: () => namespace,
+        openBrowserRealmClient: () => fixture.createRuntimeClient(),
+      },
+      workspace.access,
+      {
+        preference: {
+          read: appearance.getState,
+          edit: appearance.getState,
+          subscribe: appearance.subscribe,
+        },
+        appearance: createAppearanceProjection(),
+        system: { scheme: () => "light", subscribe: () => () => {} },
+        fonts: { isAvailable: () => false, hasTabularFigures: () => false },
+      },
+      async () => {
+        throw new Error("the test does not save files");
+      },
+    );
+    return { installed, workspace };
+  }
 
   it("installs the background panel separately from the Project policy", async () => {
     const panel = (await fixture.client.plugins.list()).data.find(
@@ -67,6 +103,120 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       await fixture.client.plugins.setEnablement({ installationId: panel.id, enabled: true });
     }
   });
+
+  it.each(["initial", "connected", "failed cleanup"] as const)(
+    "retires a rejected installed generation (%s)",
+    async (phase) => {
+      const connection = createRuntimeConnectionProjection();
+      const client = fixture.client;
+      const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+      const inspector = runtimeServiceInspector(() => ({
+        endpoint: fixture.baseUrl,
+        client,
+        sidecar,
+      }));
+      const admit = Promise.withResolvers<void>();
+      connection.start({
+        async inspect(signal) {
+          await admit.promise;
+          return inspector.inspect(signal);
+        },
+      });
+      const rollback = Promise.withResolvers<void>();
+      const retiring = Promise.withResolvers<void>();
+      const retried = Promise.withResolvers<void>();
+      const cleanupError = "generation resource refused release";
+      const cleanupReported = Promise.withResolvers<void>();
+      const stopReports = usePluginErrorStore.subscribe(({ log }) => {
+        if (
+          log.at(-1)?.message.includes(cleanupError) ||
+          log.at(-1)?.detail?.includes(cleanupError)
+        )
+          cleanupReported.resolve();
+      });
+      vi.stubGlobal("CSS", { supports: () => false });
+      let attempts = 0;
+      const unavailable = new Proxy(client, {
+        get(target, key) {
+          if (key === "plugins") throw new Error("injected generation registration failure");
+          return Reflect.get(target, key);
+        },
+      });
+      const { installed, workspace } = createCatalog(() => {
+        if (++attempts === 1) return unavailable;
+        retried.resolve();
+        return client;
+      });
+      const child = ContributionScope.prototype.child;
+      let armed = true;
+      const inject = vi.spyOn(ContributionScope.prototype, "child").mockImplementation(function (
+        this: ContributionScope,
+        label,
+      ) {
+        const scope = child.call(this, label);
+        if (armed && connection.stream.connectionGeneration()) {
+          armed = false;
+          scope.lifetime.defer(async () => {
+            retiring.resolve();
+            await rollback.promise;
+            if (phase === "failed cleanup") throw new Error(cleanupError);
+          });
+        }
+        return scope;
+      });
+      let host: Awaited<ReturnType<typeof startKernel>> | undefined;
+      try {
+        if (phase !== "connected") {
+          admit.resolve();
+          await connection.status.refresh();
+        }
+        host = await startKernel([
+          definePlugin({
+            name: "test.runtime-generations",
+            provides: { stream: RUNTIME_STREAM },
+            setup: () => ({ stream: connection.stream }),
+          }),
+          createInstalledPluginLoader(installed),
+        ]);
+        if (phase === "connected") {
+          admit.resolve();
+          await connection.status.refresh();
+        }
+        await within(retiring.promise, "generation rollback");
+        const previous = connection.stream.connectionGeneration();
+        if (!previous) throw new Error("missing first generation");
+        connection.stream.reportConnectionLoss(previous);
+        await connection.status.refresh();
+        expect(attempts).toBe(1);
+        rollback.resolve();
+        if (phase === "failed cleanup") {
+          await within(cleanupReported.promise, "failed retirement diagnostic");
+          await expect(installed.dispose()).rejects.toThrow();
+          expect(installed.access.captureOperations()).toBeNull();
+          expect(attempts).toBe(1);
+        } else {
+          await within(retried.promise, "next installed generation");
+          expect((await installed.access.captureOperations()!.list()).data.length).toBeGreaterThan(
+            0,
+          );
+        }
+      } finally {
+        admit.resolve();
+        rollback.resolve();
+        try {
+          if (host && phase === "failed cleanup") await expect(stopKernel(host)).rejects.toThrow();
+          else if (host) await stopKernel(host);
+        } finally {
+          inject.mockRestore();
+          stopReports();
+          vi.unstubAllGlobals();
+          workspace.dispose();
+          connection.dispose();
+        }
+      }
+    },
+    30_000,
+  );
 
   it("checks one original provider selection and refreshes only after confirmation", async () => {
     const provider = (await fixture.client.plugins.listProviders()).data.find(
@@ -151,39 +301,11 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     });
     const endpoint = () => fixture.baseUrl;
     const web = openWebSession(client, endpoint(), "");
-    const workspace = createWorkspace(
-      createMemoryNavigator(),
-      { kind: "web", openPath: async () => false, revealPath: async () => false },
-      () => false,
-    );
-    const appearance = createAppearanceStore(() => localStorage);
-    const namespace = fixture.negotiated?.limits.idempotency.namespace;
-    if (!namespace) throw new Error("the Runtime store was not negotiated");
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
     web.connection.start(
       runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
     );
-    const installed = createInstalledPlugins(
-      {
-        client: () => client,
-        useStoreNamespace: () => namespace,
-        openBrowserRealmClient: () => fixture.createRuntimeClient(),
-      },
-      workspace.access,
-      {
-        preference: {
-          read: appearance.getState,
-          edit: appearance.getState,
-          subscribe: appearance.subscribe,
-        },
-        appearance: createAppearanceProjection(),
-        system: { scheme: () => "light", subscribe: () => () => {} },
-        fonts: { isAvailable: () => false, hasTabularFigures: () => false },
-      },
-      async () => {
-        throw new Error("the test does not save files");
-      },
-    );
+    const { installed, workspace } = createCatalog(() => client);
     const realizedChange = Promise.withResolvers<void>();
     let observations = 0;
     const stopObserving = installed.access.workflows.subscribe(() => {

@@ -78,15 +78,19 @@ function selectContributions<T>(
   return visible.sort(([, a], [, b]) => sortKey(a) - sortKey(b)).map(([id]) => id);
 }
 
+export function retainPoint<T>(owner: Host, point: ExtensionPoint<T>, onChange: () => void) {
+  return retainContributions(
+    owner.contributions(point.token),
+    (values) => selectContributions(point, values),
+    onChange,
+  );
+}
+
 export function contributionsTo<T>(point: ExtensionPoint<T>): ReadonlyArray<Contribution<T>> {
   if (!host) return NOTHING;
   const cached = views.get(point.id);
   if (cached) return cached.get() as ReadonlyArray<Contribution<T>>;
-  const view = retainContributions(
-    host.contributions(point.token),
-    (values) => selectContributions(point, values),
-    announce,
-  );
+  const view = retainPoint(host, point, announce);
   views.set(point.id, view);
   return view.get();
 }

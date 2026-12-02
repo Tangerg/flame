@@ -1,4 +1,5 @@
 import {
+  disposeSymbol,
   isRestoredCancellation,
   createResourceAuthority,
   createHost,
@@ -7,7 +8,7 @@ import {
 } from "dougong";
 import { reportPluginError } from "@/extensions/errors";
 import { logKernelRecord } from "@/extensions/hostLog";
-import { contributionsTo, publishKernel, retractKernel } from "@/extensions/kernel";
+import { publishKernel, retainPoint, retractKernel } from "@/extensions/kernel";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 const resourceAuthority = createResourceAuthority();
 
@@ -32,7 +33,7 @@ export async function startKernel(
     await host.start(signal);
     signal?.throwIfAborted();
     publishKernel(host);
-    fireReadyHandlers();
+    fireReadyHandlers(host);
     return host;
   } catch (error) {
     try {
@@ -52,12 +53,17 @@ export async function stopKernel(host: Host): Promise<void> {
   await host.stop();
 }
 
-function fireReadyHandlers(): void {
-  for (const entry of contributionsTo(READY_HANDLER)) {
-    try {
-      entry.item();
-    } catch (error) {
-      reportPluginError(entry.plugin, "setup", error);
+function fireReadyHandlers(host: Host): void {
+  const ready = retainPoint(host, READY_HANDLER, () => {});
+  try {
+    for (const entry of ready.get()) {
+      try {
+        entry.item();
+      } catch (error) {
+        reportPluginError(entry.plugin, "setup", error);
+      }
     }
+  } finally {
+    ready[disposeSymbol]();
   }
 }

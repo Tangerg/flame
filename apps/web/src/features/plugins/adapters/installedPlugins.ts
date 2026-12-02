@@ -5,13 +5,17 @@ import { observe, type AsyncDisposable } from "@dougongjs/reactive";
 import { type FlameClient } from "@flame/runtime-client";
 import { type ComponentContext } from "@flame/component-sdk";
 import { type PluginContext } from "@/extensions/definePlugin";
+import { reportPluginError } from "@/extensions/errors";
 import { type RuntimeStream, followRuntimeGeneration } from "@/features/connection/public/services";
 import { registerPackageContributions } from "@/features/plugins/contributions";
 import {
   ComponentModules,
   type OpenBrowserRealmClient,
 } from "@/features/plugins/adapters/componentModules";
-import { createInstalledPackageState } from "@/features/plugins/adapters/packages";
+import {
+  createInstalledPackageState,
+  INSTALLED_PLUGIN_LOADER,
+} from "@/features/plugins/adapters/packages";
 import { type ReactNode } from "react";
 
 interface InstalledPluginConnection {
@@ -59,7 +63,8 @@ export function createInstalledPlugins(
           },
         },
         (generation, scope) => {
-          if (generation) {
+          if (!generation) return;
+          try {
             registerPackageContributions(
               access,
               scope,
@@ -70,6 +75,12 @@ export function createInstalledPlugins(
               themeAccess,
               saveFile,
             );
+          } catch (error) {
+            // observe joins this same child exit before admitting the next generation.
+            void scope[asyncDisposeSymbol]().catch((cleanup) =>
+              reportPluginError(INSTALLED_PLUGIN_LOADER, "setup", cleanup),
+            );
+            reportPluginError(INSTALLED_PLUGIN_LOADER, "setup", error);
           }
         },
       );
