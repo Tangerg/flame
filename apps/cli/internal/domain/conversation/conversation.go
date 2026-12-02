@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
@@ -30,7 +31,7 @@ func (c Phase) Valid() bool {
 }
 
 type Conversation struct {
-	blocks     []Block
+	blocks     []transcriptBlock
 	plan       *protocol.Plan
 	interrupts []Interrupt
 
@@ -42,16 +43,36 @@ type Conversation struct {
 	runs                  map[string]Run
 	runOrder              []string
 	index                 map[string]int
-	textStreams           map[string]StreamedText
 	snapshotSegmentsByRun map[string]string
+}
+
+type transcriptBlock struct {
+	Block
+	preview *strings.Builder
+}
+
+func (b *transcriptBlock) appendText(text string) {
+	if b.preview == nil {
+		b.preview = new(strings.Builder)
+		b.preview.WriteString(b.Text)
+		b.Text = ""
+	}
+	b.preview.WriteString(text)
+}
+
+func (b *transcriptBlock) view() Block {
+	view := b.Block
+	if b.preview != nil {
+		view.Text = b.preview.String()
+	}
+	return view
 }
 
 func New() *Conversation {
 	return &Conversation{
-		seen:        make(map[string]RunEvent),
-		runs:        make(map[string]Run),
-		index:       make(map[string]int),
-		textStreams: make(map[string]StreamedText),
+		seen:  make(map[string]RunEvent),
+		runs:  make(map[string]Run),
+		index: make(map[string]int),
 	}
 }
 
@@ -62,7 +83,13 @@ func (c *Conversation) ValidateInterruptReview(rootRunID string, interrupts []In
 	return nil
 }
 
-func (c *Conversation) Blocks() []Block { return cloneBlocks(c.blocks) }
+func (c *Conversation) Blocks() []Block {
+	blocks := make([]Block, len(c.blocks))
+	for index := range c.blocks {
+		blocks[index] = c.blocks[index].view().Clone()
+	}
+	return blocks
+}
 
 func (c *Conversation) Plan() *protocol.Plan { return ClonePlan(c.plan) }
 
@@ -153,8 +180,8 @@ func (c *Conversation) MatchesSnapshot(snapshot SessionSnapshot) bool {
 	if len(c.blocks) != len(expected.blocks) {
 		return false
 	}
-	for index, block := range c.blocks {
-		if !block.Equal(expected.blocks[index]) {
+	for index := range c.blocks {
+		if !c.blocks[index].view().Equal(expected.blocks[index].view()) {
 			return false
 		}
 	}
@@ -194,7 +221,6 @@ func (c *Conversation) ClearPresentation() {
 		c.starting = false
 	}
 	c.index = make(map[string]int)
-	c.textStreams = make(map[string]StreamedText)
 }
 
 func (c *Conversation) startBlock(block Block) error {
@@ -204,9 +230,6 @@ func (c *Conversation) startBlock(block Block) error {
 		return fmt.Errorf("%w: block %s started twice", errInvalidTransition, block.ID)
 	}
 	c.appendBlock(key, block)
-	if block.Kind == BlockAssistant || block.Kind == BlockReasoning {
-		c.textStreams[key] = NewStreamedText(block.Text)
-	}
 	return nil
 }
 
@@ -221,17 +244,16 @@ func (c *Conversation) completeBlock(block Block) error {
 	if c.blocks[at].Status != BlockStatusRunning {
 		return fmt.Errorf("%w: block %s completed twice", errInvalidTransition, block.ID)
 	}
-	if err := validateBlockIdentity(c.blocks[at], block); err != nil {
+	if err := validateBlockIdentity(c.blocks[at].Block, block); err != nil {
 		return err
 	}
-	c.blocks[at] = block.Clone()
-	delete(c.textStreams, key)
+	c.blocks[at] = transcriptBlock{Block: block.Clone()}
 	return nil
 }
 
 func (c *Conversation) appendBlock(key string, block Block) {
 	c.index[key] = len(c.blocks)
-	c.blocks = append(c.blocks, block.Clone())
+	c.blocks = append(c.blocks, transcriptBlock{Block: block.Clone()})
 }
 
 func validateBlockIdentity(started, completed Block) error {
@@ -260,9 +282,6 @@ func (c *Conversation) ensureStorage() {
 	if c.runs == nil {
 		c.runs = make(map[string]Run)
 	}
-	if c.textStreams == nil {
-		c.textStreams = make(map[string]StreamedText)
-	}
 }
 
 func (c *Conversation) rememberRun(run Run) {
@@ -270,18 +289,6 @@ func (c *Conversation) rememberRun(run Run) {
 		c.runOrder = append(c.runOrder, run.ID)
 	}
 	c.runs[run.ID] = run.Clone()
-}
-
-func (c *Conversation) rebuildBlockIndex() {
-	c.index = make(map[string]int, len(c.blocks))
-	c.textStreams = make(map[string]StreamedText)
-	for i, block := range c.blocks {
-		key := BlockKey(block.RunID, block.ID)
-		c.index[key] = i
-		if block.Status == BlockStatusRunning && (block.Kind == BlockAssistant || block.Kind == BlockReasoning) {
-			c.textStreams[key] = NewStreamedText(block.Text)
-		}
-	}
 }
 
 func (c *Conversation) hasOpenBlocksForRun(runID string) bool {

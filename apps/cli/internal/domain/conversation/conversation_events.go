@@ -63,7 +63,7 @@ func (c *Conversation) alreadyProjected(envelope RunEvent) (bool, error) {
 	}
 	if completed, ok := event.(BlockCompleted); ok && completed.Block.Kind == BlockQuestion {
 		if at, exists := c.index[BlockKey(completed.Block.RunID, completed.Block.ID)]; exists &&
-			c.blocks[at].Status != BlockStatusRunning && c.blocks[at].Equal(completed.Block) {
+			c.blocks[at].Status != BlockStatusRunning && c.blocks[at].Block.Equal(completed.Block) {
 			return true, nil
 		}
 	}
@@ -207,12 +207,7 @@ func (c *Conversation) applyBlockDelta(runID string, event BlockDelta) error {
 	block := &c.blocks[at]
 	switch block.Kind {
 	case BlockAssistant, BlockReasoning:
-		stream, err := c.textStreams[key].Append(event)
-		if err != nil {
-			return fmt.Errorf("%w: block %s: %w", errInvalidTransition, event.BlockID, err)
-		}
-		c.textStreams[key] = stream
-		block.Text = stream.String()
+		block.appendText(event.Text)
 	case BlockTool:
 		block.Tool.Output += event.Text
 	default:
@@ -265,8 +260,8 @@ func (c *Conversation) applyBlockCompleted(runID string, event BlockCompleted) e
 	if err := c.requireRunRunning(runID, "complete a block"); err != nil {
 		return err
 	}
-	if at, exists := c.index[BlockKey(event.Block.RunID, event.Block.ID)]; exists && answersQuestion(c.blocks[at], event.Block) {
-		c.blocks[at] = event.Block.Clone()
+	if at, exists := c.index[BlockKey(event.Block.RunID, event.Block.ID)]; exists && answersQuestion(c.blocks[at].Block, event.Block) {
+		c.blocks[at] = transcriptBlock{Block: event.Block.Clone()}
 		return nil
 	}
 	return c.completeBlock(event.Block)
@@ -349,7 +344,7 @@ func (c *Conversation) parkRun(runID string, interrupts []Interrupt) error {
 		if !exists {
 			return fmt.Errorf("%w: interrupt references unknown item %s", errInvalidTransition, itemID)
 		}
-		if err := validateInterruptItem(interrupt, c.blocks[at]); err != nil {
+		if err := validateInterruptItem(interrupt, c.blocks[at].Block); err != nil {
 			return fmt.Errorf("%w: %w", errInvalidTransition, err)
 		}
 	}

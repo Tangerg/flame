@@ -105,19 +105,7 @@ func TestProductionACPAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	connect := func() *acp.ClientConn {
-		t.Helper()
-		command := exec.Command(binary, "acp")
-		command.Dir, command.Env, command.Stderr = workspace, environment, os.Stderr
-		conn, err := client.Connect(ctx, acp.NewCommandTransport(&acp.CommandConfig{Command: command}))
-		if err != nil {
-			t.Fatalf("initialize flame acp: %v", err)
-		}
-		t.Cleanup(func() {
-			if err := conn.Close(); err != nil {
-				t.Error(err)
-			}
-		})
-		return conn
+		return connectACPBinary(t, ctx, client, binary, workspace, environment)
 	}
 	conn := connect()
 	info, _ := conn.Negotiated().AgentInfo.Get()
@@ -282,6 +270,115 @@ func TestProductionACPAgent(t *testing.T) {
 	if updates := drainACPUpdates(updates, session.ID()); len(updates) != 0 {
 		t.Fatalf("resuming an ACP session replayed %d updates", len(updates))
 	}
+}
+
+func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
+	binary := buildProductionBinary(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	continueReply := make(chan struct{})
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		send := func(kind, data string) { _, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, data) }
+		send("message_start", `{"type":"message_start","message":{"id":"reply","type":"message","role":"assistant","model":"claude-opus-5","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}`)
+		sendBlock := func(index int, text string) {
+			send("content_block_start", fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":{"type":"text","text":""}}`, index))
+			send("content_block_delta", fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":{"type":"text_delta","text":%q}}`, index, text))
+			send("content_block_stop", fmt.Sprintf(`{"type":"content_block_stop","index":%d}`, index))
+		}
+		sendBlock(0, "Alpha")
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Error(err)
+			return
+		}
+		select {
+		case <-continueReply:
+		case <-r.Context().Done():
+			return
+		}
+		sendBlock(1, "Beta")
+		send("message_delta", `{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`)
+		send("message_stop", `{"type":"message_stop"}`)
+	}))
+	t.Cleanup(provider.Close)
+	environment := terminalTestEnvironment(t, map[string]string{
+		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
+		"FLAME_BASEURL": provider.URL, "FLAME_APIKEY": "test-key",
+		"FLAME_RUNTIME_CONFIG_DIR": t.TempDir(), "FLAME_RUNTIME_TOKEN": "",
+	})
+	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	workspace := t.TempDir()
+	updates := make(chan *acp.SessionNotification, 32)
+	client, err := acp.NewClient(&acp.ClientConfig{
+		SessionUpdate: func(ctx context.Context, _ *acp.ClientConn, note *acp.SessionNotification) {
+			select {
+			case updates <- note:
+			case <-ctx.Done():
+			}
+		},
+		RequestPermission: func(context.Context, *acp.ClientConn, *acp.RequestPermissionRequest) (*acp.RequestPermissionResponse, error) {
+			return nil, errors.New("the text-only fixture requested permission")
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := connectACPBinary(t, ctx, client, binary, workspace, environment)
+	session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: workspace, McpServers: []acp.McpServer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := make(chan error, 1)
+	go func() {
+		reply, err := session.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: "Return two text blocks."}}})
+		if err == nil && reply.StopReason != acp.StopReasonEndTurn {
+			err = fmt.Errorf("stop reason = %s, want end_turn", reply.StopReason)
+		}
+		finished <- err
+	}()
+	for {
+		note := receiveACP(t, ctx, updates)
+		if chunk, ok := note.Update.(*acp.AgentMessageChunk); note.SessionID == session.ID() && ok {
+			if first := acpContentText(chunk.Content); first != "Alpha" {
+				t.Fatalf("first preview = %q", first)
+			}
+			break
+		}
+	}
+	close(continueReply)
+	if err := receiveACP(t, ctx, finished); err != nil {
+		t.Fatalf("ACP prompt failed after receiving a valid two-block answer: %v", err)
+	}
+	if remainder := acpAssistantText(drainACPUpdates(updates, session.ID())); remainder != "Beta" {
+		t.Fatalf("remaining ACP output = %q, want Beta", remainder)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	conn = connectACPBinary(t, ctx, client, binary, workspace, environment)
+	if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{}}); err != nil {
+		t.Fatal(err)
+	}
+	if replay := acpAssistantText(drainACPUpdates(updates, session.ID())); replay != "AlphaBeta" {
+		t.Fatalf("reopened output = %q, want AlphaBeta", replay)
+	}
+}
+
+func connectACPBinary(t *testing.T, ctx context.Context, client *acp.Client, binary, workspace string, environment []string) *acp.ClientConn {
+	t.Helper()
+	command := exec.Command(binary, "acp")
+	command.Dir, command.Env, command.Stderr = workspace, environment, os.Stderr
+	conn, err := client.Connect(ctx, acp.NewCommandTransport(&acp.CommandConfig{Command: command}))
+	if err != nil {
+		t.Fatalf("initialize flame acp: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := conn.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return conn
 }
 
 func startACPCancelPrompt(t *testing.T, ctx context.Context, session *acp.ClientSession, text string, waitForTurn func()) {

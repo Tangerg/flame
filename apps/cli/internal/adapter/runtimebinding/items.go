@@ -38,10 +38,10 @@ func (i *itemProjection) project() error {
 	switch i.source.Type {
 	case protocol.ItemTypeUserMessage:
 		i.block.Kind = conversation.BlockUser
-		return i.projectUserMessage()
+		return i.projectMessage()
 	case protocol.ItemTypeAgentMessage:
 		i.block.Kind = conversation.BlockAssistant
-		return i.projectAgentMessage()
+		return i.projectMessage()
 	case protocol.ItemTypeReasoning:
 		i.block.Kind = conversation.BlockReasoning
 		i.block.Text = i.source.Text
@@ -76,21 +76,15 @@ func (i *itemProjection) project() error {
 	return nil
 }
 
-func (i *itemProjection) projectUserMessage() error {
-	content, err := projectContentValue(i.source.ID, i.source.Content)
-	if err != nil {
-		return err
-	}
-	i.block.Text, i.block.Images, i.block.Attachments = content.text, content.images, content.attachments
-	return nil
-}
-
-func (i *itemProjection) projectAgentMessage() error {
-	content, err := projectContentValue(i.source.ID, i.source.Content)
+func (i *itemProjection) projectMessage() error {
+	content, err := projectMessageContent(i.source.ID, i.block.Kind, i.source.Content)
 	if err != nil {
 		return err
 	}
 	i.block.Text, i.block.Images = content.text, content.images
+	if i.block.Kind == conversation.BlockUser {
+		i.block.Attachments = content.attachments
+	}
 	return nil
 }
 

@@ -21,27 +21,18 @@ type textRenderer struct {
 	err   error
 	scope outputRunScope
 
-	streaming map[string]*plainTextStream
-	pending   map[string]*pendingTextBlock
-	seen      map[string]struct{}
-	shown     map[string]struct{}
-	settled   bool
-	column    bool
-}
-
-type plainTextStream struct {
-	text    conversation.StreamedText
-	emitted strings.Builder
-}
-
-type pendingTextBlock struct {
-	body strings.Builder
+	emitted map[string]*strings.Builder
+	pending map[string]*strings.Builder
+	seen    map[string]struct{}
+	shown   map[string]struct{}
+	settled bool
+	column  bool
 }
 
 func newTextRenderer(w io.Writer) *textRenderer {
 	return &textRenderer{
-		w: w, streaming: make(map[string]*plainTextStream),
-		pending: make(map[string]*pendingTextBlock), seen: make(map[string]struct{}),
+		w: w, emitted: make(map[string]*strings.Builder),
+		pending: make(map[string]*strings.Builder), seen: make(map[string]struct{}),
 		shown: make(map[string]struct{}),
 	}
 }
@@ -109,32 +100,26 @@ func (t *textRenderer) begin(b conversation.Block) {
 		if t.scope.isChild(b.RunID) {
 			t.line("subagent · " + b.RunID)
 		}
-		stream := &plainTextStream{text: conversation.NewStreamedText(b.Text)}
-		stream.emitted.WriteString(b.Text)
-		t.streaming[key] = stream
+		emitted := new(strings.Builder)
+		emitted.WriteString(b.Text)
+		t.emitted[key] = emitted
 		t.write(b.Text)
 	case conversation.BlockReasoning, conversation.BlockTool, conversation.BlockUser, conversation.BlockQuestion, conversation.BlockNotice, conversation.BlockError:
-		pending := &pendingTextBlock{}
-		pending.body.WriteString(b.Text)
+		pending := new(strings.Builder)
+		pending.WriteString(b.Text)
 		t.pending[key] = pending
 	}
 }
 
 func (t *textRenderer) delta(runID string, d conversation.BlockDelta) {
 	key := conversation.BlockKey(runID, d.BlockID)
-	if stream := t.streaming[key]; stream != nil {
-		text, err := stream.text.Append(d)
-		if err != nil {
-			t.err = fmt.Errorf("render text delta %s: %w", d.BlockID, err)
-			return
-		}
-		stream.text = text
+	if emitted := t.emitted[key]; emitted != nil {
 		t.write(d.Text)
-		stream.emitted.WriteString(d.Text)
+		emitted.WriteString(d.Text)
 		return
 	}
 	if pending := t.pending[key]; pending != nil {
-		pending.body.WriteString(d.Text)
+		pending.WriteString(d.Text)
 	}
 }
 
@@ -144,10 +129,10 @@ func (t *textRenderer) finish(b conversation.Block) {
 		return
 	}
 	t.seen[key] = struct{}{}
-	if stream := t.streaming[key]; stream != nil {
-		delete(t.streaming, key)
+	if stream := t.emitted[key]; stream != nil {
+		delete(t.emitted, key)
 		authoritative := b.Text
-		emitted := stream.emitted.String()
+		emitted := stream.String()
 		if strings.HasPrefix(authoritative, emitted) {
 			t.write(strings.TrimPrefix(authoritative, emitted))
 		} else if authoritative != emitted {
@@ -207,7 +192,7 @@ func (t *textRenderer) Reconcile(snapshot conversation.SessionSnapshot) error {
 
 func (t *textRenderer) resume(block conversation.Block) {
 	key := conversation.BlockKey(block.RunID, block.ID)
-	if _, present := t.streaming[key]; present {
+	if _, present := t.emitted[key]; present {
 		return
 	}
 	if _, present := t.pending[key]; present {
@@ -230,7 +215,7 @@ func (t *textRenderer) completedText(block conversation.Block) string {
 		return block.Text
 	}
 	if pending := t.pending[conversation.BlockKey(block.RunID, block.ID)]; pending != nil {
-		return pending.body.String()
+		return pending.String()
 	}
 	return ""
 }

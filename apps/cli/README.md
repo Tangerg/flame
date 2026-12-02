@@ -34,6 +34,9 @@ Runtime as references in the prompt and use ordinary tool permissions for any
 subsequent access. The editor receives assistant output, tool calls, plans and
 one-time tool approval requests. Use Flame to answer a parked interactive
 question.
+Parts of the same assistant message preserve their original text when streaming,
+completing and reopening a Session. The CLI adds citation and reference details
+after that message's prose.
 
 When the editor cancels a turn, Flame requests cancellation of that Run. A
 provider call with an unconfirmed result can leave a durable `lost` outcome.

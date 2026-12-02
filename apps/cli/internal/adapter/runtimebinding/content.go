@@ -10,6 +10,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -163,14 +164,20 @@ type contentProjection struct {
 	images      []conversation.InlineImage
 }
 
-func projectContentValue(itemID string, content []protocol.ContentBlock) (contentProjection, error) {
+func projectMessageContent(itemID string, kind conversation.BlockKind, content []protocol.ContentBlock) (contentProjection, error) {
+	var prose strings.Builder
 	textParts := make([]string, 0, len(content))
 	attachments := make([]authoring.Attachment, 0, len(content))
 	images := make([]conversation.InlineImage, 0, len(content))
 	for index, block := range content {
 		switch block.Type {
 		case protocol.ContentBlockText:
-			textParts = append(textParts, block.Text)
+			if kind == conversation.BlockAssistant {
+				// Runtime streams prose verbatim. References and citations can follow it at completion.
+				prose.WriteString(block.Text)
+			} else {
+				textParts = append(textParts, block.Text)
+			}
 			for _, citation := range block.Citations {
 				source := citation.Source.Value
 				if citation.Title != "" {
@@ -204,6 +211,9 @@ func projectContentValue(itemID string, content []protocol.ContentBlock) (conten
 		default:
 			return contentProjection{}, fmt.Errorf("item %s content %d has unsupported type %q", itemID, index+1, block.Type)
 		}
+	}
+	if prose.Len() != 0 {
+		textParts = slices.Insert(textParts, 0, prose.String())
 	}
 	return contentProjection{
 		text: strings.Join(textParts, "\n\n"), attachments: attachments, images: images,

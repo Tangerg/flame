@@ -399,9 +399,11 @@ func (c *Conversation) RestoreSnapshot(snapshot SessionSnapshot) error {
 		return err
 	}
 	next := New()
-	next.blocks = cloneBlocks(snapshot.Transcript)
+	next.blocks = make([]transcriptBlock, 0, len(snapshot.Transcript))
+	for _, block := range snapshot.Transcript {
+		next.appendBlock(BlockKey(block.RunID, block.ID), block)
+	}
 	next.plan = ClonePlan(snapshot.Plan)
-	next.rebuildBlockIndex()
 	next.snapshotSegmentsByRun = make(map[string]string)
 	for _, run := range snapshot.Runs {
 		next.rememberRun(run)
@@ -500,12 +502,4 @@ func (f ForkSession) Validate() error {
 type DeleteSession struct {
 	CommandID authoring.CommandID
 	SessionID string
-}
-
-func cloneBlocks(blocks []Block) []Block {
-	out := make([]Block, len(blocks))
-	for i, block := range blocks {
-		out[i] = block.Clone()
-	}
-	return out
 }

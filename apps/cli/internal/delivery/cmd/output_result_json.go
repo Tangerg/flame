@@ -29,12 +29,8 @@ type resultJSONRenderer struct {
 }
 
 type assistantProse struct {
-	blocks []assistantProseBlock
+	blocks []*strings.Builder
 	index  map[string]int
-}
-
-type assistantProseBlock struct {
-	text conversation.StreamedText
 }
 
 func (a *assistantProse) reset() {
@@ -42,55 +38,35 @@ func (a *assistantProse) reset() {
 	a.index = make(map[string]int)
 }
 
-func (a *assistantProse) begin(block conversation.Block) {
-	a.ensureIndex()
-	if at, exists := a.index[block.ID]; exists {
-		a.blocks[at].text = conversation.NewStreamedText(block.Text)
-		return
+func (a *assistantProse) delta(delta conversation.BlockDelta) {
+	if at, exists := a.index[delta.BlockID]; exists {
+		a.blocks[at].WriteString(delta.Text)
 	}
-	a.index[block.ID] = len(a.blocks)
-	a.blocks = append(a.blocks, assistantProseBlock{text: conversation.NewStreamedText(block.Text)})
 }
 
-func (a *assistantProse) delta(delta conversation.BlockDelta) error {
-	a.ensureIndex()
-	at, exists := a.index[delta.BlockID]
-	if !exists {
-		return nil
+func (a *assistantProse) set(block conversation.Block) {
+	if a.index == nil {
+		a.index = make(map[string]int)
 	}
-	text, err := a.blocks[at].text.Append(delta)
-	if err != nil {
-		return err
-	}
-	a.blocks[at].text = text
-	return nil
-}
-
-func (a *assistantProse) complete(block conversation.Block) {
-	a.ensureIndex()
 	at, exists := a.index[block.ID]
 	if !exists {
-		a.index[block.ID] = len(a.blocks)
-		a.blocks = append(a.blocks, assistantProseBlock{})
-		at = len(a.blocks) - 1
+		at = len(a.blocks)
+		a.index[block.ID] = at
+		a.blocks = append(a.blocks, new(strings.Builder))
 	}
-	a.blocks[at].text = conversation.NewStreamedText(block.Text)
+	text := a.blocks[at]
+	text.Reset()
+	text.WriteString(block.Text)
 }
 
 func (a *assistantProse) text() string {
 	parts := make([]string, 0, len(a.blocks))
 	for _, block := range a.blocks {
-		if text := block.text.String(); text != "" {
+		if text := block.String(); text != "" {
 			parts = append(parts, text)
 		}
 	}
 	return strings.Join(parts, "\n\n")
-}
-
-func (a *assistantProse) ensureIndex() {
-	if a.index == nil {
-		a.index = make(map[string]int)
-	}
 }
 
 type resultFrame struct {
@@ -184,7 +160,7 @@ func (r *resultJSONRenderer) Reconcile(snapshot conversation.SessionSnapshot) er
 	}
 	for _, block := range snapshot.Transcript {
 		if block.RunID == targetRunID && block.Status != conversation.BlockStatusRunning && block.Kind == conversation.BlockAssistant {
-			r.prose.complete(block)
+			r.prose.set(block)
 			r.appendImages(block.Images)
 		}
 	}
@@ -214,14 +190,12 @@ func (r *resultJSONRenderer) fold(envelope conversation.RunEvent) {
 			r.startSegment(event.Run)
 		}
 	case conversation.BlockStarted:
-		if r.scope.isRoot(envelope.RunID) {
-			r.begin(event.Block)
+		if r.scope.isRoot(envelope.RunID) && event.Block.Kind == conversation.BlockAssistant {
+			r.prose.set(event.Block)
 		}
 	case conversation.BlockDelta:
 		if r.scope.isRoot(envelope.RunID) {
-			if err := r.prose.delta(event); err != nil {
-				r.err = fmt.Errorf("fold result delta %s: %w", event.BlockID, err)
-			}
+			r.prose.delta(event)
 		}
 	case conversation.RunProgress:
 		if r.scope.isRoot(envelope.RunID) && event.Usage != nil {
@@ -260,18 +234,11 @@ func (r *resultJSONRenderer) finishSegment(runID string, event conversation.Segm
 	}
 }
 
-func (r *resultJSONRenderer) begin(block conversation.Block) {
-	if block.Kind != conversation.BlockAssistant {
-		return
-	}
-	r.prose.begin(block)
-}
-
 func (r *resultJSONRenderer) complete(block conversation.Block) {
 	if block.Kind != conversation.BlockAssistant {
 		return
 	}
-	r.prose.complete(block)
+	r.prose.set(block)
 	r.appendImages(block.Images)
 }
 
