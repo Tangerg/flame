@@ -606,6 +606,7 @@ export const en = {
   "file.error.sub": "It may have moved or live outside the workspace.",
   "file.error.requestedLine": "Couldn’t open from line {{line}}",
   "file.error.requestedRange": "Couldn’t load lines {{start}}–{{end}}",
+  "file.error.requestedRange.single": "Couldn’t load line {{line}}",
   "file.openFromStart": "Open from start",
   "compaction.compacted": "Context automatically compacted",
   "workIndex.showMore": "Show {{count}} more",

@@ -286,11 +286,12 @@ function describeJump(t: Translate, read: FileReadFacts) {
 
 function pageFailure(t: Translate, read: FileReadFacts) {
   if (!read.page || !read.awaitingPrevious || read.error == null) return undefined;
+  const { startLine, endLine } = read.page;
   return {
-    title: t("file.error.requestedRange", {
-      start: read.page.startLine,
-      end: read.page.endLine,
-    }),
+    title:
+      startLine === endLine
+        ? t("file.error.requestedRange.single", { line: startLine })
+        : t("file.error.requestedRange", { start: startLine, end: endLine }),
     sub: "",
     size: "compact" as const,
   };

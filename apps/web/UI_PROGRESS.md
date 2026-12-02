@@ -5612,9 +5612,44 @@ scoped interface and Web Design Guidelines reviews found no
 actionable regressions.
 [Lab reproduction](lab/README.md#use)
 
-The next replay can hold and reject **Show 1 earlier line** from
-lines 2–202. Check how the error identifies the requested line
-while the accepted page stays readable.
+#### Name the line a page failed to load
+
+At `a07423f26`, **Show 1 earlier line** from lines 2–202 of
+`line-window.txt` left that source in view after the read failed. The
+error said **Couldn’t load lines 1–1** in English and
+`无法加载第 1–1 行` in Chinese. The file reader now names a single
+requested line when the page endpoints match. It uses both endpoints
+for a multi-line request.
+
+The loopback Workspace `dock-files` replay held the request for line 1
+and failed it twice, including the automatic retry. Manual Retry
+requested the same line with `fromEnd` set and returned the captured
+source. Both versions ran in signed Wails at Actual Size, 1121 × 950,
+a 320 px Dock and 18 px text.
+
+- In English light with motion off, **Couldn’t load line 1** appeared
+  above lines 2–202. Shift-Tab and Enter activated Retry. The draft
+  accepted more text during the retry and kept focus when line 1
+  arrived. Pointer Back focused the original Files row.
+- In Chinese dark with Blue (`#3B82F6`) and full motion, the error read
+  `无法加载第 1 行` while lines 2–202 were visible. Pointer Retry
+  recovered line 1. From lines 40–240, a failed multi-line read still
+  said `无法加载第 1–39 行`, retained line 40 and recovered lines 1–39
+  on Retry. Back returned to Files, where Command-L resumed the draft.
+
+Web typecheck, 93 contracts, 934 keys across eight locales, bootstrap
+projections, published component resource checks, five Lab documents,
+26 bundle tests and the production artifact graph, workspace
+boundaries, scoped formatting and `git diff --check` passed. The
+scoped interface and Web Design Guidelines reviews covered the
+requested line, retained source and Retry.
+[Lab reproduction](lab/README.md#use)
+
+During the longer Chinese failure replay, lines 2–202 disappeared
+while the same error and Retry remained. Replay past the lifetime
+of an inactive read query. Check whether the file reader keeps the
+accepted read available until a replacement succeeds or the reader
+closes.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

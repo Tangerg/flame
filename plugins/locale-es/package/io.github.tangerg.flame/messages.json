@@ -633,6 +633,7 @@
   "file.error.sub": "Puede haberse movido o estar fuera del espacio de trabajo.",
   "file.error.requestedLine": "No se pudo abrir desde la línea {{line}}",
   "file.error.requestedRange": "No se pudieron cargar las líneas {{start}}–{{end}}",
+  "file.error.requestedRange.single": "No se pudo cargar la línea {{line}}",
   "file.openFromStart": "Abrir desde el principio",
   "composer.key.historyPrevDesc": "Recuperar el mensaje anterior",
   "composer.key.historyNextDesc": "Recuperar el mensaje siguiente",
