@@ -80,10 +80,12 @@ Settings composes public feature controls while features contribute Settings
 panes. These are distinct modules and contracts in the same owner directories.
 Cross-feature imports go through the owning feature's public modules. Review
 cycles and dependency direction at the module level, including type imports
-and re-exports. `tooling/check-source-cycles.mjs` checks authored JavaScript and
+and re-exports. `tooling/check-source-imports.mjs` checks authored JavaScript and
 TypeScript across product, lab, SDK, author and build sources before type erasure.
 Rolldown resolves literal imports with the Web path aliases and StyleX source
-export conditions. Test fixtures and packaged distributions have separate checks. Agent public types expose neutral facts. Installed component
+export conditions. Imports between features must resolve to the target feature’s public directory.
+The app composition root wires the concrete feature implementations. Test fixtures
+and packaged distributions have separate checks. Agent public types expose neutral facts. Installed component
 build checks verify their published modules and resources against the host's
 shared module list.
 

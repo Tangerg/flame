@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { rolldown } from "rolldown";
 import { parseSync, Visitor } from "rolldown/utils";
 import { STYLEX_CONDITIONS } from "../apps/web/stylex.vite.mjs";
@@ -47,6 +47,13 @@ function importsOnly(filename, source) {
   return [...imports].map((id) => `import ${JSON.stringify(id)};`).join("\n");
 }
 
+const featureRoot = resolve(root, "apps/web/src/features") + sep;
+function featurePath(id) {
+  return id.startsWith(featureRoot)
+    ? id.slice(featureRoot.length).split(sep, 2)
+    : [];
+}
+
 const entry = "\0flame-source-graph";
 const bundle = await rolldown({
   cwd: root,
@@ -75,6 +82,18 @@ const bundle = await rolldown({
       resolveId(id) {
         if (id === entry) return entry;
       },
+      moduleParsed({ id, importedIds }) {
+        const [owner] = featurePath(id);
+        if (!owner) return;
+        for (const dependency of importedIds) {
+          const [feature, area] = featurePath(dependency);
+          if (feature && feature !== owner && area !== "public") {
+            throw new Error(
+              `private feature import: ${relative(root, id)} -> ${relative(root, dependency)}`,
+            );
+          }
+        }
+      },
       async load(id) {
         if (id === entry)
           return (
@@ -96,5 +115,5 @@ try {
   await bundle.close();
 }
 console.log(
-  `Checked imports, type references and re-exports in ${sources.size} authored modules.`,
+  `Checked module cycles and Web feature boundaries in ${sources.size} authored modules.`,
 );
