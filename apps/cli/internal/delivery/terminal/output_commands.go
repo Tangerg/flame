@@ -18,6 +18,13 @@ func (a *app) copyLastAssistant() error {
 				return sessionOutputResult{}, err
 			}
 			text, err := snapshot.LastAssistantText()
+			if err != nil && snapshot.BeforeItems != "" {
+				full, readErr := a.runtime.ReadSessionTranscript(ctx, sessionID)
+				if readErr != nil {
+					return sessionOutputResult{}, readErr
+				}
+				text, err = full.LastAssistantText()
+			}
 			return sessionOutputResult{sessionID: sessionID, value: text}, err
 		},
 		func(result sessionOutputResult, err error) {

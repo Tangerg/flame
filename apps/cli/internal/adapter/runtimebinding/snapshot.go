@@ -1,7 +1,6 @@
 package runtimebinding
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -10,62 +9,62 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type coldRead struct {
-	session    protocol.Session
-	runs       []protocol.RunRef
-	items      []protocol.Item
-	plan       *protocol.Plan
-	goal       *protocol.Goal
-	interrupts []protocol.PendingInterruptSet
+func (r *Connection) GetSession(ctx context.Context, sessionID string) (conversation.SessionSnapshot, error) {
+	snapshot, err := r.readSessionSnapshot(ctx, sessionID)
+	if err != nil {
+		return conversation.SessionSnapshot{}, err
+	}
+	return projectSessionSnapshot(snapshot)
 }
 
-func (r *Connection) GetSession(ctx context.Context, sessionID string) (conversation.SessionSnapshot, error) {
+func (r *Connection) ReadSessionTranscript(ctx context.Context, sessionID string) (conversation.SessionSnapshot, error) {
+	snapshot, err := r.readSessionSnapshot(ctx, sessionID)
+	if err != nil {
+		return conversation.SessionSnapshot{}, err
+	}
+	snapshot.Items, err = r.readSnapshotHistory(ctx, snapshot)
+	if err != nil {
+		return conversation.SessionSnapshot{}, err
+	}
+	snapshot.BeforeItems = ""
+	return projectSessionSnapshot(snapshot)
+}
+
+func (r *Connection) readSessionSnapshot(ctx context.Context, sessionID string) (*protocol.SessionSnapshot, error) {
 	request := protocol.GetSessionSnapshotRequest{
 		SessionID: sessionID, IncludeDescendants: r.profile.Supports(protocol.FeatureChildRuns),
 	}
 	if err := protocol.ValidateWireTree(request); err != nil {
-		return conversation.SessionSnapshot{}, fmt.Errorf("get session: %w", err)
+		return nil, fmt.Errorf("get session: %w", err)
 	}
 	snapshot, err := r.client.GetSessionSnapshot(ctx, request, r.callOptions())
 	if err != nil {
-		return conversation.SessionSnapshot{}, classifyError(err)
+		return nil, classifyError(err)
 	}
-	if snapshot == nil {
-		return conversation.SessionSnapshot{}, runtimeContractViolation("get session snapshot returned nil")
+	if err := r.validateSessionSnapshot(sessionID, snapshot); err != nil {
+		return nil, err
 	}
-	material, err := r.snapshotMaterial(ctx, sessionID, snapshot)
-	if err != nil {
-		return conversation.SessionSnapshot{}, err
-	}
-	projected, err := projectSnapshot(material)
-	if err != nil {
-		return conversation.SessionSnapshot{}, runtimeContractViolation("get session projection is invalid: %v", err)
-	}
-	return projected, nil
+	return snapshot, nil
 }
 
-func (r *Connection) snapshotMaterial(ctx context.Context, sessionID string, snapshot *protocol.SessionSnapshot) (coldRead, error) {
+func (r *Connection) validateSessionSnapshot(sessionID string, snapshot *protocol.SessionSnapshot) error {
+	if snapshot == nil {
+		return runtimeContractViolation("get session snapshot returned nil")
+	}
 	if snapshot.Session.ID != sessionID {
-		return coldRead{}, runtimeContractViolation("session snapshot returned session %q for %q", snapshot.Session.ID, sessionID)
+		return runtimeContractViolation("session snapshot returned session %q for %q", snapshot.Session.ID, sessionID)
 	}
 	planEnabled := r.profile.Supports(protocol.FeaturePlan)
 	if planEnabled && snapshot.Plan == nil {
-		return coldRead{}, runtimeContractViolation("get session snapshot omitted plan while the plan feature is enabled")
+		return runtimeContractViolation("get session snapshot omitted plan while the plan feature is enabled")
 	}
 	if !planEnabled && snapshot.Plan != nil {
-		return coldRead{}, runtimeContractViolation("get session snapshot returned plan while the plan feature is disabled")
+		return runtimeContractViolation("get session snapshot returned plan while the plan feature is disabled")
 	}
 	if !r.profile.Supports(protocol.FeatureGoals) && snapshot.Goal != nil {
-		return coldRead{}, runtimeContractViolation("get session snapshot returned goal while the goals feature is disabled")
+		return runtimeContractViolation("get session snapshot returned goal while the goals feature is disabled")
 	}
-	items, err := r.readSnapshotHistory(ctx, snapshot)
-	if err != nil {
-		return coldRead{}, err
-	}
-	return coldRead{
-		session: snapshot.Session, runs: snapshot.Runs, items: items, plan: snapshot.Plan,
-		goal: snapshot.Goal, interrupts: snapshot.Interrupts,
-	}, nil
+	return nil
 }
 
 func (r *Connection) readSnapshotHistory(ctx context.Context, snapshot *protocol.SessionSnapshot) ([]protocol.Item, error) {
@@ -110,21 +109,14 @@ func (r *Connection) subscribeSnapshot(ctx context.Context, input conversation.S
 		release()
 		return conversation.SegmentStream{}, err
 	}
-	material, err := r.snapshotMaterial(streamCtx, input.SessionID, snapshot)
-	if err != nil {
+	if err := r.validateSessionSnapshot(input.SessionID, snapshot); err != nil {
 		release()
 		return conversation.SegmentStream{}, err
 	}
-	for _, run := range material.runs {
-		if run.SessionID != input.SessionID {
-			release()
-			return conversation.SegmentStream{}, runtimeContractViolation("subscribe run snapshot returned run %s from session %s for %s", run.ID, run.SessionID, input.SessionID)
-		}
-	}
-	projected, err := projectSnapshot(material)
+	projected, err := projectSessionSnapshot(snapshot)
 	if err != nil {
 		release()
-		return conversation.SegmentStream{}, runtimeContractViolation("subscribe run snapshot projection is invalid: %v", err)
+		return conversation.SegmentStream{}, err
 	}
 	stream.Snapshot = &projected
 	events := stream.Events
@@ -135,46 +127,54 @@ func (r *Connection) subscribeSnapshot(ctx context.Context, input conversation.S
 	return stream, nil
 }
 
-func projectSnapshot(read coldRead) (conversation.SessionSnapshot, error) {
-	snapshot := conversation.SessionSnapshot{
-		Session:    projectSession(read.session),
-		Transcript: make([]conversation.Block, 0, len(read.items)),
+func projectSessionSnapshot(read *protocol.SessionSnapshot) (conversation.SessionSnapshot, error) {
+	snapshot, err := projectSnapshot(read)
+	if err == nil {
+		err = snapshot.Validate()
 	}
-	for _, value := range read.items {
+	if err != nil {
+		return conversation.SessionSnapshot{}, runtimeContractViolation("session %s snapshot projection is invalid: %v", read.Session.ID, err)
+	}
+	return snapshot, nil
+}
+
+func projectSnapshot(read *protocol.SessionSnapshot) (conversation.SessionSnapshot, error) {
+	snapshot := conversation.SessionSnapshot{
+		Session:     projectSession(read.Session),
+		Transcript:  make([]conversation.Block, 0, len(read.Items)),
+		BeforeItems: read.BeforeItems,
+	}
+	for _, value := range read.Items {
 		block, projectItemErr := projectItem(value)
 		if projectItemErr != nil {
 			return conversation.SessionSnapshot{}, projectItemErr
 		}
 		snapshot.Transcript = append(snapshot.Transcript, block)
 	}
-	orderedRuns := slices.Clone(read.runs)
-	slices.SortFunc(orderedRuns, func(first, second protocol.RunRef) int {
-		return cmp.Or(first.CreatedAt.Compare(second.CreatedAt), cmp.Compare(first.ID, second.ID))
-	})
-	snapshot.Runs = make([]conversation.Run, 0, len(orderedRuns))
-	for _, value := range orderedRuns {
+	snapshot.Runs = make([]conversation.Run, 0, len(read.Runs))
+	for _, value := range read.Runs {
 		run, projectRunErr := projectRun(value)
 		if projectRunErr != nil {
 			return conversation.SessionSnapshot{}, projectRunErr
 		}
 		snapshot.Runs = append(snapshot.Runs, run)
 	}
-	if read.plan != nil {
-		plan, err := projectPlan(read.plan)
+	if read.Plan != nil {
+		plan, err := projectPlan(read.Plan)
 		if err != nil {
 			return conversation.SessionSnapshot{}, err
 		}
 		snapshot.Plan = plan
 	}
-	if read.goal != nil {
-		projected := cloneGoal(*read.goal)
+	if read.Goal != nil {
+		projected := cloneGoal(*read.Goal)
 		snapshot.Goal = &projected
 	}
 	if active, ok := snapshot.ActiveRun(); ok && active.Status == protocol.RunStatusWaiting {
-		if len(read.interrupts) != 1 {
-			return conversation.SessionSnapshot{}, fmt.Errorf("waiting run %s has %d pending interrupt sets", active.ID, len(read.interrupts))
+		if len(read.Interrupts) != 1 {
+			return conversation.SessionSnapshot{}, fmt.Errorf("waiting run %s has %d pending interrupt sets", active.ID, len(read.Interrupts))
 		}
-		set := read.interrupts[0]
+		set := read.Interrupts[0]
 		if set.SessionID != snapshot.Session.ID {
 			return conversation.SessionSnapshot{}, fmt.Errorf("waiting run %s has a pending interrupt set for session %s", active.ID, set.SessionID)
 		}
@@ -186,7 +186,7 @@ func projectSnapshot(read coldRead) (conversation.SessionSnapshot, error) {
 			return conversation.SessionSnapshot{}, err
 		}
 		snapshot.Interrupts = interrupts
-	} else if len(read.interrupts) != 0 {
+	} else if len(read.Interrupts) != 0 {
 		return conversation.SessionSnapshot{}, fmt.Errorf("session %s has interrupts without a waiting root run", snapshot.Session.ID)
 	}
 	return snapshot, nil

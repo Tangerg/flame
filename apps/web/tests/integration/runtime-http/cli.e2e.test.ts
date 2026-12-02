@@ -120,6 +120,46 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     }
   }, 30_000);
 
+  it("reads the earlier pages when asked to show a saved transcript", async () => {
+    const session = await fixture.client.sessions.create({
+      workspace: { path: fixture.root },
+      title: "Paged CLI transcript",
+    });
+    const sessionId = asSessionId(session.id);
+    const originalPrompt = "E2E_RUN preserve this earlier CLI input.";
+    const opened = await fixture.client.runs.start({
+      sessionId,
+      input: [{ type: "text", text: originalPrompt }],
+    });
+    await collectRunEvents(originalOpeningEvents(opened));
+
+    const { artifact } = await fixture.client.sessions.export(sessionId, "json");
+    if (!artifact) throw new Error("expected the completed transcript");
+    const largeReply = "Retained reply\n".repeat(100_000);
+    await fixture.client.sessions.import({
+      ...artifact,
+      items: artifact.items.map((item) =>
+        item.type === "agentMessage"
+          ? { ...item, content: [{ type: "text", text: largeReply }] }
+          : item,
+      ),
+    });
+    const recent = await fixture.client.sessions.snapshot({ sessionId });
+    expect(recent.beforeItems).toBeDefined();
+    expect(recent.items).toHaveLength(0);
+
+    const command = fixture.startCLI(["sessions", "show", "--json", sessionId]);
+    try {
+      const result = await within(command.done, "reading the complete CLI transcript");
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stdout).toContain(originalPrompt);
+      expect(JSON.parse(result.stdout).transcript).toHaveLength(2);
+    } finally {
+      if (command.child.exitCode === null) command.child.kill("SIGKILL");
+      await command.done;
+    }
+  }, 30_000);
+
   it("joins a CLI-owned run from independent views without canceling it when a view closes", async () => {
     const observer = fixture.createSharedClient();
     const retiringView = fixture.createSharedClient();

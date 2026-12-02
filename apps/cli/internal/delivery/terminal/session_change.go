@@ -59,7 +59,7 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source ses
 		}
 		l.runSessionChangeStep(receipt.summary()+" · opening",
 			func(ctx context.Context) (conversation.SessionSnapshot, error) {
-				return l.readSessionAfterMutation(ctx, receipt.session.ID)
+				return readSessionAfterMutation(ctx, receipt.session.ID, l.runtime.GetSession)
 			},
 			func(snapshot conversation.SessionSnapshot, err error) {
 				l.finishSessionOpening(snapshot, err)

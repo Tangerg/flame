@@ -24,10 +24,10 @@ type steerDesk struct {
 	runs         *runs
 	tasks        taskRunner
 
-	notify      func(string)
-	report      func(workbenchConcern, error)
-	drainQueue  func() bool
-	readSession func(context.Context, string) (conversation.SessionSnapshot, error)
+	notify         func(string)
+	report         func(workbenchConcern, error)
+	drainQueue     func() bool
+	readTranscript func(context.Context, string) (conversation.SessionSnapshot, error)
 }
 
 func (s *steerDesk) steerRequest(instruction string) (authoring.SteerRun, authoring.Message, error) {

@@ -167,6 +167,10 @@ func (r *Runtime) GetSession(ctx context.Context, id string) (conversation.Sessi
 	return r.sessionSnapshotLocked(id)
 }
 
+func (r *Runtime) ReadSessionTranscript(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
+	return r.GetSession(ctx, id)
+}
+
 func (r *Runtime) sessionSnapshotLocked(id string) (conversation.SessionSnapshot, error) {
 	state, ok := r.sessions[id]
 	if !ok {

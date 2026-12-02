@@ -131,10 +131,11 @@ func (s *steerReceipts) observeSnapshot(snapshot conversation.SessionSnapshot) {
 		for _, block := range snapshot.Transcript {
 			entry.observeBlock(block)
 		}
-		for _, run := range snapshot.Runs {
-			if run.ID == entry.runID && run.Status == protocol.RunStatusFinished {
+		if run, found := snapshot.RunByID(entry.runID); found && run.Status == protocol.RunStatusFinished {
+			if snapshot.BeforeItems == "" {
 				entry.readFinished()
-				break
+			} else {
+				entry.observeFinished()
 			}
 		}
 	}
@@ -172,6 +173,7 @@ func (s *steerDesk) restoreSteerReceipts(snapshot conversation.SessionSnapshot) 
 	}
 	s.receipts.observeSnapshot(snapshot)
 	s.refreshSteerPresentation()
+	s.readSteerReceipts()
 }
 
 func (s *steerDesk) refreshSteerPresentation() {
@@ -197,7 +199,7 @@ func (s *steerDesk) readSteerReceipts() {
 	}
 	s.tasks.session(steerReceiptReadOperation,
 		func(ctx context.Context) (conversation.SessionSnapshot, error) {
-			return s.readSession(ctx, sessionID)
+			return s.readTranscript(ctx, sessionID)
 		},
 		func(snapshot conversation.SessionSnapshot, err error) {
 			if err == nil && snapshot.Session.ID != sessionID {

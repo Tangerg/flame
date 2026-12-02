@@ -21,6 +21,7 @@ type Runtime interface {
 	runworkflow.Runtime
 	CreateSession(context.Context, string) (conversation.Session, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
+	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 	Resolve(context.Context, string) (workspace.Workspace, error)
 }
 

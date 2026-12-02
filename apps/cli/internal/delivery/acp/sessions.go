@@ -52,7 +52,7 @@ func (a *agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp
 }
 
 func (a *agent) loadSession(ctx context.Context, session *acp.AgentSession, request *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
-	snapshot, err := a.openSession(ctx, session.ID(), request.Cwd, request.McpServers)
+	snapshot, err := a.openSession(ctx, session.ID(), request.Cwd, request.McpServers, a.runtime.ReadSessionTranscript)
 	if err != nil {
 		return nil, err
 	}
@@ -63,13 +63,13 @@ func (a *agent) loadSession(ctx context.Context, session *acp.AgentSession, requ
 }
 
 func (a *agent) resumeSession(ctx context.Context, session *acp.AgentSession, request *acp.ResumeSessionRequest) (*acp.ResumeSessionResponse, error) {
-	if _, err := a.openSession(ctx, session.ID(), request.Cwd, request.McpServers); err != nil {
+	if _, err := a.openSession(ctx, session.ID(), request.Cwd, request.McpServers, a.runtime.GetSession); err != nil {
 		return nil, err
 	}
 	return &acp.ResumeSessionResponse{}, nil
 }
 
-func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, servers []acp.McpServer) (conversation.SessionSnapshot, error) {
+func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, servers []acp.McpServer, read func(context.Context, string) (conversation.SessionSnapshot, error)) (conversation.SessionSnapshot, error) {
 	if err := checkSessionServers(servers); err != nil {
 		return conversation.SessionSnapshot{}, err
 	}
@@ -80,7 +80,7 @@ func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, s
 	if err != nil {
 		return conversation.SessionSnapshot{}, runtimeError(err)
 	}
-	snapshot, err := a.runtime.GetSession(ctx, string(id))
+	snapshot, err := read(ctx, string(id))
 	if err != nil {
 		return conversation.SessionSnapshot{}, runtimeError(err)
 	}

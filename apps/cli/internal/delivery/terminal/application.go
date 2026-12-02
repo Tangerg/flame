@@ -263,8 +263,8 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.steering = &steerDesk{
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: cfg.replayPolicy,
 		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks,
-		notify: a.message, report: a.reportWorkbenchIssue, drainQueue: a.runs.drainQueue, readSession: func(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
-			return a.lifecycle.readSessionAfterMutation(ctx, id)
+		notify: a.message, report: a.reportWorkbenchIssue, drainQueue: a.runs.drainQueue, readTranscript: func(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
+			return readSessionAfterMutation(ctx, id, a.runtime.ReadSessionTranscript)
 		},
 	}
 	a.runs.steering = a.steering

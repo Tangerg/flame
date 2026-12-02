@@ -163,7 +163,7 @@ func newSessionsShowCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			snapshot, err := runtime.GetSession(cmd.Context(), args[0])
+			snapshot, err := runtime.ReadSessionTranscript(cmd.Context(), args[0])
 			if err != nil {
 				return err
 			}
@@ -173,7 +173,7 @@ func newSessionsShowCommand(provider runtimeProvider) *cobra.Command {
 			return writeSessionSnapshot(cmd, snapshot, asJSON)
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, jsonFlag, false, "Write the authoritative cold snapshot as JSON")
+	cmd.Flags().BoolVar(&asJSON, jsonFlag, false, "Write the complete saved transcript as JSON")
 	cmd.ValidArgsFunction = completeSessionIDs(provider)
 	return cmd
 }

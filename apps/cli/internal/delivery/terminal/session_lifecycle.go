@@ -182,9 +182,9 @@ func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session
 	return activated, nil
 }
 
-func (l *sessionLifecycle) readSessionAfterMutation(ctx context.Context, sessionID string) (conversation.SessionSnapshot, error) {
+func readSessionAfterMutation(ctx context.Context, sessionID string, read func(context.Context, string) (conversation.SessionSnapshot, error)) (conversation.SessionSnapshot, error) {
 	for failures := 0; ; {
-		snapshot, err := l.runtime.GetSession(ctx, sessionID)
+		snapshot, err := read(ctx, sessionID)
 		if err == nil {
 			return snapshot, nil
 		}

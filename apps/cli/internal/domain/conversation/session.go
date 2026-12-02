@@ -114,12 +114,13 @@ type SessionPage struct {
 }
 
 type SessionSnapshot struct {
-	Session    Session
-	Transcript []Block
-	Runs       []Run
-	Plan       *protocol.Plan
-	Goal       *protocol.Goal
-	Interrupts []Interrupt
+	Session     Session
+	Transcript  []Block
+	BeforeItems string
+	Runs        []Run
+	Plan        *protocol.Plan
+	Goal        *protocol.Goal
+	Interrupts  []Interrupt
 }
 
 func (s SessionSnapshot) LatestRun() (Run, bool) {
