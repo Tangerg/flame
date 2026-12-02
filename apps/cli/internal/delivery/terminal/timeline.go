@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/scene"
-
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -197,7 +197,7 @@ func (a *app) buildTimeline(theme kit.Theme, glyphs kit.Glyphs) {
 	a.timeline = newTimelineDialog(&a.stack, theme, glyphs,
 		func(entry timelineEntry) {
 			a.timeline.dialog.Dismiss()
-			if a.transcript.JumpToRun(entry.Run.ID) {
+			if entry.Run.Status != protocol.RunStatusFinished && a.transcript.JumpToRun(entry.Run.ID) {
 				_ = a.transcript.Element().RequestFocusFirst()
 				return
 			}

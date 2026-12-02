@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json/jsontext"
 	"fmt"
-	"strings"
+	"slices"
 	"testing"
 	"time"
 
@@ -34,6 +34,7 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 	const sessionID = "ses_timeline"
 	const firstRequest = "A question from the oldest run"
 	const firstAnswer = "The saved answer from the oldest run"
+	const middleRequest = "The question that started a long run"
 	const latestRequest = "The newest request"
 	createdAt := time.Date(2026, time.July, 7, 10, 0, 0, 0, time.UTC)
 	const runCount = 3
@@ -62,7 +63,7 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 		case 0:
 			request = firstRequest
 		case 1:
-			request = strings.Repeat("Earlier text ", 100_000)
+			request = middleRequest
 		}
 		artifact.Items = append(artifact.Items, protocol.ArtifactItem{
 			ID: fmt.Sprintf("item_timeline_%d", index+1), RunID: id,
@@ -76,6 +77,16 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 				Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseFinalAnswer, CreatedAt: closedAt,
 				Content: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: firstAnswer}},
 			})
+		}
+		if index == 1 {
+			for update := range 205 {
+				artifact.Items = append(artifact.Items, protocol.ArtifactItem{
+					ID: fmt.Sprintf("item_timeline_update_%d", update), RunID: id, Type: protocol.ItemTypeAgentMessage,
+					Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseCommentary,
+					CreatedAt: openedAt.Add(time.Duration(update+1) * time.Millisecond),
+					Content:   []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: fmt.Sprintf("Progress update %d", update+1)}},
+				})
+			}
 		}
 	}
 	discovery, err := client.Discover(t.Context(), protocol.CallOptions{})
@@ -91,6 +102,10 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 	recent, err := client.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: sessionID}, protocol.CallOptions{})
 	if err != nil || recent.BeforeItems == "" || len(recent.Runs) != runCount-1 {
 		t.Fatalf("fixture did not exclude the oldest Run from its initial snapshot: %v", err)
+	}
+	if slices.ContainsFunc(recent.Items, func(item protocol.Item) bool { return item.ID == "item_timeline_2" }) ||
+		!slices.ContainsFunc(recent.Items, func(item protocol.Item) bool { return item.RunID == "run_2_timeline" }) {
+		t.Fatal("expected the middle Run to span the snapshot boundary")
 	}
 
 	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
@@ -108,6 +123,14 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 	waitForVisibleTerminalText(t, terminal, "Run 1 of 3", "1/3")
 	writeTerminalInput(t, terminal, "\r")
 	waitForVisibleTerminalText(t, terminal, "Reader", firstRequest, firstAnswer)
+	writeTerminalInput(t, terminal, "\x1b")
+	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
+	writeTerminalInput(t, terminal, "/timeline\r")
+	waitForVisibleTerminalText(t, terminal, "Current session timeline", "Run 2 of 3")
+	writeTerminalInput(t, terminal, "run_2_")
+	waitForVisibleTerminalText(t, terminal, "Run 2 of 3", "1/3")
+	writeTerminalInput(t, terminal, "\r")
+	waitForVisibleTerminalText(t, terminal, "Reader", middleRequest)
 	writeTerminalInput(t, terminal, "\x1b")
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	quitInteractiveSession(t, terminal)
