@@ -61,20 +61,25 @@ export function useInspectionFocus({
   sessionId,
   inspection,
   mainViewId,
-  fullPaneViewId,
+  workspaceFullPaneViewId,
   dockViewId,
-  dockVisible,
+  workspaceDockVisible,
 }: {
   sessionId: string;
   inspection: WorkspaceInspection | null;
   mainViewId: string | null;
-  fullPaneViewId: string | null;
+  workspaceFullPaneViewId: string | null;
   dockViewId: string | null;
-  dockVisible: boolean;
+  workspaceDockVisible: boolean;
 }) {
   const composerAccess = useComposer();
   const workspaceAccess = useWorkspace();
+  const settingsOpen = mainViewId === WORKSPACE_SETTINGS_VIEW;
+  const fullPaneViewId = settingsOpen ? WORKSPACE_SETTINGS_VIEW : workspaceFullPaneViewId;
+  const dockVisible = !settingsOpen && workspaceDockVisible;
   const fullDock = mainViewId === null && fullPaneViewId !== null && fullPaneViewId === dockViewId;
+  const materialViewId = workspaceFullPaneViewId ?? (workspaceDockVisible ? dockViewId : null);
+  const presentedViewId = settingsOpen ? WORKSPACE_SETTINGS_VIEW : materialViewId;
 
   const subagentRunId = useWorkspaceSubagentRunId();
   const delivered = useRef<WorkspaceInspection | null>(null);
@@ -169,7 +174,6 @@ export function useInspectionFocus({
       returningRef.current = null;
       return;
     }
-    const presentedViewId = fullPaneViewId ?? (dockVisible ? dockViewId : null);
     if (
       !returnSourcePresented(returning, {
         mainViewId,
@@ -205,8 +209,7 @@ export function useInspectionFocus({
     sessionId,
     mainViewId,
     fullPaneViewId,
-    dockViewId,
-    dockVisible,
+    presentedViewId,
     subagentRunId,
   ]);
 
@@ -274,16 +277,23 @@ export function useInspectionFocus({
     }
   }, [composerAccess, sessionId, fullPaneViewId, dockVisible, presentationRef]);
 
-  const returnToSource = () => {
-    if (!inspection) return;
-    const activeElement = inspection.origin.ownerDocument.activeElement;
-    const destination = resolveInspectionReturn(
-      inspection,
-      workspaceAccess.navigation.dock().viewIds,
-    );
-    returningRef.current = { inspection, destination, activeElement, sessionId };
-    if (!returnFromWorkspaceInspection(workspaceAccess, inspection)) returningRef.current = null;
-  };
+  // Settings keeps the underlying controls mounted so its captured focus can return.
+  const inspectionReturn =
+    inspection && inspection.viewId === materialViewId
+      ? {
+          inspection,
+          onReturn() {
+            const activeElement = inspection.origin.ownerDocument.activeElement;
+            const destination = resolveInspectionReturn(
+              inspection,
+              workspaceAccess.navigation.dock().viewIds,
+            );
+            returningRef.current = { inspection, destination, activeElement, sessionId };
+            if (!returnFromWorkspaceInspection(workspaceAccess, inspection))
+              returningRef.current = null;
+          },
+        }
+      : undefined;
   const requestComposerFocus = (focus = focusComposerTarget.bind(null, composerAccess)) => {
     const conversation = conversationRef.current;
     if (!conversation) return;
@@ -306,21 +316,24 @@ export function useInspectionFocus({
     selectWorkspaceChat(workspaceAccess, fullDock ? "hide-dock" : "preserve-dock");
     setComposerRender(request.completion);
   };
-  const onMaterialKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const canReturn = inspection?.viewId === (fullPaneViewId ?? dockViewId);
-    if (
-      (!canReturn && !fullDock) ||
-      event.key !== "Escape" ||
-      event.defaultPrevented ||
-      isImeKey(event.nativeEvent) ||
-      !event.currentTarget.contains(event.target as Node)
-    )
-      return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (canReturn) returnToSource();
-    else collapseWorkspaceDock(workspaceAccess);
-  };
+  const leaveMaterial =
+    inspectionReturn?.onReturn ??
+    (fullDock ? () => collapseWorkspaceDock(workspaceAccess) : undefined);
+  const onMaterialKeyDown =
+    !settingsOpen && leaveMaterial
+      ? (event: KeyboardEvent<HTMLElement>) => {
+          if (
+            event.key !== "Escape" ||
+            event.defaultPrevented ||
+            isImeKey(event.nativeEvent) ||
+            !event.currentTarget.contains(event.target as Node)
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          leaveMaterial();
+        }
+      : undefined;
 
   return {
     workspaceLayerRef,
@@ -329,7 +342,7 @@ export function useInspectionFocus({
     conversationRef,
     mainViewRef,
     presentationRef,
-    returnToSource,
+    inspectionReturn,
     onMaterialKeyDown,
     requestComposerFocus,
   };

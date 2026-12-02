@@ -16,12 +16,12 @@ import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspecti
 
 export function returnAction(
   t: Translate,
-  inspection: ReturnType<typeof useWorkspaceInspection>,
+  returning: InspectionFocus["inspectionReturn"],
   dockViewIds: readonly string[],
   viewTitle: (id: string) => string | undefined,
-  onReturn: () => void,
 ): { label: string; onReturn: () => void } | undefined {
-  if (!inspection) return undefined;
+  if (!returning) return undefined;
+  const { inspection, onReturn } = returning;
   return { label: returnLabel(t, inspection, dockViewIds, viewTitle), onReturn };
 }
 
@@ -117,7 +117,6 @@ function dockPlacement({
     dockOpen,
     fullPaneViewId,
     dockVisible: dockOpen && canPresentDock(rowWidth ?? 0),
-    inspectedFullPane: fullPaneViewId !== null && inspection?.viewId === fullPaneViewId,
   };
 }
 
@@ -142,7 +141,7 @@ export function workspacePresentation({
   const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
   // Settings covers the source presentation while its layout stays in place.
   const workspaceMainViewId = settingsOpen ? settingsSourceViewId : activeMainView;
-  const { hasDockOwner, dockOpen, fullPaneViewId, dockVisible, inspectedFullPane } = dockPlacement({
+  const { hasDockOwner, dockOpen, fullPaneViewId, dockVisible } = dockPlacement({
     activeSessionId,
     dock,
     activeMainView: workspaceMainViewId,
@@ -168,7 +167,6 @@ export function workspacePresentation({
     mountedViewIds,
     dockAddressable: workspaceMainViewId === null,
     fullPaneViewId,
-    inspectedFullPane,
     presentation: main ? ("main" as const) : ("dock" as const),
     presentedViewId: fullPaneViewId ?? dock.activeViewId,
     // The catalog is no tab of its own, so the dock tabs show no selection for it.
@@ -178,8 +176,6 @@ export function workspacePresentation({
     // The dock's tabs and resize handle show only beside the conversation.
     dockChromeVisible: !main && dockVisible,
     dockToggleShown: viewsReady && !main && hasDockOwner,
-    // Material keys reach the dock unless a main view outside inspection owns them.
-    dockOwnsMaterialKeys: workspaceMainViewId === null || inspectedFullPane,
   };
 }
 

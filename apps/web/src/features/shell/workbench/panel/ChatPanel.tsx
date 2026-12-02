@@ -191,7 +191,6 @@ export function ChatPanel({ ref }: Props) {
     dockVisible,
     ownedDockViewIds,
     fullPaneViewId,
-    inspectedFullPane,
     presentation,
     presentedViewId,
     panelLayout,
@@ -199,7 +198,6 @@ export function ChatPanel({ ref }: Props) {
     dockToggleShown,
     dockTabValue,
     viewsReady,
-    dockOwnsMaterialKeys,
     dockAddressable,
     openViewIds,
     mountedViewIds,
@@ -219,16 +217,16 @@ export function ChatPanel({ ref }: Props) {
     conversationRef,
     mainViewRef,
     presentationRef,
-    returnToSource,
+    inspectionReturn,
     onMaterialKeyDown,
     requestComposerFocus,
   } = useInspectionFocus({
     sessionId: activeSessionId,
     inspection,
     mainViewId: activeMainView,
-    fullPaneViewId: settingsOpen ? WORKSPACE_SETTINGS_VIEW : fullPaneViewId,
+    workspaceFullPaneViewId: fullPaneViewId,
     dockViewId: dock.activeViewId,
-    dockVisible: !settingsOpen && dockVisible,
+    workspaceDockVisible: dockVisible,
   });
   useLayoutEffect(
     () => registerComposerFocusPresentation(composerAccess, requestComposerFocus),
@@ -238,7 +236,7 @@ export function ChatPanel({ ref }: Props) {
 
   const viewsById = new Map(views.map((view) => [view.id, view]));
   const viewTitle = useWorkspaceViewTitles(viewsById, mountedViewIds, activeSessionId);
-  const dockReturn = returnAction(t, inspection, dock.viewIds, viewTitle, returnToSource);
+  const materialReturn = returnAction(t, inspectionReturn, dock.viewIds, viewTitle);
   const { phase } = useRuntimeServiceStatus();
   const installedViewsPending = useInstalledViewsPending();
   const isViewLoading = (id: string) =>
@@ -279,8 +277,8 @@ export function ChatPanel({ ref }: Props) {
                 (fullPaneViewId === WORKSPACE_DOCK_CATALOG ||
                   viewsById.get(fullPaneViewId)?.dock !== undefined)
               }
-              returnAction={inspectedFullPane ? dockReturn : undefined}
-              onKeyDown={dockOwnsMaterialKeys ? onMaterialKeyDown : undefined}
+              returnAction={materialReturn}
+              onKeyDown={onMaterialKeyDown}
               picker={
                 fullPanePickable(fullPaneViewId, hasDockOwner, viewsById) && (
                   <WorkspaceViewPicker
@@ -343,7 +341,7 @@ export function ChatPanel({ ref }: Props) {
                                 : t("dock.tabs.label"),
                           })}
                       data-focus-inset=""
-                      onKeyDown={dockOwnsMaterialKeys ? onMaterialKeyDown : undefined}
+                      onKeyDown={onMaterialKeyDown}
                     >
                       {dockChromeVisible && (
                         <DockHeader
@@ -351,7 +349,7 @@ export function ChatPanel({ ref }: Props) {
                           tabs={dockTabs}
                           groups={catalog}
                           openViewIds={openViewIds}
-                          returnAction={dockReturn}
+                          returnAction={materialReturn}
                         />
                       )}
                       <WorkspaceViewStack

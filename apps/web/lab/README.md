@@ -551,6 +551,12 @@ workbench until the preview fills it, then press Escape on the reader.
 The same Files row takes focus. Widen the workbench and check that the
 row and the draft are still present beside each other.
 
+Open `README.md` again and select the **Workspace diff** tab. The
+header shows the controls for the current tab, and Escape stays in Diff.
+Select **File preview** to recover **Back to Files** and return to the
+`README.md` row. From the file preview, **Browse panels** → **Workspace
+diff** starts a new inspection with **Back to File preview**.
+
 In Agent `delegated`, open the second task in the four-task group and use
 **Back to conversation** while its detail is loading. Let the retained Dock
 finish loading beside the conversation. The original task opener keeps focus.

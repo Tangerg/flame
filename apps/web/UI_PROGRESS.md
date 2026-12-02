@@ -5131,6 +5131,48 @@ the second task's opener and draft through the same Dock resize and
 return. A later change to tool mounting or delegated arrival should
 replay these paths with the original result or task still in view.
 
+### Return from the presented Dock inspection (2026-12-03)
+
+At `37ff7e88e`, opening `README.md` from Files and selecting the
+ordinary Workspace diff tab left **Back to Files** in the Diff
+header. Escape stayed in Diff, but the visible button returned to the
+file tree.
+
+The workspace focus owner now gives both headers and Escape the same
+return capability for the presented inspection. The stored inspection
+is available again when its tab returns. Settings keeps the underlying
+return control mounted so closing Settings can restore its focus.
+Modern Web Guidance informed the link between the active detail,
+its return action, and the source focus.
+
+- Signed Wails at Actual Size, English light, kept Escape in the
+  ordinary Diff tab with the regular header. **Show changed files**
+  and the `session.go` filter remained available. Switching back to
+  File preview recovered **Back to Files**, and Escape focused the
+  `README.md` row. Visiting Diff again restored its filter. Opening
+  Settings with Command-comma from the focused return button and
+  closing it with Escape restored that button.
+- Chinese dark at 18 px, Blue (`#3B82F6`), motion off and a 320 px
+  Dock distinguished tab selection from **Browse panels**. The
+  picker-created Diff inspection returned to File preview and its
+  picker focus. Native Pinyin composed and committed `你` in the Diff
+  filter. Escape during a second marked composition canceled the
+  composition and stayed in the same field and view. The explicit
+  full-width file returned to its exact tree row. Arrow-key visits to
+  Session trajectory and back exposed each view's own header. Both
+  native passes retained the editable draft.
+- Before this repair, the Agent `answer-opening` scenario with
+  `evidence-arrival=search` kept a mouse-opened Read visible after
+  Search and the answer arrived. The Composer kept focus during
+  delivery and accepted more typing after the answer.
+
+Web typecheck, 93 Web contracts, all five Lab documents, 26 production
+bundle checks, workspace boundaries, scoped Prettier and
+`git diff --check` passed. The scoped interface and Web Design
+Guidelines reviews found no actionable regressions. The native replay
+used the recorded Lab over loopback. A further return check can combine
+an inspected view with a source tab closed during the visit.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:
