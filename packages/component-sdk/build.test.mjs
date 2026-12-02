@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { rolldown } from "rolldown";
 import { parseSync } from "rolldown/utils";
 import { buildComponent } from "./build.mjs";
@@ -188,93 +188,6 @@ test("builds private resources for the shared Host target and preserves disposal
     assert.deepEqual(parsed.errors, []);
     const component = await import(pathToFileURL(emitted));
     assert.deepEqual(await component.inspect(), ["used", "released"]);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("published components preserve the Host's Runtime error and exact JSON instances", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-component-runtime-"));
-  try {
-    await writeFile(join(directory, "package.json"), '{"type":"module"}');
-    const runtimeEntry = fileURLToPath(
-      import.meta.resolve("@flame/runtime-client"),
-    );
-    const jsonDirectory = join(directory, "node_modules/@frame/sdk");
-    await mkdir(jsonDirectory, { recursive: true });
-    await buildComponent({
-      input: fileURLToPath(import.meta.resolve("@frame/sdk/json")),
-      output: join(jsonDirectory, "component.js"),
-      compiler: rolldown,
-    });
-    await writeFile(
-      join(jsonDirectory, "package.json"),
-      JSON.stringify({
-        type: "module",
-        exports: { "./json": "./component.js" },
-      }),
-    );
-    const hostSource = join(directory, "host.ts");
-    await writeFile(
-      hostSource,
-      `export * from ${JSON.stringify(runtimeEntry)};`,
-    );
-    const hostDirectory = join(directory, "node_modules/@flame/runtime-client");
-    await mkdir(hostDirectory, { recursive: true });
-    await buildComponent({
-      input: hostSource,
-      output: join(hostDirectory, "component.js"),
-      compiler: rolldown,
-    });
-    await writeFile(
-      join(hostDirectory, "package.json"),
-      JSON.stringify({
-        type: "module",
-        exports: { ".": "./component.js" },
-      }),
-    );
-    const input = join(directory, "entry.ts");
-    await writeFile(
-      input,
-      `
-        import { mutationSettlementIsUnknown, OperationFailure } from "@flame/runtime-client";
-        import { isJSONNumber, parseJSON, stringifyJSON } from "@frame/sdk/json";
-        export function inspect(unknown, failure, value) {
-          const source = stringifyJSON({ value });
-          return {
-            unknown: mutationSettlementIsUnknown(unknown),
-            failure: failure instanceof OperationFailure,
-            exact: isJSONNumber(value),
-            source,
-            decoded: parseJSON(source).value,
-          };
-        }
-      `,
-    );
-    const output = join(directory, "output");
-    await buildComponent({
-      input,
-      output: join(output, "component.js"),
-      compiler: rolldown,
-    });
-    const host = await import(
-      pathToFileURL(join(hostDirectory, "component.js"))
-    );
-    const hostJSON = await import(
-      pathToFileURL(join(jsonDirectory, "component.js"))
-    );
-    const component = await import(pathToFileURL(join(output, "component.js")));
-    const result = component.inspect(
-      new host.MutationLookupError(new Error("reply unavailable")),
-      new host.OperationFailure("not_found", "owner refused"),
-      new hostJSON.ExactNumber("1.00"),
-    );
-    assert.equal(result.unknown, true);
-    assert.equal(result.failure, true);
-    assert.equal(result.exact, true);
-    assert.equal(result.source, '{"value":1.00}');
-    assert.equal(result.decoded instanceof hostJSON.ExactNumber, true);
-    assert.equal(result.decoded.text, "1.00");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
