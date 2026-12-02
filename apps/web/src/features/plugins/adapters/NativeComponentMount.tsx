@@ -10,6 +10,7 @@ import {
 } from "react";
 import { bindComponent, mount, type Mounted } from "@frame/sdk/react";
 import { type Use } from "@frame/sdk/browser";
+import { releaseComponent, trackComponentWork } from "./componentLifetime";
 import { type ComponentContext, type SaveFileRequest } from "@flame/component-sdk";
 import {
   type ComponentAcquisition,
@@ -39,29 +40,14 @@ function ownedInput(
 ): ComponentInput {
   if (projection.source === input.context) return { ...input, context: projection.value! };
   const lifetime = acquisition.use.lifetime;
+  const signal = AbortSignal.any([input.context.signal, lifetime.signal]);
+  const track: ComponentContext["track"] = (operation) =>
+    trackComponentWork(lifetime, signal, operation);
   const context: ComponentContext = Object.freeze({
     ...input.context,
-    signal: AbortSignal.any([input.context.signal, lifetime.signal]),
-    saveFile: (request: SaveFileRequest) => context.track(() => input.context.saveFile(request)),
-    track: <P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P => {
-      context.signal.throwIfAborted();
-      let original!: P;
-      let failure: { error: unknown } | undefined;
-      // Lifetime registers the task before invoking this synchronous factory.
-      // Return the original Promise so command identity and retry remain owned
-      // by the Runtime client rather than copied onto a replacement operation.
-      void lifetime.run(() => {
-        try {
-          original = operation(context.signal);
-          return original;
-        } catch (error) {
-          failure = { error };
-          throw error;
-        }
-      });
-      if (failure) throw failure.error;
-      return original;
-    },
+    signal,
+    track,
+    saveFile: (request: SaveFileRequest) => track(() => input.context.saveFile(request)),
   });
   projection.source = input.context;
   projection.value = context;
@@ -137,22 +123,16 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
       }
       setFailure({ error });
     };
-    const release = async () => {
-      if (!ownedState.value) return;
-      await ownedState.value.mount.close();
-      await ownedState.value.acquisition.use.close();
-      await ownedState.value.acquisition.flush();
-    };
     const setup = async () => {
       const acquisition = await acquire(parent);
       if (retiredState.value) {
-        await acquisition.use.close();
-        await acquisition.flush();
+        await releaseComponent(acquisition.use, acquisition.flush);
         return;
       }
+      const projection: ContextProjection = {};
+      let rendered: Mounted<ComponentInput>;
       try {
-        const projection: ContextProjection = {};
-        const rendered = await mount(
+        rendered = await mount(
           bindComponent(acquisition.use, acquisition.reference, acquisition.contract),
           {
             container: container.current!,
@@ -165,22 +145,27 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
             ),
           },
         );
-        ownedState.value = { acquisition, mount: rendered, projection };
-        if (retiredState.value) await release();
-        else current.current = ownedState.value;
       } catch (error) {
-        await acquisition.use.close();
-        await acquisition.flush();
+        await releaseComponent(acquisition.use, acquisition.flush).catch(report);
         throw error;
       }
+      if (retiredState.value) {
+        await releaseComponent(acquisition.use, acquisition.flush, rendered);
+      } else {
+        current.current = ownedState.value = { acquisition, mount: rendered, projection };
+      }
     };
-    const work = parent ? parent.lifetime.run(setup) : setup();
+    const work = parent ? parent.lifetime.withWork(setup) : setup();
     void work.catch(fail);
     return () => {
       retiredState.value = true;
       focused.current = null;
       if (current.current === ownedState.value) current.current = undefined;
-      void release().catch(report);
+      const owned = ownedState.value;
+      if (owned)
+        void releaseComponent(owned.acquisition.use, owned.acquisition.flush, owned.mount).catch(
+          report,
+        );
     };
   }, [acquire, parent, report, wrap]);
   useLayoutEffect(() => {

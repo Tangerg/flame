@@ -22,6 +22,7 @@ import {
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { NativeComponentMount } from "@/features/plugins/adapters/NativeComponentMount";
+import { releaseComponent } from "./componentLifetime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 export interface LoadedComponent {
@@ -408,7 +409,7 @@ export class ComponentModules {
           );
         return { use, reference: objects[0]!, contract, flush: () => runtime.flushProofs() };
       } catch (error) {
-        await use.close();
+        await releaseComponent(use, () => runtime.flushProofs()).catch(this.report);
         throw error;
       }
     };
