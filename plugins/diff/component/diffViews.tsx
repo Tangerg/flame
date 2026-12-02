@@ -1,9 +1,10 @@
 import * as token from "@flame/ui/tokens.stylex";
-import { type ReactNode, type RefObject } from "react";
-import { failureText, type Translate } from "@flame/component-sdk";
+import { type ReactNode, type RefObject, useId } from "react";
+import { type Translate } from "@flame/component-sdk";
 import {
   ArrowLeft,
   Copy,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileDiff as FileDiffIcon,
@@ -26,6 +27,7 @@ import {
   Metadata,
   PanelSection,
   Hang,
+  Popover,
   Select,
   Toolbar,
   type DiffFileSummary,
@@ -179,19 +181,19 @@ export function DiffReadFeedback({
   t,
   mode,
   loading,
-  error,
+  failure,
   acceptedStatus,
   partial,
 }: {
   t: Translate;
   mode: DiffMode;
   loading: boolean;
-  error: Read["error"];
+  failure: string | undefined;
   acceptedStatus: string | undefined;
   partial: boolean;
 }) {
   const hasVisibleFeedback =
-    loading || Boolean(error) || acceptedStatus !== undefined || partial;
+    loading || failure !== undefined || acceptedStatus !== undefined || partial;
   return (
     <div
       style={
@@ -203,18 +205,51 @@ export function DiffReadFeedback({
       {loading && (
         <Metadata role="status">{t(`status.reading.${mode}`)}</Metadata>
       )}
-      {error && (
-        <Metadata role="alert">
-          {t(`status.error.${mode}`, {
-            error: failureText(error.cause, t("read.failed")),
-          })}
-        </Metadata>
-      )}
+      {failure !== undefined && <Metadata role="alert">{failure}</Metadata>}
       {acceptedStatus !== undefined && (
         <Metadata role="status">{acceptedStatus}</Metadata>
       )}
       {partial && <Metadata role="note">{t("partial")}</Metadata>}
     </div>
+  );
+}
+
+function DiffFailureDetails({
+  t,
+  failure,
+}: {
+  t: Translate;
+  failure: string | undefined;
+}) {
+  const detailId = useId();
+  if (failure === undefined) return null;
+  const label = t("read.failedShort");
+  return (
+    <Popover.Root>
+      <Popover.Trigger render={<Button variant="ghost" size="sm" />}>
+        {label}
+        <Icon glyph={ChevronDown} size="xs" />
+      </Popover.Trigger>
+      <Popover.Content
+        aria-label={label}
+        aria-describedby={detailId}
+        align="start"
+        sideOffset={6}
+        style={{
+          boxSizing: "border-box",
+          width: "min(20rem, var(--available-width))",
+          maxHeight: "min(20rem, var(--available-height))",
+          overflowY: "auto",
+          overscrollBehavior: "contain",
+          padding: token.space.s3,
+          userSelect: "text",
+        }}
+      >
+        <Metadata id={detailId} style={{ whiteSpace: "pre-wrap" }}>
+          {failure}
+        </Metadata>
+      </Popover.Content>
+    </Popover.Root>
   );
 }
 
@@ -224,7 +259,7 @@ export function DiffScopeToolbar({
   mode,
   readingOverview,
   loading,
-  failed,
+  failure,
   refreshRef,
   onShowFiles,
   onMode,
@@ -235,7 +270,7 @@ export function DiffScopeToolbar({
   mode: DiffMode;
   readingOverview: boolean;
   loading: boolean;
-  failed: boolean;
+  failure: string | undefined;
   refreshRef: RefObject<HTMLButtonElement | null>;
   onShowFiles(): void;
   onMode(mode: DiffMode): void;
@@ -258,7 +293,7 @@ export function DiffScopeToolbar({
               {t("files.button")}
             </Button>
           )}
-          {failed && <Metadata>{t("read.failedShort")}</Metadata>}
+          <DiffFailureDetails t={t} failure={failure} />
           <IconButton
             ref={refreshRef}
             icon={Refresh}
@@ -288,7 +323,7 @@ export function DiffScopeToolbar({
 export function DiffReaderToolbar({
   t,
   navigation,
-  failed,
+  failure,
   loading,
   returnsToFiles,
   onShowFiles,
@@ -296,7 +331,7 @@ export function DiffReaderToolbar({
 }: {
   t: Translate;
   navigation: ReactNode;
-  failed: boolean;
+  failure: string | undefined;
   loading: boolean;
   returnsToFiles: boolean;
   onShowFiles(): void;
@@ -308,7 +343,7 @@ export function DiffReaderToolbar({
       actions={
         <>
           {navigation}
-          {failed && <Metadata>{t("read.failedShort")}</Metadata>}
+          <DiffFailureDetails t={t} failure={failure} />
           <IconButton
             icon={Refresh}
             aria-label={t("refresh")}

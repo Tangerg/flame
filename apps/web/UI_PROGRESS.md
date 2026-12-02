@@ -5894,9 +5894,54 @@ Existing installations select the regenerated resource through the normal
 package rollout.
 [Lab reproduction](lab/README.md#use)
 
-Next, replay a failed comparison deep in the overview and follow the
-**Read failed** cue to its full cause. Check the trip to the diagnostic
-and back to the same row at the narrow Dock width.
+#### Read Diff failure details at the current position
+
+At `5516f2eb6`, the `module-0` filter retained 64 worktree rows after a
+failed branch read. With `module-019.ts` the first complete row in view,
+Tab moved from Comparison directly to Refresh. **Read failed** was static
+text. The full cause became visible when the list scrolled back to its top.
+
+The overview and file reader now use the shared non-modal Popover from
+**Read failed**. It shows the same complete, selectable message as the
+scrolling alert. `WorkspaceDiff` formats the cause once for both placements.
+The popup wraps a long path, stays within the available viewport, and
+returns keyboard focus to its trigger on Escape. The initial failure still
+provides its alert and Refresh directly.
+[Shared Popover](../../packages/ui/src/popover.tsx)
+
+The recorded Workspace Lab rejected the first unscoped branch read with a
+Git base-branch cause and accepted the retry. Signed Wails at Actual Size
+used a 1121 × 950 window, a 320 px Dock and 18 px text.
+
+- English light with motion off reached **Read failed** by Tab. Enter
+  opened the complete cause and Escape returned to the trigger with
+  `module-019.ts` still in the list's viewport. Opening that file and its
+  details required one Escape to close the popup and another to return
+  focus to its exact row. Refresh retired the popup and accepted the three
+  branch files. Command-L resumed the original draft.
+- Chinese dark with Blue (`#3B82F6`) and full motion opened details by
+  pointer. The unbroken 200-character path segment wrapped through the
+  final marker. Clicking the Composer closed the popup and left focus in
+  the draft, which could continue with pasted Chinese text.
+- The cold error fixture kept the inline cause and direct Refresh. The
+  retry kept focus on that button with the cause still available.
+
+The final installed ESM uses the shared floating surface and Diff's local
+dimension styles. A candidate with local StyleX declarations failed to
+load in Wails because the portable component build preserves those calls.
+The rebuilt resource loaded and passed the native journeys above. Native
+Pinyin composition and VoiceOver speech remain separate verification work.
+
+Web and plugin typechecks, 93 Web contracts, 26 bundle tests, the
+production artifact graph, five Lab documents, eight-locale catalogs,
+bootstrap, plugin resource reproducibility and linkage, workspace
+boundaries, scoped formatting and `git diff --check` passed. Existing
+installations select the regenerated resource through the package rollout.
+[Lab reproduction](lab/README.md#use)
+
+Next, open the failure details at native zoom and switch the reader between
+the Dock and the main area. Check that the popup and its focus follow the
+visible owner and that the retained reader resumes at its prior position.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

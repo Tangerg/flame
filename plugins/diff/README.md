@@ -76,8 +76,9 @@ and retirement retain their cancellation boundaries.
 Failures retain their original cause. Error and RPC detail text stays literal;
 a missing or unsupported cause uses the current display locale's fallback.
 Reading and failure messages, the reader's accepted comparison and partial-read
-notes share a compact group in the scrolling body. The persistent toolbar keeps a
-compact failure cue and Refresh, leaving room to read at large font sizes or zoom.
+notes share a compact group in the scrolling body. When a failure leaves an
+accepted result in view, the persistent toolbar exposes the full cause on demand
+beside Refresh. Dismissing the details keeps the reader's position.
 The persistent filename takes at most two lines. The complete current path and
 rename provenance remain selectable in the scrolling content for text, binary
 and metadata-only files. The changed-file filter searches current and previous

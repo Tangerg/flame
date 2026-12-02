@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type PluginComponentProps,
   type WorkspaceChangesActionInput,
+  failureText,
   useTranslator,
 } from "@flame/component-sdk";
 import {
@@ -116,6 +117,12 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     scoped,
     refreshFailed,
   } = presentDiff(read, selection, query);
+  const readFailure = read.error
+    ? t(`status.error.${query.mode}`, {
+        error: failureText(read.error.cause, t("read.failed")),
+      })
+    : undefined;
+  const retainedFailure = refreshFailed ? readFailure : undefined;
   const missingFile =
     accepted && !selected && selection.path
       ? {
@@ -235,7 +242,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               mode={query.mode}
               readingOverview={readingOverview}
               loading={read.loading}
-              failed={refreshFailed}
+              failure={retainedFailure}
               refreshRef={refreshButton}
               onShowFiles={showFiles}
               onMode={(mode) =>
@@ -269,7 +276,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
                     />
                   )
                 }
-                failed={Boolean(read.error)}
+                failure={retainedFailure}
                 loading={read.loading}
                 returnsToFiles={returnsToFiles}
                 onShowFiles={showFiles}
@@ -318,7 +325,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
         t={t}
         mode={query.mode}
         loading={read.loading}
-        error={read.error}
+        failure={readFailure}
         acceptedStatus={showingReader ? acceptedStatus : undefined}
         partial={hasFiles && truncated}
       />
