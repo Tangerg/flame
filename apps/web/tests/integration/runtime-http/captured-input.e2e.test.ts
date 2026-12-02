@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { asRunId, asSessionId } from "@flame/runtime-client";
+import { asRunId, asSessionId, type ContentBlock } from "@flame/runtime-client";
+import pixel from "@flame/runtime-client/testing/samples/content.image.json";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import { agentTextInput } from "@/features/agent/public/input";
@@ -9,6 +10,10 @@ import {
 } from "@/features/agent/application/input/submitAgentInput";
 import { submitComposer } from "@/features/composer/application/submitComposer";
 import { DraftContent } from "@/features/composer/domain/draft";
+import {
+  editAndRerunMessage,
+  editMessageInComposer,
+} from "@/features/chat/message-actions/public/messageActions";
 import { captureToolInteraction } from "@/features/plugins/adapters/toolInteraction";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
@@ -23,7 +28,7 @@ import {
 import { openWebComposer, openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
-  const fixture = useRuntimeFixture("captured-input");
+  const fixture = useRuntimeFixture("captured-input", { packages: ["plans", "providers"] });
 
   beforeEach(() => {
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
@@ -57,7 +62,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const settled = Promise.withResolvers<void>();
       const { events } = await watchRuntimeTopic(fixture.client, "runs.changed");
       submitComposer({
-        draft: composer.access.captureSubmission(),
+        submission: composer.access.captureSubmission(),
         sendInput: (id, input) => submitAgentInput(web.agent.dependencies, id, input),
         canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send),
         restoreFocus: settled.resolve,
@@ -71,13 +76,93 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         content: [{ type: "text", text: prompt }],
       });
       expect(composer.access.recallPreviousHistory()).toBe(true);
-      expect(composer.access.captureSubmission().value).toBe(prompt);
+      expect(composer.access.captureSubmission().draft.value).toBe(prompt);
     } finally {
       unbind();
       composer.dispose();
       web.dispose();
     }
   });
+
+  it.each(["copy", "rewind"] as const)(
+    "resubmits the edited parts in order after %s",
+    async (action) => {
+      const session = await fixture.client.sessions.create({
+        workspace: { path: fixture.root },
+        title: "Mixed input",
+      });
+      const sessionId = asSessionId(session.id);
+      const image: ContentBlock = { type: "image", mime: pixel.mime, data: pixel.data };
+      const input: ContentBlock[] = [
+        image,
+        { type: "text", text: "Read the first image." },
+        { type: "reference", label: "Source", text: "Use the second measurement." },
+        { type: "text", text: "Compare it with the second image." },
+        image,
+      ];
+      const initial = await fixture.client.runs.start({ sessionId, input });
+      await collectRunEvents(originalOpeningEvents(initial));
+      const web = openWebSession(fixture.client, fixture.baseUrl, sessionId);
+      const composer = openWebComposer(web, sessionId);
+      const unbind = bindAgentSession(
+        web.agent.sessionDependencies(),
+        () => fixture.client,
+        sessionId,
+        () => {},
+      );
+      try {
+        expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
+        const opening = web.agent.dependencies.view
+          .getCurrentView()
+          .messages.find(({ id }) => id === initial.result.userItemId);
+        if (!opening) throw new Error("missing the original mixed input");
+        if (action === "copy") editMessageInComposer(composer.access, opening, (apply) => apply());
+        else
+          editAndRerunMessage(
+            web.notifications,
+            web.agent.access,
+            composer.access,
+            opening,
+            "history",
+            (_scope, apply) => apply(),
+          );
+        await expect
+          .poll(() => composer.access.captureSubmission().draft.value)
+          .toBe("Read the first image.");
+        const expected = [...input];
+        if (action === "rewind") {
+          const revised = "Read the labels in the first image.";
+          composer.access.checkpoint(DraftContent.fromText(revised));
+          expected[1] = { type: "text", text: revised };
+        }
+        const { events } = await watchRuntimeTopic(fixture.client, "runs.changed");
+        submitComposer({
+          submission: composer.access.captureSubmission(),
+          sendInput: (id, parts) => submitAgentInput(web.agent.dependencies, id, parts),
+          canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send),
+          restoreFocus: () => {},
+        });
+        const saved = await observeRuntimeEvent(
+          events,
+          "the edited input to be recorded",
+          async () => {
+            const snapshot = await fixture.client.sessions.snapshot({ sessionId });
+            const next = snapshot.runs.find((run) => run.id !== initial.result.runId);
+            if (next)
+              return snapshot.items.find(
+                (item) => item.runId === next.id && item.type === "userMessage",
+              );
+          },
+        );
+        expect(saved).toMatchObject({ content: expected });
+      } finally {
+        unbind();
+        composer.dispose();
+        web.dispose();
+      }
+    },
+    30_000,
+  );
 
   it("keeps a new pending tool action when a previously recovered handle is invoked", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });

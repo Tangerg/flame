@@ -55,7 +55,7 @@ import {
   composerKeyBindingKey,
   composerPasteIntent,
 } from "@/features/composer/application/composerInputEvents";
-import { imageFiles } from "@/features/composer/public/input";
+import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { labelText, useT, type Label } from "@/lib/i18n/index";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import * as stylex from "@stylexjs/stylex";

@@ -23,7 +23,7 @@ const addMenu = stylex.create({
   },
 });
 import { AgentComposerChip } from "@/ui/agent/index";
-import { imageFiles } from "@/features/composer/public/input";
+import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { useSelectedModel } from "@/features/composer/public/selectedModel";
 import {
   APPROVAL_MODE_LABEL_KEY,
@@ -36,7 +36,6 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useT } from "@/lib/i18n/index";
 import { definePlugin } from "@/extensions/definePlugin";
-import { useAddComposerImageFiles } from "@/features/composer/public/attachments";
 import {
   startComposerFileReference,
   startComposerSlashCommand,
@@ -49,7 +48,7 @@ function ContextMenuButton() {
   const composerAccess = useComposer();
 
   const t = useT();
-  const addImageFiles = useAddComposerImageFiles();
+  const addImageFiles = composerAccess.useAddImageFiles();
   const inputRef = useRef<HTMLInputElement>(null);
   const canAttach = useSelectedModel()?.acceptsInput("image") ?? false;
   const value = useComposerText();

@@ -552,12 +552,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       composer.access.checkpoint(DraftContent.fromText(scratch));
       release.resolve();
 
-      const originalDraft = () => composer.store.getState().composer.activate(sessionId).draft;
-      await expect.poll(originalDraft).toMatchObject({
-        value: `${input}\n\n${laterText}`,
-        references: [originalReference, laterReference],
+      const restoredInput = () =>
+        composer.store.getState().composer.activate(sessionId).draft.toInput();
+      await expect.poll(restoredInput).toEqual({
+        parts: [
+          { kind: "text", text: input },
+          { kind: "reference", ...originalReference },
+          { kind: "text", text: laterText },
+          { kind: "reference", ...laterReference },
+        ],
       });
-      expect(composer.access.captureSubmission().value).toBe(scratch);
+      expect(composer.access.captureSubmission().draft.value).toBe(scratch);
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [],
       });
@@ -606,7 +611,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       regenerateMessage(web.notifications, access, composer.access, reply);
 
       await expect
-        .poll(() => composer.access.captureSubmission().value)
+        .poll(() => composer.access.captureSubmission().draft.value)
         .toBe(`${original}\n\n${unsent}`);
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [],

@@ -1,4 +1,3 @@
-import { buildInput } from "@/features/composer/public/input";
 import { type ComposerSubmission } from "@/features/composer/application/state";
 import {
   type AgentInput,
@@ -10,7 +9,6 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useCallback } from "react";
-import { createComposerSendIntent } from "@/features/composer/domain/sendIntent";
 import {
   lookupSlashCommandOwner,
   SLASH_COMMAND,
@@ -18,7 +16,7 @@ import {
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { reportPluginError } from "@/extensions/errors";
 interface SubmitDeps {
-  draft: ComposerSubmission;
+  submission: ComposerSubmission;
   sendInput: SubmitChatInput;
   canSend: () => boolean;
   restoreFocus: () => void;
@@ -31,7 +29,7 @@ export function useSubmitComposer(): () => void {
   return useCallback(
     () =>
       submitComposer({
-        draft: composer.captureSubmission(),
+        submission: composer.captureSubmission(),
         restoreFocus: composer.captureFocus(),
         sendInput,
         canSend: () => runtimeCommandsAvailable(runtime),
@@ -40,21 +38,19 @@ export function useSubmitComposer(): () => void {
   );
 }
 
-export function submitComposer({ draft, sendInput, canSend, restoreFocus }: SubmitDeps): void {
-  if (!draft.attachmentsReady) return;
-  const { value, images, pastes, references } = draft;
-  const intent = createComposerSendIntent({ value, images, pastes, references });
-  if (!intent.shouldSend) return;
+export function submitComposer({ submission, sendInput, canSend, restoreFocus }: SubmitDeps): void {
+  const { draft } = submission;
+  if (!draft.attachmentsReady || !draft.hasInput) return;
 
   let settled = false;
   const accept = () => {
     if (settled) return;
     settled = true;
-    if (draft.consume()) restoreFocus();
+    if (submission.consume()) restoreFocus();
   };
   const dispatch = (input: AgentInput): boolean => {
     if (!canSend()) return false;
-    const delivery = draft.claimInputDelivery();
+    const delivery = submission.claimInputDelivery();
     if (!delivery) return false;
     let pending: Promise<AgentInputSettlement> | null = null;
     try {
@@ -69,7 +65,7 @@ export function submitComposer({ draft, sendInput, canSend, restoreFocus }: Subm
     }
   };
 
-  const slash = intent.slash;
+  const slash = draft.slashCommand;
   if (slash) {
     const spec = lookupExtensionByKey(SLASH_COMMAND, slash.command);
     if (spec?.run) {
@@ -81,7 +77,7 @@ export function submitComposer({ draft, sendInput, canSend, restoreFocus }: Subm
         void Promise.resolve(
           spec.run({
             args: slash.args,
-            hasAttachments: images.length > 0 || pastes.length > 0 || references.length > 0,
+            hasAttachments: draft.hasAttachments,
             accept,
           }),
         ).catch(report);
@@ -91,5 +87,5 @@ export function submitComposer({ draft, sendInput, canSend, restoreFocus }: Subm
       return;
     }
   }
-  dispatch(buildInput(intent.body, images, references));
+  dispatch(draft.toInput());
 }

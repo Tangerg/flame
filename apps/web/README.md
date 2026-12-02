@@ -324,9 +324,9 @@ the workspace restores dock tabs and open files from that scope. A transient
 disconnect keeps the verified store and its authoring state. Endpoint-keyed
 records remain in their original browser storage.
 
-Each commit writes only changed Session records. Pasted text has separate
+Each commit writes only changed Session records. Text attachments have separate
 immutable records; ordinary typing writes compact references without cloning
-unchanged paste bodies or serializing other Sessions. One commit is in flight per
+unchanged text bodies or serializing other Sessions. One commit is in flight per
 store and queued revisions of the same Session coalesce to the latest draft.
 Only transaction completion confirms saving. A request that later aborts cannot
 confirm a draft. Pending commits participate in the exit warning.
@@ -352,13 +352,14 @@ binds the button; a failed retry or a ref rebind cannot return focus.
 Hiding that presentation or replacing its Composer owner permanently retires the
 capture. After reveal, a new focus entry can capture the original input again.
 
-Draft storage is IndexedDB schema version 2. Each Session record holds the ordered
-draft content of text and file references plus its paste references. Opening a
-version 1 database converts its records once inside the upgrade transaction: a
-stored editor checkpoint whose every node is understood keeps its file references,
-and any other record keeps its complete text. An unrecognized record stays untouched
-and reading it requires explicit recovery. No runtime reader or localStorage
-projection of an older shape remains.
+Composer preserves the order of text, references and images across copying,
+rollback and resubmission. The first text block opens in the editor. Other text
+blocks remain editable in place. IndexedDB stores the attachments on each side
+of the editor and the editor’s text and file references. Text attachment bodies
+have immutable revisions. The same transaction replaces the Session layout and
+reclaims superseded bodies. Images stay in the renderer until sent or removed.
+The ordered layout uses a separate development database. Earlier local drafts
+remain in their original IndexedDB database.
 
 The page installs an exit warning only while the Composer owner reports
 unconfirmed changes. Cancelling departure and persisted page transitions keep

@@ -1,13 +1,15 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
 import {
   type ComposerDraftReference,
   type ComposerImage,
   type ComposerImageAttachment,
-  type PastedText,
+  type ComposerAttachment,
+  type DraftTextAttachment,
 } from "@/features/composer/public/attachments";
+import { countLines } from "@/features/composer/domain/largePaste";
 import { AnimatePresence, motion } from "motion/react";
 import { chipPresence } from "@/lib/motion";
 import { Chip } from "@/ui/index";
@@ -19,41 +21,21 @@ import { useT } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
 interface Props {
-  images: readonly ComposerImageAttachment[];
-  pastes: readonly PastedText[];
-  onRemoveImage: (id: string) => void;
-  onRemovePaste: (id: string) => void;
-  onEditPaste: (id: string, text: string) => boolean;
-  onRestorePaste: (id: string, text: string) => void;
-  references: readonly ComposerDraftReference[];
-  onRemoveReference: (id: string) => void;
+  parts: readonly ComposerAttachment[];
+  onRemove: (id: string) => void;
+  onEditText: (id: string, text: string) => boolean;
+  onMoveTextToEditor: (id: string, text: string) => void;
   composerInput: RefObject<HTMLElement | null>;
 }
 
 export function ComposerAttachments({
-  images,
-  pastes,
-  onRemoveImage,
-  onRemovePaste,
-  onEditPaste,
-  onRestorePaste,
-  references,
-  onRemoveReference,
+  parts,
+  onRemove,
+  onEditText,
+  onMoveTextToEditor,
   composerInput,
 }: Props) {
   const t = useT();
-  const removeImage = (id: string) => {
-    onRemoveImage(id);
-    composerInput.current?.focus();
-  };
-  const removePaste = (id: string) => {
-    onRemovePaste(id);
-    composerInput.current?.focus();
-  };
-  const removeReference = (id: string) => {
-    onRemoveReference(id);
-    composerInput.current?.focus();
-  };
   const imageStatus = (image: ComposerImageAttachment) =>
     t(
       image.status === "pending"
@@ -63,60 +45,57 @@ export function ComposerAttachments({
           : "composer.image.ready",
       { name: image.name || t("composer.image.preview") },
     );
+  const chip = (part: ComposerAttachment) => {
+    const remove = () => {
+      onRemove(part.id);
+      composerInput.current?.focus();
+    };
+    switch (part.kind) {
+      case "reference":
+        return <ReferenceChip reference={part} onRemove={remove} />;
+      case "text":
+        return (
+          <TextAttachmentChip
+            attachment={part}
+            composerInput={composerInput}
+            onRemove={remove}
+            onEdit={(text) => onEditText(part.id, text)}
+            onRestore={(text) => onMoveTextToEditor(part.id, text)}
+          />
+        );
+      case "image":
+        if (part.status === "ready") return <ImageThumb image={part} onRemove={remove} />;
+        return (
+          <Chip
+            icon="file-text"
+            kind="attached"
+            title={imageStatus(part)}
+            onClose={remove}
+            closeLabel={t("composer.removeImage")}
+          >
+            {imageStatus(part)}
+          </Chip>
+        );
+    }
+  };
   return (
     <>
       <span role="status" className="sr-only">
-        {images.map(imageStatus).join(". ")}
+        {parts
+          .filter((part) => part.kind === "image")
+          .map(imageStatus)
+          .join(". ")}
       </span>
-      {(images.length > 0 || pastes.length > 0 || references.length > 0) && (
+      {parts.length > 0 && (
         <div data-slot="composer-attachments" {...stylex.props(composerStyles.tray)}>
           <AnimatePresence initial={false}>
-            {references.map((reference) => (
+            {parts.map((part) => (
               <motion.div
-                key={reference.id}
+                key={part.id}
                 {...chipPresence}
                 {...stylex.props(composerStyles.attachment)}
               >
-                <ReferenceChip
-                  reference={reference}
-                  onRemove={() => removeReference(reference.id)}
-                />
-              </motion.div>
-            ))}
-            {images.map((image) => (
-              <motion.div
-                key={image.id}
-                {...chipPresence}
-                {...stylex.props(composerStyles.attachment)}
-              >
-                {image.status === "ready" ? (
-                  <ImageThumb image={image} onRemove={() => removeImage(image.id)} />
-                ) : (
-                  <Chip
-                    icon="file-text"
-                    kind="attached"
-                    title={imageStatus(image)}
-                    onClose={() => removeImage(image.id)}
-                    closeLabel={t("composer.removeImage")}
-                  >
-                    {imageStatus(image)}
-                  </Chip>
-                )}
-              </motion.div>
-            ))}
-            {pastes.map((paste) => (
-              <motion.div
-                key={paste.id}
-                {...chipPresence}
-                {...stylex.props(composerStyles.attachment)}
-              >
-                <PasteChip
-                  paste={paste}
-                  composerInput={composerInput}
-                  onRemove={() => removePaste(paste.id)}
-                  onEdit={(text) => onEditPaste(paste.id, text)}
-                  onRestore={(text) => onRestorePaste(paste.id, text)}
-                />
+                {chip(part)}
               </motion.div>
             ))}
           </AnimatePresence>
@@ -203,14 +182,14 @@ interface ReviewExit {
   returnTo: "chip" | HTMLElement | null;
 }
 
-function PasteChip({
-  paste,
+function TextAttachmentChip({
+  attachment,
   composerInput,
   onRemove,
   onEdit,
   onRestore,
 }: {
-  paste: PastedText;
+  attachment: DraftTextAttachment;
   composerInput: RefObject<HTMLElement | null>;
   onRemove: () => void;
   onEdit: (text: string) => boolean;
@@ -228,22 +207,23 @@ function PasteChip({
     if (!returnTo?.isConnected) return false;
     return returnTo;
   };
+  const lines = useMemo(() => countLines(attachment.text), [attachment.text]);
   const label =
-    paste.lines > 1
-      ? t("composer.paste.lines", { count: paste.lines })
-      : t("composer.paste.chars", { count: paste.text.length });
+    lines > 1
+      ? t("composer.textAttachment.lines", { count: lines })
+      : t("composer.textAttachment.chars", { count: attachment.text.length });
   return (
     <>
       <Chip
         icon="file-text"
         kind="attached"
-        title={t("composer.paste.review")}
+        title={t("composer.textAttachment.review")}
         onOpen={() => {
           exit.current = null;
-          setDraft(paste.text);
+          setDraft(attachment.text);
         }}
         onClose={onRemove}
-        closeLabel={t("composer.paste.remove")}
+        closeLabel={t("composer.textAttachment.remove")}
       >
         {label}
       </Chip>
@@ -254,15 +234,15 @@ function PasteChip({
           exit.current = { origin: document.activeElement, returnTo: "chip" };
           setDraft(null);
         }}
-        title={t("composer.paste.title")}
+        title={t("composer.textAttachment.title")}
         closeLabel={t("common.close")}
         finalFocus={finalFocus}
         value={draft ?? ""}
         onChange={setDraft}
         font="mono"
         cancelLabel={t("common.cancel")}
-        saveLabel={t("composer.paste.save")}
-        savingLabel={t("composer.paste.save")}
+        saveLabel={t("composer.textAttachment.save")}
+        savingLabel={t("composer.textAttachment.save")}
         onSave={() => {
           const closing: ReviewExit = {
             origin: document.activeElement,
@@ -273,7 +253,7 @@ function PasteChip({
           setDraft(null);
         }}
         secondaryAction={{
-          label: t("composer.paste.restore"),
+          label: t("composer.textAttachment.restore"),
           onClick: () => {
             exit.current = { origin: document.activeElement, returnTo: composerInput.current };
             onRestore(draft ?? "");

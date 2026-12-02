@@ -1,7 +1,6 @@
-interface ComposerDraftImage {
+export interface InputImage {
   readonly mime: string;
   readonly data: string;
-  readonly name?: string;
 }
 
 // The producer wrote the label people see and the text the model receives; the
@@ -15,13 +14,8 @@ export interface ComposerDraftReference extends ComposerReference {
   readonly id: string;
 }
 
-export interface ComposerDraftInput {
-  text: string;
-  images?: readonly ComposerDraftImage[];
-  references?: readonly ComposerReference[];
-}
-
-export interface ComposerImage extends ComposerDraftImage {
+export interface ComposerImage extends InputImage {
+  readonly name?: string;
   readonly id: string;
 }
 
@@ -29,14 +23,7 @@ export type ComposerImageAttachment =
   | Readonly<ComposerImage & { status: "ready" }>
   | { readonly status: "pending" | "failed"; readonly id: string; readonly name: string };
 
-export type ImageReadResult =
-  { status: "ready"; image: Omit<ComposerImage, "id"> } | { status: "failed" };
-
-export interface PastedText {
-  readonly id: string;
-  readonly text: string;
-  readonly lines: number;
-}
+export type ImageReadResult = { status: "ready"; image: InputImage } | { status: "failed" };
 
 const PARAGRAPH_BREAK = "\n\n";
 
@@ -53,10 +40,6 @@ export function parseComposerSlashCommand(value: string): ComposerSlashCommand |
   const separator = text.search(/\s/);
   if (separator === -1) return { command: text, args: "" };
   return { command: text.slice(0, separator), args: text.slice(separator + 1) };
-}
-
-export function joinDraftParts(parts: readonly string[]): string {
-  return parts.filter(Boolean).join(PARAGRAPH_BREAK);
 }
 
 // Quoting keeps a path with whitespace inside one prompt token.

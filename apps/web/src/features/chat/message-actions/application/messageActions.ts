@@ -3,7 +3,6 @@ import { type AgentAccess } from "@/features/agent/public/agent";
 import { type Message } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
-import { agentInputToComposerDraft } from "@/features/chat/message-actions/application/inputBridge";
 import { describeRpcError } from "@/lib/rpcErrors";
 
 import { type RestoreType } from "@/features/agent/public/session";
@@ -48,7 +47,7 @@ export function regenerateMessage(
     )
     .then((result) => {
       if (result.status === "notReady") {
-        recoverDraft(agentInputToComposerDraft(result.userInput));
+        recoverDraft(result.userInput);
         const copy = result.refusal && describeRpcError(result.refusal.error);
         notifications.notify(
           result.refusal ? "error" : "info",
@@ -106,7 +105,7 @@ export function editAndRerunMessage(
             notifications.notify("info", t("session.regenerate.noInput"), { source: "session" });
             return;
           }
-          if (!recoverDraft(agentInputToComposerDraft(rollback.userInput))) {
+          if (!recoverDraft(rollback.userInput)) {
             notifications.notify("info", t("session.editRerun.draftRetained"), {
               source: "session",
             });

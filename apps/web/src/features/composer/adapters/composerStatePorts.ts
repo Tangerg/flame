@@ -208,11 +208,10 @@ export function createComposer(
         return true;
       };
     },
-    useReferences: () => useComposerStore((state) => state.composer.draft.references),
-    useRemoveReference: () => useComposerStore((state) => state.removeReference),
-    useImageAttachments: () => useComposerStore((state) => state.composer.draft.imageAttachments),
+    useAttachments: (side) => useComposerStore((state) => state.composer.draft[side]),
+    useHasInput: () => useComposerStore((state) => state.composer.draft.hasInput),
     useAttachmentsReady: () => useComposerStore((state) => state.composer.draft.attachmentsReady),
-    usePastes: () => useComposerStore((state) => state.composer.draft.pastes),
+    useReadingImages: () => useComposerStore((state) => state.composer.draft.readingImages),
     useAddImageFiles: () => useComposerStore((state) => state.addImageFiles),
     useImageIntake: () => {
       const source = useSyncExternalStore(
@@ -230,12 +229,11 @@ export function createComposer(
         };
       }, [source]);
     },
-    useRemoveImage: () => useComposerStore((state) => state.removeImage),
+    useRemoveAttachment: () => useComposerStore((state) => state.removeAttachment),
     useAddPaste: () => useComposerStore((state) => state.addPaste),
-    useRemovePaste: () => useComposerStore((state) => state.removePaste),
-    useEditPaste: () => useComposerStore((state) => state.editPaste),
-    useRestorePaste: () => (id, text) => {
-      useComposerStore.getState().restorePaste(id, text);
+    useEditTextAttachment: () => useComposerStore((state) => state.editTextAttachment),
+    useMoveTextToEditor: () => (id, text) => {
+      useComposerStore.getState().moveTextToEditor(id, text);
       presentDraft();
     },
     recallPreviousHistory: () => {

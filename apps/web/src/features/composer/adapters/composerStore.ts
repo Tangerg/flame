@@ -1,10 +1,8 @@
+import type { AgentInput } from "@/features/agent/public/input";
 import { create } from "zustand";
-import { fileToInputImage } from "@/features/composer/public/input";
-import { countLines } from "@/features/composer/public/largePaste";
+import { fileToInputImage } from "@/features/composer/adapters/imageFiles";
 import {
   DraftContent,
-  type ComposerDraftInput,
-  type ComposerImage,
   type ComposerReference,
   type ImageReadResult,
   type LeadingSlashCommandEdit,
@@ -14,7 +12,8 @@ import {
   type ComposerPersistenceState,
   type ComposerSubmission,
 } from "@/features/composer/application/state";
-import { Composer, ComposerDraft } from "@/features/composer/domain/composer";
+import { Composer } from "@/features/composer/domain/composer";
+import { ComposerDraft } from "@/features/composer/domain/composerDraft";
 import { DraftDatabase } from "@/features/composer/adapters/draftDatabase";
 const SAVED: ComposerPersistenceState = { status: "saved" };
 
@@ -27,9 +26,9 @@ interface ComposerState {
 
 export interface DraftCapture {
   current(): boolean;
-  replace(input: ComposerDraftInput): boolean;
+  replace(input: AgentInput): boolean;
   recover(
-    input: ComposerDraftInput,
+    input: AgentInput,
     policy: "preserveCurrent" | "replaceCaptured",
   ): "active" | "stored" | "retired";
 }
@@ -37,22 +36,19 @@ export interface DraftCapture {
 interface ComposerActions {
   checkpoint(content: DraftContent): void;
   addReference(reference: ComposerReference): void;
-  removeReference(id: string): void;
   startFileReference(): void;
   startSlashCommand(): void;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   setModel(preference: ComposerModelPreference): void;
   clear(): void;
   captureSubmission(): ComposerSubmission;
-  replaceDraft(input: ComposerDraftInput): void;
+  replaceDraft(input: AgentInput): void;
   captureDraft(sessionId?: string): DraftCapture;
-  addImages(images: readonly Omit<ComposerImage, "id">[]): void;
   addImageFiles(files: File[]): void;
-  removeImage(id: string): void;
+  removeAttachment(id: string): void;
   addPaste(text: string): void;
-  removePaste(id: string): void;
-  editPaste(id: string, text: string): boolean;
-  restorePaste(id: string, text: string): void;
+  editTextAttachment(id: string, text: string): boolean;
+  moveTextToEditor(id: string, text: string): void;
   loadSession(sessionId: string): void;
   discardSession(sessionId: string): void;
   historyPrev(): boolean;
@@ -83,16 +79,7 @@ interface DraftAuthoring {
   text: "compared" | "replaced";
 }
 
-function authoredDraft(input: ComposerDraftInput): ComposerDraft {
-  const images = (input.images ?? []).map((image) => ({ ...image, id: crypto.randomUUID() }));
-  const references = (input.references ?? []).map((reference) => ({
-    ...reference,
-    id: crypto.randomUUID(),
-  }));
-  return ComposerDraft.restore(DraftContent.fromText(input.text))
-    .withImages(images)
-    .withReferences(references);
-}
+const newAttachmentId = () => crypto.randomUUID();
 
 export function createComposerStore() {
   const database = new DraftDatabase();
@@ -249,8 +236,8 @@ export function createComposerStore() {
         const { sessionId } = authoring;
         const before = beforeState.composer.activate(sessionId).draft;
         const after = next.composer.activate(sessionId).draft;
-        const textChanged = authoring.text === "replaced" || !before.hasSameText(after);
-        const authored = textChanged || !before.hasSameAttachments(after);
+        const textChanged = authoring.text === "replaced" || !before.hasSameDurableContent(after);
+        const authored = textChanged || before !== after;
         if (authored) {
           owner.authored = true;
           if (
@@ -293,8 +280,7 @@ export function createComposerStore() {
       ...current.state,
       checkpoint: (content) => edit((draft) => draft.withContent(content)),
       addReference: (reference) =>
-        edit((draft) => draft.addReference({ ...reference, id: crypto.randomUUID() })),
-      removeReference: (id) => edit((draft) => draft.removeReference(id)),
+        edit((draft) => draft.addReference({ ...reference, id: newAttachmentId() })),
       startFileReference: () =>
         edit((draft) => draft.withContent(draft.content.startFileReference())),
       startSlashCommand: () =>
@@ -319,11 +305,7 @@ export function createComposerStore() {
         const generation = storageGeneration;
         const { activeSessionId: sessionId, draft } = get().composer;
         return {
-          value: draft.value,
-          images: draft.images,
-          attachmentsReady: draft.attachmentsReady,
-          pastes: draft.pastes,
-          references: draft.references,
+          draft,
           claimInputDelivery: () => {
             const { composer, pendingInputDeliveries } = owner.state;
             if (
@@ -350,7 +332,7 @@ export function createComposerStore() {
       },
       replaceDraft: (input) => {
         cancelReads(current, current.state.composer.activeSessionId);
-        edit(() => authoredDraft(input), "replaced");
+        edit(() => ComposerDraft.fromInput(input, newAttachmentId), "replaced");
       },
       captureDraft: (sessionId = get().composer.activeSessionId) => {
         const target = current;
@@ -375,7 +357,8 @@ export function createComposerStore() {
             if (generation !== storageGeneration) return "retired";
             const recovery = target.state.composer.recoverDraft(
               sessionId,
-              authoredDraft(input),
+              input,
+              newAttachmentId,
               policy === "replaceCaptured" ? draft : undefined,
             );
             if (!recovery) return "retired";
@@ -385,15 +368,11 @@ export function createComposerStore() {
           },
         };
       },
-      addImages: (images) =>
-        edit((draft) =>
-          draft.appendImages(images.map((image) => ({ ...image, id: crypto.randomUUID() }))),
-        ),
       addImageFiles: (files) => {
         if (!files.length || disposed) return;
         const owner = current;
         const sessionId = owner.state.composer.activeSessionId;
-        const selected = files.map((file) => ({ id: crypto.randomUUID(), name: file.name }));
+        const selected = files.map((file) => ({ id: newAttachmentId(), name: file.name }));
         edit((draft) => draft.beginImageRead(selected));
         files.forEach((file, index) =>
           reads.push({
@@ -406,24 +385,16 @@ export function createComposerStore() {
         );
         pumpReads();
       },
-      removeImage: (id) => {
+      removeAttachment: (id) => {
         cancelReads(current, current.state.composer.activeSessionId, id);
-        edit((draft) => draft.removeImage(id));
+        edit((draft) => draft.removeAttachment(id));
       },
-      addPaste: (text) =>
-        edit((draft) =>
-          draft.withPastes([
-            ...draft.pastes,
-            { id: crypto.randomUUID(), text, lines: countLines(text) },
-          ]),
-        ),
-      removePaste: (id) =>
-        edit((draft) => draft.withPastes(draft.pastes.filter((paste) => paste.id !== id))),
-      editPaste: (id, text) => {
-        edit((draft) => draft.editPaste(id, text));
-        return get().composer.draft.pastes.some((paste) => paste.id === id);
+      addPaste: (text) => edit((draft) => draft.appendText(text, newAttachmentId())),
+      editTextAttachment: (id, text) => {
+        edit((draft) => draft.editText(id, text, newAttachmentId));
+        return get().composer.draft.attachment(id)?.kind === "text";
       },
-      restorePaste: (id, text) => edit((draft) => draft.restorePaste(id, text)),
+      moveTextToEditor: (id, text) => edit((draft) => draft.moveTextToEditor(id, text)),
       loadSession: (sessionId) =>
         publish((s) => ({ composer: s.composer.activate(sessionId) }), null),
       discardSession: (sessionId) => {
@@ -501,7 +472,7 @@ export function createComposerStore() {
               owner.runtimeStore === null
                 ? undefined
                 : database.recoveryRecords(owner.runtimeStore),
-            drafts: Object.fromEntries(owner.state.composer.durableDraftTexts()),
+            drafts: Object.fromEntries(owner.state.composer.durableDrafts()),
           })),
         },
         null,

@@ -1,28 +1,21 @@
+import type { ComposerAttachment, ComposerDraft } from "@/features/composer/domain/composerDraft";
+import type { AgentInput } from "@/features/agent/public/input";
 import {
   type DraftContent,
-  type ComposerDraftInput,
-  type ComposerDraftReference,
-  type ComposerImage,
-  type ComposerImageAttachment,
   type ComposerReference,
   type LeadingSlashCommandEdit,
-  type PastedText,
 } from "@/features/composer/domain/draft";
 export type ComposerModelPreference =
   | { kind: "session" }
   | { kind: "explicit"; provider: string; model: string; reasoningEffort?: string };
 
 export interface ComposerSubmission {
-  readonly value: string;
-  readonly images: readonly ComposerImage[];
-  readonly attachmentsReady: boolean;
-  readonly pastes: readonly PastedText[];
-  readonly references: readonly ComposerDraftReference[];
+  readonly draft: ComposerDraft;
   claimInputDelivery(): { readonly sessionId: string; release(): void } | null;
   consume(): boolean;
 }
 
-export type ComposerDraftRecovery = (input: ComposerDraftInput) => boolean;
+export type ComposerDraftRecovery = (input: AgentInput) => boolean;
 export type RequestDraftReplacementConfirmation = (replace: () => boolean) => void;
 
 export type ComposerPersistenceState =
@@ -69,10 +62,7 @@ export interface ComposerStatePort {
   useInputDeliveryPending(): boolean;
   captureSubmission(): ComposerSubmission;
   captureDraftRecovery(sessionId: string): ComposerDraftRecovery;
-  replaceDraft(
-    input: ComposerDraftInput,
-    requestConfirmation: RequestDraftReplacementConfirmation,
-  ): void;
+  replaceDraft(input: AgentInput, requestConfirmation: RequestDraftReplacementConfirmation): void;
   beginDraftRecovery(
     sessionId: string,
     requestConfirmation: RequestDraftReplacementConfirmation,
@@ -81,18 +71,16 @@ export interface ComposerStatePort {
   // The returned function adds to the draft that was current when it was
   // captured and reports false once another draft has replaced it.
   captureAddReference(): (reference: ComposerReference) => boolean;
-  useReferences(): readonly ComposerDraftReference[];
-  useRemoveReference(): (id: string) => void;
-  useImageAttachments(): readonly ComposerImageAttachment[];
+  useAttachments(side: "beforeEditor" | "afterEditor"): readonly ComposerAttachment[];
+  useHasInput(): boolean;
   useAttachmentsReady(): boolean;
-  usePastes(): readonly PastedText[];
+  useReadingImages(): boolean;
   useAddImageFiles(): (files: File[]) => void;
   useImageIntake(): ComposerImageIntake;
-  useRemoveImage(): (id: string) => void;
+  useRemoveAttachment(): (id: string) => void;
   useAddPaste(): (text: string) => void;
-  useRemovePaste(): (id: string) => void;
-  useEditPaste(): (id: string, text: string) => boolean;
-  useRestorePaste(): (id: string, text: string) => void;
+  useEditTextAttachment(): (id: string, text: string) => boolean;
+  useMoveTextToEditor(): (id: string, text: string) => void;
   recallPreviousHistory(): boolean;
   recallNextHistory(): boolean;
   getModelPreference(): ComposerModelPreference;

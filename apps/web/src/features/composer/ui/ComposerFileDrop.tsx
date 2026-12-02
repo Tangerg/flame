@@ -5,7 +5,7 @@ import { type ExternalDragPayload } from "@atlaskit/pragmatic-drag-and-drop/adap
 import { containsFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/contains-files";
 import { getFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/get-files";
 import { preventUnhandled } from "@atlaskit/pragmatic-drag-and-drop/utils/prevent-unhandled";
-import { imageFiles } from "@/features/composer/public/input";
+import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { type ComposerImageIntake } from "@/features/composer/application/state";
 import { useComposer } from "@/features/composer/public/composer";
 import { useContentVisible, Icon } from "@/ui/index";

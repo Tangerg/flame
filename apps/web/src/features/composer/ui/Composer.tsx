@@ -1,11 +1,6 @@
 import { useComposer } from "@/features/composer/public/composer";
 import { ComposerEditor } from "./ComposerEditor";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import {
-  type ComposerDraftReference,
-  type ComposerImageAttachment,
-  type PastedText,
-} from "@/features/composer/public/attachments";
 import { AgentComposerFooter, AgentComposerSurface } from "@/ui/agent/index";
 import { SkeletonText } from "@/ui/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
@@ -16,39 +11,23 @@ import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersis
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useCallback, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
-interface Props {
-  images: readonly ComposerImageAttachment[];
-  onRemoveImage: (id: string) => void;
-  onAddImages: (files: File[]) => void;
-  pastes: readonly PastedText[];
-  onRemovePaste: (id: string) => void;
-  onEditPaste: (id: string, text: string) => boolean;
-  onRestorePaste: (id: string, text: string) => void;
-  onAddPaste: (text: string) => void;
-  references: readonly ComposerDraftReference[];
-  onRemoveReference: (id: string) => void;
-  acceptsImages: boolean;
-}
-
-export function Composer({
-  images,
-  onRemoveImage,
-  onAddImages,
-  pastes,
-  onRemovePaste,
-  onEditPaste,
-  onRestorePaste,
-  onAddPaste,
-  references,
-  onRemoveReference,
-  acceptsImages,
-}: Props) {
+export function Composer({ acceptsImages }: { acceptsImages: boolean }) {
   const t = useT();
   const surfaceRef = useRef<HTMLDivElement>(null);
   const composer = useComposer();
   const draftKey = composer.useDraftKey();
   const draftLoading = composer.useDraftLoading();
   const inputRef = useRef<HTMLDivElement>(null);
+  const before = composer.useAttachments("beforeEditor");
+  const after = composer.useAttachments("afterEditor");
+  const onAddImages = composer.useAddImageFiles();
+  const onAddPaste = composer.useAddPaste();
+  const attachmentActions = {
+    composerInput: inputRef,
+    onRemove: composer.useRemoveAttachment(),
+    onEditText: composer.useEditTextAttachment(),
+    onMoveTextToEditor: composer.useMoveTextToEditor(),
+  };
   const { messages } = useNotifications();
   const handleDrop = (
     files: File[],
@@ -78,17 +57,7 @@ export function Composer({
       {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
       <div {...stylex.props(composerStyles.editorInset)}>
         <ComposerPersistenceNotice />
-        <ComposerAttachments
-          images={images}
-          pastes={pastes}
-          onRemoveImage={onRemoveImage}
-          onRemovePaste={onRemovePaste}
-          onEditPaste={onEditPaste}
-          onRestorePaste={onRestorePaste}
-          references={references}
-          onRemoveReference={onRemoveReference}
-          composerInput={inputRef}
-        />
+        <ComposerAttachments parts={before} {...attachmentActions} />
         {draftLoading ? (
           <SkeletonText label={t("common.loading")} />
         ) : (
@@ -101,6 +70,7 @@ export function Composer({
             acceptsImages={acceptsImages}
           />
         )}
+        <ComposerAttachments parts={after} {...attachmentActions} />
       </div>
       <AgentComposerFooter>
         <Slot name="composer.toolbar.start" />

@@ -222,9 +222,9 @@ describe("Web history actions through Runtime", () => {
       editMessageInComposer(composer.access, steer, (apply) => {
         replaceDraft = apply;
       });
-      expect(composer.access.captureSubmission().value).toBe(unsent);
+      expect(composer.access.captureSubmission().draft.value).toBe(unsent);
       expect(replaceDraft?.()).toBe(true);
-      expect(composer.access.captureSubmission().value).toBe(steerText);
+      expect(composer.access.captureSubmission().draft.value).toBe(steerText);
       let rewind: (() => boolean) | undefined;
       editAndRerunMessage(
         web.notifications,
@@ -236,12 +236,12 @@ describe("Web history actions through Runtime", () => {
           rewind = apply;
         },
       );
-      expect(composer.access.captureSubmission().value).toBe(steerText);
+      expect(composer.access.captureSubmission().draft.value).toBe(steerText);
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [{ id: first.result.runId }, { id: secondRunId }],
       });
       expect(rewind?.()).toBe(true);
-      await expect.poll(() => composer.access.captureSubmission().value).toBe(openingText);
+      await expect.poll(() => composer.access.captureSubmission().draft.value).toBe(openingText);
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [{ id: first.result.runId }],
       });

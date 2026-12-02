@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { TextArea } from "@flame/ui";
-import {
-  type ComposerDraftReference,
-  type ComposerImageAttachment,
-  type PastedText,
+import type {
+  ComposerAttachment,
+  ComposerDraftReference,
 } from "@/features/composer/public/attachments";
 import { formatFileReference } from "@/features/composer/domain/draft";
 import { ComposerAttachments } from "@/features/composer/ui/ComposerAttachments";
@@ -19,7 +18,6 @@ const LONG_IMAGE_NAME =
   "workspace-review-panel-screenshot-with-annotated-attachment-tray-2026-11-07.png";
 const LONG_REFERENCE =
   "apps/web/src/features/composer/ui/composer-attachment-tray-layout-with-a-long-referenced-file-name.tsx";
-const NO_PASTES: readonly PastedText[] = [];
 const SLIDE_REFERENCE: ComposerDraftReference = {
   id: "sample-reference",
   label: "Quarterly business review · Slide 4 · Revenue by region and quarter",
@@ -32,7 +30,7 @@ const SLIDE_REFERENCE: ComposerDraftReference = {
   ].join("\n"),
 };
 
-function ignorePaste() {}
+function ignoreText() {}
 
 export function AttachmentsExample({ variant, locale, observe }: LabExampleProps) {
   const scenario = businessVariant(attachmentVariants, variant);
@@ -42,13 +40,10 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
     const draft = localize(messages.samples.attachmentDraft, locale);
     return scenario.id === "reference" ? `${draft} ${formatFileReference(LONG_REFERENCE)}` : draft;
   });
-  const [images, setImages] = useState<readonly ComposerImageAttachment[]>(() =>
+  const [parts, setParts] = useState<readonly ComposerAttachment[]>(() =>
     scenario.id === "reference"
-      ? []
-      : [{ id: "sample-image", status: scenario.id, name: LONG_IMAGE_NAME }],
-  );
-  const [references, setReferences] = useState<readonly ComposerDraftReference[]>(() =>
-    scenario.id === "reference" ? [SLIDE_REFERENCE] : [],
+      ? [{ ...SLIDE_REFERENCE, kind: "reference" }]
+      : [{ kind: "image", id: "sample-image", status: scenario.id, name: LONG_IMAGE_NAME }],
   );
   const changeValue = (next: string) => {
     setValue(next);
@@ -58,20 +53,16 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
     <AgentComposerSurface>
       <div {...stylex.props(composerStyles.editorInset)}>
         <ComposerAttachments
-          images={images}
-          pastes={NO_PASTES}
-          onRemoveImage={(id) => {
-            setImages((current) => current.filter((image) => image.id !== id));
-            observe("composer.attachment.remove", "image");
+          parts={parts}
+          onRemove={(id) => {
+            setParts((current) => current.filter((part) => part.id !== id));
+            observe(
+              "composer.attachment.remove",
+              scenario.id === "reference" ? "reference" : "image",
+            );
           }}
-          onRemovePaste={ignorePaste}
-          onEditPaste={() => false}
-          onRestorePaste={ignorePaste}
-          references={references}
-          onRemoveReference={(id) => {
-            setReferences((current) => current.filter((reference) => reference.id !== id));
-            observe("composer.attachment.remove", "reference");
-          }}
+          onEditText={() => false}
+          onMoveTextToEditor={ignoreText}
           composerInput={input}
         />
         <TextArea

@@ -5,16 +5,8 @@ import { useIsCurrentRootRunning, useStopCurrentRootRun } from "@/features/agent
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
-import {
-  useComposerAttachmentsReady,
-  useComposerImageAttachments,
-  useComposerPastes,
-  useComposerReferences,
-} from "@/features/composer/public/attachments";
-import { useComposerText } from "@/features/composer/public/draft";
 import { captureComposerFocus } from "@/features/composer/public/focus";
 import { composerActionLayout } from "@/features/composer/application/composerActionLayout";
-import { hasSendableContent } from "@/features/composer/domain/sendIntent";
 import { useSubmitComposer } from "@/features/composer/application/submitComposer";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useCanSendToAgent } from "@/features/agent/public/input";
@@ -23,11 +15,9 @@ function SendButton() {
   const composerAccess = useComposer();
 
   const t = useT();
-  const value = useComposerText();
-  const images = useComposerImageAttachments();
-  const attachmentsReady = useComposerAttachmentsReady();
-  const pastes = useComposerPastes();
-  const references = useComposerReferences();
+  const hasInput = composerAccess.useHasInput();
+  const attachmentsReady = composerAccess.useAttachmentsReady();
+  const readingImages = composerAccess.useReadingImages();
   const submit = useSubmitComposer();
   const deliveryPending = composerAccess.useInputDeliveryPending();
   const stop = useStopCurrentRootRun();
@@ -37,7 +27,6 @@ function SendButton() {
   const activeSessionId = useActiveSessionId();
   const canSend = runtimeAvailable && agentCanSend && attachmentsReady && !deliveryPending;
 
-  const hasInput = hasSendableContent({ value, images, pastes, references });
   const layout = composerActionLayout({ running, hasInput });
 
   const stopButton = (primary: boolean) => (
@@ -62,7 +51,7 @@ function SendButton() {
       iconSize={16}
       focusableWhenDisabled
       disabled={!enabled}
-      aria-busy={deliveryPending || images.some((image) => image.status === "pending")}
+      aria-busy={deliveryPending || readingImages}
       aria-label={label}
       onClick={submit}
       variant="primary"
