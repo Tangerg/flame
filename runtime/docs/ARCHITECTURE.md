@@ -115,14 +115,12 @@ constructs the complete pool and admits startup attempts before releasing any
 configuration or handshake work. `delivery/http` passes fresh `protocol.CallMetadata`
 for each HTTP request; dispatch obtains request metadata only from that envelope.
 
-The dependency gate classifies every production Go package and local import.
-Besides the rings, it distinguishes public protocol values, deterministic shared
-values, technical mechanisms, local deployment files, generators, and test
-support. Unknown packages or import targets fail the gate. Technical mechanisms
-cannot acquire product dependencies; Domain may consume deterministic values
-but not shared lifecycle or I/O mechanisms. Product runtime packages cannot
-depend on generators or test support. Counterexamples exercise these rules, including
-module-root imports and new packages, instead of freezing a file inventory.
+The workspace dependency check reads the Go imports of production Domain and
+Application packages. Domain may use other Domain packages. Application may
+also use peer use cases and the Runtime's shared completion, keyed locking and
+telemetry mechanisms. Delivery protocol types enter at the adapters and
+delivery boundary. Go's internal visibility and independent member builds
+enforce package access across module boundaries.
 
 Deterministic string fingerprints share one length-framed SHA-256 encoding.
 Permission and approval owners select and order their own fields; release-tree,
