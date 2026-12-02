@@ -23,7 +23,7 @@ import {
 import { useT, labelText } from "@/lib/i18n/index";
 import { normalizeHotkey, areHotkeysEqual, formatForDisplay } from "@tanstack/hotkeys";
 import { useHotkeyRecorder } from "@tanstack/react-hotkeys";
-import { SHORTCUT } from "@/features/command/public/extensionPoints";
+import { SHORTCUT } from "@/features/command/public/commands";
 import {
   useEffectiveCommands,
   useShortcutOverrides,

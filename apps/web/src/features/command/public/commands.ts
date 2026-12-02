@@ -1,8 +1,7 @@
 import { type ClientCommandIntent } from "@flame/component-sdk";
 import { type Label } from "@/lib/i18n/index";
-import { service } from "dougong";
-import { COMMAND } from "@/features/command/public/extensionPoints";
-import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
+import { normalizeHotkey } from "@tanstack/hotkeys";
+import { defineExtensionPoint } from "@/extensions/contracts";
 
 export type CommandMenuAction = () => void | Promise<void>;
 
@@ -24,17 +23,14 @@ export interface ShortcutSpec {
   allowInInputs?: boolean;
 }
 
-interface CommandsService {
-  execute(id: string, ...args: unknown[]): Promise<void>;
-}
+export const SHORTCUT = defineExtensionPoint<ShortcutSpec>({
+  id: "flame.shortcut",
+  keying: "single",
+  keyOf: (s) => s.key,
+  normalizeKey: normalizeHotkey,
+});
 
-export const COMMANDS = service<CommandsService>("flame.shell.commands");
-
-export function executeCommand(id: string, ...args: unknown[]): Promise<void> {
-  const command = lookupExtensionByKey(COMMAND, id);
-  if (!command) {
-    console.warn(`[plugin] commands.execute("${id}"): no command registered`);
-    return Promise.resolve();
-  }
-  return Promise.resolve(command.run(...args));
-}
+export const COMMAND = defineExtensionPoint<CommandSpec>({
+  id: "flame.command",
+  keying: "single",
+});

@@ -7,11 +7,12 @@ import {
 } from "dougong";
 import { capturePlainRecord } from "dougong/advanced";
 import { ExactSequence } from "@/foundation/exactSequence";
-import { type Contribution } from "@/extensions/contracts";
-import {
-  type ExtensionContributionOptions,
-  type ExtensionPoint,
-} from "@/extensions/types/extensionPoint";
+import type { Contribution, ExtensionPoint } from "@/extensions/contracts";
+
+interface ExtensionContributionOptions {
+  readonly id?: string;
+  readonly key?: string;
+}
 
 const mintedIds = new ExactSequence();
 const contributionFields: ReadonlySet<string> = new Set(["id", "key"]);

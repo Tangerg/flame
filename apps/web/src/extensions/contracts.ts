@@ -1,6 +1,6 @@
-import { extensionPoint } from "dougong";
+import { extensionPoint, type ExtensionPoint as ContractToken } from "dougong";
 import { capturePlainRecord } from "dougong/advanced";
-import { type ExtensionKeying, type ExtensionPoint } from "@/extensions/types/extensionPoint";
+
 export interface Contribution<T> {
   readonly key: string;
   readonly plugin: string;
@@ -13,9 +13,13 @@ const specFields: ReadonlySet<string> = new Set(["id", "keying", "keyOf", "norma
 
 interface ExtensionPointSpec<T> {
   readonly id: string;
-  readonly keying: ExtensionKeying;
+  readonly keying: "single" | "multi";
   readonly keyOf?: (item: T) => string;
   readonly normalizeKey?: (key: string) => string;
+}
+
+export interface ExtensionPoint<T> extends ExtensionPointSpec<T> {
+  readonly token: ContractToken<Contribution<T>>;
 }
 
 export function defineExtensionPoint<T>(spec: ExtensionPointSpec<T>): ExtensionPoint<T> {

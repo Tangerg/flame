@@ -1,7 +1,6 @@
 import { useMemo } from "react";
-import { type Contribution } from "@/extensions/contracts";
+import type { Contribution, ExtensionPoint } from "@/extensions/contracts";
 import { contributionsTo, useContributions } from "@/extensions/kernel";
-import { type ExtensionPoint } from "@/extensions/types/extensionPoint";
 type Entries<T> = ReadonlyArray<Contribution<T>>;
 
 function derived<T, V>(build: (entries: Entries<T>) => V): (entries: Entries<T>) => V {

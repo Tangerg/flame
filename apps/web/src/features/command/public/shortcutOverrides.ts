@@ -5,8 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
 import { rehydrateOrDefault } from "@/lib/persistedStore";
 import { type Paired } from "@/lib/persistedStore";
-import { type CommandSpec } from "@/features/command/public/commands";
-import { COMMAND } from "@/features/command/public/extensionPoints";
+import { COMMAND, type CommandSpec } from "@/features/command/public/commands";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 const STORAGE_KEY = "flame.hotkey-overrides";
 

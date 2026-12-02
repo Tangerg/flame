@@ -1,7 +1,9 @@
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { NotificationsBadge } from "@/features/notifications/ui/NotificationsBadge";
-export { createSystemNotificationsPlugin } from "@/features/notifications/systemNotificationRouting";
+import { READY_HANDLER } from "@/extensions/lifecycle";
+import type { NotificationOwner } from "./adapters/notifications";
+import { SYSTEM_NOTIFICATIONS_PLUGIN } from "./systemNotificationRouting";
 
 export const statusNotifications = definePlugin({
   name: "flame.builtin.status-notifications",
@@ -13,3 +15,13 @@ export const statusNotifications = definePlugin({
     });
   },
 });
+
+export function createSystemNotificationsPlugin(notifications: NotificationOwner) {
+  return definePlugin({
+    name: SYSTEM_NOTIFICATIONS_PLUGIN,
+    setup(scope) {
+      scope.lifetime.defer(notifications.dispose);
+      scope.contributions.add(READY_HANDLER, () => notifications.start());
+    },
+  });
+}

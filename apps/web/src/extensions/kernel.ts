@@ -8,8 +8,7 @@ import {
   type RetainedContributions,
 } from "dougong";
 import { SnapshotPublisher } from "dougong/advanced";
-import { type Contribution } from "@/extensions/contracts";
-import { type ExtensionPoint } from "@/extensions/types/extensionPoint";
+import type { Contribution, ExtensionPoint } from "@/extensions/contracts";
 import { reportPluginError } from "@/extensions/errors";
 const NOTHING: ReadonlyArray<Contribution<never>> = Object.freeze([]);
 
