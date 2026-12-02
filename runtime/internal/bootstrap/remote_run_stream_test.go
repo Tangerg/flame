@@ -166,7 +166,7 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 	}
 }
 
-func TestRemoteRunStreamDropsBufferedEventsOnClose(t *testing.T) {
+func TestRemoteRunStreamDropsBufferedEventsWhenObservationStops(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	host, api := openProtocolRuntime(t, newReplyStub("completed before observation"))
 	t.Cleanup(func() {
@@ -180,38 +180,54 @@ func TestRemoteRunStreamDropsBufferedEventsOnClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := connectBufferedRunObserver(t, host, discovery.ServerInfo, nil)
-	options := protocol.CommandOptions{
-		IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace,
-		IdempotencyKey:       "buffered-stream-session",
-	}
-	session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
-	if err != nil {
-		t.Fatal(err)
-	}
-	options.IdempotencyKey = "buffered-stream-start"
-	started, events, err := client.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "produce one reply"}},
-	}, options)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := client.Close(); err != nil {
-		t.Fatal(err)
-	}
-	var observationErr error
-	for event, err := range events {
-		if err == nil {
-			t.Fatalf("closed client delivered buffered %s for Run %s", event.Event.Type, event.RunID)
-		}
-		observationErr = err
-	}
-	if !errors.Is(observationErr, runtimeclient.ErrClosed) {
-		t.Fatalf("closed client returned %v", observationErr)
-	}
-	run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
-		t.Fatalf("durable root Run = %+v, error = %v", run, err)
+	detached := errors.New("observer detached")
+	for _, test := range []struct {
+		name  string
+		kind  error
+		cause error
+	}{
+		{name: "client-close", kind: runtimeclient.ErrClosed},
+		{name: "observer-cancel", kind: context.Canceled, cause: detached},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client := connectBufferedRunObserver(t, host, discovery.ServerInfo, nil)
+			options := protocol.CommandOptions{
+				IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace,
+				IdempotencyKey:       test.name + "-session",
+			}
+			session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			observer, detach := context.WithCancelCause(ctx)
+			defer detach(nil)
+			options.IdempotencyKey = test.name + "-start"
+			started, events, err := client.StartRun(observer, protocol.StartRunRequest{
+				SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "produce one reply"}},
+			}, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.cause != nil {
+				detach(test.cause)
+			} else if err := client.Close(); err != nil {
+				t.Fatal(err)
+			}
+			var observationErr error
+			for event, err := range events {
+				if err == nil {
+					t.Fatalf("stopped observer delivered buffered %s for Run %s", event.Event.Type, event.RunID)
+				}
+				observationErr = err
+			}
+			if !errors.Is(observationErr, test.kind) || test.cause != nil && !errors.Is(observationErr, test.cause) {
+				t.Fatalf("stopped observer returned %v, want %v and %v", observationErr, test.kind, test.cause)
+			}
+			run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+			if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+				t.Fatalf("durable root Run = %+v, error = %v", run, err)
+			}
+		})
 	}
 }
 

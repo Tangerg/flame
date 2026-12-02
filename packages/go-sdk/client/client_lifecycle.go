@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/frame"
 	"github.com/Tangerg/sse"
 	"golang.org/x/text/encoding"
 )
@@ -34,7 +35,7 @@ func (r *Client) begin(parent context.Context) (*remoteCall, error) {
 	call := &remoteCall{client: r, ctx: ctx, cancel: cancel}
 	r.calls[call] = struct{}{}
 	r.mu.Unlock()
-	stop := context.AfterFunc(ctx, func() { call.finish(context.Cause(ctx)) })
+	stop := context.AfterFunc(ctx, func() { call.finish(nil) })
 	call.mu.Lock()
 	if call.closeDone != nil {
 		stop()
@@ -50,7 +51,7 @@ func (c *remoteCall) attach(response *http.Response) error {
 	defer c.mu.Unlock()
 	if c.closeDone != nil {
 		_ = response.Body.Close()
-		return context.Cause(c.ctx)
+		return c.contextError()
 	}
 	c.body = response.Body
 	return nil
@@ -80,9 +81,17 @@ func (c *remoteCall) finish(cause error) {
 	c.client.mu.Unlock()
 }
 
+func (c *remoteCall) contextError() error {
+	err := frame.ContextError(c.ctx)
+	if err != nil && context.Cause(c.ctx) == ErrClosed {
+		return ErrClosed
+	}
+	return err
+}
+
 func (c *remoteCall) readError(err error) error {
-	if cause := context.Cause(c.ctx); cause != nil {
-		return cause
+	if cancellation := c.contextError(); cancellation != nil {
+		return cancellation
 	}
 	if err == nil {
 		return nil

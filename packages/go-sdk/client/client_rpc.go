@@ -62,8 +62,8 @@ func (r *Client) invokeOperation(ctx context.Context, name string, parameters an
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}
-	if err := call.ctx.Err(); err != nil {
-		return protocol.OperationResult{}, context.Cause(call.ctx)
+	if err := call.contextError(); err != nil {
+		return protocol.OperationResult{}, err
 	}
 	dispatched = true
 	response, err := r.http.Do(request)

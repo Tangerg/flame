@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	"github.com/Tangerg/frame"
 )
 
 const defaultMaximumMessageBytes = 128 << 20
@@ -61,7 +62,7 @@ func cloneDefaultTransport() (*http.Transport, error) {
 }
 
 func connect(ctx context.Context, cfg RemoteConfig, transport *http.Transport) (*Client, error) {
-	if err := ctx.Err(); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	endpoint, err := httporigin.ParseEndpoint(cfg.Endpoint)
