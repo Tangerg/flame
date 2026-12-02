@@ -161,10 +161,12 @@ function FileReadFeedback({
 
 function UnsupportedFile({
   path,
+  title,
   cwd,
   fileActions,
 }: {
   path: string;
+  title: string;
   cwd: string | undefined;
   fileActions: LocalFileActions;
 }) {
@@ -173,7 +175,7 @@ function UnsupportedFile({
   return (
     <EmptyState
       icon={iconGlyph(fileIconName(path))}
-      title={t(fileKind(path) === "image" ? "file.unsupported.image" : "file.unsupported.binary")}
+      title={title}
       action={
         cwd &&
         workspaceAccess.local.available() && (
@@ -394,6 +396,9 @@ export function FilePreview({
   const canOpenFromStart = readable && targetLine > 0 && !wholeFile;
   const statusLabel =
     !page && targetLine === 0 && retainedPending ? t("common.loading") : jumpLabel;
+  const unsupportedTitle = unsupported
+    ? t(fileKind(path) === "image" ? "file.unsupported.image" : "file.unsupported.binary")
+    : undefined;
   const failure = retained ? undefined : error;
   const failureTitle =
     !unsupported && !loading && failure != null
@@ -417,7 +422,9 @@ export function FilePreview({
       beforeScroll={
         <>
           <FileReadNotice
-            announcement={failureTitle ?? (pagePending ? t("common.loading") : statusLabel)}
+            announcement={
+              unsupportedTitle ?? failureTitle ?? (pagePending ? t("common.loading") : statusLabel)
+            }
             feedback={
               refreshFailed
                 ? {
@@ -493,8 +500,8 @@ export function FilePreview({
         />
       }
     >
-      {unsupported ? (
-        <UnsupportedFile path={path} cwd={cwd} fileActions={fileActions} />
+      {unsupportedTitle !== undefined ? (
+        <UnsupportedFile path={path} title={unsupportedTitle} cwd={cwd} fileActions={fileActions} />
       ) : (
         <DataView
           items={data ? [data] : []}

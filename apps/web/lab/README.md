@@ -236,9 +236,11 @@ reads.
 
 The Workspace variants `dock-file-error` and `dock-file-unsupported` supply fixed
 read failures and the production `unsupported_mime` classification. The latter
-records an image entry, not image bytes. Every preselected file uses the existing
-viewer owner after resetting the document's file tree memory, retaining its path
-and parent folders for return. Listed file names derive from their captured paths.
+records an image entry, not image bytes. Its visible image message is available
+in the file reader's status region, with **Copy path** in the header. Every
+preselected file uses the existing viewer owner after resetting the document's
+file tree memory, retaining its path and parent folders for return. Listed file
+names derive from their captured paths.
 Retry preserves the recorded failure; other files keep their normal captured reads.
 
 With `state=dock-file-error&agent-state=table-reading`, expand the reply

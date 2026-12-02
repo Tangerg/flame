@@ -5359,9 +5359,44 @@ mounted status content. Web typecheck, 93 contracts, 932 keys across eight
 locales, five Lab documents, 26 bundle tests and the production artifact
 graph, workspace boundaries, scoped formatting and `git diff --check`
 passed. The interface and Web Design Guidelines reviews found no
-actionable regressions. A later pass can compare the status and available
-actions when opening an unsupported file from a reply.
+actionable regressions.
 [Lab failure reproduction](lab/README.md#use)
+
+#### Announce an unavailable file preview
+
+At `d375be585`, two captured references at Observation 18 in the expanded
+`table-reading` scene returned `unsupported_mime`. Signed Wails showed
+**Images don’t preview here** for `review-image.png` and **This file isn’t
+text** for `review-capture.zip`. Copy path was available in the recorded
+nonlocal workspace. The file preview status region stayed empty for both
+files.
+
+FilePreview now derives one localized title for the current unsupported
+file. The visible notice and the existing polite status region both use it.
+The implementation follows the live-region pattern from Modern Web
+Guidance. [WAI status region technique](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22)
+
+- English light with motion off at Actual Size, 1121 × 950, a 320 px Dock
+  and 18 px text put the image title into one previously empty atomic
+  status region. Tab reached **Copy path**. Pointer Back focused **Expand
+  table** with the table at y1572. Opening `README.md:1` cleared the prior
+  message and loaded Source, with Escape returning to the reference.
+- Chinese dark with Blue (`#3B82F6`) and full motion showed
+  `这里无法预览图片` and then replaced it with `这不是文本文件` for the
+  archive in the same viewport. Pointer Back restored the opener and
+  y1572. Both original drafts accepted more text. The unmodified built
+  `dock-file-unsupported` scene also exposed the image title in its
+  native accessibility tree beside **Copy path**.
+
+Native acceptance used recorded responses and covered the mounted status
+content, accessibility tree and keyboard and pointer navigation. Web
+typecheck, 93 contracts, 932 keys across eight locales, five Lab documents,
+26 bundle tests and the production artifact graph, workspace boundaries,
+scoped formatting and `git diff --check` passed. The interface review
+and Web Design Guidelines review found no actionable regressions. The
+next read can replace a pending file preview and check whether its late
+result can affect the current file or draft.
+[Lab reproduction](lab/README.md#use)
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
