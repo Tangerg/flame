@@ -12,9 +12,10 @@ import {
   ToolSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { closeFailure } from "@frame/sdk/lifetime";
 import { canonicalJSON, freezeJSON, parseJSON } from "@frame/sdk/json";
 import { compareTokens, exactFields } from "@frame/sdk/node";
-import { Lifetime, validName, FrameError, type CloseOutcome } from "@frame/sdk";
+import { Lifetime, validName, type CloseOutcome } from "@frame/sdk";
 import {
   Capability,
   assertProtocol,
@@ -137,7 +138,7 @@ export class Backend {
       context.signal.throwIfAborted();
       let output: CallToolResult;
       try {
-        output = await call.run(() => tool.handler(context, input));
+        output = await call.withWork(() => tool.handler(context, input));
       } catch (cause) {
         if (cause instanceof Refusal)
           return {
@@ -208,7 +209,7 @@ export class Backend {
       context.signal.throwIfAborted();
       let value: unknown;
       try {
-        value = await call.run(() =>
+        value = await call.withWork(() =>
           bound.stream
             ? deliverStream(
                 () => bound.stream!(context, input),
@@ -247,7 +248,7 @@ export class Backend {
     extra.signal.addEventListener("abort", abort, { once: true });
     let resource: ActivationResource | undefined;
     this.#activation.cleanup(() => resource?.close(), "activation-resource");
-    this.#setupResult = this.#activation.run(async () => {
+    this.#setupResult = this.#activation.withWork(async () => {
       resource =
         (await this.#setup?.({
           signal: this.#activation.signal,
@@ -279,7 +280,7 @@ export class Backend {
       throw new Error("plugin: setup is required before activation");
     const resource = await this.#setupResult;
     this.#start ??= this.#activation
-      .run(() => resource?.start?.())
+      .withWork(() => resource?.start?.())
       .catch((cause) => this.#failActivation("activation", cause));
     await this.#start;
     this.#activation.signal.throwIfAborted();
@@ -316,7 +317,7 @@ export class Backend {
           this.#activation.closing
         )
           throw new Error("plugin: backend is unavailable");
-        return await this.#lifetime.run(
+        return await this.#lifetime.withWork(
           async () =>
             (await handler(request.params ?? {}, extra)) as Record<
               string,
@@ -540,15 +541,6 @@ export class Backend {
 }
 
 async function closeOwned(owner: Lifetime): Promise<void> {
-  const outcome = await owner.close();
-  if (outcome.status !== "released")
-    throw new FrameError(
-      "close_unconfirmed",
-      "backend resource release remains unconfirmed",
-    );
-  if (outcome.failures.some((failure) => failure.phase === "cleanup"))
-    throw new FrameError(
-      "unavailable",
-      "backend exit completed with recorded cleanup failures",
-    );
+  const failure = closeFailure(await owner.close());
+  if (failure) throw failure;
 }

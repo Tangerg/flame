@@ -12,6 +12,12 @@ handshake. Operations and Tool calls enter only after activation succeeds.
 Setup and activation failures begin closing the resources acquired for that
 activation.
 
+Request errors are delivered to the MCP caller. `Backend.close()` and
+`serve()` also report failures belonging to the backend lifetime. Frame's
+`close_unconfirmed` means an owner still owes release evidence. A
+`close_failed` error carries a released outcome with its recorded and omitted
+diagnostics. `Backend.wait()` observes the original owner's eventual outcome.
+
 ```ts
 import { Backend, Capability, parseJSON } from "@flame/backend-sdk/mcp";
 import { runtime } from "@flame/backend-sdk";
