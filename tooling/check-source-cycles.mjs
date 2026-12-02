@@ -1,0 +1,101 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { isAbsolute, resolve } from "node:path";
+import { rolldown } from "rolldown";
+import { parseSync, Visitor } from "rolldown/utils";
+import { workspaces } from "./npm-workspaces.mjs";
+import { root, run } from "./repository.mjs";
+
+const packages = new Set((await workspaces()).map(({ name }) => name));
+const sources = new Set(
+  run(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    root,
+    process.env,
+    true,
+  )
+    .toString()
+    .split("\0")
+    .filter(
+      (file) =>
+        /^(?:apps\/web\/src\/|packages\/[^/]+\/src\/|plugins\/[^/]+\/(?:backend|component)\/|examples\/plugins\/)/.test(
+          file,
+        ) &&
+        !file.includes("/package/") &&
+        /\.[cm]?[jt]sx?$/.test(file) &&
+        !/\.test\.[cm]?[jt]sx?$/.test(file) &&
+        existsSync(resolve(root, file)),
+    )
+    .map((file) => resolve(root, file)),
+);
+
+// Turn each authored import into an edge before TypeScript erasure or tree shaking.
+function importsOnly(filename, source) {
+  const { program, errors } = parseSync(filename, source);
+  if (errors.length) throw new Error(`${filename}: ${errors[0].message}`);
+  const imports = new Set();
+  const collect = ({ source }) => {
+    if (typeof source?.value === "string" && !source.value.endsWith("?raw"))
+      imports.add(source.value);
+  };
+  new Visitor({
+    ImportDeclaration: collect,
+    ExportAllDeclaration: collect,
+    ExportNamedDeclaration: collect,
+    ImportExpression: collect,
+    TSImportType: collect,
+  }).visit(program);
+  return [...imports].map((id) => `import ${JSON.stringify(id)};`).join("\n");
+}
+
+const entry = "\0flame-source-graph";
+const bundle = await rolldown({
+  cwd: root,
+  input: entry,
+  external(id, _importer, resolved) {
+    if (id === entry) return false;
+    if (resolved) return !sources.has(id);
+    if (isAbsolute(id) || id.startsWith(".") || id.startsWith("@/"))
+      return false;
+    const name = id
+      .split("/")
+      .slice(0, id.startsWith("@") ? 2 : 1)
+      .join("/");
+    return !packages.has(name);
+  },
+  checks: { circularDependency: true },
+  onLog(level, log, logDefault) {
+    if (log.code === "CIRCULAR_DEPENDENCY" || log.code === "UNRESOLVED_IMPORT")
+      throw new Error(log.message);
+    logDefault(level, log);
+  },
+  plugins: [
+    {
+      name: "flame-source-imports",
+      resolveId(id) {
+        if (id === entry) return entry;
+      },
+      async load(id) {
+        if (id === entry)
+          return (
+            [...sources]
+              .map((path) => `import ${JSON.stringify(path)};`)
+              .join("\n") + "\nexport default true;"
+          );
+        return {
+          code: importsOnly(id, await readFile(id, "utf8")),
+          moduleType: "js",
+        };
+      },
+    },
+  ],
+});
+try {
+  await bundle.generate();
+} finally {
+  await bundle.close();
+}
+console.log(
+  `Checked imports, type references and re-exports in ${sources.size} product modules.`,
+);

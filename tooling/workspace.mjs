@@ -480,6 +480,7 @@ async function check() {
   await buildShared();
   run("npm", ["run", "test:tooling"]);
   run("node", ["tooling/check-boundaries.mjs"]);
+  run("node", ["tooling/check-source-cycles.mjs"]);
   await checkGenerated();
   await goMembers(false);
   for (const p of dependencyOrder(await workspaces())) {

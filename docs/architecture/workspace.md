@@ -75,7 +75,10 @@ Settings composes public feature controls while features contribute Settings
 panes. These are distinct modules and contracts in the same owner directories.
 Cross-feature imports go through the owning feature's public modules. Review
 cycles and dependency direction at the module level, including type imports
-and re-exports. Agent public types expose neutral facts. Installed component
+and re-exports. `tooling/check-source-cycles.mjs` checks authored Web, SDK,
+first-party plugin and example module edges before type erasure. Rolldown resolves
+literal imports against the workspace and consumes the same Web path aliases as
+the compiler. Agent public types expose neutral facts. Installed component
 build checks verify their published modules and resources against the host's
 shared module list.
 
