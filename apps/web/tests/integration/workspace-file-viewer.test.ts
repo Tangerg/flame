@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createContextDockStore } from "@/features/workspace/adapters/contextDockStore";
 
-it("restores each Session's file mode and ignores a choice for a replaced intent", () => {
+it("restores each Session's file viewer and ignores updates for a replaced intent", () => {
   const address = { path: "docs/notes.md", line: 0 };
   const storage = new Map<string, string>([
     [
@@ -42,20 +42,23 @@ it("restores each Session's file mode and ignores a choice for a replaced intent
   expect(original.intent).toEqual(address);
   expect(original.mode).toBeUndefined();
 
-  dock.store.getState().setFileViewerMode(original.intent, "source");
+  const page = { startLine: 201, endLine: 400 };
+  dock.store.getState().updateFileViewer(original.intent, { mode: "source", page });
   const inSource = dock.store.getState().fileViewer;
   expect(inSource?.intent).toBe(original.intent);
   expect(inSource?.mode).toBe("source");
-  dock.store.getState().setFileViewer(original.intent, original.mode);
+  expect(inSource?.page).toBe(page);
+  dock.store.getState().setFileViewer(original);
   expect(dock.store.getState().fileViewer).toBe(inSource);
 
   dock.store.getState().activateSessionScope("second");
   const secondIntent = { ...address };
-  dock.store.getState().setFileViewer(secondIntent);
-  dock.store.getState().setFileViewerMode(secondIntent, "rendered");
+  dock.store.getState().setFileViewer({ intent: secondIntent });
+  dock.store.getState().updateFileViewer(secondIntent, { mode: "rendered" });
   dock.store.getState().activateSessionScope("first");
   const firstAgain = dock.store.getState().fileViewer;
   expect(firstAgain?.mode).toBe("source");
+  expect(firstAgain?.page).toEqual(page);
   expect(firstAgain?.intent).not.toBe(original.intent);
 
   const reloaded = createContextDockStore();
@@ -68,9 +71,10 @@ it("restores each Session's file mode and ignores a choice for a replaced intent
   expect(restored).toEqual({ intent: address, mode: "source" });
 
   const reopened = { ...address };
-  reloaded.store.getState().setFileViewer(reopened);
-  reloaded.store.getState().setFileViewerMode(restored.intent, "source");
+  reloaded.store.getState().setFileViewer({ intent: reopened });
+  reloaded.store.getState().updateFileViewer(restored.intent, { mode: "source", page });
   const fresh = reloaded.store.getState().fileViewer;
   expect(fresh?.intent).toBe(reopened);
   expect(fresh?.mode).toBeUndefined();
+  expect(fresh?.page).toBeUndefined();
 });

@@ -511,7 +511,7 @@ export function FilePreview({
               file={items[0]!}
               path={path}
               cwd={cwd}
-              targetLine={displayedViewer.intent.line}
+              targetLine={displayedViewer.page ? 0 : displayedViewer.intent.line}
               intent={displayedRead?.viewer.intent ?? null}
               reader={reader}
               renderer={showRendered ? renderer : undefined}

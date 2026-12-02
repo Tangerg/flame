@@ -10,9 +10,16 @@ export interface WorkspaceFileIntent {
 
 export type WorkspaceFileMode = "source" | "rendered";
 
+export interface WorkspaceFileLineWindow {
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly fromEnd?: boolean;
+}
+
 export interface WorkspaceFileViewer {
   readonly intent: WorkspaceFileIntent;
   readonly mode?: WorkspaceFileMode;
+  readonly page?: WorkspaceFileLineWindow;
 }
 
 export interface WorkspaceInspection {
@@ -106,6 +113,9 @@ export interface WorkspaceNavigationPort {
   setSettingsPane(pane: string): void;
   focusFile(path: string): void;
   openFile(path: string, line?: number, origin?: HTMLElement): WorkspaceFileIntent;
-  setFileViewerMode(intent: WorkspaceFileIntent, mode: WorkspaceFileMode): void;
+  updateFileViewer(
+    intent: WorkspaceFileIntent,
+    update: Partial<Omit<WorkspaceFileViewer, "intent">>,
+  ): void;
   closeFile(): void;
 }

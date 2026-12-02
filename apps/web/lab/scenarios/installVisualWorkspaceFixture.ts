@@ -199,6 +199,37 @@ const README_SOURCE: WorkspaceFileContent = {
   endLine: README_CONTENT.split("\n").length,
 };
 
+const LINE_WINDOW_PATH = "line-window.txt";
+const LINE_WINDOW_CONTENT = Array.from(
+  { length: 360 },
+  (_, index) => `Source line ${String(index + 1).padStart(3, "0")} in the workspace file.`,
+).join("\n");
+const LINE_WINDOW_ENTRY: WorkspaceFileEntry = {
+  path: LINE_WINDOW_PATH,
+  name: LINE_WINDOW_PATH,
+  type: "file",
+  sizeBytes: new TextEncoder().encode(LINE_WINDOW_CONTENT).byteLength,
+};
+
+function visualFileRange(request: WorkspaceReadFileQuery, content: string): WorkspaceFileContent {
+  const lines = content.split("\n");
+  const startLine = request.startLine ?? 1;
+  const endLine = Math.min(request.endLine ?? lines.length, lines.length);
+  if (startLine < 1 || startLine > endLine) {
+    throw new RpcError({
+      code: -32602,
+      message: "requested line range is outside the file",
+      data: { type: "invalid_params" },
+    });
+  }
+  return {
+    content: lines.slice(startLine - 1, endLine).join("\n"),
+    startLine,
+    endLine,
+    totalLines: lines.length,
+  };
+}
+
 const WEB_PACKAGE_SOURCE: WorkspaceFileContent = {
   content: webPackageContent,
   startLine: 1,
@@ -322,7 +353,11 @@ function workspaceDataPlugin(
   return definePlugin({
     name: "flame.visual.workspace-data",
     setup(ctx) {
-      const editor = visualComponentProps(runtimeClient(), ctx.contributions, "custom-theme-editor");
+      const editor = visualComponentProps(
+        runtimeClient(),
+        ctx.contributions,
+        "custom-theme-editor",
+      );
       contributeLayout(ctx.contributions, "settings.appearance.customColors", {
         id: "custom-theme-editor",
         component: () =>
@@ -710,6 +745,7 @@ function workspaceDataPlugin(
             { path: VISUAL_DIRECTORY_PATH, name: VISUAL_DIRECTORY_PATH, type: "dir" },
             { path: "go.mod", name: "go.mod", type: "file", sizeBytes: 4_096 },
             { path: "README.md", name: "README.md", type: "file", sizeBytes: 2_048 },
+            ...(state === "dock-files" ? [LINE_WINDOW_ENTRY] : []),
             {
               path: "reading-guide.md",
               name: "reading-guide.md",
@@ -736,7 +772,12 @@ function workspaceDataPlugin(
       ctx.contributions.add(DATA_PROVIDER, {
         key: WORKSPACE_READ_FILE_KEY,
         fetcher: async (params) => {
-          const path = (params as WorkspaceReadFileQuery).path;
+          const request = params as WorkspaceReadFileQuery;
+          const { path } = request;
+          if (state === "dock-files") {
+            if (path === LINE_WINDOW_PATH) return visualFileRange(request, LINE_WINDOW_CONTENT);
+            if (path === "README.md") return visualFileRange(request, README_CONTENT);
+          }
           if (state === "dock-file-error" && path === "README.md") {
             throw new Error("visual fixture could not read README.md");
           }
@@ -924,7 +965,7 @@ export async function installVisualWorkspaceFixture(
     expandedToolIds: new Set(),
   });
   // The viewer owner also records the path and parent folders used when returning to the tree.
-  visual.workspace.dock.store.getState().setFileViewer(fileViewer);
+  visual.workspace.dock.store.getState().setFileViewer(fileViewer && { intent: fileViewer });
   visual.navigation.go({
     session: VISUAL_SESSION_ID,
     dock: dockViewId,

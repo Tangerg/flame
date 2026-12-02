@@ -6,7 +6,6 @@ import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/application/navigat
 import {
   type DockTabPosition,
   type WorkspaceFileIntent,
-  type WorkspaceFileMode,
   type WorkspaceFileViewer,
   type WorkspaceInspection,
   type WorkspaceViewMemory,
@@ -91,8 +90,11 @@ interface ContextDockActions {
   reorderDockTab: (id: string, toIndex: number) => DockTabPosition | null;
   dockTabToShow: (defaultViewId: string) => string;
   focusFile: (path: string) => void;
-  setFileViewer: (intent: WorkspaceFileIntent | null, mode?: WorkspaceFileMode) => void;
-  setFileViewerMode: (intent: WorkspaceFileIntent, mode: WorkspaceFileMode) => void;
+  setFileViewer: (viewer: WorkspaceFileViewer | null) => void;
+  updateFileViewer: (
+    intent: WorkspaceFileIntent,
+    update: Partial<Omit<WorkspaceFileViewer, "intent">>,
+  ) => void;
   remember: (change: Partial<WorkspaceViewMemory>) => void;
   setToolExpanded: (id: string, expanded: boolean) => void;
   activateSessionScope: (sessionId: string | null) => string | null;
@@ -224,26 +226,31 @@ export function createContextDockStore() {
           set((state) => ({
             fileFocus: state.fileFocus.moveTo(path),
           })),
-        setFileViewer: (intent, mode) =>
+        setFileViewer: (fileViewer) =>
           set((state) =>
-            intent
+            fileViewer
               ? {
                   fileViewer:
-                    state.fileViewer?.intent === intent ? state.fileViewer : { intent, mode },
+                    state.fileViewer?.intent === fileViewer.intent ? state.fileViewer : fileViewer,
                   memory: {
                     ...state.memory,
-                    lastFilePath: intent.path,
+                    lastFilePath: fileViewer.intent.path,
                     expandedDirs: [
-                      ...new Set([...state.memory.expandedDirs, ...ancestorsOf(intent.path)]),
+                      ...new Set([
+                        ...state.memory.expandedDirs,
+                        ...ancestorsOf(fileViewer.intent.path),
+                      ]),
                     ],
                   },
                 }
               : { fileViewer: null },
           ),
-        setFileViewerMode: (intent, mode) => {
+        updateFileViewer: (intent, update) => {
           const { fileViewer } = get();
-          if (fileViewer?.intent === intent && fileViewer.mode !== mode) {
-            set({ fileViewer: { ...fileViewer, mode } });
+          if (fileViewer?.intent !== intent) return;
+          const next = { ...fileViewer, ...update };
+          if (next.page !== fileViewer.page || next.mode !== fileViewer.mode) {
+            set({ fileViewer: next });
           }
         },
         remember: (change) => set((state) => ({ memory: { ...state.memory, ...change } })),

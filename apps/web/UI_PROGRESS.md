@@ -4839,14 +4839,54 @@ group of 23 Runtime and provider processes and its two listeners
 retired. The six private registrations, app profiles, fixture data,
 diagnostics, build outputs and private cache were removed.
 
-#### Milestone pause
+### Resume an accepted line range (2026-12-02)
 
-Resume with adjacent line windows. In the signed candidate,
-`source-return.txt` showed lines 110–136 after a jump and then accepted
-lines 1–109 through **Show 109 earlier lines**. Opening
-`short-note.md`, jumping to line 3 and using both Back actions restored
-the right file and focus but showed 110–136 again. Trace ownership of
-the accepted adjacent window when another file changes its line range.
+In Wails at `4da7f2eaf`, jump to line 110 in the Workspace Files Lab's
+`line-window.txt` and use **Show 109 earlier lines**. From lines 1–109,
+open **Browse panels**, then Files and `README.md`. Jump to line 3 and
+return twice. The original file and **Browse panels** focus return, but
+the reader shows lines 110–310 instead of the accepted page.
+
+The Web file viewer captures an adjacent window after the matching read
+is accepted by the visible reader. Dock inspection history restores
+that viewer with its exact request. The reader uses the accepted content
+and page identity to restore the vertical position after the body has
+scrollable geometry. A fresh file open starts from its own intent.
+Reload uses the original file address and saved display mode.
+The existing Workspace Files fixture serves two bounded sources for
+this path at `/lab/fixture.html?fixture=workspace&state=dock-files&agent-state=idle`.
+
+#### Native Wails Lab
+
+- In signed Wails v3.1.0 at Actual Size, English light at 14 px with
+  Flame Orange, the return kept lines 1–109 and the same first visible
+  line 40. The first Back focused the `README.md` row, and Escape
+  returned to **Browse panels**. **Show 200 more lines** reached
+  110–309. Command-L resumed and extended the original draft. A fresh
+  open read the full file.
+- Chinese dark at 18 px, Blue (`#3B82F6`) and motion off repeated the
+  return at the 320 px Dock minimum. The first fully visible source
+  line stayed at 38. A jump to line 25 in `README.md` showed the
+  refusal alongside readable content. Correcting it to line 3 worked.
+  Both Back destinations and the exact Chinese draft were retained.
+- After integrating the Composer change in `b42a9ac6c`, the English
+  replay again returned to lines 1–109 and the panel picker. Command-L
+  resumed the same draft and appended text.
+
+#### Repository checks
+
+Scoped Prettier, Web typecheck, the five Lab documents, all 93 Web
+contracts, locale and bootstrap checks, installed component resources,
+all 26 bundle checks, production plugin linking, dependency boundaries
+and `git diff --check` passed. The file-viewer contract exercises a late
+update for a replaced intent and restores the saved mode on reload.
+The parallel contract run hit the existing schema compiler's five-second
+deadline. The serial run passed at the same deadline. The full Runtime
+suite stopped while preparing plugin packages. Native qualification
+used the Lab's bounded reads and synthetic rejection.
+
+The next reader check is returning to a retained page after leaving a
+rejected jump in that same file.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
