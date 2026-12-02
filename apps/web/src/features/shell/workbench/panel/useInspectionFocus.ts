@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { handoffFocus, isConcealed, isImeKey } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
 import {
+  collapseWorkspaceDock,
   resolveInspectionReturn,
   returnFromWorkspaceInspection,
   selectWorkspaceChat,
@@ -62,7 +63,6 @@ export function useInspectionFocus({
   mainViewId,
   fullPaneViewId,
   dockViewId,
-  dockAvailable,
   dockVisible,
 }: {
   sessionId: string;
@@ -70,11 +70,11 @@ export function useInspectionFocus({
   mainViewId: string | null;
   fullPaneViewId: string | null;
   dockViewId: string | null;
-  dockAvailable: boolean;
   dockVisible: boolean;
 }) {
   const composerAccess = useComposer();
   const workspaceAccess = useWorkspace();
+  const fullDock = mainViewId === null && fullPaneViewId !== null && fullPaneViewId === dockViewId;
 
   const subagentRunId = useWorkspaceSubagentRunId();
   const delivered = useRef<WorkspaceInspection | null>(null);
@@ -282,9 +282,7 @@ export function useInspectionFocus({
       workspaceAccess.navigation.dock().viewIds,
     );
     returningRef.current = { inspection, destination, activeElement, sessionId };
-    const presentation = dockAvailable || destination.previous ? "dock" : "main";
-    if (!returnFromWorkspaceInspection(workspaceAccess, inspection, presentation))
-      returningRef.current = null;
+    if (!returnFromWorkspaceInspection(workspaceAccess, inspection)) returningRef.current = null;
   };
   const requestComposerFocus = (focus = focusComposerTarget.bind(null, composerAccess)) => {
     const conversation = conversationRef.current;
@@ -296,22 +294,22 @@ export function useInspectionFocus({
       focus();
       return;
     }
-    const hideDock = !dockAvailable && inspection !== null && inspection.viewId === dockViewId;
     const request: ComposerRequest = {
       completion: Symbol(),
       sessionId,
       origin: doc.activeElement,
       inspection,
-      dockViewId: hideDock ? null : dockViewId,
+      dockViewId: fullDock ? null : dockViewId,
       focus,
     };
     composerRequest.current = request;
-    selectWorkspaceChat(workspaceAccess, hideDock ? "hide-dock" : "preserve-dock");
+    selectWorkspaceChat(workspaceAccess, fullDock ? "hide-dock" : "preserve-dock");
     setComposerRender(request.completion);
   };
   const onMaterialKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const canReturn = inspection?.viewId === (fullPaneViewId ?? dockViewId);
     if (
-      !inspection ||
+      (!canReturn && !fullDock) ||
       event.key !== "Escape" ||
       event.defaultPrevented ||
       isImeKey(event.nativeEvent) ||
@@ -320,7 +318,8 @@ export function useInspectionFocus({
       return;
     event.preventDefault();
     event.stopPropagation();
-    returnToSource();
+    if (canReturn) returnToSource();
+    else collapseWorkspaceDock(workspaceAccess);
   };
 
   return {

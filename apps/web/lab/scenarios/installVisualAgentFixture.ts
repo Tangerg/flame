@@ -77,6 +77,7 @@ import {
   projectRuntimeAgentSnapshot,
   type RuntimeAgentSessionSnapshot,
   AGENT_SESSION_TAIL_EVENTS,
+  evidenceTimeline,
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   VISUAL_GOALS,
   VISUAL_ROOT_RUN_ID,
@@ -485,11 +486,16 @@ export async function installVisualAgentFixture(
   snapshot: RuntimeAgentSessionSnapshot,
   capabilities: ServerCapabilities,
   fileListState?: VisualFileListState,
-  questionArrival = false,
+  arrival?: "question" | "reply" | "search",
 ) {
-  const waiting = questionArrival
-    ? { runs: snapshot.runs, pendingInterruptSets: snapshot.pendingInterruptSets }
-    : undefined;
+  const waiting =
+    arrival === "question"
+      ? { runs: snapshot.runs, pendingInterruptSets: snapshot.pendingInterruptSets }
+      : undefined;
+  const evidence =
+    arrival === "reply" || arrival === "search"
+      ? evidenceTimeline(arrival === "search")
+      : undefined;
   if (waiting) {
     snapshot.runs = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.running.runs);
     snapshot.pendingInterruptSets = [];
@@ -578,7 +584,7 @@ export async function installVisualAgentFixture(
   seedComposer(visual.composer.store.getState(), state, fileListState);
 
   let view = projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot));
-  for (const event of AGENT_SESSION_TAIL_EVENTS[state]) {
+  for (const event of evidence?.initial ?? AGENT_SESSION_TAIL_EVENTS[state]) {
     view = reduceAgentEvent(view, event);
   }
   view = {
@@ -689,16 +695,27 @@ export async function installVisualAgentFixture(
 
   return {
     view,
-    deliverQuestion: waiting
-      ? () => {
-          snapshot.runs = waiting.runs;
-          snapshot.pendingInterruptSets = waiting.pendingInterruptSets;
-          publishVisualView(
-            store,
-            projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
-            "Failed to publish the arriving question",
-          );
+    delivery: waiting
+      ? {
+          label: "Deliver question in 3 seconds",
+          updates: [
+            () => {
+              snapshot.runs = waiting.runs;
+              snapshot.pendingInterruptSets = waiting.pendingInterruptSets;
+              publishVisualView(
+                store,
+                projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+                "Failed to publish the arriving question",
+              );
+            },
+          ],
         }
-      : undefined,
+      : evidence && {
+          label: "Deliver evidence updates",
+          updates: evidence.updates.map((events) => () => {
+            if (!store.applyRunEvents(VISUAL_SESSION_ID, events))
+              throw new Error("Failed to deliver the recorded evidence update");
+          }),
+        },
   };
 }

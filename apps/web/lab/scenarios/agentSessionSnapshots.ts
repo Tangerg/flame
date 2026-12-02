@@ -2,6 +2,7 @@ import {
   type Item,
   type PendingInterruptSet,
   type RunCapabilities,
+  type RunEvent,
   type RunRef,
   type StreamEvent,
 } from "@flame/runtime-client";
@@ -153,16 +154,16 @@ const RUNNING_RESPONSE: Item = {
   content: [{ type: "text", text: "I’m tracing the ownership boundary and verifying" }],
 };
 
-const OPENING_RESPONSE: Item = {
+const OPENING_RESPONSE = {
   type: "agentMessage",
   id: "item_running_response",
   runId: ROOT_RUN_ID,
   status: "running",
   createdAt: CREATED_AT,
   content: [],
-};
+} satisfies Item;
 
-const RUNNING_REASONING: Item = {
+const RUNNING_REASONING = {
   type: "reasoning",
   id: "item_reasoning",
   runId: ROOT_RUN_ID,
@@ -182,7 +183,7 @@ const RUNNING_REASONING: Item = {
     "A Plan is the same shape one level down: its steps are claims the model makes, and only the Runtime can mark one done because only the Runtime watched it happen.",
     "That is also why a steer arrives as an item rather than as an edit — an edit would rewrite a fact, and an item adds one.",
   ].join(" "),
-};
+} satisfies Item;
 
 const RUNNING_SET_PLAN: Item = {
   type: "toolCall",
@@ -235,7 +236,7 @@ const RUNNING_READ: Item = {
   },
 };
 
-const RUNNING_TOOL: Item = {
+const RUNNING_TOOL = {
   type: "toolCall",
   safetyClass: "safe",
   id: "item_running_tool",
@@ -250,7 +251,7 @@ const RUNNING_TOOL: Item = {
       path: "runtime",
     },
   },
-};
+} satisfies Item;
 
 const PENDING_APPROVAL_TOOL: Item = {
   type: "toolCall",
@@ -922,14 +923,65 @@ function tail(index: number, event: StreamEvent): TailFrame {
   return { index, event };
 }
 
-function tailEvent(index: number, event: StreamEvent): AgentEventEnvelope {
-  return runtimeAgentEvent({
+function recordedRunEvent(index: number, event: StreamEvent): RunEvent {
+  return {
     event,
     eventId: `event_visual_${index}`,
     runId: ROOT_RUN_ID,
     segmentId: "seg_root",
     timestamp: CREATED_AT,
+  };
+}
+
+function tailEvent(index: number, event: StreamEvent): AgentEventEnvelope {
+  return runtimeAgentEvent(recordedRunEvent(index, event));
+}
+
+export function evidenceTimeline(searchArrivesLater: boolean) {
+  const searching = recordedRunEvent(3, { type: "item.started", item: RUNNING_TOOL });
+  const searchDone = recordedRunEvent(4, {
+    type: "item.completed",
+    item: {
+      ...RUNNING_TOOL,
+      status: "completed",
+      finishedAt: CREATED_AT,
+      tool: { ...RUNNING_TOOL.tool, result: { matches: [] } },
+    },
   });
+  const answer = "The recorded source confirms where the session store commits.";
+  return {
+    initial: [
+      tailEvent(1, { type: "item.completed", item: { ...RUNNING_REASONING, status: "completed" } }),
+      tailEvent(2, { type: "item.completed", item: RUNNING_READ }),
+      ...(searchArrivesLater ? [] : [runtimeAgentEvent(searching)]),
+    ],
+    updates: [
+      ...(searchArrivesLater ? [[searching]] : []),
+      [searchDone],
+      [
+        recordedRunEvent(5, { type: "item.started", item: OPENING_RESPONSE }),
+        recordedRunEvent(6, {
+          type: "item.delta",
+          itemId: OPENING_RESPONSE.id,
+          delta: { type: "content", text: answer },
+        }),
+      ],
+      [
+        recordedRunEvent(7, {
+          type: "item.completed",
+          item: {
+            ...OPENING_RESPONSE,
+            status: "completed",
+            content: [{ type: "text", text: answer }],
+          },
+        }),
+        recordedRunEvent(8, {
+          type: "segment.finished",
+          run: run("finished", { finishedAt: CREATED_AT, outcome: { type: "completed" } }),
+        }),
+      ],
+    ],
+  };
 }
 
 export const LONG_RESPONSE_MARKDOWN = [

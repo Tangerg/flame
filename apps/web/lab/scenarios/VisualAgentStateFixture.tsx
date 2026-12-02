@@ -49,20 +49,27 @@ const STATE_LABELS: Record<VisualAgentState, string> = {
   waves: "Waves",
 };
 
+interface FixtureDelivery {
+  label: string;
+  updates: readonly (() => void)[];
+}
+
 function StateSidebar({
   state,
-  deliverQuestion,
+  delivery,
 }: {
   state: VisualAgentState;
-  deliverQuestion?: () => void;
+  delivery?: FixtureDelivery;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const [queued, setQueued] = useState(false);
   useEffect(() => {
-    if (!queued || !deliverQuestion) return;
-    const timer = window.setTimeout(deliverQuestion, 3000);
-    return () => window.clearTimeout(timer);
-  }, [queued, deliverQuestion]);
+    if (!queued || !delivery) return;
+    const timers = delivery.updates.map((update, index) =>
+      window.setTimeout(update, 3000 * (index + 1)),
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [queued, delivery]);
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -81,9 +88,9 @@ function StateSidebar({
   return (
     <div data-fixture-chrome="" {...stylex.props(fx.pane)}>
       <AgentSurfaceHeader corner="drawer" divider={false} />
-      {deliverQuestion && (
+      {delivery && (
         <Button variant="soft" size="sm" disabled={queued} onClick={() => setQueued(true)}>
-          Deliver question in 3 seconds
+          {delivery.label}
         </Button>
       )}
       <div ref={listRef} {...stylex.props(fx.scroller)}>
@@ -109,11 +116,11 @@ function StateSidebar({
 export function VisualAgentStateFixture({
   state,
   view,
-  deliverQuestion,
+  delivery,
 }: {
   state: VisualAgentState;
   view: AgentSessionView;
-  deliverQuestion?: () => void;
+  delivery?: FixtureDelivery;
 }) {
   const attention = selectCurrentRootAttention(view);
   const drawer = useSidebarDrawer();
@@ -129,7 +136,7 @@ export function VisualAgentStateFixture({
       onSidebarToggle={drawer.toggle}
       sidebarExpandLabel="Expand the agent fixture sidebar"
       sidebarCollapseLabel="Collapse the agent fixture sidebar"
-      sidebar={<StateSidebar state={state} deliverQuestion={deliverQuestion} />}
+      sidebar={<StateSidebar state={state} delivery={delivery} />}
       main={
         <div
           {...stylex.props(fx.contents)}

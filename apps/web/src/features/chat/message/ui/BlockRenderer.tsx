@@ -32,6 +32,7 @@ import {
   BLOCK_ANCHOR_ATTR,
   renderUnitAnchor,
   renderUnitKey,
+  toolBlockAnchor,
 } from "@/features/chat/message/application/renderUnitAnchor";
 import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { seamStep } from "@/features/chat/message/ui/messageStyles";
@@ -231,6 +232,8 @@ export function renderMessageBlocks(
     (tool) => {
       const result = standaloneResults.get(tool.id);
       if (result) return result.renderer ? "inline" : "standalone";
+      // Joining a group would replace an already visited standalone reader.
+      if (retainedActivity.has(toolBlockAnchor(message.id, tool.id))) return "standalone";
     },
   )
     .filter((unit) => unit.kind !== "block" || unit.block !== ctx.questionInComposer)

@@ -8,6 +8,39 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Keep the reading place as the workbench changes (2026-12-02)
+
+Starting an adjacent Search moved the standalone Read into a tool group.
+React replaced its installed reader and cleared the selection. Activity that
+has received focus keeps its existing standalone placement, including when
+the reply arrives. The ordinary grouping and folding still apply to unread
+activity. The Agent Lab's evidence timeline delivers the Search start,
+settlement, answer delta and Run finish through the production Run event fold.
+
+Returning to Files at narrow width sent the Dock destination to the main
+route. This kept it full width when the window widened. The return now restores
+the Dock route with its exact origin and a transient reading intent. The
+layout presents that reader full width when needed, then resumes the split.
+Pressing Escape in the preview returns to the original row. The explicitly
+expanded main view remains available through the Dock toolbar.
+
+Chromium and WebKit retained the focused Read node and its selected source
+through the Search start and final reply. Both kept the original Composer
+draft, folded untouched activity, and preserved the saved Usage report's
+accepted totals and opener across the full-width presentation.
+In signed Wails, the same result retained `package session` through Run finish.
+At a 1121 px window with a 405 px sidebar, Escape returned from the full-width
+preview to `README.md`. At 1441 px the original Files row was still focused in
+the restored split. Native marked Chinese text committed into the retained
+draft and also survived the Lab's scheduled question arrival.
+[Lab reproductions](lab/README.md#design-comparisons)
+
+Web typecheck, 93 Web contracts, 26 bundle tests, locale and bootstrap checks,
+plugin resources and linkage, workspace boundaries, the five Lab documents,
+and the signed macOS package passed. The full Web run reported Runtime
+integration failures and timeouts before it was interrupted with 136 MiB of
+free disk space. Its isolated Runtime and test fixtures were retired.
+
 ## Question arrival, accounting, and evidence reading (2026-12-02)
 
 Question arrival leaves the mounted Composer and its current selection in

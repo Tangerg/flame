@@ -363,6 +363,9 @@ keyboard anchor; file-to-tree navigation keeps its separate meaning. Returning
 reveals the anchor if resizing moved it out of view. Background file updates
 retain their existing outside-focus guard. Resuming an unchanged subagent reader
 does not replay its initial focus handoff.
+An opened or restored Dock reader can fill the available work area and returns
+beside the conversation when the split fits again. The toolbar's explicit
+full-width action opens a main view that stays full width until it is closed.
 
 The empty Dock presents a named panel directory with supporting copy and a
 persistent search field above its scrolling results. The directory and header
@@ -602,6 +605,11 @@ including while folded. Each settled call counts
 as one problem if it failed or returned a nonzero exit; refusal stays distinct.
 These counts describe recorded outcomes without changing the existing expansion policy. Individual
 failure marks come from the call status, even when no explanatory text exists.
+
+Keep the mounted result that received focus in its current activity layout
+when a neighboring call starts or the answer arrives. The result reader carries
+its selection, internal scroll and controls through the update. Untouched
+activity can fold into its summary.
 
 An earlier revision spelled this as an RPC log entry inside card chrome. The
 narrative line is what replaced it.

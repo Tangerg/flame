@@ -34,7 +34,7 @@ export interface WorkspaceInspection {
   readonly previous: WorkspaceInspection | null;
 }
 
-export type WorkspaceViewPresentation = "dock" | "main";
+export type WorkspaceDockPresentation = "dock" | "main" | "when-narrow";
 
 export type WorkspaceChatPresentation = "preserve-dock" | "hide-dock";
 
@@ -62,16 +62,14 @@ export interface WorkspaceDockSnapshot {
   open: boolean;
   viewIds: string[];
   activeViewId: string | null;
+  reading: boolean;
 }
 
 export interface WorkspaceNavigationPort {
   useActiveViewId(): string | null;
   useDock(): WorkspaceDockSnapshot;
   useInspection(): WorkspaceInspection | null;
-  returnFromInspection(
-    inspection: WorkspaceInspection,
-    presentation?: WorkspaceViewPresentation,
-  ): boolean;
+  returnFromInspection(inspection: WorkspaceInspection): boolean;
   useFileFocus(): WorkspaceFileFocusSnapshot;
   useSubagentRunId(): string | null;
   openSubagentRun(runId: string | null, origin?: HTMLElement): void;
@@ -104,7 +102,7 @@ export interface WorkspaceNavigationPort {
   collapseDock(): void;
   showDock(
     defaultViewId: string,
-    presentation?: WorkspaceViewPresentation,
+    presentation?: WorkspaceDockPresentation,
     origin?: HTMLElement,
   ): void;
   closeView(id: string): void;

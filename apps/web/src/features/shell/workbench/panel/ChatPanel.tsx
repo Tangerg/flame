@@ -228,7 +228,6 @@ export function ChatPanel({ ref }: Props) {
     mainViewId: activeMainView,
     fullPaneViewId: settingsOpen ? WORKSPACE_SETTINGS_VIEW : fullPaneViewId,
     dockViewId: dock.activeViewId,
-    dockAvailable,
     dockVisible: !settingsOpen && dockVisible,
   });
   useLayoutEffect(
@@ -280,11 +279,8 @@ export function ChatPanel({ ref }: Props) {
                 (fullPaneViewId === WORKSPACE_DOCK_CATALOG ||
                   viewsById.get(fullPaneViewId)?.dock !== undefined)
               }
-              inspection={
-                inspectedFullPane
-                  ? { returnAction: dockReturn, onKeyDown: onMaterialKeyDown }
-                  : undefined
-              }
+              returnAction={inspectedFullPane ? dockReturn : undefined}
+              onKeyDown={dockOwnsMaterialKeys ? onMaterialKeyDown : undefined}
               picker={
                 fullPanePickable(fullPaneViewId, hasDockOwner, viewsById) && (
                   <WorkspaceViewPicker
@@ -403,7 +399,6 @@ export function ChatPanel({ ref }: Props) {
             <FullPaneHeader
               viewId={WORKSPACE_SETTINGS_VIEW}
               title={t("settings.title")}
-              inspection={undefined}
               dockAvailable={false}
               picker={null}
             />

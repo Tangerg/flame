@@ -516,6 +516,7 @@ state-sidebar rows remain inert rather than simulating a Runtime transition.
 | Follow the scope and coverage of a report | `dock-usage` and `dock-usage-reports` in the Workspace fixture | [Realtime Usage](../../../plugins/usage/component/component.tsx) and [saved reports](../../../plugins/usagereports/component/views.tsx) |
 | Read sources | `business-quote-sources` in Business and `a2ui.html?scenario=quotes` | [Quote sources](../../../plugins/knowledgebase/component/quoteReview.tsx) and [GenUI evidence](../../../plugins/genui/component/renderingCatalog.tsx) |
 | Compare exact values | `business-sales` in Business and `a2ui.html?scenario=quotes` | [Monthly sales](../../../plugins/analysis/component/result.tsx) and [GenUI comparison](../../../plugins/genui/component/dataViews.tsx) |
+| Copy evidence as an answer arrives | Agent `answer-opening` with `evidence-arrival=search` or `evidence-arrival=reply` | [Conversation activity](../src/features/chat/message/ui/BlockRenderer.tsx) and [recorded result reader](../../../plugins/tool-results/component/recorded-rows.tsx) |
 | Compare ordinary and generated fields | `form` in Foundation and `a2ui.html` | [Form fields](../../../packages/ui/src/form.tsx) and [GenUI inputs](../../../plugins/genui/component/renderingCatalog.tsx) |
 
 Open `/lab/fixture.html?fixture=agent&state=question&question-arrival` to
@@ -524,6 +525,19 @@ marked text before it arrives. Open the question with the keyboard, page to
 the text answer, close it with Escape, and reopen it. Check both drafts and
 the captured question receipt after submitting. The same scene uses the
 production Composer, question card, and conversation projection.
+
+Open `/lab/fixture.html?fixture=agent&state=answer-opening&evidence-arrival=search`,
+enter Read, and choose **Deliver evidence updates**. Select `package session`
+in the result before the first update after three seconds. Copy the text after
+Search starts and again after the reply arrives, then resume the draft. Use
+`evidence-arrival=reply` to start with both calls grouped. In a fresh visit,
+leave the activity alone while the same events arrive and open its summary
+after the reply.
+
+In Workspace `dock-files`, open `README.md` from Files. Narrow the
+workbench until the preview fills it, then press Escape on the reader.
+The same Files row takes focus. Widen the workbench and check that the
+row and the draft are still present beside each other.
 
 In `dock-usage`, search for ` openai ` and confirm that padding the term
 with spaces gives the same rows. Search for an unmatched term, then activate

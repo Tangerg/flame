@@ -449,6 +449,15 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       const questionArrival = query.has("question-arrival");
       if (questionArrival && state !== "question")
         throw new Error("Question arrival requires the two-question fixture");
+      const evidenceArrival = query.get("evidence-arrival");
+      if (
+        evidenceArrival !== null &&
+        (state !== "answer-opening" ||
+          (evidenceArrival !== "reply" && evidenceArrival !== "search"))
+      )
+        throw new Error(
+          "Evidence arrival requires the answer-opening fixture and a reply or search",
+        );
       extendRecordedSource(snapshot);
       const runtimeClient = await installVisualRuntimeClient(
         snapshot,
@@ -457,7 +466,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           throw new Error("The Agent fixture has no workspace diff read");
         },
       );
-      const { view, deliverQuestion } = await installVisualAgentFixture(
+      const { view, delivery } = await installVisualAgentFixture(
         visualClient,
         () => runtimeClient,
         state,
@@ -465,13 +474,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         snapshot,
         VISUAL_CAPABILITIES,
         fileListState,
-        questionArrival,
+        questionArrival ? "question" : (evidenceArrival ?? undefined),
       );
       visualClient.workspace.layout.setState({
         sidebarCollapsed: !sidebarOpen,
         sidebarLayout: null,
       });
-      return <VisualAgentStateFixture state={state} view={view} deliverQuestion={deliverQuestion} />;
+      return <VisualAgentStateFixture state={state} view={view} delivery={delivery} />;
     }
 
     const { i18nPlugin } = await import("@/features/i18n/index");

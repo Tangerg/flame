@@ -78,6 +78,7 @@ interface ContextDockSessionScope {
 
 interface ContextDockState extends ContextDockSessionScope {
   inspection: WorkspaceInspection | null;
+  readingDockViewId: string | null;
   activeSessionScopeId: string | null;
   sessionScopes: Map<string, ContextDockSessionScope>;
 }
@@ -115,6 +116,7 @@ function emptySessionScope(): ContextDockSessionScope {
 function emptyDockState(): ContextDockState {
   return {
     inspection: null,
+    readingDockViewId: null,
     activeSessionScopeId: null,
     sessionScopes: new Map(),
     ...emptySessionScope(),
@@ -264,7 +266,13 @@ export function createContextDockStore() {
           const sessionScopes = saveCurrentSessionScope(state);
           const nextScope = sessionId ? sessionScopes.get(sessionId) : undefined;
           const scope = nextScope ? cloneSessionScope(nextScope) : emptySessionScope();
-          set({ inspection: null, activeSessionScopeId: sessionId, sessionScopes, ...scope });
+          set({
+            inspection: null,
+            readingDockViewId: null,
+            activeSessionScopeId: sessionId,
+            sessionScopes,
+            ...scope,
+          });
           return scope.lastViewId;
         },
         forgetSessionScopes: (openSessionIds) =>
@@ -279,6 +287,7 @@ export function createContextDockStore() {
             }
             return {
               inspection: null,
+              readingDockViewId: null,
               activeSessionScopeId: null,
               sessionScopes,
               ...emptySessionScope(),

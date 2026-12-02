@@ -10,7 +10,7 @@ import {
   type WorkspaceFileIntent,
   type WorkspaceFileViewer,
   type WorkspaceInspection,
-  type WorkspaceViewPresentation,
+  type WorkspaceDockPresentation,
 } from "@/features/workspace/application/navigationState";
 export const WORKSPACE_DOCK_CATALOG = "catalog";
 
@@ -58,9 +58,8 @@ export function useWorkspaceInspection(): WorkspaceInspection | null {
 export function returnFromWorkspaceInspection(
   workspaceAccess: WorkspaceAccess,
   inspection: WorkspaceInspection,
-  presentation?: WorkspaceViewPresentation,
 ): boolean {
-  return workspaceAccess.navigation.returnFromInspection(inspection, presentation);
+  return workspaceAccess.navigation.returnFromInspection(inspection);
 }
 
 export function useWorkspaceFileFocus(): WorkspaceFileFocusSnapshot {
@@ -152,7 +151,7 @@ export function collapseWorkspaceDock(workspaceAccess: WorkspaceAccess): void {
 
 export function showWorkspaceDock(
   workspaceAccess: WorkspaceAccess,
-  presentation?: WorkspaceViewPresentation,
+  presentation?: WorkspaceDockPresentation,
   origin?: HTMLElement,
 ): void {
   workspaceAccess.navigation.showDock(WORKSPACE_DOCK_CATALOG, presentation, origin);

@@ -61,7 +61,7 @@ export function toggleChatDock(
   dockAvailable: boolean,
   dockOpen: boolean,
 ) {
-  if (!dockAvailable) showWorkspaceDock(workspaceAccess, "main");
+  if (!dockAvailable) showWorkspaceDock(workspaceAccess, "when-narrow");
   else if (dockOpen) collapseWorkspaceDock(workspaceAccess);
   else showWorkspaceDock(workspaceAccess);
 }
@@ -72,7 +72,7 @@ type WorkspaceDock = ReturnType<typeof useWorkspaceDock>;
 
 type WorkspaceInspection = ReturnType<typeof useWorkspaceInspection>;
 
-// A dock too narrow to sit beside the conversation shows its inspected view full pane.
+// Opened reading stays available when the dock cannot sit beside the conversation.
 function narrowDockView(
   dock: WorkspaceDock,
   dockOpen: boolean,
@@ -80,7 +80,8 @@ function narrowDockView(
   inspection: WorkspaceInspection,
 ): string | null {
   const narrow = rowWidth !== null && !canPresentDock(rowWidth);
-  return dockOpen && narrow && inspection?.viewId === dock.activeViewId ? dock.activeViewId : null;
+  const reading = dock.reading || inspection?.viewId === dock.activeViewId;
+  return dockOpen && narrow && reading ? dock.activeViewId : null;
 }
 
 function dockTabValue(presentedViewId: string | null): string | null {

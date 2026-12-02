@@ -87,23 +87,19 @@ export function ConversationPane({
 export function FullPaneHeader({
   viewId,
   title,
-  inspection,
+  returnAction,
+  onKeyDown,
   dockAvailable,
   picker,
 }: {
   viewId: string;
   title: string;
-  inspection:
-    | {
-        returnAction: { label: string; onReturn: () => void } | undefined;
-        onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-      }
-    | undefined;
+  returnAction?: { label: string; onReturn: () => void };
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   dockAvailable: boolean;
   picker: ReactNode;
 }) {
   const workspaceAccess = useWorkspace();
-  const returnAction = inspection?.returnAction;
   return (
     <WorkspaceWindowHeader
       title={title}
@@ -115,7 +111,7 @@ export function FullPaneHeader({
       onOpenInDock={
         dockAvailable ? () => openWorkspaceViewInDock(workspaceAccess, viewId) : undefined
       }
-      onKeyDown={inspection?.onKeyDown}
+      onKeyDown={onKeyDown}
     >
       {picker}
     </WorkspaceWindowHeader>
