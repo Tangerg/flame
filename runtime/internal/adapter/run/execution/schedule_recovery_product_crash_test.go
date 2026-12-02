@@ -348,7 +348,7 @@ func (h scheduleCrashHelper) run(t *testing.T, phase testsupport.ScheduleCrashPh
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, h.binary, "-test.run=^TestScheduleRecoveryCrashHelper$", "-test.timeout=35s")
-	command.Env = append(os.Environ(), localruntime.ProductRootVariable+"="+h.home, "FLAME_TEST_SCHEDULE_CRASH="+string(phase), "FLAME_TEST_SCHEDULE_SOURCE="+h.source, "FLAME_TEST_SCHEDULE_EVIDENCE="+h.evidence, disttest.DirectoryVariable+"="+filepath.Dir(h.binary))
+	command.Env = testsupport.CrashHelperEnvironment(t, localruntime.ProductRootVariable+"="+h.home, "FLAME_TEST_SCHEDULE_CRASH="+string(phase), "FLAME_TEST_SCHEDULE_SOURCE="+h.source, "FLAME_TEST_SCHEDULE_EVIDENCE="+h.evidence, disttest.DirectoryVariable+"="+filepath.Dir(h.binary))
 	if h.edited {
 		command.Env = append(command.Env, "FLAME_TEST_SCHEDULE_EDITED=1")
 	}

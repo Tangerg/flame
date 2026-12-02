@@ -214,7 +214,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			crashCtx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 			defer cancel()
 			child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestScopeRootCompletionCrashHelper$")
-			child.Env = append(os.Environ(), rootCompletionCrashPath+"="+path, rootCompletionCrashCut+"="+cut)
+			child.Env = testsupport.CrashHelperEnvironment(t, rootCompletionCrashPath+"="+path, rootCompletionCrashCut+"="+cut)
 			out, err := child.CombinedOutput()
 			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 				t.Fatalf("the original Run did not reach its completion cut: %v\n%s", err, out)

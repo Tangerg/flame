@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
 const (
@@ -152,7 +153,7 @@ func TestWaitingChildCancellationRecoversOriginalAcknowledgement(t *testing.T) {
 	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestWaitingChildCancellationReceiptCrashHelper$")
-	child.Env = append(os.Environ(), waitingChildReceiptEnv+"="+path)
+	child.Env = testsupport.CrashHelperEnvironment(t, waitingChildReceiptEnv+"="+path)
 	output, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("waiting child cancellation did not reach its receipt cut: %v\n%s", err, output)

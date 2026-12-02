@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	modernsqlite "modernc.org/sqlite"
 )
 
@@ -103,7 +104,7 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestParkedCancellationAcknowledgementCrashHelper$")
-	child.Env = append(os.Environ(), cancelCrashCutEnv+"="+cut, cancelCrashMarkerEnv+"="+path)
+	child.Env = testsupport.CrashHelperEnvironment(t, cancelCrashCutEnv+"="+cut, cancelCrashMarkerEnv+"="+path)
 	out, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("cancellation did not reach the %s cut: %v\n%s", cut, err, out)

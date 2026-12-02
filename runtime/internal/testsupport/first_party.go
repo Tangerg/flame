@@ -75,6 +75,13 @@ func TempDirectory(t testing.TB) string {
 	return directory
 }
 
+func CrashHelperEnvironment(t testing.TB, entries ...string) []string {
+	t.Helper()
+	// A helper killed at a crash cut never runs its own temporary-file cleanups.
+	env := append(os.Environ(), "TMPDIR="+TempDirectory(t))
+	return append(env, entries...)
+}
+
 func prepareNativeCompanions(ctx context.Context, directory string) error {
 	_, file, _, ok := goruntime.Caller(0)
 	if !ok {

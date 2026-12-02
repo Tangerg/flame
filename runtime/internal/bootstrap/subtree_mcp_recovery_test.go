@@ -63,7 +63,7 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestWaitingChildCancellationRecoveryHelper$")
-	child.Env = append(os.Environ(), waitingChildCutEnv+"="+waitingChildBeforeControl, waitingChildMarkerEnv+"="+path,
+	child.Env = testsupport.CrashHelperEnvironment(t, waitingChildCutEnv+"="+waitingChildBeforeControl, waitingChildMarkerEnv+"="+path,
 		waitingChildMCPEnv+"="+upstream.url, acceptedCrashMCPRunnerEnv+"="+runnerDir)
 	output, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {

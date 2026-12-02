@@ -162,7 +162,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	command := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestRollbackAcknowledgementCrashHelper$")
-	command.Env = append(os.Environ(), "FLAME_HOME="+home, "FLAME_TEST_ROLLBACK_CRASH_CUT="+cut,
+	command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_HOME="+home, "FLAME_TEST_ROLLBACK_CRASH_CUT="+cut,
 		"FLAME_TEST_ROLLBACK_CRASH_SESSION="+session.ID, "FLAME_TEST_ROLLBACK_CRASH_KEEP="+runIDs[0], "FLAME_TEST_ROLLBACK_CRASH_SCOPE="+string(scope),
 		"FLAME_TEST_ROLLBACK_CRASH_LAST="+runIDs[1], "FLAME_TEST_ROLLBACK_CRASH_WORKSPACE="+session.Workspace.Ref.Path)
 	output, err := command.CombinedOutput()

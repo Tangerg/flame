@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
 const (
@@ -109,7 +110,7 @@ func TestActiveRootCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestActiveRootCancelReceiptCrashHelper$")
-	child.Env = append(os.Environ(), activeRootCancelCutEnv+"="+path)
+	child.Env = testsupport.CrashHelperEnvironment(t, activeRootCancelCutEnv+"="+path)
 	out, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("the original root didn't reach its receipt cut: %v\n%s", err, out)

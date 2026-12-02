@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
@@ -75,7 +76,7 @@ func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T
 	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestScopeRootCancellationTransactionCrashHelper$")
-	child.Env = append(os.Environ(), activeRootScopeExitEnv+"="+path)
+	child.Env = testsupport.CrashHelperEnvironment(t, activeRootScopeExitEnv+"="+path)
 	out, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("the original Run did not reach the joint Scope Exit and Run transaction: %v\n%s", err, out)

@@ -139,7 +139,7 @@ func TestEmbeddingRoleAndItsReceiptSurviveAbruptProcessExit(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
 			command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestEmbeddingRoleCrashHelper$")
-			command.Env = append(os.Environ(), embeddingRoleCrashVariable+"="+string(phase))
+			command.Env = testsupport.CrashHelperEnvironment(t, embeddingRoleCrashVariable+"="+string(phase))
 			output, err := command.CombinedOutput()
 			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 				t.Fatalf("abrupt exit: %v\n%s", err, output)

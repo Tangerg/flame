@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/invocation"
 )
@@ -149,7 +150,7 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestActiveChildCancelReceiptCrashHelper$")
-	child.Env = append(os.Environ(), activeChildCancelCutEnv+"="+path)
+	child.Env = testsupport.CrashHelperEnvironment(t, activeChildCancelCutEnv+"="+path)
 	out, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("the original child didn't reach its receipt boundary: %v\n%s", err, out)

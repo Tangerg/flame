@@ -123,9 +123,7 @@ func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T
 	}))
 	defer func() { close(release); remote.Close() }()
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestExternalAuthorizationCrashChild$", "-test.timeout=30s")
-	// The child is killed mid-run, so its own t.TempDir cleanup never runs;
-	// the parent owns every directory the child creates.
-	child.Env = append(os.Environ(), "TMPDIR="+testsupport.TempDirectory(t), externalAuthorizationCrashHome+"="+data, externalAuthorizationCrashEndpoint+"="+remote.URL, externalAuthorizationCrashRunner+"="+runnerDir)
+	child.Env = testsupport.CrashHelperEnvironment(t, externalAuthorizationCrashHome+"="+data, externalAuthorizationCrashEndpoint+"="+remote.URL, externalAuthorizationCrashRunner+"="+runnerDir)
 	child.WaitDelay = 3 * time.Second
 	log, err := child.CombinedOutput()
 	var exit *exec.ExitError

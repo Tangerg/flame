@@ -52,7 +52,7 @@ func TestPluginEnablementCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	home, runnerDir := testsupport.TempDirectory(t), testsupport.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestPluginEnablementAcknowledgementCrashChild$", "-test.timeout=35s")
-	child.Env = append(os.Environ(), "TMPDIR="+testsupport.TempDirectory(t), pluginEnablementCrashHome+"="+home, pluginEnablementCrashRunner+"="+runnerDir)
+	child.Env = testsupport.CrashHelperEnvironment(t, pluginEnablementCrashHome+"="+home, pluginEnablementCrashRunner+"="+runnerDir)
 	child.WaitDelay = 3 * time.Second
 	output, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {

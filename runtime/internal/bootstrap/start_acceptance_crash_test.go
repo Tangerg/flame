@@ -93,7 +93,7 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
 		command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestStartAcceptanceCrashHelper$")
-		command.Env = append(os.Environ(), "FLAME_TEST_START_CRASH="+phase)
+		command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_START_CRASH="+phase)
 		output, err := command.CombinedOutput()
 		if phase == "query" && err != nil {
 			t.Fatalf("fresh Runtime query: %v\n%s", err, output)

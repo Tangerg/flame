@@ -113,7 +113,7 @@ func crashModelAttempt(t *testing.T, point modelCrashPoint) (string, runs.OpenMo
 	crashCtx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestOpenModelAttemptCrashHelper$")
-	child.Env = append(os.Environ(), modelAttemptCrashPathEnv+"="+cutPath, modelAttemptCrashPointEnv+"="+string(point))
+	child.Env = testsupport.CrashHelperEnvironment(t, modelAttemptCrashPathEnv+"="+cutPath, modelAttemptCrashPointEnv+"="+string(point))
 	out, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("the model did not reach the intended hard exit: %v\n%s", err, out)

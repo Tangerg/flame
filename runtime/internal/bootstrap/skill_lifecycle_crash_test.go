@@ -196,7 +196,7 @@ func crashSkillMove(t *testing.T, method delivery.Name, point string) (source, d
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestSkillMoveCrashHelper$")
-	command.Env = append(os.Environ(), skillMoveCrashVariable+"="+method.String(), skillMoveCutVariable+"="+point)
+	command.Env = testsupport.CrashHelperEnvironment(t, skillMoveCrashVariable+"="+method.String(), skillMoveCutVariable+"="+point)
 	output, err := command.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("abrupt exit: %v\n%s", err, output)

@@ -333,7 +333,7 @@ func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint, environment ...
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestAcceptedContinuationCrashHelper$")
-	command.Env = append(os.Environ(), "FLAME_TEST_ACCEPTED_CRASH="+string(phase))
+	command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_ACCEPTED_CRASH="+string(phase))
 	command.Env = append(command.Env, environment...)
 	output, err := command.CombinedOutput()
 	var exit *exec.ExitError

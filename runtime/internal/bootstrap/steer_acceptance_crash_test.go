@@ -130,7 +130,7 @@ func TestSteerAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	for _, phase := range []steerCrashStep{steerCommitCrash, steerColdQuery} {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestSteerAcceptanceCrashHelper$")
-		command.Env = append(os.Environ(), "FLAME_TEST_STEER_CRASH="+string(phase))
+		command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_STEER_CRASH="+string(phase))
 		output, err := command.CombinedOutput()
 		cancel()
 		if phase == steerCommitCrash {

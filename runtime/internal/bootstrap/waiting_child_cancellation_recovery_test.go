@@ -213,7 +213,7 @@ func testReleasedChildCancellation(t *testing.T, cut string) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWaitingChildCancellationRecoveryHelper$")
-	child.Env = append(os.Environ(), waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
+	child.Env = testsupport.CrashHelperEnvironment(t, waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
 	out, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("cancellation did not release the parent: %v\n%s", err, out)
@@ -264,7 +264,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWaitingChildCancellationRecoveryHelper$")
-	child.Env = append(os.Environ(), waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
+	child.Env = testsupport.CrashHelperEnvironment(t, waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
 	out, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("cancellation did not reach the %s cut: %v\n%s", cut, err, out)

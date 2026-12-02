@@ -109,7 +109,7 @@ func crashParkedProtocolRuntime(t *testing.T) parkedProtocolMarker {
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
 	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestParkedProtocolCrashProcess$")
-	command.Env = append(os.Environ(), "FLAME_TEST_PARKED_PROTOCOL_CRASH=1")
+	command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_PARKED_PROTOCOL_CRASH=1")
 	command.Stderr = os.Stderr
 	stdin, err := command.StdinPipe()
 	if err != nil {
