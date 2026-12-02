@@ -1029,8 +1029,11 @@ readable when focus returns. A pending or failed first read does not establish
 line navigation. Unsupported classification still removes it. Back and Copy path remain available
 through that first result.
 When Runtime rejects an initial line request as invalid, Files names the line
-and offers Open from start. The action reads the same current path and keeps
-the return to the original inspection source.
+and offers Open from start. Partial reads opened at a line offer the same
+action, including after paging. The reader retains the cached page during the
+read. On a recoverable failure, Retry repeats the read from the beginning. An
+accepted whole file opens in Preview when a renderer is available. The action
+keeps the return to the original inspection source.
 A clipped reader title exposes the exact relative path on focus or hover.
 When the name fits, Tab moves from Back to files to the reading controls.
 

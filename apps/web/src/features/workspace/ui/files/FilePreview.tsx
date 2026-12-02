@@ -20,6 +20,7 @@ import {
   BackButton,
   Button,
   EmptyState,
+  handoffFocus,
   IconButton,
   Tooltip,
   useClampedText,
@@ -33,6 +34,7 @@ import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout
 import { type ActiveSessionWorkspaceSelection } from "@/features/agent/public/session";
 import { closeWorkspaceFile } from "@/features/workspace/public/navigation";
 import {
+  type WorkspaceFileIntent,
   type WorkspaceFileMode,
   type WorkspaceFileViewer,
 } from "@/features/workspace/application/navigationState";
@@ -59,7 +61,7 @@ import {
 
 const styles = stylex.create({
   directory: { display: "block", overflowWrap: "anywhere" },
-  jumpStatus: { display: "inline-block", maxWidth: "100%" },
+  readStatus: { display: "inline-block", maxWidth: "100%" },
   // A bounded basename leaves room for the reading controls in a narrow header.
   identityName: {
     display: "-webkit-box",
@@ -247,26 +249,26 @@ function renderedPresentation({
 function fileSubline({
   directory,
   range,
-  jumpLabel,
+  statusLabel,
   rejectedJump,
 }: {
   directory: string;
   range: string | undefined;
-  jumpLabel: string | undefined;
+  statusLabel: string | undefined;
   rejectedJump: boolean;
 }): ReactNode {
-  if (!directory && !range && !jumpLabel) return undefined;
+  if (!directory && !range && !statusLabel) return undefined;
   return (
     <>
       {directory && <FileDirectory directory={directory} />}
       {range}
-      {range && jumpLabel && " "}
-      {jumpLabel && (
+      {range && statusLabel && " "}
+      {statusLabel && (
         <span
           aria-hidden="true"
-          {...stylex.props(styles.jumpStatus, rejectedJump ? vocab.negative : vocab.accent)}
+          {...stylex.props(styles.readStatus, rejectedJump ? vocab.negative : vocab.accent)}
         >
-          {jumpLabel}
+          {statusLabel}
         </span>
       )}
     </>
@@ -294,7 +296,7 @@ function readRecovery({
   };
 }
 
-// A line jump needs a mounted live region even when the heading has no visible metadata.
+// Read navigation needs a mounted live region even when the heading has no visible metadata.
 function FileReadNotice({
   announcement,
   feedback,
@@ -328,7 +330,7 @@ export function FilePreview({
   viewer: WorkspaceFileViewer;
   backRef?: Ref<HTMLButtonElement>;
   fileActions: LocalFileActions;
-  onOpenFromStart: () => void;
+  onOpenFromStart: () => WorkspaceFileIntent;
 }) {
   const workspaceAccess = useWorkspace();
   const visible = useContentVisible();
@@ -354,7 +356,8 @@ export function FilePreview({
     moreAfter,
     paging,
     goToLine,
-  } = useFileReadWindow(workspace, viewer, scrollPort);
+    openFromStart,
+  } = useFileReadWindow(workspace, viewer, scrollPort, onOpenFromStart);
 
   const renderers = useExtensionPoint(WORKSPACE_FILE_RENDERER);
   const extension = fileExtension(path);
@@ -369,9 +372,10 @@ export function FilePreview({
 
   const unsupported = workspaceAccess.errors.isUnsupportedFile(error);
   const retained = shown && !unsupported;
+  const wholeFile = data !== undefined && coversWholeFile(data, moreBefore, moreAfter);
   const { canRender, modeSwitch, showRendered } = renderedPresentation({
     rendererAvailable: renderer !== undefined,
-    wholeFile: !!data && coversWholeFile(data, moreBefore, moreAfter),
+    wholeFile,
     mode,
     unsupported,
   });
@@ -402,6 +406,9 @@ export function FilePreview({
   });
 
   const readable = data !== undefined && !unsupported;
+  const canOpenFromStart = readable && targetLine > 0 && !wholeFile;
+  const statusLabel =
+    !page && targetLine === 0 && retainedPending ? t("common.loading") : jumpLabel;
   const failure = retained ? undefined : error;
   const sourcePaging =
     readable && !loading && failure == null && !showRendered
@@ -418,7 +425,7 @@ export function FilePreview({
       beforeScroll={
         <>
           <FileReadNotice
-            announcement={pagePending ? t("common.loading") : jumpLabel}
+            announcement={pagePending ? t("common.loading") : statusLabel}
             feedback={
               refreshFailed
                 ? {
@@ -466,12 +473,22 @@ export function FilePreview({
       sub={fileSubline({
         directory,
         range: readable && (moreBefore || moreAfter) ? fileRangeSummary(t, data) : undefined,
-        jumpLabel,
+        statusLabel,
         rejectedJump,
       })}
       controls={
         modeSwitch ? (
           <FilePreviewMode ref={readingControlRef} mode={mode} onChange={setDisplayedMode} />
+        ) : canOpenFromStart ? (
+          <Button
+            size="sm"
+            onClick={(event) => {
+              handoffFocus(event.currentTarget, scrollPort.current);
+              openFromStart();
+            }}
+          >
+            {t("file.openFromStart")}
+          </Button>
         ) : undefined
       }
       actions={
@@ -495,7 +512,7 @@ export function FilePreview({
             rejectedInitialLine,
             pageFailed: pageError !== undefined,
             scrollPort,
-            onOpenFromStart,
+            onOpenFromStart: openFromStart,
             refetch,
           })}
           skeletonCount={12}

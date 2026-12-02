@@ -4626,6 +4626,77 @@ returned to the exact row, and reopening restored the rendered
 document. Check the reader's direct return path from a line
 range to the complete preview.
 
+### Open the whole file from a line range (2026-12-02)
+
+`FilePreview` offers **Open from start** alongside the reading controls
+of a readable partial window opened at a line. It stays available after
+paging. A complete file uses its existing Preview and Source choices when
+a renderer is available. The action also works from a plain-text range.
+
+`FileWorkspace` returns the exact new file intent from existing navigation,
+which preserves the inspection origin. `useFileReadWindow` uses that intent
+to retain the previously accepted read while a replacement is pending or
+fails. Retry repeats the beginning read, and acceptance places the new
+content at the top. The mounted status announces loading. A focused
+activation moves focus to the named reader and later arrival leaves
+subsequent focus choices in place. The local ZCode `PreviewPane` provided
+a reference for keeping file actions in the reader.
+[W3C status message technique](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22)
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 used the packaged Runtime with 51 installation
+  records. In Chinese dark at 18 px with Flame Orange, native left tiling
+  and the 320 px Dock minimum, the Files tree opened
+  `notes/review.md` as Markdown. Jumping to line 8 read lines 8–13.
+  **Show 7 earlier lines** moved to 1–7. Shift-Tab from Go to line
+  reached the new action. Return restored rendered Preview and focused
+  the named reader. Escape focused the exact row under the expanded
+  directory. The pointer path also restored the start of `receipt.txt`
+  as source and returned to its tree row.
+- One private Run through a loopback provider produced the three actual
+  conversation references. A relay held Runtime's accepted beginning
+  read of `notes/held.md`. A wheel scroll had put line 55 at the top of
+  the source. During the hold, the visible range was 8–116, line 55
+  stayed at the top and the accessibility tree exposed one Loading
+  message. Command-L moved to the Composer. The released bytes rendered
+  the document from its first heading and focus remained at the editing
+  caret. Escape from the reader returned to the exact reference.
+- In English light at the default size and native Fill, a missing
+  private file first recovered on the existing automatic retry. A fresh
+  Wails process replayed the range with two consecutive actual
+  `workspace_file_not_found` replies. The reader kept lines 8–14 and
+  displayed **Couldn’t refresh file** with **Retry**. Reverse Tab reached
+  Retry. Return requested the beginning again and rendered the document
+  with reader focus. Escape focused the original reference. The initial
+  line 99 rejection in another file offered a single **Open from start**
+  action, recovered the whole Preview and returned to that reference.
+  The Composer retained the unsent draft across the app restart. The
+  public Session carried one completed Run after the acceptance.
+
+#### Repository checks
+
+Scoped Prettier, Web types, 89 Web contracts, 10 Workspace Runtime
+HTTP cases, dependency boundaries, 927 host keys across eight locales,
+five Lab documents, bootstrap, component resources, 26 bundle checks,
+production plugin linkage, the native check, both builds, strict
+signatures and `git diff --check` passed. Live inference, VoiceOver
+speech, physical IME, over-budget reads and the entire Runtime suite
+were outside this acceptance. Browser suites and benchmarks were
+outside the requested checks.
+
+Both private Wails instances exited normally. The Runtime used its
+documented second interrupt during the drain. The 24 remaining scoped
+process identities and both listeners retired. The exact app registration,
+profile, fixture data, logs, build outputs and private cache were removed.
+
+The native citation path exposed a different return label on screen
+and in the accessibility tree. In the wider English window the Dock
+showed **Files** beside Back, while its accessible name was
+**Back to conversation**. A pointer click focused the exact
+conversation reference. Check how the same return destination can
+drive both labels, including when space is tight.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

@@ -82,12 +82,12 @@ function retainedFileRead({
   };
 }
 
-// A page or line jump keeps the exact read it replaces on screen until its own read
-// is accepted, so paging never flashes an empty reader.
+// Local navigation keeps the exact read it replaces on screen until the new read is accepted.
 export function useFileReadWindow(
   workspace: ActiveSessionWorkspaceSelection,
   viewer: WorkspaceFileViewer,
   scrollPort: RefObject<HTMLDivElement | null>,
+  onOpenFromStart: () => WorkspaceFileIntent,
 ) {
   const workspaceAccess = useWorkspace();
   const { intent } = viewer;
@@ -120,19 +120,15 @@ export function useFileReadWindow(
   const displayedViewer = displayedRead?.viewer ?? viewer;
   const lines = shownLines(data);
 
-  // A default arrival starts at the top like its initial window; FileView places line targets.
-  useLayoutEffect(() => {
-    const host = scrollPort.current;
-    if (host && intent.line <= 0) host.scrollTop = 0;
-  }, [scrollPort, intent]);
-
-  const arrivedPage = useRef<AdjacentLineWindow>(null);
+  const arrived = useRef<WorkspaceFileIntent | AdjacentLineWindow>(null);
   useLayoutEffect(() => {
     const host = scrollPort.current;
     if (!host || acceptedData === undefined) return;
-    if (page && arrivedPage.current !== page) {
-      host.scrollTop = 0;
-      arrivedPage.current = page;
+    const arrival = page ?? intent;
+    if (arrived.current !== arrival) {
+      // FileView places positive line targets. Other arrivals start at their top.
+      if (page || intent.line <= 0) host.scrollTop = 0;
+      arrived.current = arrival;
     }
     if (transition?.previous) {
       const settled = page ? { intent, window: page } : undefined;
@@ -146,6 +142,9 @@ export function useFileReadWindow(
       scrollPort.current?.focus({ preventScroll: true });
     }
     setTransitionFor({ intent, window, previous: displayedRead });
+  };
+  const retainReadFor = (nextIntent: WorkspaceFileIntent) => {
+    setTransitionFor(displayedRead ? { intent: nextIntent, previous: displayedRead } : undefined);
   };
 
   const pagePending = page !== undefined && retainedPending;
@@ -195,10 +194,9 @@ export function useFileReadWindow(
           endLine: lines.last + lines.later,
         }),
     },
-    goToLine: (line: number) => {
-      const nextIntent = openWorkspaceFile(workspaceAccess, intent.path, line);
-      setTransitionFor(displayedRead ? { intent: nextIntent, previous: displayedRead } : undefined);
-    },
+    goToLine: (line: number) =>
+      retainReadFor(openWorkspaceFile(workspaceAccess, intent.path, line)),
+    openFromStart: () => retainReadFor(onOpenFromStart()),
   };
 }
 
@@ -220,7 +218,7 @@ function describeJump(t: Translate, read: FileReadFacts) {
   const invalidLine = jump && read.invalidRequest;
   const rejectedJump = invalidLine && read.retainedPrevious;
   const failureTitle =
-    !read.page && read.retainedPrevious && read.error != null
+    jump && read.retainedPrevious && read.error != null
       ? t("file.error.requestedLine", { line: read.targetLine })
       : undefined;
   const pending = jump && (read.awaitingPrevious ? read.retainedPending : read.placeholderFetching);

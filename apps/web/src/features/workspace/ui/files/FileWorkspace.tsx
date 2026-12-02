@@ -60,8 +60,8 @@ export function FileWorkspace() {
   useLayoutEffect(() => {
     const restarted = restartFrom.current;
     restartFrom.current = null;
-    // The error action has already handed off focus inside the same reader.
-    if (restarted && intent?.line === 0 && intent.path === restarted.path) return;
+    // The restart action has already handed off focus inside the same reader.
+    if (intent === restarted) return;
     const panel = panelRef.current;
     if (!panel) return;
     const active = panel.ownerDocument.activeElement;
@@ -86,8 +86,9 @@ export function FileWorkspace() {
         backRef={inspecting ? undefined : backRef}
         fileActions={fileActions}
         onOpenFromStart={() => {
-          restartFrom.current = viewer.intent;
-          openWorkspaceFile(workspaceAccess, viewer.intent.path);
+          const restarted = openWorkspaceFile(workspaceAccess, viewer.intent.path);
+          restartFrom.current = restarted;
+          return restarted;
         }}
       />
     </div>
