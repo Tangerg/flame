@@ -150,15 +150,6 @@ func (s SessionSnapshot) RunByID(id string) (Run, bool) {
 	return Run{}, false
 }
 
-func (s SessionSnapshot) LastAssistantText() (string, error) {
-	for _, block := range slices.Backward(s.Transcript) {
-		if block.Kind == BlockAssistant && strings.TrimSpace(block.Text) != "" {
-			return block.Text, nil
-		}
-	}
-	return "", errors.New("the session has no assistant response to copy")
-}
-
 func (s SessionSnapshot) Validate() error {
 	transcript, err := s.validateTranscript()
 	if err != nil {

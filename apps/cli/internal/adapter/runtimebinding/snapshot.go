@@ -80,11 +80,11 @@ func (r *Connection) readEarlierItems(ctx context.Context, snapshot *protocol.Se
 		runsByID[run.ID] = run
 	}
 	var history []protocol.Item
-	for cursor := snapshot.BeforeItems; cursor != ""; {
-		page, err := r.readItemPage(ctx, protocol.ListItemsRequest{
-			Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: snapshot.Session.ID},
-			Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: cursor},
-		})
+	request := protocol.ListItemsRequest{
+		Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: snapshot.Session.ID},
+		Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: snapshot.BeforeItems},
+	}
+	for page, err := range r.itemPages(ctx, request) {
 		if err != nil {
 			return err
 		}
@@ -100,7 +100,6 @@ func (r *Connection) readEarlierItems(ctx context.Context, snapshot *protocol.Se
 			}
 			history = append(history, item)
 		}
-		cursor = page.NextCursor
 	}
 	slices.Reverse(history)
 	for _, item := range snapshot.Items {

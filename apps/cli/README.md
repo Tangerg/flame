@@ -45,6 +45,10 @@ The terminal's `/timeline` loads the Run catalog when opened. Selecting a
 finished Run opens its complete saved output in the reader. Selecting an
 active Run jumps to its live transcript when visible.
 
+`/feedback` and `/copy-last` search the saved Session history newest first,
+including replies outside the terminal window. Feedback attaches to the latest
+finished assistant reply. Copy uses the latest saved assistant reply with text.
+
 When the editor cancels a turn, Flame requests cancellation of that Run. A
 provider call with an unconfirmed result can leave a durable `lost` outcome.
 

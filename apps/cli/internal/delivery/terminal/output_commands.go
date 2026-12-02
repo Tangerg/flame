@@ -2,41 +2,30 @@ package terminal
 
 import (
 	"context"
+	"errors"
+	"strings"
 )
-
-type sessionOutputResult struct {
-	sessionID string
-	value     string
-}
 
 func (a *app) copyLastAssistant() error {
 	sessionID := a.lifecycle.state.current.ID
 	started := a.tasks.session(sessionOutputOperation,
-		func(ctx context.Context) (sessionOutputResult, error) {
-			snapshot, err := a.runtime.GetSession(ctx, sessionID)
-			if err != nil {
-				return sessionOutputResult{}, err
-			}
-			text, err := snapshot.LastAssistantText()
-			if err != nil && snapshot.BeforeItems != "" {
-				full, readErr := a.runtime.ReadSessionTranscript(ctx, sessionID)
-				if readErr != nil {
-					return sessionOutputResult{}, readErr
+		func(ctx context.Context) (string, error) {
+			for reply, err := range a.runtime.RecentAssistantReplies(ctx, sessionID) {
+				if err != nil {
+					return "", err
 				}
-				text, err = full.LastAssistantText()
+				if strings.TrimSpace(reply.Text) != "" {
+					return reply.Text, nil
+				}
 			}
-			return sessionOutputResult{sessionID: sessionID, value: text}, err
+			return "", errors.New("the session has no assistant response to copy")
 		},
-		func(result sessionOutputResult, err error) {
+		func(text string, err error) {
 			if err != nil {
 				a.message("copy last response failed: " + err.Error())
 				return
 			}
-			if a.lifecycle.state.current.ID != result.sessionID {
-				a.message("copy canceled because the active session changed")
-				return
-			}
-			if err := a.loop.Clipboard().Copy(result.value); err != nil {
+			if err := a.loop.Clipboard().Copy(text); err != nil {
 				a.message("could not copy the last assistant response: " + err.Error())
 				return
 			}

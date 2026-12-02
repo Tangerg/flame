@@ -63,6 +63,7 @@ type app struct {
 	scope          *program.Scope
 	runtimeErr     error
 	runtime        Runtime
+	feedback       Feedback
 	workspaces     Workspaces
 	changes        changefeed.Source
 	runtimeProfile RuntimeProfile
@@ -189,6 +190,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a := &app{
 		ctx: cfg.context, loop: loop, scope: scope, runtime: cfg.runtime, workspaces: cfg.workspaces,
 		runtimeProfile: cfg.runtimeProfile,
+		feedback:       cfg.feedback,
 		changes:        cfg.changes,
 
 		operations:     newOperationOwner(cfg.context),

@@ -135,7 +135,7 @@ func (p *pluginScreens) hostAction(host *app, view pluginview.View) (func(string
 		source := extension.ContributionSource{
 			InstallationID: view.InstallationID, Release: view.Digest, Contribution: view.Contribution,
 		}
-		return func(argument string) error { return host.screens.feedback.recordLatest(source, argument) }, nil
+		return func(argument string) error { return host.recordLatestFeedback(source, argument) }, nil
 	case extension.TerminalImportSession:
 		return func(path string) error { return host.lifecycle.prepareSessionImport(path, admitted) }, availableWithSessionTransfer
 	case extension.TerminalExportSession:

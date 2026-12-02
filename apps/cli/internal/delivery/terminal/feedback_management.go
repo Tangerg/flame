@@ -11,49 +11,38 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type feedbackScreens struct {
-	screenHost
-	service Feedback
-	runs    *runs
-}
-
-func (f *feedbackScreens) recordLatest(source extension.ContributionSource, argument string) error {
+func (a *app) recordLatestFeedback(source extension.ContributionSource, argument string) error {
 	payload := strings.TrimSpace(argument)
 	if payload == "" {
 		return errors.New("provide the feedback payload as JSON")
 	}
-	runID, itemID := latestAssistantTarget(f.runs.conversation().Blocks())
-	if itemID == "" {
-		return errors.New("there is no finished assistant response for feedback")
-	}
-	request := protocol.FeedbackRequest{
-		Source: &source, SessionID: f.session.current.ID, RunID: runID, ItemID: itemID,
-		Payload: payload,
-	}
-	f.status.note("recording feedback")
-	if !f.tasks.application(feedbackOperation,
-		func(ctx context.Context) (protocol.FeedbackRequest, error) {
-			return request, f.service.Record(ctx, request)
+	sessionID := a.lifecycle.state.current.ID
+	if !a.tasks.application(feedbackOperation,
+		func(ctx context.Context) (string, error) {
+			for reply, err := range a.runtime.RecentAssistantReplies(ctx, sessionID) {
+				if err != nil {
+					return "", err
+				}
+				if reply.Status == conversation.BlockStatusRunning {
+					continue
+				}
+				request := protocol.FeedbackRequest{
+					Source: &source, SessionID: sessionID, RunID: reply.RunID, ItemID: reply.ID, Payload: payload,
+				}
+				return reply.ID, a.feedback.Record(ctx, request)
+			}
+			return "", errors.New("there is no finished assistant response for feedback")
 		},
-		func(recorded protocol.FeedbackRequest, err error) {
+		func(itemID string, err error) {
 			if err != nil {
-				f.message("record feedback failed: " + err.Error())
+				a.message("record feedback failed: " + err.Error())
 				return
 			}
-			f.message("feedback recorded" + format.Separator + "assistant item " + shortIdentity(recorded.ItemID))
+			a.message("feedback recorded" + format.Separator + "assistant item " + shortIdentity(itemID))
 		},
 	) {
 		return feedbackOperation.busy()
 	}
+	a.status.note("recording feedback")
 	return nil
-}
-
-func latestAssistantTarget(blocks []conversation.Block) (string, string) {
-	for index := len(blocks) - 1; index >= 0; index-- {
-		block := blocks[index]
-		if block.Kind == conversation.BlockAssistant && block.Status != conversation.BlockStatusRunning {
-			return block.RunID, block.ID
-		}
-	}
-	return "", ""
 }

@@ -23,7 +23,6 @@ type screenHost struct {
 
 type screens struct {
 	options          *runOptionScreens
-	feedback         *feedbackScreens
 	approvals        *approvalScreens
 	inspection       *workspaceScreens
 	goals            *goalScreens
@@ -54,7 +53,6 @@ func (a *app) buildScreens(cfg appConfig) {
 		appendNote: a.appendNote,
 	}
 	a.screens.options.buildModelPicker(host.theme, host.glyphs)
-	a.screens.feedback = &feedbackScreens{screenHost: host, service: cfg.feedback, runs: a.runs}
 	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.observing)
 	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.workspaces}
 	a.screens.goals = &goalScreens{screenHost: host, service: cfg.goals, options: &a.options, header: a.header}

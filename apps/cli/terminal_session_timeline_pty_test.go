@@ -10,10 +10,11 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
-func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
+func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
@@ -81,10 +82,10 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 		if index == 1 {
 			for update := range 205 {
 				artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-					ID: fmt.Sprintf("item_timeline_update_%d", update), RunID: id, Type: protocol.ItemTypeAgentMessage,
-					Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseCommentary,
+					ID: fmt.Sprintf("item_timeline_update_%d", update), RunID: id, Type: protocol.ItemTypeReasoning,
+					Status:    protocol.ItemStatusCompleted,
 					CreatedAt: openedAt.Add(time.Duration(update+1) * time.Millisecond),
-					Content:   []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: fmt.Sprintf("Progress update %d", update+1)}},
+					Text:      fmt.Sprintf("Progress update %d", update+1),
 				})
 			}
 		}
@@ -133,5 +134,22 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 	waitForVisibleTerminalText(t, terminal, "Reader", middleRequest)
 	writeTerminalInput(t, terminal, "\x1b")
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
+	writeTerminalInput(t, terminal, "/feedback {\"rating\":\"positive\"}\r")
+	waitForVisibleTerminalText(t, terminal, "feedback recorded")
+	trajectory, err := client.ExportTrajectory(t.Context(), protocol.ExportTrajectoryRequest{SessionID: sessionID}, protocol.CallOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if notes := trajectory.Trajectory.Annotations; len(notes) != 1 || notes[0].ItemID != "item_timeline_first_answer" || notes[0].RunID != "run_1_timeline" {
+		t.Fatalf("feedback did not reach the saved reply: %+v", notes)
+	}
+	writeTerminalInput(t, terminal, "/copy-last\r")
+	waitForVisibleTerminalText(t, terminal, "copied the last assistant response")
 	quitInteractiveSession(t, terminal)
+	var channel clipboard.Channel
+	copyAnswer, err := channel.Copy(clipboard.System, firstAnswer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ptytest.RequireContains(t, terminal.Transcript().Bytes(), copyAnswer)
 }

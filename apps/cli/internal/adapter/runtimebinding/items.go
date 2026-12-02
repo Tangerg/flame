@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 	"strings"
 	"time"
@@ -20,8 +21,7 @@ func (r *Connection) ReadRunTranscript(ctx context.Context, runID string) ([]con
 		Order: protocol.ItemOrderAsc,
 	}
 	var blocks []conversation.Block
-	for {
-		page, err := r.readItemPage(ctx, request)
+	for page, err := range r.itemPages(ctx, request) {
 		if err != nil {
 			return nil, err
 		}
@@ -35,10 +35,48 @@ func (r *Connection) ReadRunTranscript(ctx context.Context, runID string) ([]con
 			}
 			blocks = append(blocks, block)
 		}
-		if page.NextCursor == "" {
-			return blocks, nil
+	}
+	return blocks, nil
+}
+
+func (r *Connection) RecentAssistantReplies(ctx context.Context, sessionID string) iter.Seq2[conversation.Block, error] {
+	request := protocol.ListItemsRequest{
+		Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: sessionID},
+		Order: protocol.ItemOrderDesc,
+	}
+	return func(yield func(conversation.Block, error) bool) {
+		for page, err := range r.itemPages(ctx, request) {
+			if err != nil {
+				yield(conversation.Block{}, err)
+				return
+			}
+			for _, item := range page.Data {
+				if item.Type != protocol.ItemTypeAgentMessage {
+					continue
+				}
+				reply, err := projectItem(item)
+				if err != nil {
+					yield(conversation.Block{}, runtimeContractViolation("read assistant reply: %v", err))
+					return
+				}
+				if !yield(reply, nil) {
+					return
+				}
+			}
 		}
-		request.Cursor = page.NextCursor
+	}
+}
+
+func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.ListItemsResponse, error] {
+	return func(yield func(*protocol.ListItemsResponse, error) bool) {
+		request := first
+		for {
+			page, err := r.readItemPage(ctx, request)
+			if !yield(page, err) || err != nil || page.NextCursor == "" {
+				return
+			}
+			request.Cursor = page.NextCursor
+		}
 	}
 }
 

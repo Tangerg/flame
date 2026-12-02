@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"maps"
 	"math"
 	"os"
@@ -169,6 +170,21 @@ func (r *Runtime) GetSession(ctx context.Context, id string) (conversation.Sessi
 
 func (r *Runtime) ReadSessionTranscript(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
 	return r.GetSession(ctx, id)
+}
+
+func (r *Runtime) RecentAssistantReplies(ctx context.Context, id string) iter.Seq2[conversation.Block, error] {
+	return func(yield func(conversation.Block, error) bool) {
+		snapshot, err := r.GetSession(ctx, id)
+		if err != nil {
+			yield(conversation.Block{}, err)
+			return
+		}
+		for _, block := range slices.Backward(snapshot.Transcript) {
+			if block.Kind == conversation.BlockAssistant && !yield(block, nil) {
+				return
+			}
+		}
+	}
 }
 
 func (r *Runtime) ReadSessionRuns(ctx context.Context, id string) ([]conversation.Run, error) {

@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"encoding/json/jsontext"
+	"iter"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
@@ -19,6 +20,7 @@ type Runtime interface {
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
+	RecentAssistantReplies(context.Context, string) iter.Seq2[conversation.Block, error]
 	ReadSessionRuns(context.Context, string) ([]conversation.Run, error)
 	ReadRunTranscript(context.Context, string) ([]conversation.Block, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
