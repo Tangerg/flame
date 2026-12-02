@@ -17,11 +17,9 @@ import (
 var ErrUnavailable = errors.New("CLI workbench is unavailable")
 
 const (
-	maxHistoryEntries    = 1000
 	maxStashes           = 100
 	maxRecentWorkspaces  = 50
 	stashIDEntropyBytes  = 8
-	historyName          = "history"
 	workspacesName       = "workspaces"
 	stashesName          = "stashes"
 	sessionDeletionsName = "session-deletions"
@@ -104,30 +102,6 @@ func (s *Store) Close() error {
 	s.closed = true
 	s.closeErr = s.persistence.Close()
 	return s.closeErr
-}
-
-func (s *Store) History() []authoring.Message {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	messages := make([]authoring.Message, len(s.history))
-	for index, entry := range s.history {
-		messages[index] = entry.Clone()
-	}
-	return messages
-}
-
-func (s *Store) MoveDraftToHistory(sessionID string, message authoring.Message) error {
-	if err := protocol.ValidateSessionID(sessionID); err != nil {
-		return err
-	}
-	if err := message.Validate(); err != nil {
-		return fmt.Errorf("move draft to history: %w", err)
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	update := s.sessionUpdate(sessionID)
-	update.draft = authoring.Message{}
-	return s.recordPromptSettlement(update, message)
 }
 
 func (s *Store) Draft(sessionID string) (authoring.Message, bool) {
@@ -240,30 +214,6 @@ func validateDistinct[T interface{ Validate() error }](noun string, records []T,
 		}
 		seen[key] = struct{}{}
 	}
-	return nil
-}
-
-func (s *Store) historyWith(message authoring.Message) ([]authoring.Message, bool) {
-	if len(s.history) > 0 && s.history[len(s.history)-1].Equal(message) {
-		return nil, false
-	}
-	start := max(0, len(s.history)-maxHistoryEntries+1)
-	return append(slices.Clone(s.history[start:]), message.Clone()), true
-}
-
-func (s *Store) recordPromptSettlement(update sessionUpdate, message authoring.Message) error {
-	history, changed := s.historyWith(message)
-	if !changed {
-		return s.commitSessions([]sessionUpdate{update})
-	}
-	record, err := encodeRecord(historyName, history)
-	if err != nil {
-		return err
-	}
-	if err := s.commitSessions([]sessionUpdate{update}, record); err != nil {
-		return err
-	}
-	s.history = history
 	return nil
 }
 

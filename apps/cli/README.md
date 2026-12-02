@@ -46,8 +46,9 @@ The wire implementation uses [`github.com/Tangerg/acp`](https://github.com/Tange
 ## Terminal interaction
 
 Workbench prompt history is shared across Sessions. Consecutive identical
-prompts occupy one recall entry. Switching Sessions ends history navigation and
-loads the destination Session's draft.
+prompts occupy one recall entry. Recall keeps up to 1,000 prompts within a
+16 MiB storage budget and evicts the oldest entries first. Switching Sessions
+ends history navigation and loads the destination Session's draft.
 Clearing a draft moves its visible content to history in the same transaction.
 Stashing a draft moves its visible content directly to a saved stash.
 Steer recovery queries the original acceptance in the same Runtime store. A

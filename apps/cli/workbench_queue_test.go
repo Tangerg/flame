@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +12,83 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
+
+func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
+	const (
+		sessionID       = "ses_01"
+		retainedPrompts = 15
+		quotedTextBytes = 512 << 10
+	)
+	directory := t.TempDir()
+	open := func() *workbench.Store {
+		t.Helper()
+		store, err := openWorkbenchDirectory(directory)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := store.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+		return store
+	}
+	store := open()
+	quoted := strings.Repeat("\"", quotedTextBytes)
+	prompt := func(index int) authoring.Message {
+		return authoring.Message{Text: strconv.Itoa(index) + ": " + quoted}
+	}
+	for i := range retainedPrompts {
+		if err := store.MoveDraftToHistory(sessionID, prompt(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queue := store.Queue()
+	message := prompt(retainedPrompts)
+	first, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, message, authoring.RunOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "next prompt"}, authoring.RunOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if head, ok := queue.BeginDispatch(sessionID); !ok || head.Command.CommandID != first.CommandID {
+		t.Fatal("queue did not dispatch the oldest prompt")
+	}
+	input, err := store.PrepareInput(t.Context(), message, []protocol.ContentBlock{
+		{Type: protocol.ContentBlockText, Text: message.Text},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay, err := authoring.NewProtectedGuard("original-store", time.Unix(4_000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := queue.PrepareDispatch(sessionID, first.CommandID, replay, input); err != nil {
+		t.Fatal(err)
+	}
+	if retired, err := queue.SettleDispatch(sessionID, first.CommandID); err != nil || !retired {
+		t.Fatalf("acknowledged prompt retirement = %t, %v", retired, err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened := open()
+	history := reopened.History()
+	if len(history) != retainedPrompts || !history[0].Equal(prompt(1)) || !history[len(history)-1].Equal(message) {
+		t.Fatalf("reopened history has %d prompts and did not retain the newest entries", len(history))
+	}
+	queue = reopened.Queue()
+	if retired, err := queue.SettleDispatch(sessionID, first.CommandID); err != nil || retired {
+		t.Fatalf("repeated acknowledgement = %t, %v", retired, err)
+	}
+	if head, ok := queue.BeginDispatch(sessionID); !ok || head.Command.CommandID != next.CommandID {
+		t.Fatal("acknowledged prompt still blocks the next queued prompt")
+	}
+}
 
 func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 	const sessionID = "ses_01"
