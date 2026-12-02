@@ -84,7 +84,22 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     }
   }, 30_000);
 
-  it("rereads the open Project catalog before returning a created identity", async () => {
+  it("recovers a lost Project creation reply with the original command", async () => {
+    const name = "Project with a lost creation reply";
+    const keys: string[] = [];
+    const creating = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      const headers = new Headers(init?.headers);
+      if (headers.get(HTTP_HEADERS.method) !== "projects.create") return response;
+      const key = headers.get(HTTP_HEADERS.idempotencyKey);
+      if (!key) throw new Error("the Project creation omitted its key");
+      keys.push(key);
+      if (keys.length === 1) {
+        await response.arrayBuffer();
+        throw new Error("the first creation reply was lost");
+      }
+      return response;
+    });
     const queryKey = [PROJECTS_KEY];
     const observer = new QueryObserver(queryClient, {
       queryKey,
@@ -93,17 +108,34 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     const unsubscribe = observer.subscribe(() => {});
     try {
       await observer.refetch({ throwOnError: true });
-      const commands = createRuntimeProjectCommands(() => fixture.client);
-      const id = await commands.create("New Project from the real command binding");
-      const saved = await fixture.client.projects.get(id);
+      const commands = createRuntimeProjectCommands(() => creating);
+      const original = await commands.create(name);
+      if (original.kind !== "unconfirmed") throw new Error("the lost reply settled the command");
+      const listMatching = async () =>
+        (await fixture.client.projects.list().autoPagingToArray()).filter(
+          (project) => project.name === name,
+        );
+      const committed = await listMatching();
+      expect(committed).toHaveLength(1);
+      const saved = committed[0]!;
+      const { id } = saved;
+      await expect(original.retry()).resolves.toEqual({ kind: "created", id });
+      expect(keys).toEqual([keys[0], keys[0]]);
+      expect((await listMatching()).map((project) => project.id)).toEqual([id]);
       expect(observer.getCurrentResult().data?.find((project) => project.id === id)).toMatchObject({
         id,
         name: saved.name,
         revision: saved.revision,
       });
+      const independent = await commands.create(name);
+      expect(independent).toMatchObject({ kind: "created" });
+      expect(keys).toHaveLength(3);
+      expect(keys[2]).not.toBe(keys[0]);
+      expect(await listMatching()).toHaveLength(2);
     } finally {
       unsubscribe();
       queryClient.removeQueries({ queryKey });
+      await creating.close();
     }
   }, 30_000);
 

@@ -83,6 +83,7 @@
   "workIndex.section.projects": "專案",
   "projects.create.title": "新增專案",
   "projects.create.confirm": "建立",
+  "projects.create.unconfirmed": "尚未確認專案是否已建立。重試會核對原始請求。",
   "projects.rename.title": "重新命名",
   "projects.rename.confirm": "儲存",
   "projects.name": "名稱",

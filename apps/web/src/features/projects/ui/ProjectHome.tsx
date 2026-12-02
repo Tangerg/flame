@@ -1,17 +1,23 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
-import { Button, HeadingLevel, Panel, PanelSection, PanelTitle, TextArea, vocab, SystemMessage } from "@flame/ui";
+import {
+  Button,
+  HeadingLevel,
+  Panel,
+  PanelSection,
+  PanelTitle,
+  TextArea,
+  vocab,
+  SystemMessage,
+} from "@flame/ui";
+import { DataError } from "@/ui/index";
 import { AgentRow } from "@/ui/agent/index";
 import { labelText, useT } from "@/lib/i18n/index";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
 import { formatRelative } from "@/lib/i18n/relativeTime";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useAgent } from "@/features/agent/public/agent";
-import {
-  sessionDisplayTitle,
-  useAgentSessions,
-  type AgentSessionSummary,
-} from "@/features/agent/public/session";
+import { sessionDisplayTitle, useAgentSessions } from "@/features/agent/public/session";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useStartProjectSession } from "@/features/projects/application/startProjectSession";
 import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
@@ -31,14 +37,21 @@ const styles = stylex.create({
   stamp: { color: color.fgFaint, fontVariantNumeric: "tabular-nums" },
 });
 
-const EMPTY_SESSIONS: AgentSessionSummary[] = [];
-
 export function ProjectHome() {
   const t = useT();
   const access = useProjectsAccess();
   const projectId = useProjectHomeTarget(access.home);
   const projects = useProjects();
   const project = projects.data?.find((candidate) => candidate.id === projectId);
+  if (!project && projects.isError) {
+    return (
+      <DataError
+        failure={projects.error}
+        title={t("projects.error.title")}
+        onRetry={() => void projects.refetch()}
+      />
+    );
+  }
   if (!project)
     return (
       <p role="status">
@@ -50,6 +63,53 @@ export function ProjectHome() {
   return <LoadedProjectHome key={project.id} project={project} />;
 }
 
+function ProjectSessions({
+  projectId,
+  onOpen,
+}: {
+  projectId: string;
+  onOpen: (sessionId: string) => void;
+}) {
+  const t = useT();
+  const sessions = useAgentSessions();
+  const members = (sessions.data ?? [])
+    .filter((session) => session.projectId === projectId)
+    .sort((a, b) => (a.time === b.time ? 0 : a.time < b.time ? 1 : -1));
+  if (members.length === 0) {
+    if (sessions.isError) {
+      return (
+        <DataError
+          failure={sessions.error}
+          size="compact"
+          onRetry={() => void sessions.refetch()}
+        />
+      );
+    }
+    if (sessions.isPending || sessions.isFetching) {
+      return <p role="status">{t("common.loading")}</p>;
+    }
+    return <p {...stylex.props(vocab.muted, typeStep.uiSm)}>{t("projects.home.noSessions")}</p>;
+  }
+  return (
+    <div {...stylex.props(styles.sessions)}>
+      {members.map((session) => (
+        <AgentRow
+          key={session.id}
+          icon="chat"
+          onClick={() => onOpen(session.id)}
+          trailing={
+            <span {...stylex.props(styles.stamp, typeStep.uiXs)}>
+              {formatRelative(session.time)}
+            </span>
+          }
+        >
+          {sessionDisplayTitle(t, session.title)}
+        </AgentRow>
+      ))}
+    </div>
+  );
+}
+
 function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const t = useT();
   const access = useProjectsAccess();
@@ -57,10 +117,6 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const workspace = useWorkspace();
   const projectViews = useWorkspaceViews().filter((view) => view.projectView);
   const startSession = useStartProjectSession();
-  const { data: sessions = EMPTY_SESSIONS } = useAgentSessions();
-  const members = sessions
-    .filter((session) => session.projectId === project.id)
-    .sort((a, b) => (a.time === b.time ? 0 : a.time < b.time ? 1 : -1));
   const [renaming, setRenaming] = useState<ProjectSummary | null>(null);
   const [draft, setDraft] = useState<{ target: ProjectCommandTarget; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -168,26 +224,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
           </div>
         </PanelSection>
         <PanelSection title={t("projects.home.sessions")}>
-          {members.length === 0 ? (
-            <p {...stylex.props(vocab.muted, typeStep.uiSm)}>{t("projects.home.noSessions")}</p>
-          ) : (
-            <div {...stylex.props(styles.sessions)}>
-              {members.map((session) => (
-                <AgentRow
-                  key={session.id}
-                  icon="chat"
-                  onClick={() => open(session.id)}
-                  trailing={
-                    <span {...stylex.props(styles.stamp, typeStep.uiXs)}>
-                      {formatRelative(session.time)}
-                    </span>
-                  }
-                >
-                  {sessionDisplayTitle(t, session.title)}
-                </AgentRow>
-              ))}
-            </div>
-          )}
+          <ProjectSessions projectId={project.id} onOpen={open} />
         </PanelSection>
       </Panel>
       {renaming && <ProjectNameDialog project={renaming} onClose={() => setRenaming(null)} />}

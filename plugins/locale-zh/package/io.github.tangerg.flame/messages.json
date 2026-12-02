@@ -83,6 +83,7 @@
   "workIndex.section.projects": "项目",
   "projects.create.title": "新建项目",
   "projects.create.confirm": "创建",
+  "projects.create.unconfirmed": "尚未确认项目是否已创建。重试会核对原请求。",
   "projects.rename.title": "重命名",
   "projects.rename.confirm": "保存",
   "projects.name": "名称",

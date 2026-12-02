@@ -89,6 +89,8 @@ export const en = {
   "workIndex.section.projects": "Projects",
   "projects.create.title": "New project",
   "projects.create.confirm": "Create",
+  "projects.create.unconfirmed":
+    "Project creation is still unconfirmed. Retry to check the original request.",
   "projects.rename.title": "Rename",
   "projects.rename.confirm": "Save",
   "projects.name": "Name",

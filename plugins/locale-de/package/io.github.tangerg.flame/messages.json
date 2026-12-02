@@ -83,6 +83,7 @@
   "workIndex.section.projects": "Projekte",
   "projects.create.title": "Neues Projekt",
   "projects.create.confirm": "Erstellen",
+  "projects.create.unconfirmed": "Die Projekterstellung ist noch nicht bestätigt. Versuche es erneut, um die ursprüngliche Anfrage zu prüfen.",
   "projects.rename.title": "Umbenennen",
   "projects.rename.confirm": "Speichern",
   "projects.name": "Name",

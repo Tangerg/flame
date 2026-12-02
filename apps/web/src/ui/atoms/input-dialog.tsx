@@ -5,10 +5,11 @@ interface InputDialogProps {
   label: string;
   value: string;
   busy: boolean;
+  dismissible?: boolean;
   error?: string | null;
   confirmLabel: string;
   cancelLabel: string;
-  onChange(value: string): void;
+  onChange?(value: string): void;
   onConfirm(): void;
   onClose(): void;
   browse?: { label: string; run(): void };
@@ -25,6 +26,7 @@ export function InputDialog(props: InputDialogProps) {
     <ModalDialog
       open
       title={props.title}
+      dismissible={props.dismissible}
       initialFocus={field}
       onOpenChange={(open) => {
         if (!open) props.onClose();
@@ -42,7 +44,12 @@ export function InputDialog(props: InputDialogProps) {
       }
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={props.onClose}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={props.dismissible === false}
+            onClick={props.onClose}
+          >
             {props.cancelLabel}
           </Button>
           <Button
@@ -65,7 +72,8 @@ export function InputDialog(props: InputDialogProps) {
           aria-describedby={props.error ? errorId : undefined}
           value={props.value}
           pending={props.busy}
-          onChange={(event) => props.onChange(event.target.value)}
+          readOnly={!props.onChange}
+          onChange={(event) => props.onChange?.(event.target.value)}
           autoComplete="off"
         />
       </FormField>

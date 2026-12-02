@@ -83,6 +83,7 @@
   "workIndex.section.projects": "プロジェクト",
   "projects.create.title": "新規プロジェクト",
   "projects.create.confirm": "作成",
+  "projects.create.unconfirmed": "プロジェクトの作成結果を確認できていません。再試行して元のリクエストの結果を確認してください。",
   "projects.rename.title": "名前を変更",
   "projects.rename.confirm": "保存",
   "projects.name": "名前",

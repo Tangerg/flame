@@ -4,8 +4,13 @@ import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
 import { type ProjectSummary } from "@/features/projects/application/projectQueries";
+import { type ProjectCreationResult } from "@/features/projects/application/projectCommands";
 
-// Creates a Project when none is given, otherwise renames that exact revision.
+type SaveState =
+  | { kind: "editing"; error?: unknown }
+  | { kind: "saving" }
+  | Extract<ProjectCreationResult, { kind: "unconfirmed" }>;
+
 export function ProjectNameDialog({
   project,
   onClose,
@@ -18,37 +23,62 @@ export function ProjectNameDialog({
   const t = useT();
   const access = useProjectsAccess();
   const [name, setName] = useState(project?.name ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [save, setSave] = useState<SaveState>({ kind: "editing" });
   const submit = async () => {
-    setBusy(true);
-    setError(null);
+    setSave({ kind: "saving" });
+    let createdId: string | undefined;
     try {
       if (project) await access.commands.update(project, { name: name.trim() });
       else {
-        const projectId = await access.commands.create(name.trim());
-        onCreated?.(projectId);
+        const creation =
+          save.kind === "unconfirmed"
+            ? await save.retry()
+            : await access.commands.create(name.trim());
+        if (creation.kind === "unconfirmed") {
+          setSave(creation);
+          return;
+        }
+        createdId = creation.id;
       }
-      onClose();
-    } catch (cause) {
-      setBusy(false);
-      setError(rpcErrorText(cause) ?? t("projects.error.save"));
+    } catch (error) {
+      setSave({ kind: "editing", error });
+      return;
     }
+    if (createdId) onCreated?.(createdId);
+    onClose();
   };
+  const busy = save.kind === "saving";
+  const error =
+    save.kind === "unconfirmed"
+      ? t("projects.create.unconfirmed")
+      : "error" in save
+        ? (rpcErrorText(save.error) ?? t("projects.error.save"))
+        : null;
   return (
     <InputDialog
       title={project ? t("projects.rename.title") : t("projects.create.title")}
       label={t("projects.name")}
       value={name}
       busy={busy}
+      dismissible={!busy}
       error={error}
-      onChange={(value) => {
-        setName(value);
-        setError(null);
-      }}
+      onChange={
+        save.kind === "editing"
+          ? (value) => {
+              setName(value);
+              setSave({ kind: "editing" });
+            }
+          : undefined
+      }
       onConfirm={() => void submit()}
       onClose={onClose}
-      confirmLabel={project ? t("projects.rename.confirm") : t("projects.create.confirm")}
+      confirmLabel={
+        save.kind === "unconfirmed"
+          ? t("common.retry")
+          : project
+            ? t("projects.rename.confirm")
+            : t("projects.create.confirm")
+      }
       cancelLabel={t("common.cancel")}
     />
   );

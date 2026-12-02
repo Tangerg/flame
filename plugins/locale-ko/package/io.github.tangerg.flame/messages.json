@@ -83,6 +83,7 @@
   "workIndex.section.projects": "프로젝트",
   "projects.create.title": "새 프로젝트",
   "projects.create.confirm": "만들기",
+  "projects.create.unconfirmed": "프로젝트 생성이 확인되지 않았습니다. 다시 시도하여 원래 요청을 확인하세요.",
   "projects.rename.title": "이름 바꾸기",
   "projects.rename.confirm": "저장",
   "projects.name": "이름",
