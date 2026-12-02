@@ -5507,11 +5507,39 @@ and `git diff --check` passed. The observed return and recovery contract
 holds in the recorded Lab.
 [Lab reproduction](lab/README.md#use)
 
-The native inspection showed the header and reader controls for the
-360-line result while the screenshot showed its Source body. The same
-inspection returned Source text for the 201-line result. Compare an
-ordinary Files open with a bounded read to determine whether this
-difference comes from the reader or the inspection's long-text output.
+#### Compare long Source in the native snapshot
+
+At `3080be929`, signed Wails at Actual Size, 1121 × 950, a 320 px
+Dock and 18 px text opened `line-window.txt` directly from Workspace
+`dock-files`. The screenshot showed Source from line 1. The native
+inspection snapshot listed the file and controls and omitted the body. The
+201-line window at lines 40–240 also returned its combined gutter and
+Source text, 8,582 characters. Escape returned to the exact Files row
+and Command-L resumed the draft.
+
+Two captured file variants controlled line count and line length. The
+360 short lines showed on screen. Their snapshot omitted the body and
+returned their 201-line window. The wider 201-line window returned both endpoints
+and 16,019 characters of combined text. The observation reproduced
+through the normal Files entry and followed the row count across
+these inputs.
+
+A temporary HTML control in the same Wails host reproduced the
+difference with a grid of gutter and text columns in a shadow root.
+The snapshot returned all 249 rows, omitted the body at 250 rows, and
+returned all 360 when the rows were divided between two groups of 180.
+A plain `pre` with the same lines exposed its visible text. These
+measurements apply to the native inspection snapshot. VoiceOver speech
+is a separate check.
+
+`make setup`, `make stage-web`, all five Lab documents, strict signature
+verification and `git diff --check` passed. Test data and the HTML
+control stayed in the disposable loopback replay.
+[Lab reproduction](lab/README.md#use)
+
+The next replay can check the earlier duplicate `invalid_params` read
+against an isolated Runtime and trace when the file reader can show
+**Open from start**.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
