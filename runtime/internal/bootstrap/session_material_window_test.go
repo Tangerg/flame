@@ -11,6 +11,7 @@ import (
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -86,9 +87,10 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	model.holdNext.Store(true)
 	newer, original := start(turns + 1)
 	waitForSignal(t, model.holding, "live model call before snapshot attachment")
+	meta, _ := delivery.RequestMetaFrom(ctx)
 	attached, stream, err := client.SubscribeRun(ctx, protocol.SubscribeRunRequest{
 		RunID: newer.RunID, SegmentID: newer.SegmentID, Snapshot: &window,
-	}, protocol.RunSubscriptionOptions{})
+	}, protocol.RunSubscriptionOptions{RequestMeta: meta})
 	if err != nil || attached.Snapshot == nil || attached.Snapshot.BeforeItems == "" {
 		t.Fatalf("attach to the Run with a bounded snapshot: %v", err)
 	}
