@@ -3,7 +3,6 @@ package extensions
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 )
@@ -37,8 +36,6 @@ func validateDependencies(pluginID string, dependencies []string) error {
 }
 
 func clonePlugin(plugin Plugin) Plugin {
-	plugin.ID = strings.Clone(plugin.ID)
-	plugin.Version = strings.Clone(plugin.Version)
 	plugin.Requires = slices.Clone(plugin.Requires)
 	return plugin
 }

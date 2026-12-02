@@ -56,7 +56,6 @@ func (m Message) ValidateDraft() error {
 }
 
 func (m Message) Clone() Message {
-	m.Text = strings.Clone(m.Text)
 	m.Attachments = slices.Clone(m.Attachments)
 	return m
 }
