@@ -48,10 +48,6 @@ func (p *interruptPrompts) openInterruptSummary() {
 	if review == nil || !review.Reviewing() {
 		return
 	}
-	if _, err := review.Responses(); err != nil {
-		p.run.fail(fmt.Errorf("review interrupts: %w", err))
-		return
-	}
 	choice := base.NewSelect(base.SelectConfig[interruptReviewDecision]{
 		Same:  base.Equal[interruptReviewDecision],
 		Label: "Review complete", Initial: interruptReviewSubmit, Rows: reviewChoiceRows,
@@ -144,14 +140,13 @@ func (d *interruptSummaryDialog) leave() {
 }
 
 func interruptSummary(review *interruptReview) string {
-	items, answers := review.Items(), review.Answers()
-	lines := make([]string, 0, len(items)+2)
+	lines := make([]string, 0, len(review.decisions)+2)
 	if failure := review.SubmissionFailure(); failure != "" {
 		lines = append(lines, failure)
 	}
 	lines = append(lines, "Nothing is sent to the runtime until you submit this review.")
-	for index, item := range items {
-		lines = append(lines, fmt.Sprintf("%d. %s", index+1, summarizeInterrupt(item, answers[index])))
+	for index, decision := range review.decisions {
+		lines = append(lines, fmt.Sprintf("%d. %s", index+1, summarizeInterrupt(decision.Interrupt, decision.Answer)))
 	}
 	return strings.Join(lines, "\n\n")
 }

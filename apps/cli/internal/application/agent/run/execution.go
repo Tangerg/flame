@@ -257,7 +257,7 @@ func (e *executionDriver) resume(observation, turn context.Context, interrupts [
 	if err != nil {
 		return fmt.Errorf("prepare run resume replay guard: %w", err)
 	}
-	continued, err := openResumeCommand(observation, e.invocation.Runtime, command, replayGuard, e.invocation.ReplayPolicy,
+	continued, err := openResumeCommand(observation, e.invocation.Runtime, commandID, runID, replayGuard, e.invocation.ReplayPolicy,
 		func(dispatch context.Context) (conversation.SegmentStream, error) {
 			if err := context.Cause(turn); err != nil {
 				return conversation.SegmentStream{}, err

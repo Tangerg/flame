@@ -16,7 +16,7 @@ import (
 func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	directory := t.TempDir()
 
-	store := openAttachmentWorkbench(t, directory)
+	store := openPersistentWorkbench(t, directory)
 	database := inspectWorkbenchDatabase(t, directory)
 	assertSnapshots := func(want int) {
 		t.Helper()
@@ -66,7 +66,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store = openAttachmentWorkbench(t, directory)
+	store = openPersistentWorkbench(t, directory)
 	queue = store.Queue()
 	assertRecovered := func(sessionID string) {
 		t.Helper()
@@ -87,7 +87,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store = openAttachmentWorkbench(t, directory)
+	store = openPersistentWorkbench(t, directory)
 	queue = store.Queue()
 	assertRecovered(otherSession)
 	if retired, err := queue.SettleDispatch(otherSession, otherCommandID); err != nil || !retired {
@@ -97,12 +97,12 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if history := openAttachmentWorkbench(t, directory).History(); len(history) != 1 || !history[0].Equal(message) {
+	if history := openPersistentWorkbench(t, directory).History(); len(history) != 1 || !history[0].Equal(message) {
 		t.Fatalf("reopened history = %+v, want one recall entry for the repeated prompt", history)
 	}
 }
 
-func openAttachmentWorkbench(t *testing.T, directory string) *workbench.Store {
+func openPersistentWorkbench(t *testing.T, directory string) *workbench.Store {
 	t.Helper()
 	store, err := openWorkbenchDirectory(directory)
 	if err != nil {
@@ -119,7 +119,7 @@ func openAttachmentWorkbench(t *testing.T, directory string) *workbench.Store {
 func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 	const sessionID = "ses_steer_attachment"
 	directory := t.TempDir()
-	store := openAttachmentWorkbench(t, directory)
+	store := openPersistentWorkbench(t, directory)
 	text := strings.Repeat("x", workbench.MaxStateRecordBytes+1)
 	file := authoring.Attachment{
 		ID: "log", Name: "build.log", Path: filepath.Join(directory, "build.log"),
@@ -152,7 +152,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened := openAttachmentWorkbench(t, directory)
+	reopened := openPersistentWorkbench(t, directory)
 	restored, found := reopened.PendingSteer(sessionID)
 	if !found {
 		t.Fatal("reopened Workbench lost the pending steer")

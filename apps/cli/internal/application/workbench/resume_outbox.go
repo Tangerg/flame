@@ -14,32 +14,23 @@ func (s *Store) PendingResume(sessionID string) (PendingResume, bool) {
 	if pending == nil {
 		return PendingResume{}, false
 	}
-	return clonePendingResume(*pending), true
+	return pending.clone(), true
 }
 
-func (s *Store) StagePendingResume(sessionID string, pending PendingResume, input *PreparedInput) error {
+func (s *Store) StagePendingResume(sessionID string, pending PendingResume) error {
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
 		return err
 	}
 	if err := pending.validate(); err != nil {
 		return err
 	}
-	pending = clonePendingResume(pending)
-	if pending.Command.Message != nil {
-		blocks, digest, err := input.bind(s, *pending.Command.Message)
-		if err != nil {
-			return err
-		}
-		pending.Command.Input, pending.InputDigest = blocks, digest
-	} else if input != nil {
-		return errors.New("resume without a message cannot own prepared input")
-	}
+	pending = pending.clone()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	update := s.sessionUpdate(sessionID)
 	if current := update.resume; current != nil {
-		if current.Command.CommandID == pending.Command.CommandID {
-			if !pendingResumeEqual(*current, pending) {
+		if current.CommandID == pending.CommandID {
+			if !current.equal(pending) {
 				return errors.New("pending resume command identity already owns another decision")
 			}
 			return nil
@@ -47,8 +38,7 @@ func (s *Store) StagePendingResume(sessionID string, pending PendingResume, inpu
 		return errors.New("another resume command is already pending")
 	}
 	update.resume = &pending
-	key := inputRecordKey(sessionID, resumeInput, pending.Command.CommandID)
-	return s.commitSessions([]sessionUpdate{update}, input.records(key)...)
+	return s.commitSessions([]sessionUpdate{update})
 }
 
 func (s *Store) RetirePendingResume(sessionID string, commandID authoring.CommandID) error {
@@ -61,7 +51,7 @@ func (s *Store) RetirePendingResume(sessionID string, commandID authoring.Comman
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	update := s.sessionUpdate(sessionID)
-	if update.resume == nil || update.resume.Command.CommandID != commandID {
+	if update.resume == nil || update.resume.CommandID != commandID {
 		return errors.New("pending resume command identity changed")
 	}
 	update.resume = nil

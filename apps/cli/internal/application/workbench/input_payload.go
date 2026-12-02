@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -33,9 +32,8 @@ func (d inputDigest) validate() error {
 type inputOperation string
 
 const (
-	startInput  inputOperation = "start"
-	resumeInput inputOperation = "resume"
-	steerInput  inputOperation = "steer"
+	startInput inputOperation = "start"
+	steerInput inputOperation = "steer"
 )
 
 func inputRecordKey(sessionID string, operation inputOperation, commandID authoring.CommandID) string {
@@ -131,18 +129,6 @@ func (p PendingRun) ReplayCommand() (authoring.StartRun, error) {
 		return authoring.StartRun{}, err
 	}
 	return authoring.StartRun{RunStartParameters: p.Command.RunStartParameters, Input: input}.Clone(), nil
-}
-
-func (p PendingResume) ReplayCommand() (conversation.ResumeRun, error) {
-	if p.inputFailure != nil {
-		return conversation.ResumeRun{}, p.inputFailure
-	}
-	if p.Command.Message != nil {
-		if _, err := p.Command.Message.PreparedInput(p.Command.Input); err != nil {
-			return conversation.ResumeRun{}, err
-		}
-	}
-	return p.Command.Clone(), nil
 }
 
 func (p PendingSteer) ReplayCommand() (authoring.SteerRun, error) {

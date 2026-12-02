@@ -13,20 +13,17 @@ import (
 )
 
 func (r *runs) resumeInterrupts(review *interruptReview) {
-	answers, err := review.Responses()
-	if err != nil {
-		r.fail(fmt.Errorf("commit interrupt review: %w", err))
+	if !review.completed() {
+		r.fail(errors.New("interrupt review is incomplete"))
 		return
 	}
 	runID := r.execution.conversation.RunID()
-	if err := r.execution.conversation.ValidateInterruptReview(runID, review.Items()); err != nil {
+	if err := r.execution.conversation.ValidateInterruptReview(runID, review.decisions.Interrupts()); err != nil {
 		failure := fmt.Errorf("resume blocked: %w", err)
 		review.ReportSubmissionFailure(failure)
 		r.fail(failure)
 		return
 	}
-	commandID := mutation.NewCommandID()
-	command := conversation.ResumeRun{CommandID: commandID, RunID: runID, Answers: answers}
 	replayGuard, err := r.replayPolicy.NewGuard()
 	if err != nil {
 		failure := fmt.Errorf("resume blocked: %w", err)
@@ -34,34 +31,25 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 		r.fail(failure)
 		return
 	}
-	if r.workbench != nil {
-		pending := workbench.PendingResume{
-			Command: command.Clone(), Interrupts: review.Items(), Replay: replayGuard,
-		}
-		if err := r.workbench.StagePendingResume(r.session.current.ID, pending, nil); err != nil {
-			failure := fmt.Errorf("resume blocked: save interrupt decisions: %w", err)
-			review.ReportSubmissionFailure(failure)
-			r.link.message(failure.Error())
-			r.status.note("resume blocked · review preserved")
-			if reopenErr := r.prompts.reopenCompletedInterruptReview(review); reopenErr != nil {
-				r.fail(errors.Join(failure, reopenErr))
-			}
-			return
-		}
+	pending := workbench.PendingResume{
+		CommandID: mutation.NewCommandID(), RunID: runID,
+		Decisions: review.decisions.Clone(), Replay: replayGuard,
 	}
-	r.deliverInterruptResume(review, command)
-}
-
-func (r *runs) deliverInterruptResume(
-	review *interruptReview,
-	command conversation.ResumeRun,
-) {
-	sessionID := r.session.current.ID
-	pending, ok := r.workbench.PendingResume(sessionID)
-	if !ok || pending.Command.CommandID != command.CommandID {
-		r.fail(errors.New("submitted resume is absent from the durable outbox"))
+	if err := r.workbench.StagePendingResume(r.session.current.ID, pending); err != nil {
+		failure := fmt.Errorf("resume blocked: save interrupt decisions: %w", err)
+		review.ReportSubmissionFailure(failure)
+		r.link.message(failure.Error())
+		r.status.note("resume blocked · review preserved")
+		if reopenErr := r.prompts.reopenCompletedInterruptReview(review); reopenErr != nil {
+			r.fail(errors.Join(failure, reopenErr))
+		}
 		return
 	}
+	r.deliverInterruptResume(review, pending)
+}
+
+func (r *runs) deliverInterruptResume(review *interruptReview, pending workbench.PendingResume) {
+	sessionID := r.session.current.ID
 	r.status.active("resuming")
 	r.followOpening(sessionID, func(ctx context.Context) (runworkflow.Opening, error) {
 		opened, err := runworkflow.OpenPendingResume(ctx, r.runtime, r.workbench, pending, r.replayPolicy)
@@ -72,7 +60,7 @@ func (r *runs) deliverInterruptResume(
 	}, streamOpeningObserver{
 		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
 			r.prompts.release()
-			r.settleAcknowledgedResume(command.CommandID)
+			r.settleAcknowledgedResume(pending.CommandID)
 			if r.execution.conversation.RunID() != opened.RunID() {
 				r.followRecoveredSession()
 				return rejectOpenedStream
@@ -82,14 +70,14 @@ func (r *runs) deliverInterruptResume(
 		rejected: func(failure error) error {
 			if errors.Is(failure, conversation.ErrOpeningRetired) {
 				r.prompts.release()
-				r.settleAcknowledgedResume(command.CommandID)
+				r.settleAcknowledgedResume(pending.CommandID)
 				return failure
 			}
 			if mutation.OutcomeUnknown(failure) {
-				r.report(workbenchResumeOutbox, pendingInputIssue(command.CommandID, failure))
+				r.report(workbenchResumeOutbox, pendingInputIssue(pending.CommandID, failure))
 				return failure
 			}
-			return r.restoreRejectedInterruptReview(review, command, failure)
+			return r.restoreRejectedInterruptReview(review, pending, failure)
 		},
 	})
 }
@@ -115,16 +103,14 @@ func (r *runs) retireAcknowledgedResume(commandID authoring.CommandID) error {
 	return r.workbench.RetirePendingResume(r.session.current.ID, commandID)
 }
 
-func (r *runs) restoreRejectedInterruptReview(review *interruptReview, command conversation.ResumeRun, failure error) error {
+func (r *runs) restoreRejectedInterruptReview(review *interruptReview, pending workbench.PendingResume, failure error) error {
 	callFailure, refused := errors.AsType[*resumeRunCallError](failure)
 	if !refused || r.prompts.review != review ||
-		r.execution.conversation.Phase() != conversation.Waiting || r.execution.conversation.RunID() != command.RunID {
+		r.execution.conversation.Phase() != conversation.Waiting || r.execution.conversation.RunID() != pending.RunID {
 		return failure
 	}
-	if r.workbench != nil {
-		if err := r.workbench.RetirePendingResume(r.session.current.ID, command.CommandID); err != nil {
-			return errors.Join(failure, fmt.Errorf("release refused interrupt decisions: %w", err))
-		}
+	if err := r.workbench.RetirePendingResume(r.session.current.ID, pending.CommandID); err != nil {
+		return errors.Join(failure, fmt.Errorf("release refused interrupt decisions: %w", err))
 	}
 	if r.session.freshness == sessionStale {
 		r.status.note("resume refused · refreshing session")
@@ -147,7 +133,7 @@ func (r *runs) abortRun(reason string) {
 
 func (r *runs) openInterrupts(interrupts []conversation.Interrupt) {
 	if pending, ok := r.workbench.PendingResume(r.session.current.ID); ok &&
-		pending.Command.RunID == r.execution.conversation.RunID() && sameInterrupts(pending.Interrupts, interrupts) {
+		pending.RunID == r.execution.conversation.RunID() && conversation.InterruptsEqual(pending.Decisions.Interrupts(), interrupts) {
 		return
 	}
 	if r.prompts.open(interrupts) {

@@ -7,54 +7,47 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
 type PendingResume struct {
-	InputDigest  inputDigest `json:"inputDigest,omitzero"`
-	inputFailure error
-	Command      conversation.ResumeRun   `json:"-"`
-	Interrupts   []conversation.Interrupt `json:"interrupts"`
-	Replay       authoring.ReplayGuard    `json:"replay"`
+	CommandID authoring.CommandID
+	RunID     string
+	Decisions conversation.InterruptDecisions
+	Replay    authoring.ReplayGuard
 }
 
 func (p PendingResume) validate() error {
-	if err := p.InputDigest.validate(); err != nil {
+	if err := p.CommandID.Validate(); err != nil {
 		return err
 	}
-	if err := p.Command.Validate(); err != nil {
+	if err := protocol.ValidateRunID(p.RunID); err != nil {
 		return err
 	}
 	if err := p.Replay.Validate(); err != nil {
 		return err
 	}
-	if p.Command.CommandID == "" {
-		return errors.New("resume command id is empty")
-	}
-	if err := conversation.ValidateInterrupts(p.Interrupts); err != nil {
-		return err
-	}
-	if len(p.Command.Answers) != len(p.Interrupts) {
-		return errors.New("resume answer count does not match interrupts")
-	}
-	for index, interrupt := range p.Interrupts {
-		response := p.Command.Answers[index]
-		if response.ItemID != conversation.InterruptItemID(interrupt) {
-			return fmt.Errorf("resume answer %d targets another interrupt", index+1)
-		}
-		if err := conversation.ValidateAnswer(interrupt, response.Answer); err != nil {
-			return fmt.Errorf("resume answer %d: %w", index+1, err)
-		}
-	}
-	return nil
+	return p.Decisions.Validate()
+}
+
+func (p PendingResume) Command() conversation.ResumeRun {
+	return conversation.ResumeRun{CommandID: p.CommandID, RunID: p.RunID, Answers: p.Decisions.Responses()}
+}
+
+func (p PendingResume) clone() PendingResume {
+	p.Decisions = p.Decisions.Clone()
+	return p
+}
+
+func (p PendingResume) equal(other PendingResume) bool {
+	return p.CommandID == other.CommandID && p.RunID == other.RunID && p.Replay == other.Replay && p.Decisions.Equal(other.Decisions)
 }
 
 type pendingResumeJSON struct {
-	InputDigest inputDigest            `json:"inputDigest,omitzero"`
-	CommandID   authoring.CommandID    `json:"commandId"`
-	RunID       string                 `json:"runId"`
-	Message     *authoring.Message     `json:"message,omitzero"`
-	Interrupts  []pendingInterruptJSON `json:"interrupts"`
-	Replay      authoring.ReplayGuard  `json:"replay"`
+	CommandID  authoring.CommandID    `json:"commandId"`
+	RunID      string                 `json:"runId"`
+	Interrupts []pendingInterruptJSON `json:"interrupts"`
+	Replay     authoring.ReplayGuard  `json:"replay"`
 }
 
 type pendingInterruptType string
@@ -82,54 +75,36 @@ func newPendingInterruptJSON(
 		if !ok {
 			return pendingInterruptJSON{}, errors.New("pending approval has another answer kind")
 		}
-		cloned := item.Clone()
 		return pendingInterruptJSON{
-			Type: pendingApprovalInterrupt, Approval: &cloned, ApprovalAnswer: &decision,
+			Type: pendingApprovalInterrupt, Approval: &item, ApprovalAnswer: &decision,
 		}, nil
 	case conversation.Question:
-		response, ok := conversation.CloneAnswer(answer).(conversation.QuestionAnswer)
+		response, ok := answer.(conversation.QuestionAnswer)
 		if !ok {
 			return pendingInterruptJSON{}, errors.New("pending question has another answer kind")
 		}
-		cloned := item.Clone()
 		return pendingInterruptJSON{
-			Type: pendingQuestionInterrupt, Question: &cloned, QuestionAnswer: &response,
+			Type: pendingQuestionInterrupt, Question: &item, QuestionAnswer: &response,
 		}, nil
 	default:
 		return pendingInterruptJSON{}, fmt.Errorf("pending resume: %w: %T", conversation.ErrUnsupportedInterrupt, interrupt)
 	}
 }
 
-func (p pendingInterruptJSON) decode(index int) (conversation.Interrupt, conversation.InterruptAnswer, error) {
+func (p pendingInterruptJSON) decode(index int) (conversation.InterruptDecision, error) {
 	switch p.Type {
 	case pendingApprovalInterrupt:
 		if p.Approval == nil || p.ApprovalAnswer == nil || p.Question != nil || p.QuestionAnswer != nil {
-			return nil, conversation.InterruptAnswer{}, fmt.Errorf(
-				"pending resume interrupt %d has an invalid approval shape",
-				index+1,
-			)
+			return conversation.InterruptDecision{}, fmt.Errorf("pending resume interrupt %d has an invalid approval shape", index+1)
 		}
-		return p.Approval.Clone(), conversation.InterruptAnswer{
-			ItemID: p.Approval.ItemID,
-			Answer: *p.ApprovalAnswer,
-		}, nil
+		return conversation.InterruptDecision{Interrupt: *p.Approval, Answer: *p.ApprovalAnswer}, nil
 	case pendingQuestionInterrupt:
 		if p.Question == nil || p.QuestionAnswer == nil || p.Approval != nil || p.ApprovalAnswer != nil {
-			return nil, conversation.InterruptAnswer{}, fmt.Errorf(
-				"pending resume interrupt %d has an invalid question shape",
-				index+1,
-			)
+			return conversation.InterruptDecision{}, fmt.Errorf("pending resume interrupt %d has an invalid question shape", index+1)
 		}
-		return p.Question.Clone(), conversation.InterruptAnswer{
-			ItemID: p.Question.ItemID,
-			Answer: conversation.CloneAnswer(*p.QuestionAnswer),
-		}, nil
+		return conversation.InterruptDecision{Interrupt: *p.Question, Answer: *p.QuestionAnswer}, nil
 	default:
-		return nil, conversation.InterruptAnswer{}, fmt.Errorf(
-			"pending resume interrupt %d has unknown kind %q",
-			index+1,
-			p.Type,
-		)
+		return conversation.InterruptDecision{}, fmt.Errorf("pending resume interrupt %d has unknown kind %q", index+1, p.Type)
 	}
 }
 
@@ -138,15 +113,11 @@ func (p PendingResume) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	wire := pendingResumeJSON{
-		InputDigest: p.InputDigest,
-		CommandID:   p.Command.CommandID,
-		RunID:       p.Command.RunID,
-		Message:     p.Command.Message,
-		Interrupts:  make([]pendingInterruptJSON, len(p.Interrupts)),
-		Replay:      p.Replay,
+		CommandID: p.CommandID, RunID: p.RunID, Replay: p.Replay,
+		Interrupts: make([]pendingInterruptJSON, len(p.Decisions)),
 	}
-	for index, interrupt := range p.Interrupts {
-		encoded, err := newPendingInterruptJSON(interrupt, p.Command.Answers[index].Answer)
+	for index, decision := range p.Decisions {
+		encoded, err := newPendingInterruptJSON(decision.Interrupt, decision.Answer)
 		if err != nil {
 			return nil, err
 		}
@@ -161,25 +132,19 @@ func (p *PendingResume) UnmarshalJSON(encoded []byte) error {
 		return err
 	}
 	decoded := PendingResume{
-		InputDigest: wire.InputDigest,
-		Command: conversation.ResumeRun{
-			CommandID: wire.CommandID, RunID: wire.RunID, Message: wire.Message,
-			Answers: make([]conversation.InterruptAnswer, len(wire.Interrupts)),
-		},
-		Interrupts: make([]conversation.Interrupt, len(wire.Interrupts)),
-		Replay:     wire.Replay,
+		CommandID: wire.CommandID, RunID: wire.RunID, Replay: wire.Replay,
+		Decisions: make(conversation.InterruptDecisions, len(wire.Interrupts)),
 	}
 	for index, item := range wire.Interrupts {
-		interrupt, answer, err := item.decode(index)
+		decision, err := item.decode(index)
 		if err != nil {
 			return err
 		}
-		decoded.Interrupts[index] = interrupt
-		decoded.Command.Answers[index] = answer
+		decoded.Decisions[index] = decision
 	}
 	if err := decoded.validate(); err != nil {
 		return err
 	}
-	*p = clonePendingResume(decoded)
+	*p = decoded
 	return nil
 }

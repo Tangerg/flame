@@ -27,16 +27,13 @@ func (a *app) retryInput(key string) error {
 		}
 		return steerRunOperation.busy()
 	}
-	if pending, ok := a.workbench.PendingResume(id); ok && string(pending.Command.CommandID) == key {
+	if pending, ok := a.workbench.PendingResume(id); ok && string(pending.CommandID) == key {
 		if a.operations.Active(resumeRecoveryOperation) {
 			return resumeRecoveryOperation.busy()
 		}
-		review, err := restoreInterruptReview(pending.Interrupts, pending.Command.Answers)
-		if err != nil {
-			return err
-		}
+		review := &interruptReview{decisions: pending.Decisions.Clone(), current: len(pending.Decisions)}
 		a.prompts.adopt(review)
-		a.runs.deliverInterruptResume(review, pending.Command)
+		a.runs.deliverInterruptResume(review, pending)
 		return nil
 	}
 	if pending, ok := a.queue.Head(id); ok && pending.Dispatch != nil && string(pending.Command.CommandID) == key && pending.Cancellation() == nil {
@@ -92,7 +89,6 @@ func (r *runs) restorePendingResume() {
 }
 
 func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
-	command := pending.Command
 	r.tasks.operations.GoSession(resumeRecoveryOperation, func(ctx context.Context, lease operationLease) {
 		_, err := runworkflow.RecoverPendingResume(ctx, r.runtime, pending, r.replayPolicy)
 		if context.Cause(ctx) != nil {
@@ -103,40 +99,17 @@ func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
 				return
 			}
 			if err == nil || errors.Is(err, conversation.ErrOpeningRetired) {
-				r.settleAcknowledgedResume(command.CommandID)
+				r.settleAcknowledgedResume(pending.CommandID)
 				return
 			}
 			if mutation.OutcomeUnknown(err) {
-				r.report(workbenchResumeOutbox, pendingInputIssue(command.CommandID, err))
+				r.report(workbenchResumeOutbox, pendingInputIssue(pending.CommandID, err))
 				return
 			}
-			err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, command.CommandID))
+			err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, pending.CommandID))
 			r.link.message("reconcile earlier interrupt delivery: " + err.Error())
 		})
 	})
-}
-
-func sameInterrupts(left, right []conversation.Interrupt) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for index, item := range left {
-		switch typed := item.(type) {
-		case conversation.Approval:
-			other, ok := right[index].(conversation.Approval)
-			if !ok || !typed.Equal(other) {
-				return false
-			}
-		case conversation.Question:
-			other, ok := right[index].(conversation.Question)
-			if !ok || !typed.Equal(other) {
-				return false
-			}
-		default:
-			return false
-		}
-	}
-	return true
 }
 
 func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {

@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
 type EventStream = iter.Seq2[RunEvent, error]
@@ -38,15 +37,10 @@ type ResumeRun struct {
 	CommandID authoring.CommandID
 	RunID     string
 	Answers   []InterruptAnswer
-	Message   *authoring.Message
-	Input     []protocol.ContentBlock
 }
 
 func (r ResumeRun) Equal(other ResumeRun) bool {
-	if r.CommandID != other.CommandID || r.RunID != other.RunID || (r.Message == nil) != (other.Message == nil) || !slices.EqualFunc(r.Input, other.Input, protocol.ContentBlock.Equal) {
-		return false
-	}
-	if r.Message != nil && !r.Message.Equal(*other.Message) {
+	if r.CommandID != other.CommandID || r.RunID != other.RunID {
 		return false
 	}
 	return slices.EqualFunc(r.Answers, other.Answers, func(left, right InterruptAnswer) bool {
@@ -55,7 +49,6 @@ func (r ResumeRun) Equal(other ResumeRun) bool {
 }
 
 func (r ResumeRun) Clone() ResumeRun {
-	r.Input = slices.Clone(r.Input)
 	answers := r.Answers
 	r.Answers = make([]InterruptAnswer, len(answers))
 	for index, response := range answers {
@@ -63,10 +56,6 @@ func (r ResumeRun) Clone() ResumeRun {
 			ItemID: response.ItemID,
 			Answer: CloneAnswer(response.Answer),
 		}
-	}
-	if r.Message != nil {
-		message := r.Message.Clone()
-		r.Message = &message
 	}
 	return r
 }

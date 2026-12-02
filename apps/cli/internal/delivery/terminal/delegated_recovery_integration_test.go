@@ -97,12 +97,12 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 					t.Fatal(guardErr)
 				}
 				pending := workbench.PendingResume{
-					Command: conversation.ResumeRun{CommandID: stagedCommand, RunID: root.ID, Answers: []conversation.InterruptAnswer{{
-						ItemID: conversation.InterruptItemID(snapshot.Interrupts[0]), Answer: conversation.ApprovalAnswer{Decision: protocol.ApprovalApprove},
-					}}},
-					Interrupts: snapshot.Interrupts, Replay: stagedReplay,
+					CommandID: stagedCommand, RunID: root.ID, Replay: stagedReplay,
+					Decisions: conversation.InterruptDecisions{{
+						Interrupt: snapshot.Interrupts[0], Answer: conversation.ApprovalAnswer{Decision: protocol.ApprovalApprove},
+					}},
 				}
-				if err := store.StagePendingResume(session.ID, pending, nil); err != nil {
+				if err := store.StagePendingResume(session.ID, pending); err != nil {
 					t.Fatal(err)
 				}
 				if err := store.Close(); err != nil {
@@ -150,8 +150,8 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			default:
 				t.Fatal("resume reached Runtime without its durable decision")
 			}
-			if pending.Command.RunID != root.ID || conversation.InterruptRunID(pending.Interrupts[0]) != childID ||
-				(pendingAtStartup && pending.Command.CommandID != stagedCommand) {
+			if pending.RunID != root.ID || conversation.InterruptRunID(pending.Decisions[0].Interrupt) != childID ||
+				(pendingAtStartup && pending.CommandID != stagedCommand) {
 				t.Fatalf("dispatched root/member review = %+v", pending)
 			}
 			finished, err := connection.GetSession(t.Context(), session.ID)
@@ -187,7 +187,7 @@ type persistedTreeResumeRuntime struct {
 func (r *persistedTreeResumeRuntime) ResumeRun(ctx context.Context, command conversation.ResumeRun) (conversation.SegmentStream, error) {
 	store := r.workbench()
 	pending, found := store.PendingResume(r.sessionID)
-	if found && pending.Command.Equal(command) {
+	if found && pending.Command().Equal(command) {
 		r.observed <- pending
 	}
 	stream, err := r.Connection.ResumeRun(ctx, command)

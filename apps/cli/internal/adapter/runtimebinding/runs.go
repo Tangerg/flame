@@ -84,16 +84,6 @@ func (r *Connection) ResumeRun(ctx context.Context, input conversation.ResumeRun
 		}
 		request.Responses = append(request.Responses, projected)
 	}
-	if input.Message != nil {
-		content, err := input.Message.PreparedInput(input.Input)
-		if err != nil {
-			return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-		}
-		if err := r.requireInputCapabilities(content); err != nil {
-			return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-		}
-		request.Input = content
-	}
 	options, err := r.commandOptionsFor(input.CommandID)
 	if err != nil {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)

@@ -125,7 +125,7 @@ func (r *Runtime) ResumeRun(ctx context.Context, in conversation.ResumeRun) (con
 	}
 
 	r.mu.Lock()
-	stream, err := r.activateResumeLocked(ctx, in.Message, prepared)
+	stream, err := r.activateResumeLocked(ctx, prepared)
 	if err == nil {
 		r.recordOpeningLocked(in.CommandID, protocol.RunCommandResume, stream, prepared.run.sessionID)
 	}
@@ -192,7 +192,7 @@ func (r *Runtime) prepareResumeLocked(in conversation.ResumeRun) (resumePreparat
 	return resumePreparation{run: run, answers: answers, allAnswers: allAnswers, script: run.script}, nil
 }
 
-func (r *Runtime) activateResumeLocked(ctx context.Context, message *authoring.Message, prepared resumePreparation) (conversation.SegmentStream, error) {
+func (r *Runtime) activateResumeLocked(ctx context.Context, prepared resumePreparation) (conversation.SegmentStream, error) {
 	run := prepared.run
 	if run.status != protocol.RunStatusWaiting {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: run %s", conversation.ErrInterruptNotOpen, run.id)
@@ -203,7 +203,7 @@ func (r *Runtime) activateResumeLocked(ctx context.Context, message *authoring.M
 	}
 	approvalEvents := approvalCompletionEvents(run, prepared.answers)
 	session := r.sessions[run.sessionID]
-	if err := session.requireRevisionCapacity(resumeRunRevisionChanges(session, message, len(answeredQuestions)+len(approvalEvents))); err != nil {
+	if err := session.requireRevisionCapacity(resumeRunRevisionChanges(session, len(answeredQuestions)+len(approvalEvents))); err != nil {
 		return conversation.SegmentStream{}, err
 	}
 	r.recordAnswersLocked(run, prepared.answers)
@@ -224,24 +224,16 @@ func (r *Runtime) activateResumeLocked(ctx context.Context, message *authoring.M
 			return conversation.SegmentStream{}, err
 		}
 	}
-	userItemID, err := r.emitResumeMessageLocked(run, message)
-	if err != nil {
-		return conversation.SegmentStream{}, err
-	}
 	if err := r.emitAllLocked(run, approvalEvents); err != nil {
 		return conversation.SegmentStream{}, err
 	}
-	return r.bindSegmentLocked(ctx, run, segment, 0, 0, userItemID), nil
+	return r.bindSegmentLocked(ctx, run, segment, 0, 0, ""), nil
 }
 
-func resumeRunRevisionChanges(session *sessionState, message *authoring.Message, itemEvents int) sessionRevisionChanges {
-	changes := sessionStatusRevisionChanges(session, protocol.SessionStatusRunning).
+func resumeRunRevisionChanges(session *sessionState, itemEvents int) sessionRevisionChanges {
+	return sessionStatusRevisionChanges(session, protocol.SessionStatusRunning).
 		plus(sessionEventRevisionChange()).
 		plus(sessionEventRevisionChanges(itemEvents))
-	if message != nil {
-		changes = changes.plus(sessionEventRevisionChange())
-	}
-	return changes
 }
 
 func (r *Runtime) acceptedQuestionBlocksLocked(run *runState, answers []conversation.InterruptAnswer) ([]conversation.Block, error) {
@@ -280,19 +272,6 @@ func (r *Runtime) recordAnswersLocked(run *runState, answers []conversation.Inte
 			r.rememberApprovalLocked(run, *approval, answer)
 		}
 	}
-}
-
-func (r *Runtime) emitResumeMessageLocked(run *runState, message *authoring.Message) (string, error) {
-	if message == nil {
-		return "", nil
-	}
-	itemID := r.identities.next(itemIdentity)
-	if err := r.emitLocked(run, conversation.BlockCompleted{Block: conversation.Block{
-		ID: itemID, Kind: conversation.BlockUser, Text: message.Text, Attachments: slices.Clone(message.Attachments),
-	}}); err != nil {
-		return "", err
-	}
-	return itemID, nil
 }
 
 func completeScriptAnswers(run *runState, provided []conversation.InterruptAnswer) ([]conversation.InterruptAnswer, error) {

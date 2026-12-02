@@ -25,7 +25,7 @@ func (s *sessionContextLease) current(candidate *sessionContextLease) bool {
 func (l *sessionLifecycle) canPreserveInterruptProjection(next *conversation.Conversation) bool {
 	return l.prompts.review != nil && l.runs.conversation().Phase() == conversation.Waiting &&
 		next != nil && next.Phase() == conversation.Waiting && l.runs.conversation().RunID() == next.RunID() &&
-		sameInterrupts(l.runs.conversation().Interrupts(), next.Interrupts())
+		conversation.InterruptsEqual(l.runs.conversation().Interrupts(), next.Interrupts())
 }
 
 func (l *sessionLifecycle) prepareSessionProjectionReplacement(next conversation.Session, projection *conversation.Conversation) {

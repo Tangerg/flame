@@ -220,6 +220,8 @@ prompt settlement and session retirement publish their local changes in single
 transactions. Pending Runtime commands retain their original keys across reconnects.
 When a Start or Resume loses its opening observation, the CLI settles the outbox
 from the original Runtime receipt and recovers the accepted Run's observation.
+An interrupt review saves each decision with its original approval or question.
+Retry submits those decisions to the original root Run, including decisions for delegated items.
 Starting a Run observation retires any pending Session refresh. An approval
 submitted during that refresh keeps its original request, and the CLI reads
 the invalidated Session again when the observation settles.

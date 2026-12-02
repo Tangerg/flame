@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -224,17 +223,6 @@ func retainedStashes(stashes []Stash) []Stash {
 		out[i] = cloneStash(stash)
 	}
 	return out
-}
-
-func pendingResumeEqual(left, right PendingResume) bool {
-	return left.Command.Equal(right.Command) && left.Replay == right.Replay &&
-		conversation.InterruptsEqual(left.Interrupts, right.Interrupts)
-}
-
-func clonePendingResume(pending PendingResume) PendingResume {
-	pending.Command = pending.Command.Clone()
-	pending.Interrupts = conversation.CloneInterrupts(pending.Interrupts)
-	return pending
 }
 
 func cloneStash(stash Stash) Stash {

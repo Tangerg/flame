@@ -156,13 +156,6 @@ func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error
 			pending.Dispatch.input, pending.Dispatch.inputFailure = s.readInput(key, pending.Dispatch.InputDigest)
 		}
 	}
-	if state.PendingResume != nil {
-		if err := state.PendingResume.validate(); err != nil {
-			return fmt.Errorf("pending resume: %w", err)
-		}
-		key := inputRecordKey(sessionID, resumeInput, state.PendingResume.Command.CommandID)
-		state.PendingResume.Command.Input, state.PendingResume.inputFailure = s.readInput(key, state.PendingResume.InputDigest)
-	}
 	if state.PendingRollback != nil {
 		if err := state.PendingRollback.Validate(); err != nil {
 			return fmt.Errorf("pending rollback: %w", err)
@@ -263,9 +256,6 @@ func (u sessionUpdate) inputKeys() []string {
 		if head.Dispatch != nil && head.Dispatch.InputDigest != "" {
 			keys = append(keys, inputRecordKey(u.sessionID, startInput, head.Command.CommandID))
 		}
-	}
-	if u.resume != nil && u.resume.InputDigest != "" {
-		keys = append(keys, inputRecordKey(u.sessionID, resumeInput, u.resume.Command.CommandID))
 	}
 	if u.steer != nil && u.steer.inputDigest != "" {
 		keys = append(keys, inputRecordKey(u.sessionID, steerInput, u.steer.draft.CommandID))

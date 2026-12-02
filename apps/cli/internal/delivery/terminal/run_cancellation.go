@@ -239,8 +239,8 @@ func (r *runs) openingCommandForRun(runID string) authoring.CommandID {
 func (r *runs) retireCanceledRuntimeOwnership(runID string, openingCommandID authoring.CommandID) error {
 	var err error
 	if r.workbench != nil {
-		if pending, ok := r.workbench.PendingResume(r.session.current.ID); ok && pending.Command.RunID == runID {
-			err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, pending.Command.CommandID))
+		if pending, ok := r.workbench.PendingResume(r.session.current.ID); ok && pending.RunID == runID {
+			err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, pending.CommandID))
 		}
 	}
 	if openingCommandID != "" {

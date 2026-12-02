@@ -346,16 +346,18 @@ func answerEqual(left, right Answer) bool {
 }
 
 func InterruptsEqual(left, right []Interrupt) bool {
-	return slices.EqualFunc(left, right, func(left, right Interrupt) bool {
-		switch typed := left.(type) {
-		case Approval:
-			other, ok := right.(Approval)
-			return ok && typed.Equal(other)
-		case Question:
-			other, ok := right.(Question)
-			return ok && typed.Equal(other)
-		default:
-			return left == nil && right == nil
-		}
-	})
+	return slices.EqualFunc(left, right, interruptEqual)
+}
+
+func interruptEqual(left, right Interrupt) bool {
+	switch typed := left.(type) {
+	case Approval:
+		other, ok := right.(Approval)
+		return ok && typed.Equal(other)
+	case Question:
+		other, ok := right.(Question)
+		return ok && typed.Equal(other)
+	default:
+		return left == nil && right == nil
+	}
 }

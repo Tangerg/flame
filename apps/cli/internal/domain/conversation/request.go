@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -48,9 +47,6 @@ func (s SubscribeRun) Validate() error {
 }
 
 func (r ResumeRun) Validate() error {
-	if r.Message == nil && r.Input != nil {
-		return errors.New("resume run: prepared input has no message")
-	}
 	if r.CommandID != "" {
 		if err := r.CommandID.Validate(); err != nil {
 			return fmt.Errorf("resume run: %w", err)
@@ -74,11 +70,6 @@ func (r ResumeRun) Validate() error {
 			return fmt.Errorf("resume run: item %q is answered more than once", response.ItemID)
 		}
 		seen[response.ItemID] = struct{}{}
-	}
-	if r.Message != nil {
-		if err := r.Message.ValidateForSend(); err != nil {
-			return fmt.Errorf("resume run: %w", err)
-		}
 	}
 	return nil
 }
@@ -134,7 +125,7 @@ func (s SegmentStream) ValidateStart() error {
 	return nil
 }
 
-func (s SegmentStream) ValidateResume(runID string, message *authoring.Message) error {
+func (s SegmentStream) ValidateResume(runID string) error {
 	if err := s.validateReference(); err != nil {
 		return err
 	}
@@ -144,14 +135,8 @@ func (s SegmentStream) ValidateResume(runID string, message *authoring.Message) 
 	if s.RunID != runID {
 		return fmt.Errorf("resume segment stream: run %q does not match %q", s.RunID, runID)
 	}
-	hasUserItem := s.UserItemID != ""
-	if hasUserItem {
-		if err := protocol.ValidateItemID(s.UserItemID); err != nil {
-			return fmt.Errorf("resume segment stream: user %w", err)
-		}
-	}
-	if hasUserItem != (message != nil) {
-		return errors.New("resume segment stream: user item id does not match input presence")
+	if s.UserItemID != "" {
+		return errors.New("interrupt response unexpectedly opened a user message")
 	}
 	return nil
 }
