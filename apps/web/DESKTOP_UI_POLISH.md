@@ -8,6 +8,9 @@ React WebView app evolves quickly:
 - Flame should feel like a desktop app that happens to use web technology, not a
   website embedded in a window.
 
+Use the [desktop UI polish prompt](../../docs/development/desktop-ui-polish-prompt.md)
+to resume work in a dedicated worktree and carry a change through native acceptance.
+
 Background references (rationale, not Flame's current boundary specification):
 
 - [高级感 UI 的边缘为什么看起来舒服：用 box-shadow hairline 解决卡片边缘发灰的问题](https://www.uweb.net.cn/zhishiku/wangzhanqianduankaifa/36454.html)
