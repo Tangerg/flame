@@ -395,6 +395,12 @@ export function FilePreview({
   const statusLabel =
     !page && targetLine === 0 && retainedPending ? t("common.loading") : jumpLabel;
   const failure = retained ? undefined : error;
+  const failureTitle =
+    !unsupported && !loading && failure != null
+      ? isUnsupportedMethod(failure)
+        ? t("runtime.unsupported.title")
+        : readError.title
+      : undefined;
   const sourcePaging =
     readable && !loading && failure == null && !showRendered
       ? { ...paging, failed: pageError !== undefined }
@@ -411,7 +417,7 @@ export function FilePreview({
       beforeScroll={
         <>
           <FileReadNotice
-            announcement={pagePending ? t("common.loading") : statusLabel}
+            announcement={failureTitle ?? (pagePending ? t("common.loading") : statusLabel)}
             feedback={
               refreshFailed
                 ? {

@@ -5324,10 +5324,44 @@ The built Lab over loopback used recorded file and Diff data. Web
 typecheck, 93 contracts, five Lab documents, 26 bundle tests and the
 production artifact graph, workspace boundaries, scoped formatting and
 `git diff --check` passed. The interface and Web Design Guidelines reviews
-found no actionable regressions in the table entry and return flow. The
-next pass can follow a captured file read failure from a table reference
-and check recovery at the same row.
+found no actionable regressions in the table entry and return flow.
 [Lab reproduction](lab/README.md#design-comparisons)
+
+#### Announce a failed file read from a reply
+
+At `68cde8f9e`, a replay of `table-reading` rejected the opening read of
+`reading-blocks.md:64` from Observation 18 in the expanded table. Signed
+Wails showed **Couldn’t open file** and **Retry** while focus stayed on
+File preview. Its mounted live regions contained no failure message.
+
+FilePreview now supplies the visible terminal error title to its existing
+polite status region. The title comes from the current read description or
+the same Runtime unsupported-method translation used by the error view.
+Modern Web Guidance informed keeping the mounted status region and its
+focus-independent update. [WCAG 2.2 status messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
+
+- English light at Actual Size, 1121 × 950, a 320 px Dock and 18 px text
+  repeated the rejected read. One previously empty atomic status region
+  acquired the visible title. Keyboard Retry highlighted Source line 64
+  and cleared the message. Escape focused **Expand table**, the inline
+  table stayed at y1572, and Command-L resumed the original draft.
+- Chinese dark with Blue (`#3B82F6`) and motion off used the standard
+  `dock-file-error` scene at the same dimensions. Selecting `README.md:1`
+  exposed `无法打开文件` in the native accessibility tree and the error
+  card. After pointer Retry and Command-L, the same failure was visible
+  beside the focused Composer. **Back to conversation** focused the table
+  opener at y0.
+  The later reference opened in Source and Escape returned to that exact
+  inline reference. The Chinese draft accepted more text.
+
+Native acceptance covered captured reads, the accessibility tree and the
+mounted status content. Web typecheck, 93 contracts, 932 keys across eight
+locales, five Lab documents, 26 bundle tests and the production artifact
+graph, workspace boundaries, scoped formatting and `git diff --check`
+passed. The interface and Web Design Guidelines reviews found no
+actionable regressions. A later pass can compare the status and available
+actions when opening an unsupported file from a reply.
+[Lab failure reproduction](lab/README.md#use)
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

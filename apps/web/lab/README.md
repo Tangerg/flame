@@ -241,6 +241,11 @@ viewer owner after resetting the document's file tree memory, retaining its path
 and parent folders for return. Listed file names derive from their captured paths.
 Retry preserves the recorded failure; other files keep their normal captured reads.
 
+With `state=dock-file-error&agent-state=table-reading`, expand the reply
+table and open `README.md:1`. The error title is also available in the file
+reader's status region. After Retry, use **Back to conversation** to return
+to **Expand table**, then open `reading-blocks.md:64` from the same reply.
+
 The same Workspace document accepts `directory-state=loading|error|empty|refresh-error`.
 It controls only the captured workspace's nonrecursive `apps` listing. Root entries,
 other workspaces and recursive reads keep their normal captured responses. This is
