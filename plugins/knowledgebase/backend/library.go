@@ -165,16 +165,16 @@ func (l *library) readForModel(ctx context.Context, project string, input wire.T
 	return result, err
 }
 
-func (l *library) list(ctx context.Context, input wire.ListInput) ([]knowledge.Header, error) {
+func (l *library) list(ctx context.Context, input wire.ListInput) ([]knowledge.Summary, error) {
 	documents, err := l.visible(ctx, input.Project)
 	if err != nil {
 		return nil, err
 	}
-	headers := make([]knowledge.Header, len(documents))
+	summaries := make([]knowledge.Summary, len(documents))
 	for i, document := range documents {
-		headers[i] = document.Header()
+		summaries[i] = document.Summary()
 	}
-	return headers, nil
+	return summaries, nil
 }
 
 func (l *library) visible(ctx context.Context, project string) ([]knowledge.Document, error) {

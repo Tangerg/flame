@@ -31,6 +31,7 @@ export const ko = {
   targetProject: "대상 프로젝트",
   pdfImport: "렌더링된 PDF 가져오기",
   pdfReference: "결과물에서 복사한 조사 참조를 붙여넣으세요",
+  pdfFirstPageText: "1페이지 텍스트(선택 사항)",
   pdfInvalidReference: "결과물에서 복사한 올바른 조사 참조를 입력하세요.",
   pdfOriginalPage: "PDF 원본 페이지 열기",
   pdfExtractionGap:

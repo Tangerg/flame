@@ -31,6 +31,7 @@ export const es = {
   targetProject: "Proyecto de destino",
   pdfImport: "Importar un PDF renderizado",
   pdfReference: "Pega la referencia de investigación copiada de Entregables",
+  pdfFirstPageText: "Texto de la página 1 (opcional)",
   pdfInvalidReference:
     "Introduce una referencia de investigación válida de Entregables.",
   pdfOriginalPage: "Abrir la página original del PDF",

@@ -1308,11 +1308,20 @@
       "target": "installation"
     },
     {
-      "description": "Index a Project PDF from an exact render owned by the selected Deliverables installation.",
+      "description": "Index a Project PDF from an exact Deliverables render. Supply firstPageText to transcribe page 1 when the render has no readable text.",
       "input": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.SW1wb3J0UERGSW5wdXQ": {
             "additionalProperties": false,
+            "allOf": [
+              {
+                "properties": {
+                  "firstPageText": {
+                    "maxLength": 131072
+                  }
+                }
+              }
+            ],
             "properties": {
               "expectedRevision": {
                 "allOf": [
@@ -1323,6 +1332,9 @@
                 ],
                 "minimum": 0,
                 "type": "integer"
+              },
+              "firstPageText": {
+                "type": "string"
               },
               "id": {
                 "maxLength": 128,
@@ -1378,6 +1390,15 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
+        "allOf": [
+          {
+            "properties": {
+              "firstPageText": {
+                "maxLength": 131072
+              }
+            }
+          }
+        ],
         "properties": {
           "expectedRevision": {
             "allOf": [
@@ -1388,6 +1409,9 @@
             ],
             "minimum": 0,
             "type": "integer"
+          },
+          "firstPageText": {
+            "type": "string"
           },
           "id": {
             "maxLength": 128,
@@ -1950,7 +1974,7 @@
       "target": "installation"
     },
     {
-      "description": "List the indexed user documents visible to the caller, shared documents and its Project's own, with their revisions.",
+      "description": "List the indexed user documents visible to the caller with their revisions and PDF pages still missing text.",
       "input": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TGlzdElucHV0": {
@@ -1976,7 +2000,7 @@
       "name": "flame.knowledgebase/list.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U3VtbWFyeQ": {
             "additionalProperties": false,
             "properties": {
               "chunks": {
@@ -1990,6 +2014,18 @@
               },
               "id": {
                 "type": "string"
+              },
+              "missingPdfPages": {
+                "items": {
+                  "allOf": [
+                    {
+                      "maximum": 9223372036854775807,
+                      "minimum": -9223372036854775808
+                    }
+                  ],
+                  "type": "integer"
+                },
+                "type": "array"
               },
               "pdf": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
@@ -2065,7 +2101,7 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy"
+          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U3VtbWFyeQ"
         },
         "type": "array"
       },

@@ -107,7 +107,7 @@ func newServer(library *library) (*sdk.Server, error) {
 		pluginstorage.RegisterCommand(backend, library.store.db, contracts.Delete, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.DocumentInput) (pluginstorage.CommandPlan[bool], error) {
 			return library.store.prepareDeletion(ctx, input.ID, input.ExpectedRevision)
 		}),
-		contracts.List.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) ([]knowledge.Header, error) {
+		contracts.List.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) ([]knowledge.Summary, error) {
 			return library.list(ctx, command.Input)
 		}),
 		contracts.Read.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ReadInput]) (wire.DocumentRead, error) {
@@ -148,7 +148,7 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 	if err != nil {
 		return nil, err
 	}
-	list, err := tool.NewFunc(tool.FuncConfig{Name: listDocumentsTool, Description: contracts.List.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Header, error) {
+	list, err := tool.NewFunc(tool.FuncConfig{Name: listDocumentsTool, Description: contracts.List.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Summary, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return nil, err

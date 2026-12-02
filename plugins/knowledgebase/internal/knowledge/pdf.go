@@ -8,7 +8,10 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 )
 
-var ErrPDFProject = errors.New("knowledge base: a PDF material must remain bound to a native PDF in its Project")
+var (
+	ErrPDFProject      = errors.New("knowledge base: a PDF material must remain bound to a native PDF in its Project")
+	ErrPDFTextRequired = errors.New("knowledge base: enter text for the first page of this PDF")
+)
 
 type PDFSource struct {
 	InstallationID string   `json:"installationId"`
@@ -36,13 +39,40 @@ func SourcePages(text string) []string {
 	return strings.Split(strings.TrimSuffix(text, string(pageBreak)), string(pageBreak))
 }
 
-func NewPDFDraft(content Content, source PDFSource) (Draft, error) {
+func NewPDFDraft(content Content, source PDFSource, firstPageText string) (Draft, error) {
 	if !source.valid(content) {
 		return Draft{}, ErrInvalidDocument
 	}
+	if strings.TrimSpace(firstPageText) != "" {
+		var err error
+		content, err = content.withPDFPage(1, firstPageText)
+		if err != nil {
+			return Draft{}, err
+		}
+	}
+	if strings.TrimSpace(content.Text) == "" {
+		return Draft{}, ErrPDFTextRequired
+	}
+	return newPDFDraft(content, &source)
+}
+
+func newPDFDraft(content Content, source *PDFSource) (Draft, error) {
 	draft, err := NewDraft(content)
+	if err != nil {
+		return Draft{}, err
+	}
 	draft.pdf = source.clone()
-	return draft, err
+	return draft, nil
+}
+
+func (c Content) withPDFPage(page int, text string) (Content, error) {
+	pages := SourcePages(c.Text)
+	if page < 1 || page > len(pages) || strings.ContainsRune(text, pageBreak) {
+		return Content{}, ErrInvalidDocument
+	}
+	pages[page-1] = text
+	c.Text = strings.Join(pages, string(pageBreak)) + string(pageBreak)
+	return c, nil
 }
 
 func (d Document) PreparePDFCorrection(project string, expected int64, page int, text string) (Draft, error) {
@@ -52,12 +82,9 @@ func (d Document) PreparePDFCorrection(project string, expected int64, page int,
 	if err := d.checkNextRevision(expected); err != nil {
 		return Draft{}, err
 	}
-	content := d.draft.content
-	pages := SourcePages(content.Text)
-	if page < 1 || page > len(pages) || strings.ContainsRune(text, pageBreak) {
-		return Draft{}, ErrInvalidDocument
+	content, err := d.draft.content.withPDFPage(page, text)
+	if err != nil {
+		return Draft{}, err
 	}
-	pages[page-1] = text
-	content.Text = strings.Join(pages, string(pageBreak)) + string(pageBreak)
-	return NewPDFDraft(content, *d.draft.pdf)
+	return newPDFDraft(content, d.draft.pdf)
 }

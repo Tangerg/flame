@@ -23,7 +23,10 @@ import type { readMaterial } from "./operations";
 export const importPDF = "flame.knowledgebase/import-pdf.v1";
 export const correctPDF = "flame.knowledgebase/correct-pdf-page.v1";
 export const researchArtifacts = "research-artifacts";
-type Source = MethodInputs[typeof importPDF]["source"];
+type PDFImportSelection = Pick<
+  MethodInputs[typeof importPDF],
+  "source" | "firstPageText"
+>;
 type Document = MethodOutputs[typeof readMaterial];
 type PageCorrection = Pick<
   MethodInputs[typeof correctPDF],
@@ -47,9 +50,10 @@ export function PDFImport({
   disabled: boolean;
   replace: boolean;
   t: Translate;
-  onImport: (source: Source, replace: boolean) => void;
+  onImport: (selection: PDFImportSelection, replace: boolean) => void;
 }) {
   const [reference, setReference] = useState("");
+  const [firstPageText, setFirstPageText] = useState("");
   const [invalid, setInvalid] = useState(false);
   function submit(replace: boolean) {
     let value: unknown;
@@ -65,7 +69,13 @@ export function PDFImport({
       setInvalid(true);
       return;
     }
-    onImport(source.data, replace);
+    onImport(
+      {
+        source: source.data,
+        ...(firstPageText.trim() ? { firstPageText } : {}),
+      },
+      replace,
+    );
   }
   return (
     <Disclosure title={t("pdfImport")}>
@@ -77,11 +87,20 @@ export function PDFImport({
           aria-invalid={invalid || undefined}
           onChange={(event) => {
             setReference(event.target.value);
+            setFirstPageText("");
             setInvalid(false);
           }}
         />
       </FormField>
       {invalid && <Metadata role="alert">{t("pdfInvalidReference")}</Metadata>}
+      <FormField label={t("pdfFirstPageText")}>
+        <TextArea
+          value={firstPageText}
+          rows={4}
+          disabled={disabled || !reference.trim()}
+          onChange={(event) => setFirstPageText(event.target.value)}
+        />
+      </FormField>
       <FormActions label={t("materials")}>
         <Button
           disabled={disabled || !reference.trim()}

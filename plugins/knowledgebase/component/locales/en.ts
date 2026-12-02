@@ -31,6 +31,7 @@ export const en = {
   targetProject: "Destination Project",
   pdfImport: "Import a rendered PDF",
   pdfReference: "Paste the research reference copied from Deliverables",
+  pdfFirstPageText: "Text for page 1 (optional)",
   pdfInvalidReference: "Enter a valid research reference from Deliverables.",
   pdfOriginalPage: "Open original PDF page",
   pdfExtractionGap:

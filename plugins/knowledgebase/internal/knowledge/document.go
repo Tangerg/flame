@@ -69,6 +69,11 @@ type Header struct {
 	PDF      *PDFSource `json:"pdf,omitzero"`
 }
 
+type Summary struct {
+	Header
+	MissingPDFPages []int `json:"missingPdfPages,omitzero"`
+}
+
 type Snapshot struct {
 	Content   Content     `json:"content"`
 	Revision  int64       `json:"revision"`
@@ -273,7 +278,24 @@ func (d Document) VisibleIn(project string) bool {
 }
 
 func (d Document) Header() Header {
-	return Header{ID: d.draft.content.ID, Title: d.draft.content.Title, Source: d.draft.content.Source, Project: d.draft.content.Project, Revision: d.revision, Chunks: len(d.draft.chunkEnds), Space: d.index.space, PDF: d.draft.pdf.clone()}
+	content := d.draft.content
+	return Header{
+		ID: content.ID, Title: content.Title, Source: content.Source, Project: content.Project,
+		Revision: d.revision, Chunks: len(d.draft.chunkEnds), Space: d.index.space, PDF: d.draft.pdf.clone(),
+	}
+}
+
+func (d Document) Summary() Summary {
+	summary := Summary{Header: d.Header()}
+	if d.draft.pdf == nil {
+		return summary
+	}
+	for index, page := range SourcePages(d.draft.content.Text) {
+		if strings.TrimSpace(page) == "" {
+			summary.MissingPDFPages = append(summary.MissingPDFPages, index+1)
+		}
+	}
+	return summary
 }
 
 func (d Document) Snapshot() Snapshot {

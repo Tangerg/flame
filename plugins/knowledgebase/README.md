@@ -124,10 +124,13 @@ render it there. Copy the research reference from that render and paste it into
 exact retained extraction through its declared dependency. It keeps its own
 indexed revision and original page count. Deliverables owns the render and
 native bytes. PDF text must fit the Knowledgebase code-point limit and come
-from a complete retained extraction.
+from a complete retained extraction. If the render has no readable text, enter
+a transcription of page 1 during import so the material can be indexed.
 
 From a material page, open the original render at that page and correct the
 extracted text. A correction advances only the indexed material revision.
+The research inbox follows pages that still lack usable text in that revision.
+The original render keeps its extraction gaps as evidence.
 The correction draft stays with the page during a refresh and keeps the
 revision where editing began. Loading newer page text replaces that draft.
 Historical citations keep their inspected text. Claims whose passages changed

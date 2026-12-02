@@ -20,7 +20,7 @@ func define() (*plugincontract.Capability, error) {
 	}
 	importPDF, pdfErr := pluginmcp.NewMethod[wire.ImportPDFInput, knowledge.Header](frame.MethodConfig{
 		Name: wire.ImportPDF, Kind: frame.Command, Target: extension.ScopeInstallation,
-		Description: "Index a Project PDF from an exact render owned by the selected Deliverables installation.",
+		Description: "Index a Project PDF from an exact Deliverables render. Supply firstPageText to transcribe page 1 when the render has no readable text.",
 	})
 	correctPDF, correctionErr := pluginmcp.NewMethod[wire.CorrectPDFInput, knowledge.Header](frame.MethodConfig{
 		Name: wire.CorrectPDF, Kind: frame.Command, Target: extension.ScopeInstallation,
@@ -37,7 +37,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	listMethod, err := pluginmcp.NewMethod[wire.ListInput, []knowledge.Header](frame.MethodConfig{Name: "flame.knowledgebase/list.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List the indexed user documents visible to the caller, shared documents and its Project's own, with their revisions."})
+	listMethod, err := pluginmcp.NewMethod[wire.ListInput, []knowledge.Summary](frame.MethodConfig{Name: "flame.knowledgebase/list.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List the indexed user documents visible to the caller with their revisions and PDF pages still missing text."})
 	if err != nil {
 		return nil, err
 	}

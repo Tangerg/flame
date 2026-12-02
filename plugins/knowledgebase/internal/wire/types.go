@@ -19,6 +19,13 @@ type ImportPDFInput struct {
 	ID               string       `json:"id" jsonschema:"minLength=1,maxLength=128"`
 	ExpectedRevision int64        `json:"expectedRevision" jsonschema:"minimum=0"`
 	Source           PDFReference `json:"source"`
+	FirstPageText    string       `json:"firstPageText,omitzero"`
+}
+
+func (ImportPDFInput) JSONSchemaConstraints() jsonschema.Constraints {
+	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
+		"firstPageText": knowledge.Content{}.JSONSchemaConstraints().Properties["text"],
+	}}
 }
 
 type PDFReference struct {

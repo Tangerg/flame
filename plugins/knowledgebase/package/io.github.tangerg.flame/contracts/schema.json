@@ -886,6 +886,15 @@
     },
     "ImportPDFInput": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "firstPageText": {
+              "maxLength": 131072
+            }
+          }
+        }
+      ],
       "properties": {
         "expectedRevision": {
           "allOf": [
@@ -896,6 +905,9 @@
           ],
           "minimum": 0,
           "type": "integer"
+        },
+        "firstPageText": {
+          "type": "string"
         },
         "id": {
           "maxLength": 128,
@@ -1103,6 +1115,68 @@
       ],
       "type": "object"
     },
+    "KnowledgeSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "missingPdfPages": {
+          "items": {
+            "allOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808
+              }
+            ],
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ListV1OutputKnowledgePDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
+    },
     "Line": {
       "additionalProperties": false,
       "properties": {
@@ -1204,59 +1278,9 @@
     },
     "ListV1Output": {
       "items": {
-        "$ref": "#/$defs/ListV1OutputKnowledgeHeader"
+        "$ref": "#/$defs/KnowledgeSummary"
       },
       "type": "array"
-    },
-    "ListV1OutputKnowledgeHeader": {
-      "additionalProperties": false,
-      "properties": {
-        "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "id": {
-          "type": "string"
-        },
-        "pdf": {
-          "$ref": "#/$defs/ListV1OutputKnowledgePDFSource"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "source": {
-          "type": "string"
-        },
-        "space": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "source",
-        "revision",
-        "chunks",
-        "space"
-      ],
-      "type": "object"
     },
     "ListV1OutputKnowledgePDFSource": {
       "additionalProperties": false,
@@ -1581,7 +1605,7 @@
           "type": "string"
         },
         "summary": {
-          "$ref": "#/$defs/Summary"
+          "$ref": "#/$defs/QuotesSummary"
         }
       },
       "required": [
@@ -1619,6 +1643,26 @@
         "analysisInstallation",
         "basis",
         "offers"
+      ],
+      "type": "object"
+    },
+    "QuotesSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "highest": {
+          "type": "string"
+        },
+        "lowest": {
+          "type": "string"
+        },
+        "spread": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lowest",
+        "highest",
+        "spread"
       ],
       "type": "object"
     },
@@ -2571,26 +2615,6 @@
         "page",
         "firstLine",
         "lastLine"
-      ],
-      "type": "object"
-    },
-    "Summary": {
-      "additionalProperties": false,
-      "properties": {
-        "highest": {
-          "type": "string"
-        },
-        "lowest": {
-          "type": "string"
-        },
-        "spread": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "lowest",
-        "highest",
-        "spread"
       ],
       "type": "object"
     },

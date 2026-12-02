@@ -38,7 +38,7 @@ func classify(err error) (string, bool) {
 		{errReadSelection, "invalid_read_selection"}, {errReadLimit, "read_limit"},
 		{knowledge.ErrTableSelection, "invalid_table_selection"},
 		{knowledge.ErrInvalidIndex, "invalid_index"}, {knowledge.ErrEmbeddingSpace, "embedding_space_changed"},
-		{errPDFTruncated, "pdf_text_truncated"}, {knowledge.ErrPDFProject, "pdf_project"},
+		{errPDFTruncated, "pdf_text_truncated"}, {knowledge.ErrPDFProject, "pdf_project"}, {knowledge.ErrPDFTextRequired, "pdf_text_required"},
 		{errAnalysisUnavailable, "analysis_unavailable"}, {errQuoteSelection, "invalid_quote_selection"},
 	} {
 		if errors.Is(err, failure.cause) {

@@ -49,6 +49,81 @@ func (study *researchFixture) renderPDF(source []byte, title, key string) map[st
 	return map[string]string{"installationId": study.deliverablesID, "id": pdf.DocumentID, "revision": pdf.ID, "render": render.ID}
 }
 
+func TestResearchImportsImageOnlyPDFWithManualPageText(t *testing.T) {
+	if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") != "1" {
+		t.Skip("requires the configured confined Poppler renderers")
+	}
+	t.Setenv("FLAME_DELIVERABLES_TESSERACT", "")
+	t.Setenv("FLAME_DELIVERABLES_TESSDATA", "")
+	study := openResearchFixture(t)
+	source, err := os.ReadFile("testdata/research-image-only.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	basis := study.renderPDF(source, "PDF without embedded text", "image-only-pdf")
+	const material = "manually-indexed-pdf"
+	input := map[string]any{"project": study.project, "id": material, "expectedRevision": 0, "source": basis}
+	refused := study.call(testsupport.KnowledgebaseImportPdfV1Method, input, "refuse-empty-pdf")
+	if refused.Failure == nil || refused.Failure.Code != "pdf_text_required" {
+		t.Fatalf("importing without readable text = %+v, want pdf_text_required", refused)
+	}
+	const firstPage = "Supply quote A-108\nA7    120    420.00"
+	input["firstPageText"] = firstPage
+	if result := study.call(testsupport.KnowledgebaseImportPdfV1Method, input, "index-first-page"); result.Failure != nil {
+		t.Fatal(result.Failure)
+	}
+
+	type header struct {
+		ID              string `json:"id"`
+		Revision        int    `json:"revision"`
+		MissingPDFPages []int  `json:"missingPdfPages"`
+		PDF             *struct {
+			Gaps   []int  `json:"gaps"`
+			Render string `json:"render"`
+		} `json:"pdf"`
+	}
+	assertCurrent := func(revision int, missing []int) {
+		t.Helper()
+		list := study.call(testsupport.KnowledgebaseListV1Method, map[string]string{"project": study.project}, "")
+		var documents []header
+		if list.Failure != nil || json.Unmarshal([]byte(list.Output), &documents) != nil || len(documents) != 1 {
+			t.Fatalf("cannot reopen the indexed PDF: %+v", list)
+		}
+		current := documents[0]
+		if current.ID != material || current.Revision != revision || !slices.Equal(current.MissingPDFPages, missing) {
+			t.Fatalf("current PDF = %+v, want revision %d and missing text on %v", current, revision, missing)
+		}
+		if current.PDF == nil || current.PDF.Render != basis["render"] || !slices.Equal(current.PDF.Gaps, []int{1, 2}) {
+			t.Fatalf("original extraction evidence was lost: %+v", current.PDF)
+		}
+	}
+	assertCurrent(1, []int{2})
+
+	page := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{
+		"project": study.project, "id": material, "revision": 1, "page": 1,
+	}, "")
+	var read testsupport.KnowledgebaseDocumentRead
+	if page.Failure != nil || json.Unmarshal([]byte(page.Output), &read) != nil || read.Text != firstPage || read.Pages.String() != "2" {
+		t.Fatalf("the first page or original page count did not survive import: %+v", page)
+	}
+	claim := study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+		"project": study.project, "id": "manual-quote", "expectedRevision": 0,
+		"statement": "The quote lists 120 units", "reason": "The first page was transcribed",
+		"citations": []map[string]any{{"documentId": material, "revision": 1, "page": 1, "firstLine": 2, "lastLine": 2}},
+	}, "cite-manual-page")
+	if claim.Failure != nil {
+		t.Fatal(claim.Failure)
+	}
+
+	corrected := study.call(testsupport.KnowledgebaseCorrectPdfPageV1Method, map[string]any{
+		"project": study.project, "id": material, "expectedRevision": 1, "page": 2, "text": "No additional terms.",
+	}, "correct-second-page")
+	if corrected.Failure != nil {
+		t.Fatal(corrected.Failure)
+	}
+	assertCurrent(2, nil)
+}
+
 func TestResearchIndexesLongPDFThroughItsLastPage(t *testing.T) {
 	if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") != "1" {
 		t.Skip("requires the configured confined PDF renderers")

@@ -21,7 +21,7 @@ type Contracts struct {
 	CorrectPDF    *pluginmcp.Method[wire.CorrectPDFInput, knowledge.Header]
 	Reindex       *pluginmcp.Method[wire.DocumentInput, knowledge.Header]
 	Delete        *pluginmcp.Method[wire.DocumentInput, bool]
-	List          *pluginmcp.Method[wire.ListInput, []knowledge.Header]
+	List          *pluginmcp.Method[wire.ListInput, []knowledge.Summary]
 	Read          *pluginmcp.Method[wire.ReadInput, wire.DocumentRead]
 	ReadTable     *pluginmcp.Method[wire.TableInput, wire.TableRead]
 	CompareQuotes *pluginmcp.Method[wire.QuoteComparisonInput, wire.QuoteComparison]
@@ -52,7 +52,7 @@ func NewContracts() (Contracts, error) {
 		CorrectPDF:    pluginmcp.Implement[wire.CorrectPDFInput, knowledge.Header](methods, wire.CorrectPDF),
 		Reindex:       pluginmcp.Implement[wire.DocumentInput, knowledge.Header](methods, published.ReindexV1Method),
 		Delete:        pluginmcp.Implement[wire.DocumentInput, bool](methods, published.DeleteV1Method),
-		List:          pluginmcp.Implement[wire.ListInput, []knowledge.Header](methods, published.ListV1Method),
+		List:          pluginmcp.Implement[wire.ListInput, []knowledge.Summary](methods, published.ListV1Method),
 		Search:        pluginmcp.Implement[wire.SearchInput, []knowledge.Match](methods, wire.Search),
 		Read:          pluginmcp.Implement[wire.ReadInput, wire.DocumentRead](methods, wire.Read),
 		ReadTable:     pluginmcp.Implement[wire.TableInput, wire.TableRead](methods, wire.ReadTable),

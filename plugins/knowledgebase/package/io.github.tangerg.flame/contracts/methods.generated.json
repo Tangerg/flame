@@ -43,7 +43,7 @@
     "name": "flame.knowledgebase/import-pdf.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Index a Project PDF from an exact render owned by the selected Deliverables installation.",
+    "description": "Index a Project PDF from an exact Deliverables render. Supply firstPageText to transcribe page 1 when the render has no readable text.",
     "input": "schema.json#/$defs/ImportPdfV1Input",
     "output": "schema.json#/$defs/ImportPdfV1Output"
   },
@@ -75,7 +75,7 @@
     "name": "flame.knowledgebase/list.v1",
     "kind": "query",
     "target": "installation",
-    "description": "List the indexed user documents visible to the caller, shared documents and its Project's own, with their revisions.",
+    "description": "List the indexed user documents visible to the caller with their revisions and PDF pages still missing text.",
     "input": "schema.json#/$defs/ListV1Input",
     "output": "schema.json#/$defs/ListV1Output"
   },

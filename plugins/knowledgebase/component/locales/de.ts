@@ -32,6 +32,7 @@ export const de = {
   targetProject: "Zielprojekt",
   pdfImport: "Gerendertes PDF importieren",
   pdfReference: "Füge den aus Deliverables kopierten Rechercheverweis ein",
+  pdfFirstPageText: "Text für Seite 1 (optional)",
   pdfInvalidReference:
     "Gib einen gültigen Rechercheverweis aus Deliverables ein.",
   pdfOriginalPage: "PDF-Originalseite öffnen",

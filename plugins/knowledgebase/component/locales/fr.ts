@@ -31,6 +31,7 @@ export const fr = {
   targetProject: "Projet de destination",
   pdfImport: "Importer un PDF rendu",
   pdfReference: "Collez la référence de recherche copiée depuis les livrables",
+  pdfFirstPageText: "Texte de la page 1 (facultatif)",
   pdfInvalidReference:
     "Saisissez une référence de recherche valide provenant des livrables.",
   pdfOriginalPage: "Ouvrir la page PDF d’origine",

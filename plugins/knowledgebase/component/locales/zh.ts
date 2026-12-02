@@ -31,6 +31,7 @@ export const zh = {
   targetProject: "目标项目",
   pdfImport: "导入已渲染的 PDF",
   pdfReference: "粘贴从成果交付复制的研究引用",
+  pdfFirstPageText: "第 1 页文字（选填）",
   pdfInvalidReference: "请输入从成果交付复制的有效研究引用。",
   pdfOriginalPage: "打开 PDF 原页",
   pdfExtractionGap: "原始提取未从本页获得可读文字。",

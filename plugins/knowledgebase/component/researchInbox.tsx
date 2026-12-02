@@ -52,7 +52,7 @@ export function researchNotices(
         status: t(claim.state),
       })),
     ...materials.flatMap((material) =>
-      (material.pdf?.gaps ?? []).map((value) => {
+      (material.missingPdfPages ?? []).map((value) => {
         const page = projectNumber(value);
         return {
           target: researchTarget({

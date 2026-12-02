@@ -579,7 +579,7 @@ function Research({
           disabled={mutable}
           replace={!!projectDocument?.pdf}
           t={t}
-          onImport={(source, replace) => {
+          onImport={(selection, replace) => {
             void settle(
               operations.command(importPDF, {
                 ...scope,
@@ -589,7 +589,7 @@ function Research({
                     : crypto.randomUUID(),
                 expectedRevision:
                   replace && projectDocument ? projectDocument.revision : 0,
-                source,
+                ...selection,
               }),
               (header) =>
                 setMaterial({
