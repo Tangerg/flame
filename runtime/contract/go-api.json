@@ -11059,7 +11059,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-02\""
+          "value": "\"2026-12-02.1\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -13214,6 +13214,10 @@
               "name": "IncludeDescendants",
               "type": "bool",
               "tag": "json:\"includeDescendants,omitzero\""
+            },
+            {
+              "name": "ItemReadWindow",
+              "type": "ItemReadWindow"
             }
           ]
         },
@@ -13910,6 +13914,17 @@
           "underlying": "string"
         },
         {
+          "name": "ItemReadWindow",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "ItemByteLimit",
+              "type": "*int",
+              "tag": "json:\"itemByteLimit,omitzero\""
+            }
+          ]
+        },
+        {
           "name": "ItemScopeType",
           "kind": "defined",
           "underlying": "string"
@@ -14030,6 +14045,10 @@
               "name": "Order",
               "type": "ItemOrder",
               "tag": "json:\"order,omitempty\""
+            },
+            {
+              "name": "ItemReadWindow",
+              "type": "ItemReadWindow"
             },
             {
               "name": "PageQuery",
@@ -18456,6 +18475,11 @@
               "tag": "json:\"items\""
             },
             {
+              "name": "BeforeItems",
+              "type": "string",
+              "tag": "json:\"beforeItems,omitempty\""
+            },
+            {
               "name": "Runs",
               "type": "[]RunRef",
               "tag": "json:\"runs\""
@@ -19205,7 +19229,7 @@
           "fields": [
             {
               "name": "Snapshot",
-              "type": "bool",
+              "type": "*ItemReadWindow",
               "tag": "json:\"snapshot,omitzero\""
             },
             {

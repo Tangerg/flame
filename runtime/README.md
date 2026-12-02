@@ -2212,6 +2212,26 @@ its own writers and uses Git's protection against overwriting untracked and
 ignored blockers. External filesystem writers do not share Runtime's guard;
 the operation is not an atomic filesystem or filesystem-plus-history transaction.
 
+## Reading session history
+
+`sessions.snapshot` reads the Session, recent Items and open interrupts from
+one Runtime checkpoint. Its optional `beforeItems` continues the older
+transcript through `items.list` with Session scope and `order: "desc"`. The
+snapshot's Items are chronological. An open interrupt can retain an older Item
+in the snapshot, so consumers join paged Items by identity.
+
+`runs.subscribe` accepts a `snapshot` object to attach at a checkpoint and
+observe events after it. Omit that object to observe Run events without a
+snapshot, or to replay from a supplied event cursor. The snapshot, its Item
+cursor, and the event head describe the same attachment.
+
+`itemByteLimit` bounds the encoded Items in either a snapshot's recent
+window or an `items.list` page. Session headers, Run metadata, open interrupts,
+and protocol framing are separate from that window. A snapshot may return a
+continuation before an Item too large for its recent window. If a page's first
+Item cannot fit, the request fails explicitly so the caller can choose a larger
+page budget.
+
 ## Steer admission
 
 `runs.steer` and `Runtime.SteerRun` return `userItemId`, the identity reserved for that input. Success proves admission to the addressed active Segment, not model consumption. Only the matching committed user Item proves application at a model boundary. Clients reconcile by identity, including when the Item arrives before its receipt; identical text or attachments do not identify a command. A rejected steer must not silently become a new Run.
