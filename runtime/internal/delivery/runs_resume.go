@@ -6,13 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 
 	framehost "github.com/Tangerg/frame/host"
 )
@@ -100,63 +101,42 @@ func decodeResumeResponse(wire protocol.InterruptResponse) (runs.ResumeResponse,
 	if err != nil {
 		return runs.ResumeResponse{}, err
 	}
-	response := runs.ResumeResponse{ItemID: itemID}
+	var resolution run.InterruptResolution
 	switch wire.Response.Type {
 	case protocol.InterruptResponseApproval:
-		approval, err := decodeApprovalResponse(wire.Response)
-		if err != nil {
-			return runs.ResumeResponse{}, err
-		}
-		response.Kind = run.InterruptApproval
-		response.Approval = approval
+		resolution, err = decodeApprovalResponse(wire.Response)
 	case protocol.InterruptResponseAnswer:
-		question, err := decodeQuestionResponse(wire.Response)
-		if err != nil {
-			return runs.ResumeResponse{}, err
-		}
-		response.Kind = run.InterruptQuestion
-		response.Question = question
+		resolution, err = run.NewQuestionAnswer(wire.Response.Answers)
 	default:
-		return runs.ResumeResponse{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown interrupt response type %q", wire.Response.Type))
+		err = fmt.Errorf("unknown interrupt response type %q", wire.Response.Type)
 	}
-	return response, nil
+	if err != nil {
+		return runs.ResumeResponse{}, protocol.InvalidParameters(fmt.Errorf("interrupt response for item %q: %w", itemID, err))
+	}
+	return runs.ResumeResponse{ItemID: itemID, Resolution: resolution}, nil
 }
 
-func decodeApprovalResponse(wire protocol.InterruptResponseValue) (*runs.ApprovalResponse, error) {
-	if wire.Answers != nil {
-		return nil, protocol.NewFailure(protocol.ErrInvalidParams, "approval response contains fields for another response type")
+func decodeApprovalResponse(wire protocol.InterruptResponseValue) (run.InterruptResolution, error) {
+	decision, ok := approvalVerdicts.domain(wire.Decision)
+	if !ok {
+		return run.InterruptResolution{}, fmt.Errorf("unknown approval decision %q", wire.Decision)
 	}
-	approval := &runs.ApprovalResponse{Reason: wire.Reason}
+	resolution := approval.Resolution{Decision: decision, Reason: strings.TrimSpace(wire.Reason)}
 	if wire.Remember != nil {
 		scope, ok := rememberScopeFromWire(wire.Remember.Scope)
 		if !ok {
-			return nil, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("remember scope must be %q | %q | %q", protocol.RememberSession, protocol.RememberWorkspace, protocol.RememberGlobal))
+			return run.InterruptResolution{}, fmt.Errorf("unknown approval remember scope %q", wire.Remember.Scope)
 		}
-		approval.RememberScope = scope
+		resolution.RememberScope = scope
 	}
-	switch wire.Decision {
-	case protocol.ApprovalApprove:
-		approval.Approved = true
-		if wire.EditedArgs != nil {
-			encoded, err := json.Marshal(wire.EditedArgs, json.Deterministic(true))
-			if err != nil {
-				return nil, fmt.Errorf("runs.resume: editedArgs: %w", err)
-			}
-			approval.Arguments = string(encoded)
+	if wire.EditedArgs != nil {
+		encoded, err := json.Marshal(wire.EditedArgs, json.Deterministic(true))
+		if err != nil {
+			return run.InterruptResolution{}, fmt.Errorf("edited arguments: %w", err)
 		}
-	case protocol.ApprovalDeny:
-		approval.Approved = false
-	default:
-		return nil, protocol.NewFailure(protocol.ErrInvalidParams, "approval decision must be \"approve\" | \"deny\"")
+		resolution.EditedArguments = string(encoded)
 	}
-	return approval, nil
-}
-
-func decodeQuestionResponse(wire protocol.InterruptResponseValue) (*runs.QuestionResponse, error) {
-	if wire.Decision != "" || wire.Remember != nil || wire.EditedArgs != nil || wire.Reason != "" {
-		return nil, protocol.NewFailure(protocol.ErrInvalidParams, "answer response contains fields for another response type")
-	}
-	return &runs.QuestionResponse{Answers: transcript.CloneAnswers(wire.Answers)}, nil
+	return run.NewApprovalAnswer(resolution)
 }
 
 func questionAnswerParamsError(

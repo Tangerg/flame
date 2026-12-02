@@ -3,13 +3,11 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -50,22 +48,20 @@ func settleResumeAnswers(
 func settleResumeAnswer(item transcript.Item, prompt transcript.Prompt, response ResumeResponse) (transcript.Replacement, error) {
 	switch prompt := prompt.(type) {
 	case transcript.Approval:
-		if response.Kind != run.InterruptApproval || response.Approval == nil || response.Question != nil {
+		answer := response.Resolution.Approval()
+		if answer == nil {
 			return transcript.Replacement{}, errors.New("approval response is required")
 		}
-		answer := response.Approval
 		if answer.RememberScope != "" && !prompt.Rememberable {
 			return transcript.Replacement{}, errors.New("approval cannot be remembered")
 		}
-		return item.ResolveToolApproval(approval.Resolution{
-			Decision: approval.DecisionOf(answer.Approved), EditedArguments: answer.Arguments,
-			Reason: strings.TrimSpace(answer.Reason), RememberScope: answer.RememberScope,
-		})
+		return item.ResolveToolApproval(*answer)
 	case transcript.Question:
-		if response.Kind != run.InterruptQuestion || response.Question == nil || response.Approval != nil {
+		answer := response.Resolution.Question()
+		if answer == nil {
 			return transcript.Replacement{}, errors.New("question response is required")
 		}
-		change, err := item.AnswerQuestion(response.Question.Answers)
+		change, err := item.AnswerQuestion(answer.Answers())
 		if err == nil {
 			return change, nil
 		}

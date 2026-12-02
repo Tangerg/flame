@@ -125,6 +125,11 @@ var approvalDecisions = wireVocabulary[approval.Decision, protocol.ApprovalRuleD
 	{approval.Deny, protocol.ApprovalRuleDecisionDeny},
 }
 
+var approvalVerdicts = wireVocabulary[approval.Decision, protocol.ApprovalDecision]{
+	{approval.Allow, protocol.ApprovalApprove},
+	{approval.Deny, protocol.ApprovalDeny},
+}
+
 var approvalSubjects = wireVocabulary[approval.SubjectType, protocol.ApprovalSubjectType]{
 	{approval.SubjectAll, protocol.ApprovalSubjectAll},
 	{approval.SubjectExact, protocol.ApprovalSubjectExact},

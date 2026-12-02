@@ -148,7 +148,7 @@ func artifactToolCall(out *protocol.ArtifactItem, item transcript.Item, call tra
 	out.Error = problem
 	out.SafetyClass = presentSafetyClass(call.SafetyClass)
 	if call.Approval != nil {
-		out.ApprovalDecision = presentItemApprovalDecision(call.Approval.Decision)
+		out.ApprovalDecision = approvalVerdicts.mustWire(call.Approval.Decision)
 	}
 	invocation := call.Invocation
 	rejected, _ := invocation.Input.Rejected()

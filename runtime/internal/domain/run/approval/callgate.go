@@ -103,13 +103,6 @@ func (t ToolCallPlan) ApplyRule(decision Decision) (ToolCallPlan, error) {
 	return ToolCallPlan{action: GatePass, safetyClass: t.safetyClass}, nil
 }
 
-func DecisionOf(approved bool) Decision {
-	if approved {
-		return Allow
-	}
-	return Deny
-}
-
 func promptCauseForSafetyClass(class tool.SafetyClass) PromptCause {
 	switch class {
 	case tool.SafetyClassSafe:

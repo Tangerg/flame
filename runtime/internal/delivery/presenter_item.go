@@ -5,7 +5,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -37,7 +36,7 @@ func presentItem(item transcript.Item) protocol.Item {
 		out.SafetyClass = presentSafetyClass(payload.SafetyClass)
 		out.Error = presentToolFailure(payload.Failure)
 		if payload.Approval != nil {
-			out.ApprovalDecision = presentItemApprovalDecision(payload.Approval.Decision)
+			out.ApprovalDecision = approvalVerdicts.mustWire(payload.Approval.Decision)
 		}
 		out.StartedAt = item.OccurredAt()
 		out.FinishedAt = payload.FinishedAt
@@ -67,17 +66,6 @@ func presentMessagePhase(phase transcript.MessagePhase) protocol.MessagePhase {
 		return protocol.MessagePhaseFinalAnswer
 	default:
 		panic("delivery: unknown transcript message phase")
-	}
-}
-
-func presentItemApprovalDecision(decision approval.Decision) protocol.ApprovalDecision {
-	switch decision {
-	case approval.Allow:
-		return protocol.ApprovalApprove
-	case approval.Deny:
-		return protocol.ApprovalDeny
-	default:
-		return ""
 	}
 }
 

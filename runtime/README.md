@@ -635,9 +635,12 @@ retain their content and require one nonblank value unless explicitly skipped.
 
 Question and Approval executor answers use disjoint, strict payloads. A Question
 contains only its ordered answers; an Approval contains its Domain verdict,
-edited arguments, reason and remember scope. Resume decides each Item replacement
-once and commits those replacements with the Segment opening. First delivery
-and restart project answers from the same settled Item values. Accepted
+edited arguments, reason and remember scope. Edited arguments require an
+approval, and a reason requires a denial. A contradictory response leaves the
+interrupt open and the command key available for the corrected request.
+Resume decides each Item replacement once and commits those replacements with
+the Segment opening. First delivery and restart project answers from the same
+settled Item values. Accepted
 continuation storage retains the routing. The former mixed `approved`/`answers`
 payload is refused. Finish old waiting work with its original executable and retain that
 original directory; the existing exact BuildID boundary governs checkpoint reuse.

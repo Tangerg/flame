@@ -233,7 +233,7 @@ func rememberedRuleCandidates(
 }
 
 func effectiveApprovalArguments(item transcript.Item, resolution approval.Resolution) (tool.Arguments, error) {
-	if resolution.Decision == approval.Allow && resolution.EditedArguments != "" {
+	if resolution.EditedArguments != "" {
 		return tool.ParseArguments(resolution.EditedArguments)
 	}
 	call, ok := item.ToolCall()

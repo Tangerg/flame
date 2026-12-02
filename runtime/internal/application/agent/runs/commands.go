@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -165,19 +164,6 @@ func (r ResumeCommand) clone() ResumeCommand {
 		r.Acceptance = new(*r.Acceptance)
 	}
 	r.Responses = slices.Clone(r.Responses)
-	for index := range r.Responses {
-		if r.Responses[index].Approval != nil {
-			r.Responses[index].Approval = new(*r.Responses[index].Approval)
-		}
-		clonedQuestion := r.Responses[index].Question
-		if clonedQuestion != nil {
-			clonedQuestion = new(*clonedQuestion)
-		}
-		if question := clonedQuestion; question != nil {
-			question.Answers = transcript.CloneAnswers(question.Answers)
-			r.Responses[index].Question = question
-		}
-	}
 	r.Input = transcript.CloneContent(r.Input)
 	r.CallerCapabilities = r.CallerCapabilities.Clone()
 	return r
@@ -189,21 +175,8 @@ type CommittedUserInput struct {
 }
 
 type ResumeResponse struct {
-	ItemID   identity.ItemID
-	Kind     run.InterruptType
-	Approval *ApprovalResponse
-	Question *QuestionResponse
-}
-
-type ApprovalResponse struct {
-	Approved      bool
-	Arguments     string
-	Reason        string
-	RememberScope approval.Scope
-}
-
-type QuestionResponse struct {
-	Answers [][]string
+	ItemID     identity.ItemID
+	Resolution run.InterruptResolution
 }
 
 type QuestionAnswerError struct {

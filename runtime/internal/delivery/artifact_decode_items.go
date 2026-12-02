@@ -103,7 +103,7 @@ func portableToolCallFromArtifact(path string, status transcript.ItemStatus, art
 		return transcript.ToolCallBody{}, err
 	}
 	call := transcript.ToolCallBody{Invocation: invocation, SafetyClass: safetyClass, Failure: failure}
-	if decision := portableItemApprovalDecision(artifact.ApprovalDecision); decision != "" {
+	if decision, ok := approvalVerdicts.domain(artifact.ApprovalDecision); ok {
 		call.Approval = &approval.Resolution{Decision: decision}
 	}
 	if status != transcript.ItemRunning {
@@ -123,17 +123,6 @@ func portableMessagePhase(phase protocol.MessagePhase) transcript.MessagePhase {
 		return transcript.MessageFinalAnswer
 	default:
 		return transcript.MessagePhaseNone
-	}
-}
-
-func portableItemApprovalDecision(decision protocol.ApprovalDecision) approval.Decision {
-	switch decision {
-	case protocol.ApprovalApprove:
-		return approval.Allow
-	case protocol.ApprovalDeny:
-		return approval.Deny
-	default:
-		return ""
 	}
 }
 

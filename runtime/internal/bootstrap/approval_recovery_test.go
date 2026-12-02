@@ -110,6 +110,81 @@ func TestRememberedApprovalsFollowTheirInterruptsAcrossDuplicateToolCallIDs(t *t
 	}
 }
 
+func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	const reason = "inspect the existing file before attempting a write"
+	script := &approvalResultScript{reason: reason}
+	host, api := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx := t.Context()
+	discovery, err := api.Discover(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, _ := connectRunObserver(t, host, discovery.ServerInfo)
+	options := protocol.CommandOptions{
+		IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace,
+		RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
+			InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval},
+		}},
+		IdempotencyKey: "approval-mode",
+	}
+	if _, err := client.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe}, options); err != nil {
+		t.Fatal(err)
+	}
+	options.IdempotencyKey = "approval-session"
+	session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.IdempotencyKey = "approval-start"
+	started, events, err := client.StartRun(ctx, protocol.StartRunRequest{
+		SessionID: session.ID,
+		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run the tool after approval."}},
+	}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForRunEvents(t, collectRunEvents(events), "approval boundary")
+	query := protocol.ListInterruptsRequest{RootRunID: started.RunID}
+	callOptions := protocol.CallOptions{RequestMeta: options.RequestMeta}
+	pending, err := client.ListInterrupts(ctx, query, callOptions)
+	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+		t.Fatalf("approval boundary = %+v, %v", pending, err)
+	}
+
+	options.IdempotencyKey = "approval-resume"
+	request := protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{
+		ItemID: pending.Data[0].Interrupts[0].ItemID,
+		Response: protocol.InterruptResponseValue{
+			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalDeny,
+			Reason: reason, EditedArgs: map[string]any{"command": "printf revised", "description": "Print revised"},
+		},
+	}}}
+	if _, _, err := client.ResumeRun(ctx, request, options); !errors.Is(err, protocol.ErrInvalidParams) {
+		t.Fatalf("denial with edited arguments returned %v, want invalid params", err)
+	}
+	stillPending, err := client.ListInterrupts(ctx, query, callOptions)
+	if err != nil || !reflect.DeepEqual(stillPending, pending) || script.calls.Load() != 1 {
+		t.Fatalf("invalid denial changed the original interrupt: %+v, %v", stillPending, err)
+	}
+
+	request.Responses[0].Response.EditedArgs = nil
+	_, events, err = client.ResumeRun(ctx, request, options)
+	if err != nil {
+		t.Fatalf("corrected denial under the original key: %v", err)
+	}
+	waitForRunEvents(t, collectRunEvents(events), "corrected denial")
+	finished, err := client.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID}, callOptions)
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		t.Fatalf("Run after corrected denial = %+v, %v", finished, err)
+	}
+}
+
 func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T) {
 	for _, test := range []struct {
 		name     string
