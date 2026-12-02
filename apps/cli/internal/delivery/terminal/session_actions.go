@@ -36,29 +36,17 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 	}
 	l.root.message("previewing rollback")
 	started := l.tasks.session(sessionOutputOperation,
-		func(ctx context.Context) (rollbackPreview, error) {
-			snapshot, err := l.runtime.GetSession(ctx, request.SessionID)
-			if err != nil {
-				return rollbackPreview{}, err
-			}
-			expected, _ := snapshot.LatestRun()
-			snapshot.Runs, err = l.runtime.ReadSessionRuns(ctx, request.SessionID)
-			if err != nil {
-				return rollbackPreview{}, err
-			}
-			if current, _ := snapshot.LatestRun(); current.ID != expected.ID {
-				return rollbackPreview{}, conversation.ErrRevisionConflict
-			}
-			return previewRollback(snapshot, request)
+		func(ctx context.Context) (session.RollbackPreview, error) {
+			return session.PreviewRollback(ctx, l.runtime, request)
 		},
-		func(preview rollbackPreview, err error) {
+		func(preview session.RollbackPreview, err error) {
 			if err != nil {
 				l.root.message("preview rollback failed: " + err.Error())
 				return
 			}
 			l.confirm.ask(
 				"Rollback session",
-				preview.Description()+" This cannot be undone.",
+				describeRollback(preview)+" This cannot be undone.",
 				"Rollback permanently",
 				"",
 				func() { l.rollbackSession(preview) },
@@ -71,28 +59,23 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 	return nil
 }
 
-type rollbackPreview struct {
-	request    conversation.RollbackTarget
-	settlement session.RollbackPreview
-}
-
-func previewRollback(snapshot conversation.SessionSnapshot, request conversation.RollbackTarget) (rollbackPreview, error) {
-	settlement, err := session.PreviewRollback(snapshot, request)
-	return rollbackPreview{request: request, settlement: settlement}, err
-}
-
-func (r rollbackPreview) Description() string {
+func describeRollback(preview session.RollbackPreview) string {
+	target := preview.Target()
 	boundary := "the empty-session boundary"
-	if r.request.ToRunID != "" {
-		boundary = shortIdentity(r.request.ToRunID)
+	if target.ToRunID != "" {
+		boundary = shortIdentity(target.ToRunID)
 	}
-	if r.request.FilesOnly() {
+	if target.FilesOnly() {
 		return fmt.Sprintf("Restore checkpointed files to %s while keeping chat history? Ignored and oversized files are not archived; conflicting unarchived content blocks restore.", boundary)
 	}
-	if r.request.RestoresFiles() {
-		return fmt.Sprintf("Restore checkpointed files to %s, then remove %d later runs? Ignored and oversized files are not archived; conflicting unarchived content blocks restore. Partial failures retain recovery intent.", boundary, r.settlement.DroppedCount())
+	removal := fmt.Sprintf("%d later root runs and their descendants", preview.LaterRootCount())
+	if preview.LaterRootCount() == 1 {
+		removal = "1 later root run and its descendants"
 	}
-	return fmt.Sprintf("Restore %s to %s and remove %d later runs?", r.request.Scope, boundary, r.settlement.DroppedCount())
+	if target.RestoresFiles() {
+		return fmt.Sprintf("Restore checkpointed files to %s, then remove %s? Ignored and oversized files are not archived; conflicting unarchived content blocks restore. Partial failures retain recovery intent.", boundary, removal)
+	}
+	return fmt.Sprintf("Restore %s to %s and remove %s?", target.Scope, boundary, removal)
 }
 
 type rollbackSettlement struct {
@@ -100,11 +83,11 @@ type rollbackSettlement struct {
 	err    error
 }
 
-func (l *sessionLifecycle) rollbackSession(preview rollbackPreview) {
+func (l *sessionLifecycle) rollbackSession(preview session.RollbackPreview) {
 	l.runSessionChange("rolling back session",
 		func(ctx context.Context) (rollbackSettlement, error) {
 			result, err := session.Rollback(
-				ctx, l.runtime, l.workbench, preview.settlement,
+				ctx, l.runtime, l.workbench, preview,
 				l.replayPolicy,
 			)
 			if !result.Outcome.Valid() {

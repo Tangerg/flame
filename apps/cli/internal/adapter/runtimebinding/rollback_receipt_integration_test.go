@@ -79,7 +79,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	preview, err := sessionworkflow.PreviewRollback(before, conversation.RollbackTarget{
+	preview, err := sessionworkflow.PreviewRollback(ctx, connection, conversation.RollbackTarget{
 		SessionID: created.ID, ToRunID: kept, Scope: protocol.RestoreHistory,
 	})
 	if err != nil {

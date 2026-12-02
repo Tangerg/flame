@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -18,13 +17,19 @@ type rollbackRuntime interface {
 }
 
 type RollbackPreview struct {
-	request      conversation.RollbackSession
-	droppedCount int
+	request    conversation.RollbackSession
+	laterRoots int
 }
 
-func PreviewRollback(snapshot conversation.SessionSnapshot, target conversation.RollbackTarget) (RollbackPreview, error) {
-	if err := snapshot.Validate(); err != nil {
-		return RollbackPreview{}, fmt.Errorf("preview rollback: %w", err)
+type rollbackHistory interface {
+	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
+	ReadSessionRuns(context.Context, string) ([]conversation.Run, error)
+}
+
+func PreviewRollback(ctx context.Context, history rollbackHistory, target conversation.RollbackTarget) (RollbackPreview, error) {
+	snapshot, err := history.GetSession(ctx, target.SessionID)
+	if err != nil {
+		return RollbackPreview{}, err
 	}
 	if snapshot.Session.ID != target.SessionID {
 		return RollbackPreview{}, errors.New("preview rollback: runtime returned another session")
@@ -37,29 +42,36 @@ func PreviewRollback(snapshot conversation.SessionSnapshot, target conversation.
 	if err := request.Validate(); err != nil {
 		return RollbackPreview{}, err
 	}
-	boundary := -1
-	if request.ToRunID != "" {
-		boundary = slices.IndexFunc(snapshot.Runs, func(run conversation.Run) bool { return run.ID == request.ToRunID })
-		if boundary < 0 {
-			return RollbackPreview{}, fmt.Errorf("%w: %s", conversation.ErrRunNotFound, request.ToRunID)
-		}
-		if !snapshot.Runs[boundary].Lineage.IsRoot() {
-			return RollbackPreview{}, fmt.Errorf("rollback run %s is not a root run", request.ToRunID)
-		}
+	runs, err := history.ReadSessionRuns(ctx, target.SessionID)
+	if err != nil {
+		return RollbackPreview{}, err
 	}
-	count := 0
-	if !request.FilesOnly() {
-		for i := boundary + 1; i < len(snapshot.Runs); i++ {
-			if snapshot.Runs[i].Lineage.IsRoot() {
-				count = len(snapshot.Runs) - i
-				break
+	var latestRootID string
+	var roots, retainedRoots int
+	for _, run := range runs {
+		if !run.Lineage.IsRoot() {
+			if run.ID == target.ToRunID {
+				return RollbackPreview{}, fmt.Errorf("rollback run %s is not a root run", target.ToRunID)
 			}
+			continue
+		}
+		latestRootID = run.ID
+		roots++
+		if run.ID == target.ToRunID {
+			retainedRoots = roots
 		}
 	}
-	return RollbackPreview{request: request, droppedCount: count}, nil
+	if latestRootID != request.ExpectedLastRootRunID {
+		return RollbackPreview{}, conversation.ErrRevisionConflict
+	}
+	if target.ToRunID != "" && retainedRoots == 0 {
+		return RollbackPreview{}, fmt.Errorf("%w: %s", conversation.ErrRunNotFound, target.ToRunID)
+	}
+	return RollbackPreview{request: request, laterRoots: roots - retainedRoots}, nil
 }
 
-func (p RollbackPreview) DroppedCount() int { return p.droppedCount }
+func (p RollbackPreview) Target() conversation.RollbackTarget { return p.request.RollbackTarget }
+func (p RollbackPreview) LaterRootCount() int                 { return p.laterRoots }
 
 type RollbackResult struct {
 	Outcome  mutation.Outcome

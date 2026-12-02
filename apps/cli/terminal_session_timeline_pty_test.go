@@ -4,10 +4,12 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/oolong/ui/core/clipboard"
@@ -37,6 +39,8 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	const firstAnswer = "The saved answer from the oldest run"
 	const middleRequest = "The question that started a long run"
 	const latestRequest = "The newest request"
+	const spawnItem = "item_timeline_spawn"
+	const childID = "run_z_timeline_child"
 	createdAt := time.Date(2026, time.July, 7, 10, 0, 0, 0, time.UTC)
 	const runCount = 3
 	artifact := protocol.SessionArtifact{
@@ -73,6 +77,14 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 			Content: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: request}},
 		})
 		if index == 0 {
+			artifact.Runs[0].Capabilities.RequiredFeatures = []protocol.RunCapabilityFeature{protocol.RunCapabilityFeatureChildRuns}
+			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
+				ID: spawnItem, RunID: id, Type: protocol.ItemTypeToolCall,
+				Status: protocol.ItemStatusCompleted, StartedAt: openedAt, FinishedAt: closedAt,
+				DurationMillis: new(closedAt.Sub(openedAt).Milliseconds()),
+				SafetyClass:    protocol.SafetyClassSafe,
+				Tool:           &protocol.ToolInvocation{Name: string(builtin.DelegateTask), Arguments: map[string]any{}, Result: "Finished"},
+			})
 			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
 				ID: "item_timeline_first_answer", RunID: id, Type: protocol.ItemTypeAgentMessage,
 				Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseFinalAnswer, CreatedAt: closedAt,
@@ -90,6 +102,14 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 			}
 		}
 	}
+	// A child finishing at the root boundary can share the next root's opening timestamp.
+	boundary := createdAt.Add(time.Second)
+	artifact.Runs = append(artifact.Runs, protocol.ArtifactRun{
+		ID: childID, SessionID: sessionID, Provider: provider, Model: model,
+		SpawnedByItemID: spawnItem, ParentRunID: artifact.Runs[0].ID, RootRunID: artifact.Runs[0].ID,
+		Outcome:   protocol.ArtifactOutcome{Type: protocol.ArtifactOutcomeCompleted},
+		CreatedAt: boundary, UpdatedAt: boundary, FinishedAt: boundary,
+	})
 	discovery, err := client.Discover(t.Context(), protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +141,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	writeTerminalInput(t, terminal, "/timeline\r")
 	waitForVisibleTerminalText(t, terminal, "Current session timeline", "Run 1 of 3", "Run 3 of 3")
 	writeTerminalInput(t, terminal, "run_1_")
-	waitForVisibleTerminalText(t, terminal, "Run 1 of 3", "1/3")
+	waitForVisibleTerminalText(t, terminal, "Run 1 of 3", "2/4")
 	writeTerminalInput(t, terminal, "\r")
 	waitForVisibleTerminalText(t, terminal, "Reader", firstRequest, firstAnswer)
 	writeTerminalInput(t, terminal, "\x1b")
@@ -129,14 +149,17 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	writeTerminalInput(t, terminal, "/timeline\r")
 	waitForVisibleTerminalText(t, terminal, "Current session timeline", "Run 2 of 3")
 	writeTerminalInput(t, terminal, "run_2_")
-	waitForVisibleTerminalText(t, terminal, "Run 2 of 3", "1/3")
+	waitForVisibleTerminalText(t, terminal, "Run 2 of 3", "1/4")
 	writeTerminalInput(t, terminal, "\r")
 	waitForVisibleTerminalText(t, terminal, "Reader", middleRequest)
 	writeTerminalInput(t, terminal, "\x1b")
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/feedback {\"rating\":\"positive\"}\r")
 	waitForVisibleTerminalText(t, terminal, "feedback recorded")
-	trajectory, err := client.ExportTrajectory(t.Context(), protocol.ExportTrajectoryRequest{SessionID: sessionID}, protocol.CallOptions{})
+	childRuns := protocol.CallOptions{RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
+		Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
+	}}}
+	trajectory, err := client.ExportTrajectory(t.Context(), protocol.ExportTrajectoryRequest{SessionID: sessionID}, childRuns)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,6 +168,20 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	writeTerminalInput(t, terminal, "/copy-last\r")
 	waitForVisibleTerminalText(t, terminal, "copied the last assistant response")
+	writeTerminalInput(t, terminal, "/rollback run_1_timeline history\r")
+	confirmation := waitForVisibleTerminalText(t, terminal, "Rollback permanently")
+	if dialog := strings.Join(confirmation.Rows(), "\n"); !strings.Contains(dialog, "2 later root runs") {
+		t.Fatalf("rollback did not describe the later roots: %s", dialog)
+	}
+	writeTerminalInput(t, terminal, "\x1b[B\r")
+	waitForVisibleTerminalText(t, terminal, "2 runs removed")
+	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeDescendants: true}, childRuns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remaining.Data) != 2 || remaining.Data[0].ID != childID || remaining.Data[1].ID != artifact.Runs[0].ID {
+		t.Fatalf("rollback changed the retained Run tree: %+v", remaining.Data)
+	}
 	quitInteractiveSession(t, terminal)
 	var channel clipboard.Channel
 	copyAnswer, err := channel.Copy(clipboard.System, firstAnswer)

@@ -45,6 +45,9 @@ The terminal's `/timeline` loads the Run catalog when opened. Selecting a
 finished Run opens its complete saved output in the reader. Selecting an
 active Run jumps to its live transcript when visible.
 
+A history rollback confirmation counts the later root Runs. Removing a root also
+removes its descendants. The receipt reports the total number of Runs removed.
+
 `/feedback` and `/copy-last` search the saved Session history newest first,
 including replies outside the terminal window. Feedback attaches to the latest
 finished assistant reply. Copy uses the latest saved assistant reply with text.
