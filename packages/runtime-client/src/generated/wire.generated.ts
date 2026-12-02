@@ -661,6 +661,7 @@ export interface FileContent {
 export interface FileDiff {
   added?: number;
   binary?: boolean;
+  nonUtf8Patch?: boolean;
   path: string;
   previousPath?: string;
   removed?: number;
@@ -2790,6 +2791,7 @@ export type WorkspaceAvailability = "available" | "missing";
 export interface WorkspaceFileChange {
   added?: number;
   binary?: boolean;
+  nonUtf8Patch?: boolean;
   path: string;
   previousPath?: string;
   removed?: number;

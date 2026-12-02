@@ -51,6 +51,7 @@ export const zh: Record<string, string> = {
   "file.renamed": "重命名自",
   "file.binary": "不显示二进制内容。行数不可用。",
   "file.noLineChanges": "没有行更改。",
+  "file.nonUtf8Patch": "补丁包含非 UTF-8 字节，无法预览文本。",
   "file.status.added": "新增",
   "file.status.modified": "已修改",
   "file.status.deleted": "已删除",

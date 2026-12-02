@@ -54,6 +54,8 @@ export const ko: Record<string, string> = {
   "file.binary":
     "바이너리 콘텐츠는 표시되지 않습니다. 행 수를 사용할 수 없습니다.",
   "file.noLineChanges": "행 변경 사항이 없습니다.",
+  "file.nonUtf8Patch":
+    "패치에 UTF-8이 아닌 바이트가 있어 텍스트를 미리 볼 수 없습니다.",
   "file.status.added": "추가됨",
   "file.status.modified": "수정됨",
   "file.status.deleted": "삭제됨",

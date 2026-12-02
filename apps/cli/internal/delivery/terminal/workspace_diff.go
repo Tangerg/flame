@@ -97,7 +97,10 @@ func fileDiffSection(file workspace.FileDiff) toolSection {
 		return toolSection{Title: title, Style: toolSectionDiffRows, Rows: file.Rows}
 	}
 	text := "No text changes."
-	if file.Binary {
+	switch {
+	case file.NonUTF8Patch:
+		text = "Text preview unavailable. The patch contains bytes outside UTF-8."
+	case file.Binary:
 		text = "Binary file."
 	}
 	return toolSection{Title: title, Style: toolSectionParagraph, Text: text}

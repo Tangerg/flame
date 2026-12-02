@@ -5,34 +5,73 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 type parsedDiff struct {
 	files     []DiffFile
-	end       int
+	patch     string
 	truncated bool
 }
 
 func parseUnifiedDiff(summary comparisonSummary, maxRows int, retainRows bool) (parsedDiff, error) {
-	parser := unifiedDiffParser{summary: summary, maxRows: maxRows, retainRows: retainRows}
-	offset := 0
-	for encoded := range bytes.SplitAfterSeq(summary.patch, []byte{'\n'}) {
-		stop, err := parser.consume(bytes.TrimSuffix(encoded, []byte{'\n'}), offset)
+	result := parsedDiff{truncated: summary.truncated}
+	remaining := summary.patch
+	var preview strings.Builder
+	for _, change := range summary.files {
+		patch, next, err := nextFilePatch(remaining, change.typeChanged)
 		if err != nil {
 			return parsedDiff{}, err
 		}
-		if stop {
-			return parsedDiff{files: parser.files, end: parser.acceptedEnd, truncated: true}, nil
+		remaining = next
+		file := DiffFile{FileChange: change.FileChange}
+		if !utf8.Valid(patch) {
+			file.NonUTF8Patch = true
+			result.files = append(result.files, file)
+			continue
 		}
-		offset += len(encoded)
+		parser := patchRowReader{limit: maxRows, retain: retainRows}
+		complete, err := parser.read(patch)
+		if err != nil {
+			return parsedDiff{}, err
+		}
+		if !complete {
+			result.truncated = true
+			break
+		}
+		file.Rows = parser.rows
+		result.files = append(result.files, file)
+		maxRows -= parser.count
+		if !retainRows {
+			preview.Write(patch)
+		}
 	}
-	if err := parser.flush(len(summary.patch)); err != nil {
-		return parsedDiff{}, err
+	if len(remaining) > 0 && !result.truncated {
+		return parsedDiff{}, fmt.Errorf("git: patch contains an unreported file")
 	}
-	if len(parser.files) != len(summary.files) {
-		return parsedDiff{}, fmt.Errorf("git: patch omitted a reported file")
+	result.patch = preview.String()
+	return result, nil
+}
+
+func nextFilePatch(patch []byte, typeChanged bool) (file, remaining []byte, err error) {
+	remaining = patch
+	fragments := 1
+	// Git emits a type change as a deletion followed by an addition.
+	if typeChanged {
+		fragments++
 	}
-	return parsedDiff{files: parser.files, end: parser.acceptedEnd, truncated: summary.truncated}, nil
+	for range fragments {
+		if !bytes.HasPrefix(remaining, []byte(diffFileHeader)) {
+			return nil, nil, fmt.Errorf("git: patch omitted a reported file fragment")
+		}
+		separator := bytes.Index(remaining, []byte("\n"+diffFileHeader))
+		if separator < 0 {
+			remaining = nil
+		} else {
+			remaining = remaining[separator+1:]
+		}
+	}
+	return patch[:len(patch)-len(remaining)], remaining, nil
 }
 
 const (
@@ -47,23 +86,31 @@ const (
 	contextRowMarker = ' '
 )
 
-type unifiedDiffParser struct {
-	summary         comparisonSummary
-	maxRows         int
-	files           []DiffFile
-	current         *DiffFile
-	awaitingTypeAdd bool
-	left            hunkRange
-	right           hunkRange
-	rows            int
-	currentRows     int
-	retainRows      bool
-	lastRow         *Row
-	scratch         Row
-	acceptedEnd     int
+type patchRowReader struct {
+	limit   int
+	count   int
+	rows    []Row
+	retain  bool
+	left    hunkRange
+	right   hunkRange
+	lastRow *Row
+	scratch Row
 }
 
-func (parser *unifiedDiffParser) consume(encoded []byte, offset int) (bool, error) {
+func (parser *patchRowReader) read(patch []byte) (bool, error) {
+	for line := range bytes.SplitSeq(patch, []byte{'\n'}) {
+		stop, err := parser.consume(line)
+		if err != nil || stop {
+			return false, err
+		}
+	}
+	if parser.left.remaining != 0 || parser.right.remaining != 0 {
+		return false, fmt.Errorf("git: incomplete diff hunk")
+	}
+	return true, nil
+}
+
+func (parser *patchRowReader) consume(encoded []byte) (bool, error) {
 	if string(encoded) == noNewlineMarker {
 		return false, parser.markNoNewline()
 	}
@@ -72,16 +119,16 @@ func (parser *unifiedDiffParser) consume(encoded []byte, offset int) (bool, erro
 	}
 	line := string(encoded)
 	if strings.HasPrefix(line, diffFileHeader) {
-		return parser.startFragment(offset)
+		parser.lastRow = nil
 	}
-	if parser.current != nil && strings.HasPrefix(line, hunkHeader) {
+	if strings.HasPrefix(line, hunkHeader) {
 		return parser.appendHunk(line)
 	}
 	return false, nil
 }
 
-func (parser *unifiedDiffParser) markNoNewline() error {
-	if parser.current == nil || parser.lastRow == nil {
+func (parser *patchRowReader) markNoNewline() error {
+	if parser.lastRow == nil {
 		return fmt.Errorf("git: newline marker without a code row")
 	}
 	row := parser.lastRow
@@ -93,48 +140,8 @@ func (parser *unifiedDiffParser) markNoNewline() error {
 	return nil
 }
 
-func (parser *unifiedDiffParser) startFragment(offset int) (bool, error) {
-	parser.lastRow = nil
-	// With external diffs disabled, Git emits a type change as a deletion followed by an addition.
-	if parser.awaitingTypeAdd {
-		parser.awaitingTypeAdd = false
-		return false, nil
-	}
-	if err := parser.flush(offset); err != nil {
-		return false, err
-	}
-	if len(parser.files) == len(parser.summary.files) {
-		if parser.summary.truncated {
-			return true, nil
-		}
-		return false, fmt.Errorf("git: patch contains an unreported file")
-	}
-	file := parser.summary.files[len(parser.files)]
-	parser.current = &DiffFile{FileChange: file.FileChange}
-	parser.awaitingTypeAdd = file.typeChanged
-	parser.currentRows = 0
-	return false, nil
-}
-
-func (parser *unifiedDiffParser) flush(end int) error {
-	if parser.left.remaining != 0 || parser.right.remaining != 0 {
-		return fmt.Errorf("git: incomplete diff hunk")
-	}
-	if parser.awaitingTypeAdd {
-		return fmt.Errorf("git: incomplete file type change")
-	}
-	if parser.current == nil {
-		return nil
-	}
-	parser.rows += parser.currentRows
-	parser.files = append(parser.files, *parser.current)
-	parser.current = nil
-	parser.acceptedEnd = end
-	return nil
-}
-
-func (parser *unifiedDiffParser) appendHunk(line string) (bool, error) {
-	if parser.rowBudgetExhausted() {
+func (parser *patchRowReader) appendHunk(line string) (bool, error) {
+	if parser.count >= parser.limit {
 		return true, nil
 	}
 	left, right, err := parseHunkHeader(line)
@@ -147,7 +154,7 @@ func (parser *unifiedDiffParser) appendHunk(line string) (bool, error) {
 	return false, nil
 }
 
-func (parser *unifiedDiffParser) appendRow(line []byte) (bool, error) {
+func (parser *patchRowReader) appendRow(line []byte) (bool, error) {
 	if len(line) == 0 {
 		return false, fmt.Errorf("git: incomplete diff hunk")
 	}
@@ -155,11 +162,11 @@ func (parser *unifiedDiffParser) appendRow(line []byte) (bool, error) {
 	if !left && !right || left && parser.left.remaining == 0 || right && parser.right.remaining == 0 {
 		return false, fmt.Errorf("git: row exceeds diff hunk range: %q", line)
 	}
-	if parser.rowBudgetExhausted() {
+	if parser.count >= parser.limit {
 		return true, nil
 	}
 	row := Row{Type: rowType}
-	if parser.retainRows {
+	if parser.retain {
 		row.Code = string(line[1:])
 	}
 	if left {
@@ -185,19 +192,15 @@ func codeRowSides(marker byte) (rowType RowType, left, right bool) {
 	}
 }
 
-func (parser *unifiedDiffParser) recordRow(row Row) {
-	parser.currentRows++
-	if parser.retainRows {
-		parser.current.Rows = append(parser.current.Rows, row)
-		parser.lastRow = &parser.current.Rows[len(parser.current.Rows)-1]
+func (parser *patchRowReader) recordRow(row Row) {
+	parser.count++
+	if parser.retain {
+		parser.rows = append(parser.rows, row)
+		parser.lastRow = &parser.rows[len(parser.rows)-1]
 		return
 	}
 	parser.scratch = row
 	parser.lastRow = &parser.scratch
-}
-
-func (parser *unifiedDiffParser) rowBudgetExhausted() bool {
-	return parser.rows+parser.currentRows >= parser.maxRows
 }
 
 type hunkRange struct {

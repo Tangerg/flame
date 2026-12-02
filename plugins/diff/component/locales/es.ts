@@ -66,6 +66,8 @@ export const es: Record<string, string> = {
   "file.binary":
     "El contenido binario no se muestra. Los recuentos de líneas no están disponibles.",
   "file.noLineChanges": "Sin cambios de línea.",
+  "file.nonUtf8Patch":
+    "Vista previa de texto no disponible. El parche contiene bytes que no son UTF-8.",
   "file.status.added": "Añadido",
   "file.status.modified": "Modificado",
   "file.status.deleted": "Eliminado",

@@ -6968,6 +6968,78 @@
             "added",
             "removed"
           ]
+        },
+        {
+          "when": [
+            {
+              "field": "status",
+              "operator": "equals",
+              "value": "renamed"
+            }
+          ],
+          "required": [
+            "previousPath"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "status",
+              "operator": "equals",
+              "value": "added"
+            }
+          ],
+          "forbidden": [
+            "previousPath"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "status",
+              "operator": "equals",
+              "value": "modified"
+            }
+          ],
+          "forbidden": [
+            "previousPath"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "status",
+              "operator": "equals",
+              "value": "deleted"
+            }
+          ],
+          "forbidden": [
+            "previousPath"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "status",
+              "operator": "equals",
+              "value": "untracked"
+            }
+          ],
+          "forbidden": [
+            "previousPath"
+          ]
+        },
+        {
+          "when": [
+            {
+              "field": "binary",
+              "operator": "true"
+            }
+          ],
+          "forbidden": [
+            "added",
+            "removed"
+          ]
         }
       ]
     },

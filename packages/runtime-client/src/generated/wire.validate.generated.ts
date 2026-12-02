@@ -1288,12 +1288,60 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       added: allOf([integer(), minimum("0")]),
       binary: flag(),
+      nonUtf8Patch: flag(),
       path: allOf([text(), minLength(1)]),
       previousPath: text(),
       removed: allOf([integer(), minimum("0")]),
       rows: array(ref(() => CHECKS.DiffRow)),
       status: ref(() => CHECKS.FileStatus),
     }, ["path", "rows", "status"]),
+    ifThen(
+      fields({
+        status: literal("renamed"),
+      }, ["status"]),
+      fields({}, ["previousPath"]),
+    ),
+    ifThen(
+      fields({
+        status: literal("added"),
+      }, ["status"]),
+      fields({
+        previousPath: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        status: literal("modified"),
+      }, ["status"]),
+      fields({
+        previousPath: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        status: literal("deleted"),
+      }, ["status"]),
+      fields({
+        previousPath: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        status: literal("untracked"),
+      }, ["status"]),
+      fields({
+        previousPath: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        binary: literal(true),
+      }, ["binary"]),
+      fields({
+        added: absent(),
+        removed: absent(),
+      }, []),
+    ),
     ifThen(
       fields({
         status: literal("renamed"),
@@ -5227,6 +5275,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       added: allOf([integer(), minimum("0")]),
       binary: flag(),
+      nonUtf8Patch: flag(),
       path: allOf([text(), minLength(1)]),
       previousPath: text(),
       removed: allOf([integer(), minimum("0")]),

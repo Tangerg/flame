@@ -52,6 +52,8 @@ export const ja: Record<string, string> = {
   "file.renamed": "名前の変更元：",
   "file.binary": "バイナリコンテンツは表示されません。行数は利用できません。",
   "file.noLineChanges": "行の変更はありません。",
+  "file.nonUtf8Patch":
+    "パッチに UTF-8 以外のバイトが含まれるため、テキストをプレビューできません。",
   "file.status.added": "追加",
   "file.status.modified": "変更",
   "file.status.deleted": "削除",

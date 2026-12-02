@@ -128,10 +128,7 @@ func presentDiffFiles(files []workspaceapp.FileDiff) ([]protocol.FileDiff, error
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, protocol.FileDiff{
-			Path: change.Path, Status: change.Status, PreviousPath: change.PreviousPath,
-			Binary: change.Binary, Added: change.Added, Removed: change.Removed, Rows: rows,
-		})
+		out = append(out, protocol.FileDiff{WorkspaceFileChange: change, Rows: rows})
 	}
 	return out, nil
 }
@@ -155,7 +152,9 @@ func presentDiffRows(rows []workspaceapp.DiffRow) ([]protocol.DiffRow, error) {
 }
 
 func presentFileChange(change workspaceapp.FileChange) (protocol.WorkspaceFileChange, error) {
-	entry := protocol.WorkspaceFileChange{Path: change.Path, PreviousPath: change.PreviousPath, Binary: change.Binary}
+	entry := protocol.WorkspaceFileChange{
+		Path: change.Path, PreviousPath: change.PreviousPath, Binary: change.Binary, NonUTF8Patch: change.NonUTF8Patch,
+	}
 	switch change.Status {
 	case workspaceapp.FileStatusAdded:
 		entry.Status = protocol.FileStatusAdded

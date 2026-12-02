@@ -118,7 +118,7 @@ func diffBaseline(baseline git.Baseline) (workspaceapp.DiffBaseline, error) {
 func fileChange(change git.FileChange) (workspaceapp.FileChange, error) {
 	out := workspaceapp.FileChange{
 		Path: change.Path, PreviousPath: change.PreviousPath,
-		Binary: change.Binary, Added: change.Added, Removed: change.Removed,
+		Binary: change.Binary, Added: change.Added, Removed: change.Removed, NonUTF8Patch: change.NonUTF8Patch,
 	}
 	switch change.Status {
 	case git.StatusAdded:
@@ -160,6 +160,8 @@ func vcsError(err error) error {
 		return errors.Join(workspaceapp.ErrVCSUnavailable, err)
 	case errors.Is(err, git.ErrNoBase):
 		return errors.Join(workspaceapp.ErrVCSBaseUnknown, err)
+	case errors.Is(err, git.ErrNonUTF8Patch):
+		return errors.Join(workspaceapp.ErrUnsupportedFile, err)
 	case errors.Is(err, git.ErrResultTooLarge):
 		return errors.Join(workspaceapp.ErrVCSResultTooLarge, err)
 	case errors.Is(err, git.ErrUnpatchablePath):

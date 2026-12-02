@@ -16,9 +16,9 @@ var ErrUnpatchablePath = errors.New("git: path cannot be represented in a patch"
 const maxUntrackedDiffPaths = 10_000
 
 type worktreeComparison struct {
-	revision         string
-	path             string
-	includeUntracked bool
+	revision string
+	path     string
+	mode     Mode
 }
 
 type worktreeComparisonOutput struct {
@@ -34,7 +34,7 @@ func (o worktreeComparisonOutput) status(path string, status Status) Status {
 }
 
 func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxBytes int) ([]byte, error) {
-	comparison := worktreeComparison{revision: revision, includeUntracked: true}
+	comparison := worktreeComparison{revision: revision, mode: Worktree}
 	output, err := comparison.capture(ctx, w.Command, dir, maxBytes, "--binary")
 	return output.data, err
 }
@@ -58,11 +58,14 @@ func (comparison worktreeComparison) read(ctx context.Context, command process.E
 	if err != nil {
 		return worktreeComparisonOutput{}, err
 	}
-	args := append([]string{"diff", "--no-ext-diff", "--no-textconv", "--no-color"}, flags...)
+	args := append([]string{"-c", "diff." + lfsDriver + ".binary=true", "diff", "--no-ext-diff", "--no-textconv", "--no-color"}, flags...)
 	args = append(args, "-M", "--relative", comparison.revision, "--", pathspec)
 	var untracked map[string]struct{}
 	result, err := command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
-		if comparison.includeUntracked {
+		if comparison.mode == Worktree {
+			if err := recognizeUnchangedLFSFiles(query, dir, pathspec); err != nil {
+				return process.Result{}, err
+			}
 			paths, err := untrackedPaths(query, pathspec)
 			if err != nil {
 				return process.Result{}, err

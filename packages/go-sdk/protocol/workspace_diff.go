@@ -78,13 +78,8 @@ const (
 )
 
 type FileDiff struct {
-	Path         string     `json:"path"`
-	Status       FileStatus `json:"status"`
-	PreviousPath string     `json:"previousPath,omitempty"`
-	Added        *int       `json:"added,omitzero"`
-	Removed      *int       `json:"removed,omitzero"`
-	Binary       bool       `json:"binary,omitzero"`
-	Rows         []DiffRow  `json:"rows"`
+	WorkspaceFileChange
+	Rows []DiffRow `json:"rows"`
 }
 
 type WorkspaceFileChange struct {
@@ -94,4 +89,5 @@ type WorkspaceFileChange struct {
 	Added        *int       `json:"added,omitzero"`
 	Removed      *int       `json:"removed,omitzero"`
 	Binary       bool       `json:"binary,omitzero"`
+	NonUTF8Patch bool       `json:"nonUtf8Patch,omitzero"`
 }

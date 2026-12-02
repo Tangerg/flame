@@ -441,7 +441,9 @@ export function DiffFileReader({
 }) {
   return (
     <section aria-label={label}>
-      {file.binary ? (
+      {file.nonUtf8Patch ? (
+        <Metadata>{t("file.nonUtf8Patch")}</Metadata>
+      ) : file.binary ? (
         <Metadata>{t("file.binary")}</Metadata>
       ) : rendered ? (
         <DiffBody

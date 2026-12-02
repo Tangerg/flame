@@ -20,6 +20,7 @@ type FileChange struct {
 	Added        int
 	Removed      int
 	Binary       bool
+	NonUTF8Patch bool
 }
 
 func (w Workspace) ListChanges(ctx context.Context, dir string, maxChanges int) ([]FileChange, error) {

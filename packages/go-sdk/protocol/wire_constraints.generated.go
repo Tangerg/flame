@@ -3119,6 +3119,13 @@ func (f FileDiff) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("status", "untracked"), "previousPath", object),
 		forbiddenWhen(object.isTrue("binary"), "added", object),
 		forbiddenWhen(object.isTrue("binary"), "removed", object),
+		requiredWhen(object.equals("status", "renamed"), "previousPath", object),
+		forbiddenWhen(object.equals("status", "added"), "previousPath", object),
+		forbiddenWhen(object.equals("status", "modified"), "previousPath", object),
+		forbiddenWhen(object.equals("status", "deleted"), "previousPath", object),
+		forbiddenWhen(object.equals("status", "untracked"), "previousPath", object),
+		forbiddenWhen(object.isTrue("binary"), "added", object),
+		forbiddenWhen(object.isTrue("binary"), "removed", object),
 	)
 	return violations
 }

@@ -1,16 +1,128 @@
 package bootstrap
 
 import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 )
+
+func TestWorkspaceGitDiffKeepsOtherFilesWhenPatchTextHasLegacyEncoding(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	const legacy, unicode = "legacy.csv", "unicode.txt"
+	write := func(path, contents string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(source, path), []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(legacy, "caf\xe9,1\n")
+	write(unicode, "tea,1\n")
+	git("add", ".")
+	git("commit", "--quiet", "-m", "two encodings")
+	write(legacy, "caf\xe9,2\n")
+	write(unicode, "茶,2\n")
+
+	cfg := poMCPConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	rpc, err := runtimehttp.NewRPCHandler(r.endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(rpc)
+	t.Cleanup(server.Close)
+	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	read := func(format protocol.DiffFormat) (*protocol.Diff, error) {
+		request := protocol.GetDiffRequest{Workspace: protocol.WorkspaceRef{Path: source}, Format: format}
+		if format != protocol.DiffFormatRaw {
+			request.Limit = new(3)
+		}
+		return client.GetWorkspaceDiff(t.Context(), request, protocol.CallOptions{})
+	}
+	rows, err := read(protocol.DiffFormatRows)
+	if err != nil || rows.Rows == nil || rows.Rows.Truncated || len(rows.Rows.Files) != 2 {
+		t.Fatalf("structured patch lost changes: %+v, %v", rows, err)
+	}
+	legacyFile, textFile := rows.Rows.Files[0], rows.Rows.Files[1]
+	if legacyFile.Path != legacy || legacyFile.Binary || !legacyFile.NonUTF8Patch || len(legacyFile.Rows) != 0 ||
+		legacyFile.Added == nil || *legacyFile.Added != 1 || legacyFile.Removed == nil || *legacyFile.Removed != 1 {
+		t.Fatalf("legacy file lost its identity or line statistics: %+v", legacyFile)
+	}
+	if textFile.Path != unicode || !slices.ContainsFunc(textFile.Rows, func(row protocol.DiffRow) bool {
+		return row.Type == protocol.DiffRowAdded && row.Code != nil && *row.Code == "茶,2"
+	}) {
+		t.Fatalf("valid UTF-8 rows were lost: %+v", textFile)
+	}
+	visual, err := read(protocol.DiffFormatVisual)
+	if err != nil || visual.Visual == nil || visual.Visual.Truncated || len(visual.Visual.Manifest) != 2 || !visual.Visual.Manifest[0].NonUTF8Patch ||
+		!strings.Contains(visual.Visual.Patch, "+茶,2") || strings.Contains(visual.Visual.Patch, legacy) {
+		t.Fatalf("visual patch lost valid text or retained undecodable bytes: %+v, %v", visual, err)
+	}
+	if _, err := read(protocol.DiffFormatRaw); !errors.Is(err, protocol.ErrUnsupportedMime) || !strings.Contains(err.Error(), "UTF-8") {
+		t.Fatalf("raw patch refusal = %v, want the precise encoding failure", err)
+	}
+}
+
+func TestWorkspaceGitDiffRecognizesTheStoredLFSContent(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	const path = "asset.bin"
+	const original = "hydrated LFS asset\n"
+	nested := filepath.Join(source, "assets")
+	if err := os.Mkdir(nested, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	asset := filepath.Join(nested, path)
+	write := func(path, data string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(source, ".gitattributes"), "*.bin filter=lfs diff=lfs merge=lfs -text\n")
+	write(asset, fmt.Sprintf("version https://git-lfs.github.com/spec/v1\noid sha256:%x\nsize %d\n", sha256.Sum256([]byte(original)), len(original)))
+	git("-c", "filter.lfs.process=", "-c", "filter.lfs.clean=", "-c", "filter.lfs.required=false", "add", ".")
+	git("commit", "--quiet", "-m", "track an LFS asset")
+	write(asset, original)
+	touched := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(asset, touched, touched); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := poMCPConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	workspace := protocol.WorkspaceRef{Path: nested}
+	changes := func() []protocol.WorkspaceFileChange {
+		return r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.Page[protocol.WorkspaceFileChange]).Data
+	}
+	if listed := changes(); len(listed) != 0 {
+		t.Fatalf("the original LFS object appeared changed after a metadata update: %+v", listed)
+	}
+	write(asset, "Hydrated LFS asset\n")
+	if listed := changes(); len(listed) != 1 || listed[0].Path != path || listed[0].Status != protocol.FileStatusModified || !listed[0].Binary {
+		t.Fatalf("the edited LFS asset disappeared or became a textual pointer diff: %+v", listed)
+	}
+	if unchanged := git("-C", nested, "ls-files", "-v", "--", path); unchanged != "H "+path {
+		t.Fatalf("the comparison changed the user's source index: %q", unchanged)
+	}
+}
 
 func TestWorkspaceChangesUseTheSameGitComparisonAsDiff(t *testing.T) {
 	for _, scenario := range []struct {

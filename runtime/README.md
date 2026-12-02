@@ -87,6 +87,12 @@ Read-only Git status, diff and file listing compare the workspace against an iso
 Git opens split-index companions only in the private view because opening one
 also refreshes its expiration timestamp.
 
+Git LFS comparison checks working bytes against the indexed pointer's size and
+SHA-256. Metadata-only differences disappear, and changed assets appear as binary.
+Structured diffs retain the path and line counts of a patch containing non-UTF-8
+bytes. The file shows an encoding notice in the text preview, and a raw text read
+reports that encoding error.
+
 Workspace filename suggestions use the optional `nameQuery` of `workspace.files.list`. The Runtime ranks the complete admitted file set before paging. Exact paths precede basename and path subsequences. The glob matcher compiles each bounded pattern once per listing.
 Listing a selected directory uses that directory's Git repository and presents
 paths relative to the workspace. Ignore queries use literal directory entry

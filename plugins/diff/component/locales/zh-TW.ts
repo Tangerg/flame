@@ -51,6 +51,7 @@ export const zhTW: Record<string, string> = {
   "file.renamed": "重新命名自",
   "file.binary": "不顯示二進位內容。行數無法使用。",
   "file.noLineChanges": "沒有行變更。",
+  "file.nonUtf8Patch": "修補檔包含非 UTF-8 位元組，無法預覽文字。",
   "file.status.added": "新增",
   "file.status.modified": "已修改",
   "file.status.deleted": "已刪除",

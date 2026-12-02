@@ -12908,34 +12908,8 @@
           "kind": "struct",
           "fields": [
             {
-              "name": "Path",
-              "type": "string",
-              "tag": "json:\"path\""
-            },
-            {
-              "name": "Status",
-              "type": "FileStatus",
-              "tag": "json:\"status\""
-            },
-            {
-              "name": "PreviousPath",
-              "type": "string",
-              "tag": "json:\"previousPath,omitempty\""
-            },
-            {
-              "name": "Added",
-              "type": "*int",
-              "tag": "json:\"added,omitzero\""
-            },
-            {
-              "name": "Removed",
-              "type": "*int",
-              "tag": "json:\"removed,omitzero\""
-            },
-            {
-              "name": "Binary",
-              "type": "bool",
-              "tag": "json:\"binary,omitzero\""
+              "name": "WorkspaceFileChange",
+              "type": "WorkspaceFileChange"
             },
             {
               "name": "Rows",
@@ -20034,6 +20008,11 @@
               "name": "Binary",
               "type": "bool",
               "tag": "json:\"binary,omitzero\""
+            },
+            {
+              "name": "NonUTF8Patch",
+              "type": "bool",
+              "tag": "json:\"nonUtf8Patch,omitzero\""
             }
           ]
         },

@@ -57,6 +57,8 @@ export const en: Record<string, string> = {
   "file.renamed": "Renamed from",
   "file.binary": "Binary content isn’t displayed. Line counts are unavailable.",
   "file.noLineChanges": "No line changes.",
+  "file.nonUtf8Patch":
+    "Text preview unavailable. The patch contains bytes outside UTF-8.",
   "file.status.added": "Added",
   "file.status.modified": "Modified",
   "file.status.deleted": "Deleted",

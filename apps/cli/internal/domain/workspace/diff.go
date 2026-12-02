@@ -15,6 +15,7 @@ type Change struct {
 	Added        *int
 	Removed      *int
 	Binary       bool
+	NonUTF8Patch bool
 }
 
 func (c Change) Stat() string {

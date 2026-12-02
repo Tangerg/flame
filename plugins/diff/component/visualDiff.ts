@@ -46,15 +46,16 @@ function renderPatches(sources: readonly string[]): Map<string, RenderedFile> {
   return rendered;
 }
 
-// The patch covers exactly the manifest's files, each once with its prior path.
+// Manifests retain changes whose patches cannot cross the UTF-8 boundary.
 function assertManifestMatches(
   manifest: Extract<Diff, { type: "visual" }>["visual"]["manifest"],
   rendered: ReadonlyMap<string, RenderedFile>,
 ): void {
-  if (rendered.size !== manifest.length)
+  const previewable = manifest.filter((file) => !file.nonUtf8Patch);
+  if (rendered.size !== previewable.length)
     throw new Error("workspace diff: patch and manifest cover different files");
   const paths = new Set<string>();
-  for (const file of manifest) {
+  for (const file of previewable) {
     const parsed = rendered.get(file.path);
     if (
       !parsed ||

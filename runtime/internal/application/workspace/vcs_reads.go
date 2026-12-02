@@ -48,6 +48,7 @@ type FileChange struct {
 	Status       FileStatus
 	PreviousPath string
 	Binary       bool
+	NonUTF8Patch bool
 	Added        int
 	Removed      int
 }

@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 )
 
-var ErrNoBase = errors.New("git: cannot resolve base branch")
+var (
+	ErrNoBase       = errors.New("git: cannot resolve base branch")
+	ErrNonUTF8Patch = errors.New("git: raw diff contains text outside UTF-8")
+)
 
 type Mode string
 
@@ -99,11 +103,7 @@ func (w Workspace) Diff(ctx context.Context, dir, relPath string, mode Mode, pro
 	if err != nil {
 		return DiffResult{}, err
 	}
-	result := DiffResult{Baseline: baseline, Files: parsed.files, Truncated: parsed.truncated}
-	if projection == Visual {
-		result.Patch = string(summary.patch[:parsed.end])
-	}
-	return result, nil
+	return DiffResult{Baseline: baseline, Files: parsed.files, Truncated: parsed.truncated, Patch: parsed.patch}, nil
 }
 
 func (w Workspace) RawDiff(ctx context.Context, dir, relPath string, mode Mode, maxBytes int) (RawDiffResult, error) {
@@ -115,6 +115,9 @@ func (w Workspace) RawDiff(ctx context.Context, dir, relPath string, mode Mode, 
 	if err != nil {
 		return RawDiffResult{}, err
 	}
+	if !utf8.Valid(output.data) {
+		return RawDiffResult{}, ErrNonUTF8Patch
+	}
 	return RawDiffResult{Baseline: baseline, Patch: string(output.data)}, nil
 }
 
@@ -124,6 +127,6 @@ func (w Workspace) resolveComparison(ctx context.Context, dir, relPath string, m
 		return worktreeComparison{}, Baseline{}, err
 	}
 	return worktreeComparison{
-		revision: revision, path: relPath, includeUntracked: mode == Worktree,
+		revision: revision, path: relPath, mode: mode,
 	}, baseline, nil
 }

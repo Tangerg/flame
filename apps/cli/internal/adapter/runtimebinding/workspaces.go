@@ -239,7 +239,7 @@ func projectWorkspaceSummary(value protocol.WorkspaceSummary) workspace.Summary 
 func projectChange(value protocol.WorkspaceFileChange) workspace.Change {
 	return workspace.Change{
 		Path: value.Path, Status: value.Status, PreviousPath: value.PreviousPath,
-		Added: value.Added, Removed: value.Removed, Binary: value.Binary,
+		Added: value.Added, Removed: value.Removed, Binary: value.Binary, NonUTF8Patch: value.NonUTF8Patch,
 	}
 }
 
@@ -259,11 +259,8 @@ func projectDiff(value protocol.Diff) (workspace.Diff, error) {
 	result.Files = make([]workspace.FileDiff, 0, len(value.Rows.Files))
 	for _, file := range value.Rows.Files {
 		result.Files = append(result.Files, workspace.FileDiff{
-			Change: projectChange(protocol.WorkspaceFileChange{
-				Path: file.Path, Status: file.Status, PreviousPath: file.PreviousPath,
-				Added: file.Added, Removed: file.Removed, Binary: file.Binary,
-			}),
-			Rows: file.Rows,
+			Change: projectChange(file.WorkspaceFileChange),
+			Rows:   file.Rows,
 		})
 	}
 	if err := result.Validate(); err != nil {

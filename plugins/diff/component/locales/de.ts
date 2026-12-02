@@ -62,6 +62,8 @@ export const de: Record<string, string> = {
   "file.binary":
     "Binärinhalt wird nicht angezeigt. Zeilenanzahl ist nicht verfügbar.",
   "file.noLineChanges": "Keine Zeilenänderungen.",
+  "file.nonUtf8Patch":
+    "Keine Textvorschau verfügbar. Der Patch enthält Bytes außerhalb von UTF-8.",
   "file.status.added": "Hinzugefügt",
   "file.status.modified": "Geändert",
   "file.status.deleted": "Gelöscht",
