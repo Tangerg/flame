@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { rolldown } from "rolldown";
 import { parseSync, Visitor } from "rolldown/utils";
+import { STYLEX_CONDITIONS } from "../apps/web/stylex.vite.mjs";
 import { workspaces } from "./npm-workspaces.mjs";
 import { root, run } from "./repository.mjs";
 
@@ -19,10 +20,7 @@ const sources = new Set(
     .split("\0")
     .filter(
       (file) =>
-        /^(?:apps\/web\/src\/|packages\/[^/]+\/src\/|plugins\/[^/]+\/(?:backend|component)\/|examples\/plugins\/)/.test(
-          file,
-        ) &&
-        !file.includes("/package/") &&
+        !/(?:^|\/)(?:package|test|tests|testdata|fixtures)\//.test(file) &&
         /\.[cm]?[jt]sx?$/.test(file) &&
         !/\.test\.[cm]?[jt]sx?$/.test(file) &&
         existsSync(resolve(root, file)),
@@ -52,6 +50,7 @@ function importsOnly(filename, source) {
 const entry = "\0flame-source-graph";
 const bundle = await rolldown({
   cwd: root,
+  resolve: { conditionNames: STYLEX_CONDITIONS },
   input: entry,
   external(id, _importer, resolved) {
     if (id === entry) return false;
@@ -97,5 +96,5 @@ try {
   await bundle.close();
 }
 console.log(
-  `Checked imports, type references and re-exports in ${sources.size} product modules.`,
+  `Checked imports, type references and re-exports in ${sources.size} authored modules.`,
 );
