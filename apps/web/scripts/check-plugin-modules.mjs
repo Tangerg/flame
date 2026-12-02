@@ -82,7 +82,12 @@ assert.deepEqual(
 );
 console.log("[check-plugin-modules] production React and JSX named imports link successfully");
 
-const runtimeModules = ["@flame/runtime-client", "@frame/sdk/json", "@flame/component-sdk"];
+const runtimeModules = [
+  "@flame/runtime-client",
+  "@flame/runtime-client/validation",
+  "@frame/sdk/json",
+  "@flame/component-sdk",
+];
 for (const module of runtimeModules)
   assert.equal(typeof imports[module], "string", `the public module ${module} must be mapped`);
 
@@ -109,6 +114,7 @@ const runtimeResult = await build({
         if (id !== `\0${runtimeEntry}`) return;
         return `
           import { MutationLookupError, OperationFailure } from "@flame/runtime-client";
+          import { validateWire } from "@flame/runtime-client/validation";
           import { ExactNumber, isJSONNumber, parseJSON, stringifyJSON } from "@frame/sdk/json";
           import { defineComponent, isComponentDefinition, mutationSettlementIsUnknown, OperationFailure as SharedFailure } from "@flame/component-sdk";
           export function inspectHostValues() {
@@ -117,6 +123,8 @@ const runtimeResult = await build({
             return {
               unknown: mutationSettlementIsUnknown(new MutationLookupError(new Error("reply unavailable"))),
               failure: new OperationFailure("not_found", "owner refused") instanceof SharedFailure,
+              validTransport: validateWire("MCPTransport", "stdio", "request").length === 0,
+              refusedTransport: validateWire("MCPTransport", "unsupported", "request").length > 0,
               exact: isJSONNumber(value),
               source,
               decoded: parseJSON(source).value instanceof ExactNumber,
@@ -145,6 +153,8 @@ const consumer = await import(
 assert.deepEqual(consumer.inspectHostValues(), {
   unknown: true,
   failure: true,
+  validTransport: true,
+  refusedTransport: true,
   exact: true,
   source: '{"value":1.00}',
   decoded: true,

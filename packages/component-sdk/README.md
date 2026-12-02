@@ -448,6 +448,10 @@ The authored `runtime-profile.json` owns the shared module profile, browser targ
 component export name, and module graph filename/version. Its generated TS, JSON and Go projections
 are rebuilt together by `make generate`.
 
+Components can import `validateWire` from the shared
+`@flame/runtime-client/validation` entry. Their input checks then use the same
+generated protocol rules as the running Host.
+
 `buildComponent` applies those browser targets to the author's supplied compiler;
 individual callers do not select a different target. The Web Host and Lab consume
 the same policy. The pure `@flame/component-sdk/browser-policy` projection supplies

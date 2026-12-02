@@ -1,12 +1,13 @@
 {
   "schemaVersion": 2,
-  "runtimeProfile": "io.github.tangerg.flame/component-runtime@17",
+  "runtimeProfile": "io.github.tangerg.flame/component-runtime@18",
   "entry": "component.js",
   "modules": [
     {
       "path": "component.js",
       "imports": [
         "@flame/component-sdk",
+        "@flame/runtime-client/validation",
         "@flame/ui",
         "@flame/ui/tokens.stylex",
         "@frame/sdk/json",
@@ -21,6 +22,7 @@
   ],
   "sharedSpecifiers": [
     "@flame/component-sdk",
+    "@flame/runtime-client/validation",
     "@flame/ui",
     "@flame/ui/tokens.stylex",
     "@frame/sdk/json",

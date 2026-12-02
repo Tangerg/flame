@@ -1,5 +1,5 @@
 {
-  "profile": "io.github.tangerg.flame/component-runtime@17",
+  "profile": "io.github.tangerg.flame/component-runtime@18",
   "browserTargets": ["chrome137", "safari26"],
   "modules": [
     "react",
@@ -9,6 +9,7 @@
     "react/jsx-dev-runtime",
     "@flame/component-sdk",
     "@flame/runtime-client",
+    "@flame/runtime-client/validation",
     "@flame/ui",
     "@frame/sdk",
     "@frame/sdk/json",
