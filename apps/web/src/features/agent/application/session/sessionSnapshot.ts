@@ -44,7 +44,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
           steer: {
             runId: accepted.runId,
             receipt: "accepted",
-            ...(view.runsById[accepted.runId]?.status === "finished"
+            ...(view.runsById.get(accepted.runId)?.status === "finished"
               ? { application: "notApplied" as const }
               : {}),
           },

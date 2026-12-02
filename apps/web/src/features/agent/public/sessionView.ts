@@ -154,7 +154,8 @@ interface PendingInterruptGroup {
 export interface AgentSessionView {
   messages: Message[];
   toolCalls: Record<string, ToolCall>;
-  runsById: Record<string, AgentRunView>;
+  /** Iteration preserves Runtime snapshot and subsequent Run admission order. */
+  runsById: ReadonlyMap<string, AgentRunView>;
   assistantTurnByRunId: Record<string, string>;
   pendingInterrupts: PendingInterruptGroup[];
   plan: AgentPlan | null;
@@ -164,7 +165,7 @@ export interface AgentSessionView {
 export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
   messages: [],
   toolCalls: {},
-  runsById: {},
+  runsById: new Map(),
   assistantTurnByRunId: {},
   pendingInterrupts: [],
   plan: null,

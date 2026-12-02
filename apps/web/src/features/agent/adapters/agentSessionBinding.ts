@@ -264,7 +264,7 @@ export function bindAgentSession(
       },
       readTarget: (runId) => {
         const entry = store().sessions[sessionId];
-        const run = entry?.view.runsById[runId];
+        const run = entry?.view.runsById.get(runId);
         return entry && run
           ? {
               terminal: run.status === "finished",

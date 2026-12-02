@@ -55,8 +55,8 @@ export function projectRootRunSettlement(
   segmentId: string | null,
 ): RootRunSettlement | null {
   if (previous === next) return null;
-  const before = previous.runsById[runId];
-  const run = next.runsById[runId];
+  const before = previous.runsById.get(runId);
+  const run = next.runsById.get(runId);
   if (
     !before ||
     !run ||

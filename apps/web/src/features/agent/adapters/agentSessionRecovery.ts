@@ -43,7 +43,7 @@ async function recover(
   });
   if (!view || stale(options)) return null;
 
-  const runningRoots = Object.values(view.runsById).filter(
+  const runningRoots = Array.from(view.runsById.values()).filter(
     (run) => run.parentRunId === null && run.status === "running",
   );
   if (runningRoots.length > 1) {

@@ -189,10 +189,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         within(entry.synchronize("after-live"), "both Run receipts in the Session view"),
       ).resolves.toBe(true);
       const visibleRuns = web.agent.dependencies.view.getSession(sessionId)?.view.runsById;
-      expect(Object.keys(visibleRuns ?? {})).toEqual(
+      expect([...(visibleRuns?.keys() ?? [])]).toEqual(
         expect.arrayContaining(runs.data.map(({ id }) => id)),
       );
-      expect(visibleRuns?.[captured.runId]?.status).toBe("finished");
+      expect(visibleRuns?.get(captured.runId)?.status).toBe("finished");
       await expect(client.runs.recoverCommands()).resolves.toEqual([]);
     } finally {
       unbind();

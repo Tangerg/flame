@@ -15,13 +15,8 @@ export type DelegatedRunNarrativesByItemId = Record<string, DelegatedRunNarrativ
 type AgentRootAttention =
   { status: "idle"; runId: null } | { status: AgentRunView["status"]; runId: string };
 
-function compareRuns(left: AgentRunView, right: AgentRunView): number {
-  const byCreatedAt = left.createdAt.localeCompare(right.createdAt);
-  return byCreatedAt || left.id.localeCompare(right.id);
-}
-
 export function selectRootRollbackBoundary(
-  orderedRuns: readonly Pick<AgentRunView, "id" | "parentRunId">[],
+  orderedRuns: Iterable<Pick<AgentRunView, "id" | "parentRunId">>,
   runId: string,
 ): { toRunId?: string } | null {
   let precedingRootId: string | undefined;
@@ -35,15 +30,12 @@ export function selectRootRollbackBoundary(
 
 export function selectCurrentRootRun(view: AgentSessionView): AgentRunView | null {
   let latest: AgentRunView | null = null;
-  let latestOpen: AgentRunView | null = null;
-  for (const run of Object.values(view.runsById)) {
+  for (const run of view.runsById.values()) {
     if (run.parentRunId !== null) continue;
-    if (!latest || compareRuns(latest, run) < 0) latest = run;
-    if (run.status !== "finished" && (!latestOpen || compareRuns(latestOpen, run) < 0)) {
-      latestOpen = run;
-    }
+    if (run.status !== "finished") return run;
+    latest = run;
   }
-  return latestOpen ?? latest;
+  return latest;
 }
 
 export function selectCurrentRootAttention(view: AgentSessionView): AgentRootAttention {
@@ -53,7 +45,9 @@ export function selectCurrentRootAttention(view: AgentSessionView): AgentRootAtt
 
 export function selectRootNarrativeMessages(view: AgentSessionView): Message[] {
   const messages = view.messages.filter((message) =>
-    message.runId === null ? !message.steer : view.runsById[message.runId]?.parentRunId === null,
+    message.runId === null
+      ? !message.steer
+      : view.runsById.get(message.runId)?.parentRunId === null,
   );
   return messages.length > 0 ? messages : EMPTY_MESSAGES;
 }
@@ -70,7 +64,7 @@ export function selectDelegatedRunNarratives(
   }
 
   const byItemId: DelegatedRunNarrativesByItemId = {};
-  for (const run of Object.values(view.runsById).sort(compareRuns)) {
+  for (const run of view.runsById.values()) {
     if (run.parentRunId === null || run.spawnedByItemId === null) continue;
     const narrative: DelegatedRunNarrative = {
       run,

@@ -435,6 +435,8 @@ Its confirmation describes whether files are restored. The action checks the
 original Session and opening message, then takes the preceding root Run from
 Runtime's ordered snapshot. When the rollback commits, Composer applies the
 recovered prompt only while the captured draft is current.
+The conversation keeps that Run order through live updates. It presents the
+active root when one exists and otherwise presents the last root in the Session.
 
 File suggestions show the filename above its complete wrapping parent directory
 before insertion. Literal path text keeps directory then filename in DOM order,

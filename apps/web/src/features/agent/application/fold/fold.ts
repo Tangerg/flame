@@ -130,7 +130,7 @@ export function mergeRunPendingInterrupts(
   interrupts: readonly PendingInterrupt[],
 ): AgentSessionView {
   if (interrupts.length === 0) return state;
-  if (!state.runsById[runId]) {
+  if (!state.runsById.has(runId)) {
     throw new Error(`agent.fold.runMissing:event=interrupt;run=${runId}`);
   }
   const existing = state.pendingInterrupts.find((group) => group.runId === runId);

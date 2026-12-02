@@ -24,7 +24,7 @@ export function cancelSessionRun(
   { sessionId, runId }: RunCommandTarget,
 ): boolean {
   const entry = agentAccess.view.getSession(sessionId);
-  const run = entry?.view.runsById[runId];
+  const run = entry?.view.runsById.get(runId);
   if (!entry?.cancelRun || !run || run.sessionId !== sessionId || run.status === "finished") {
     return false;
   }

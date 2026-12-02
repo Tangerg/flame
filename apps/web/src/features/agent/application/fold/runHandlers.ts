@@ -33,7 +33,7 @@ function isDuplicateRunFinish(
   run: AgentRunView,
   interrupts: readonly AgentInterrupt[],
 ): boolean {
-  const previous = state.runsById[run.id];
+  const previous = state.runsById.get(run.id);
   if (!previous || previous.status === "running") return false;
   if (settledFacts(previous) !== settledFacts(run)) return false;
   if (run.status === "finished") return run.outcome !== null;
@@ -54,13 +54,13 @@ function updateRun(
   runId: string,
   update: (run: AgentRunView) => AgentRunView,
 ): AgentSessionView {
-  const run = state.runsById[runId];
+  const run = state.runsById.get(runId);
   if (!run) {
     throw new Error(`agent.fold.runMissing:event=segment.progress;run=${runId}`);
   }
   return {
     ...state,
-    runsById: { ...state.runsById, [runId]: update(run) },
+    runsById: new Map(state.runsById).set(runId, update(run)),
   };
 }
 
@@ -70,7 +70,7 @@ export function onRunStarted(
   source: AgentFoldSource,
 ): AgentSessionView {
   const started = projectStartedRun(run, source);
-  const previous = state.runsById[run.id];
+  const previous = state.runsById.get(run.id);
   if (previous) {
     if (previous.status === "finished") {
       throw new Error(
@@ -86,10 +86,7 @@ export function onRunStarted(
   }
   return {
     ...dropRunPendingInterrupts(state, run.id),
-    runsById: {
-      ...state.runsById,
-      [run.id]: started,
-    },
+    runsById: new Map(state.runsById).set(run.id, started),
   };
 }
 
@@ -132,7 +129,7 @@ export function onRunFinished(
 ): AgentSessionView {
   const finished = projectFinishedRun(run, source);
   if (isDuplicateRunFinish(state, finished, interrupts)) return state;
-  const previous = state.runsById[run.id];
+  const previous = state.runsById.get(run.id);
   if (!previous) {
     throw new Error(`agent.fold.runMissing:event=segment.finished;run=${run.id}`);
   }

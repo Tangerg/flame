@@ -296,7 +296,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const { interrupts, view } = web.agent.dependencies;
     const finished = Promise.withResolvers<void>();
     const stopView = view.subscribeSessions((sessions) => {
-      if (sessions[sessionId]?.view.runsById[rootRunId]?.status === "finished") finished.resolve();
+      if (sessions[sessionId]?.view.runsById.get(rootRunId)?.status === "finished")
+        finished.resolve();
     });
     const states: string[] = [];
     const stopResponse = interrupts.subscribe(() => {
@@ -509,7 +510,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           const userItemId = receipt.userItemId;
           const view = web.agent.dependencies.view.getCurrentView();
           if (retire) {
-            expect(view.runsById[runId]).toBeUndefined();
+            expect(view.runsById.has(runId)).toBe(false);
             expect(view.messages).toEqual([
               expect.objectContaining({
                 role: "user",
@@ -519,7 +520,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
             ]);
             expect(view.messages[0]?.id).not.toBe(userItemId);
           } else {
-            expect(view.runsById[runId]?.status).toBe("finished");
+            expect(view.runsById.get(runId)?.status).toBe("finished");
             const applied = view.messages.findIndex((message) => message.id === userItemId);
             const answer = view.messages.findLastIndex(
               (message) => message.phase === "finalAnswer",

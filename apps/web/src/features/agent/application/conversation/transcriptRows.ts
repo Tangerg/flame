@@ -109,7 +109,7 @@ export function delegatedTranscriptRows(
 
 function transcriptRunOwner(message: Message, view: AgentSessionView): TranscriptRunOwner {
   if (message.runId === null) return { kind: "unassigned" };
-  const run = view.runsById[message.runId];
+  const run = view.runsById.get(message.runId);
   if (!run) {
     throw new Error(`agent.transcript.runMissing:message=${message.id};run=${message.runId}`);
   }

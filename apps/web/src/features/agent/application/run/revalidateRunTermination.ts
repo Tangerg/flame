@@ -6,5 +6,5 @@ export async function revalidateRunTermination(
   runId: string,
 ): Promise<boolean> {
   const result = await revalidateAgentSessionProjection(agentAccess, sessionId);
-  return result?.authoritativeView.runsById[runId]?.status === "finished";
+  return result?.authoritativeView.runsById.get(runId)?.status === "finished";
 }

@@ -70,7 +70,7 @@ export async function createSession(agentAccess: AgentDependencies): Promise<str
     current?.hasAuthoritativeSnapshot &&
     current.openingCommands.length === 0 &&
     current.view.messages.length === 0 &&
-    Object.keys(current.view.runsById).length === 0
+    current.view.runsById.size === 0
   )
     return sessionId;
   const owner = agentAccess.commands.current();

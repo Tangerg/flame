@@ -1,5 +1,6 @@
 import { asRunId, asSegmentId, asSessionId } from "@flame/runtime-client";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { messageContextMenuModel } from "@/features/chat/message-actions/application/messageContextMenuModel";
 import {
   editAndRerunMessage,
@@ -71,6 +72,9 @@ describe("Web history actions through Runtime", () => {
     const access = web.agent.access;
     try {
       await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
+      expect(selectCurrentRootRun(web.agent.dependencies.view.getCurrentView())?.id).toBe(
+        secondRunId,
+      );
       const messages = access.activeAgentConversation()?.messages ?? [];
       const [opening, steer] = messages.filter(
         ({ role, runId }) => role === "user" && runId === secondRunId,

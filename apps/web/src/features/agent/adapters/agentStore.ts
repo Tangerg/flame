@@ -230,7 +230,7 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
             view,
             next,
             rootId,
-            view.runsById[rootId]?.activeSegmentId ?? null,
+            view.runsById.get(rootId)?.activeSegmentId ?? null,
           );
           return next;
         });

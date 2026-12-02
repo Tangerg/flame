@@ -13,8 +13,8 @@ interface AwaitingInterruptGroup {
 export function selectAwaitingGroups(view: AgentSessionView): AwaitingInterruptGroup[] {
   const awaiting: AwaitingInterruptGroup[] = [];
   for (const group of view.pendingInterrupts) {
-    const rootRunId = view.runsById[group.runId]?.rootRunId;
-    if (rootRunId === undefined || view.runsById[rootRunId]?.status !== "waiting") continue;
+    const rootRunId = view.runsById.get(group.runId)?.rootRunId;
+    if (rootRunId === undefined || view.runsById.get(rootRunId)?.status !== "waiting") continue;
     awaiting.push({ runId: group.runId, rootRunId, interrupts: group.interrupts });
   }
   return awaiting;
