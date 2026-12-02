@@ -101,12 +101,13 @@ files, or to Refresh when it is empty. Refresh also receives focus if an
 accepted empty overview removes the focused filter or file control. Later
 outside focus or deliberate blur retires that pending continuation.
 Changing or clearing the local filter reveals the beginning of its
-results while retaining search focus. Unchanged filters and refreshed reads
-preserve the current reading position. A direct file entry leaves Escape to the
-host's source-return owner;
-its independent Files command opens the overview. Layout popups consume their own
-dismissal first. Refresh retains the reader when the file remains in the accepted
-comparison. When that file is absent, the overview resumes its saved position.
+results while retaining search focus. A single status exposes the match count,
+empty result or restored total to assistive technology. Unchanged filters and
+refreshed reads preserve the current reading position. A direct file entry
+leaves Escape to the host's source-return owner. Its independent Files command
+opens the overview. Layout popups consume their own dismissal first. Refresh
+retains the reader when the file remains in the accepted comparison. When that
+file is absent, the overview resumes its saved position.
 With other files present, the outcome appears beside the filter and the path
 appears at the start of the scrolling list. An empty comparison explains the
 outcome in the body. Failed reads keep the accepted comparison visibly identified

@@ -5812,9 +5812,48 @@ The source review covered the Diff overview and its filter owner.
 Native acceptance used captured comparison responses.
 [Lab reproduction](lab/README.md#use)
 
-Next, inspect the accessibility feedback while focus stays in Filter.
-Type a query with matches, extend it to no matches, then clear it. Check
-whether the result is conveyed without moving away from the input.
+#### Expose changes to the Diff filter result while typing
+
+At `f87d4affe`, entering `module-006.ts` in the 65-file Diff overview,
+extending it with `x`, and clearing it with Escape kept focus in Filter.
+The match count and no-match message appeared as static text. The restored
+total was available as the section heading. Status semantics let assistive
+technology present a change while keyboard focus remains in the field.
+[WAI status message technique](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22)
+
+`DiffOverview` keeps one polite, atomic status before the results. It uses
+the localized match count, the visible no-match message, or the accepted
+comparison total after clearing. A truncated comparison uses the total of
+its included files. The visible match count keeps its place beside the
+comparison total, with one accessible copy of the match count in the status.
+
+Signed Wails at Actual Size used the recorded Workspace Lab at 1121 × 950,
+a 320 px Dock and 18 px text.
+
+- English light with motion off exposed **1 of 65 files match** and then
+  **No matching files** while Filter kept focus. Escape restored 65 files.
+  Tab and Enter opened `module-000.ts`. Escape returned focus to that row,
+  and Command-L returned to the unchanged draft.
+- Chinese dark with Blue (`#3B82F6`) and full motion exposed
+  `10 / 65 个文件匹配` for `module-00` and `没有匹配的文件` after `x`.
+  Clicking Clear restored the 65 rows and focus to Filter. The no-match
+  view kept its single visible empty message and blue focus ring.
+- The separate empty budget fixture forwarded **Show changed files**
+  focus to Refresh and kept its read-budget message.
+
+The replay verified the native accessibility tree, search focus and the
+visible states. VoiceOver speech remains a separate verification step.
+Web and plugin typechecks, 93 Web contracts, 26 bundle tests, the production
+artifact graph, five Lab documents, eight-locale catalog checks, bootstrap,
+plugin resource reproducibility and linkage, workspace boundaries, scoped
+formatting and `git diff --check` passed. The source review covered DiffOverview
+and its local callers. Existing installations select the regenerated resource
+through the normal package rollout.
+[Lab reproduction](lab/README.md#use)
+
+Next, hold a comparison switch with a populated filter and move focus to the
+draft. Inspect the read status when the result settles while the accepted
+comparison and filter outcome can both change.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

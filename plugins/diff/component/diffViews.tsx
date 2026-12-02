@@ -123,6 +123,14 @@ export function DiffOverview({
   listRef: RefObject<HTMLElement | null>;
   onSelect: (path: string) => void;
 }) {
+  const hasMatches = matching.length > 0;
+  const comparisonTotal = t(truncated ? "files.included" : "files.changed", {
+    count: files.length,
+  });
+  const matchSummary =
+    filtered && hasMatches
+      ? t("files.match", { count: matching.length, total: files.length })
+      : undefined;
   const textFiles = files.filter((item) => !item.binary);
   // A total is stated only when every text file reports that count.
   const total = (key: "added" | "removed") =>
@@ -131,13 +139,9 @@ export function DiffOverview({
       : undefined;
   return (
     <PanelSection
-      title={t(truncated ? "files.included" : "files.changed", {
-        count: files.length,
-      })}
+      title={comparisonTotal}
       description={
-        filtered && matching.length > 0
-          ? t("files.match", { count: matching.length, total: files.length })
-          : undefined
+        matchSummary && <span aria-hidden="true">{matchSummary}</span>
       }
       actions={
         textFiles.length > 0 ? (
@@ -149,9 +153,17 @@ export function DiffOverview({
         ) : undefined
       }
     >
-      {!matching.length && (
-        <EmptyState size="compact" title={t("nomatch.title")} />
-      )}
+      <div
+        role="status"
+        aria-atomic="true"
+        className={hasMatches ? "sr-only" : undefined}
+      >
+        {hasMatches ? (
+          (matchSummary ?? comparisonTotal)
+        ) : (
+          <EmptyState size="compact" title={t("nomatch.title")} />
+        )}
+      </div>
       <DiffFileList
         ref={listRef}
         files={matching.map((item) => fileSummary(t, item))}
