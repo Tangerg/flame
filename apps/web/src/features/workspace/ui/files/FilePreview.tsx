@@ -34,7 +34,6 @@ import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout
 import { type ActiveSessionWorkspaceSelection } from "@/features/agent/public/session";
 import { closeWorkspaceFile } from "@/features/workspace/public/navigation";
 import {
-  type WorkspaceFileIntent,
   type WorkspaceFileMode,
   type WorkspaceFileViewer,
 } from "@/features/workspace/application/navigationState";
@@ -303,19 +302,17 @@ export function FilePreview({
   viewer,
   backRef,
   fileActions,
-  onOpenFromStart,
 }: {
   workspace: ActiveSessionWorkspaceSelection;
   viewer: WorkspaceFileViewer;
   backRef?: Ref<HTMLButtonElement>;
   fileActions: LocalFileActions;
-  onOpenFromStart: () => WorkspaceFileIntent;
 }) {
   const workspaceAccess = useWorkspace();
   const visible = useContentVisible();
 
   const t = useT();
-  const { path, line: targetLine } = viewer.intent;
+  const { path } = viewer.intent;
   const scrollPort = useRef<HTMLDivElement>(null);
   const readingBody = useRef<HTMLDivElement>(null);
   const sourceBody = useRef<HTMLDivElement>(null);
@@ -330,6 +327,7 @@ export function FilePreview({
     cwd,
     read: { isPlaceholderData, isFetching, error, refetch },
     page,
+    targetLine,
     data,
     loading,
     shown,
@@ -342,7 +340,6 @@ export function FilePreview({
     onScroll,
     retainedPrevious,
     awaitingPrevious,
-    displayedRead,
     displayedViewer,
     setDisplayedMode,
     retainedPending,
@@ -352,7 +349,7 @@ export function FilePreview({
     paging,
     goToLine,
     openFromStart,
-  } = useFileReadWindow(workspace, viewer, scrollPort, onOpenFromStart, {
+  } = useFileReadWindow(workspace, viewer, scrollPort, {
     visible,
     rendererAvailable: renderer !== undefined,
     readingBody,
@@ -512,7 +509,7 @@ export function FilePreview({
               path={path}
               cwd={cwd}
               targetLine={displayedViewer.page ? 0 : displayedViewer.intent.line}
-              intent={displayedRead?.viewer.intent ?? null}
+              intent={shown ? displayedViewer.intent : null}
               reader={reader}
               renderer={showRendered ? renderer : undefined}
               previewRef={readingControlRef}

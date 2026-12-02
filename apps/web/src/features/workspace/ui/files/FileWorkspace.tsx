@@ -7,11 +7,9 @@ import { useT } from "@/lib/i18n/index";
 import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout";
 import { useActiveSessionWorkspace } from "@/features/agent/public/session";
 import {
-  openWorkspaceFile,
   useWorkspaceFileViewer,
   useWorkspaceInspection,
 } from "@/features/workspace/public/navigation";
-import { type WorkspaceFileIntent } from "@/features/workspace/application/navigationState";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { type LocalFileActions } from "@/features/workspace/ui/files/LocalFileFeedback";
 import { FilePreview } from "@/features/workspace/ui/files/FilePreview";
@@ -34,12 +32,11 @@ export function FileWorkspace() {
   const t = useT();
   const { feedback, run, reset } = useAsyncFeedback();
   const viewer = useWorkspaceFileViewer();
-  const intent = viewer?.intent;
+  const path = viewer?.intent.path;
   const inspecting = useWorkspaceInspection()?.viewId === "file";
   const workspace = useActiveSessionWorkspace();
   const panelRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const restartFrom = useRef<WorkspaceFileIntent>(null);
   const fileActions: LocalFileActions = {
     open(cwd, path) {
       void run(
@@ -56,18 +53,14 @@ export function FileWorkspace() {
     failure: feedback.state === "error" ? feedback.reason : undefined,
     dismissFeedback: reset,
   };
-  // A new viewer may take local focus. The shell restores focus when inspection ends.
+  // Line navigation uses the current reader's focus. A different file may take local focus.
   useLayoutEffect(() => {
-    const restarted = restartFrom.current;
-    restartFrom.current = null;
-    // The restart action has already handed off focus inside the same reader.
-    if (intent === restarted) return;
     const panel = panelRef.current;
     if (!panel) return;
     const active = panel.ownerDocument.activeElement;
     if (active !== panel.ownerDocument.body && !panel.contains(active)) return;
     backRef.current?.focus({ preventScroll: true });
-  }, [intent]);
+  }, [path]);
   if (!viewer)
     return (
       <WorkspaceViewLayout>
@@ -85,11 +78,6 @@ export function FileWorkspace() {
         viewer={viewer}
         backRef={inspecting ? undefined : backRef}
         fileActions={fileActions}
-        onOpenFromStart={() => {
-          const restarted = openWorkspaceFile(workspaceAccess, viewer.intent.path);
-          restartFrom.current = restarted;
-          return restarted;
-        }}
       />
     </div>
   );

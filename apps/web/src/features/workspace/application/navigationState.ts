@@ -115,7 +115,7 @@ export interface WorkspaceNavigationPort {
   openFile(path: string, line?: number, origin?: HTMLElement): WorkspaceFileIntent;
   updateFileViewer(
     intent: WorkspaceFileIntent,
-    update: Partial<Omit<WorkspaceFileViewer, "intent">>,
+    update: (viewer: WorkspaceFileViewer) => WorkspaceFileViewer,
   ): void;
   closeFile(): void;
 }

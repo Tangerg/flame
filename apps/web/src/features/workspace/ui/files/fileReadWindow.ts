@@ -19,7 +19,6 @@ import {
   type WorkspaceFileContent,
   type WorkspaceReadFileQuery,
 } from "@/features/workspace/application/workspaceQueries";
-import { openWorkspaceFile } from "@/features/workspace/public/navigation";
 import {
   type WorkspaceFileIntent,
   type WorkspaceFileLineWindow,
@@ -29,12 +28,16 @@ import {
 
 const WINDOW_RADIUS = 200;
 
-type LineWindow = Pick<WorkspaceReadFileQuery, "startLine" | "endLine" | "fromEnd">;
-
 export type FileReadPaging = ReturnType<typeof useFileReadWindow>["paging"];
 
-function initialWindow(line: number): LineWindow {
-  return line > 0 ? { startLine: line, endLine: line + WINDOW_RADIUS } : {};
+function fileReadRequest(
+  cwd: string | undefined,
+  viewer: WorkspaceFileViewer,
+): WorkspaceReadFileQuery {
+  const { path, line } = viewer.intent;
+  const window =
+    viewer.page ?? (line > 0 ? { startLine: line, endLine: line + WINDOW_RADIUS } : undefined);
+  return { cwd, path, ...window };
 }
 
 // What the accepted read shows and how many lines each adjacent page may add.
@@ -53,33 +56,13 @@ function coversWholeFile(file: { truncated?: boolean }, moreBefore: boolean, mor
   return !file.truncated && !moreBefore && !moreAfter;
 }
 
-type DisplayedRead = { request: WorkspaceReadFileQuery; viewer: WorkspaceFileViewer };
+type FileReadChange =
+  Pick<WorkspaceFileViewer, "intent"> | { readonly page: WorkspaceFileLineWindow };
 type FileScrollPosition = { mode: WorkspaceFileMode; top: number };
 type FileArrival = WorkspaceFileIntent | WorkspaceFileLineWindow;
 
-// Which read the reader shows: the exact previous read while its replacement is
-// pending, otherwise the accepted read for this request.
-function retainedFileRead({
-  read,
-  accepted,
-  previousRead,
-  previousData,
-  resolving,
-}: {
-  read: ReturnType<typeof useWorkspaceReadFile>;
-  accepted: DisplayedRead | undefined;
-  previousRead: DisplayedRead | undefined;
-  previousData: ReturnType<typeof useCachedWorkspaceReadFile>;
-  resolving: boolean;
-}) {
-  const retained = previousData !== undefined;
-  const data = previousRead ? previousData : read.data;
-  return {
-    data,
-    displayedRead: retained ? previousRead : accepted,
-    retainedPending: retained && read.isFetching,
-    loading: resolving || (data === undefined && (read.isPending || read.isPlaceholderData)),
-  };
+function applyReadChange(viewer: WorkspaceFileViewer, change: FileReadChange): WorkspaceFileViewer {
+  return "intent" in change ? change : { ...viewer, page: change.page };
 }
 
 // Local navigation keeps the exact read it replaces on screen until the new read is accepted.
@@ -87,7 +70,6 @@ export function useFileReadWindow(
   workspace: ActiveSessionWorkspaceSelection,
   viewer: WorkspaceFileViewer,
   scrollPort: RefObject<HTMLDivElement | null>,
-  onOpenFromStart: () => WorkspaceFileIntent,
   {
     visible,
     rendererAvailable,
@@ -100,44 +82,36 @@ export function useFileReadWindow(
     sourceBody: RefObject<HTMLDivElement | null>;
   },
 ) {
-  const workspaceAccess = useWorkspace();
-  const { navigation } = workspaceAccess;
+  const { navigation, errors } = useWorkspace();
   const { intent } = viewer;
   const cwd = resolvedWorkspaceCwd(workspace);
   const [transitionFor, setTransitionFor] = useState<{
     intent: WorkspaceFileIntent;
-    window?: WorkspaceFileLineWindow;
-    previous: DisplayedRead;
+    change: FileReadChange;
   }>();
   const transition = transitionFor?.intent === intent ? transitionFor : undefined;
-  const pendingPage = transition?.window;
-  const page = pendingPage ?? viewer.page;
-  const lineWindow = page ?? initialWindow(intent.line);
+  const requestedViewer = transition ? applyReadChange(viewer, transition.change) : viewer;
+  const { page, intent: requestedIntent } = requestedViewer;
   const resolving = isWorkspaceResolving(workspace);
-  const request = resolving ? undefined : { cwd, path: intent.path, ...lineWindow };
+  const request = resolving ? undefined : fileReadRequest(cwd, requestedViewer);
   const read = useWorkspaceReadFile(request);
   const acceptedData = read.isPlaceholderData ? undefined : read.data;
-  const accepted = acceptedData &&
-    request && {
-      request,
-      viewer: pendingPage ? { ...viewer, page: pendingPage } : viewer,
-    };
-  const previous = acceptedData === undefined ? transition?.previous : undefined;
-  const previousRead = previous?.viewer.intent === intent ? { ...previous, viewer } : previous;
-  // The exact origin is authoritative even if the query observer still has a placeholder.
-  const previousData = useCachedWorkspaceReadFile(previousRead?.request);
-  const { data, displayedRead, retainedPending, loading } = retainedFileRead({
-    read,
-    accepted,
-    previousRead,
-    previousData,
-    resolving,
-  });
-  const displayedViewer = displayedRead?.viewer ?? viewer;
+  // Use the current viewer's exact read while its proposed replacement is unavailable.
+  const previousRequest =
+    transition && acceptedData === undefined && !resolving
+      ? fileReadRequest(cwd, viewer)
+      : undefined;
+  const previousData = useCachedWorkspaceReadFile(previousRequest);
+  const data = previousRequest ? previousData : read.data;
+  const retainedPrevious = previousData !== undefined;
+  const retainedPending = retainedPrevious && read.isFetching;
+  const loading = resolving || (data === undefined && (read.isPending || read.isPlaceholderData));
+  const shown = acceptedData !== undefined || retainedPrevious;
+  const displayedViewer = retainedPrevious ? viewer : requestedViewer;
   const lines = shownLines(data);
   const moreBefore = lines.first > 1;
   const moreAfter = lines.later > 0;
-  const unsupported = workspaceAccess.errors.isUnsupportedFile(read.error);
+  const unsupported = errors.isUnsupportedFile(read.error);
   const wholeFile = data !== undefined && coversWholeFile(data, moreBefore, moreAfter);
   const mode = displayedViewer.mode ?? (displayedViewer.intent.line > 0 ? "source" : "rendered");
   const canRender = wholeFile && !unsupported;
@@ -145,16 +119,18 @@ export function useFileReadWindow(
   const showRendered = modeSwitch && mode === "rendered";
 
   useLayoutEffect(() => {
-    if (!transition || !visible || !acceptedData) return;
-    // An inspection captures the last accepted page, even if a replacement is in flight.
-    if (pendingPage) navigation.updateFileViewer(intent, { page: pendingPage });
-    setTransitionFor((current) => (current === transition ? undefined : current));
-  }, [acceptedData, intent, navigation, pendingPage, transition, visible]);
+    if (!transitionFor || (transition && (!visible || acceptedData === undefined))) return;
+    if (transition) {
+      navigation.updateFileViewer(intent, (current) => applyReadChange(current, transition.change));
+    }
+    setTransitionFor((current) => (current === transitionFor ? undefined : current));
+  }, [acceptedData, intent, navigation, transition, transitionFor, visible]);
 
-  const arrival = page ?? intent;
+  const arrival = displayedViewer.page ?? displayedViewer.intent;
+  const placeLine = displayedViewer.page === undefined && displayedViewer.intent.line > 0;
   const scrollMode = showRendered ? "rendered" : "source";
   const scrollData =
-    !unsupported && (page || (intent.line <= 0 && wholeFile)) ? acceptedData : undefined;
+    shown && !unsupported && (displayedViewer.page || (!placeLine && wholeFile)) ? data : undefined;
   const positions = useRef(
     new WeakMap<WorkspaceFileContent, WeakMap<FileArrival, FileScrollPosition>>(),
   );
@@ -162,13 +138,13 @@ export function useFileReadWindow(
   useLayoutEffect(() => {
     const host = scrollPort.current;
     if (!visible || !host) return;
-    if (acceptedData === undefined) {
-      if (previousData === undefined && arrived.current !== arrival) arrived.current = null;
+    if (!shown) {
+      arrived.current = null;
       return;
     }
     if (arrived.current === arrival) return;
     // FileView places positive line targets.
-    if (page || intent.line <= 0) {
+    if (!placeLine) {
       const position = scrollData && positions.current.get(scrollData)?.get(arrival);
       host.scrollTop = 0;
       if (position?.mode === scrollMode && position.top > 0) {
@@ -188,12 +164,10 @@ export function useFileReadWindow(
     }
     arrived.current = arrival;
   }, [
-    acceptedData,
     arrival,
-    page,
+    placeLine,
     scrollPort,
-    intent,
-    previousData,
+    shown,
     scrollData,
     scrollMode,
     visible,
@@ -212,14 +186,14 @@ export function useFileReadWindow(
   };
 
   const loadPage = (control: HTMLElement, window: WorkspaceFileLineWindow) => {
-    if (!displayedRead) return;
+    if (!shown) return;
     if (control.ownerDocument.activeElement === control) {
       scrollPort.current?.focus({ preventScroll: true });
     }
-    setTransitionFor({ intent, window, previous: displayedRead });
+    setTransitionFor({ intent, change: { page: window } });
   };
-  const retainReadFor = (nextIntent: WorkspaceFileIntent) => {
-    setTransitionFor(displayedRead ? { intent: nextIntent, previous: displayedRead } : undefined);
+  const goToLine = (line: number) => {
+    setTransitionFor({ intent, change: { intent: { path: intent.path, line } } });
   };
 
   const pagePending = page !== undefined && retainedPending;
@@ -227,9 +201,10 @@ export function useFileReadWindow(
     cwd,
     read,
     page,
+    targetLine: requestedIntent.line,
     data,
     loading,
-    shown: acceptedData !== undefined || previousData !== undefined,
+    shown,
     unsupported,
     wholeFile,
     mode,
@@ -237,23 +212,13 @@ export function useFileReadWindow(
     modeSwitch,
     showRendered,
     onScroll,
-    retainedPrevious: previousData !== undefined,
-    awaitingPrevious: previousRead !== undefined,
-    displayedRead,
+    retainedPrevious,
+    awaitingPrevious: previousRequest !== undefined,
     displayedViewer,
-    setDisplayedMode: (mode: WorkspaceFileMode) => {
-      if (displayedViewer.intent === intent) {
-        navigation.updateFileViewer(intent, { mode });
-        return;
-      }
-      setTransitionFor((current) => {
-        const previous = current?.previous;
-        if (current?.intent !== intent || previous?.viewer.intent !== displayedViewer.intent) {
-          return current;
-        }
-        return { ...current, previous: { ...previous, viewer: { ...previous.viewer, mode } } };
-      });
-    },
+    setDisplayedMode: (mode: WorkspaceFileMode) =>
+      navigation.updateFileViewer(intent, (current) =>
+        current.mode === mode ? current : { ...current, mode },
+      ),
     retainedPending,
     pagePending,
     moreBefore,
@@ -263,7 +228,7 @@ export function useFileReadWindow(
       later: lines.later,
       pending: pagePending,
       unavailable: read.isPlaceholderData || retainedPending,
-      fromEnd: Boolean(lineWindow.fromEnd),
+      fromEnd: Boolean(request?.fromEnd),
       loadEarlier: (event: MouseEvent<HTMLElement>) =>
         loadPage(event.currentTarget, {
           startLine: Math.max(1, lines.first - WINDOW_RADIUS),
@@ -276,9 +241,8 @@ export function useFileReadWindow(
           endLine: lines.last + lines.later,
         }),
     },
-    goToLine: (line: number) =>
-      retainReadFor(openWorkspaceFile(workspaceAccess, intent.path, line)),
-    openFromStart: () => retainReadFor(onOpenFromStart()),
+    goToLine,
+    openFromStart: () => goToLine(0),
   };
 }
 

@@ -93,7 +93,7 @@ interface ContextDockActions {
   setFileViewer: (viewer: WorkspaceFileViewer | null) => void;
   updateFileViewer: (
     intent: WorkspaceFileIntent,
-    update: Partial<Omit<WorkspaceFileViewer, "intent">>,
+    update: (viewer: WorkspaceFileViewer) => WorkspaceFileViewer,
   ) => void;
   remember: (change: Partial<WorkspaceViewMemory>) => void;
   setToolExpanded: (id: string, expanded: boolean) => void;
@@ -248,10 +248,8 @@ export function createContextDockStore() {
         updateFileViewer: (intent, update) => {
           const { fileViewer } = get();
           if (fileViewer?.intent !== intent) return;
-          const next = { ...fileViewer, ...update };
-          if (next.page !== fileViewer.page || next.mode !== fileViewer.mode) {
-            set({ fileViewer: next });
-          }
+          const next = update(fileViewer);
+          if (next !== fileViewer) set({ fileViewer: next });
         },
         remember: (change) => set((state) => ({ memory: { ...state.memory, ...change } })),
         setToolExpanded: (id, expanded) => {

@@ -43,7 +43,9 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   expect(original.mode).toBeUndefined();
 
   const page = { startLine: 201, endLine: 400 };
-  dock.store.getState().updateFileViewer(original.intent, { mode: "source", page });
+  dock.store
+    .getState()
+    .updateFileViewer(original.intent, (viewer) => ({ ...viewer, mode: "source", page }));
   const inSource = dock.store.getState().fileViewer;
   expect(inSource?.intent).toBe(original.intent);
   expect(inSource?.mode).toBe("source");
@@ -54,7 +56,9 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   dock.store.getState().activateSessionScope("second");
   const secondIntent = { ...address };
   dock.store.getState().setFileViewer({ intent: secondIntent });
-  dock.store.getState().updateFileViewer(secondIntent, { mode: "rendered" });
+  const jumped = { ...secondIntent, line: 12 };
+  dock.store.getState().updateFileViewer(secondIntent, () => ({ intent: jumped }));
+  dock.store.getState().updateFileViewer(jumped, (viewer) => ({ ...viewer, mode: "rendered" }));
   dock.store.getState().activateSessionScope("first");
   const firstAgain = dock.store.getState().fileViewer;
   expect(firstAgain?.mode).toBe("source");
@@ -64,7 +68,7 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   const reloaded = createContextDockStore();
   reloaded.activate("runtime");
   reloaded.store.getState().activateSessionScope("second");
-  expect(reloaded.store.getState().fileViewer).toEqual({ intent: address, mode: "rendered" });
+  expect(reloaded.store.getState().fileViewer).toEqual({ intent: jumped, mode: "rendered" });
   reloaded.store.getState().activateSessionScope("first");
   const restored = reloaded.store.getState().fileViewer;
   if (!restored) throw new Error("the first Session did not restore its file");
@@ -72,7 +76,9 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
 
   const reopened = { ...address };
   reloaded.store.getState().setFileViewer({ intent: reopened });
-  reloaded.store.getState().updateFileViewer(restored.intent, { mode: "source", page });
+  reloaded.store
+    .getState()
+    .updateFileViewer(restored.intent, (viewer) => ({ ...viewer, mode: "source", page }));
   const fresh = reloaded.store.getState().fileViewer;
   expect(fresh?.intent).toBe(reopened);
   expect(fresh?.mode).toBeUndefined();

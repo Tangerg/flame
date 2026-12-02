@@ -4885,8 +4885,50 @@ deadline. The serial run passed at the same deadline. The full Runtime
 suite stopped while preparing plugin packages. Native qualification
 used the Lab's bounded reads and synthetic rejection.
 
-The next reader check is returning to a retained page after leaving a
-rejected jump in that same file.
+### Return after a rejected file jump (2026-12-02)
+
+In Wails at `073769ffc`, the Files fixture retains lines 1–109 of
+`line-window.txt` when line 361 is rejected. Open `README.md` from
+Files, jump to line 3, and return twice. Only the rejection remains
+in the original reader. The attempted jump replaced its viewer
+before the file read settled.
+
+An in-reader jump, page or restart proposes a read for the captured
+viewer. That viewer supplies the retained request and reading position.
+An accepted read can replace the current viewer while the reader is
+visible. Opening another file retires that attempt. The Dock restores
+the accepted viewer from its inspection history.
+
+#### Native Wails Lab
+
+- English light at Actual Size shows the refusal and lines 1–109
+  together. Scrolling during the refusal reaches line 40 at the top
+  of the reader. After the `README.md` detour and two Escape returns,
+  line 40 is still first, the earlier range is readable, and the
+  panel picker has focus. The detour retires the rejected attempt
+  and its feedback. The exact unsent draft remains editable.
+- A later jump to 151 shows lines 151–351 and retains the **Go to
+  line** focus. Keyboard **Open from start** gives focus to the
+  complete reader. In the full-width reader, a jump to 210 keeps
+  that presentation and the trigger focus. Escape restores the
+  exact Files row and the conversation's extended draft.
+- After integrating `cd0ce6400`, the same Wails sequence kept the
+  original range through the failed jump and the second file. The
+  two Escape destinations and continued draft editing passed again.
+
+#### Repository checks
+
+Scoped Prettier, Web typecheck, the Lab build, the file-viewer contract,
+26 production bundle checks, plugin linkage, dependency boundaries
+and `git diff --check` passed. The file-viewer contract saves a
+successful jump and ignores a late update for a replaced viewer.
+The full contract run passed 91 of 93 cases. The OpenRPC and JSON
+Schema compilation cases hit the same five-second deadlines in a
+clean export of `073769ffc`. Native acceptance used the Lab's
+bounded reads and synthetic rejection.
+
+Next, follow a tool result and a delegated Run from the conversation,
+and check the return when the Dock has been resized.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
