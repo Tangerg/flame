@@ -12,7 +12,7 @@ import (
 )
 
 type rollbackRuntime interface {
-	RollbackSession(context.Context, conversation.RollbackSession) (conversation.RollbackResult, error)
+	RollbackSession(context.Context, conversation.RollbackSession) (conversation.RollbackRestoration, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 }
 
@@ -124,9 +124,9 @@ func settleRollback(
 	pending workbench.PendingSessionRollback,
 	policy mutation.ReplayPolicy,
 ) (RollbackResult, error) {
-	receipt, err := mutation.Submit(ctx, policy, pending.Replay, func(ctx context.Context) (conversation.RollbackResult, error) {
+	restoration, err := mutation.Submit(ctx, policy, pending.Replay, func(ctx context.Context) (conversation.RollbackRestoration, error) {
 		if err := store.DispatchReady(); err != nil {
-			return conversation.RollbackResult{}, err
+			return conversation.RollbackRestoration{}, err
 		}
 		return runtime.RollbackSession(ctx, pending.Request())
 	})
@@ -137,15 +137,7 @@ func settleRollback(
 		}
 		return RollbackResult{Outcome: mutation.Unknown}, fmt.Errorf("confirm original rollback: %w", err)
 	}
-	if err := receipt.Validate(); err != nil {
-		return RollbackResult{Outcome: mutation.Unknown}, fmt.Errorf("validate rollback receipt: %w", err)
-	}
-	if receipt.Session.ID != pending.SessionID || (pending.Request().FilesOnly() && len(receipt.Dropped) != 0) {
-		return RollbackResult{Outcome: mutation.Unknown}, errors.New("rollback receipt disagrees with the original command")
-	}
 	result := RollbackResult{Outcome: mutation.Confirmed}
-	text, images := receipt.FirstOpeningDraft()
-	restoration := workbench.RollbackDraft{DroppedCount: len(receipt.Dropped), OpeningText: text, OpeningImages: images}
 	if err := store.ConfirmSessionRollback(pending.SessionID, pending.CommandID, restoration); err != nil {
 		return result, fmt.Errorf("save rollback restoration: %w", err)
 	}

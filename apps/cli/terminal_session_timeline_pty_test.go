@@ -38,6 +38,8 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	const firstRequest = "A question from the oldest run"
 	const firstAnswer = "The saved answer from the oldest run"
 	const middleRequest = "The question that started a long run"
+	const evidenceLabel = "Saved evidence"
+	const transparentPixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 	const latestRequest = "The newest request"
 	const spawnItem = "item_timeline_spawn"
 	const childID = "run_z_timeline_child"
@@ -70,11 +72,16 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		case 1:
 			request = middleRequest
 		}
+		content := []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: request}}
+		if index == 1 {
+			pixel := protocol.ContentBlock{Type: protocol.ContentBlockImage, Mime: "image/png", Data: transparentPixel}
+			content = append(content, pixel, protocol.ContentBlock{Type: protocol.ContentBlockReference, Label: evidenceLabel, Text: "Captured excerpt."}, pixel)
+		}
 		artifact.Items = append(artifact.Items, protocol.ArtifactItem{
 			ID: fmt.Sprintf("item_timeline_%d", index+1), RunID: id,
 			Type: protocol.ItemTypeUserMessage, Status: protocol.ItemStatusCompleted,
 			InputOrigin: protocol.UserInputOpening, CreatedAt: openedAt,
-			Content: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: request}},
+			Content: content,
 		})
 		if index == 0 {
 			artifact.Runs[0].Capabilities.RequiredFeatures = []protocol.RunCapabilityFeature{protocol.RunCapabilityFeatureChildRuns}
@@ -174,7 +181,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		t.Fatalf("rollback did not describe the later roots: %s", dialog)
 	}
 	writeTerminalInput(t, terminal, "\x1b[B\r")
-	waitForVisibleTerminalText(t, terminal, "2 runs removed")
+	waitForVisibleTerminalText(t, terminal, "2 runs removed", "reattach 2 inline images", evidenceLabel)
 	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeDescendants: true}, childRuns)
 	if err != nil {
 		t.Fatal(err)

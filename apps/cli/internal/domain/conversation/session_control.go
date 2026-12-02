@@ -3,7 +3,6 @@ package conversation
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -54,80 +53,17 @@ func (r RollbackSession) Validate() error {
 	return nil
 }
 
-type InputContent struct {
-	Kind     protocol.ContentBlockType
-	Text     string
-	MimeType string
-	Data     []byte
+type RollbackRestoration struct {
+	DroppedCount  int    `json:"droppedCount"`
+	OpeningText   string `json:"openingText,omitzero"`
+	OpeningImages int    `json:"openingImages,omitzero"`
 }
 
-func (i InputContent) Validate() error {
-	switch i.Kind {
-	case protocol.ContentBlockText:
-		if strings.TrimSpace(i.Text) == "" || i.MimeType != "" || len(i.Data) != 0 {
-			return errors.New("text input content is malformed")
-		}
-	case protocol.ContentBlockImage:
-		if strings.TrimSpace(i.MimeType) == "" || len(i.Data) == 0 || i.Text != "" {
-			return errors.New("image input content is malformed")
-		}
-	default:
-		return fmt.Errorf("input content kind %q is invalid", i.Kind)
+func (r RollbackRestoration) ValidateFor(target RollbackTarget) error {
+	if r.DroppedCount < 0 || r.OpeningImages < 0 ||
+		(target.FilesOnly() && r.DroppedCount != 0) ||
+		(r.DroppedCount == 0 && (r.OpeningText != "" || r.OpeningImages != 0)) {
+		return errors.New("session rollback restoration contradicts the committed scope")
 	}
 	return nil
-}
-
-type DroppedRun struct {
-	RunID string
-	Input []InputContent
-}
-
-func (d DroppedRun) Validate() error {
-	if err := protocol.ValidateRunID(d.RunID); err != nil {
-		return fmt.Errorf("dropped run: %w", err)
-	}
-	for index, content := range d.Input {
-		if err := content.Validate(); err != nil {
-			return fmt.Errorf("dropped run input %d: %w", index+1, err)
-		}
-	}
-	return nil
-}
-
-type RollbackResult struct {
-	Session Session
-	Dropped []DroppedRun
-}
-
-func (r RollbackResult) Validate() error {
-	seen := make(map[string]struct{}, len(r.Dropped))
-	for index, run := range r.Dropped {
-		if err := run.Validate(); err != nil {
-			return fmt.Errorf("rollback result dropped run %d: %w", index+1, err)
-		}
-		if _, duplicate := seen[run.RunID]; duplicate {
-			return fmt.Errorf("rollback result repeats run %q", run.RunID)
-		}
-		seen[run.RunID] = struct{}{}
-	}
-	return nil
-}
-
-func (r RollbackResult) FirstOpeningDraft() (text string, images int) {
-	for _, run := range r.Dropped {
-		if len(run.Input) == 0 {
-			continue
-		}
-		var parts []string
-		for _, content := range run.Input {
-			switch content.Kind {
-			case protocol.ContentBlockText:
-				parts = append(parts, content.Text)
-			case protocol.ContentBlockImage:
-				images++
-			}
-		}
-		return strings.Join(parts, "\n\n"), images
-	}
-	return "", 0
 }

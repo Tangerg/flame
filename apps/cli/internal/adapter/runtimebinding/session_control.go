@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/base64"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -13,63 +15,88 @@ import (
 
 var _ session.TransferService = (*Connection)(nil)
 
-func (r *Connection) RollbackSession(ctx context.Context, input conversation.RollbackSession) (conversation.RollbackResult, error) {
+func (r *Connection) RollbackSession(ctx context.Context, input conversation.RollbackSession) (conversation.RollbackRestoration, error) {
 	if err := input.Validate(); err != nil {
-		return conversation.RollbackResult{}, err
+		return conversation.RollbackRestoration{}, err
 	}
 	options, err := r.commandOptionsFor(input.CommandID)
 	if err != nil {
-		return conversation.RollbackResult{}, err
+		return conversation.RollbackRestoration{}, err
 	}
 	response, err := r.client.RollbackSession(ctx, input.Parameters(), options)
 	if err != nil {
-		return conversation.RollbackResult{}, classifyError(err)
+		return conversation.RollbackRestoration{}, classifyError(err)
 	}
-	if response == nil || response.Session == nil {
-		return conversation.RollbackResult{}, runtimeContractViolation("rollback session returned an incomplete result")
-	}
-	result := conversation.RollbackResult{
-		Session: projectSession(*response.Session),
-		Dropped: make([]conversation.DroppedRun, 0, len(response.DroppedRuns)),
-	}
-	if result.Session.ID != input.SessionID {
-		return conversation.RollbackResult{}, runtimeContractViolation("rollback session returned session %q for %q", result.Session.ID, input.SessionID)
-	}
-	for _, dropped := range response.DroppedRuns {
-		if dropped.Run.SessionID != input.SessionID {
-			return conversation.RollbackResult{}, runtimeContractViolation(
-				"rollback session %q returned dropped run %q from %q",
-				input.SessionID, dropped.Run.ID, dropped.Run.SessionID,
-			)
-		}
-		projected, err := projectDroppedRun(dropped)
-		if err != nil {
-			return conversation.RollbackResult{}, runtimeContractViolation("rollback session returned an invalid dropped run: %v", err)
-		}
-		result.Dropped = append(result.Dropped, projected)
-	}
-	return result, nil
+	return rollbackRestoration(input.RollbackTarget, response)
 }
 
-func projectDroppedRun(value protocol.DroppedRun) (conversation.DroppedRun, error) {
-	projected := conversation.DroppedRun{RunID: value.Run.ID, Input: make([]conversation.InputContent, 0, len(value.UserInput))}
-	for index, content := range value.UserInput {
-		switch content.Type {
-		case protocol.ContentBlockText:
-			projected.Input = append(projected.Input, conversation.InputContent{Kind: content.Type, Text: content.Text})
-		case protocol.ContentBlockReference:
-			projected.Input = append(projected.Input, conversation.InputContent{Kind: protocol.ContentBlockText, Text: referenceText(content)})
-		case protocol.ContentBlockImage:
-			data, err := base64.StdEncoding.DecodeString(content.Data)
-			if err != nil {
-				return conversation.DroppedRun{}, fmt.Errorf("rollback dropped run %s image %d: %w", value.Run.ID, index+1, err)
+func rollbackRestoration(target conversation.RollbackTarget, response *protocol.RollbackSessionResponse) (conversation.RollbackRestoration, error) {
+	if response == nil || response.Session == nil {
+		return conversation.RollbackRestoration{}, runtimeContractViolation("rollback session returned an incomplete result")
+	}
+	if response.Session.ID != target.SessionID {
+		return conversation.RollbackRestoration{}, runtimeContractViolation("rollback session returned session %q for %q", response.Session.ID, target.SessionID)
+	}
+	seen := make(map[string]struct{}, len(response.DroppedRuns))
+	var opening []protocol.ContentBlock
+	for _, dropped := range response.DroppedRuns {
+		if dropped.Run.SessionID != target.SessionID {
+			return conversation.RollbackRestoration{}, runtimeContractViolation("rollback session %q returned dropped run %q from %q", target.SessionID, dropped.Run.ID, dropped.Run.SessionID)
+		}
+		if _, duplicate := seen[dropped.Run.ID]; duplicate {
+			return conversation.RollbackRestoration{}, runtimeContractViolation("rollback session repeats dropped run %q", dropped.Run.ID)
+		}
+		seen[dropped.Run.ID] = struct{}{}
+		for index, part := range dropped.UserInput {
+			if part.Type != protocol.ContentBlockImage {
+				continue
 			}
-			projected.Input = append(projected.Input, conversation.InputContent{Kind: content.Type, MimeType: content.Mime, Data: data})
-		default:
-			return conversation.DroppedRun{}, fmt.Errorf("rollback dropped run %s content %d has unsupported type %q", value.Run.ID, index+1, content.Type)
+			if err := validateRollbackImage(part.Data); err != nil {
+				return conversation.RollbackRestoration{}, runtimeContractViolation("rollback dropped run %s image %d: %v", dropped.Run.ID, index+1, err)
+			}
+		}
+		if len(opening) == 0 {
+			opening = dropped.UserInput
 		}
 	}
-	return projected, nil
+	restoration := conversation.RollbackRestoration{DroppedCount: len(response.DroppedRuns)}
+	var text []string
+	for _, part := range opening {
+		switch part.Type {
+		case protocol.ContentBlockText:
+			text = append(text, part.Text)
+		case protocol.ContentBlockReference:
+			text = append(text, referenceText(part))
+		case protocol.ContentBlockImage:
+			restoration.OpeningImages++
+		}
+	}
+	restoration.OpeningText = strings.Join(text, "\n\n")
+	if err := restoration.ValidateFor(target); err != nil {
+		return conversation.RollbackRestoration{}, runtimeContractViolation("rollback session: %v", err)
+	}
+	return restoration, nil
+}
+
+func validateRollbackImage(encoded string) error {
+	encoded = strings.ReplaceAll(encoded, "\r", "")
+	encoded = strings.ReplaceAll(encoded, "\n", "")
+	if encoded == "" {
+		return errors.New("empty image data")
+	}
+	// A receipt needs only the image count. Full chunks end on a base64
+	// quantum and only the final chunk may contain padding.
+	const decodedChunkBytes = 3 << 10
+	var decoded [decodedChunkBytes]byte
+	width := base64.StdEncoding.EncodedLen(len(decoded))
+	for len(encoded) > width {
+		if _, err := base64.RawStdEncoding.Decode(decoded[:], []byte(encoded[:width])); err != nil {
+			return err
+		}
+		encoded = encoded[width:]
+	}
+	_, err := base64.StdEncoding.Decode(decoded[:], []byte(encoded))
+	return err
 }
 
 func (r *Connection) ExportSession(ctx context.Context, request session.ExportRequest) (session.Document, error) {

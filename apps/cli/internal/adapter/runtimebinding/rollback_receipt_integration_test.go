@@ -23,12 +23,12 @@ type interruptedRollbackReply struct {
 	disconnect context.CancelFunc
 }
 
-func (r interruptedRollbackReply) RollbackSession(ctx context.Context, request conversation.RollbackSession) (conversation.RollbackResult, error) {
+func (r interruptedRollbackReply) RollbackSession(ctx context.Context, request conversation.RollbackSession) (conversation.RollbackRestoration, error) {
 	if _, err := r.Connection.RollbackSession(ctx, request); err != nil {
-		return conversation.RollbackResult{}, err
+		return conversation.RollbackRestoration{}, err
 	}
 	r.disconnect()
-	return conversation.RollbackResult{}, conversation.ErrDisconnected
+	return conversation.RollbackRestoration{}, conversation.ErrDisconnected
 }
 
 func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {

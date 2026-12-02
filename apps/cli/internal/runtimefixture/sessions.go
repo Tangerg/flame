@@ -348,18 +348,18 @@ func (r *Runtime) ForkSession(ctx context.Context, in conversation.ForkSession, 
 	return meta, nil
 }
 
-func (r *Runtime) RollbackSession(ctx context.Context, in conversation.RollbackSession) (conversation.RollbackResult, error) {
+func (r *Runtime) RollbackSession(ctx context.Context, in conversation.RollbackSession) (conversation.RollbackRestoration, error) {
 	if err := in.Validate(); err != nil {
-		return conversation.RollbackResult{}, fmt.Errorf("mock: %w", err)
+		return conversation.RollbackRestoration{}, fmt.Errorf("mock: %w", err)
 	}
 	if err := context.Cause(ctx); err != nil {
-		return conversation.RollbackResult{}, err
+		return conversation.RollbackRestoration{}, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	state := r.sessions[in.SessionID]
 	if state == nil {
-		return conversation.RollbackResult{}, fmt.Errorf("%w: %s", conversation.ErrSessionNotFound, in.SessionID)
+		return conversation.RollbackRestoration{}, fmt.Errorf("%w: %s", conversation.ErrSessionNotFound, in.SessionID)
 	}
 	var lastRoot string
 	for _, id := range slices.Backward(state.runs) {
@@ -369,28 +369,30 @@ func (r *Runtime) RollbackSession(ctx context.Context, in conversation.RollbackS
 		}
 	}
 	if in.ExpectedLastRootRunID != lastRoot || in.ExpectedWorkspacePath != state.meta.Workspace.Path {
-		return conversation.RollbackResult{}, conversation.ErrRevisionConflict
+		return conversation.RollbackRestoration{}, conversation.ErrRevisionConflict
 	}
 	if state.active != "" {
-		return conversation.RollbackResult{}, fmt.Errorf("%w: %s", conversation.ErrSessionBusy, in.SessionID)
+		return conversation.RollbackRestoration{}, fmt.Errorf("%w: %s", conversation.ErrSessionBusy, in.SessionID)
 	}
 	if in.FilesOnly() {
-		return conversation.RollbackResult{Session: state.meta}, nil
+		return conversation.RollbackRestoration{}, nil
 	}
 	keep := -1
 	if in.ToRunID != "" {
 		keep = slices.Index(state.runs, in.ToRunID)
 		if keep < 0 {
-			return conversation.RollbackResult{}, fmt.Errorf("%w: %s", conversation.ErrRunNotFound, in.ToRunID)
+			return conversation.RollbackRestoration{}, fmt.Errorf("%w: %s", conversation.ErrRunNotFound, in.ToRunID)
 		}
 	}
 	droppedIDs := slices.Clone(state.runs[keep+1:])
 	droppedSet := make(map[string]struct{}, len(droppedIDs))
-	result := conversation.RollbackResult{Dropped: make([]conversation.DroppedRun, 0, len(droppedIDs))}
+	result := conversation.RollbackRestoration{DroppedCount: len(droppedIDs)}
 	planAtRun := maps.Clone(state.planAtRun)
 	for _, runID := range droppedIDs {
 		droppedSet[runID] = struct{}{}
-		result.Dropped = append(result.Dropped, state.droppedRun(runID))
+		if result.OpeningText == "" && result.OpeningImages == 0 {
+			result.OpeningText, result.OpeningImages = state.droppedOpening(runID)
+		}
 		delete(planAtRun, runID)
 	}
 	runs := slices.Clone(state.runs[:keep+1])
@@ -406,17 +408,16 @@ func (r *Runtime) RollbackSession(ctx context.Context, in conversation.RollbackS
 	}
 	plan, err := commitNextPlan(state.plan, state.meta.ID, r.now(), steps)
 	if err != nil {
-		return conversation.RollbackResult{}, fmt.Errorf("mock: rollback Plan: %w", err)
+		return conversation.RollbackRestoration{}, fmt.Errorf("mock: rollback Plan: %w", err)
 	}
 	meta := state.meta
 	meta.UpdatedAt = r.now()
 	meta, err = nextSessionMeta(state.meta, meta)
 	if err != nil {
-		return conversation.RollbackResult{}, err
+		return conversation.RollbackRestoration{}, err
 	}
-	result.Session = meta
-	if err := result.Validate(); err != nil {
-		return conversation.RollbackResult{}, fmt.Errorf("mock: %w", err)
+	if err := result.ValidateFor(in.RollbackTarget); err != nil {
+		return conversation.RollbackRestoration{}, fmt.Errorf("mock: %w", err)
 	}
 	for _, runID := range droppedIDs {
 		delete(r.runs, runID)
@@ -429,15 +430,19 @@ func (r *Runtime) RollbackSession(ctx context.Context, in conversation.RollbackS
 	return result, nil
 }
 
-func (s *sessionState) droppedRun(runID string) conversation.DroppedRun {
-	dropped := conversation.DroppedRun{RunID: runID}
+func (s *sessionState) droppedOpening(runID string) (string, int) {
 	for _, block := range s.items {
-		if block.RunID == runID && block.Kind == conversation.BlockUser && strings.TrimSpace(block.Text) != "" {
-			dropped.Input = append(dropped.Input, conversation.InputContent{Kind: protocol.ContentBlockText, Text: block.Text})
-			break
+		if block.RunID == runID && block.Kind == conversation.BlockUser {
+			var images int
+			for _, attachment := range block.Attachments {
+				if attachment.Kind == protocol.ContentBlockImage {
+					images++
+				}
+			}
+			return block.Text, images
 		}
 	}
-	return dropped
+	return "", 0
 }
 
 type forkBoundary struct {

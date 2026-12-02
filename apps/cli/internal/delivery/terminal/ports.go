@@ -26,7 +26,7 @@ type Runtime interface {
 	CreateSession(context.Context, string) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession, authoring.CommandID) (conversation.Session, error)
-	RollbackSession(context.Context, conversation.RollbackSession) (conversation.RollbackResult, error)
+	RollbackSession(context.Context, conversation.RollbackSession) (conversation.RollbackRestoration, error)
 	DeleteSession(context.Context, conversation.DeleteSession) error
 	GetRunAcceptance(context.Context, protocol.GetRunAcceptanceRequest) (protocol.RunAcceptance, error)
 	StartRun(context.Context, authoring.StartRun) (conversation.SegmentStream, error)

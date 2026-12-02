@@ -10,21 +10,15 @@ import (
 )
 
 type PendingSessionRollback struct {
-	CommandID             authoring.CommandID   `json:"commandId"`
-	SessionID             string                `json:"sessionId"`
-	ToRunID               string                `json:"toRunId,omitzero"`
-	Scope                 protocol.RestoreType  `json:"scope"`
-	ExpectedLastRootRunID string                `json:"expectedLastRootRunId"`
-	ExpectedWorkspacePath string                `json:"expectedWorkspacePath"`
-	StagedAt              time.Time             `json:"stagedAt"`
-	Replay                authoring.ReplayGuard `json:"replay"`
-	Restoration           *RollbackDraft        `json:"restoration,omitzero"`
-}
-
-type RollbackDraft struct {
-	DroppedCount  int    `json:"droppedCount"`
-	OpeningText   string `json:"openingText,omitzero"`
-	OpeningImages int    `json:"openingImages,omitzero"`
+	CommandID             authoring.CommandID               `json:"commandId"`
+	SessionID             string                            `json:"sessionId"`
+	ToRunID               string                            `json:"toRunId,omitzero"`
+	Scope                 protocol.RestoreType              `json:"scope"`
+	ExpectedLastRootRunID string                            `json:"expectedLastRootRunId"`
+	ExpectedWorkspacePath string                            `json:"expectedWorkspacePath"`
+	StagedAt              time.Time                         `json:"stagedAt"`
+	Replay                authoring.ReplayGuard             `json:"replay"`
+	Restoration           *conversation.RollbackRestoration `json:"restoration,omitzero"`
 }
 
 func (p PendingSessionRollback) Validate() error {
@@ -44,12 +38,8 @@ func (p PendingSessionRollback) Validate() error {
 	if !p.Replay.Protected() || !p.Replay.Until().After(p.StagedAt) {
 		return errors.New("session rollback replay guarantee is incomplete")
 	}
-	if value := p.Restoration; value != nil {
-		if value.DroppedCount < 0 || value.OpeningImages < 0 ||
-			(request.FilesOnly() && value.DroppedCount != 0) ||
-			(value.DroppedCount == 0 && (value.OpeningText != "" || value.OpeningImages != 0)) {
-			return errors.New("session rollback restoration contradicts the committed scope")
-		}
+	if p.Restoration != nil {
+		return p.Restoration.ValidateFor(request.RollbackTarget)
 	}
 	return nil
 }
@@ -111,7 +101,7 @@ func (s *Store) StageSessionRollback(pending PendingSessionRollback) error {
 	return s.commitSessions([]sessionUpdate{update})
 }
 
-func (s *Store) ConfirmSessionRollback(sessionID string, commandID authoring.CommandID, restoration RollbackDraft) error {
+func (s *Store) ConfirmSessionRollback(sessionID string, commandID authoring.CommandID, restoration conversation.RollbackRestoration) error {
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
 		return err
 	}
