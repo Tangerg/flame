@@ -227,16 +227,12 @@ func (c *connector) checkIssueApproval(ctx context.Context, work issueDeliveryRe
 	if digest != work.Digest {
 		return refused(refusalConflict, "verification evidence changed before approval")
 	}
-	return c.checkIssueHead(ctx, work)
-}
-
-func (c *connector) checkIssueHead(ctx context.Context, work issueDeliveryRecord) error {
-	head, err := c.issueBranchHead(ctx)
+	matches, err := c.matchesCapturedIssueHead(ctx, work)
 	if err != nil {
 		return err
 	}
-	if head != work.Head {
-		return refused(refusalConflict, "the upstream branch head changed after verification")
+	if !matches {
+		return refused(refusalConflict, capturedIssueHeadChanged)
 	}
 	return nil
 }

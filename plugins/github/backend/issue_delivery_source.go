@@ -19,6 +19,7 @@ import (
 )
 
 const issueDeliveryVariable = "GITHUB_ISSUE_DELIVERY"
+const capturedIssueHeadChanged = "the upstream branch head changed after verification"
 
 type issueDeliveryPolicy struct {
 	Repository string `json:"repository"`
@@ -219,6 +220,11 @@ func (c *connector) currentIssue(ctx context.Context, work issueDeliveryRecord, 
 func issueAccessLost(err error) bool {
 	r, ok := errors.AsType[*framecall.Refusal](err)
 	return ok && (r.Code == refusalNotFound || r.Code == refusalUnauthorized || r.Code == refusalForbidden)
+}
+
+func (c *connector) matchesCapturedIssueHead(ctx context.Context, work issueDeliveryRecord) (bool, error) {
+	head, err := c.issueBranchHead(ctx)
+	return head == work.Head, err
 }
 
 func (c *connector) issueBranchHead(ctx context.Context) (string, error) {

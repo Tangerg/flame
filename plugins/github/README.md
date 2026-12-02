@@ -184,6 +184,8 @@ the first Run starts. Issue Runs share the project’s pause and admission limit
 Each Run uses its own retained, detached worktree and can read and search that
 commit. Project checks run in the configured offline sandbox. The report needs
 passing local checks and a complete, passing GitHub check list for the same SHA.
+When a refresh finds that the upstream branch moved on, the delivery keeps the
+original report and SHA for inspection and stops offering approval.
 
 The approval button shows exactly which comment will be posted to the original
 Issue. Flame records the approval against the report and checks access, the

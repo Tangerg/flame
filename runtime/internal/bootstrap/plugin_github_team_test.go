@@ -291,4 +291,23 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	if board := readBoard(project.ID); len(board.Grants) != 0 {
 		t.Fatal("the replacement credential inherited the previous team invitations")
 	}
+
+	fixture.reconcileSecond.Store(true)
+	fixture.webhook(t, port, "discover-second-team-issue", githubIssueFixtureSecret, http.StatusNoContent)
+	ready := waitIssueDelivery(t, list, "42", "ready")
+	fixture.headChanged.Store(true)
+	fixture.webhook(t, port, "refresh-after-main-advanced", githubIssueFixtureSecret, http.StatusNoContent)
+	stale := waitIssueDelivery(t, list, "42", "blocked")
+	if stale.Reason == nil || !strings.Contains(*stale.Reason, "branch head changed") ||
+		stale.Head == nil || *stale.Head != fixture.head || stale.Ci == nil || stale.Ci.Status != "passed" ||
+		stale.Draft == nil || !reflect.DeepEqual(stale.Draft, ready.Draft) ||
+		stale.Digest == nil || !reflect.DeepEqual(stale.Digest, ready.Digest) {
+		t.Fatalf("stale report did not explain the changed branch and retain its original evidence: %+v", stale)
+	}
+	assertIssueDeliveryRefused(t, call("publish-issue-delivery", "obsolete-team-delivery", map[string]string{
+		"id": stale.Id, "digest": *stale.Digest,
+	}), "conflict", "not ready")
+	if fixture.posts.Load() != 1 {
+		t.Fatal("head refresh posted a stale report")
+	}
 }

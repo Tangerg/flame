@@ -242,6 +242,14 @@ func (c *connector) verifyIssueDelivery(ctx context.Context, work *issueDelivery
 	if work.CI != nil && !refreshCI {
 		return false, nil
 	}
+	matches, err := c.matchesCapturedIssueHead(ctx, *work)
+	if err != nil {
+		return false, err
+	}
+	if !matches {
+		work.Status, work.Reason = issueBlocked, capturedIssueHeadChanged
+		return true, nil
+	}
 	ci, err := c.issueCI(ctx, *work)
 	if ctx.Err() != nil {
 		return false, ctx.Err()
