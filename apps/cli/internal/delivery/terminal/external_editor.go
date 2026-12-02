@@ -127,7 +127,7 @@ func readEditedDraft(path string) (string, error) {
 	if !utf8.Valid(content) || bytes.IndexByte(content, 0) >= 0 {
 		return "", errors.New("edited draft is not valid text")
 	}
-	return strings.TrimRight(string(content), "\r\n"), nil
+	return string(content), nil
 }
 
 func openedDraftError(err error) error {

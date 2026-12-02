@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -159,6 +160,47 @@ func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) { requireSubmittedInputSequence(t, binary, size, test) })
+	}
+}
+
+func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	capture := filepath.Join(t.TempDir(), "editor-input.md")
+	environment := terminalTestEnvironment(t, map[string]string{
+		"TERM": "xterm-256color", "XDG_CONFIG_HOME": t.TempDir(),
+		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
+		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1",
+		"FLAME_EDITOR":            `sh -c 'cp "$1" "$FLAME_TEST_EDITOR_INPUT"' sh`,
+		"FLAME_TEST_EDITOR_INPUT": capture,
+	})
+	workspace := t.TempDir()
+	endpoint := runtimefixture.StartService(t, workspace, environment)
+	session, err := ptytest.Start(t.Context(), ptytest.Config{
+		Size: ptytest.Size{Cols: 96, Rows: 28}, Env: append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint),
+	}, buildProductionBinary(t), "--workspace", workspace, "--mouse=false", "--notifications=false")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	const original = "First paragraph.\n\n"
+	if _, err := io.WriteString(session, "\x1b[200~"+original+"\x1b[201~\x05"); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "updated prompt from external editor")
+	const tail = "Second paragraph."
+	if _, err := io.WriteString(session, tail+"\x05"); err != nil {
+		t.Fatal(err)
+	}
+	quitInteractiveSession(t, session)
+	got, err := os.ReadFile(capture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != original+tail {
+		t.Fatalf("second editor input = %q; want %q", got, original+tail)
 	}
 }
 
