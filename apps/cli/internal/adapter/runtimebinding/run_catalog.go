@@ -60,6 +60,27 @@ func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) 
 	return projectRunPage(page, query, limit)
 }
 
+func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]conversation.Run, error) {
+	query := conversation.RunQuery{
+		SessionID:          sessionID,
+		IncludeDescendants: r.profile.Supports(protocol.FeatureChildRuns),
+		PageSize:           conversation.MaximumPageSize(),
+	}
+	var result []conversation.Run
+	for {
+		page, err := r.ListRuns(ctx, query)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, page.Items...)
+		if page.NextCursor == "" {
+			slices.Reverse(result)
+			return result, nil
+		}
+		query.Cursor = page.NextCursor
+	}
+}
+
 func projectRunPage(page *protocol.Page[protocol.RunRef], query conversation.RunQuery, limit int) (conversation.RunPage, error) {
 	if page == nil {
 		return conversation.RunPage{}, runtimeContractViolation("list runs returned a nil page")

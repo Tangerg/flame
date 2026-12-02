@@ -54,7 +54,7 @@ type QueryInterruptReader interface {
 
 type queryRunReader interface {
 	Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error)
-	RunsWithAncestors(ctx context.Context, runIDs []identity.RunID) ([]run.Run, error)
+	RunsForItems(ctx context.Context, itemIDs []identity.ItemID) ([]run.Run, error)
 	PageRuns(ctx context.Context, sessionID identity.SessionID, statuses []run.State, includeDescendants bool, before *run.PageAnchor, limit int) ([]run.Run, error)
 }
 
@@ -180,7 +180,7 @@ func (c *QueryCoordinator) ListItemPage(ctx context.Context, scope ItemScope, or
 			return err
 		}
 
-		runs, err := c.runs.RunsWithAncestors(ctx, referencedRuns(page.Items))
+		runs, err := c.runs.RunsForItems(ctx, page.ItemIDs())
 		if err != nil {
 			return err
 		}
@@ -264,12 +264,10 @@ func (i ItemScope) cursorFilters(order transcript.SequenceOrder) ([]string, erro
 	}
 }
 
-func referencedRuns(items []transcript.Item) []identity.RunID {
-	var out []identity.RunID
-	for _, item := range items {
-		if !item.RunID().IsZero() && !slices.Contains(out, item.RunID()) {
-			out = append(out, item.RunID())
-		}
+func (p ItemPage) ItemIDs() []identity.ItemID {
+	out := make([]identity.ItemID, 0, len(p.Items))
+	for _, item := range p.Items {
+		out = append(out, item.ID())
 	}
 	return out
 }

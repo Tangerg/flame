@@ -11074,7 +11074,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-02.2\""
+          "value": "\"2026-12-02.3\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -14091,7 +14091,7 @@
             },
             {
               "name": "Runs",
-              "type": "[]RunSummary",
+              "type": "[]RunRef",
               "tag": "json:\"runs\""
             }
           ]

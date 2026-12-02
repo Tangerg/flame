@@ -17,9 +17,11 @@
 | Installed React component  | `@flame/component-sdk`                                               |
 | Shared controls and glyphs | `@flame/ui`, `@flame/icons/react`                                    |
 
-Runtime Protocol `2026-12-02.2` returns recent Items in `sessions.snapshot`.
+Runtime Protocol `2026-12-02.3` returns recent Items in `sessions.snapshot`.
 Pass a returned `beforeItems` cursor to `items.list` with the same Session scope
 and descending order to read earlier Items. Both reads accept `itemByteLimit`.
+Item pages include the full Run references they need. Browse the complete Run
+catalog with `runs.list`.
 To subscribe with a snapshot, send `snapshot: {}` or an object containing that
 limit. Omit the field to subscribe without one. Update SDK callers together
 with Runtime. User Items and Session Artifact v34 carry `inputOrigin`. Use a

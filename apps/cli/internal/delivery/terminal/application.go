@@ -546,6 +546,7 @@ func (a *app) dismissCompletion() { a.completion.popup.Dismiss() }
 func (a *app) currentTranscript() *transcriptView { return a.transcript }
 
 func (a *app) presentTranscript(transcript *transcriptView) *transcriptView {
+	a.timeline.dialog.Dismiss()
 	previous := a.transcript
 	a.transcript = transcript
 	a.wireTranscript(transcript)

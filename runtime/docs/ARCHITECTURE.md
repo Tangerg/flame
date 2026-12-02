@@ -165,7 +165,13 @@ After retirement, an observer follows a committed Scope terminal log to its
 end. Retiring a tree that still has no Scope exit stops its observer, and
 Runtime shutdown joins the observation group before closing persistence.
 
-Cold stream recovery uses `runs.subscribe` with `snapshot: true`. The tree owner fences its durable commits and event publication while the Session use case reads material and the successor tail attaches. The reply contains both the snapshot and its tail head; a replay cursor is mutually exclusive with this mode. Ordinary replay retains the consumed cursor. Waiting for the fence revalidates the addressed Segment so a replacement cannot be paired with an old tail.
+Cold stream recovery uses `runs.subscribe` with `snapshot: {}`. The tree
+owner fences commits and event publication while Runtime captures the recent
+Session window and attaches the successor tail. The reply carries the window,
+its earlier-Item cursor, and its event head. Waiting for the fence revalidates
+the addressed Segment so the snapshot and tail belong to the same execution.
+Ordinary replay omits the snapshot request and supplies the consumed event
+cursor.
 
 Usage accumulates across the execution tree for accounting. Each member retains its own terminal outcome.
 

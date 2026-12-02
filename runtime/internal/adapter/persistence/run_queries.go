@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -259,21 +260,45 @@ func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restricti
 	})
 }
 
-func (r *RunStore) RunsWithAncestors(ctx context.Context, runIDs []identity.RunID) ([]rundomain.Run, error) {
+func (r *RunStore) RunsForItems(ctx context.Context, itemIDs []identity.ItemID) ([]rundomain.Run, error) {
+	if len(itemIDs) == 0 {
+		return nil, nil
+	}
+	filter, args := itemRunFilter(itemIDs)
+	return r.runsWithAncestors(ctx, filter, args)
+}
+
+func (r *RunStore) SessionRecoveryRuns(ctx context.Context, sessionID identity.SessionID, itemIDs []identity.ItemID) ([]rundomain.Run, error) {
+	// The preceding root can provide a rollback checkpoint even when its Items are outside the window.
+	const latestRootWithPredecessor = 2
+	filter := `session_id = ? AND (state != ? OR run_id IN (
+		SELECT run_id FROM runs WHERE session_id = ? AND ` + rootRunPredicate + `
+		ORDER BY created_at DESC, run_id DESC LIMIT ?
+	)`
+	args := []any{sessionID, rundomain.Finished, sessionID, latestRootWithPredecessor}
+	if len(itemIDs) != 0 {
+		items, values := itemRunFilter(itemIDs)
+		filter += " OR (" + items + ")"
+		args = append(args, values...)
+	}
+	return r.runsWithAncestors(ctx, filter+")", args)
+}
+
+func itemRunFilter(items []identity.ItemID) (string, []any) {
+	values := placeholders(len(items))
+	args := make([]any, len(items))
+	for index, item := range items {
+		args[index] = item
+	}
+	return `run_id IN (SELECT run_id FROM history_items WHERE item_id IN (` + values + `))
+		OR spawned_by_item_id IN (` + values + `)`, slices.Concat(args, args)
+}
+
+func (r *RunStore) runsWithAncestors(ctx context.Context, filter string, args []any) ([]rundomain.Run, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]rundomain.Run, error) {
-		if len(runIDs) == 0 {
-			return nil, nil
-		}
-		args := make([]any, 0, len(runIDs))
-		for _, id := range runIDs {
-			if err := validateResource("read Runs with ancestors", id); err != nil {
-				return nil, err
-			}
-			args = append(args, id)
-		}
 		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH RECURSIVE lineage(run_id, parent_run_id) AS (
 			SELECT run_id, parent_run_id FROM runs
-			 WHERE run_id IN (`+placeholders(len(runIDs))+`)
+			 WHERE `+filter+`
 			UNION
 			SELECT parent.run_id, parent.parent_run_id
 			  FROM runs AS parent
@@ -283,7 +308,7 @@ func (r *RunStore) RunsWithAncestors(ctx context.Context, runIDs []identity.RunI
 		 FROM runs AS r
 		 `+runReadJoins+`
 		 WHERE r.run_id IN (SELECT run_id FROM lineage)
-		 ORDER BY r.created_at DESC, r.run_id DESC`, args...)
+		 ORDER BY r.created_at, r.run_id`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: read runs with ancestors: %w", err)
 		}

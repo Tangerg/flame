@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -48,11 +49,11 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 		}
 		return started, collectRunEvents(events)
 	}
-	var latest string
+	var completedRuns []string
 	for turn := range turns {
 		started, events := start(turn + 1)
 		waitForRunEvents(t, events, "long session turn")
-		latest = started.RunID
+		completedRuns = append(completedRuns, started.RunID)
 	}
 	rpc, err := runtimehttp.NewRPCHandler(host.Endpoint())
 	if err != nil {
@@ -74,15 +75,14 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopen long session: %v", err)
 	}
-	if snapshot.Session.ID != session.ID || len(snapshot.Items) == 0 || snapshot.Items[len(snapshot.Items)-1].RunID != latest {
+	if snapshot.Session.ID != session.ID || len(snapshot.Items) == 0 || snapshot.Items[len(snapshot.Items)-1].RunID != completedRuns[turns-1] {
 		t.Fatalf("reopened tail omitted the most recent Run: %+v", snapshot.Session)
 	}
 	if snapshot.BeforeItems == "" {
 		t.Fatal("recent items did not provide a continuation for older history")
 	}
-	seen := make(map[string]struct{}, turns*2)
-	for _, item := range snapshot.Items {
-		seen[item.ID] = struct{}{}
+	if slices.ContainsFunc(snapshot.Runs, func(run protocol.RunRef) bool { return run.ID == completedRuns[0] }) {
+		t.Fatal("initial snapshot included an older Run outside its history window")
 	}
 	model.holdNext.Store(true)
 	newer, original := start(turns + 1)
@@ -94,9 +94,17 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	if err != nil || attached.Snapshot == nil || attached.Snapshot.BeforeItems == "" {
 		t.Fatalf("attach to the Run with a bounded snapshot: %v", err)
 	}
+	seen := make(map[string]struct{}, turns*2+1)
+	for _, item := range attached.Snapshot.Items {
+		seen[item.ID] = struct{}{}
+	}
+	if _, found := seen[newer.UserItemID]; !found {
+		t.Fatal("live snapshot omitted the Run's committed opening Item")
+	}
 	live := collectRunEvents(stream)
 	release()
-	for before := snapshot.BeforeItems; before != ""; {
+	var openedOldestRun bool
+	for before := attached.Snapshot.BeforeItems; before != ""; {
 		page, err := client.ListItems(t.Context(), protocol.ListItemsRequest{
 			Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID},
 			Order: protocol.ItemOrderDesc, ItemReadWindow: window, PageQuery: protocol.PageQuery{Cursor: before},
@@ -108,12 +116,18 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 			if _, repeated := seen[item.ID]; repeated || item.RunID == newer.RunID {
 				t.Fatalf("history continuation repeated an Item or crossed its live boundary: %s", item.ID)
 			}
+			if !slices.ContainsFunc(page.Runs, func(run protocol.RunRef) bool { return run.ID == item.RunID }) {
+				t.Fatalf("history page omitted the Run for Item %s", item.ID)
+			}
+			if item.RunID == completedRuns[0] {
+				openedOldestRun = true
+			}
 			seen[item.ID] = struct{}{}
 		}
 		before = page.NextCursor
 	}
-	if len(seen) != turns*2 {
-		t.Fatalf("history continuation yielded %d distinct Items, want %d", len(seen), turns*2)
+	if len(seen) != turns*2+1 || !openedOldestRun {
+		t.Fatalf("history continuation yielded %d Items with oldest Run %t, want %d Items through oldest Run", len(seen), openedOldestRun, turns*2+1)
 	}
 	waitForRunEvents(t, original, "original live observation")
 	var liveMessages int

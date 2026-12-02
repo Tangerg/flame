@@ -25,6 +25,7 @@ import { runtimeItem } from "@/features/agent/adapters/runtimeAgentFacts";
 import { reduceAgentEvent } from "@/features/agent/application/fold/reducer";
 import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
+import { selectRootRollbackBoundary } from "@/features/agent/application/view/runTree";
 import { type AgentSessionView } from "@/features/agent/public/sessionView";
 import {
   AGENT_SESSIONS_KEY,
@@ -302,13 +303,15 @@ function visualAgentRuntimeGateway(
       signal?.throwIfAborted();
       const page = snapshot.earlierPage;
       if (!page || page.cursor !== cursor) throw new Error("Visual history page is unavailable");
-      return { items: page.items.map(runtimeItem) };
+      return { items: page.items.map(runtimeItem), runs: [] };
     },
     loadOpeningItemId: async (runId) =>
       [...(snapshot.earlierPage?.items ?? []), ...snapshot.items].find(
         (item) =>
           item.type === "userMessage" && item.runId === runId && item.inputOrigin === "opening",
       )?.id,
+    loadRollbackBoundary: async (_sessionId, runId) =>
+      selectRootRollbackBoundary(projectRuntimeAgentSnapshot(snapshot).runs, runId),
     loadSessionUsage: async () => ({}),
     rollbackSession: async () => ({ droppedRuns: [] }),
     steerRun: (runId, segmentId, input) => {

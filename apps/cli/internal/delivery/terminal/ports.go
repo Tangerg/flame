@@ -19,6 +19,7 @@ type Runtime interface {
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
+	ReadSessionRuns(context.Context, string) ([]conversation.Run, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession, authoring.CommandID) (conversation.Session, error)

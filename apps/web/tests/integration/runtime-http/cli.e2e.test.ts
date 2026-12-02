@@ -127,19 +127,24 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     });
     const sessionId = asSessionId(session.id);
     const originalPrompt = "E2E_RUN preserve this earlier CLI input.";
-    const opened = await fixture.client.runs.start({
-      sessionId,
-      input: [{ type: "text", text: originalPrompt }],
-    });
-    await collectRunEvents(originalOpeningEvents(opened));
+    const runIds: string[] = [];
+    for (const prompt of [originalPrompt, "E2E_RUN another turn.", "E2E_RUN most recent turn."]) {
+      const opened = await fixture.client.runs.start({
+        sessionId,
+        input: [{ type: "text", text: prompt }],
+      });
+      runIds.push(opened.result.runId);
+      await collectRunEvents(originalOpeningEvents(opened));
+    }
 
     const { artifact } = await fixture.client.sessions.export(sessionId, "json");
     if (!artifact) throw new Error("expected the completed transcript");
     const largeReply = "Retained reply\n".repeat(100_000);
+    const newest = runIds.at(-1);
     await fixture.client.sessions.import({
       ...artifact,
       items: artifact.items.map((item) =>
-        item.type === "agentMessage"
+        item.type === "agentMessage" && item.runId === newest
           ? { ...item, content: [{ type: "text", text: largeReply }] }
           : item,
       ),
@@ -147,6 +152,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     const recent = await fixture.client.sessions.snapshot({ sessionId });
     expect(recent.beforeItems).toBeDefined();
     expect(recent.items).toHaveLength(0);
+    expect(recent.runs.map(({ id }) => id)).toEqual(runIds.slice(1));
 
     const command = fixture.startCLI(["sessions", "show", "--json", sessionId]);
     try {
@@ -154,7 +160,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       expect(result.code, result.stderr).toBe(0);
       expect(result.stdout).toContain(originalPrompt);
       expect(JSON.parse(result.stdout)).toMatchObject({
-        transcript: [expect.anything(), expect.anything()],
+        runs: runIds.map((id) => ({ id })),
+        transcript: runIds.flatMap((runId) => [{ runId }, { runId }]),
       });
     } finally {
       if (command.child.exitCode === null) command.child.kill("SIGKILL");

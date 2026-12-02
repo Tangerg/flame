@@ -23,7 +23,7 @@ import {
 } from "@/features/agent/adapters/wireInput";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
-import { runtimeItem } from "@/features/agent/adapters/runtimeAgentFacts";
+import { runtimeItem, runtimeRunFact } from "@/features/agent/adapters/runtimeAgentFacts";
 import {
   recoveredCommandBelongs,
   runtimeSessionMaterial,
@@ -197,7 +197,11 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       },
       signal,
     );
-    return { items: page.data.map(runtimeItem).reverse(), beforeItems: page.nextCursor };
+    return {
+      items: page.data.map(runtimeItem).reverse(),
+      runs: page.runs.map(runtimeRunFact),
+      beforeItems: page.nextCursor,
+    };
   }
 
   async loadOpeningItemId(runId: string, signal?: AbortSignal) {
@@ -209,6 +213,15 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return opening?.type === "userMessage" && opening.inputOrigin === "opening"
       ? opening.id
       : undefined;
+  }
+
+  async loadRollbackBoundary(sessionId: string, runId: string) {
+    let selected = false;
+    for await (const run of this.runtimeClient().runs.list({ sessionId: asSessionId(sessionId) })) {
+      if (selected) return { toRunId: run.id };
+      selected = run.id === runId;
+    }
+    return selected ? {} : null;
   }
 
   async loadSessionUsage(sessionId: string, signal?: AbortSignal) {

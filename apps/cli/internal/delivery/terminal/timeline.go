@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -134,6 +135,7 @@ func (t *timelinePane) Handle(event input.Event) bool {
 type timelineDialog struct {
 	pane   *timelinePane
 	dialog *presentationDialog
+	runs   []conversation.Run
 }
 
 func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, jump, fork func(timelineEntry)) *timelineDialog {
@@ -150,6 +152,10 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 		Behavior: base.DialogConfig{
 			Title:   "Current session timeline",
 			Content: t.pane.Element(),
+			Dismissed: func() {
+				t.runs = nil
+				t.pane.SetRuns(nil)
+			},
 		},
 		Theme:  theme,
 		Glyphs: glyphs,
@@ -160,6 +166,7 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 }
 
 func (t *timelineDialog) show(runs []conversation.Run, live bool) {
+	t.runs = runs
 	t.pane.SetLive(live)
 	t.pane.SetRuns(runs)
 	t.dialog.Show()
@@ -169,8 +176,19 @@ func (t *timelineDialog) refresh(runs []conversation.Run, live bool) {
 	if !t.dialog.Open() {
 		return
 	}
+	positions := make(map[string]int, len(t.runs))
+	for position, run := range t.runs {
+		positions[run.ID] = position
+	}
+	for _, run := range runs {
+		if position, found := positions[run.ID]; found {
+			t.runs[position] = run
+		} else {
+			t.runs = append(t.runs, run)
+		}
+	}
 	t.pane.SetLive(live)
-	t.pane.RefreshRuns(runs)
+	t.pane.RefreshRuns(t.runs)
 }
 
 func (a *app) buildTimeline(theme kit.Theme, glyphs kit.Glyphs) {
@@ -195,12 +213,25 @@ func (a *app) buildTimeline(theme kit.Theme, glyphs kit.Glyphs) {
 }
 
 func (a *app) ShowTimeline() {
-	runs := a.runs.conversation().Runs()
-	if len(runs) == 0 {
-		a.message("the current session has no runs")
-		return
+	sessionID := a.lifecycle.state.current.ID
+	if !a.tasks.session(sessionOutputOperation,
+		func(ctx context.Context) ([]conversation.Run, error) {
+			return a.runtime.ReadSessionRuns(ctx, sessionID)
+		},
+		func(runs []conversation.Run, err error) {
+			if err != nil {
+				a.message("could not read the session timeline: " + err.Error())
+				return
+			}
+			if len(runs) == 0 {
+				a.message("the current session has no runs")
+				return
+			}
+			a.timeline.show(runs, a.runs.blocksAdmission())
+		},
+	) {
+		a.message(sessionOutputOperation.busy().Error())
 	}
-	a.timeline.show(runs, a.runs.blocksAdmission())
 }
 
 func (a *app) refreshOpenTimeline() {

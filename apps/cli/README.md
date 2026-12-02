@@ -41,6 +41,7 @@ after that message's prose.
 Opening or reconnecting to a Session reads its recent transcript and current
 Run state. Use `flame sessions show <session-id>` to read the complete saved
 transcript, including older pages. ACP `session/load` also replays those pages.
+The terminal's `/timeline` loads the Run catalog when opened.
 
 When the editor cancels a turn, Flame requests cancellation of that Run. A
 provider call with an unconfirmed result can leave a durable `lost` outcome.

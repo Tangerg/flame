@@ -18,6 +18,15 @@ describe("Web history actions through Runtime", () => {
   it("reopens before reading old pages and preserves the exact opening identity", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
     const sessionId = asSessionId(session.id);
+    const earlierRuns: string[] = [];
+    for (const prompt of ["An older turn.", "The preceding turn."]) {
+      const earlier = await fixture.client.runs.start({
+        sessionId,
+        input: [{ type: "text", text: prompt }],
+      });
+      earlierRuns.push(earlier.result.runId);
+      await collectRunEvents(originalOpeningEvents(earlier));
+    }
     const opening = "E2E_HISTORY_PAGE open the Run.";
     const gate = createProviderGate("E2E_HISTORY_PAGE");
     fixture.providerGate = gate;
@@ -70,6 +79,10 @@ describe("Web history actions through Runtime", () => {
       expect(historyQueries).toBe(0);
       const recent = access.activeAgentConversation()?.messages ?? [];
       expect(recent.some(({ id }) => id === openingId)).toBe(false);
+      expect([...web.agent.dependencies.view.getCurrentView().runsById.keys()]).toEqual([
+        earlierRuns.at(-1),
+        runId,
+      ]);
       const steer = recent.find(({ id }) => id === appliedId);
       if (!steer) throw new Error("expected the applied steer in the recent window");
       expect(
@@ -83,8 +96,14 @@ describe("Web history actions through Runtime", () => {
 
       await expect(access.loadEarlierSessionHistory(sessionId)).resolves.toBe(true);
       expect(historyQueries).toBe(1);
+      expect([...web.agent.dependencies.view.getCurrentView().runsById.keys()]).toEqual([
+        ...earlierRuns,
+        runId,
+      ]);
       expect(
-        access.activeAgentConversation()?.messages.filter(({ role }) => role === "user"),
+        access
+          .activeAgentConversation()
+          ?.messages.filter(({ role, runId: owner }) => role === "user" && owner === runId),
       ).toMatchObject([
         { id: openingId, inputOrigin: "opening" },
         { id: appliedId, inputOrigin: "steer" },
@@ -96,7 +115,9 @@ describe("Web history actions through Runtime", () => {
       await expect(
         access.rollbackSessionFromMessage(sessionId, { id: openingId, runId }),
       ).resolves.toMatchObject({ status: "committed" });
-      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({ data: [] });
+      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
+        data: earlierRuns.toReversed().map((id) => ({ id })),
+      });
     } finally {
       web.dispose();
       await client.close();

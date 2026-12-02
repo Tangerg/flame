@@ -7,7 +7,6 @@ import { type RestoreType } from "@/features/agent/application/runtimeGateway";
 import {
   selectCurrentRootRun,
   selectRootNarrativeMessages,
-  selectRootRollbackBoundary,
 } from "@/features/agent/application/view/runTree";
 import { synchronizeRewrittenSessionView } from "@/features/agent/application/session/synchronizeRewrittenSessionView";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
@@ -112,7 +111,8 @@ async function rollbackBeforeRun(
   const material = await owner.settle(runtime.loadSessionSnapshot(sessionId));
   owner.assertCurrent();
   if (!material) return { status: "unavailable" };
-  const boundary = selectRootRollbackBoundary(material.snapshot.runs, runId);
+  const boundary = await owner.settle(runtime.loadRollbackBoundary(sessionId, runId));
+  owner.assertCurrent();
   if (!boundary) return { status: "unavailable" };
   if (openingItemId !== undefined) {
     const opening = await owner.settle(runtime.loadOpeningItemId(runId));

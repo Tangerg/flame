@@ -27,6 +27,7 @@ type Renderer interface {
 
 type SessionReader interface {
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
+	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 }
 
 type Lifecycle interface {

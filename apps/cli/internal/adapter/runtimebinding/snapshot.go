@@ -1,8 +1,10 @@
 package runtimebinding
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -22,11 +24,9 @@ func (r *Connection) ReadSessionTranscript(ctx context.Context, sessionID string
 	if err != nil {
 		return conversation.SessionSnapshot{}, err
 	}
-	snapshot.Items, err = r.readSnapshotHistory(ctx, snapshot)
-	if err != nil {
+	if err := r.readEarlierItems(ctx, snapshot); err != nil {
 		return conversation.SessionSnapshot{}, err
 	}
-	snapshot.BeforeItems = ""
 	return projectSessionSnapshot(snapshot)
 }
 
@@ -67,13 +67,17 @@ func (r *Connection) validateSessionSnapshot(sessionID string, snapshot *protoco
 	return nil
 }
 
-func (r *Connection) readSnapshotHistory(ctx context.Context, snapshot *protocol.SessionSnapshot) ([]protocol.Item, error) {
+func (r *Connection) readEarlierItems(ctx context.Context, snapshot *protocol.SessionSnapshot) error {
 	if snapshot.BeforeItems == "" {
-		return snapshot.Items, nil
+		return nil
 	}
 	captured := make(map[string]protocol.Item, len(snapshot.Items))
 	for _, item := range snapshot.Items {
 		captured[item.ID] = item
+	}
+	runsByID := make(map[string]protocol.RunRef, len(snapshot.Runs))
+	for _, run := range snapshot.Runs {
+		runsByID[run.ID] = run
 	}
 	var history []protocol.Item
 	for cursor := snapshot.BeforeItems; cursor != ""; {
@@ -82,7 +86,12 @@ func (r *Connection) readSnapshotHistory(ctx context.Context, snapshot *protocol
 			Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: cursor},
 		}, r.callOptions())
 		if err != nil {
-			return nil, classifyError(err)
+			return classifyError(err)
+		}
+		for _, run := range page.Runs {
+			if _, shown := runsByID[run.ID]; !shown {
+				runsByID[run.ID] = run
+			}
 		}
 		for _, item := range page.Data {
 			if current, ok := captured[item.ID]; ok {
@@ -99,7 +108,11 @@ func (r *Connection) readSnapshotHistory(ctx context.Context, snapshot *protocol
 			history = append(history, item)
 		}
 	}
-	return history, nil
+	snapshot.Items, snapshot.BeforeItems = history, ""
+	snapshot.Runs = slices.SortedFunc(maps.Values(runsByID), func(first, second protocol.RunRef) int {
+		return cmp.Or(first.CreatedAt.Compare(second.CreatedAt), cmp.Compare(first.ID, second.ID))
+	})
+	return nil
 }
 
 func (r *Connection) subscribeSnapshot(ctx context.Context, input conversation.SubscribeRun) (conversation.SegmentStream, error) {

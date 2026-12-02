@@ -107,6 +107,13 @@ func read(ctx context.Context, source SessionReader, sessionID, runID string) (c
 		return conversation.SessionSnapshot{}, conversation.Run{}, err
 	}
 	run, ok := snapshot.RunByID(runID)
+	if !ok && snapshot.BeforeItems != "" {
+		snapshot, err = source.ReadSessionTranscript(ctx, sessionID)
+		if err != nil {
+			return conversation.SessionSnapshot{}, conversation.Run{}, err
+		}
+		run, ok = snapshot.RunByID(runID)
+	}
 	if !ok {
 		return conversation.SessionSnapshot{}, conversation.Run{}, fmt.Errorf("%w: %s", conversation.ErrRunNotFound, runID)
 	}

@@ -41,6 +41,14 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 			if err != nil {
 				return rollbackPreview{}, err
 			}
+			expected, _ := snapshot.LatestRun()
+			snapshot.Runs, err = l.runtime.ReadSessionRuns(ctx, request.SessionID)
+			if err != nil {
+				return rollbackPreview{}, err
+			}
+			if current, _ := snapshot.LatestRun(); current.ID != expected.ID {
+				return rollbackPreview{}, conversation.ErrRevisionConflict
+			}
 			return previewRollback(snapshot, request)
 		},
 		func(preview rollbackPreview, err error) {

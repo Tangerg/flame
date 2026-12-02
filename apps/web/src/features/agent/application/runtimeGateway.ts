@@ -24,12 +24,11 @@ export interface AgentSteerInput {
 
 export interface AgentHistoryPage {
   items: AgentItem[];
+  runs: readonly AgentRunFact[];
   beforeItems?: string;
 }
 
 export interface AgentSessionSnapshot extends AgentHistoryPage {
-  /** Rollback uses the preceding root Run in the Runtime's order. */
-  runs: readonly AgentRunFact[];
   pendingInterruptSets: AgentPendingInterruptSet[];
   plan?: AgentPlan;
   unappliedSteerInputs?: AgentSteerInput[];
@@ -126,6 +125,7 @@ export interface AgentRuntimeGateway {
     signal?: AbortSignal,
   ): Promise<AgentHistoryPage>;
   loadOpeningItemId(runId: string, signal?: AbortSignal): Promise<string | undefined>;
+  loadRollbackBoundary(sessionId: string, runId: string): Promise<{ toRunId?: string } | null>;
   loadSessionUsage(sessionId: string, signal?: AbortSignal): Promise<AgentSessionUsage>;
   rollbackSession(
     input: SessionRollbackBasis & {

@@ -1,5 +1,6 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { reduceDurableItem } from "@/features/agent/application/fold/reducer";
+import { foldRunSnapshot } from "@/features/agent/application/fold/runSnapshot";
 import { type AgentHistoryPage } from "@/features/agent/application/runtimeGateway";
 import {
   EMPTY_AGENT_SESSION_VIEW,
@@ -35,13 +36,18 @@ export function prependEarlierHistory(
       if ("itemId" in block && block.itemId) currentItems.add(block.itemId);
     }
   }
-  let earlier = { ...EMPTY_AGENT_SESSION_VIEW, runsById: view.runsById };
+  let earlier = EMPTY_AGENT_SESSION_VIEW;
+  for (const run of page.runs) {
+    if (!view.runsById.has(run.id)) earlier = foldRunSnapshot(earlier, run);
+  }
+  earlier = { ...earlier, runsById: new Map([...earlier.runsById, ...view.runsById]) };
   for (const item of page.items) {
     if (!currentItems.has(item.id)) earlier = reduceDurableItem(earlier, item);
   }
   return {
     ...view,
     beforeItems: page.beforeItems ?? null,
+    runsById: earlier.runsById,
     messages: joinEarlierTurns(earlier, view.messages),
     toolCalls: { ...earlier.toolCalls, ...view.toolCalls },
   };

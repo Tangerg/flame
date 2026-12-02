@@ -46,7 +46,7 @@ type ListItemsRequest struct {
 
 type ListItemsResponse struct {
 	Page[Item]
-	Runs []RunSummary `json:"runs"`
+	Runs []RunRef `json:"runs"`
 }
 
 //flame:enum

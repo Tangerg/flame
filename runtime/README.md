@@ -2219,6 +2219,10 @@ one Runtime checkpoint. Its optional `beforeItems` continues the older
 transcript through `items.list` with Session scope and `order: "desc"`. The
 snapshot's Items are chronological. An open interrupt or in-flight tool can
 retain an older Item in the snapshot, so consumers join paged Items by identity.
+Run metadata covers live execution, the Runs of those Items and their
+ancestors, and the current root rollback boundary. Item pages include the
+Run metadata needed for their contents. Use `runs.list` to browse the whole
+Session's Run catalog.
 
 Each user Item records whether its input opened the Run, resumed it, or
 steered a running Segment. Rewind receipts restore the original opening input.
@@ -2246,7 +2250,8 @@ The original namespace, key, request fingerprint, reserved Item identity and
 immutable input commit with the Scope Signal admission head and execution
 context. `runs.getAcceptance` reads that receipt without redelivery. A completed
 user Item with origin `steer` proves application. While that Item is absent,
-the Session snapshot carries the accepted receipt in `unappliedSteerInputs`.
+the Session snapshot carries the accepted receipt for a Run in its window in
+`unappliedSteerInputs`.
 Replaying a recorded command returns its original identity, including after its
 Run finishes or its material is retired. Importing the same Run ID leaves a
 retired receipt sealed.

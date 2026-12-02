@@ -86,11 +86,11 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 		if err != nil {
 			return err
 		}
-		steerInputs, err := s.commandAcceptances.UnappliedSteerInputs(ctx, sessionID)
+		runs, err := s.runs.SessionRecoveryRuns(ctx, sessionID, page.ItemIDs())
 		if err != nil {
 			return err
 		}
-		runs, err := s.runs.ListRuns(ctx, sessionID)
+		steerInputs, err := s.commandAcceptances.UnappliedSteerInputs(ctx, sessionID, runs)
 		if err != nil {
 			return err
 		}

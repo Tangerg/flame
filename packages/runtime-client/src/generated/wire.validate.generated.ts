@@ -2089,7 +2089,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ListItemsResponse: object({
     data: array(ref(() => CHECKS.Item)),
     nextCursor: allOf([text(), maxLength(65536)]),
-    runs: array(ref(() => CHECKS.RunSummary)),
+    runs: array(ref(() => CHECKS.RunRef)),
   }, ["data", "runs"]),
   ListModelEndpointsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
