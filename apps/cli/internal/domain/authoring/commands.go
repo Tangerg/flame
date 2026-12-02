@@ -18,13 +18,21 @@ type SteerRun struct {
 	Input     []protocol.ContentBlock
 }
 
+type RunStartParameters struct {
+	CommandID CommandID       `json:"commandId"`
+	SessionID string          `json:"sessionId"`
+	Opening   *SessionOpening `json:"opening,omitzero"`
+	Options   RunOptions      `json:"options"`
+}
+
+type RunDraft struct {
+	RunStartParameters
+	Message Message `json:"message"`
+}
+
 type StartRun struct {
-	CommandID CommandID               `json:"commandId"`
-	SessionID string                  `json:"sessionId"`
-	Opening   *SessionOpening         `json:"opening,omitzero"`
-	Message   Message                 `json:"message"`
-	Options   RunOptions              `json:"options"`
-	Input     []protocol.ContentBlock `json:"-"`
+	RunStartParameters
+	Input []protocol.ContentBlock
 }
 
 type SessionOpening struct {
@@ -32,26 +40,26 @@ type SessionOpening struct {
 	Workspace string         `json:"workspace,omitzero"`
 }
 
-func NewSessionStart(workspace string, message Message) (StartRun, error) {
+func NewSessionStart(workspace string) (RunStartParameters, error) {
 	sessionID, err := identity.NewSession(rand.Text())
 	if err != nil {
-		return StartRun{}, err
+		return RunStartParameters{}, err
 	}
 	runID, err := identity.NewRun(rand.Text())
 	if err != nil {
-		return StartRun{}, err
+		return RunStartParameters{}, err
 	}
-	return StartRun{
-		SessionID: sessionID.String(), Message: message,
-		Opening: &SessionOpening{RunID: runID, Workspace: workspace},
+	return RunStartParameters{
+		SessionID: sessionID.String(),
+		Opening:   &SessionOpening{RunID: runID, Workspace: workspace},
 	}, nil
 }
 
-func (s StartRun) MatchesRunID(runID string) bool {
+func (s RunStartParameters) MatchesRunID(runID string) bool {
 	return s.Opening == nil || s.Opening.RunID.String() == runID
 }
 
-func (s StartRun) Validate() error {
+func (s RunStartParameters) validate() error {
 	var problems []error
 	if s.CommandID != "" {
 		if err := s.CommandID.Validate(); err != nil {
@@ -66,16 +74,21 @@ func (s StartRun) Validate() error {
 			problems = append(problems, err)
 		}
 	}
-	if err := s.Message.ValidateForSend(); err != nil {
-		problems = append(problems, err)
-	}
 	if err := s.Options.Validate(); err != nil {
 		problems = append(problems, err)
 	}
-	if err := errors.Join(problems...); err != nil {
-		return fmt.Errorf("start run: %w", err)
+	return errors.Join(problems...)
+}
+
+func (s RunDraft) Validate() error {
+	return errors.Join(s.RunStartParameters.validate(), s.Message.ValidateForSend())
+}
+
+func (s StartRun) Validate() error {
+	if len(s.Input) == 0 {
+		return errors.New("start run: input is empty")
 	}
-	return nil
+	return s.RunStartParameters.validate()
 }
 
 func (s SteerRun) Validate() error {
@@ -111,23 +124,18 @@ func (s SteerRun) Equal(other SteerRun) bool {
 		s.SegmentID == other.SegmentID && s.Message.Equal(other.Message) && slices.EqualFunc(s.Input, other.Input, protocol.ContentBlock.Equal)
 }
 
-func (s StartRun) Clone() StartRun {
+func (s RunStartParameters) clone() RunStartParameters {
 	if s.Opening != nil {
 		s.Opening = new(*s.Opening)
 	}
-	s.Message = s.Message.Clone()
 	s.Options = s.Options.Clone()
-	s.Input = slices.Clone(s.Input)
 	return s
 }
 
-func (s StartRun) Equal(other StartRun) bool {
-	if s.CommandID != other.CommandID || s.SessionID != other.SessionID ||
-		!s.Message.Equal(other.Message) || !s.Options.Equal(other.Options) || !slices.EqualFunc(s.Input, other.Input, protocol.ContentBlock.Equal) {
-		return false
-	}
-	if s.Opening == nil || other.Opening == nil {
-		return s.Opening == other.Opening
-	}
-	return *s.Opening == *other.Opening
+func (s RunDraft) Clone() RunDraft {
+	return RunDraft{RunStartParameters: s.RunStartParameters.clone(), Message: s.Message.Clone()}
+}
+
+func (s StartRun) Clone() StartRun {
+	return StartRun{RunStartParameters: s.RunStartParameters.clone(), Input: slices.Clone(s.Input)}
 }

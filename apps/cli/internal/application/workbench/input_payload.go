@@ -126,10 +126,11 @@ func (p PendingRun) ReplayCommand() (authoring.StartRun, error) {
 	if p.Dispatch.inputFailure != nil {
 		return authoring.StartRun{}, p.Dispatch.inputFailure
 	}
-	if _, err := p.Command.Message.PreparedInput(p.Command.Input); err != nil {
+	input, err := p.Command.Message.PreparedInput(p.Dispatch.input)
+	if err != nil {
 		return authoring.StartRun{}, err
 	}
-	return p.Command.Clone(), nil
+	return authoring.StartRun{RunStartParameters: p.Command.RunStartParameters, Input: input}.Clone(), nil
 }
 
 func (p PendingResume) ReplayCommand() (conversation.ResumeRun, error) {

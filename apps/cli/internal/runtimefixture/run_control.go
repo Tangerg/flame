@@ -19,11 +19,17 @@ func (r *Runtime) StartRun(ctx context.Context, in authoring.StartRun) (conversa
 	if err := context.Cause(ctx); err != nil {
 		return conversation.SegmentStream{}, err
 	}
+	r.mu.Lock()
+	user := conversation.Block{ID: r.identities.next(itemIdentity), Kind: conversation.BlockUser}
+	r.mu.Unlock()
+	if err := user.SetMessageContent(in.Input); err != nil {
+		return conversation.SegmentStream{}, err
+	}
 	build := r.Script
 	if build == nil {
 		build = defaultScript
 	}
-	script, err := buildScriptSafely(build, in.Message.Text)
+	script, err := buildScriptSafely(build, user.Text)
 	if err != nil {
 		return conversation.SegmentStream{}, fmt.Errorf("mock: build script: %w", err)
 	}
@@ -81,14 +87,11 @@ func (r *Runtime) StartRun(ctx context.Context, in authoring.StartRun) (conversa
 		r.mu.Unlock()
 		return conversation.SegmentStream{}, err
 	}
-	userItemID := r.identities.next(itemIdentity)
-	if err := r.emitLocked(run, conversation.BlockCompleted{Block: conversation.Block{
-		ID: userItemID, Kind: conversation.BlockUser, Text: in.Message.Text, Attachments: slices.Clone(in.Message.Attachments),
-	}}); err != nil {
+	if err := r.emitLocked(run, conversation.BlockCompleted{Block: user}); err != nil {
 		r.mu.Unlock()
 		return conversation.SegmentStream{}, err
 	}
-	stream := r.bindSegmentLocked(ctx, run, segment, 0, 0, userItemID)
+	stream := r.bindSegmentLocked(ctx, run, segment, 0, 0, user.ID)
 	r.recordOpeningLocked(in.CommandID, protocol.RunCommandStart, stream, run.sessionID)
 	r.mu.Unlock()
 

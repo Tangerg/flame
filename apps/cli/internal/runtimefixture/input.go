@@ -14,9 +14,6 @@ func (*Runtime) PrepareInput(ctx context.Context, message authoring.Message) ([]
 	if err := message.ValidateForSend(); err != nil {
 		return nil, err
 	}
-	if len(message.Attachments) == 0 {
-		return nil, nil
-	}
 	var input []protocol.ContentBlock
 	if message.HasTextInput() {
 		input = append(input, protocol.ContentBlock{Type: protocol.ContentBlockText, Text: message.Text})

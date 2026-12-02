@@ -66,7 +66,7 @@ func rollbackRestoration(target conversation.RollbackTarget, response *protocol.
 		case protocol.ContentBlockText:
 			text = append(text, part.Text)
 		case protocol.ContentBlockReference:
-			text = append(text, referenceText(part))
+			text = append(text, conversation.ReferenceText(part))
 		case protocol.ContentBlockImage:
 			restoration.OpeningImages++
 		}

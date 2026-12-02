@@ -62,7 +62,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	}
 	startRun := func(prompt string) string {
 		t.Helper()
-		stream, err := connection.StartRun(ctx, testStartRequest(created.ID, authoring.Message{Text: prompt}))
+		stream, err := connection.StartRun(ctx, testStartRequest(created.ID, prompt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,8 +134,8 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err != nil || repeated.Rollback != nil || repeated.Draft.Text != wantDraft {
 		t.Fatalf("reopened %d draft bytes, receipt %+v, error %v; want the same draft without another receipt", len(repeated.Draft.Text), repeated.Rollback, err)
 	}
-	if _, err := connection.StartRun(ctx, testStartRequest(created.ID, repeated.Draft)); !errors.Is(err, authoring.ErrCommandNotDispatched) {
-		t.Fatalf("start recovered draft = %v; want rejection before dispatch", err)
+	if _, err := connection.PrepareInput(ctx, repeated.Draft); err == nil || !strings.Contains(err.Error(), "message text has") {
+		t.Fatalf("prepare oversized recovered draft = %v; want the send limit before dispatch", err)
 	}
 	current, err := connection.GetSession(ctx, created.ID)
 	if err != nil || len(current.Runs) != 2 || current.Runs[0].ID != kept || current.Runs[1].ID != later {

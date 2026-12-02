@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -176,9 +177,13 @@ func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 		pending.Cancellation() == nil || *pending.Cancellation() != *canceled.Cancellation() {
 		t.Fatalf("recovered dispatch = %+v, want original cancellation %v", pending, canceled.Cancellation())
 	}
+	expected, err := canceled.ReplayCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
 	original, err := pending.ReplayCommand()
-	if err != nil || !original.Equal(canceled.Command) {
-		t.Fatalf("replay = %+v, %v, want %+v", original, err, canceled.Command)
+	if err != nil || !reflect.DeepEqual(original, expected) {
+		t.Fatalf("replay = %+v, %v, want %+v", original, err, expected)
 	}
 	if _, started := recovered.BeginDispatch(sessionID); started {
 		t.Fatal("another prompt bypassed the unsettled cancellation")

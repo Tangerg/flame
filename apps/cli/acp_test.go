@@ -7,6 +7,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	rpcclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -167,12 +168,39 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatalf("list ACP sessions = %+v, %v", page, err)
 		}
 
+		const resourceName, resourceURI, closingText = "Reference", "https://example.invalid/reference", "  finish here  "
 		reply, err := session.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{
 			&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
-			&acp.ResourceLink{Name: "Reference", URI: "https://example.invalid/reference"},
+			&acp.ResourceLink{Name: resourceName, URI: resourceURI},
+			&acp.TextContent{Text: closingText},
 		}})
 		if err != nil || reply.StopReason != acp.StopReasonEndTurn {
 			t.Fatalf("approved ACP prompt = %+v, %v", reply, err)
+		}
+
+		rpc, err := rpcclient.Connect(ctx, rpcclient.RemoteConfig{Endpoint: endpoint})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rpc.Close()
+		items, err := rpc.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: string(session.ID())}}, protocol.CallOptions{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []protocol.ContentBlock
+		for _, item := range items.Data {
+			if item.Type == protocol.ItemTypeUserMessage {
+				got = item.Content
+				break
+			}
+		}
+		want := []protocol.ContentBlock{
+			{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe},
+			{Type: protocol.ContentBlockReference, Label: resourceName, Text: resourceURI},
+			{Type: protocol.ContentBlockText, Text: closingText},
+		}
+		if !slices.EqualFunc(got, want, protocol.ContentBlock.Equal) {
+			t.Fatalf("persisted ACP content = %+v, want %+v", got, want)
 		}
 		permission := receiveACP(t, ctx, permissions)
 		if permission.SessionID != session.ID() {
@@ -214,11 +242,15 @@ func TestProductionACPAgent(t *testing.T) {
 		if text := acpAssistantText(replay); text != "root complete" {
 			t.Fatalf("replayed ACP assistant chunks = %q", text)
 		}
-		if !slices.ContainsFunc(replay, func(update acp.SessionUpdate) bool {
-			message, ok := update.(*acp.UserMessageChunk)
-			return ok && strings.Contains(acpContentText(message.Content), "https://example.invalid/reference")
-		}) {
-			t.Fatal("replayed ACP history omitted the original resource link")
+		var replayedPrompt strings.Builder
+		for _, update := range replay {
+			if message, ok := update.(*acp.UserMessageChunk); ok {
+				replayedPrompt.WriteString(acpContentText(message.Content))
+			}
+		}
+		wantPrompt := strings.Join([]string{runtimefixture.DelegateApprovalProbe, "Reference: " + resourceName + "\n" + resourceURI, closingText}, "\n\n")
+		if replayedPrompt.String() != wantPrompt {
+			t.Fatalf("replayed ACP prompt = %q, want %q", replayedPrompt.String(), wantPrompt)
 		}
 		if _, _, err := conn.ResumeSession(ctx, &acp.ResumeSessionRequest{
 			SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{},

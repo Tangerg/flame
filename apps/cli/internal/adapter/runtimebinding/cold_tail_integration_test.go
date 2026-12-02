@@ -56,8 +56,8 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	ctx, cancel := context.WithTimeout(fixtureCtx, 45*time.Second)
 	defer cancel()
 	opened, err := connection.StartRun(ctx, authoring.StartRun{
-		SessionID: session.ID, Message: authoring.Message{Text: coldTailRootInput},
-		Options: authoring.RunOptions{Provider: "deepseek", Model: coldTailModel},
+		RunStartParameters: authoring.RunStartParameters{SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: coldTailModel}},
+		Input:              []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: coldTailRootInput}},
 	})
 	if err != nil {
 		t.Fatalf("open root run: %v (context cause: %v)", err, context.Cause(ctx))

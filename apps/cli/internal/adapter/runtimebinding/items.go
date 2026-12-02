@@ -119,10 +119,10 @@ func (i *itemProjection) project() error {
 	switch i.source.Type {
 	case protocol.ItemTypeUserMessage:
 		i.block.Kind = conversation.BlockUser
-		return i.projectMessage()
+		return i.block.SetMessageContent(i.source.Content)
 	case protocol.ItemTypeAgentMessage:
 		i.block.Kind = conversation.BlockAssistant
-		return i.projectMessage()
+		return i.block.SetMessageContent(i.source.Content)
 	case protocol.ItemTypeReasoning:
 		i.block.Kind = conversation.BlockReasoning
 		i.block.Text = i.source.Text
@@ -153,18 +153,6 @@ func (i *itemProjection) project() error {
 		return i.projectCompaction()
 	default:
 		return fmt.Errorf("item %s has unsupported type %q", i.source.ID, i.source.Type)
-	}
-	return nil
-}
-
-func (i *itemProjection) projectMessage() error {
-	content, err := projectMessageContent(i.source.ID, i.block.Kind, i.source.Content)
-	if err != nil {
-		return err
-	}
-	i.block.Text, i.block.Images = content.text, content.images
-	if i.block.Kind == conversation.BlockUser {
-		i.block.Attachments = content.attachments
 	}
 	return nil
 }

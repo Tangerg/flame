@@ -60,8 +60,8 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	opened, err := connection.StartRun(ctx, authoring.StartRun{
-		SessionID: session.ID, Message: authoring.Message{Text: runtimefixture.DelegateApprovalProbe},
-		Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
+		RunStartParameters: authoring.RunStartParameters{SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}},
+		Input:              []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -147,8 +147,8 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 		Runtime: runtime, Renderer: renderer, ReplayPolicy: replayGuard,
 		AnswerInterrupts: runworkflow.UnattendedAnswers(true, session.ID),
 		Start: authoring.StartRun{
-			SessionID: session.ID, Message: authoring.Message{Text: runtimefixture.DelegateApprovalProbe},
-			Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
+			RunStartParameters: authoring.RunStartParameters{SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}},
+			Input:              []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe}},
 		},
 	}); err != nil {
 		t.Fatal(err)

@@ -35,7 +35,7 @@ func OpenPendingStart(ctx context.Context, source OpeningSource, store *workbenc
 	if pending.Dispatch == nil {
 		return Opening{}, fmt.Errorf("queued prompt %q has no dispatch", pending.EntryID)
 	}
-	return openStartCommand(ctx, source, pending.Command, pending.Dispatch.Replay, policy, replayPending(store, pending.ReplayCommand, source.StartRun))
+	return openStartCommand(ctx, source, pending.Command.RunStartParameters, pending.Dispatch.Replay, policy, replayPending(store, pending.ReplayCommand, source.StartRun))
 }
 
 // RecoverPendingStart only observes the original command, including after its replay window.
@@ -43,7 +43,7 @@ func RecoverPendingStart(ctx context.Context, source OpeningSource, pending work
 	if pending.Dispatch == nil {
 		return Opening{}, fmt.Errorf("queued prompt %q has no dispatch", pending.EntryID)
 	}
-	return openStartCommand(ctx, source, pending.Command, pending.Dispatch.Replay, policy, nil)
+	return openStartCommand(ctx, source, pending.Command.RunStartParameters, pending.Dispatch.Replay, policy, nil)
 }
 
 func RecoverPendingResume(ctx context.Context, source OpeningSource, pending workbench.PendingResume, policy mutation.ReplayPolicy) (Opening, error) {
@@ -63,7 +63,7 @@ func replayPending[C any](store *workbench.Store, replay func() (C, error), send
 	}
 }
 
-func openStartCommand(ctx context.Context, source OpeningSource, command authoring.StartRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {
+func openStartCommand(ctx context.Context, source OpeningSource, command authoring.RunStartParameters, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {
 	return openCommand(ctx, source, protocol.RunCommandStart, command.CommandID, guard, policy, func(receipt protocol.RunAcceptance) error {
 		if receipt.SessionID != command.SessionID || !command.MatchesRunID(receipt.RunID) || receipt.UserItemID == "" {
 			return fmt.Errorf("start receipt does not match the submitted session and opening input")

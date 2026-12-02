@@ -153,7 +153,7 @@ func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error
 		pending := &state.PendingRuns[index]
 		if pending.Dispatch != nil {
 			key := inputRecordKey(sessionID, startInput, pending.Command.CommandID)
-			pending.Command.Input, pending.Dispatch.inputFailure = s.readInput(key, pending.Dispatch.InputDigest)
+			pending.Dispatch.input, pending.Dispatch.inputFailure = s.readInput(key, pending.Dispatch.InputDigest)
 		}
 	}
 	if state.PendingResume != nil {

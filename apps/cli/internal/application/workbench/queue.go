@@ -31,8 +31,9 @@ func (q *Queue) EnqueueCommand(commandID authoring.CommandID, sessionID string, 
 	defer q.store.mu.Unlock()
 	pending := PendingRun{
 		EntryID: authoring.QueueEntryID(commandID),
-		Command: authoring.StartRun{
-			CommandID: commandID, SessionID: sessionID, Message: message.Clone(), Options: options.Clone(),
+		Command: authoring.RunDraft{
+			RunStartParameters: authoring.RunStartParameters{CommandID: commandID, SessionID: sessionID, Options: options.Clone()},
+			Message:            message.Clone(),
 		},
 	}
 	update := q.store.sessionUpdate(sessionID)

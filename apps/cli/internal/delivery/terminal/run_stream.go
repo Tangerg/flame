@@ -105,7 +105,7 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbenc
 			return false
 		}
 	}
-	input := pending.Command
+	input := pending.Command.RunStartParameters
 
 	r.presentRunStart(status)
 	r.followOpening(input.SessionID, func(ctx context.Context) (runworkflow.Opening, error) {
@@ -142,7 +142,7 @@ func (r *runs) presentRunStart(status string) {
 	r.execution.clock.start(0, time.Now())
 }
 
-func (r *runs) acceptStartedRun(input authoring.StartRun, runID string) {
+func (r *runs) acceptStartedRun(input authoring.RunStartParameters, runID string) {
 	r.execution.opening = &openingReceipt{SessionID: input.SessionID, RunID: runID, CommandID: input.CommandID}
 	pending, found := r.queue.Head(input.SessionID)
 	if !found || pending.Command.CommandID != input.CommandID {
@@ -161,7 +161,7 @@ func (r *runs) acceptStartedRun(input authoring.StartRun, runID string) {
 	})
 }
 
-func (r *runs) requeueDefinitivelyRefusedStart(input authoring.StartRun, failure error) error {
+func (r *runs) requeueDefinitivelyRefusedStart(input authoring.RunStartParameters, failure error) error {
 	_, refused := errors.AsType[*startRunCallError](failure)
 	_, dispatchingPresent := r.queue.Dispatching(input.SessionID)
 	if !refused || !dispatchingPresent {

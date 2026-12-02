@@ -79,7 +79,7 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 		return errors.New("--max-model-calls must be positive")
 	}
 	runOptions.MaxModelCalls = r.maxModelCalls
-	start, err := r.readStart(cmd, args)
+	draft, err := r.readStart(cmd, args)
 	if err != nil {
 		return err
 	}
@@ -88,7 +88,11 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	if err != nil {
 		return err
 	}
-	start.Options = runOptions
+	draft.Options = runOptions
+	input, err := runtime.PrepareInput(cmd.Context(), draft.Message)
+	if err != nil {
+		return fmt.Errorf("prepare run input: %w", err)
+	}
 	replayPolicy, err := mutation.NewReplayPolicy(profile.IdempotencyLimits(), time.Now)
 	if err != nil {
 		return fmt.Errorf("runtime command replay policy: %w", err)
@@ -96,36 +100,40 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	return runworkflow.Execute(cmd.Context(), runworkflow.Invocation{
 		Runtime:          runtime,
 		Renderer:         newRunRenderer(cmd, format),
-		Start:            start,
-		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll, start.SessionID),
+		Start:            authoring.StartRun{RunStartParameters: draft.RunStartParameters, Input: input},
+		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll, draft.SessionID),
 		ReplayPolicy:     replayPolicy,
 	})
 }
 
-func (r *runFlags) readStart(cmd *cobra.Command, args []string) (authoring.StartRun, error) {
+func (r *runFlags) readStart(cmd *cobra.Command, args []string) (authoring.RunDraft, error) {
 	text, err := readPrompt(cmd, args)
 	if err != nil {
-		return authoring.StartRun{}, err
+		return authoring.RunDraft{}, err
 	}
 	local, err := resolveLocalDirectory(cmd)
 	if err != nil {
-		return authoring.StartRun{}, err
+		return authoring.RunDraft{}, err
 	}
 	attachments, err := resolveAttachments(cmd.Context(), local, r.files)
 	if err != nil {
-		return authoring.StartRun{}, err
+		return authoring.RunDraft{}, err
 	}
 	message := authoring.Message{Text: text, Attachments: attachments}
 	if !message.HasInput() {
-		return authoring.StartRun{}, errors.New("no prompt: pass text as an argument, pipe it in, or attach a file with --file")
+		return authoring.RunDraft{}, errors.New("no prompt: pass text as an argument, pipe it in, or attach a file with --file")
 	}
 	if err := message.ValidateForSend(); err != nil {
-		return authoring.StartRun{}, err
+		return authoring.RunDraft{}, err
 	}
-	if r.sessionID != "" {
-		return authoring.StartRun{SessionID: r.sessionID, Message: message}, nil
+	start := authoring.RunStartParameters{SessionID: r.sessionID}
+	if r.sessionID == "" {
+		start, err = authoring.NewSessionStart(r.workspace)
+		if err != nil {
+			return authoring.RunDraft{}, err
+		}
 	}
-	return authoring.NewSessionStart(r.workspace, message)
+	return authoring.RunDraft{RunStartParameters: start, Message: message}, nil
 }
 
 type outputFormat string

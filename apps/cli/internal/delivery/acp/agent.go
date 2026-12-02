@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"sync"
 
 	"github.com/Tangerg/acp"
@@ -87,7 +86,7 @@ func (a *agent) cancelTurn(_ context.Context, session *acp.AgentSession, _ *acp.
 }
 
 func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *acp.PromptRequest) (*acp.PromptResponse, error) {
-	message, err := promptMessage(request.Prompt)
+	input, err := promptInput(request.Prompt)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +111,7 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 	view := newProjection(context.WithoutCancel(turn), session)
 	err = runworkflow.Execute(turn, runworkflow.Invocation{
 		Runtime: a.runtime, Renderer: view, ReplayPolicy: a.replay,
-		Start: authoring.StartRun{SessionID: id, Message: message, Options: a.options},
+		Start: authoring.StartRun{RunStartParameters: authoring.RunStartParameters{SessionID: id, Options: a.options}, Input: input},
 		AnswerInterrupts: func(ctx context.Context, interrupts []conversation.Interrupt) ([]conversation.InterruptAnswer, error) {
 			answers, err := view.answerInterrupts(ctx, interrupts)
 			if errors.Is(err, errPermissionCancelled) {
@@ -144,26 +143,32 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 	return nil, runtimeError(err)
 }
 
-func promptMessage(blocks []acp.ContentBlock) (authoring.Message, error) {
-	var text strings.Builder
-	for index, block := range blocks {
-		if index > 0 {
-			text.WriteString("\n\n")
-		}
-		switch value := block.(type) {
+func promptInput(prompt []acp.ContentBlock) ([]protocol.ContentBlock, error) {
+	if len(prompt) == 0 {
+		return nil, invalidParams("prompt is empty")
+	}
+	input := make([]protocol.ContentBlock, 0, len(prompt))
+	var size int
+	for _, part := range prompt {
+		var block protocol.ContentBlock
+		switch value := part.(type) {
 		case *acp.TextContent:
-			text.WriteString(value.Text)
+			block = protocol.ContentBlock{Type: protocol.ContentBlockText, Text: value.Text}
 		case *acp.ResourceLink:
-			fmt.Fprintf(&text, "Resource %q: %q", value.Name, value.URI)
+			block = protocol.ContentBlock{Type: protocol.ContentBlockReference, Label: value.Name, Text: value.URI}
 		default:
-			return authoring.Message{}, invalidParams("unsupported prompt content")
+			return nil, invalidParams("unsupported prompt content")
 		}
+		size += len(block.Label) + len(block.Text)
+		if size > authoring.MaxMessageTextBytes {
+			return nil, invalidParams(fmt.Sprintf("prompt exceeds the %d-byte limit", authoring.MaxMessageTextBytes))
+		}
+		input = append(input, block)
 	}
-	message := authoring.Message{Text: text.String()}
-	if err := message.ValidateForSend(); err != nil {
-		return authoring.Message{}, invalidParams(err.Error())
+	if err := protocol.ValidateWireTree(input); err != nil {
+		return nil, invalidParams(err.Error())
 	}
-	return message, nil
+	return input, nil
 }
 
 func invalidParams(message string) error {

@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
 func configureIntegrationRuntime(t *testing.T) {
@@ -35,10 +36,10 @@ func openIntegrationRuntime(t *testing.T, workspace string) *Connection {
 	return runtime
 }
 
-func testStartRequest(sessionID string, message authoring.Message) authoring.StartRun {
+func testStartRequest(sessionID, text string) authoring.StartRun {
 	return authoring.StartRun{
-		SessionID: sessionID, Message: message,
-		Options: authoring.RunOptions{},
+		RunStartParameters: authoring.RunStartParameters{SessionID: sessionID},
+		Input:              []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: text}},
 	}
 }
 

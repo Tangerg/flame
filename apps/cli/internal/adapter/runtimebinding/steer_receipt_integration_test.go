@@ -76,7 +76,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		}
 	}()
 	mark("start requested")
-	opened, err := connection.StartRun(ctx, testStartRequest(session.ID, authoring.Message{Text: "steer admission probe"}))
+	opened, err := connection.StartRun(ctx, testStartRequest(session.ID, "steer admission probe"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ const (
 
 type PendingRun struct {
 	EntryID  authoring.QueueEntryID `json:"entryId"`
-	Command  authoring.StartRun     `json:"command"`
+	Command  authoring.RunDraft     `json:"command"`
 	Dispatch *RunDispatch           `json:"dispatch,omitzero"`
 	claim    promptClaim
 }
@@ -29,6 +29,7 @@ type RunDispatch struct {
 	InputDigest  inputDigest           `json:"inputDigest,omitzero"`
 	Replay       authoring.ReplayGuard `json:"replay"`
 	Cancellation *StartCancellation    `json:"cancellation,omitzero"`
+	input        []protocol.ContentBlock
 	inputFailure error
 }
 
@@ -59,6 +60,7 @@ func (p PendingRun) clone() PendingRun {
 	p.Command = p.Command.Clone()
 	if p.Dispatch != nil {
 		dispatch := *p.Dispatch
+		dispatch.input = slices.Clone(dispatch.input)
 		if dispatch.Cancellation != nil {
 			dispatch.Cancellation = new(*dispatch.Cancellation)
 		}
@@ -81,9 +83,6 @@ func (p PendingRun) validate(sessionID string) error {
 		return fmt.Errorf("command belongs to session %s", p.Command.SessionID)
 	}
 	if p.Dispatch == nil {
-		if p.Command.Input != nil {
-			return errors.New("queued run has prepared input")
-		}
 		return nil
 	}
 	return p.Dispatch.validate()
@@ -113,8 +112,7 @@ func (p PendingRun) prepare(replay authoring.ReplayGuard, blocks []protocol.Cont
 		return PendingRun{}, err
 	}
 	p.claim = unclaimedPrompt
-	p.Command.Input = blocks
-	p.Dispatch = &RunDispatch{InputDigest: digest, Replay: replay}
+	p.Dispatch = &RunDispatch{InputDigest: digest, Replay: replay, input: blocks}
 	return p, nil
 }
 
@@ -142,7 +140,6 @@ func (p PendingRun) requeue() (PendingRun, error) {
 		return PendingRun{}, err
 	}
 	p.Command.CommandID = mutation.NewCommandID()
-	p.Command.Input = nil
 	p.Dispatch = nil
 	return p, nil
 }

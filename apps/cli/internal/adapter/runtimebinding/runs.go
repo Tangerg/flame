@@ -25,11 +25,7 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 	if err := input.Validate(); err != nil {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	if err := r.requireInputCapabilities(input.Message); err != nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-	}
-	content, err := input.Message.PreparedInput(input.Input)
-	if err != nil {
+	if err := r.requireInputCapabilities(input.Input); err != nil {
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	options, err := r.commandOptionsFor(input.CommandID)
@@ -37,7 +33,7 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (co
 		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	request := protocol.StartRunRequest{
-		Input:    content,
+		Input:    input.Input,
 		Provider: input.Options.Provider, Model: input.Options.Model,
 		ReasoningEffort: input.Options.ReasoningEffort,
 	}
@@ -89,11 +85,11 @@ func (r *Connection) ResumeRun(ctx context.Context, input conversation.ResumeRun
 		request.Responses = append(request.Responses, projected)
 	}
 	if input.Message != nil {
-		if err := r.requireInputCapabilities(*input.Message); err != nil {
-			return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-		}
 		content, err := input.Message.PreparedInput(input.Input)
 		if err != nil {
+			return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+		}
+		if err := r.requireInputCapabilities(content); err != nil {
 			return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 		}
 		request.Input = content
@@ -240,11 +236,11 @@ func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (pr
 	if err := input.Validate(); err != nil {
 		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	if err := r.requireInputCapabilities(input.Message); err != nil {
-		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-	}
 	content, err := input.Message.PreparedInput(input.Input)
 	if err != nil {
+		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+	}
+	if err := r.requireInputCapabilities(content); err != nil {
 		return protocol.SteerRunResponse{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
 	options, err := r.commandOptionsFor(input.CommandID)

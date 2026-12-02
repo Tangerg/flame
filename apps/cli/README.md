@@ -29,9 +29,9 @@ The command uses the same Runtime and model settings as other CLI commands. It a
 
 Flame uses the session's ACP `cwd` as a workspace path on the Runtime host.
 Editors can create and list sessions, load their saved transcript, or resume a
-session without replay. Prompts accept text and resource links. Links travel to
-Runtime as references in the prompt and use ordinary tool permissions for any
-subsequent access. The editor receives assistant output, tool calls, plans and
+session without replay. Runtime saves each text block and resource link in prompt
+order. A link's name and URI become the label and captured value of a reference.
+Session history displays both. Accessing the resource uses ordinary tool permissions. The editor receives assistant output, tool calls, plans and
 one-time tool approval requests. Use Flame to answer a parked interactive
 question.
 Parts of the same assistant message preserve their original text when streaming,

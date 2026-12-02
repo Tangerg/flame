@@ -32,7 +32,6 @@ type SessionReader interface {
 
 type Lifecycle interface {
 	OpeningSource
-	PrepareInput(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
 	SubscribeRun(context.Context, conversation.SubscribeRun) (conversation.SegmentStream, error)
 	CancelRun(context.Context, conversation.CancelRun) (conversation.RunCancellation, error)
 }
@@ -69,13 +68,6 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	}
 	defer func() { runErr = errors.Join(runErr, invocation.Renderer.Close()) }()
 	invocation.Start = invocation.Start.Clone()
-	if invocation.Start.Input == nil {
-		prepared, err := invocation.Runtime.PrepareInput(ctx, invocation.Start.Message)
-		if err != nil {
-			return fmt.Errorf("prepare run input: %w", err)
-		}
-		invocation.Start.Input = prepared
-	}
 
 	startReplay, err := invocation.ReplayPolicy.NewGuard()
 	if err != nil {
@@ -103,7 +95,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	})
 	defer stopDrain()
 	var startAttempted bool
-	opened, err := openStartCommand(observationCtx, invocation.Runtime, invocation.Start, startReplay, invocation.ReplayPolicy,
+	opened, err := openStartCommand(observationCtx, invocation.Runtime, invocation.Start.RunStartParameters, startReplay, invocation.ReplayPolicy,
 		func(dispatch context.Context) (conversation.SegmentStream, error) {
 			if cause := context.Cause(ctx); cause != nil {
 				return conversation.SegmentStream{}, cause
