@@ -144,15 +144,11 @@ export function createComposer(
     useInputDeliveryPending: () =>
       useComposerStore((state) => state.pendingInputDeliveries.has(state.composer.activeSessionId)),
     captureSubmission: () => {
-      const draft = useComposerStore.getState().captureSubmission();
-      const capturedEditor = editor;
-      const revision = capturedEditor?.revision();
+      const submission = useComposerStore.getState().captureSubmission();
       return {
-        ...draft,
+        ...submission,
         consume: () => {
-          if (capturedEditor && editor === capturedEditor && capturedEditor.revision() !== revision)
-            return false;
-          const consumed = draft.consume();
+          const consumed = submission.consume();
           if (consumed) presentDraft();
           return consumed;
         },

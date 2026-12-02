@@ -423,7 +423,6 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
           if (!restored) editor.focus();
           return true;
         },
-        revision: () => revision.current,
       });
       const releaseFocus = access.registerFocusTarget(root);
       release = () => {

@@ -41,46 +41,69 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     vi.unstubAllGlobals();
   });
 
-  it("sends and recalls the exact indented text accepted by the Runtime", async () => {
+  it("recalls the accepted prompt and retains edits made while awaiting its receipt", async () => {
     const session = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
       title: "Composer text",
     });
     const sessionId = asSessionId(session.id);
-    const web = openWebSession(fixture.client, fixture.baseUrl, sessionId);
+    const committed = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.start") {
+        committed.resolve();
+        await release.promise;
+      }
+      return response;
+    });
+    const web = openWebSession(client, fixture.baseUrl, sessionId);
     const composer = openWebComposer(web, sessionId);
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
-      () => fixture.client,
+      () => client,
       sessionId,
       () => {},
     );
+    const settled = Promise.withResolvers<void>();
+    const unsubscribe = composer.store.subscribe((next, previous) => {
+      if (
+        previous.pendingInputDeliveries.has(sessionId) &&
+        !next.pendingInputDeliveries.has(sessionId)
+      )
+        settled.resolve();
+    });
     try {
       expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
       const prompt = "    E2E_RUN example()\n        return result\n\n";
+      const next = "Unsent follow-up";
       composer.access.checkpoint(DraftContent.fromText(prompt));
-      const settled = Promise.withResolvers<void>();
-      const { events } = await watchRuntimeTopic(fixture.client, "runs.changed");
       submitComposer({
         submission: composer.access.captureSubmission(),
         sendInput: (id, input) => submitAgentInput(web.agent.dependencies, id, input),
         canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send),
-        restoreFocus: settled.resolve,
+        restoreFocus: () => {},
       });
-      await within(settled.promise, "the submitted composer draft");
-      const snapshot = await observeRuntimeEvent(events, "the composer Run to finish", async () => {
-        const current = await fixture.client.sessions.snapshot({ sessionId });
-        if (current.runs.some((run) => run.status === "finished")) return current;
-      });
+      await within(committed.promise, "the Runtime accepting the original input");
+      composer.access.checkpoint(DraftContent.fromText(next));
+      release.resolve();
+      await within(settled.promise, "the Web receiving the captured input receipt");
+      const snapshot = await fixture.client.sessions.snapshot({ sessionId });
       expect(snapshot.items.find((item) => item.type === "userMessage")).toMatchObject({
         content: [{ type: "text", text: prompt }],
       });
+      expect(composer.access.captureSubmission().draft.value).toBe(next);
       expect(composer.access.recallPreviousHistory()).toBe(true);
       expect(composer.access.captureSubmission().draft.value).toBe(prompt);
+      expect(composer.access.recallNextHistory()).toBe(true);
+      expect(composer.access.captureSubmission().draft.value).toBe(next);
     } finally {
+      release.resolve();
+      unsubscribe();
       unbind();
       composer.dispose();
       web.dispose();
+      await client.close();
     }
   });
 

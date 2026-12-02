@@ -38,7 +38,6 @@ export interface ComposerEditor {
   restore(content: DraftContent): void;
   focus(): void;
   restoreFocusWithSelection(): boolean;
-  revision(): object;
 }
 
 export interface ComposerStatePort {

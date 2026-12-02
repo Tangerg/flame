@@ -419,8 +419,8 @@ reference or command) run once as a domain transition whether or not an editor i
 mounted, and a mounted editor then presents the result. References therefore
 survive every command, and an unchanged checkpoint is not an edit, so recall keeps
 its place. Composer key bindings receive submission only, never a text writer.
-Source changes remount with the captured checkpoint. Submission captures a content
-revision, so a late acceptance cannot clear newer edits. In the focused editor,
+Source changes remount with the captured checkpoint. A send receipt records the captured prompt in its Session’s input history.
+Composer clears the editor only while it still holds that submitted draft. In the focused editor,
 Enter inserts a newline, Mod+Enter submits, and Mod+ArrowUp/Down recalls history.
 When focus moves into the workspace, a retained editor selection still provides
 the return position. Native line breaks directed at that selection leave the draft intact.
