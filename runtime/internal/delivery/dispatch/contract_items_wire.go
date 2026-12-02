@@ -1,6 +1,7 @@
 package dispatch
 
 import (
+	"reflect"
 	"slices"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
@@ -83,6 +84,14 @@ func registerItemUnions(s *Shapes) {
 }
 
 func registerItemConditions(s *Shapes) {
+	byteLimit := FieldConstraint{Field: "itemByteLimit", Kind: ConstraintPositive}
+	for _, request := range []reflect.Type{typeOf[protocol.ItemReadWindow](), typeOf[protocol.ListItemsRequest]()} {
+		s.valueConstraint(FieldConstraintSpec{GoType: request, Constraints: []FieldConstraint{byteLimit}})
+	}
+	s.valueConstraint(FieldConstraintSpec{
+		GoType:      typeOf[protocol.GetSessionSnapshotRequest](),
+		Constraints: append(requiredResourceIdentity("sessionId"), byteLimit),
+	})
 	terminalToolRules := []ConditionalRule{{
 		When: []delivery.FieldCondition{
 			{Field: "type", Operator: delivery.OperatorEquals, Value: string(protocol.ItemTypeToolCall)},

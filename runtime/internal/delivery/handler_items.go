@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -14,20 +15,39 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
+const maxItemPageBytes = 64 << 20
+
+func itemWindow(count, byteLimit *int, maximumBytes int) (sessions.ItemWindow, error) {
+	items, err := pagination.ParseLimit(count)
+	if err != nil {
+		return sessions.ItemWindow{}, wirePageError(err)
+	}
+	size, err := pagination.ParseLimit(byteLimit)
+	if err != nil {
+		return sessions.ItemWindow{}, wirePageError(err)
+	}
+	window, err := sessions.NewItemWindow(items, size, maximumBytes, func(item transcript.Item) (int, error) {
+		encoded, err := json.Marshal(presentItem(item))
+		return len(encoded), err
+	})
+	return window, wirePageError(err)
+}
+
 func wirePageError(err error) error {
 	if errors.Is(err, pagination.ErrInvalidCursor) ||
 		errors.Is(err, pagination.ErrInvalidCursorMaterial) ||
 		errors.Is(err, pagination.ErrCursorTooLarge) ||
-		errors.Is(err, pagination.ErrInvalidLimit) {
+		errors.Is(err, pagination.ErrInvalidLimit) ||
+		errors.Is(err, sessions.ErrItemExceedsWindow) {
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	}
 	return err
 }
 
 func (s *Handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (*protocol.ListItemsResponse, error) {
-	limit, err := pagination.ParseLimit(in.Limit)
+	window, err := itemWindow(in.Limit, in.ItemByteLimit, maxItemPageBytes)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
 	scope, err := itemScopeFromWire(in.Scope)
 	if err != nil {
@@ -50,7 +70,7 @@ func (s *Handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.queries.ListItemPage(ctx, scope, order, in.Cursor, limit)
+	page, err := s.queries.ListItemPage(ctx, scope, order, in.Cursor, window)
 	if err != nil {
 		return nil, wireItemScopeError(wirePageError(err))
 	}

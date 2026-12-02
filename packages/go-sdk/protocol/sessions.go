@@ -48,12 +48,14 @@ type GetSessionRequest struct {
 type GetSessionSnapshotRequest struct {
 	SessionID          string `json:"sessionId"`
 	IncludeDescendants bool   `json:"includeDescendants,omitzero"`
+	ItemReadWindow
 }
 
 type SessionSnapshot struct {
 	SteerInputs []SteerInput          `json:"steerInputs,omitempty"`
 	Session     Session               `json:"session"`
 	Items       []Item                `json:"items"`
+	BeforeItems string                `json:"beforeItems,omitempty"`
 	Runs        []RunRef              `json:"runs"`
 	Interrupts  []PendingInterruptSet `json:"interrupts"`
 	Plan        *Plan                 `json:"plan,omitzero"`

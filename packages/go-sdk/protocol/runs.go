@@ -255,9 +255,9 @@ type ResumeRunRequest struct {
 }
 
 type SubscribeRunRequest struct {
-	Snapshot  bool   `json:"snapshot,omitzero"`
-	RunID     string `json:"runId"`
-	SegmentID string `json:"segmentId"`
+	Snapshot  *ItemReadWindow `json:"snapshot,omitzero"`
+	RunID     string          `json:"runId"`
+	SegmentID string          `json:"segmentId"`
 }
 
 type SubscribeRunResponse struct {

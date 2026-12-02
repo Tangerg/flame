@@ -152,7 +152,7 @@ func acknowledgementMismatchSubscribeRun(parameters, value any) string {
 		return "runId"
 	case request.SegmentID != result.SegmentID:
 		return "segmentId"
-	case request.Snapshot != (result.Snapshot != nil):
+	case (request.Snapshot != nil) != (result.Snapshot != nil):
 		return "snapshot"
 	default:
 		return ""

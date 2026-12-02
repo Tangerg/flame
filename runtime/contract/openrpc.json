@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "2026-12-02",
+    "version": "2026-12-02.1",
     "description": "Generated from the Contract Registry. Shapes live in schema.json; this document is the method surface."
   },
   "methods": [
@@ -624,6 +624,13 @@
           }
         },
         {
+          "name": "itemByteLimit",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
           "name": "_meta",
           "schema": {
             "$ref": "#/components/schemas/RequestMeta"
@@ -673,6 +680,7 @@
             "$ref": "#/components/schemas/RequestMeta"
           },
           "includeDescendants": {},
+          "itemByteLimit": {},
           "sessionId": {}
         },
         "unevaluatedProperties": false,
@@ -2343,7 +2351,7 @@
         {
           "name": "snapshot",
           "schema": {
-            "type": "boolean"
+            "$ref": "#/components/schemas/ItemReadWindow"
           }
         },
         {
@@ -2428,7 +2436,9 @@
           },
           "runId": {},
           "segmentId": {},
-          "snapshot": {}
+          "snapshot": {
+            "$ref": "#/components/schemas/ItemReadWindow"
+          }
         },
         "unevaluatedProperties": false,
         "allOf": [
@@ -3026,6 +3036,13 @@
           }
         },
         {
+          "name": "itemByteLimit",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
           "name": "limit",
           "schema": {
             "type": "integer",
@@ -3093,6 +3110,7 @@
             "$ref": "#/components/schemas/RequestMeta"
           },
           "cursor": {},
+          "itemByteLimit": {},
           "limit": {},
           "order": {},
           "scope": {
@@ -10238,6 +10256,17 @@
         "allOf": [
           {
             "$ref": "schema.json#/$defs/ItemListScope"
+          }
+        ]
+      },
+      "ItemReadWindow": {
+        "properties": {
+          "itemByteLimit": {}
+        },
+        "unevaluatedProperties": false,
+        "allOf": [
+          {
+            "$ref": "schema.json#/$defs/ItemReadWindow"
           }
         ]
       },

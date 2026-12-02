@@ -350,7 +350,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         model: source.model,
       });
       expect(web.agent.dependencies.view.getSession(sourceId)).toBeUndefined();
-      await expect(fixture.client.sessions.snapshot(sourceId)).resolves.toMatchObject({
+      await expect(fixture.client.sessions.snapshot({ sessionId: sourceId })).resolves.toMatchObject({
         session: { id: sourceId, title },
         runs: [expect.objectContaining({ id: run.result.runId })],
       });
@@ -491,7 +491,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         userInput: { parts: [{ kind: "text", text: input }] },
       });
       await within(refreshing.promise, "Session refresh after the committed rollback");
-      await expect(fixture.client.sessions.snapshot(sessionId)).resolves.toMatchObject({
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [],
       });
       await expect
@@ -564,7 +564,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         references: [originalReference, laterReference],
       });
       expect(composer.access.captureSubmission().value).toBe(scratch);
-      await expect(fixture.client.sessions.snapshot(sessionId)).resolves.toMatchObject({
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [],
       });
     } finally {
@@ -614,7 +614,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await expect
         .poll(() => composer.access.captureSubmission().value)
         .toBe(`${original}\n\n${unsent}`);
-      await expect(fixture.client.sessions.snapshot(sessionId)).resolves.toMatchObject({
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [],
       });
     } finally {
@@ -716,7 +716,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect(failedCall.request.tools?.some((entry) => entry.function?.name === "get_goal")).toBe(
         true,
       );
-      const { plan } = await fixture.client.sessions.snapshot(sessionId);
+      const { plan } = await fixture.client.sessions.snapshot({ sessionId });
       expect(plan?.state?.revision).toBeGreaterThan(1);
 
       failedCall.release.resolve();
@@ -754,7 +754,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         type: "segment.finished",
         run: { status: "finished", outcome: { type: "completed" } },
       });
-      await expect(fixture.client.sessions.snapshot(sessionId)).resolves.toMatchObject({ plan });
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({ plan });
     } finally {
       openingCall.release.resolve();
       failedCall.release.resolve();
@@ -813,7 +813,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect(cutpoint.request.tools?.some((entry) => entry.function?.name === "get_goal")).toBe(
         true,
       );
-      const { plan } = await fixture.client.sessions.snapshot(sessionId);
+      const { plan } = await fixture.client.sessions.snapshot({ sessionId });
       expect(plan?.state?.revision).toBeGreaterThan(1);
 
       await fixture.killRuntimeProcess();
@@ -860,7 +860,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         type: "segment.finished",
         run: { status: "finished", outcome: { type: "completed" } },
       });
-      await expect(fixture.client.sessions.snapshot(sessionId)).resolves.toMatchObject({ plan });
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({ plan });
     } finally {
       openingCall.release.resolve();
       cutpoint.release.resolve();
@@ -946,7 +946,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         },
       });
       expect(afterKill.serverInfo.instanceId).not.toBe(beforeKill.serverInfo.instanceId);
-      const planSnapshot = await fixture.client.sessions.snapshot(asSessionId(planSession.id));
+      const planSnapshot = await fixture.client.sessions.snapshot({ sessionId: asSessionId(planSession.id) });
       expect(planSnapshot).toMatchObject({
         plan: {
           state: {
@@ -969,7 +969,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         status: "paused",
         reason: { code: "awaitingInput" },
       });
-      await expect(fixture.client.sessions.snapshot(goalSessionId)).resolves.toMatchObject({
+      await expect(fixture.client.sessions.snapshot({ sessionId: goalSessionId })).resolves.toMatchObject({
         goal: {
           status: "paused",
           reason: { code: "awaitingInput" },
@@ -990,7 +990,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         reason: { code: "runNotCompleted", runOutcome: "lost" },
         used: { runs: 1 },
       });
-      await expect(fixture.client.sessions.snapshot(activeGoalSessionId)).resolves.toMatchObject({
+      await expect(fixture.client.sessions.snapshot({ sessionId: activeGoalSessionId })).resolves.toMatchObject({
         goal: {
           status: "paused",
           reason: { code: "runNotCompleted", runOutcome: "lost" },

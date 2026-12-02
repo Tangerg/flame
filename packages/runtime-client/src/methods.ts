@@ -78,6 +78,7 @@ import type {
   ListFilesRequest,
   ListInterruptsRequest,
   ListItemsRequest,
+  GetSessionSnapshotRequest,
   ListItemsResponse,
   ListRunsRequest,
   ListSessionsRequest,
@@ -221,11 +222,7 @@ export interface Methods {
     };
     list: (query?: ListSessionsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Session>>;
     get: (sessionId: SessionId, signal?: AbortSignal) => Promise<Session>;
-    snapshot: (
-      sessionId: SessionId,
-      includeDescendants?: boolean,
-      signal?: AbortSignal,
-    ) => Promise<SessionSnapshot>;
+    snapshot: (params: GetSessionSnapshotRequest, signal?: AbortSignal) => Promise<SessionSnapshot>;
     trajectory: (
       query: ListSessionTrajectoryRequest,
       signal?: AbortSignal,
@@ -563,15 +560,7 @@ export function createMethods(
       },
       list: (query, signal) => call("sessions.list", query ?? {}, { signal }),
       get: (sessionId, signal) => call("sessions.get", { sessionId }, { signal }),
-      snapshot: (sessionId, includeDescendants, signal) =>
-        call(
-          "sessions.snapshot",
-          {
-            sessionId,
-            ...(includeDescendants ? { includeDescendants: true } : {}),
-          },
-          { signal },
-        ),
+      snapshot: (params, signal) => call("sessions.snapshot", params, { signal }),
       trajectory: (query, signal) => call("sessions.trajectory", query, { signal }),
       create: (params, signal) => call("sessions.create", params ?? {}, { signal }),
       update: (params) => call("sessions.update", params),

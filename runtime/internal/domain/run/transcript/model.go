@@ -66,6 +66,8 @@ type SequencedItem struct {
 	Item     Item
 }
 
+type ItemVisitor func(SequencedItem) (more bool, err error)
+
 type SequenceOrder string
 
 const (

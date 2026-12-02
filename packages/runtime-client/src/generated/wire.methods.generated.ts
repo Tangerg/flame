@@ -1397,7 +1397,7 @@ export function wireAcknowledgementCheck(
       const expected = {
         "runId": request["runId"],
         "segmentId": request["segmentId"],
-        "snapshot": request["snapshot"] === true,
+        "snapshot": request["snapshot"] !== undefined,
       };
       return (value) => {
         const result = value as WireResult<"runs.subscribe">;

@@ -169,7 +169,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		t.Fatalf("the original Segment lost ownership while its source was connecting: %+v, %v", held, err)
 	}
 	client, arriving := connectRunObserver(t, host, info)
-	target := protocol.SubscribeRunRequest{RunID: id, SegmentID: original.SegmentID.String(), Snapshot: true}
+	target := protocol.SubscribeRunRequest{RunID: id, SegmentID: original.SegmentID.String(), Snapshot: &protocol.ItemReadWindow{}}
 	options := protocol.RunSubscriptionOptions{RequestMeta: acceptedCommandOptions().RequestMeta}
 	steer := protocol.SteerRunRequest{
 		RunID: id, ExpectedSegmentID: target.SegmentID,

@@ -43,7 +43,7 @@ func (m AcknowledgementMatch) accepts(request, result protocol.WireField) bool {
 		return !request.Optional && !result.Optional && request.Type.Kind() == reflect.String && request.Type == result.Type
 	case AcknowledgementPresence:
 		return request.Optional && result.Optional && result.Type.Kind() == reflect.Pointer &&
-			(request.Type.Kind() == reflect.Bool || request.Type.Kind() == reflect.Slice)
+			(request.Type.Kind() == reflect.Pointer || request.Type.Kind() == reflect.Slice)
 	default:
 		return false
 	}

@@ -13,7 +13,7 @@ import {
 import { snapshotRunStream } from "@/features/agent/adapters/snapshotRunStream";
 interface RunStreamReattachOptions {
   sessionId: string;
-  client: () => Pick<FlameClient, "runs">;
+  client: () => Pick<FlameClient, "runs" | "items">;
   isCanceled: () => boolean;
   recoverProjection: (signal: AbortSignal) => Promise<void>;
   onConnectionLost: () => void;

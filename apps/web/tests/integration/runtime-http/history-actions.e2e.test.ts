@@ -101,7 +101,7 @@ describe("Web history actions through Runtime", () => {
       await expect(
         access.rollbackSessionFromMessage(sessionId, { id: steer.id, runId: secondRunId }),
       ).resolves.toEqual({ status: "unavailable" });
-      await expect(fixture.client.sessions.snapshot(sessionId)).resolves.toMatchObject({
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [{ id: first.result.runId }, { id: secondRunId }],
       });
 
@@ -117,7 +117,7 @@ describe("Web history actions through Runtime", () => {
         (_scope, apply) => expect(apply()).toBe(true),
       );
       await expect.poll(() => composer.access.captureSubmission().value).toBe(openingText);
-      await expect(fixture.client.sessions.snapshot(sessionId)).resolves.toMatchObject({
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [{ id: first.result.runId }],
       });
     } finally {

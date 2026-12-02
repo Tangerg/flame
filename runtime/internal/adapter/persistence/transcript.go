@@ -200,13 +200,13 @@ func (t *TranscriptStore) DeleteSession(ctx context.Context, sessionID identity.
 }
 
 func (t *TranscriptStore) List(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
-	sequenced, err := t.PageSessionItems(ctx, sessionID, transcript.OldestFirst, 0, 0)
+	out := make([]transcript.Item, 0)
+	err := t.WalkSessionItems(ctx, sessionID, transcript.OldestFirst, 0, 0, func(entry transcript.SequencedItem) (bool, error) {
+		out = append(out, entry.Item)
+		return true, nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	out := make([]transcript.Item, 0, len(sequenced))
-	for _, entry := range sequenced {
-		out = append(out, entry.Item)
 	}
 	return out, nil
 }
@@ -243,25 +243,25 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 	})
 }
 
-func (t *TranscriptStore) PageSessionItems(ctx context.Context, sessionID identity.SessionID, order transcript.SequenceOrder, fromSequence int64, limit int) ([]transcript.SequencedItem, error) {
+func (t *TranscriptStore) WalkSessionItems(ctx context.Context, sessionID identity.SessionID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
 	if err := validateResource("page Session history", sessionID); err != nil {
-		return nil, err
+		return err
 	}
-	return t.pageItems(ctx, `h.session_id = ?`, sessionID, order, fromSequence, limit)
+	return t.walkItems(ctx, `h.session_id = ?`, sessionID, order, fromSequence, limit, visit)
 }
 
-func (t *TranscriptStore) PageRunItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int) ([]transcript.SequencedItem, error) {
+func (t *TranscriptStore) WalkRunItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
 	if err := validateResource("page Run history", runID); err != nil {
-		return nil, err
+		return err
 	}
-	return t.pageItems(ctx, `h.run_id = ?`, runID, order, fromSequence, limit)
+	return t.walkItems(ctx, `h.run_id = ?`, runID, order, fromSequence, limit, visit)
 }
 
-func (t *TranscriptStore) PageRunTreeItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int) ([]transcript.SequencedItem, error) {
+func (t *TranscriptStore) WalkRunTreeItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
 	if err := validateResource("page Run-tree history", runID); err != nil {
-		return nil, err
+		return err
 	}
-	return t.pageItems(ctx, `h.run_id IN (
+	return t.walkItems(ctx, `h.run_id IN (
 		WITH RECURSIVE subtree(run_id) AS (
 			SELECT run_id
 			  FROM runs
@@ -272,19 +272,19 @@ func (t *TranscriptStore) PageRunTreeItems(ctx context.Context, runID identity.R
 			  JOIN subtree AS parent ON child.parent_run_id = parent.run_id
 		)
 		SELECT run_id FROM subtree
-	)`, runID, order, fromSequence, limit)
+	)`, runID, order, fromSequence, limit, visit)
 }
 
-func (t *TranscriptStore) pageItems(ctx context.Context, scope string, subject any, order transcript.SequenceOrder, fromSequence int64, limit int) ([]transcript.SequencedItem, error) {
-	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]transcript.SequencedItem, error) {
+func (t *TranscriptStore) walkItems(ctx context.Context, scope string, subject any, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
+	return t.db.read(ctx, func(ctx context.Context) error {
 		if err := order.Validate(); err != nil {
-			return nil, fmt.Errorf("sqlite: page history items: %w", err)
+			return fmt.Errorf("sqlite: page history items: %w", err)
 		}
 		if fromSequence < 0 {
-			return nil, errors.New("sqlite: history page sequence must not be negative")
+			return errors.New("sqlite: history page sequence must not be negative")
 		}
 		if limit < 0 {
-			return nil, errors.New("sqlite: history page limit must not be negative")
+			return errors.New("sqlite: history page limit must not be negative")
 		}
 		query := `SELECT h.seq, ` + storedTranscriptColumns + `, b.body ` + storedTranscriptFrom + ` WHERE ` + scope
 		args := []any{subject}
@@ -303,10 +303,9 @@ func (t *TranscriptStore) pageItems(ctx context.Context, scope string, subject a
 		}
 		rows, err := t.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list history items: %w", err)
+			return fmt.Errorf("sqlite: list history items: %w", err)
 		}
 		defer rows.Close()
-		var out []transcript.SequencedItem
 		for rows.Next() {
 			var stored storedTranscriptRow
 			var offloadedBody sql.NullString
@@ -314,17 +313,19 @@ func (t *TranscriptStore) pageItems(ctx context.Context, scope string, subject a
 			fields := append([]any{&sequence}, stored.fields()...)
 			fields = append(fields, &offloadedBody)
 			if err := rows.Scan(fields...); err != nil {
-				return nil, fmt.Errorf("sqlite: scan history item: %w", err)
+				return fmt.Errorf("sqlite: scan history item: %w", err)
 			}
 			item, err := stored.materialize(offloadedBody)
 			if err != nil {
-				return nil, err
+				return err
 			}
-			out = append(out, transcript.SequencedItem{Sequence: sequence, Item: item})
+			if more, err := visit(transcript.SequencedItem{Sequence: sequence, Item: item}); err != nil || !more {
+				return err
+			}
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: list history items: %w", err)
+			return fmt.Errorf("sqlite: list history items: %w", err)
 		}
-		return out, nil
+		return nil
 	})
 }

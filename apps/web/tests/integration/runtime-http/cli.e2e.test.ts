@@ -153,7 +153,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       if (!run?.activeSegmentId) throw new Error("CLI did not publish an active segment");
       const runId = asRunId(run.id);
       const segmentId = asSegmentId(run.activeSegmentId);
-      const attached = await retiringView.runs.subscribe({ runId, segmentId, snapshot: true });
+      const attached = await retiringView.runs.subscribe({ runId, segmentId, snapshot: {} });
       expect(attached.result.snapshot?.runs).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -177,7 +177,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
         (error: unknown) =>
           error instanceof RpcError && error.data.type === "session_has_active_run",
       );
-      const successor = await observer.runs.subscribe({ runId, segmentId, snapshot: true });
+      const successor = await observer.runs.subscribe({ runId, segmentId, snapshot: {} });
       await observer.runs.steer(runId, segmentId, [
         { type: "text", text: "Shared view steering instruction." },
       ]);

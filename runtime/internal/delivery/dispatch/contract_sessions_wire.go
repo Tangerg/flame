@@ -52,7 +52,6 @@ func registerSessionValues(s *Shapes) {
 	})
 	for _, request := range []reflect.Type{
 		typeOf[protocol.GetSessionRequest](),
-		typeOf[protocol.GetSessionSnapshotRequest](),
 		typeOf[protocol.ListSessionTrajectoryRequest](),
 		typeOf[protocol.ExportTrajectoryRequest](),
 		typeOf[protocol.DeleteSessionRequest](),

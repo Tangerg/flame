@@ -172,7 +172,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
           requiredCapabilities: [{ type: "feature", name: "childRuns" }],
         },
       };
-      await expect(client.sessions.snapshot(sessionId, true)).rejects.toMatchObject(refusal);
+      await expect(client.sessions.snapshot({ sessionId, includeDescendants: true })).rejects.toMatchObject(refusal);
       await expect(
         client.queryJSON("sessions.snapshot", { sessionId, includeDescendants: true }),
       ).rejects.toMatchObject(refusal);

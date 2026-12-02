@@ -120,12 +120,18 @@ func presentSteerInput(accepted runs.CommandAcceptance) protocol.SteerInput {
 	return input
 }
 
+const maxSessionTailBytes = 1 << 20
+
 func (s *Handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSessionSnapshotRequest) (*protocol.SessionSnapshot, error) {
 	sessionID, parseErr := sessionParameter(in.SessionID)
 	if parseErr != nil {
 		return nil, parseErr
 	}
-	snapshot, view, err := s.sessions.MaterialView(ctx, sessionID)
+	window, err := itemWindow(nil, in.ItemByteLimit, maxSessionTailBytes)
+	if err != nil {
+		return nil, err
+	}
+	snapshot, view, err := s.sessions.MaterialView(ctx, sessionID, window)
 	if err != nil {
 		return nil, wireSessionErr(err)
 	}
@@ -137,10 +143,11 @@ func (s *Handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSession
 		return nil, err
 	}
 	out := &protocol.SessionSnapshot{
-		Session:    presentSession(view),
-		Items:      make([]protocol.Item, 0, len(snapshot.Items)),
-		Runs:       make([]protocol.RunRef, 0, len(snapshot.Runs)),
-		Interrupts: make([]protocol.PendingInterruptSet, 0, len(snapshot.Interrupts)),
+		Session:     presentSession(view),
+		Items:       make([]protocol.Item, 0, len(snapshot.Items)),
+		BeforeItems: snapshot.BeforeItems,
+		Runs:        make([]protocol.RunRef, 0, len(snapshot.Runs)),
+		Interrupts:  make([]protocol.PendingInterruptSet, 0, len(snapshot.Interrupts)),
 	}
 	for _, item := range snapshot.Items {
 		out.Items = append(out.Items, presentItem(item))

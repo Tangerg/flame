@@ -215,17 +215,19 @@ func (s *Handler) SubscribeRun(ctx context.Context, in protocol.SubscribeRunRequ
 	}
 	target := runs.SubscriptionTarget{RunID: runID, SegmentID: segmentID, CallerCapabilities: caller}
 	cursor := strings.TrimPrefix(afterEventIDFrom(ctx), protocol.IDPrefixEvent)
-	if in.Snapshot && cursor != "" {
+	if in.Snapshot != nil && cursor != "" {
 		return nil, nil, protocol.NewFailure(protocol.ErrInvalidParams, "snapshot subscription cannot replay a cursor")
 	}
 	var snapshot *protocol.SessionSnapshot
 	attached, err := s.attachRunObservation(ctx, runID.String(), func() (runs.Subscription, error) {
-		if !in.Snapshot {
+		if in.Snapshot == nil {
 			return s.runStreams.Subscribe(ctx, target, cursor)
 		}
 		return s.runStreams.SubscribeSnapshot(ctx, target, func(ctx context.Context, sessionID identity.SessionID) error {
 			var readErr error
-			snapshot, readErr = s.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: sessionID.String(), IncludeDescendants: true})
+			snapshot, readErr = s.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{
+				SessionID: sessionID.String(), IncludeDescendants: true, ItemReadWindow: *in.Snapshot,
+			})
 			return readErr
 		})
 	})

@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-02",
+  "protocolVersion": "2026-12-02.1",
   "features": [
     "reasoning",
     "multimodal",
@@ -7862,6 +7862,45 @@
   ],
   "valueConstraints": [
     {
+      "type": "ItemReadWindow",
+      "rules": [
+        {
+          "field": "itemByteLimit",
+          "constraint": "positive"
+        }
+      ]
+    },
+    {
+      "type": "ListItemsRequest",
+      "rules": [
+        {
+          "field": "itemByteLimit",
+          "constraint": "positive"
+        }
+      ]
+    },
+    {
+      "type": "GetSessionSnapshotRequest",
+      "rules": [
+        {
+          "field": "sessionId",
+          "constraint": "nonEmpty"
+        },
+        {
+          "field": "sessionId",
+          "constraint": "identity"
+        },
+        {
+          "field": "sessionId",
+          "constraint": "maxLength(256)"
+        },
+        {
+          "field": "itemByteLimit",
+          "constraint": "positive"
+        }
+      ]
+    },
+    {
       "type": "PageContinuation",
       "rules": [
         {
@@ -7988,23 +8027,6 @@
     },
     {
       "type": "GetSessionRequest",
-      "rules": [
-        {
-          "field": "sessionId",
-          "constraint": "nonEmpty"
-        },
-        {
-          "field": "sessionId",
-          "constraint": "identity"
-        },
-        {
-          "field": "sessionId",
-          "constraint": "maxLength(256)"
-        }
-      ]
-    },
-    {
-      "type": "GetSessionSnapshotRequest",
       "rules": [
         {
           "field": "sessionId",

@@ -33,9 +33,14 @@ const (
 	ItemOrderDesc ItemOrder = "desc"
 )
 
+type ItemReadWindow struct {
+	ItemByteLimit *int `json:"itemByteLimit,omitzero"`
+}
+
 type ListItemsRequest struct {
 	Scope ItemListScope `json:"scope"`
 	Order ItemOrder     `json:"order,omitempty"`
+	ItemReadWindow
 	PageQuery
 }
 

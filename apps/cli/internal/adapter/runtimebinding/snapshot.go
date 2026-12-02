@@ -33,7 +33,7 @@ func (r *Connection) GetSession(ctx context.Context, sessionID string) (conversa
 	if snapshot == nil {
 		return conversation.SessionSnapshot{}, runtimeContractViolation("get session snapshot returned nil")
 	}
-	material, err := r.snapshotMaterial(sessionID, snapshot)
+	material, err := r.snapshotMaterial(ctx, sessionID, snapshot)
 	if err != nil {
 		return conversation.SessionSnapshot{}, err
 	}
@@ -44,7 +44,7 @@ func (r *Connection) GetSession(ctx context.Context, sessionID string) (conversa
 	return projected, nil
 }
 
-func (r *Connection) snapshotMaterial(sessionID string, snapshot *protocol.SessionSnapshot) (coldRead, error) {
+func (r *Connection) snapshotMaterial(ctx context.Context, sessionID string, snapshot *protocol.SessionSnapshot) (coldRead, error) {
 	if snapshot.Session.ID != sessionID {
 		return coldRead{}, runtimeContractViolation("session snapshot returned session %q for %q", snapshot.Session.ID, sessionID)
 	}
@@ -58,10 +58,49 @@ func (r *Connection) snapshotMaterial(sessionID string, snapshot *protocol.Sessi
 	if !r.profile.Supports(protocol.FeatureGoals) && snapshot.Goal != nil {
 		return coldRead{}, runtimeContractViolation("get session snapshot returned goal while the goals feature is disabled")
 	}
+	items, err := r.readSnapshotHistory(ctx, snapshot)
+	if err != nil {
+		return coldRead{}, err
+	}
 	return coldRead{
-		session: snapshot.Session, runs: snapshot.Runs, items: snapshot.Items, plan: snapshot.Plan,
+		session: snapshot.Session, runs: snapshot.Runs, items: items, plan: snapshot.Plan,
 		goal: snapshot.Goal, interrupts: snapshot.Interrupts,
 	}, nil
+}
+
+func (r *Connection) readSnapshotHistory(ctx context.Context, snapshot *protocol.SessionSnapshot) ([]protocol.Item, error) {
+	if snapshot.BeforeItems == "" {
+		return snapshot.Items, nil
+	}
+	captured := make(map[string]protocol.Item, len(snapshot.Items))
+	for _, item := range snapshot.Items {
+		captured[item.ID] = item
+	}
+	var history []protocol.Item
+	for cursor := snapshot.BeforeItems; cursor != ""; {
+		page, err := r.client.ListItems(ctx, protocol.ListItemsRequest{
+			Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: snapshot.Session.ID},
+			Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: cursor},
+		}, r.callOptions())
+		if err != nil {
+			return nil, classifyError(err)
+		}
+		for _, item := range page.Data {
+			if current, ok := captured[item.ID]; ok {
+				item = current
+				delete(captured, item.ID)
+			}
+			history = append(history, item)
+		}
+		cursor = page.NextCursor
+	}
+	slices.Reverse(history)
+	for _, item := range snapshot.Items {
+		if _, found := captured[item.ID]; found {
+			history = append(history, item)
+		}
+	}
+	return history, nil
 }
 
 func (r *Connection) subscribeSnapshot(ctx context.Context, input conversation.SubscribeRun) (conversation.SegmentStream, error) {
@@ -71,7 +110,7 @@ func (r *Connection) subscribeSnapshot(ctx context.Context, input conversation.S
 		release()
 		return conversation.SegmentStream{}, err
 	}
-	material, err := r.snapshotMaterial(input.SessionID, snapshot)
+	material, err := r.snapshotMaterial(streamCtx, input.SessionID, snapshot)
 	if err != nil {
 		release()
 		return conversation.SegmentStream{}, err

@@ -81,6 +81,11 @@ func (g GetSessionSnapshotRequest) validateWire(object wireObject) []FieldError 
 		identity("sessionId", g.SessionID),
 		maxLength("sessionId", g.SessionID, 256),
 	)
+	if object.present("itemByteLimit") {
+		violations.add(
+			positiveNumber("itemByteLimit", *g.ItemByteLimit),
+		)
+	}
 	return violations
 }
 
@@ -493,6 +498,11 @@ func (g GetPlanRequest) validateWire(object wireObject) []FieldError {
 
 func (l ListItemsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("itemByteLimit") {
+		violations.add(
+			positiveNumber("itemByteLimit", *l.ItemByteLimit),
+		)
+	}
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
@@ -3383,6 +3393,16 @@ func (p PluginStreamEvent) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("kind", "failure"), "failure", object),
 		forbiddenWhen(object.equals("kind", "failure"), "value", object),
 	)
+	return violations
+}
+
+func (i ItemReadWindow) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("itemByteLimit") {
+		violations.add(
+			positiveNumber("itemByteLimit", *i.ItemByteLimit),
+		)
+	}
 	return violations
 }
 

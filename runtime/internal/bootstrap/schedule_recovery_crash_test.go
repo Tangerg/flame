@@ -100,7 +100,7 @@ func TestScheduleRecoveryCrashHelper(t *testing.T) {
 	if active := current.ActiveSegmentID(); !active.IsZero() {
 		segmentID = active
 	}
-	_, events, err := api.SubscribeRun(acceptedCrashContext(t), protocol.SubscribeRunRequest{RunID: acceptance.RunID.String(), SegmentID: segmentID.String(), Snapshot: true})
+	_, events, err := api.SubscribeRun(acceptedCrashContext(t), protocol.SubscribeRunRequest{RunID: acceptance.RunID.String(), SegmentID: segmentID.String(), Snapshot: &protocol.ItemReadWindow{}})
 	if err != nil && !errors.Is(err, protocol.ErrRunFinished) {
 		t.Fatal(err)
 	}

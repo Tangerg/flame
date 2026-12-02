@@ -158,9 +158,11 @@ func (r *Connection) SubscribeRun(ctx context.Context, input conversation.Subscr
 
 func (r *Connection) subscribeRun(ctx context.Context, input conversation.SubscribeRun) (conversation.SegmentStream, *protocol.SessionSnapshot, error) {
 	options := protocol.RunSubscriptionOptions{RequestMeta: r.meta, AfterEventID: input.AfterEventID}
-	ack, events, err := r.client.SubscribeRun(ctx, protocol.SubscribeRunRequest{
-		RunID: input.RunID, SegmentID: input.SegmentID, Snapshot: input.Snapshot,
-	}, options)
+	request := protocol.SubscribeRunRequest{RunID: input.RunID, SegmentID: input.SegmentID}
+	if input.Snapshot {
+		request.Snapshot = &protocol.ItemReadWindow{}
+	}
+	ack, events, err := r.client.SubscribeRun(ctx, request, options)
 	if err != nil {
 		return conversation.SegmentStream{}, nil, classifyError(err)
 	}

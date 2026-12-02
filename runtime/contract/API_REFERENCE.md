@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-02` · 122 methods
+Protocol `2026-12-02.1` · 122 methods
 
 ## Methods
 
@@ -588,6 +588,12 @@ TypeScript validator from this single registry projection.
 
 | shape | field | constraint |
 | --- | --- | --- |
+| `ItemReadWindow` | `itemByteLimit` | `positive` |
+| `ListItemsRequest` | `itemByteLimit` | `positive` |
+| `GetSessionSnapshotRequest` | `sessionId` | `nonEmpty` |
+| `GetSessionSnapshotRequest` | `sessionId` | `identity` |
+| `GetSessionSnapshotRequest` | `sessionId` | `maxLength(256)` |
+| `GetSessionSnapshotRequest` | `itemByteLimit` | `positive` |
 | `PageContinuation` | `nextCursor` | `maxLength(65536)` |
 | `PageQuery` | `limit` | `positive` |
 | `PageQuery` | `cursor` | `maxLength(65536)` |
@@ -616,9 +622,6 @@ TypeScript validator from this single registry projection.
 | `GetSessionRequest` | `sessionId` | `nonEmpty` |
 | `GetSessionRequest` | `sessionId` | `identity` |
 | `GetSessionRequest` | `sessionId` | `maxLength(256)` |
-| `GetSessionSnapshotRequest` | `sessionId` | `nonEmpty` |
-| `GetSessionSnapshotRequest` | `sessionId` | `identity` |
-| `GetSessionSnapshotRequest` | `sessionId` | `maxLength(256)` |
 | `ListSessionTrajectoryRequest` | `sessionId` | `nonEmpty` |
 | `ListSessionTrajectoryRequest` | `sessionId` | `identity` |
 | `ListSessionTrajectoryRequest` | `sessionId` | `maxLength(256)` |

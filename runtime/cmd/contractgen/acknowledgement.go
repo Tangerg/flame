@@ -21,6 +21,8 @@ func writeGoAcknowledgementCheck(body *strings.Builder, meta delivery.MethodMeta
 		if match.Compare == delivery.AcknowledgementPresence {
 			if request.Type.Kind() == reflect.Slice {
 				wanted = "(len(" + wanted + ") != 0)"
+			} else {
+				wanted = "(" + wanted + " != nil)"
 			}
 			got = "(" + got + " != nil)"
 		}
@@ -51,7 +53,7 @@ func (m *methodsEmitter) acknowledgementChecks(metas []delivery.MethodMeta) {
 				if request.Type.Kind() == reflect.Slice {
 					wanted = "(" + wanted + "?.length ?? 0) !== 0"
 				} else {
-					wanted += " === true"
+					wanted += " !== undefined"
 				}
 			}
 			m.line("        %s: %s,", wiregen.Literal(match.Result), wanted)

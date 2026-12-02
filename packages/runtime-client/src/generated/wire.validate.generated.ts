@@ -148,6 +148,7 @@ export type WireTypeName =
   | "ItemDeltaType"
   | "ItemListScope"
   | "ItemOrder"
+  | "ItemReadWindow"
   | "ItemScopeType"
   | "ItemStatus"
   | "ItemType"
@@ -1470,6 +1471,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["sessionId"]),
   GetSessionSnapshotRequest: object({
     includeDescendants: flag(),
+    itemByteLimit: allOf([integer(), minimum("1")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   Goal: allOf([
@@ -2033,6 +2035,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   ItemOrder: enumOf(["asc", "desc"]),
+  ItemReadWindow: object({
+    itemByteLimit: allOf([integer(), minimum("1")]),
+  }, []),
   ItemScopeType: enumOf(["session", "run"]),
   ItemStatus: enumOf(["running", "completed", "incomplete"]),
   ItemType: enumOf(["userMessage", "agentMessage", "reasoning", "question", "toolCall", "compaction"]),
@@ -2063,6 +2068,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, []),
   ListItemsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
+    itemByteLimit: allOf([integer(), minimum("1")]),
     limit: allOf([integer(), minimum("1")]),
     order: ref(() => CHECKS.ItemOrder),
     scope: ref(() => CHECKS.ItemListScope),
@@ -4672,6 +4678,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     shellId: text(),
   }, ["sessionId", "shellId"]),
   SessionSnapshot: object({
+    beforeItems: text(),
     goal: ref(() => CHECKS.Goal),
     interrupts: array(ref(() => CHECKS.PendingInterruptSet)),
     items: array(ref(() => CHECKS.Item)),
@@ -5014,7 +5021,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SubscribeRunRequest: object({
     runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     segmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    snapshot: flag(),
+    snapshot: ref(() => CHECKS.ItemReadWindow),
   }, ["runId", "segmentId"]),
   SubscribeRunResponse: object({
     headEventId: allOf([text(), maxLength(65540), pattern("^[^\\p{C}\\p{Z}]*$"), pattern("^evt_")]),

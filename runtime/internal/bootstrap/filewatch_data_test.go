@@ -187,7 +187,7 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 	d1 := events()[0]
 	started := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: d1.RunId}, "").(*protocol.RunRef)
 	if started.Status == protocol.RunStatusRunning {
-		_, stream, err := r.api.SubscribeRun(ctx, protocol.SubscribeRunRequest{RunID: d1.RunId, SegmentID: started.ActiveSegmentID, Snapshot: true})
+		_, stream, err := r.api.SubscribeRun(ctx, protocol.SubscribeRunRequest{RunID: d1.RunId, SegmentID: started.ActiveSegmentID, Snapshot: &protocol.ItemReadWindow{}})
 		if err != nil && !errors.Is(err, protocol.ErrRunFinished) {
 			t.Fatal(err)
 		}

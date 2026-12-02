@@ -1111,7 +1111,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const tail = await fixture.client.runs.subscribe({
         runId: asRunId(started.result.runId),
         segmentId: asSegmentId(started.result.segmentId),
-        snapshot: true,
+        snapshot: {},
       });
       expect(tail.result.snapshot?.runs).toContainEqual(
         expect.objectContaining({
@@ -1243,7 +1243,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const tail = await cold.runs.subscribe({
         runId: asRunId(opening.result.runId),
         segmentId: asSegmentId(opening.result.segmentId),
-        snapshot: true,
+        snapshot: {},
       });
       expect(tail.result.snapshot?.runs).toContainEqual(
         expect.objectContaining({

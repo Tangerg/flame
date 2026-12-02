@@ -217,7 +217,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       const tail = await fixture.client.runs.subscribe({
         runId,
         segmentId: asSegmentId(resumed.result.segmentId),
-        snapshot: true,
+        snapshot: {},
       });
       expect(tail.result.snapshot?.interrupts).toEqual([]);
       gate.release.resolve();

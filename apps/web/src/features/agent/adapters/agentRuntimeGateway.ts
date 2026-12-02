@@ -24,6 +24,7 @@ import {
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import {
+  readSnapshotHistory,
   recoveredCommandBelongs,
   runtimeSessionMaterial,
   runtimeSteerInput,
@@ -131,7 +132,8 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       // states reflect one Runtime snapshot taken after those observations.
       const commands = await client.runs.recoverCommands(signal);
       signal?.throwIfAborted();
-      const snapshot = await client.sessions.snapshot(sid, includeDescendants, signal);
+      const tail = await client.sessions.snapshot({ sessionId: sid, includeDescendants }, signal);
+      const snapshot = await readSnapshotHistory(client, tail, signal);
       const material = runtimeSessionMaterial(this.sharedMaterial, sessionId, snapshot);
       const unresolvedOpenings: AgentOpeningCommand[] = [];
       const retiredSteers: AgentSteerInput[] = [];

@@ -74,7 +74,7 @@ type sessionSnapshots interface {
 }
 
 type MaterialSnapshotReader interface {
-	ReadMaterialSnapshot(ctx context.Context, sessionID identity.SessionID) (MaterialSnapshot, error)
+	ReadMaterialSnapshot(ctx context.Context, sessionID identity.SessionID, window ItemWindow) (MaterialSnapshot, error)
 }
 
 type transientState interface {

@@ -35,9 +35,9 @@ const (
 
 type queryTranscriptReader interface {
 	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
-	PageSessionItems(ctx context.Context, sessionID identity.SessionID, order transcript.SequenceOrder, fromSequence int64, limit int) ([]transcript.SequencedItem, error)
-	PageRunItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int) ([]transcript.SequencedItem, error)
-	PageRunTreeItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int) ([]transcript.SequencedItem, error)
+	WalkSessionItems(ctx context.Context, sessionID identity.SessionID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
+	WalkRunItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
+	WalkRunTreeItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
 }
 
 type queryPlanReader interface {
@@ -151,7 +151,7 @@ func RunTreeItems(runID identity.RunID) ItemScope {
 	}
 }
 
-func (c *QueryCoordinator) ListItemPage(ctx context.Context, scope ItemScope, order transcript.SequenceOrder, cursor string, limit pagination.RequestedLimit) (ItemPage, error) {
+func (c *QueryCoordinator) ListItemPage(ctx context.Context, scope ItemScope, order transcript.SequenceOrder, cursor string, window ItemWindow) (ItemPage, error) {
 	if err := order.Validate(); err != nil {
 		return ItemPage{}, err
 	}
@@ -167,37 +167,25 @@ func (c *QueryCoordinator) ListItemPage(ctx context.Context, scope ItemScope, or
 	if err != nil {
 		return ItemPage{}, err
 	}
-	size, err := limit.Resolve(itemPageLimit)
-	if err != nil {
-		return ItemPage{}, err
-	}
 	var result ItemPage
 	err = c.readSnapshot(ctx, func(ctx context.Context) error {
 		if requireScopeErr := c.requireScope(ctx, scope); requireScopeErr != nil {
 			return requireScopeErr
 		}
 
-		sequenced, err := c.readScope(ctx, scope, order, fromSequence, size+1)
-		if err != nil {
-			return err
-		}
-		page, err := pagination.PageOf(sequenced, size, itemPageNamespace, filters,
-			func(entry transcript.SequencedItem) []string {
-				return []string{strconv.FormatInt(entry.Sequence, 10)}
-			})
+		page, err := window.read(scope, order, false, func(limit int, visit transcript.ItemVisitor) error {
+			return c.walkScope(ctx, scope, order, fromSequence, limit, visit)
+		})
 		if err != nil {
 			return err
 		}
 
-		items := make([]transcript.Item, 0, len(page.Rows))
-		for _, entry := range page.Rows {
-			items = append(items, entry.Item)
-		}
-		runs, err := c.runs.RunsWithAncestors(ctx, referencedRuns(items))
+		runs, err := c.runs.RunsWithAncestors(ctx, referencedRuns(page.Items))
 		if err != nil {
 			return err
 		}
-		result = ItemPage{Items: items, NextCursor: page.NextCursor, Runs: runs}
+		page.Runs = runs
+		result = page
 		return nil
 	})
 	if err != nil {
@@ -245,17 +233,17 @@ func (c *QueryCoordinator) requireScope(ctx context.Context, scope ItemScope) er
 	}
 }
 
-func (c *QueryCoordinator) readScope(ctx context.Context, scope ItemScope, order transcript.SequenceOrder, fromSequence int64, limit int) ([]transcript.SequencedItem, error) {
+func (c *QueryCoordinator) walkScope(ctx context.Context, scope ItemScope, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
 	switch scope.kind {
 	case runItemScope:
 		if scope.includeDescendants {
-			return c.transcript.PageRunTreeItems(ctx, scope.runID, order, fromSequence, limit)
+			return c.transcript.WalkRunTreeItems(ctx, scope.runID, order, fromSequence, limit, visit)
 		}
-		return c.transcript.PageRunItems(ctx, scope.runID, order, fromSequence, limit)
+		return c.transcript.WalkRunItems(ctx, scope.runID, order, fromSequence, limit, visit)
 	case sessionItemScope:
-		return c.transcript.PageSessionItems(ctx, scope.sessionID, order, fromSequence, limit)
+		return c.transcript.WalkSessionItems(ctx, scope.sessionID, order, fromSequence, limit, visit)
 	default:
-		return nil, errInvalidItemScope
+		return errInvalidItemScope
 	}
 }
 

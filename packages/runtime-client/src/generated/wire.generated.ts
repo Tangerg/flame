@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-02";
+export const PROTOCOL_VERSION = "2026-12-02.1";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 33;
@@ -755,6 +755,7 @@ export interface GetSessionRequest {
 
 export interface GetSessionSnapshotRequest {
   includeDescendants?: boolean;
+  itemByteLimit?: number;
   sessionId: string;
 }
 
@@ -931,6 +932,10 @@ export type ItemListScope =
 
 export type ItemOrder = "asc" | "desc";
 
+export interface ItemReadWindow {
+  itemByteLimit?: number;
+}
+
 export type ItemScopeType = "session" | "run";
 
 export type ItemStatus = "running" | "completed" | "incomplete";
@@ -969,6 +974,7 @@ export interface ListInterruptsRequest {
 
 export interface ListItemsRequest {
   cursor?: string;
+  itemByteLimit?: number;
   limit?: number;
   order?: ItemOrder;
   scope: ItemListScope;
@@ -2351,6 +2357,7 @@ export interface SessionShellRequest {
 }
 
 export interface SessionSnapshot {
+  beforeItems?: string;
   goal?: Goal;
   interrupts: PendingInterruptSet[];
   items: Item[];
@@ -2568,7 +2575,7 @@ export type StreamEvent =
 export interface SubscribeRunRequest {
   runId: string;
   segmentId: string;
-  snapshot?: boolean;
+  snapshot?: ItemReadWindow;
 }
 
 export interface SubscribeRunResponse {

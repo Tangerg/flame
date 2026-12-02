@@ -98,7 +98,7 @@ describe("independent Session fork commit", () => {
       result: { id: expect.any(String), title: "Parent", workspace: { ref: preview.destination } },
     });
     const child = asSessionId(receipt.result.id);
-    const copied = await fixture.client.sessions.snapshot(child);
+    const copied = await fixture.client.sessions.snapshot({ sessionId: child });
     expect(copied.runs).toHaveLength(1);
     expect(copied.runs[0]).not.toMatchObject({ id: originalRunId });
     expect(copied.items).toEqual(
