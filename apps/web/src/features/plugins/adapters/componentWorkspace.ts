@@ -41,9 +41,14 @@ export function captureWorkspaceFiles(
       signal.throwIfAborted();
       workspace.navigation.remember({ expandedDirs });
     },
-    open(path: string, origin: HTMLElement) {
+    open(path: string, origin: HTMLElement, restoreFocus?: () => boolean) {
       signal.throwIfAborted();
-      workspace.navigation.openFile(path, undefined, origin);
+      workspace.navigation.openFile(
+        path,
+        undefined,
+        origin,
+        restoreFocus && (() => !signal.aborted && restoreFocus()),
+      );
     },
     reveal: workspace.local.available()
       ? (path: string) =>

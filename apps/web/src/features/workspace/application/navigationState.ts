@@ -36,6 +36,7 @@ type WorkspaceInspectionSource =
 export interface WorkspaceInspection {
   readonly viewId: string;
   readonly origin: HTMLElement;
+  readonly restoreOrigin?: () => boolean;
   readonly activeElement: Element | null;
   readonly returnSource: WorkspaceInspectionSource;
   readonly returnTarget: string | null;
@@ -120,7 +121,12 @@ export interface WorkspaceNavigationPort {
   dock(): WorkspaceDockSnapshot;
   setSettingsPane(pane: string): void;
   focusFile(path: string): void;
-  openFile(path: string, line?: number, origin?: HTMLElement): WorkspaceFileIntent;
+  openFile(
+    path: string,
+    line?: number,
+    origin?: HTMLElement,
+    restoreOrigin?: () => boolean,
+  ): WorkspaceFileIntent;
   updateFileViewer(
     intent: WorkspaceFileIntent,
     update: (viewer: WorkspaceFileViewer) => WorkspaceFileViewer,

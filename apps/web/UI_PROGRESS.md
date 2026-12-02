@@ -5684,10 +5684,55 @@ linkage, workspace boundaries, scoped formatting and
 Guidelines review covered pending, failed and recovered reads.
 [Lab reproduction](lab/README.md#use)
 
-After the long English replay, pointer Back returned to the Files
-table. A short return in Chinese focused the original row even
-after editing the draft. Replay the long return while observing when
-the hidden directory query is collected and when its row remounts.
+#### Restore the file row after a directory reload
+
+At `ebf1f6a0d`, opening `DockResizer.tsx` from the expanded
+`apps` row in Workspace `dock-files` hid Files. Its root and
+`apps` directory entries expired after 300 seconds. Back to Files
+focused the table while the root and then the branch reloaded.
+The file row came back and focus stayed on the table.
+
+The earlier cold-listing return from `96f548c3e` was lost when
+Files moved into its installed component. During Back, the old
+row can still accept focus before React Aria commits the new
+collection. The same row then disappears and the tree takes focus.
+
+The Workbench passes the saved return to Files while focus still
+belongs to the return action. Files first focuses the tree viewport,
+then uses the next committed collection to resolve the exact file
+key. A cold branch can finish that request once its row arrives.
+Moving focus to another row or leaving the tree ends the request.
+
+The native replay used the Workspace Lab in signed Wails at Actual
+Size, 1121 × 950, a 320 px Dock and 18 px text. The baseline used
+normal cache expiration. Candidate runs removed the same inactive
+directory entries at the fixture boundary and released root and
+branch responses separately.
+
+- English light with motion off returned directly with Escape
+  while the list was warm. On a cold pointer Back, the table held
+  focus while the root and then `apps` loaded. Focus moved to the
+  original `DockResizer.tsx` row when it arrived. Return reopened
+  that file and Command-L resumed edits to the draft.
+- Chinese dark with Blue (`#3B82F6`) and full motion used Escape on
+  the cold return. Command-L moved focus to the Composer while
+  `apps` was still loading. The file row arrived and the edited
+  draft kept focus and accepted more text.
+
+Web, SDK and plugin typechecks, 93 Web contracts, 934 keys across
+eight locales, bootstrap projections, rebuilt Files resources,
+five Lab documents, 26 bundle tests and the production artifact
+graph, plugin module linkage, workspace boundaries, scoped
+formatting and `git diff --check` passed. The standalone SDK build
+suite passed 12 of 13 tests. Its test runtime package lacks the
+`./validation` export and fails on the frozen baseline as well.
+The scoped interface and Web Design Guidelines reviews covered the
+warm, loading, restored and canceled return paths.
+[Lab reproduction](lab/README.md#use)
+
+Replay a return to the Workspace diff list after its changed-file
+row refreshes while the Diff reader is open. Check the selected
+row, the reading position and the editable draft.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

@@ -183,7 +183,10 @@ export function useInspectionFocus({
     )
       return;
     const doc = request.origin.ownerDocument;
-    if (doc.activeElement === returning.activeElement || doc.activeElement === doc.body) {
+    if (
+      (doc.activeElement === returning.activeElement || doc.activeElement === doc.body) &&
+      !destination.restoreOrigin?.()
+    ) {
       const { origin } = destination;
       if (origin?.isConnected) {
         const restoreEditor = composerAccess.captureEditorFocusReturn(origin);

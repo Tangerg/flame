@@ -119,7 +119,7 @@ export function createWorkspaceNavigation(
 
   type DockArrival = "alone" | "beside" | "reading";
 
-  function inspectFrom(id: string, origin?: HTMLElement): void {
+  function inspectFrom(id: string, origin?: HTMLElement, restoreOrigin?: () => boolean): void {
     if (!origin) return;
     const location = navigation.get();
     const state = useContextDockStore.getState();
@@ -140,6 +140,7 @@ export function createWorkspaceNavigation(
       inspection: {
         viewId: id,
         origin,
+        restoreOrigin,
         activeElement: origin.ownerDocument.activeElement,
         returnSource,
         returnTarget: sourceViewId !== null ? location.target : null,
@@ -336,8 +337,8 @@ export function createWorkspaceNavigation(
     dock: dockSnapshot,
     setSettingsPane: (pane) => navigation.go({ settings: pane }),
     focusFile: (path) => useContextDockStore.getState().focusFile(path),
-    openFile: (path, line, origin) => {
-      inspectFrom("file", origin);
+    openFile: (path, line, origin, restoreOrigin) => {
+      inspectFrom("file", origin, restoreOrigin);
       const intent = { path, line: line ?? 0 };
       useContextDockStore.getState().setFileViewer({ intent });
       if (origin || navigation.get().view !== "file") showDockView("file", "alone");

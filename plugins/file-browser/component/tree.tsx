@@ -31,6 +31,7 @@ import {
   surface,
 } from "@flame/ui/tokens.stylex";
 import {
+  type ComponentPropsWithRef,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -38,6 +39,8 @@ import {
   createContext,
   useContext,
   useId,
+  useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -111,6 +114,7 @@ type TreeContext = {
   t: Translate;
   changes: ReadonlyMap<string, WorkspaceTreeChange>;
   changedFolders: ReadonlySet<string>;
+  restoreFileFocus: RefObject<((path: string) => boolean) | null>;
 };
 const Source = createContext<TreeContext | null>(null);
 
@@ -284,7 +288,7 @@ function Item({
   ancestorsExpanded: boolean;
   currentPath: string | null;
 }) {
-  const { files, t, changes, changedFolders } = useTree();
+  const { files, t, changes, changedFolders, restoreFileFocus } = useTree();
   const origin = useRef<HTMLDivElement>(null);
   const changeId = useId();
   const folder = entry.type === "dir";
@@ -307,7 +311,12 @@ function Item({
         folder
           ? undefined
           : () => {
-              if (origin.current) files.open(entry.path, origin.current);
+              if (!origin.current) return;
+              files.open(
+                entry.path,
+                origin.current,
+                () => restoreFileFocus.current?.(entry.path) ?? false,
+              );
             }
       }
     >
@@ -415,8 +424,9 @@ export function FileTree({
   t: Translate;
 }) {
   const data = files.useChanges();
+  const restoreFileFocus = useRef<(path: string) => boolean>(null);
   const source = useMemo(
-    () => ({ files, t, ...workingTree(data) }),
+    () => ({ files, t, restoreFileFocus, ...workingTree(data) }),
     [files, t, data],
   );
   return (
@@ -425,6 +435,104 @@ export function FileTree({
         <TreeViewport />
       </Source>
     </I18nProvider>
+  );
+}
+
+type FileTreeState = Parameters<
+  NonNullable<ComponentPropsWithRef<typeof Tree>["render"]>
+>[1]["state"];
+
+function hasFocusableFile(state: FileTreeState, path: string): boolean {
+  // The collection includes virtualized rows and excludes collapsed descendants.
+  return (
+    !state.selectionManager.isDisabled(path) &&
+    [...state.collection].some(
+      (item) => item.type === "item" && item.key === path,
+    )
+  );
+}
+
+function TreeScrollPort({
+  state,
+  tree,
+  ...props
+}: ComponentPropsWithRef<"div"> & {
+  state: FileTreeState;
+  tree: RefObject<HTMLDivElement | null>;
+}) {
+  const { restoreFileFocus } = useTree();
+  const visible = useContentVisible();
+  const [returningPath, setReturningPath] = useState<string | null>(null);
+  const parkingFocus = useRef(false);
+  const { selectionManager } = state;
+  useImperativeHandle(
+    restoreFileFocus,
+    () => (path) => {
+      const viewport = tree.current;
+      if (!visible || !viewport) return false;
+      parkingFocus.current = true;
+      viewport.focus({ preventScroll: true });
+      parkingFocus.current = false;
+      if (viewport.ownerDocument.activeElement !== viewport) return false;
+      // React Aria can still render the previous collection in the return commit.
+      setReturningPath(path);
+      return true;
+    },
+    [tree, visible],
+  );
+  useLayoutEffect(() => {
+    if (returningPath === null) return;
+    const viewport = tree.current;
+    if (
+      !visible ||
+      !viewport ||
+      viewport.ownerDocument.activeElement !== viewport
+    ) {
+      setReturningPath(null);
+      return;
+    }
+    if (hasFocusableFile(state, returningPath)) {
+      if (!selectionManager.isFocused) selectionManager.setFocused(true);
+      selectionManager.setFocusedKey(returningPath);
+    }
+  }, [returningPath, selectionManager, state, tree, visible]);
+
+  return (
+    <div
+      {...props}
+      onFocusCapture={(event) => {
+        props.onFocusCapture?.(event);
+        const { currentTarget: viewport, target } = event;
+        if (target === viewport && parkingFocus.current) {
+          selectionManager.setFocusedKey(null);
+          selectionManager.setFocused(true);
+        }
+        if (
+          returningPath === null ||
+          target === viewport ||
+          !viewport.contains(target)
+        )
+          return;
+        setReturningPath(null);
+        if (
+          !(target instanceof HTMLElement) ||
+          target.dataset.filePath !== returningPath
+        )
+          return;
+        // React Aria mounts the focused key. Reveal its row inside this scrollport.
+        const bounds = target.getBoundingClientRect();
+        const top = viewport.getBoundingClientRect().top + viewport.clientTop;
+        const bottom = top + viewport.clientHeight;
+        if (bounds.top < top) viewport.scrollTop += bounds.top - top;
+        else if (bounds.bottom > bottom)
+          viewport.scrollTop += bounds.bottom - bottom;
+      }}
+      onBlurCapture={(event) => {
+        props.onBlurCapture?.(event);
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setReturningPath(null);
+      }}
+    />
   );
 }
 
@@ -497,6 +605,9 @@ function TreeViewport() {
         <Virtualizer layout={FileTreeLayout} shouldObserveItemSize>
           <Tree
             ref={tree}
+            render={(props, { state }) => (
+              <TreeScrollPort {...props} state={state} tree={tree} />
+            )}
             aria-label={t("title")}
             expandedKeys={expanded}
             onExpandedChange={(keys) =>
