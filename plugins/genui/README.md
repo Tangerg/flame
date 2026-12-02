@@ -89,7 +89,9 @@ card, and numeric draft.
 A component source retains each accepted result's MessageProcessor outside the
 virtual row, keyed by its original Run and Item. Row remounts reuse that processor
 and its draft. View withdrawal detaches action dispatch; source withdrawal disposes
-the retained processors. Neither replay nor remount submits an operation.
+the retained processors. Withdrawing an operation's observer removes its live
+loading state. Settled results and form drafts stay with the original surface.
+Neither replay nor remount submits an operation.
 
 The shared Legend reading list owns scrolling and end following. Its public
 pinning API retains focus, composition, native selection ranges and React portal

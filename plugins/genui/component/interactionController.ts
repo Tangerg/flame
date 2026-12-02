@@ -13,8 +13,17 @@ import type { ActionPayload } from "@a2ui/web_core";
 import { BUILTIN_ACTIONS, Presentation, limits } from "../contracts/document";
 
 export interface InteractionState {
-  writeOperation(id: string, value: unknown): void;
+  beginOperation(id: string, signal: AbortSignal): OperationObservation;
   resetDraft(surfaceId: string): void;
+}
+
+type OperationResult =
+  | { status: "success"; data: unknown }
+  | { status: "error"; error: string };
+
+export interface OperationObservation {
+  progress(chunk: unknown): void;
+  finish(result?: OperationResult): void;
 }
 
 type Review = {
@@ -332,10 +341,6 @@ export class InteractionController {
     const method = pluginMethod(route);
     const streaming = method.delivery === "plugins.stream";
     const input = stringifyJSON(inputValue);
-    const consume = (chunk: unknown) => {
-      this.#context.signal.throwIfAborted();
-      this.#state.writeOperation(id, { status: "loading", chunk });
-    };
     if (method.kind === "command") {
       const intent = this.#commandIntents.get(id);
       if (intent === undefined)
@@ -344,7 +349,7 @@ export class InteractionController {
       if (this.#commands().length) return "idle";
       const { contract, method: name, ...binding } = route;
       const command = { contract, method: name, input };
-      return this.#observeOperation(id, () =>
+      return this.#observeOperation(id, (consume) =>
         this.#context.track((signal) =>
           streaming
             ? this.#context.runtime.plugins.stream(
@@ -365,7 +370,7 @@ export class InteractionController {
         ),
       );
     }
-    return this.#observeOperation(id, () =>
+    return this.#observeOperation(id, (consume) =>
       this.#context.track(async (signal) => {
         if (streaming)
           return this.#context.runtime.plugins.queryStream(
@@ -389,24 +394,28 @@ export class InteractionController {
 
   async #observeOperation(
     id: string,
-    attempt: () => Promise<unknown>,
+    attempt: (consume: (chunk: unknown) => void) => Promise<unknown>,
   ): Promise<Outcome> {
-    this.#state.writeOperation(id, { status: "loading" });
+    const signal = this.#context.signal;
+    const observation = this.#state.beginOperation(id, signal);
     try {
-      const data = await attempt();
-      this.#context.signal.throwIfAborted();
-      this.#state.writeOperation(id, { status: "success", data });
+      const data = await attempt((chunk) => {
+        signal.throwIfAborted();
+        observation.progress(chunk);
+      });
+      signal.throwIfAborted();
+      observation.finish({ status: "success", data });
       return "complete";
     } catch (cause) {
-      this.#context.signal.throwIfAborted();
+      signal.throwIfAborted();
       if (
         this.#commandIntents.has(id) &&
         this.#commands().some((entry) => entry.id === id)
       ) {
-        this.#state.writeOperation(id, undefined);
+        observation.finish();
         return "idle";
       }
-      this.#state.writeOperation(id, {
+      observation.finish({
         status: "error",
         error: cause instanceof Error ? cause.message : String(cause),
       });

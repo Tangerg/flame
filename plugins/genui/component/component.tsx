@@ -16,7 +16,11 @@ import { DocumentBody, RecordGroup, RecordTitle } from "@flame/ui";
 import { A2UI_VERSION } from "../contracts/catalog";
 import { Presentation } from "../contracts/document";
 import { operationResultPath } from "../contracts/surfaceData";
-import { InteractionController } from "./interactionController";
+import {
+  InteractionController,
+  type InteractionState,
+  type OperationObservation,
+} from "./interactionController";
 import { InteractionFeedback } from "./interaction";
 import { CatalogDisplay, displayCatalog } from "./renderingCatalog";
 import { en } from "./locales/en";
@@ -30,11 +34,12 @@ import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
-class CapturedSurface {
+class CapturedSurface implements InteractionState {
   readonly presentation: Presentation;
   readonly processor: MessageProcessor<ReactCatalogComponent>;
   readonly surfaces: readonly SurfaceModel<ReactCatalogComponent>[];
   readonly result: string;
+  readonly #operations = new Map<string, () => void>();
   #action: ((action: ActionPayload) => Promise<void>) | undefined;
   constructor(result: string) {
     this.result = result;
@@ -57,7 +62,28 @@ class CapturedSurface {
       if (this.#action === action) this.#action = undefined;
     };
   }
-  writeOperation(id: string, value: unknown) {
+  beginOperation(id: string, signal: AbortSignal): OperationObservation {
+    signal.throwIfAborted();
+    this.#operations.get(id)?.();
+    const finish: OperationObservation["finish"] = (result) => {
+      signal.removeEventListener("abort", cancel);
+      if (this.#operations.get(id) !== cancel) return;
+      this.#operations.delete(id);
+      this.#writeOperation(id, result);
+    };
+    const cancel = () => finish();
+    this.#operations.set(id, cancel);
+    signal.addEventListener("abort", cancel, { once: true });
+    this.#writeOperation(id, { status: "loading" });
+    return {
+      finish,
+      progress: (chunk) => {
+        if (this.#operations.get(id) === cancel)
+          this.#writeOperation(id, { status: "loading", chunk });
+      },
+    };
+  }
+  #writeOperation(id: string, value: unknown) {
     const path = operationResultPath(id);
     for (const surface of this.surfaces) surface.dataModel.set(path, value);
   }
@@ -80,6 +106,7 @@ class CapturedSurface {
   }
   dispose() {
     this.#action = undefined;
+    for (const cancel of this.#operations.values()) cancel();
     this.processor.dispose();
   }
 }
@@ -125,11 +152,7 @@ function CapturedDocument({
   t: Translate;
 }) {
   const controller = useMemo(
-    () =>
-      new InteractionController(context, entry.presentation, {
-        writeOperation: (id, value) => entry.writeOperation(id, value),
-        resetDraft: (id) => entry.resetDraft(id),
-      }),
+    () => new InteractionController(context, entry.presentation, entry),
     [context, entry],
   );
   useEffect(() => {
