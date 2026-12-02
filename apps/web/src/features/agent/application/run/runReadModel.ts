@@ -56,6 +56,10 @@ export class CurrentRootMaterial {
   }
 }
 
+export function useStopCurrentRootRun(): (() => boolean) | null {
+  return useAgentDependencies().view.useAction("stop");
+}
+
 export function useCurrentRootMaterial(): CurrentRootMaterial {
   const agentAccess = useAgentDependencies();
 

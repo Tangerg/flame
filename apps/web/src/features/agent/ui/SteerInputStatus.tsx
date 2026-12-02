@@ -2,7 +2,7 @@ import { useAgent } from "@/features/agent/public/agent";
 import { Badge, Button } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 
-import { type SteerInputFeedback } from "@/features/agent/public/conversation";
+import { type SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
 const LABELS = {
   pending: "agent.steer.pending",
   unknown: "agent.command.unknown",

@@ -7,7 +7,7 @@ import {
   type InterruptType as PendingInterruptType,
   type UnresolvedEffectCause,
 } from "@/foundation/protocolValues.generated";
-export type { AgentMessagePhase, ToolCategory, AgentRunStatus };
+export type { AgentMessagePhase, AgentRunStatus };
 import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
 import type { UserInputOrigin } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";

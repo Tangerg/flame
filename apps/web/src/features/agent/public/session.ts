@@ -19,14 +19,14 @@ export {
   useAgentSessionSummary,
   type AgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
-export { useCreateSession } from "@/features/agent/application/session/createSession";
 export { sessionDisplayTitle } from "@/features/agent/presentation/sessionTitle";
 export { useDeleteSession } from "@/features/agent/application/session/deleteSession";
 export { useToggleFavorite } from "@/features/agent/application/session/favoriteSession";
 export {
+  useCreateSession,
   useForkSession,
   useSessionWorktreeFork,
-} from "@/features/agent/application/session/forkSession";
+} from "@/features/agent/application/session/useSessionCommands";
 
 export type { RestoreType } from "@/features/agent/application/runtimeGateway";
 

@@ -2,10 +2,6 @@ import { type AgentDependencies } from "@/features/agent/application/agentDepend
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 import { AGENT_SESSIONS_KEY } from "@/features/agent/application/session/sessionQueries";
 import { queryClient } from "@/lib/queryClient";
-import {
-  selectAgentSession,
-  getActiveSessionId,
-} from "@/features/agent/application/session/activeSession";
 type SessionStep = 1 | -1;
 
 function stepAgentSession(
@@ -22,7 +18,7 @@ function stepAgentSession(
 
 export function stepActiveAgentSession(agentAccess: AgentDependencies, step: SessionStep): void {
   const sessions = queryClient.getQueryData<AgentSessionSummary[]>([AGENT_SESSIONS_KEY]) ?? [];
-  const next = stepAgentSession(sessions, getActiveSessionId(agentAccess), step);
-  if (next !== undefined && next !== getActiveSessionId(agentAccess))
-    selectAgentSession(agentAccess, next);
+  const active = agentAccess.state.getActiveSessionId();
+  const next = stepAgentSession(sessions, active, step);
+  if (next !== undefined && next !== active) agentAccess.state.selectSession(next);
 }

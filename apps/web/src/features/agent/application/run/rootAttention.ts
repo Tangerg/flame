@@ -1,25 +1,11 @@
 import { type LossReason } from "@/foundation/protocolValues.generated";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { type AgentRunView, type AgentSessionView } from "@/features/agent/public/sessionView";
-import { type AgentSessionViewEntry } from "@/features/agent/application/session/sessionAccess";
-import { selectCurrentRootAttention } from "@/features/agent/application/view/runTree";
 import { isAgentRunFailure, runFailureProblem } from "@/features/agent/application/view/runOutcome";
 import type { RootRunSettlement as ComponentRootRunSettlement } from "@flame/component-sdk";
 export interface RootRunSettlement extends ComponentRootRunSettlement {
   runId: string;
   segmentId: string | null;
   lossReason?: LossReason;
-}
-
-function currentRootRunning(view: AgentSessionView): boolean {
-  return selectCurrentRootAttention(view).status === "running";
-}
-
-function anySessionRunning(sessions: Record<string, AgentSessionViewEntry>): boolean {
-  for (const id in sessions) {
-    if (currentRootRunning(sessions[id]!.view)) return true;
-  }
-  return false;
 }
 
 export function terminalSettlementStatus(
@@ -32,20 +18,6 @@ export function terminalSettlementStatus(
     default:
       return "finished";
   }
-}
-
-export function subscribeAnySessionRunning(
-  agentAccess: AgentDependencies,
-  onChange: (running: boolean) => void,
-): () => void {
-  let lastRunning = anySessionRunning(agentAccess.view.getSessions());
-  onChange(lastRunning);
-  return agentAccess.view.subscribeSessions((sessions) => {
-    const running = anySessionRunning(sessions);
-    if (running === lastRunning) return;
-    lastRunning = running;
-    onChange(running);
-  });
 }
 
 export function projectRootRunSettlement(

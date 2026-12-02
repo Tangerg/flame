@@ -69,8 +69,25 @@ export function createAgentViewSelectors(
     return useActiveAgentView(selectCurrentRootRun);
   }
 
+  function currentRootRunning(view: AgentSessionView): boolean {
+    return selectCurrentRootRun(view)?.status === "running";
+  }
+
   function useCurrentRootRunning(): boolean {
-    return useActiveAgentView((view) => selectCurrentRootRun(view)?.status === "running");
+    return useActiveAgentView(currentRootRunning);
+  }
+
+  function subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void {
+    const anyRunning = (state: AgentStoreState) =>
+      Object.values(state.sessions).some(({ view }) => currentRootRunning(view));
+    let running = anyRunning(useAgentStore.getState());
+    onChange(running);
+    return useAgentStore.subscribe((state) => {
+      const next = anyRunning(state);
+      if (running === next) return;
+      running = next;
+      onChange(next);
+    });
   }
 
   function useHasPrecedingRootRun(runId: string | null): boolean {
@@ -157,6 +174,7 @@ export function createAgentViewSelectors(
     useAgentOpeningCommands,
     useCurrentRootRun,
     useCurrentRootRunning,
+    subscribeAnySessionRunning,
     useHasPrecedingRootRun,
     useAgentAction,
     useRootNarrativeMessages,

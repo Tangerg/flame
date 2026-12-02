@@ -1,8 +1,7 @@
 import type { ContentBlock as AgentMessagePart } from "@flame/runtime-client";
 import type { UserInputOrigin } from "@flame/runtime-client/wire";
 import type { CapturedToolSource } from "@flame/component-sdk";
-import { type ResultShape } from "@/foundation/protocolValues.generated";
-import { type ItemStatus as AgentItemStatus } from "@/foundation/protocolValues.generated";
+import type { ItemStatus as AgentItemStatus, ResultShape, ToolCategory } from "@/foundation/protocolValues.generated";
 export type { AgentItemStatus };
 import { type ApprovalDecision } from "@/features/agent/domain/hitl";
 import {
@@ -15,7 +14,6 @@ import {
   type AgentSafetyClass,
   type AgentMessagePhase,
   type AgentPlan,
-  type ToolCategory,
 } from "@/features/agent/public/sessionView";
 export type { AgentMessagePart };
 
