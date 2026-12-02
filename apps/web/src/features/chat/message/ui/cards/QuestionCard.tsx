@@ -141,7 +141,7 @@ interface Props {
   questions: QuestionItem[];
   answered?: boolean;
   answers?: string[][];
-  opened?: boolean;
+  opening?: { origin: Element | null } | null;
 }
 
 const RECOMMENDED_SUFFIX = " (Recommended)";
@@ -198,7 +198,7 @@ export function QuestionCard({
   questions,
   answered,
   answers,
-  opened,
+  opening,
 }: Props) {
   const t = useT();
   const questionCardId = useId();
@@ -208,7 +208,7 @@ export function QuestionCard({
   const [settledOpen, setSettledOpen] = useState(false);
   const requestRef = useRef<HTMLDivElement>(null);
   const questionFocusIntent = useRef<{ origin: Element | null } | null>(null);
-  const previouslyOpened = useRef(false);
+  const previousOpening = useRef<typeof opening>(null);
   const activeQuestionRef = useRef<HTMLDivElement>(null);
   const actions = useQuestionCardActions({ sessionId, resumeRunId, itemId, questions, draft });
   const activeIndex = Math.min(questionIndex, Math.max(questions.length - 1, 0));
@@ -221,23 +221,23 @@ export function QuestionCard({
   const isLastQuestion = activeIndex >= questions.length - 1;
 
   useLayoutEffect(() => {
-    const opening = opened === true && !previouslyOpened.current;
-    previouslyOpened.current = opened === true;
-    const intent = questionFocusIntent.current;
+    const intent = questionFocusIntent.current ??
+      (opening !== previousOpening.current ? opening : null);
+    previousOpening.current = opening;
     questionFocusIntent.current = null;
-    if (!opening && !intent) return;
+    if (!intent) return;
     const request = requestRef.current;
     const question = activeQuestionRef.current;
     if (!request || !question) return;
     const doc = request.ownerDocument;
-    const origin = intent ? intent.origin : doc.activeElement;
-    const canceledState = { value: false };
+    const { origin } = intent;
+    let canceled = false;
     // Let composite items publish their roving indexes before moving page focus.
     queueMicrotask(() => {
       const active = doc.activeElement;
       const ownsFocus =
         active === origin || (!origin?.isConnected && active === doc.body);
-      if (canceledState.value || !question.isConnected || isConcealed(question) || !ownsFocus)
+      if (canceled || !question.isConnected || isConcealed(question) || !ownsFocus)
         return;
       const target =
         question.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ??
@@ -248,14 +248,16 @@ export function QuestionCard({
       target.focus();
     });
     return () => {
-      canceledState.value = true;
+      canceled = true;
     };
-  }, [activeIndex, opened]);
+  }, [activeIndex, opening]);
 
   const navigateQuestion = (nextIndex: number) => {
     const bounded = Math.min(Math.max(nextIndex, 0), Math.max(questions.length - 1, 0));
     if (bounded === activeIndex) return;
-    questionFocusIntent.current = { origin: document.activeElement };
+    questionFocusIntent.current = {
+      origin: requestRef.current?.ownerDocument.activeElement ?? null,
+    };
     setQuestionIndex(bounded);
   };
 

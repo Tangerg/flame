@@ -629,10 +629,12 @@ action's scope, and reserve a danger tone for the action's consequence.
 Place the main Stats before coverage and use Facts for accounting details.
 Keep the observed period with its values and name incomplete usage and pricing
 separately. Show stable values during refresh, with feedback in their own scope.
-A comparison table keeps its units with the column headers and its row
-identity visible while scrolling. Long prose and excerpts wrap where they are
-read and can be selected. Put a source's identity, revision and position before
-its excerpt, followed by an explicit action to open it.
+Keep comparison units with the column headers and align quantities at the inline
+end. Keep the row identity in view during horizontal scrolling when the table
+has room for both the identity and its values. In a narrower reader, pan the
+whole row so amounts can use the full width. Long prose and excerpts wrap where
+they are read and can be selected. Put a source's identity, revision and position
+before its excerpt, followed by an explicit action to open it.
 
 The [Lab comparisons](lab/README.md#design-comparisons) link these choices to the
 production surfaces.

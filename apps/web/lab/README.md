@@ -514,7 +514,8 @@ state-sidebar rows remain inert rather than simulating a Runtime transition.
 | Read a title or open a record | `records` in Foundation and `business-navigation` in Business | [Saved report headings and archive rows](../../../plugins/usagereports/component/views.tsx) |
 | Edit a field or confirm a destructive action | `modal-dialog` in Foundation, including the confirmation variant | [Rename a Project](../src/features/projects/ui/ProjectNameDialog.tsx) and [delete a Session](../src/features/sidebar/ui/SessionRow.tsx) |
 | Follow the scope and coverage of a report | `dock-usage` and `dock-usage-reports` in the Workspace fixture | [Realtime Usage](../../../plugins/usage/component/component.tsx) and [saved reports](../../../plugins/usagereports/component/views.tsx) |
-| Read sources and compare results | `business-quote-sources` in Business, and `a2ui.html?scenario=quotes` or `?scenario=analysis` | [Quote sources](../../../plugins/knowledgebase/component/quoteReview.tsx), [Sales results](../../../plugins/analysis/component/result.tsx), and [GenUI table and evidence](../../../plugins/genui/component/renderingCatalog.tsx) |
+| Read sources | `business-quote-sources` in Business and `a2ui.html?scenario=quotes` | [Quote sources](../../../plugins/knowledgebase/component/quoteReview.tsx) and [GenUI evidence](../../../plugins/genui/component/renderingCatalog.tsx) |
+| Compare exact values | `business-sales` in Business and `a2ui.html?scenario=quotes` | [Monthly sales](../../../plugins/analysis/component/result.tsx) and [GenUI comparison](../../../plugins/genui/component/dataViews.tsx) |
 | Compare ordinary and generated fields | `form` in Foundation and `a2ui.html` | [Form fields](../../../packages/ui/src/form.tsx) and [GenUI inputs](../../../plugins/genui/component/renderingCatalog.tsx) |
 
 Open `/lab/fixture.html?fixture=agent&state=question&question-arrival` to
@@ -524,10 +525,19 @@ the text answer, close it with Escape, and reopen it. Check both drafts and
 the captured question receipt after submitting. The same scene uses the
 production Composer, question card, and conversation projection.
 
+In `dock-usage`, search for ` openai ` and confirm that padding the term
+with spaces gives the same rows. Search for an unmatched term, then activate
+the empty result's Clear filter action. Focus returns to the filter and the
+overview still shows the accepted totals.
+
 The saved usage fixture includes a complete report, complete usage with partial
 pricing and a recorded zero, partial coverage for both usage and pricing, and
 an attempt without reported usage or cost.
 The quote source example exposes each opened revision in the observation log.
+Pan both comparison tables with the arrow keys at 18 px text. When the
+scrollport is narrower than 22rem, its leading row header moves with the
+amounts. The quote table includes a long mixed-language row name, a missing
+quantity, and the exact value `9007199254740993.00`.
 The generated field example includes a continuous range with a fractional
 initial value.
 

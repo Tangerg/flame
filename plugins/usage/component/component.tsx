@@ -24,6 +24,7 @@ import {
   Facts,
   ShareBar,
   MetricValue,
+  Button,
   IconButton,
   Disclosure,
   RecordGroup,
@@ -111,6 +112,7 @@ function UsageReport({
   report,
   group,
   filter,
+  clearFilter,
   controls,
   t,
   fmt,
@@ -118,6 +120,7 @@ function UsageReport({
   report: UsageSummary;
   group: string;
   filter: string;
+  clearFilter: () => void;
   controls: ReactNode;
   t: Translate;
   fmt: Formatters;
@@ -127,7 +130,7 @@ function UsageReport({
   const classifications = CLASSIFICATIONS[grouping] ?? [];
   const label = (key: string) =>
     classifications.includes(key) ? t(`bucket.${grouping}.${key}`) : key;
-  const query = filter.toLocaleLowerCase();
+  const query = filter.trim().toLocaleLowerCase();
   const matching = buckets.filter((bucket) =>
     [bucket.key, label(bucket.key)].some((text) =>
       text.toLocaleLowerCase().includes(query),
@@ -215,7 +218,7 @@ function UsageReport({
             title={t("empty.title")}
           />
         </div>
-        {report.coverage.calls !== 0 && (
+        {report.coverage.calls !== 0 && matching.length > 0 && (
           <RecordGroup variant="list" aria-label={t("breakdown.group")}>
             {matching.map((bucket) => (
               <ListRow key={bucket.key}>
@@ -295,10 +298,20 @@ function UsageReport({
                 </Disclosure>
               </ListRow>
             ))}
-            {!matching.length && (
-              <EmptyState size="compact" title={t("breakdown.empty.title")} />
-            )}
           </RecordGroup>
+        )}
+        {report.coverage.calls !== 0 && matching.length === 0 && (
+          <EmptyState
+            size="compact"
+            title={t("breakdown.empty.title")}
+            action={
+              query && (
+                <Button size="sm" variant="soft" onClick={clearFilter}>
+                  {t("filter.clear")}
+                </Button>
+              )
+            }
+          />
         )}
       </PanelSection>
     </>
@@ -326,6 +339,7 @@ export function Usage({ context, locale }: PluginComponentProps) {
   );
   const [group, setGroup] = useState("byProvider");
   const [filter, setFilter] = useState("");
+  const filterInput = useRef<HTMLInputElement>(null);
   const [period, setPeriod] = useState<Period>(PERIODS[0]);
   const [read, setRead] = useState<Read>({ loading: true });
   const reading = useRef<AbortController>(undefined);
@@ -419,11 +433,16 @@ export function Usage({ context, locale }: PluginComponentProps) {
             report={read.accepted.report}
             group={group}
             filter={filter}
+            clearFilter={() => {
+              setFilter("");
+              filterInput.current?.focus();
+            }}
             controls={
               <FilterBar
                 label={t("controls.label")}
                 search={
                   <SearchField
+                    ref={filterInput}
                     size="lg"
                     id="filter"
                     aria-label={t("filter.label")}

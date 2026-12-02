@@ -591,6 +591,14 @@ Read-only code regions follow the same horizontal-only containment policy.
 For an empty or collapsed selection, `scrollReaderWithLocalArrow` can route
 vertical arrow keys from the focused reader to its nearest vertical scrollport.
 
+`ComparisonTable` gives a native table and its horizontal reader the same name.
+`ComparisonCell` uses native row and column headers and aligns numbers at the
+inline end with tabular figures. Mark the first column as leading when it
+identifies each row. It stays visible during horizontal panning from a 22rem
+scrollport, with its width limited to leave space for values. In narrower
+readers the whole row pans together. Keep units in the column headings and
+format values and their missing states in the consumer.
+
 `LightboxDialog` owns expanded figure, document and media reading over Base UI.
 It retires when its inherited content becomes hidden, releases only its own
 portal focus and keeps that capture closed when the owner returns. Ordinary

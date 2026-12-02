@@ -185,6 +185,22 @@ export const businessStories: readonly LabStory[] = [
   {
     kind: "component",
     panel: "business",
+    id: "business-sales",
+    title: { en: "Monthly sales result", "zh-CN": "月度销售结果" },
+    summary: {
+      en: "Pan the production comparison table and read the month, amounts and total.",
+      "zh-CN": "横向滚动生产比较表，核对月份、金额和合计。",
+    },
+    group: messages.groups.workspace,
+    source: "plugins/analysis/component/result.tsx",
+    width: 320,
+    height: 460,
+    variants: [{ id: "monthly", title: { en: "Monthly result", "zh-CN": "月度结果" } }],
+    load: () => import("./businessSales").then((module) => ({ default: module.SalesExample })),
+  },
+  {
+    kind: "component",
+    panel: "business",
     id: "business-message",
     ...messages.stories.message,
     group: messages.groups.workspace,

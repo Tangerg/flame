@@ -27,7 +27,8 @@ export function ComposerQuestion({
 }) {
   const t = useT();
   const cardId = useId();
-  const [open, setOpen] = useState(false);
+  const [opening, setOpening] = useState<{ origin: Element | null } | null>(null);
+  const open = opening !== null;
   const toggle = useRef<HTMLButtonElement>(null);
   const retainFocus = useCallback((source: HTMLDivElement | null) => {
     if (!source) return;
@@ -39,7 +40,7 @@ export function ComposerQuestion({
 
   const close = () => {
     toggle.current?.focus({ preventScroll: true });
-    setOpen(false);
+    setOpening(null);
   };
 
   return (
@@ -62,7 +63,12 @@ export function ComposerQuestion({
           size="sm"
           aria-controls={cardId}
           aria-expanded={open}
-          onClick={open ? close : () => setOpen(true)}
+          onClick={
+            open
+              ? close
+              : ({ currentTarget }) =>
+                  setOpening({ origin: currentTarget.ownerDocument.activeElement })
+          }
         >
           {t(open ? "question.action.close" : "question.action.open")}
         </Button>
@@ -76,7 +82,7 @@ export function ComposerQuestion({
           questions={request.block.questions}
           answered={request.block.answered}
           answers={request.block.answers}
-          opened={open}
+          opening={opening}
         />
       </div>
     </div>

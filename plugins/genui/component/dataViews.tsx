@@ -1,7 +1,6 @@
-import type { CSSProperties } from "react";
 import { DataModel } from "@a2ui/web_core";
 import { isJSONNumber } from "@frame/sdk/json";
-import { Metadata, ScrollRegion } from "@flame/ui";
+import { ComparisonCell, ComparisonTable, Metadata } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import type { TableColumnKind } from "../contracts/catalog";
 
@@ -23,36 +22,16 @@ function valueText(value: unknown): string | undefined {
     return String(value);
 }
 
-const cell: CSSProperties = {
-  padding: `${token.space.s2} ${token.space.s3}`,
-  textAlign: "start",
-  verticalAlign: "top",
-  minWidth: "8ch",
-  maxWidth: "36ch",
-  whiteSpace: "pre-wrap",
-  overflowWrap: "anywhere",
-};
-const numericCell: CSSProperties = {
-  ...cell,
-  textAlign: "end",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-};
-const header: CSSProperties = {
-  position: "sticky",
-  insetBlockStart: 0,
-  backgroundColor: token.surface.canvas,
-  borderBlockEnd: `1px solid ${token.surface.divider}`,
-  whiteSpace: "pre-wrap",
-  zIndex: 2,
-};
-const pinned: CSSProperties = {
-  position: "sticky",
-  insetInlineStart: 0,
-  backgroundColor: token.surface.canvas,
-  zIndex: 1,
-};
+function quantityText(value: unknown): string | undefined {
+  const text = valueText(value);
+  return text?.trim() ? text : undefined;
+}
+
 const decimal = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+
+function isQuantity(value: unknown): boolean {
+  return isJSONNumber(value) || (typeof value === "string" && decimal.test(value));
+}
 
 export function DataTable({
   label,
@@ -73,54 +52,58 @@ export function DataTable({
     const data = new DataModel(row);
     return columns.map(({ field }) => data.get<unknown>(field));
   });
-  const styles = columns.map(({ kind }, index) => {
-    if (kind === "rowHeader") return index === 0 ? { ...cell, ...pinned } : cell;
-    const present = values.map((row) => row[index]).filter((value) => valueText(value) !== undefined);
-    const numeric = (kind === "quantity" || present.length > 0) &&
-      present.every((value) => isJSONNumber(value) ||
-        (kind === "quantity" && typeof value === "string" && decimal.test(value)));
-    return numeric ? numericCell : cell;
+  const numericColumns = columns.map(({ kind }, index) => {
+    if (kind !== undefined) return kind === "quantity";
+    const present = values
+      .map((row) => row[index])
+      .filter((value) => valueText(value) !== undefined);
+    return present.length > 0 && present.every((value) => isJSONNumber(value));
   });
 
   return (
-    <ScrollRegion label={label} style={{ maxHeight: "24rem" }}>
-      <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
-        <caption className="sr-only">{label}</caption>
-        <thead>
-          <tr>
-            {columns.map(({ label, kind }, i) => (
-              <th
-                key={i}
-                scope="col"
-                style={{ ...styles[i], ...header, zIndex: kind === "rowHeader" && i === 0 ? 3 : 2 }}
-              >
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {values.map((row, i) => (
-            <tr key={i}>
-              {row.map((value, j) => {
-                const isRowHeader = columns[j]?.kind === "rowHeader";
-                const Cell = isRowHeader ? "th" : "td";
-                return (
-                  <Cell key={j} scope={isRowHeader ? "row" : undefined} style={styles[j]}>
-                    {valueText(value) ?? (
-                      <>
-                        <span aria-hidden="true">—</span>
-                        <span className="sr-only">{missing}</span>
-                      </>
-                    )}
-                  </Cell>
-                );
-              })}
-            </tr>
+    <ComparisonTable label={label} style={{ maxHeight: "24rem" }}>
+      <thead>
+        <tr>
+          {columns.map(({ label, kind }, i) => (
+            <ComparisonCell
+              key={i}
+              scope="col"
+              numeric={numericColumns[i]}
+              leading={kind === "rowHeader" && i === 0}
+            >
+              {label}
+            </ComparisonCell>
           ))}
-        </tbody>
-      </table>
-    </ScrollRegion>
+        </tr>
+      </thead>
+      <tbody>
+        {values.map((row, i) => (
+          <tr key={i}>
+            {row.map((value, j) => {
+              const kind = columns[j]?.kind;
+              const rowHeader = kind === "rowHeader";
+              const text = kind === "quantity" ? quantityText(value) : valueText(value);
+              const numeric = numericColumns[j] && (text === undefined || isQuantity(value));
+              return (
+                <ComparisonCell
+                  key={j}
+                  scope={rowHeader ? "row" : undefined}
+                  numeric={numeric}
+                  leading={rowHeader && j === 0}
+                >
+                  {text ?? (
+                    <>
+                      <span aria-hidden="true">—</span>
+                      <span className="sr-only">{missing}</span>
+                    </>
+                  )}
+                </ComparisonCell>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </ComparisonTable>
   );
 }
 
@@ -140,8 +123,8 @@ export function BarChart({
   const points = rows.map((row) => {
     const data = new DataModel(row);
     const category = valueText(data.get<unknown>(categoryField)) ?? "—";
-    const value = valueText(data.get<unknown>(valueField));
-    const magnitude = value?.trim() ? Number(value) : NaN;
+    const value = quantityText(data.get<unknown>(valueField));
+    const magnitude = value === undefined ? NaN : Number(value);
     return { category, value, magnitude };
   });
   const limit = points.reduce(

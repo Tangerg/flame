@@ -10,10 +10,12 @@ Attempt and token copy selects its locale plural form from the original count;
 the displayed counts are unchanged.
 The persistent report scope holds Period, Refresh and read feedback. Overview and
 totals precede the breakdown, where local source filtering and grouping apply to
-its rows. Those controls remain available for an accepted empty report and retain
-their values through refresh. Refresh and failed range changes keep the accepted
-period visibly identified in the persistent scope zone, so the requested range
-cannot mislabel retained totals.
+its rows. Search ignores surrounding whitespace. Clearing an unmatched filter
+from the result returns focus to the search field. Those controls remain
+available for an accepted empty report and retain their values through refresh.
+Refresh and failed range changes keep the accepted period visibly identified
+in the persistent scope zone, so the requested range cannot mislabel retained
+totals.
 
 Changing a range cancels the previous request. Refresh or range-read failure retains
 the last accepted snapshot and labels its actual range. Component retirement cancels

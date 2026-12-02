@@ -2,11 +2,12 @@ import { projectNumber } from "@frame/sdk/json";
 import type { CSSProperties } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
+  ComparisonCell,
+  ComparisonTable,
   Disclosure,
   FormField,
   Metadata,
   PanelSection,
-  ScrollRegion,
   TextField,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
@@ -21,20 +22,6 @@ const columns = [
   ["scenarioCost", "scenarioCost"],
   ["margin", "scenarioMargin"],
 ] as const;
-const amountStyle: CSSProperties = {
-  padding: `${token.space.s2} ${token.space.s3}`,
-  textAlign: "end",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-};
-const monthStyle: CSSProperties = {
-  ...amountStyle,
-  textAlign: "start",
-  position: "sticky",
-  insetInlineStart: 0,
-  backgroundColor: token.surface.canvas,
-  zIndex: 1,
-};
 const totalStyle: CSSProperties = {
   borderBlockStart: `1px solid ${token.surface.divider}`,
   fontWeight: token.weight.medium,
@@ -64,11 +51,11 @@ export function SalesResult({
   });
   const amounts = (record: View["result"]["totals"], total = false) =>
     columns.map(([label, key]) => (
-      <td key={label} style={total ? { ...amountStyle, ...totalStyle } : amountStyle}>
+      <ComparisonCell key={label} numeric style={total ? totalStyle : undefined}>
         {key === "rows"
           ? projectNumber(record[key]).toLocaleString(locale)
           : usd.format(projectNumber(record[key]) / 100)}
-      </td>
+      </ComparisonCell>
     ));
   const limit = Math.max(
     1,
@@ -84,41 +71,38 @@ export function SalesResult({
         {result.dataset.filename} · v{String(result.dataset.revision)} ·{" "}
         {String(result.parameters.costBasisPoints)}
       </Metadata>
-      <ScrollRegion label={t("resultList")}>
-        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
-          <caption className="sr-only">{t("resultList")}</caption>
-          <thead>
-            <tr>
-              <th scope="col" style={monthStyle}>
-                {t("month")}
-              </th>
-              {columns.map(([label]) => (
-                <th key={label} scope="col" style={amountStyle}>
-                  {t(label)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {result.months.map((item) => (
-              <tr key={item.month}>
-                <th scope="row" style={monthStyle}>
-                  {item.month}
-                </th>
-                {amounts(item)}
-              </tr>
+      <ComparisonTable label={t("resultList")}>
+        <thead>
+          <tr>
+            <ComparisonCell scope="col" leading>
+              {t("month")}
+            </ComparisonCell>
+            {columns.map(([label]) => (
+              <ComparisonCell key={label} scope="col" numeric>
+                {t(label)}
+              </ComparisonCell>
             ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" style={{ ...monthStyle, ...totalStyle }}>
-                {t("total")}
-              </th>
-              {amounts(result.totals, true)}
+          </tr>
+        </thead>
+        <tbody>
+          {result.months.map((item) => (
+            <tr key={item.month}>
+              <ComparisonCell scope="row" leading>
+                {item.month}
+              </ComparisonCell>
+              {amounts(item)}
             </tr>
-          </tfoot>
-        </table>
-      </ScrollRegion>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <ComparisonCell scope="row" leading style={totalStyle}>
+              {t("total")}
+            </ComparisonCell>
+            {amounts(result.totals, true)}
+          </tr>
+        </tfoot>
+      </ComparisonTable>
       <Disclosure title={t("margin")}>
         {result.months.map((item) => {
           const margin = projectNumber(item.scenarioMargin);

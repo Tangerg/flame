@@ -80,7 +80,9 @@ recheck.
 Use the optional DataTable column `kind` of `rowHeader` for the row identity or
 `quantity` for numeric values and exact decimal strings. Name units in the
 column labels. Quantity cells keep their original precision and align to the
-end. A leading row header stays visible during horizontal scrolling.
+end. Empty quantities use the table's missing-value label. When there is room,
+a leading row header stays visible during horizontal scrolling. In narrower
+readers the whole row pans to give long values the full viewport.
 
 Use `Evidence` for a title, exact revision and location, and a source excerpt from
 a material or claim query. Its optional child is a trusted component, such as a

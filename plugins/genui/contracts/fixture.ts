@@ -183,6 +183,13 @@ export function quoteReviewRequest() {
                   label: "Supplier B",
                   state: "recheck",
                   evidence: { excerpt: "310.00", revision: 1, page: 1 },
+                  calculation: { unitPrice: "" },
+                },
+                {
+                  label: "Pacific Northern Materials and Logistics Consortium · 华北工业设备与运输联合采购中心",
+                  state: "current",
+                  evidence: { excerpt: "9007199254740993.00", revision: 2, page: 4 },
+                  calculation: { unitPrice: "9007199254740993.00" },
                 },
               ],
             },

@@ -16,33 +16,48 @@ Paging, closing and reopening retain the question draft under its original
 request identity. When the request settles, the conversation region receives
 focus if the retiring card held it. The [Lab arrival scenario](lab/README.md#design-comparisons)
 exercises the same Composer and transcript owners.
+Opening and paging record the focus owner at activation. A move back to the
+Composer between activation and input mounting takes precedence over the
+deferred handoff.
 
 Live and saved Usage put cost and tokens before coverage and accounting
 details. The saved header and totals come from one accepted record. An omitted
 token value reads as zero when the coverage establishes reported usage. Prices
 retain their own coverage and absence. The compact Stats layout kept the
 grouped value `9,007,199,254,740,993` on one line at a 320 px Dock and 18 px text.
+The live breakdown ignores spaces around search terms. When a filter has no
+matches, its result offers Clear filter and hands focus back to the search
+field while preserving the accepted totals.
 
 Quote sources expose separate price and terms revisions, selectable excerpts,
 and exact opening targets. GenUI uses the same quote body and form spacing.
-Explicit table column kinds pin row identity and align exact decimal quantities
-while preserving their literal text. The shared named scroll region carries
-keyboard panning. Continuous GenUI sliders still accept a fractional value.
+Monthly sales and GenUI share the native comparison table with scoped headers,
+exact quantities, and a named region for keyboard and touch panning. The leading
+identity stays visible from a 22rem scrollport. Below that width the whole row
+pans. At 18 px, Chromium, WebKit and Wails could show the full
+`9007199254740993.00` amount at 280, 320 and 352 px. Chromium and WebKit also
+kept the Chinese Sales preview's month on one line. A 390 px touch drag kept
+the supplier fixed while moving the value columns. A blank quantity retains a
+spoken missing-value label. Continuous GenUI sliders still accept a fractional
+value.
 
 The signed Wails Lab accepted native AppKit marked text through question
 arrival and committed the Chinese text to the same Composer. It also
-qualified pagination, IME Escape, answer-draft retention, the captured receipt,
-and focus on the conversation when the question retired. Native inspection
-also confirmed the archive opener and generated quote table. Chromium and WebKit
+qualified the later-focus handoff on opening and paging, IME Escape, answer-draft
+retention, the captured receipt, and focus on the conversation when the question
+retired. Native inspection also confirmed the archive opener and generated
+quote table. Chromium and WebKit
 qualified four archive coverage cases, the original archive opener, quote
 source selections and targets, and the generated table and slider. They also
 kept a selected draft range through a reflow and a draft value through replay.
 The 390 px touch preview qualified the quote actions, command menu and value
 selector.
-The Web suite passed 275 tests. The portable module checks, Web bundle,
-five-document Lab build, and signed native package check passed. The current
-Runtime Usage contract also passed with complete model identities and a
-recorded zero subtotal.
+The initial Web suite passed 275 tests, including the Runtime Usage contract
+with complete model identities and a recorded zero subtotal. The follow-up
+passed 93 Web contract tests, 26 bundle tests, portable module and resource
+checks, the five-document Lab build, and the signed native package check.
+The follow-up full Web suite stopped during Runtime fixture preparation
+because the local disk ran out of space on both attempts.
 
 ## Generated reports in the conversation (2026-11-26)
 
