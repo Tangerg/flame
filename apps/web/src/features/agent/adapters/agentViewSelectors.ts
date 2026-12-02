@@ -75,7 +75,7 @@ export function createAgentViewSelectors(
 
   function useHasPrecedingRootRun(runId: string | null): boolean {
     return useActiveAgentView((view) =>
-      Boolean(runId && selectRootRollbackBoundary(view, runId)?.toRunId),
+      Boolean(runId && selectRootRollbackBoundary(Object.values(view.runsById), runId)?.toRunId),
     );
   }
 

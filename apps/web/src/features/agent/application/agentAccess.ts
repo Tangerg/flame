@@ -12,7 +12,7 @@ import {
 import { createSession } from "./session/createSession";
 import {
   activeAgentConversation,
-  rollbackSessionToBeforeRun,
+  rollbackSessionFromMessage,
   regenerateSessionRun,
 } from "./session/historyActions";
 import { forkSessionAt } from "./session/forkSession";
@@ -41,7 +41,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     createSession: createSession.bind(undefined, dependencies),
     activeAgentConversation: activeAgentConversation.bind(undefined, dependencies),
     forkAgentSession: forkSessionAt.bind(undefined, dependencies),
-    rollbackSessionToBeforeRun: rollbackSessionToBeforeRun.bind(undefined, dependencies),
+    rollbackSessionFromMessage: rollbackSessionFromMessage.bind(undefined, dependencies),
     regenerateSessionRun: regenerateSessionRun.bind(undefined, dependencies),
     synchronizeRewrittenSessionView: synchronizeRewrittenSessionView.bind(undefined, dependencies),
     synchronizeMountedAgentSessions: synchronizeMountedAgentSessions.bind(undefined, dependencies),

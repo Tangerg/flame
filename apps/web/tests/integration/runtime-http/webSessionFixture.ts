@@ -2,6 +2,7 @@ import type { FlameClient } from "@flame/runtime-client";
 import { composeAgent } from "@/features/agent/adapters/agent";
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
 import { createRuntimeEndpoint } from "@/features/connection/application/runtimeEndpoint";
+import { createComposer } from "@/features/composer/adapters/composerStatePorts";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
 import { createMemoryNavigator } from "@/lib/navigation.testkit";
 
@@ -48,4 +49,21 @@ export function openWebSession(
       connection.dispose();
     },
   };
+}
+
+export function openWebComposer(
+  { agent, connection }: ReturnType<typeof openWebSession>,
+  sessionId: string,
+) {
+  const access = agent.access;
+  const composer = createComposer(
+    {
+      getLifecycleSnapshot: access.getAgentSessionLifecycleSnapshot,
+      subscribeLifecycle: access.subscribeAgentSessionLifecycle,
+      subscribeDeleted: access.subscribeDeletedAgentSession,
+    },
+    connection.stream,
+  );
+  composer.store.getState().loadSession(sessionId);
+  return composer;
 }

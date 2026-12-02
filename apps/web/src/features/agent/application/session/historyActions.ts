@@ -1,5 +1,5 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { type Message } from "@/features/agent/public/sessionView";
+import { selectOpeningUserMessage, type Message } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
 import { type AgentInput } from "@/features/agent/domain/input";
 import { type RestoreType } from "@/features/agent/application/runtimeGateway";
@@ -38,14 +38,14 @@ export function activeAgentConversation(
   };
 }
 
-export function rollbackSessionToBeforeRun(
+export function rollbackSessionFromMessage(
   agentAccess: AgentDependencies,
   sessionId: string,
-  runId: string,
+  { id, runId }: { id: string; runId: string },
   restoreType: RestoreType = "history",
 ): Promise<SessionRollbackResult> {
   return withSessionRollback(agentAccess, sessionId, async (owner) => {
-    const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType);
+    const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType, id);
     if (rollback.status === "committed") void refreshAfterRollback(agentAccess, owner, sessionId);
     return rollback;
   });
@@ -107,14 +107,19 @@ async function rollbackBeforeRun(
   sessionId: string,
   runId: string,
   restoreType: RestoreType,
+  openingItemId?: string,
 ): Promise<SessionRollbackResult> {
   const runtime = agentAccess.runtime;
   const material = await owner.settle(runtime.loadSessionSnapshot(sessionId));
   owner.assertCurrent();
   if (!material) return { status: "unavailable" };
-  const view = projectAgentSessionSnapshot(material.snapshot);
-  const boundary = selectRootRollbackBoundary(view, runId);
+  const boundary = selectRootRollbackBoundary(material.snapshot.runs, runId);
   if (!boundary) return { status: "unavailable" };
+  if (openingItemId !== undefined) {
+    const { messages } = projectAgentSessionSnapshot(material.snapshot);
+    if (selectOpeningUserMessage(messages, runId)?.id !== openingItemId)
+      return { status: "unavailable" };
+  }
   const keep = boundary.toRunId;
   const wantsFiles = restoreType !== "history";
   if (wantsFiles && !keep) {

@@ -51,6 +51,13 @@ export interface Message {
   };
 }
 
+export function selectOpeningUserMessage(
+  messages: readonly Message[],
+  runId: string,
+): Message | undefined {
+  return messages.find((message) => message.role === "user" && message.runId === runId);
+}
+
 export interface RunUsage {
   inputTokens: number;
   outputTokens: number;

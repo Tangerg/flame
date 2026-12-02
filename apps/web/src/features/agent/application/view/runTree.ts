@@ -20,20 +20,17 @@ function compareRuns(left: AgentRunView, right: AgentRunView): number {
   return byCreatedAt || left.id.localeCompare(right.id);
 }
 
-function selectRootRuns(view: AgentSessionView): AgentRunView[] {
-  return Object.values(view.runsById)
-    .filter((run) => run.parentRunId === null)
-    .sort(compareRuns);
-}
-
 export function selectRootRollbackBoundary(
-  view: AgentSessionView,
+  orderedRuns: readonly Pick<AgentRunView, "id" | "parentRunId">[],
   runId: string,
 ): { toRunId?: string } | null {
-  const roots = selectRootRuns(view);
-  const index = roots.findIndex((run) => run.id === runId);
-  if (index < 0) return null;
-  return index > 0 ? { toRunId: roots[index - 1]!.id } : {};
+  let precedingRootId: string | undefined;
+  for (const run of orderedRuns) {
+    if (run.parentRunId !== null) continue;
+    if (run.id === runId) return precedingRootId ? { toRunId: precedingRootId } : {};
+    precedingRootId = run.id;
+  }
+  return null;
 }
 
 export function selectCurrentRootRun(view: AgentSessionView): AgentRunView | null {
@@ -55,9 +52,8 @@ export function selectCurrentRootAttention(view: AgentSessionView): AgentRootAtt
 }
 
 export function selectRootNarrativeMessages(view: AgentSessionView): Message[] {
-  const rootRunIds = new Set(selectRootRuns(view).map((run) => run.id));
   const messages = view.messages.filter((message) =>
-    message.runId === null ? !message.steer : rootRunIds.has(message.runId),
+    message.runId === null ? !message.steer : view.runsById[message.runId]?.parentRunId === null,
   );
   return messages.length > 0 ? messages : EMPTY_MESSAGES;
 }

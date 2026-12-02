@@ -28,7 +28,6 @@ import {
   editAndRerunMessage,
   regenerateMessage,
 } from "@/features/chat/message-actions/public/messageActions";
-import { createComposer } from "@/features/composer/adapters/composerStatePorts";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { createSessionImport } from "../../../../../plugins/trajectory/component/importSession";
@@ -55,27 +54,10 @@ import {
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
-import { openWebSession } from "./webSessionFixture";
+import { openWebComposer, openWebSession } from "./webSessionFixture";
 import { faultUnaryResponse } from "./transportFaults";
 
 const compactionCutpointDeadlineMilliseconds = 15_000;
-
-function openWebComposer(
-  { agent, connection }: ReturnType<typeof openWebSession>,
-  sessionId: string,
-) {
-  const access = agent.access;
-  const composer = createComposer(
-    {
-      getLifecycleSnapshot: access.getAgentSessionLifecycleSnapshot,
-      subscribeLifecycle: access.subscribeAgentSessionLifecycle,
-      subscribeDeleted: access.subscribeDeletedAgentSession,
-    },
-    connection.stream,
-  );
-  composer.store.getState().loadSession(sessionId);
-  return composer;
-}
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", () => {
   // Bound startup work to the owners exercised at the crash boundaries.
@@ -485,6 +467,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       input: [{ type: "text", text: input }],
     });
     await collectRunEvents(originalOpeningEvents(run));
+    const { runId, userItemId } = run.result;
+    if (!userItemId) throw new Error("the Run did not acknowledge its opening message");
 
     const refreshing = Promise.withResolvers<void>();
     let committed = false;
@@ -501,7 +485,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const { agent, notifications, dispose } = openWebSession(client, fixture.baseUrl, sessionId);
     try {
       await expect(
-        agent.access.rollbackSessionToBeforeRun(sessionId, run.result.runId),
+        agent.access.rollbackSessionFromMessage(sessionId, { id: userItemId, runId }),
       ).resolves.toEqual({
         status: "committed",
         userInput: { parts: [{ kind: "text", text: input }] },

@@ -90,7 +90,7 @@ export function editAndRerunMessage(
     return;
   }
   const { sessionId } = conversation;
-  const { runId } = msg;
+  const target = { id: msg.id, runId: msg.runId };
   composerAccess.beginDraftRecovery(
     sessionId,
     (apply) => requestConfirmation(restoreType, apply),
@@ -99,7 +99,7 @@ export function editAndRerunMessage(
       if (active?.sessionId !== sessionId || !canRollbackMessage(msg, active.messages))
         return false;
       void agentAccess
-        .rollbackSessionToBeforeRun(sessionId, runId, restoreType)
+        .rollbackSessionFromMessage(sessionId, target, restoreType)
         .then((rollback) => {
           if (rollback.status !== "committed") return;
           if (!rollback.userInput) {
@@ -127,7 +127,7 @@ export function restoreCheckpoint(
   const conversation = agentAccess.activeAgentConversation();
   if (!conversation || !canRollbackMessage(msg, conversation.messages)) return;
   void agentAccess
-    .rollbackSessionToBeforeRun(conversation.sessionId, msg.runId, restoreType)
+    .rollbackSessionFromMessage(conversation.sessionId, msg, restoreType)
     .then((rollback) => {
       if (rollback.status === "committed") {
         notifications.notify("info", restoreCopy(restoreType), { source: "session" });

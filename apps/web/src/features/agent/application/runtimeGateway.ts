@@ -24,7 +24,8 @@ export interface AgentSteerInput {
 
 export interface AgentSessionSnapshot {
   items: AgentItem[];
-  runs: AgentRunFact[];
+  /** Rollback uses the preceding root Run in the Runtime's order. */
+  runs: readonly AgentRunFact[];
   pendingInterruptSets: AgentPendingInterruptSet[];
   plan?: AgentPlan;
   steerInputs?: AgentSteerInput[];
