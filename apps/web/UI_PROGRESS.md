@@ -5730,9 +5730,54 @@ The scoped interface and Web Design Guidelines reviews covered the
 warm, loading, restored and canceled return paths.
 [Lab reproduction](lab/README.md#use)
 
-Replay a return to the Workspace diff list after its changed-file
-row refreshes while the Diff reader is open. Check the selected
-row, the reading position and the editable draft.
+#### Restore the Diff list when refresh removes the open file
+
+At `5f2f6c0e3`, Workspace `dock-review` showed 65 changed files
+with the filter `module-0`. From 309 CSS px down the list, opening
+`module-006.ts` started its reader at the top. A refresh accepted
+64 files and returned to the filtered overview because the open file
+was absent. The list jumped to 0 in both native replays. One replay
+focused the filter and the other kept focus in the draft.
+
+The Diff presentation now restores the saved overview offset when
+the reader yields to the list. A scoped **Show changed files** still
+completes its restoration against the accepted workspace query.
+The missing-file outcome appears in the overview status beside the
+filter, with the full path at the start of the scrolling list.
+The status stays visible after the overview restores its position.
+
+The Workspace Lab held the production Diff component's refresh
+at the read boundary and removed one complete file from the captured
+manifest and patch. Signed Wails ran at Actual Size, 1121 × 950,
+a 320 px Dock and 18 px text.
+
+- English light with motion off restored 325 CSS px to 325, kept
+  `module-0` in the focused filter and showed **No changes to this
+  file in this comparison.** above the visible rows. The next read
+  opened `module-007.ts` at the top. Refresh kept that reader and
+  its 50 px offset after the response. Escape restored 325 px,
+  the filter and the exact `module-007.ts` row. Command-L resumed
+  the draft.
+- Chinese dark with Blue (`#3B82F6`) and full motion restored
+  309 px to 309 and displayed `此比较中该文件没有更改。`. Command-L
+  moved focus to the Composer before the response. The draft kept
+  those edits and accepted more text after the overview returned.
+- The separate scoped empty comparison kept its message in the
+  body. **Show changed files** handed focus to Refresh.
+
+Web and plugin typechecks, 93 Web contracts, 934 Web keys and
+30 plugin catalogs across eight locales, bootstrap projections,
+rebuilt Diff resources, five Lab documents, 26 bundle tests,
+the production artifact graph, plugin module linkage, workspace
+boundaries, scoped formatting and `git diff --check` passed.
+The replay used captured workspace responses. Scoped interface and
+Web Design Guidelines review covered the reader, returned overview
+and empty comparison.
+[Lab reproduction](lab/README.md#use)
+
+Replay the refresh when the open file is the only match for the
+active filter. Check the empty filter state and Clear while the
+accepted comparison still contains other files.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

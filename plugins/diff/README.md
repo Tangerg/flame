@@ -105,9 +105,12 @@ results while retaining search focus. Unchanged filters and refreshed reads
 preserve the current reading position. A direct file entry leaves Escape to the
 host's source-return owner;
 its independent Files command opens the overview. Layout popups consume their own
-dismissal first. Refresh retains the chosen reader when it remains in the accepted
-comparison; an absent file returns to the overview with an explicit notice. Failed
-reads keep the accepted comparison visibly identified beside the scope control.
+dismissal first. Refresh retains the reader when the file remains in the accepted
+comparison. When that file is absent, the overview resumes its saved position.
+With other files present, the outcome appears beside the filter and the path
+appears at the start of the scrolling list. An empty comparison explains the
+outcome in the body. Failed reads keep the accepted comparison visibly identified
+beside the scope control.
 The package remains a read-only current-workspace view, not a stored Tool diff.
 
 The working-tree action's accessible name combines its localized purpose with

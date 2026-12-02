@@ -10,6 +10,7 @@ import {
   DiffStat,
   FilterBar,
   isImeKey,
+  Metadata,
   Panel,
   PanelHeader,
   SearchField,
@@ -115,6 +116,14 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     scoped,
     refreshFailed,
   } = presentDiff(read, selection, query);
+  const missingFile =
+    accepted && !selected && selection.path
+      ? {
+          path: selection.path,
+          outcome: t(truncated ? "file.overBudget" : "file.unchanged"),
+        }
+      : undefined;
+  const overviewOutcome = hasFiles ? missingFile?.outcome : undefined;
   const filePath = file?.path;
   const fileChanges = file ? t("file.changes", { path: file.path }) : undefined;
   const patchActions = {
@@ -276,6 +285,13 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               }
             />
           ) : null}
+          <Metadata
+            role="status"
+            aria-atomic="true"
+            className={overviewOutcome ? undefined : "sr-only"}
+          >
+            {overviewOutcome}
+          </Metadata>
         </>
       }
     >
@@ -292,7 +308,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
             t={t}
             truncated={truncated}
             hasFiles={hasFiles}
-            missingPath={selected ? undefined : (selection.path ?? undefined)}
+            missingFile={missingFile}
           />
           {hasFiles && (
             <div hidden={showingReader}>

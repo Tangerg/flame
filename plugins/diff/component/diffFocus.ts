@@ -1,4 +1,4 @@
-import { useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { diffFileRow } from "@flame/ui";
 import { type Query, type Read, type Selection } from "./diffRead";
 
@@ -80,6 +80,11 @@ function holdRefreshFocus(
   }
 }
 
+function restoreOverviewScroll(targets: DiffFocusTargets) {
+  const viewport = targets.bodyViewport.current;
+  if (viewport) viewport.scrollTop = targets.overviewScroll.current;
+}
+
 function completeMove(
   targets: DiffFocusTargets,
   state: DiffFocusState,
@@ -93,8 +98,6 @@ function completeMove(
       targets.heading.current?.focus();
     return;
   }
-  if (targets.bodyViewport.current)
-    targets.bodyViewport.current.scrollTop = targets.overviewScroll.current;
   restoreFileOverview(targets.list.current, fallback, state.selection.path);
 }
 
@@ -104,8 +107,16 @@ export function useDiffFocusRestoration(
   targets: DiffFocusTargets,
   state: DiffFocusState,
 ) {
+  const wasShowingReader = useRef(state.showingReader);
   useLayoutEffect(() => {
+    const returnedToOverview = wasShowingReader.current && !state.showingReader;
+    wasShowingReader.current = state.showingReader;
     const pending = targets.pending.current;
+    const scopedOverview =
+      pending?.target === "list" && pending.query ? pending : null;
+    // An accepted refresh can remove the reader without creating a focus request.
+    if (returnedToOverview && !scopedOverview) restoreOverviewScroll(targets);
+
     const active = document.activeElement;
     const fallback =
       state.accepted && !state.hasFiles
@@ -122,13 +133,12 @@ export function useDiffFocusRestoration(
       targets.pending.current = null;
       return;
     }
-    if (
-      pending.target === "list" &&
-      pending.query &&
-      state.accepted?.query !== pending.query
-    ) {
-      holdRefreshFocus(targets, pending, active);
-      return;
+    if (scopedOverview) {
+      if (state.accepted?.query !== scopedOverview.query) {
+        holdRefreshFocus(targets, scopedOverview, active);
+        return;
+      }
+      restoreOverviewScroll(targets);
     }
     completeMove(targets, state, pending, fallback);
     // The targets are stable refs; only the presented state reruns the restoration.

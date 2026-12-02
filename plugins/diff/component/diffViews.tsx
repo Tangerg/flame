@@ -387,42 +387,31 @@ export function DiffManifestNotices({
   t,
   truncated,
   hasFiles,
-  missingPath,
+  missingFile,
 }: {
   t: Translate;
   truncated: boolean;
   hasFiles: boolean;
-  missingPath: string | undefined;
+  missingFile: { path: string; outcome: string } | undefined;
 }) {
-  // A read for one file that returns nothing speaks for that file: unchanged when
-  // complete, over budget when truncated, never a clean comparison.
-  if (!hasFiles && missingPath)
-    return (
-      <EmptyState
-        icon={FileDiffIcon}
-        size="compact"
-        align="start"
-        title={t(truncated ? "file.overBudget" : "file.unchanged")}
-        sub={<DiffFilePath path={missingPath} />}
-      />
-    );
+  if (hasFiles)
+    return missingFile ? (
+      <Metadata>
+        <DiffFilePath path={missingFile.path} />
+      </Metadata>
+    ) : null;
+
+  // A read for one file that returns nothing speaks for that file.
   return (
-    <>
-      {!hasFiles && (
-        <EmptyState
-          icon={FileDiffIcon}
-          size="compact"
-          align="start"
-          title={t(truncated ? "budget.empty" : "empty.title")}
-        />
-      )}
-      {missingPath && (
-        <Metadata>
-          {t(truncated ? "file.overBudget" : "file.unchanged")}{" "}
-          <DiffFilePath path={missingPath} />
-        </Metadata>
-      )}
-    </>
+    <EmptyState
+      icon={FileDiffIcon}
+      size="compact"
+      align="start"
+      title={
+        missingFile?.outcome ?? t(truncated ? "budget.empty" : "empty.title")
+      }
+      sub={missingFile ? <DiffFilePath path={missingFile.path} /> : undefined}
+    />
   );
 }
 
