@@ -10,7 +10,7 @@ import {
   TextArea,
   TextField,
 } from "@flame/ui";
-import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
+import { LIMITS } from "../contracts/limits";
 import { type Provenance } from "./types";
 
 export function Source({ label, value }: { label: string; value: string }) {
@@ -41,7 +41,6 @@ export function ProvenanceEditor({
             <FormField label={t("source.title")}>
               <TextField
                 value={source.title}
-                maxLength={FIELD_LIMITS.sourceTitle}
                 disabled={disabled}
                 onChange={(event) =>
                   change({
@@ -58,7 +57,6 @@ export function ProvenanceEditor({
             <FormField label={t("source.uri")}>
               <TextField
                 value={source.uri}
-                maxLength={FIELD_LIMITS.uri}
                 disabled={disabled}
                 onChange={(event) =>
                   change({
@@ -76,7 +74,6 @@ export function ProvenanceEditor({
           <FormField label={t("source.note")}>
             <TextArea
               value={source.note}
-              maxLength={FIELD_LIMITS.note}
               disabled={disabled}
               onChange={(event) =>
                 change({
@@ -124,7 +121,6 @@ export function ProvenanceEditor({
       <FormField label={t("provenance.units")}>
         <TextField
           value={value.units}
-          maxLength={FIELD_LIMITS.units}
           disabled={disabled}
           onChange={(event) => change({ ...value, units: event.target.value })}
         />
@@ -132,7 +128,6 @@ export function ProvenanceEditor({
       <FormField label={t("provenance.reproduction")}>
         <TextArea
           value={value.reproduction}
-          maxLength={FIELD_LIMITS.reproduction}
           disabled={disabled}
           onChange={(event) =>
             change({ ...value, reproduction: event.target.value })

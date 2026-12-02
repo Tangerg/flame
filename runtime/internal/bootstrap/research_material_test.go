@@ -3,6 +3,7 @@ package bootstrap
 import (
 	json "encoding/json/v2"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -89,10 +90,11 @@ func TestResearchQuotesRequireIndependentCurrentFields(t *testing.T) {
 		}
 	}
 	firstOffer, secondOffer := offer("east"), offer("west")
+	firstOffer.Label = strings.Repeat("供", 119) + "📦"
 	study.importSource("east", study.project, "价\t12  USD\n量\t10", 0, "import-east")
 	study.importSource("west", study.project, "价\t20  USD\n量\t10", 0, "import-west")
 	input := testsupport.KnowledgebaseQuoteComparisonInput{
-		Project: study.project, AnalysisInstallation: study.analysisID, Basis: &testsupport.KnowledgebaseCompareQuotesV2InputQuotesBasis{Currency: "USD", Unit: "part"},
+		Project: study.project, AnalysisInstallation: study.analysisID, Basis: &testsupport.KnowledgebaseCompareQuotesV2InputQuotesBasis{Currency: "USD", Unit: strings.Repeat("件", 47) + "📦"},
 		Offers: []*testsupport.KnowledgebaseSupplierQuote{firstOffer, secondOffer},
 	}
 	compare := func() testsupport.KnowledgebaseQuoteComparison {
@@ -104,8 +106,12 @@ func TestResearchQuotesRequireIndependentCurrentFields(t *testing.T) {
 		}
 		return result
 	}
-	if result := compare(); result.Summary == nil || result.Summary.Lowest != "1.20" || result.Summary.Highest != "2.00" {
-		t.Fatalf("original prices did not produce the reviewed comparison: %+v", result)
+	original := compare()
+	if original.Rows[0].Label != firstOffer.Label || original.Basis == nil || original.Basis.Unit != input.Basis.Unit {
+		t.Errorf("comparison changed the supplier label or quoted unit: %+v", original)
+	}
+	if original.Summary == nil || original.Summary.Lowest != "1.20" || original.Summary.Highest != "2.00" {
+		t.Fatalf("original prices did not produce the reviewed comparison: %+v", original)
 	}
 	priceOnly := offer("price-line")
 	priceOnly.Terms.CommonQuantity = "12"

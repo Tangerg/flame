@@ -17,7 +17,6 @@ import {
   TextField,
   Toolbar,
 } from "@flame/ui";
-import { FIELD_LIMITS } from "../contracts/limits";
 import { type FormatCatalog, type Inspection } from "../contracts/content";
 import { METHODS } from "../contracts/methods";
 import { RevisionEditor } from "./revisionEditor";
@@ -193,7 +192,6 @@ function CopyDisclosure({
       <FormField label={t("copy.name")}>
         <TextField
           value={title}
-          maxLength={FIELD_LIMITS.title}
           onChange={(event) => setTitle(event.target.value)}
         />
       </FormField>

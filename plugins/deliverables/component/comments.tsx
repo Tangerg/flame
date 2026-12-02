@@ -13,6 +13,7 @@ import {
   Toolbar,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
+import { FIELD_LIMITS } from "../contracts/limits";
 import { formatTimestamp } from "./archive";
 import { selectionPreamble, type LiveState, type useHandoff } from "./live";
 import type { DocumentRead, Thread } from "./types";
@@ -24,7 +25,10 @@ export type Anchor = Thread["anchor"];
 export type CommentTarget = { object: string; quote: string; label: string };
 
 export function quoteOf(text: string): string {
-  return text.length > 500 ? `${text.slice(0, 499)}…` : text;
+  const characters = Array.from(text);
+  return characters.length > FIELD_LIMITS.quote
+    ? characters.slice(0, FIELD_LIMITS.quote - 1).join("") + "…"
+    : text;
 }
 
 function Reference({

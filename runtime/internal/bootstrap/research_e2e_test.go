@@ -105,9 +105,10 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	}
 	element := layout.Slides[0].Elements[chartIndex]
 	method := map[string]string{"name": "Two-source verification", "instructions": "Compare the original page lines, then update the native chart."}
+	workTitle := strings.Repeat("研", 127) + "📊"
 	workInput := func(id string) map[string]any {
 		return map[string]any{
-			"project": study.project, "id": id, "expectedRevision": 0, "title": "Limit is 30",
+			"project": study.project, "id": id, "expectedRevision": 0, "title": workTitle,
 			"method": method, "claims": []map[string]any{{"id": "limit", "revision": 1}},
 			"artifact": map[string]string{"installationId": study.deliverablesID, "id": documentID, "revision": revision, "object": element.ID},
 		}
@@ -151,8 +152,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		}
 		return view
 	}
-	if current := readWork(); current.State != "current" || current.Evidence == nil || len(current.Claims) != 1 || len(current.Claims[0].Evidence) != 2 {
-		t.Fatalf("accepted work lacks exact page lines and native revision: %+v", current)
+	accepted := readWork()
+	if accepted.Title != workTitle {
+		t.Errorf("accepted work title = %q, want %q", accepted.Title, workTitle)
+	}
+	if accepted.State != "current" || accepted.Evidence == nil || len(accepted.Claims) != 1 || len(accepted.Claims[0].Evidence) != 2 {
+		t.Fatalf("accepted work lacks exact page lines and native revision: %+v", accepted)
 	}
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: study.knowledgebase.ID}, Name: "knowledgebase"}
 	workTool := func(tool protocol.MCPTool) bool { return tool.Name == "read_research_work" }

@@ -21,7 +21,6 @@ import {
   imageSizeFromBytes,
   type PixelSize,
 } from "@flame/ui";
-import { FIELD_LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
 import { type Check, type RenderReport } from "../contracts/evidence";
 import type { Asset, Assessment, DocumentRead } from "./types";
@@ -350,7 +349,6 @@ export function RenderedPages({
             <TextArea
               value={notes}
               required
-              maxLength={FIELD_LIMITS.reviewNotes}
               rows={5}
               disabled={state.blocked}
               onChange={(event) => {

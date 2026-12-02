@@ -222,7 +222,9 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
       setTitle(
         (previous) =>
           previous ||
-          file.name.replace(/\.[^.]+$/u, "").slice(0, FIELD_LIMITS.title),
+          Array.from(file.name.replace(/\.[^.]+$/u, ""))
+            .slice(0, FIELD_LIMITS.title)
+            .join(""),
       );
     } catch (cause) {
       if (!signal.aborted)
@@ -315,7 +317,6 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
             <TextField
               value={title}
               required
-              maxLength={FIELD_LIMITS.title}
               disabled={blocked}
               onChange={(event) => setTitle(event.target.value)}
             />

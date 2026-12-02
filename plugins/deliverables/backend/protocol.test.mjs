@@ -26,6 +26,7 @@ import { inspectFile } from "./formats";
 import { OfficePackage } from "./formats/archive";
 import { LIMITS } from "../contracts/limits";
 import { mergeSuggestion as adoptDocumentSuggestion } from "../component/docs-draft";
+import { quoteOf } from "../component/comments";
 const bundlePreparationTimeoutMilliseconds = 60_000;
 const requestTimeoutMilliseconds = 90_000;
 const scenarioTimeoutMilliseconds = 90_000;
@@ -1170,6 +1171,7 @@ it(
   "comment threads keep their anchor, record who answered and arrive in an archive written before them",
   async () => {
     const first = await connect();
+    const paragraph = "Revenue is 100 USD. ".repeat(25).trimEnd() + "📊";
     const created = await first.invoke(
       METHODS.create,
       {
@@ -1178,7 +1180,7 @@ it(
         contentJSON: JSON.stringify({
           title: "Notes",
           blocks: [
-            { type: "paragraph", runs: [{ text: "Revenue is 100 USD." }] },
+            { type: "paragraph", runs: [{ text: paragraph }] },
             { type: "paragraph", runs: [{ text: "Costs are flat." }] },
           ],
         }),
@@ -1200,7 +1202,7 @@ it(
     const block = JSON.parse(
       (await next.invoke(METHODS.blocks, { id })).layoutJSON,
     ).blocks.find((entry) =>
-      entry.runs?.some((run) => run.text === "Revenue is 100 USD."),
+      entry.runs?.some((run) => run.text === paragraph),
     );
     const opened = await next.invoke(
       METHODS.comment,
@@ -1208,7 +1210,7 @@ it(
         id,
         revision: created.id,
         object: block.id,
-        quote: "Revenue is 100 USD.",
+        quote: quoteOf(block.runs[0].text),
         body: "Show this in 10k CNY.",
       },
       "comment",
@@ -1249,7 +1251,7 @@ it(
         anchor: {
           revision: created.id,
           object: block.id,
-          quote: "Revenue is 100 USD.",
+          quote: paragraph,
         },
         messages: [
           { body: "Show this in 10k CNY.", author: { origin: "human" } },

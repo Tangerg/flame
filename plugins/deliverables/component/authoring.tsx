@@ -27,7 +27,7 @@ import {
   type OfficeFormat,
   type PresentationContent,
 } from "../contracts/content";
-import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
+import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
 import { emptyProvenance } from "./types";
 import { type AuthoringState, cell, columnName } from "./authoringItems";
@@ -192,7 +192,6 @@ export function CreateForm({
         <FormField label={t("author.title")}>
           <TextField
             value={title}
-            maxLength={FIELD_LIMITS.title}
             required
             disabled={busy}
             onChange={(event) => setTitle(event.target.value)}
@@ -231,7 +230,6 @@ export function CreateForm({
             <FormField label={t("author.sheet")}>
               <TextField
                 value={sheet}
-                maxLength={FIELD_LIMITS.sheetNameCodeUnits}
                 disabled={busy}
                 onChange={(event) => setSheet(event.target.value)}
               />

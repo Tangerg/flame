@@ -253,14 +253,12 @@ export function QuoteReview({
             <FormField label={t("quoteTargetCurrency")}>
               <TextField
                 value={currency}
-                maxLength={3}
                 onChange={(event) => setCurrency(event.target.value)}
               />
             </FormField>
             <FormField label={t("quoteUnit")}>
               <TextField
                 value={unit}
-                maxLength={48}
                 onChange={(event) => setUnit(event.target.value)}
               />
             </FormField>
@@ -276,7 +274,6 @@ export function QuoteReview({
                 <FormField label={t("quoteOffer")}>
                   <TextField
                     value={draft.label}
-                    maxLength={120}
                     onChange={(event) =>
                       setTerm(key, "label", event.target.value)
                     }
@@ -309,7 +306,6 @@ export function QuoteReview({
                       <FormField label={t("quoteSourceCurrency")}>
                         <TextField
                           value={draft.currency}
-                          maxLength={3}
                           onChange={(event) =>
                             setTerm(key, "currency", event.target.value)
                           }
@@ -319,7 +315,6 @@ export function QuoteReview({
                         <TextField
                           value={draft.rate}
                           inputMode="decimal"
-                          maxLength={24}
                           onChange={(event) =>
                             setTerm(key, "rate", event.target.value)
                           }
@@ -329,7 +324,6 @@ export function QuoteReview({
                         <TextField
                           value={draft.commonQuantity}
                           inputMode="decimal"
-                          maxLength={24}
                           onChange={(event) =>
                             setTerm(key, "commonQuantity", event.target.value)
                           }
@@ -341,7 +335,6 @@ export function QuoteReview({
                         <TextField
                           value={draft.taxBasisPoints}
                           inputMode="numeric"
-                          maxLength={5}
                           onChange={(event) =>
                             setTerm(key, "taxBasisPoints", event.target.value)
                           }

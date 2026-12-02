@@ -424,7 +424,6 @@ export function WorkReview({
             <FormField label={t.key}>
               <TextField
                 required
-                maxLength={128}
                 value={draft.id}
                 disabled={draft.expectedRevision > 0}
                 onChange={(event) =>
@@ -435,7 +434,6 @@ export function WorkReview({
             <FormField label={t.name}>
               <TextField
                 required
-                maxLength={128}
                 value={draft.title}
                 onChange={(event) =>
                   setDraft({ ...draft, title: event.target.value })
@@ -446,7 +444,6 @@ export function WorkReview({
           <FormField label={t.method}>
             <TextField
               required
-              maxLength={128}
               value={draft.method.name}
               onChange={(event) =>
                 setDraft({
@@ -459,7 +456,6 @@ export function WorkReview({
           <FormField label={t.instructions}>
             <TextArea
               required
-              maxLength={8192}
               value={draft.method.instructions}
               onChange={(event) =>
                 setDraft({
