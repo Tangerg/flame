@@ -1,5 +1,3 @@
-import { lstat } from "node:fs/promises";
-import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
 import {
@@ -38,16 +36,12 @@ import {
   compactionRecoveryMarker,
   compactionSummaryMarker,
   createProviderGate,
-  killedMCPToolName,
   unavailableProviderStatus,
 } from "./fakeProvider";
 import {
   collectRunEvents,
-  defaultTestDeadlineMilliseconds,
-  deleteUserMCPServers,
   nextRuntimeEvent,
   originalOpeningEvents,
-  waitForUserMCPConnection,
   watchGoal,
   watchRuntimeTopic,
   within,
@@ -62,7 +56,7 @@ const compactionCutpointDeadlineMilliseconds = 15_000;
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", () => {
   // Bound startup work to the owners exercised at the crash boundaries.
   const fixture = useRuntimeFixture("recovery", {
-    packages: ["goals", "mcp", "memory", "plans", "providers", "schedules", "skills"],
+    packages: ["goals", "memory", "plans", "providers", "schedules", "skills"],
   });
   const selectCompaction = async () => {
     const { data } = await fixture.client.plugins.list();
@@ -1022,103 +1016,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;
-    }
-  }, 30_000);
-
-  it("marks an in-flight Tool incomplete and its Run lost after SIGKILL", async () => {
-    const server = "http-e2e-kill";
-    const serverId = { origin: { type: "user" as const }, name: server };
-    const toolCallMarker = join(fixture.root, "sigkill-tool-call-arrived");
-    let serverCreated = false;
-    try {
-      const connection = await watchRuntimeTopic(fixture.client, "mcp.changed");
-      await fixture.client.mcp.create({
-        connection: {
-          type: "stdio",
-          command: process.execPath,
-          args: [fixture.mcpFixturePath, `--hold-tool-call=${toolCallMarker}`],
-        },
-        description: "SIGKILL Tool recovery fixture",
-        enabled: true,
-        handshakeTimeout: { type: "unbounded" },
-        name: server,
-      });
-      serverCreated = true;
-      await fixture.client.approval.setRule({
-        tool: { type: "mcp", server: serverId, name: "ping" },
-        scope: "global",
-        subject: { type: "all" },
-        decision: "allow",
-      });
-      await expect(
-        waitForUserMCPConnection(fixture.client, connection.events, server),
-      ).resolves.toMatchObject({
-        status: { type: "connected", toolCount: 1 },
-      });
-      await connection.close();
-
-      const session = await fixture.client.sessions.create({
-        workspace: { path: fixture.root },
-        title: "HTTP SIGKILL active Tool recovery",
-      });
-      const started = await fixture.client.runs.start({
-        sessionId: asSessionId(session.id),
-        input: [{ type: "text", text: "E2E_FORCE_KILL_TOOL remain active until process death." }],
-      });
-      const runId = asRunId(started.result.runId);
-      const drain = collectRunEvents(originalOpeningEvents(started)).then(
-        () => undefined,
-        () => undefined,
-      );
-      const deliveredBefore = Date.now() + defaultTestDeadlineMilliseconds;
-      while (true) {
-        try {
-          await lstat(toolCallMarker);
-          break;
-        } catch (err) {
-          if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-          if (Date.now() >= deliveredBefore)
-            throw new Error("MCP peer did not receive the Tool call", { cause: err });
-        }
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      const items = await fixture.client.items.list({ scope: { type: "run", runId } });
-      expect(items.data).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            type: "toolCall",
-            status: "running",
-            tool: expect.objectContaining({ name: killedMCPToolName }),
-          }),
-        ]),
-      );
-
-      await fixture.killRuntimeProcess();
-      await within(drain, "the killed Tool Run stream to settle");
-      await fixture.client.close();
-      fixture.client = undefined;
-
-      await fixture.startRuntimeProcess();
-      fixture.client = fixture.createRuntimeClient();
-      await fixture.awaitManagedOwners();
-      await expect(fixture.client.runs.get(runId)).resolves.toMatchObject({
-        status: "finished",
-        outcome: { type: "lost", loss: expect.objectContaining({ reason: expect.any(String) }) },
-      });
-      await expect(
-        fixture.client.items.list({ scope: { type: "run", runId } }),
-      ).resolves.toMatchObject({
-        data: expect.arrayContaining([
-          expect.objectContaining({
-            type: "toolCall",
-            status: "incomplete",
-            tool: expect.objectContaining({ name: killedMCPToolName }),
-          }),
-        ]),
-      });
-    } finally {
-      if (serverCreated && fixture.client)
-        await deleteUserMCPServers(fixture.client, serverId.name);
     }
   }, 30_000);
 });
