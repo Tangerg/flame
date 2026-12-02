@@ -209,6 +209,7 @@ const workbookChartSchema = z.strictObject({
   height: positive.max(2000).optional(),
 });
 export type WorkbookChart = z.infer<typeof workbookChartSchema>;
+const worksheetNameLimit = `Worksheet names must fit in ${FIELD_LIMITS.sheetNameCodeUnits} UTF-16 code units.`;
 export const workbookContentSchema = z.strictObject({
   title: z.string().min(1).max(256),
   author: z.string().max(256).optional(),
@@ -218,8 +219,15 @@ export const workbookContentSchema = z.strictObject({
         name: z
           .string()
           .min(1)
-          .max(FIELD_LIMITS.sheetName)
-          .regex(/^[^\\/*?:[\]]+$/u),
+          .regex(/^[^\\/*?:[\]]+$/u)
+          .refine(
+            (name) => name.length <= FIELD_LIMITS.sheetNameCodeUnits,
+            worksheetNameLimit,
+          )
+          .meta({
+            maxLength: FIELD_LIMITS.sheetNameCodeUnits,
+            description: worksheetNameLimit,
+          }),
         cells: z
           .array(
             z.strictObject({

@@ -70,6 +70,9 @@ there is no claim of arbitrary Office feature support.
 | PPTX   | Editable text, shapes, tables, charts, images, notes and masters                                       | Replace exact text; set element frames; add text boxes and shapes; delete elements; replace chart data; insert slides from a layout; reorder, duplicate or delete slides |
 | PDF    | Produced by the actual Office renderer                                                                 | Import passive classic-xref PDFs; rotate/reorder pages; fill supported AcroForm fields                 |
 
+Workbook creation preserves worksheet names exactly. The native writer accepts
+up to 31 UTF-16 code units per name. A longer name fails before a revision is created.
+
 The catalog is the executable schema and limitation reference. Imported PDF object
 streams, encryption, signatures, attachments and active content are refused. PDF
 text-body rewriting, redaction and arbitrary Office object restructuring are

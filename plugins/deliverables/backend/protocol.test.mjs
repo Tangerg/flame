@@ -586,6 +586,36 @@ it(
   scenarioTimeoutMilliseconds,
 );
 it(
+  "workbook creation preserves worksheet names or refuses the entire document",
+  async ({ backend }) => {
+    const create = (name) =>
+      backend.invoke(METHODS.create, {
+        title: "Monthly sales",
+        format: "xlsx",
+        contentJSON: JSON.stringify({
+          title: "Monthly sales",
+          sheets: [{ name, cells: [] }],
+        }),
+        provenance,
+      });
+    const name = "📊".repeat(15) + "A";
+    const created = await create(name);
+    const layout = await backend.invoke(METHODS.sheets, {
+      id: created.documentId,
+      revision: created.id,
+    });
+    expect(JSON.parse(layout.layoutJSON).sheets[0].name).toBe(name);
+    await expect(create(name + "B")).rejects.toMatchObject({
+      code: "invalid_native",
+    });
+    const listed = await backend.invoke(METHODS.list, { limit: 10 });
+    expect(listed.entries.map((entry) => entry.id)).toEqual([
+      created.documentId,
+    ]);
+  },
+  scenarioTimeoutMilliseconds,
+);
+it(
   "live sheet edits keep independent concurrent cells, refuse stale and locked cells and project the native workbook",
   async ({ backend }) => {
     const created = await backend.invoke(METHODS.create, {

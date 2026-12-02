@@ -9,7 +9,7 @@ export const FIELD_LIMITS = Object.freeze({
   // A page of threads stays within one frame at these sizes.
   comment: 2000,
   quote: 500,
-  sheetName: 31,
+  sheetNameCodeUnits: 31,
 } as const);
 
 export const LIMITS = Object.freeze({

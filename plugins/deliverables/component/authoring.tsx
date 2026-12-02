@@ -231,7 +231,7 @@ export function CreateForm({
             <FormField label={t("author.sheet")}>
               <TextField
                 value={sheet}
-                maxLength={FIELD_LIMITS.sheetName}
+                maxLength={FIELD_LIMITS.sheetNameCodeUnits}
                 disabled={busy}
                 onChange={(event) => setSheet(event.target.value)}
               />
