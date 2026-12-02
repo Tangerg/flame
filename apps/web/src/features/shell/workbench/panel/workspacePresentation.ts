@@ -17,21 +17,21 @@ import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspecti
 export function returnAction(
   t: Translate,
   returning: InspectionFocus["inspectionReturn"],
-  dockViewIds: readonly string[],
+  tabs: WorkspaceDock["tabs"],
   viewTitle: (id: string) => string | undefined,
 ): { label: string; onReturn: () => void } | undefined {
   if (!returning) return undefined;
   const { inspection, onReturn } = returning;
-  return { label: returnLabel(t, inspection, dockViewIds, viewTitle), onReturn };
+  return { label: returnLabel(t, inspection, tabs, viewTitle), onReturn };
 }
 
 function returnLabel(
   t: Translate,
   inspection: NonNullable<ReturnType<typeof useWorkspaceInspection>>,
-  dockViewIds: readonly string[],
+  tabs: WorkspaceDock["tabs"],
   viewTitle: (id: string) => string | undefined,
 ): string {
-  const { viewId: returnViewId, subagentRunId } = resolveInspectionReturn(inspection, dockViewIds);
+  const { viewId: returnViewId, subagentRunId } = resolveInspectionReturn(inspection, tabs);
   if (returnViewId === "subagents" && subagentRunId) return t("dock.action.returnToTask");
   if (returnViewId === WORKSPACE_DOCK_CATALOG) return t("dock.action.returnToCatalog");
   const returnTitle = returnViewId ? viewTitle(returnViewId) : undefined;
@@ -109,7 +109,7 @@ function dockPlacement({
 }) {
   const hasDockOwner = activeSessionId !== "";
   const showingCatalog = dock.activeViewId === WORKSPACE_DOCK_CATALOG;
-  const dockOpen = hasDockOwner && dock.open && (showingCatalog || dock.viewIds.length > 0);
+  const dockOpen = hasDockOwner && dock.open && (showingCatalog || dock.tabs.length > 0);
   const fullPaneViewId = activeMainView ?? narrowDockView(dock, dockOpen, rowWidth, inspection);
   return {
     hasDockOwner,
@@ -148,7 +148,7 @@ export function workspacePresentation({
     rowWidth,
   });
   const main = fullPaneViewId !== null;
-  const ownedDockViewIds = hasDockOwner ? dock.viewIds : [];
+  const ownedDockViewIds = hasDockOwner ? dock.tabs.map(({ viewId }) => viewId) : [];
   const openViewIds = new Set(ownedDockViewIds);
   if (workspaceMainViewId !== null) openViewIds.add(workspaceMainViewId);
   const mountedViewIds = mountedWorkspaceViews(openViewIds, inspection);
@@ -196,8 +196,9 @@ function mountedWorkspaceViews(
 ): Set<string> {
   const mounted = new Set(openViewIds);
   for (let source = inspection; source; source = source.previous) {
-    if (source.returnViewId && source.returnViewId !== source.viewId)
-      mounted.add(source.returnViewId);
+    const { returnSource } = source;
+    if (returnSource.kind === "main" && returnSource.viewId !== source.viewId)
+      mounted.add(returnSource.viewId);
   }
   mounted.delete(WORKSPACE_DOCK_CATALOG);
   return mounted;

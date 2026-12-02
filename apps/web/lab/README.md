@@ -568,6 +568,13 @@ From the preview, open Diff through **Browse panels** and close the
 background preview tab. **Back to conversation** restores focus to
 **Open current file**, with the same filter, matching row and draft.
 
+In Workspace `dock-files` with `agent-state=delegated`, open `README.md`
+from Files and open **Subagents** through the preview's **Browse panels**.
+Close the background **File preview** tab. Open the finished first task
+and its `runtime/internal/session/store.go:4` reference. **Back to task**
+restores that link. **Back to Files** restores the original `README.md`
+row, and selecting **File preview** again shows `store.go`.
+
 In Agent `delegated`, open the second task in the four-task group and use
 **Back to conversation** while its detail is loading. Let the retained Dock
 finish loading beside the conversation. The original task opener keeps focus.

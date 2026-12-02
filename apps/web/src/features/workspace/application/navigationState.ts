@@ -22,12 +22,22 @@ export interface WorkspaceFileViewer {
   readonly page?: WorkspaceFileLineWindow;
 }
 
+// Inspection history uses this instance until the tab closes.
+export interface WorkspaceDockTab {
+  readonly viewId: string;
+}
+
+type WorkspaceInspectionSource =
+  | { readonly kind: "main"; readonly viewId: string }
+  | { readonly kind: "dock"; readonly tab: WorkspaceDockTab | null }
+  | { readonly kind: "catalog" }
+  | { readonly kind: "conversation" };
+
 export interface WorkspaceInspection {
   readonly viewId: string;
   readonly origin: HTMLElement;
   readonly activeElement: Element | null;
-  readonly returnViewId: string | null;
-  readonly returnDockId: string | null;
+  readonly returnSource: WorkspaceInspectionSource;
   readonly returnTarget: string | null;
   readonly returnSubagentRunId: string | null;
   readonly returnFileViewer: WorkspaceFileViewer | null;
@@ -60,7 +70,7 @@ export interface WorkspaceDrawer {
 
 export interface WorkspaceDockSnapshot {
   open: boolean;
-  viewIds: string[];
+  tabs: readonly WorkspaceDockTab[];
   activeViewId: string | null;
   reading: boolean;
 }

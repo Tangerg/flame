@@ -3,6 +3,7 @@ import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import {
   type WorkspaceChatPresentation,
+  type WorkspaceDockTab,
   type WorkspacePanelLayout,
   type WorkspaceDrawer,
   type WorkspaceDockSnapshot,
@@ -16,25 +17,35 @@ export const WORKSPACE_DOCK_CATALOG = "catalog";
 
 export const WORKSPACE_SETTINGS_VIEW = "settings";
 
+export function inspectionSourceViewId(source: WorkspaceInspection["returnSource"]): string | null {
+  switch (source.kind) {
+    case "main":
+      return source.viewId;
+    case "dock":
+      return source.tab?.viewId ?? null;
+    case "catalog":
+      return WORKSPACE_DOCK_CATALOG;
+    case "conversation":
+      return null;
+  }
+}
+
 export function resolveInspectionReturn(
   inspection: WorkspaceInspection,
-  dockViewIds: readonly string[],
+  dockTabs: readonly WorkspaceDockTab[],
 ) {
   let source: WorkspaceInspection | null = inspection;
   while (
-    source?.returnViewId === null &&
-    source.returnDockId !== null &&
-    source.returnDockId !== WORKSPACE_DOCK_CATALOG &&
-    !dockViewIds.includes(source.returnDockId)
+    source?.returnSource.kind === "dock" &&
+    (!source.returnSource.tab || !dockTabs.includes(source.returnSource.tab))
   ) {
     source = source.previous;
   }
-  const mainViewId = source?.returnViewId ?? null;
-  const dockViewId = mainViewId === null ? (source?.returnDockId ?? null) : null;
-  const viewId = mainViewId ?? dockViewId;
+  const viewId = source ? inspectionSourceViewId(source.returnSource) : null;
+  const mainSource = source?.returnSource.kind === "main";
   return {
-    mainViewId,
-    dockViewId,
+    mainViewId: mainSource ? viewId : null,
+    dockViewId: mainSource ? null : viewId,
     viewId,
     previous: viewId !== null ? (source?.previous ?? null) : null,
     origin: source?.origin ?? null,

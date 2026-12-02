@@ -471,7 +471,7 @@ function WorkspaceFixtureReadout({ state }: { state: VisualWorkspaceState }) {
         {String(dock.open)}
       </output>
       <output className="sr-only" data-testid="dock-view-ids">
-        {dock.viewIds.join(",")}
+        {dock.tabs.map(({ viewId }) => viewId).join(",")}
       </output>
       <output className="sr-only" data-testid="active-main-view">
         {activeMainViewId ?? ""}

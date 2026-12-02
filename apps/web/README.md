@@ -983,9 +983,11 @@ position remain intact. A truncated tab title uses the shared Tooltip on hover
 or keyboard focus; resizing the title does not replace its trigger.
 The return arrow names the nearest available source in the inspection history.
 On return, Workspace skips closed Dock tabs and restores the chosen source and
-its focus anchor. When the history has no available source, Return focuses
-Conversation and keeps the current material open. Source return and the file
-reader's local return to its list retain their separate navigation owners.
+its focus anchor. Reopening a panel starts a new tab visit. Earlier inspection
+steps keep the identity of the original tab they came from. When the history has
+no available source, Return focuses Conversation and keeps the current material
+open. Source return and the file reader's local return to its list retain their
+separate navigation owners.
 
 File roots, expanded directories and selected file bodies retain first-result
 loading while their query is pending, including a paused request. Accepted empty

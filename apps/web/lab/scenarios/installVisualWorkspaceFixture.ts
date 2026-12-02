@@ -948,7 +948,7 @@ export async function installVisualWorkspaceFixture(
   visual.workspace.dock.store.setState({
     activeSessionScopeId: VISUAL_SESSION_ID,
     sessionScopes: new Map(),
-    dockViewIds:
+    dockTabs:
       state === "dock-catalog"
         ? []
         : [
@@ -957,7 +957,7 @@ export async function installVisualWorkspaceFixture(
             ...(fileViewer ? ["file"] : []),
             "package:visual:diff",
             "package:visual:trajectory",
-          ],
+          ].map((viewId) => ({ viewId })),
     lastViewId: state === "dock-catalog" ? null : dockViewId,
     fileFocus: WorkspaceFileFocus.empty().moveTo(ACTIVE_DIFF_FILE),
     fileViewer: null,

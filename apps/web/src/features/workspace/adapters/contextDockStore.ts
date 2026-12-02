@@ -5,6 +5,7 @@ import { rehydrateOrDefault, ScopedPersistence } from "@/lib/persistedStore";
 import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/application/navigation";
 import {
   type DockTabPosition,
+  type WorkspaceDockTab,
   type WorkspaceFileIntent,
   type WorkspaceFileViewer,
   type WorkspaceInspection,
@@ -68,7 +69,7 @@ export class WorkspaceFileFocus {
 }
 
 interface ContextDockSessionScope {
-  dockViewIds: string[];
+  dockTabs: readonly WorkspaceDockTab[];
   lastViewId: string | null;
   fileFocus: WorkspaceFileFocus;
   fileViewer: WorkspaceFileViewer | null;
@@ -107,7 +108,7 @@ function emptySessionScope(): ContextDockSessionScope {
     fileFocus: WorkspaceFileFocus.empty(),
     fileViewer: null,
     expandedToolIds: new Set<string>(),
-    dockViewIds: [],
+    dockTabs: [],
     lastViewId: null,
     memory: EMPTY_MEMORY,
   };
@@ -133,7 +134,7 @@ export function createContextDockStore() {
         ? { ...scope.fileViewer, intent: { ...scope.fileViewer.intent } }
         : null,
       expandedToolIds: new Set(scope.expandedToolIds),
-      dockViewIds: [...scope.dockViewIds],
+      dockTabs: scope.dockTabs,
       lastViewId: scope.lastViewId,
       memory: scope.memory,
     };
@@ -150,7 +151,7 @@ export function createContextDockStore() {
     return [...saveCurrentSessionScope(state)].map(([sessionId, scope]) => [
       sessionId,
       {
-        dockViewIds: scope.dockViewIds,
+        dockViewIds: scope.dockTabs.map(({ viewId }) => viewId),
         lastViewId: scope.lastViewId,
         fileFocus: { path: scope.fileFocus.path, revision: scope.fileFocus.revision.toString() },
         fileViewer: scope.fileViewer
@@ -168,7 +169,7 @@ export function createContextDockStore() {
     const { fileViewer } = scope;
     return {
       ...emptySessionScope(),
-      dockViewIds: [...new Set(scope.dockViewIds)],
+      dockTabs: [...new Set(scope.dockViewIds)].map((viewId) => ({ viewId })),
       lastViewId: scope.lastViewId,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
       fileViewer: fileViewer
@@ -185,44 +186,44 @@ export function createContextDockStore() {
 
         adoptDockLocation: (id) =>
           set((state) => ({
-            dockViewIds:
-              id === WORKSPACE_DOCK_CATALOG || state.dockViewIds.includes(id)
-                ? state.dockViewIds
-                : [...state.dockViewIds, id],
+            dockTabs:
+              id === WORKSPACE_DOCK_CATALOG || state.dockTabs.some(({ viewId }) => viewId === id)
+                ? state.dockTabs
+                : [...state.dockTabs, { viewId: id }],
             lastViewId: id,
           })),
         closeDockTab: (id) => {
-          const { dockViewIds, lastViewId } = get();
-          const index = dockViewIds.indexOf(id);
+          const { dockTabs, lastViewId } = get();
+          const index = dockTabs.findIndex(({ viewId }) => viewId === id);
           if (index < 0) return null;
-          const remaining = dockViewIds.filter((viewId) => viewId !== id);
-          const next = remaining[index] ?? remaining[index - 1] ?? null;
-          set({ dockViewIds: remaining, lastViewId: lastViewId === id ? next : lastViewId });
+          const remaining = dockTabs.filter(({ viewId }) => viewId !== id);
+          const next = (remaining[index] ?? remaining[index - 1])?.viewId ?? null;
+          set({ dockTabs: remaining, lastViewId: lastViewId === id ? next : lastViewId });
           return next;
         },
         closeOtherDockTabs: (id) =>
-          set((state) =>
-            state.dockViewIds.includes(id) ? { dockViewIds: [id], lastViewId: id } : {},
-          ),
-        closeAllDockTabs: () => set({ dockViewIds: [], lastViewId: null }),
+          set((state) => {
+            const tab = state.dockTabs.find(({ viewId }) => viewId === id);
+            return tab ? { dockTabs: [tab], lastViewId: id } : {};
+          }),
+        closeAllDockTabs: () => set({ dockTabs: [], lastViewId: null }),
         reorderDockTab: (id, toIndex) => {
           const state = get();
-          const from = state.dockViewIds.indexOf(id);
+          const from = state.dockTabs.findIndex(({ viewId }) => viewId === id);
           if (from < 0 || !Number.isInteger(toIndex)) return null;
-          const to = Math.max(0, Math.min(state.dockViewIds.length - 1, toIndex));
+          const to = Math.max(0, Math.min(state.dockTabs.length - 1, toIndex));
           if (from === to) return null;
-          const dockViewIds = [...state.dockViewIds];
-          dockViewIds.splice(from, 1);
-          dockViewIds.splice(to, 0, id);
-          set({ dockViewIds });
-          return { position: to + 1, total: dockViewIds.length };
+          const dockTabs = [...state.dockTabs];
+          const [tab] = dockTabs.splice(from, 1);
+          dockTabs.splice(to, 0, tab!);
+          set({ dockTabs });
+          return { position: to + 1, total: dockTabs.length };
         },
         dockTabToShow: (defaultViewId) => {
-          const { dockViewIds, lastViewId } = get();
-          if (dockViewIds.length === 0) return defaultViewId;
-          return lastViewId !== null && dockViewIds.includes(lastViewId)
+          const { dockTabs, lastViewId } = get();
+          return lastViewId !== null && dockTabs.some(({ viewId }) => viewId === lastViewId)
             ? lastViewId
-            : (dockViewIds[0] ?? defaultViewId);
+            : (dockTabs[0]?.viewId ?? defaultViewId);
         },
         focusFile: (path) =>
           set((state) => ({

@@ -5208,8 +5208,53 @@ recorded loopback Lab. Web typecheck, 93 contracts, the five Lab documents,
 `git diff --check` passed. The scoped interface and Web Design Guidelines
 reviews found no actionable regressions.
 
-The next return check can combine an outstanding material load with a later
-user focus change in the originating conversation.
+#### A file preview that arrives after return
+
+Signed Wails opened the recorded Read in Workspace `dock-files` with
+`agent-state=waves&long-result=1`. The loopback server held the built
+`FileWorkspace` module until after **Back to conversation** focused the
+original file opener and Command-L resumed the draft. The server then
+served the original module bytes. The loaded `store.go` appeared beside
+the conversation, and subsequent typing stayed in the same draft. The
+Read filter still showed `observation 63` and its matching row. The final
+build repeated the same held response with Escape and kept the original
+opener, filter and editable draft through delivery.
+
+#### Reopening a closed Dock tab
+
+At `422469319`, Workspace `dock-files` with `agent-state=delegated` opened
+`README.md`, then **Subagents** through the preview's **Browse panels**.
+Closing the background preview correctly made **Back to Files** available.
+Opening `store.go:4` from the finished first task created a new preview.
+**Back to task** restored the task link, then the header pointed to the
+new preview as if it were the original visit. Activating that return
+reopened the closed `README.md` in place of `store.go`.
+
+The Workspace tab collection owns the identity of each open visit. The
+return history captures that actual tab. Reopening the same panel creates a
+new visit, while selecting or reordering an open tab keeps its identity.
+The persisted view IDs and order continue to restore the user's layout.
+
+- English light at Actual Size returned by pointer to `store.go:4` in
+  the same task, then to the `README.md` tree row. Selecting File preview
+  still showed `store.go`, and the draft accepted more typing.
+- Chinese dark at 18 px, Blue (`#3B82F6`), motion off and a 320 px Dock
+  preserved the original return through reorder and tab selection before
+  closing the preview. After reopening `store.go`, two Escapes restored the
+  task link and `README.md` row in order. In the Diff filter, native Pinyin
+  committed `你`. Escape canceled a second marked sequence while Diff and its
+  filter kept focus. A later unhandled Escape returned to the new preview.
+- **Close other panels** kept the selected `store.go` tab and **Close all
+  panels** opened the catalog. The catalog retained its `Files` query and
+  focus after opening Files and returning. Returning to full-width Files
+  also restored the original `README.md` row.
+
+The native checks used recorded scenarios over loopback. Web typecheck,
+93 contracts including legacy Session storage, all five Lab documents,
+26 production bundle checks, workspace boundaries, scoped Prettier and
+`git diff --check` passed. Scoped interface and Web Design Guidelines
+reviews found no actionable regressions. The next reading check can follow
+a wide table in a reply while a narrow Diff remains open beside it.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

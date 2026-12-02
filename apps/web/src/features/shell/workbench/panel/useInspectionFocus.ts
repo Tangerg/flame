@@ -285,7 +285,7 @@ export function useInspectionFocus({
             const activeElement = inspection.origin.ownerDocument.activeElement;
             const destination = resolveInspectionReturn(
               inspection,
-              workspaceAccess.navigation.dock().viewIds,
+              workspaceAccess.navigation.dock().tabs,
             );
             returningRef.current = { inspection, destination, activeElement, sessionId };
             if (!returnFromWorkspaceInspection(workspaceAccess, inspection))

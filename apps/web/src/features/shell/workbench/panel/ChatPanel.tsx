@@ -236,7 +236,7 @@ export function ChatPanel({ ref }: Props) {
 
   const viewsById = new Map(views.map((view) => [view.id, view]));
   const viewTitle = useWorkspaceViewTitles(viewsById, mountedViewIds, activeSessionId);
-  const materialReturn = returnAction(t, inspectionReturn, dock.viewIds, viewTitle);
+  const materialReturn = returnAction(t, inspectionReturn, dock.tabs, viewTitle);
   const { phase } = useRuntimeServiceStatus();
   const installedViewsPending = useInstalledViewsPending();
   const isViewLoading = (id: string) =>

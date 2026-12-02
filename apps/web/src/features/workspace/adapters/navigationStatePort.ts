@@ -1,4 +1,5 @@
 import { type ShellLayoutStore } from "@/features/workspace/adapters/shellLayoutStore";
+import { inspectionSourceViewId } from "@/features/workspace/application/navigation";
 import {
   markedDockViewId,
   resolveInspectionReturn,
@@ -12,6 +13,7 @@ import { type AgentSessionLifecycle } from "@/features/agent/public/session";
 import {
   type WorkspaceNavigationPort,
   type WorkspaceChatPresentation,
+  type WorkspaceInspection,
 } from "@/features/workspace/application/navigationState";
 
 type SettingsVisit = Pick<AppLocation, "session" | "view" | "target"> & {
@@ -106,10 +108,10 @@ export function createWorkspaceNavigation(
 
   function dockSnapshot() {
     const activeViewId = navigation.get().dock;
-    const { dockViewIds, readingDockViewId } = useContextDockStore.getState();
+    const { dockTabs, readingDockViewId } = useContextDockStore.getState();
     return {
       open: activeViewId !== null,
-      viewIds: dockViewIds,
+      tabs: dockTabs,
       activeViewId,
       reading: readingDockViewId !== null && readingDockViewId === activeViewId,
     };
@@ -123,13 +125,23 @@ export function createWorkspaceNavigation(
     const state = useContextDockStore.getState();
     const returnDockId = markedDockViewId(origin);
     const sourceViewId = location.view ?? (returnDockId === location.dock ? returnDockId : null);
+    const returnSource: WorkspaceInspection["returnSource"] =
+      location.view !== null
+        ? { kind: "main", viewId: location.view }
+        : returnDockId === WORKSPACE_DOCK_CATALOG
+          ? { kind: "catalog" }
+          : returnDockId !== null
+            ? {
+                kind: "dock",
+                tab: state.dockTabs.find(({ viewId }) => viewId === returnDockId) ?? null,
+              }
+            : { kind: "conversation" };
     useContextDockStore.setState({
       inspection: {
         viewId: id,
         origin,
         activeElement: origin.ownerDocument.activeElement,
-        returnViewId: location.view,
-        returnDockId,
+        returnSource,
         returnTarget: sourceViewId !== null ? location.target : null,
         returnSubagentRunId: location.subagent,
         returnFileViewer: state.fileViewer,
@@ -177,18 +189,18 @@ export function createWorkspaceNavigation(
     useActiveViewId: () => navigation.use((location) => location.view),
     useDock: () => {
       const activeViewId = navigation.use((location) => location.dock);
-      const viewIds = useContextDockStore((state) => state.dockViewIds);
+      const tabs = useContextDockStore((state) => state.dockTabs);
       const reading = useContextDockStore(
         ({ readingDockViewId }) => readingDockViewId !== null && readingDockViewId === activeViewId,
       );
-      return { open: activeViewId !== null, viewIds, activeViewId, reading };
+      return { open: activeViewId !== null, tabs, activeViewId, reading };
     },
     useInspection: () => useContextDockStore((state) => state.inspection),
     returnFromInspection: (inspection) => {
       const state = useContextDockStore.getState();
       if (state.inspection !== inspection) return false;
       const { mainViewId, dockViewId, viewId, previous, target, subagentRunId, fileViewer } =
-        resolveInspectionReturn(inspection, state.dockViewIds);
+        resolveInspectionReturn(inspection, state.dockTabs);
       useContextDockStore.setState({ inspection: previous, readingDockViewId: dockViewId });
       if (viewId === "file") {
         state.setFileViewer(fileViewer);
@@ -210,7 +222,7 @@ export function createWorkspaceNavigation(
         let inspection = useContextDockStore.getState().inspection;
         while (
           inspection?.viewId === "subagents" &&
-          (inspection.returnViewId ?? inspection.returnDockId) === "subagents"
+          inspectionSourceViewId(inspection.returnSource) === "subagents"
         ) {
           inspection = inspection.previous;
         }
@@ -274,12 +286,13 @@ export function createWorkspaceNavigation(
       navigation.href({ session: "", view: id, dock: null, target: target ?? null }),
     viewReference,
     selectDockView: (id) => {
-      if (useContextDockStore.getState().dockViewIds.includes(id)) showDockView(id, "beside");
+      if (useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id))
+        showDockView(id, "beside");
     },
     closeDockView,
     closeOtherDockViews: (id) => {
       const state = useContextDockStore.getState();
-      if (!state.dockViewIds.includes(id)) return;
+      if (!state.dockTabs.some(({ viewId }) => viewId === id)) return;
       state.closeOtherDockTabs(id);
       showDockView(id, "beside");
     },
