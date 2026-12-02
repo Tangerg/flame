@@ -90,7 +90,7 @@ func newTrigger(draft Draft) (Trigger, error) {
 }
 
 func boundedText(value string, maximum int) bool {
-	return utf8.ValidString(value) && len(value) <= maximum && strings.TrimSpace(value) != "" && !strings.ContainsRune(value, 0)
+	return utf8.ValidString(value) && utf8.RuneCountInString(value) <= maximum && strings.TrimSpace(value) != "" && !strings.ContainsRune(value, 0)
 }
 
 func (t Trigger) Draft() Draft {

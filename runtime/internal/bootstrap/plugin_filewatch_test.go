@@ -127,12 +127,13 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		return value
 	}
 	workspace := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "").(*protocol.WorkspaceInfo)
-	path := filepath.Join(workspace.Ref.Path, "source.txt")
+	const watchedName = " source.txt"
+	path := filepath.Join(workspace.Ref.Path, watchedName)
 	if err := os.WriteFile(path, []byte("initial baseline"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	draft := testsupport.FilewatchConfigureV1InputFilewatchDraft{}
-	draft.Title, draft.Workspace, draft.Paths = "Original file trigger", workspace.Ref.Path, []string{"source.txt"}
+	draft.Title, draft.Workspace, draft.Paths = strings.Repeat("📂", 200), workspace.Ref.Path, []string{watchedName}
 	draft.Instructions = "Inspect the original observed source."
 	var existing *protocol.Session
 	if follow {
@@ -171,6 +172,9 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		return true
 	})
 	plannedRun := accepted.RunID
+	if original.Trigger.Title != draft.Title {
+		t.Fatalf("captured title differs from the configured title: %q", original.Trigger.Title)
+	}
 	if follow {
 		plannedRun = ""
 		if original.SessionId != existing.ID {
@@ -203,7 +207,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		}
 		return run.Outcome != nil && run.Outcome.Type == protocol.OutcomeCompleted
 	})
-	if calls.Load() != 1 || !strings.Contains(input.Load().(string), draft.Instructions) || !strings.Contains(input.Load().(string), "source.txt") {
+	if calls.Load() != 1 || !strings.Contains(input.Load().(string), draft.Instructions) || !strings.Contains(input.Load().(string), watchedName) {
 		t.Fatal("core execution did not consume the original captured input")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)

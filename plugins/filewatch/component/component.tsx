@@ -82,7 +82,6 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
   const [editor, setEditor] = useState<{
     revision: Snapshot["revision"];
     draft: Draft;
-    paths: string;
   }>();
   const latest = read?.events[0];
   const inspected = selected || latest?.id;
@@ -199,11 +198,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
           projectId: context.project?.id,
           workspace,
         };
-    setEditor({
-      revision: settings.revision,
-      draft,
-      paths: draft.paths.join("\n"),
-    });
+    setEditor({ revision: settings.revision, draft });
   };
   const observed = details?.id === inspected ? details : undefined;
   const evidence = observed?.observation?.capture.partitions;
@@ -277,10 +272,9 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             onSubmit={(submit) => {
               submit.preventDefault();
               if (locked) return;
-              const paths = editor.paths
-                .split("\n")
-                .map((path) => path.trim())
-                .filter(Boolean);
+              const paths = editor.draft.paths.filter(
+                (path) => path.trim() !== "",
+              );
               if (!paths.length) return;
               void save(
                 ops.command(configure, {
@@ -296,7 +290,6 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             <FormField label={t("method")}>
               <TextField
                 required
-                maxLength={200}
                 value={editor.draft.title}
                 onChange={(change) =>
                   setEditor({
@@ -309,16 +302,21 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             <FormField label={t("paths")}>
               <TextArea
                 required
-                value={editor.paths}
+                value={editor.draft.paths.join("\n")}
                 onChange={(change) =>
-                  setEditor({ ...editor, paths: change.target.value })
+                  setEditor({
+                    ...editor,
+                    draft: {
+                      ...editor.draft,
+                      paths: change.target.value.split("\n"),
+                    },
+                  })
                 }
               />
             </FormField>
             <FormField label={t("instructions")}>
               <TextArea
                 required
-                maxLength={16384}
                 value={editor.draft.instructions}
                 onChange={(change) =>
                   setEditor({
@@ -422,9 +420,11 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             {context.openSession && (
               <Button
                 onClick={() => {
-                  void context.openSession?.(observed.observation!.capture.sessionId)
+                  void context
+                    .openSession?.(observed.observation!.capture.sessionId)
                     .catch((error) => {
-                      if (!context.signal.aborted) setMutationError(failureText(error));
+                      if (!context.signal.aborted)
+                        setMutationError(failureText(error));
                     });
                 }}
               >
