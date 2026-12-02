@@ -48,17 +48,21 @@ export function agentInputMessagePart(part: AgentInputPart): AgentMessagePart {
   }
 }
 
-export function userContentBlocks(content: AgentMessagePart[]): ContentBlock[] {
-  const blocks: ContentBlock[] = [];
-  const text = contentText(content);
-  if (text) blocks.push({ kind: "text", text, status: "complete" });
-  for (const b of content) {
-    if (b.type === "reference") blocks.push({ kind: "reference", label: b.label, text: b.text });
-  }
-  for (const b of content) {
-    if (b.type === "image") blocks.push({ kind: "image", mime: b.mime, data: b.data });
-  }
-  return blocks;
+export function messageContentBlocks(
+  content: AgentMessagePart[],
+  status: BlockStatus = "complete",
+  itemId?: string,
+): ContentBlock[] {
+  return content.map((part): ContentBlock => {
+    switch (part.type) {
+      case "text":
+        return { kind: "text", text: part.text, citations: part.citations, status, itemId };
+      case "image":
+        return { kind: "image", mime: part.mime, data: part.data, itemId };
+      case "reference":
+        return { kind: "reference", label: part.label, text: part.text, itemId };
+    }
+  });
 }
 
 export function mapQuestion(q: AgentQuestion): QuestionItem[] {

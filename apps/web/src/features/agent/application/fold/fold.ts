@@ -12,7 +12,7 @@ import {
   projectToolCall,
   mapQuestion,
   mapQuestionAnswers,
-  userContentBlocks,
+  messageContentBlocks,
   commandString,
   editableArgs,
 } from "@/features/agent/application/fold/projections";
@@ -171,7 +171,7 @@ export function appendUserMessage(
     inputOrigin: item.inputOrigin,
     runId: item.runId,
     createdAt: item.createdAt,
-    blocks: userContentBlocks(item.content),
+    blocks: messageContentBlocks(item.content),
     ...(item.inputOrigin === "steer"
       ? { steer: { runId: item.runId, receipt: "accepted" as const } }
       : {}),
@@ -210,24 +210,7 @@ export function foldAgentMessage(
   const blocks: ContentBlock[] =
     status === "running"
       ? [{ kind: "text", itemId: item.id, text: contentText(item.content), status }]
-      : (item.content ?? []).flatMap((part): ContentBlock[] => {
-          switch (part.type) {
-            case "text":
-              return [
-                {
-                  kind: "text",
-                  itemId: item.id,
-                  text: part.text,
-                  citations: part.citations,
-                  status,
-                },
-              ];
-            case "image":
-              return [{ kind: "image", itemId: item.id, mime: part.mime, data: part.data }];
-            case "reference":
-              return [{ kind: "reference", itemId: item.id, label: part.label, text: part.text }];
-          }
-        });
+      : messageContentBlocks(item.content ?? [], status, item.id);
   // Empty terminal Items still need their identity so replay cannot open another turn.
   if (blocks.length === 0) blocks.push({ kind: "text", itemId: item.id, text: "", status });
   if (item.phase === "finalAnswer") return foldFinalMessage(state, item, blocks);

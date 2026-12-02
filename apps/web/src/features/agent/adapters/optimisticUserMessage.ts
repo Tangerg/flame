@@ -1,7 +1,7 @@
 import { type ContentBlock } from "@flame/runtime-client";
 import { type Message } from "@/features/agent/public/sessionView";
 import { OPTIMISTIC_USER_MESSAGE_PREFIX } from "@/features/agent/application/view/optimisticMessageIdentity";
-import { userContentBlocks } from "@/features/agent/application/fold/projections";
+import { messageContentBlocks } from "@/features/agent/application/fold/projections";
 import { ExactSequence } from "@/foundation/exactSequence";
 const optimisticMessageIds = new ExactSequence();
 
@@ -19,7 +19,7 @@ export function createOptimisticUserMessage(content: ContentBlock[]): Optimistic
       role: "user",
       runId: null,
       createdAt: new Date().toISOString(),
-      blocks: userContentBlocks(content),
+      blocks: messageContentBlocks(content),
     },
   };
 }
@@ -30,6 +30,6 @@ export function localUserMessage(messageId: string, content: ContentBlock[]): Me
     role: "user",
     runId: null,
     createdAt: new Date().toISOString(),
-    blocks: userContentBlocks(content),
+    blocks: messageContentBlocks(content),
   };
 }

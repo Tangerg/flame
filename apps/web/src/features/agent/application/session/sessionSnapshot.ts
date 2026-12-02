@@ -7,7 +7,7 @@ import { foldPendingInterruptSet } from "@/features/agent/application/fold/pendi
 import { onPlanUpdated } from "@/features/agent/application/fold/planHandlers";
 import {
   agentInputMessagePart,
-  userContentBlocks,
+  messageContentBlocks,
 } from "@/features/agent/application/fold/projections";
 export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): AgentSessionView {
   let view = EMPTY_AGENT_SESSION_VIEW;
@@ -25,7 +25,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
           id: accepted.userItemId,
           role: "user",
           runId: null,
-          blocks: userContentBlocks(accepted.input.parts.map(agentInputMessagePart)),
+          blocks: messageContentBlocks(accepted.input.parts.map(agentInputMessagePart)),
           steer: {
             runId: accepted.runId,
             receipt: "accepted",

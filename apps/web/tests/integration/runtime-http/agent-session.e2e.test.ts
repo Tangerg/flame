@@ -7,6 +7,7 @@ import {
   createHttpTransport,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
+import pixel from "@flame/runtime-client/testing/samples/content.image.json";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import { agentTextInput } from "@/features/agent/public/input";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
@@ -26,12 +27,20 @@ import { openWebSession } from "./webSessionFixture";
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery");
 
-  it("restores a provider's cited text on its original Web message", async () => {
+  it("restores ordered user content and the provider's cited answer", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
     const sessionId = asSessionId(session.id);
+    const question = "E2E_CITED_ANSWER report the measurement.";
+    const reference = { label: "Lab note", text: "Use the second reading." };
+    const instruction = "Compare it with the image above.";
     const run = await fixture.client.runs.start({
       sessionId,
-      input: [{ type: "text", text: "E2E_CITED_ANSWER report the measurement." }],
+      input: [
+        { type: "text", text: question },
+        { type: "image", mime: pixel.mime, data: pixel.data },
+        { type: "reference", ...reference },
+        { type: "text", text: instruction },
+      ],
     });
     const events = await collectRunEvents(originalOpeningEvents(run));
     expect(events.at(-1)?.event).toMatchObject({
@@ -41,11 +50,18 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const web = openWebSession(fixture.client, fixture.baseUrl, session.id);
     try {
       expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
-      const answer = web.agent.dependencies.view
-        .getCurrentView()
-        .messages.find(
-          (message) => message.role === "assistant" && message.phase === "finalAnswer",
-        );
+      const { messages } = web.agent.dependencies.view.getCurrentView();
+      expect(
+        messages.find((message) => message.id === run.result.userItemId)?.blocks,
+      ).toMatchObject([
+        { kind: "text", text: question },
+        { kind: "image", mime: pixel.mime, data: pixel.data },
+        { kind: "reference", ...reference },
+        { kind: "text", text: instruction },
+      ]);
+      const answer = messages.find(
+        (message) => message.role === "assistant" && message.phase === "finalAnswer",
+      );
       expect(answer?.blocks).toMatchObject([
         {
           kind: "text",
