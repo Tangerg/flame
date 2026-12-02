@@ -13,14 +13,13 @@ var ErrDispatchCanceling = errors.New("queued prompt is awaiting cancellation")
 var errEntryDispatching = errors.New("prompt queue: entry is being dispatched")
 
 type Queue struct {
-	store     *Store
-	bySession map[string][]PendingRun
+	store *Store
 }
 
 func (q *Queue) Head(sessionID string) (PendingRun, bool) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	if len(pending) == 0 {
 		return PendingRun{}, false
 	}
@@ -36,11 +35,13 @@ func (q *Queue) EnqueueCommand(commandID authoring.CommandID, sessionID string, 
 			CommandID: commandID, SessionID: sessionID, Message: message.Clone(), Options: options.Clone(),
 		},
 	}
-	next := append(slices.Clone(q.bySession[sessionID]), pending)
-	if err := validatePendingRunSequence(sessionID, next); err != nil {
+	update := q.store.sessionUpdate(sessionID)
+	update.runs = append(slices.Clone(update.runs), pending)
+	if err := validatePendingRunSequence(sessionID, update.runs); err != nil {
 		return authoring.QueueEntry{}, err
 	}
-	if err := q.store.saveSessionState(sessionID, authoring.Message{}, next); err != nil {
+	update.draft = authoring.Message{}
+	if err := q.store.commitSessions([]sessionUpdate{update}); err != nil {
 		return authoring.QueueEntry{}, err
 	}
 	return pending.entry(), nil
@@ -49,7 +50,7 @@ func (q *Queue) EnqueueCommand(commandID authoring.CommandID, sessionID string, 
 func (q *Queue) Snapshot(sessionID string) authoring.QueueSnapshot {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	snapshot := authoring.QueueSnapshot{Entries: make([]authoring.QueueEntry, len(pending))}
 	for index, entry := range pending {
 		snapshot.Entries[index] = entry.entry()
@@ -63,7 +64,7 @@ func (q *Queue) Snapshot(sessionID string) authoring.QueueSnapshot {
 func (q *Queue) BeginDispatch(sessionID string) (PendingRun, bool) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	if len(pending) == 0 || pending[0].Dispatch != nil || pending[0].claim != unclaimedPrompt {
 		return PendingRun{}, false
 	}
@@ -74,7 +75,7 @@ func (q *Queue) BeginDispatch(sessionID string) (PendingRun, bool) {
 func (q *Queue) Dispatching(sessionID string) (authoring.QueueEntry, bool) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	if len(pending) == 0 || !pending[0].dispatching() {
 		return authoring.QueueEntry{}, false
 	}
@@ -84,7 +85,7 @@ func (q *Queue) Dispatching(sessionID string) (authoring.QueueEntry, bool) {
 func (q *Queue) ReleasePreparation(sessionID string) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	if len(pending) != 0 && pending[0].claim == preparingPrompt {
 		pending[0].claim = unclaimedPrompt
 	}
@@ -93,7 +94,7 @@ func (q *Queue) ReleasePreparation(sessionID string) {
 func (q *Queue) Hold(sessionID string, id authoring.QueueEntryID) error {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	index, err := waitingIndex(pending, id)
 	if err != nil {
 		return err
@@ -108,7 +109,7 @@ func (q *Queue) Hold(sessionID string, id authoring.QueueEntryID) error {
 func (q *Queue) Release(sessionID string, id authoring.QueueEntryID) error {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	index, err := waitingIndex(pending, id)
 	if err != nil {
 		return err
@@ -156,31 +157,20 @@ func (q *Queue) Promote(sessionID string, id authoring.QueueEntryID) error {
 func (q *Queue) edit(sessionID string, id authoring.QueueEntryID, change func([]PendingRun, int) ([]PendingRun, error)) error {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	current := q.bySession[sessionID]
-	index, err := waitingIndex(current, id)
+	update := q.store.sessionUpdate(sessionID)
+	index, err := waitingIndex(update.runs, id)
 	if err != nil {
 		return err
 	}
-	next, err := change(slices.Clone(current), index)
+	next, err := change(slices.Clone(update.runs), index)
 	if err != nil {
 		return err
 	}
-	return q.save(sessionID, next)
-}
-
-func (q *Queue) save(sessionID string, pending []PendingRun) error {
-	if err := validatePendingRunSequence(sessionID, pending); err != nil {
+	if err := validatePendingRunSequence(sessionID, next); err != nil {
 		return err
 	}
-	return q.store.saveSessionState(sessionID, q.store.drafts[sessionID], pending)
-}
-
-func (q *Queue) install(sessionID string, pending []PendingRun) {
-	if len(pending) == 0 {
-		delete(q.bySession, sessionID)
-		return
-	}
-	q.bySession[sessionID] = clonePendingRunSlice(pending)
+	update.runs = next
+	return q.store.commitSessions([]sessionUpdate{update})
 }
 
 func waitingIndex(pending []PendingRun, id authoring.QueueEntryID) (int, error) {

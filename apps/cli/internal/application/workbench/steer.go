@@ -116,8 +116,11 @@ func (p PendingSteer) Replay() authoring.ReplayGuard  { return p.replay }
 func (s *Store) PendingSteer(sessionID string) (PendingSteer, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pending, exists := s.pendingSteers[sessionID]
-	return pending.clone(), exists
+	pending := s.sessions[sessionID].steer
+	if pending == nil {
+		return PendingSteer{}, false
+	}
+	return pending.clone(), true
 }
 
 func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Message, input *PreparedInput) (PendingSteer, error) {
@@ -127,7 +130,6 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 		return PendingSteer{}, err
 	}
 	pending.command.Input, pending.inputDigest = blocks, digest
-	sourceDraft = sourceDraft.Clone()
 	wantCommand := SteerSourcePrefix + pending.command.Message.Text
 	if strings.TrimSpace(sourceDraft.Text) != wantCommand {
 		return PendingSteer{}, errors.New("pending steer source draft does not contain the exact command")
@@ -135,25 +137,22 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 	if !slices.Equal(sourceDraft.Attachments, pending.command.Message.Attachments) {
 		return PendingSteer{}, errors.New("pending steer does not own the source draft attachments")
 	}
-	if !sourceDraft.IsEmpty() {
-		if err := sourceDraft.Validate(); err != nil {
-			return PendingSteer{}, fmt.Errorf("pending steer source draft: %w", err)
-		}
+	if err := sourceDraft.Validate(); err != nil {
+		return PendingSteer{}, fmt.Errorf("pending steer source draft: %w", err)
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if current, exists := s.pendingSteers[pending.sessionID]; exists {
-		if pendingSteerEqual(current, pending) {
+	update := s.sessionUpdate(pending.sessionID)
+	if current := update.steer; current != nil {
+		if pendingSteerEqual(*current, pending) {
 			return current.clone(), nil
 		}
 		return PendingSteer{}, errors.New("another steer command is already pending")
 	}
-	if current, exists := s.drafts[pending.sessionID]; exists != !sourceDraft.IsEmpty() ||
-		(exists && !current.Equal(sourceDraft)) {
+	if !update.draft.Equal(sourceDraft) {
 		return PendingSteer{}, errors.New("session draft changed before steer attachment transfer")
 	}
-	update := s.sessionUpdate(pending.sessionID)
 	update.draft = authoring.Message{}
 	update.steer = &pending
 	key := inputRecordKey(pending.sessionID, steerInput, pending.command.CommandID)
@@ -164,12 +163,11 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 	return pending.clone(), nil
 }
 
-func (s *Store) claimPendingSteerLocked(sessionID string, commandID authoring.CommandID) (PendingSteer, error) {
-	pending, exists := s.pendingSteers[sessionID]
-	if !exists || pending.command.CommandID != commandID {
-		return PendingSteer{}, errors.New("pending steer command identity changed")
+func (a sessionAuthoring) requireSteer(commandID authoring.CommandID) (*PendingSteer, error) {
+	if a.steer == nil || a.steer.command.CommandID != commandID {
+		return nil, errors.New("pending steer command identity changed")
 	}
-	return pending, nil
+	return a.steer, nil
 }
 
 func (s *Store) AcknowledgePendingSteer(sessionID string, commandID authoring.CommandID) error {
@@ -181,12 +179,12 @@ func (s *Store) AcknowledgePendingSteer(sessionID string, commandID authoring.Co
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pending, err := s.claimPendingSteerLocked(sessionID, commandID)
+	update := s.sessionUpdate(sessionID)
+	pending, err := update.requireSteer(commandID)
 	if err != nil {
 		return err
 	}
 
-	update := s.sessionUpdate(sessionID)
 	update.steer = nil
 	return s.recordPromptSettlement(update, pending.command.Message)
 }
@@ -210,17 +208,17 @@ func (s *Store) RejectPendingSteer(
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pending, err := s.claimPendingSteerLocked(sessionID, commandID)
+	update := s.sessionUpdate(sessionID)
+	pending, err := update.requireSteer(commandID)
 	if err != nil {
 		return authoring.Message{}, err
 	}
-	update := s.sessionUpdate(sessionID)
 	update.draft = mergeSteerAttachments(currentDraft, pending.command.Message.Attachments)
 	update.steer = nil
 	if err := s.commitSessions([]sessionUpdate{update}); err != nil {
 		return authoring.Message{}, err
 	}
-	return update.draft, nil
+	return update.draft.Clone(), nil
 }
 
 func mergeSteerAttachments(current authoring.Message, rejected []authoring.Attachment) authoring.Message {
@@ -243,22 +241,4 @@ func mergeSteerAttachments(current authoring.Message, rejected []authoring.Attac
 		seenPaths[attachment.Path] = struct{}{}
 	}
 	return current
-}
-
-func (s *Store) pendingRollbackPointer(sessionID string) *PendingSessionRollback {
-	pending, exists := s.pendingRollbacks[sessionID]
-	if !exists {
-		return nil
-	}
-	cloned := pending.clone()
-	return &cloned
-}
-
-func (s *Store) pendingSteerPointer(sessionID string) *PendingSteer {
-	pending, exists := s.pendingSteers[sessionID]
-	if !exists {
-		return nil
-	}
-	cloned := pending.clone()
-	return &cloned
 }

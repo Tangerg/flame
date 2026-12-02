@@ -66,13 +66,10 @@ type Store struct {
 	mu                sync.Mutex
 	persistence       Persistence
 	history           []authoring.Message
-	drafts            map[string]authoring.Message
+	sessions          map[string]sessionAuthoring
 	stashes           []Stash
 	workspaces        []Workspace
 	queue             Queue
-	pendingResumes    map[string]PendingResume
-	pendingRollbacks  map[string]PendingSessionRollback
-	pendingSteers     map[string]PendingSteer
 	sessionDeletions  map[string]PendingSessionDeletion
 	installedCommands map[string]PendingInstalledCommand
 	closed            bool
@@ -85,14 +82,11 @@ func Open(storage Persistence) (*Store, error) {
 	}
 	store := &Store{
 		persistence:       storage,
-		drafts:            make(map[string]authoring.Message),
-		pendingResumes:    make(map[string]PendingResume),
-		pendingRollbacks:  make(map[string]PendingSessionRollback),
-		pendingSteers:     make(map[string]PendingSteer),
+		sessions:          make(map[string]sessionAuthoring),
 		sessionDeletions:  make(map[string]PendingSessionDeletion),
 		installedCommands: make(map[string]PendingInstalledCommand),
 	}
-	store.queue = Queue{store: store, bySession: make(map[string][]PendingRun)}
+	store.queue = Queue{store: store}
 	if err := store.loadState(); err != nil {
 		return nil, errors.Join(err, storage.Close())
 	}
@@ -139,7 +133,7 @@ func (s *Store) MoveDraftToHistory(sessionID string, message authoring.Message) 
 func (s *Store) Draft(sessionID string) (authoring.Message, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	draft := s.drafts[sessionID]
+	draft := s.sessions[sessionID].draft
 	return draft.Clone(), !draft.IsEmpty()
 }
 
@@ -150,11 +144,12 @@ func (s *Store) SaveDraft(sessionID string, message authoring.Message) error {
 	message = message.Clone()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	current, present := s.drafts[sessionID]
-	if (present && current.Equal(message)) || (!present && message.IsEmpty()) {
+	update := s.sessionUpdate(sessionID)
+	if update.draft.Equal(message) || (update.draft.IsEmpty() && message.IsEmpty()) {
 		return nil
 	}
-	return s.saveSessionState(sessionID, message, s.queue.bySession[sessionID])
+	update.draft = message
+	return s.commitSessions([]sessionUpdate{update})
 }
 
 func (s *Store) newStash(message authoring.Message) (Stash, error) {
@@ -277,14 +272,6 @@ func retainedStashes(stashes []Stash) []Stash {
 	out := make([]Stash, len(stashes))
 	for i, stash := range stashes {
 		out[i] = cloneStash(stash)
-	}
-	return out
-}
-
-func clonePendingRunSlice(commands []PendingRun) []PendingRun {
-	out := make([]PendingRun, len(commands))
-	for index, command := range commands {
-		out[index] = command.clone()
 	}
 	return out
 }

@@ -19,7 +19,7 @@ const (
 	sessionRecordPrefix = "session/"
 )
 
-type sessionState struct {
+type sessionRecord struct {
 	Draft           authoring.Message       `json:"draft"`
 	PendingRuns     []PendingRun            `json:"pendingRuns"`
 	PendingResume   *PendingResume          `json:"pendingResume,omitzero"`
@@ -131,18 +131,18 @@ func (s *Store) loadSessionStates() error {
 		if err := protocol.ValidateSessionID(sessionID); err != nil {
 			return fmt.Errorf("invalid session record %q: %w", key, err)
 		}
-		var state sessionState
-		if err := s.load(key, &state); err != nil {
+		var record sessionRecord
+		if err := s.load(key, &record); err != nil {
 			return err
 		}
-		if err := s.restoreSessionState(sessionID, state); err != nil {
+		if err := s.restoreSessionState(sessionID, record); err != nil {
 			return fmt.Errorf("restore %s: %w", key, err)
 		}
 	}
 	return nil
 }
 
-func (s *Store) restoreSessionState(sessionID string, state sessionState) error {
+func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error {
 	if err := validateSessionDraft(state.Draft); err != nil {
 		return err
 	}
@@ -184,49 +184,34 @@ func (s *Store) restoreSessionState(sessionID string, state sessionState) error 
 		pending.command.Input, pending.inputFailure = s.readInput(key, pending.inputDigest)
 		steer = &pending
 	}
-	s.installSessionState(sessionID, state.Draft, state.PendingRuns, state.PendingResume, state.PendingRollback, steer)
+	s.installSessionState(sessionID, sessionAuthoring{
+		draft: state.Draft, runs: state.PendingRuns, resume: state.PendingResume,
+		rollback: state.PendingRollback, steer: steer,
+	})
 	return nil
 }
 
-func (s *Store) saveSessionState(sessionID string, draft authoring.Message, pending []PendingRun) error {
-	return s.saveSessionStateWithResume(sessionID, draft, pending, s.pendingResumePointer(sessionID))
+type sessionAuthoring struct {
+	draft    authoring.Message
+	runs     []PendingRun
+	resume   *PendingResume
+	rollback *PendingSessionRollback
+	steer    *PendingSteer
 }
 
-func (s *Store) saveSessionStateWithResume(
-	sessionID string,
-	draft authoring.Message,
-	pending []PendingRun,
-	resume *PendingResume,
-) error {
-	return s.saveSessionStateRecord(sessionID, draft, pending, resume, s.pendingRollbackPointer(sessionID), s.pendingSteerPointer(sessionID))
+func (a sessionAuthoring) empty() bool {
+	return a.draft.IsEmpty() && len(a.runs) == 0 && a.resume == nil && a.rollback == nil && a.steer == nil
 }
 
-func (s *Store) saveSessionStateRecord(
-	sessionID string,
-	draft authoring.Message,
-	pending []PendingRun,
-	resume *PendingResume,
-	rollback *PendingSessionRollback,
-	steer *PendingSteer,
-) error {
-	update := sessionUpdate{sessionID: sessionID, draft: draft, runs: pending, resume: resume, rollback: rollback, steer: steer}
-	return s.commitSessions([]sessionUpdate{update})
-}
-
+// An update borrows unchanged fields under Store.mu. Edits replace those fields
+// so a refused transaction cannot change the committed session.
 type sessionUpdate struct {
 	sessionID string
-	draft     authoring.Message
-	runs      []PendingRun
-	resume    *PendingResume
-	rollback  *PendingSessionRollback
-	steer     *PendingSteer
+	sessionAuthoring
 }
 
 func (s *Store) sessionUpdate(sessionID string) sessionUpdate {
-	return sessionUpdate{
-		sessionID: sessionID, draft: s.drafts[sessionID], runs: s.queue.bySession[sessionID],
-		resume: s.pendingResumePointer(sessionID), rollback: s.pendingRollbackPointer(sessionID), steer: s.pendingSteerPointer(sessionID),
-	}
+	return sessionUpdate{sessionID: sessionID, sessionAuthoring: s.sessions[sessionID]}
 }
 
 func (u sessionUpdate) record() (RecordChange, error) {
@@ -237,10 +222,10 @@ func (u sessionUpdate) record() (RecordChange, error) {
 		return RecordChange{}, err
 	}
 	key := sessionStateKey(u.sessionID)
-	if u.draft.IsEmpty() && len(u.runs) == 0 && u.resume == nil && u.rollback == nil && u.steer == nil {
+	if u.empty() {
 		return RecordChange{Key: key}, nil
 	}
-	state := sessionState{Draft: u.draft, PendingRuns: u.runs, PendingResume: u.resume, PendingRollback: u.rollback}
+	state := sessionRecord{Draft: u.draft, PendingRuns: u.runs, PendingResume: u.resume, PendingRollback: u.rollback}
 	if u.steer != nil {
 		record := u.steer.record()
 		state.PendingSteer = &record
@@ -266,7 +251,7 @@ func (s *Store) commitSessions(updates []sessionUpdate, changes ...RecordChange)
 		return err
 	}
 	for _, update := range updates {
-		s.installSessionState(update.sessionID, update.draft, update.runs, update.resume, update.rollback, update.steer)
+		s.installSessionState(update.sessionID, update.sessionAuthoring)
 	}
 	return nil
 }
@@ -344,8 +329,8 @@ func (s *Store) dispatchReadyLocked() error {
 func (s *Store) CancellationReady(commandID authoring.CommandID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, commands := range s.queue.bySession {
-		for _, pending := range commands {
+	for _, session := range s.sessions {
+		for _, pending := range session.runs {
 			if cancellation := pending.Cancellation(); cancellation != nil && cancellation.CommandID == commandID {
 				return s.dispatchReadyLocked()
 			}
@@ -354,31 +339,18 @@ func (s *Store) CancellationReady(commandID authoring.CommandID) error {
 	return nil
 }
 
-func (s *Store) installSessionState(
-	sessionID string,
-	draft authoring.Message,
-	pending []PendingRun,
-	resume *PendingResume,
-	rollback *PendingSessionRollback,
-	steer *PendingSteer,
-) {
-	delete(s.drafts, sessionID)
-	if !draft.IsEmpty() {
-		s.drafts[sessionID] = draft.Clone()
+func (s *Store) installSessionState(sessionID string, state sessionAuthoring) {
+	if state.empty() {
+		delete(s.sessions, sessionID)
+		return
 	}
-	s.queue.install(sessionID, pending)
-	delete(s.pendingResumes, sessionID)
-	if resume != nil {
-		s.pendingResumes[sessionID] = clonePendingResume(*resume)
+	if state.draft.IsEmpty() {
+		state.draft = authoring.Message{}
 	}
-	delete(s.pendingRollbacks, sessionID)
-	if rollback != nil {
-		s.pendingRollbacks[sessionID] = rollback.clone()
+	if len(state.runs) == 0 {
+		state.runs = nil
 	}
-	delete(s.pendingSteers, sessionID)
-	if steer != nil {
-		s.pendingSteers[sessionID] = steer.clone()
-	}
+	s.sessions[sessionID] = state
 }
 
 func sessionStateKey(sessionID string) string { return sessionRecordPrefix + sessionID }

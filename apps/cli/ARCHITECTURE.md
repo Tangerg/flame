@@ -241,7 +241,9 @@ unconfirmed intent, including after restart or provider replacement.
 Workbench owns the authoring record keys, current encodings and mutation
 semantics. The SQLite adapter holds the partition's directory lease and commits
 record batches, with byte limits enforced at read and encoding boundaries.
-Workbench installs its in-memory projections after the transaction commits.
+Workbench installs one authoring state per Session after the transaction
+commits. Drafts, queued prompts, and pending Resume, rollback, and Steer commands
+advance through that same Session state.
 Opening a Session commits the recent workspace, draft transfer, rollback
 receipt consumption, and any deleted Session's local retirement together.
 Stashing adds the stash and clears the draft in one commit. A confirmed Runtime

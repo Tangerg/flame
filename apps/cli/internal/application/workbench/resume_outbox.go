@@ -10,8 +10,11 @@ import (
 func (s *Store) PendingResume(sessionID string) (PendingResume, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pending, ok := s.pendingResumes[sessionID]
-	return clonePendingResume(pending), ok
+	pending := s.sessions[sessionID].resume
+	if pending == nil {
+		return PendingResume{}, false
+	}
+	return clonePendingResume(*pending), true
 }
 
 func (s *Store) StagePendingResume(sessionID string, pending PendingResume, input *PreparedInput) error {
@@ -33,27 +36,19 @@ func (s *Store) StagePendingResume(sessionID string, pending PendingResume, inpu
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if current, exists := s.pendingResumes[sessionID]; exists {
+	update := s.sessionUpdate(sessionID)
+	if current := update.resume; current != nil {
 		if current.Command.CommandID == pending.Command.CommandID {
-			if !pendingResumeEqual(current, pending) {
+			if !pendingResumeEqual(*current, pending) {
 				return errors.New("pending resume command identity already owns another decision")
 			}
 			return nil
 		}
 		return errors.New("another resume command is already pending")
 	}
-	update := s.sessionUpdate(sessionID)
 	update.resume = &pending
 	key := inputRecordKey(sessionID, resumeInput, pending.Command.CommandID)
 	return s.commitSessions([]sessionUpdate{update}, input.records(key)...)
-}
-
-func (s *Store) claimPendingResumeLocked(sessionID string, commandID authoring.CommandID) (PendingResume, error) {
-	pending, exists := s.pendingResumes[sessionID]
-	if !exists || pending.Command.CommandID != commandID {
-		return PendingResume{}, errors.New("pending resume command identity changed")
-	}
-	return pending, nil
 }
 
 func (s *Store) RetirePendingResume(sessionID string, commandID authoring.CommandID) error {
@@ -65,8 +60,10 @@ func (s *Store) RetirePendingResume(sessionID string, commandID authoring.Comman
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, err := s.claimPendingResumeLocked(sessionID, commandID); err != nil {
-		return err
+	update := s.sessionUpdate(sessionID)
+	if update.resume == nil || update.resume.Command.CommandID != commandID {
+		return errors.New("pending resume command identity changed")
 	}
-	return s.saveSessionStateWithResume(sessionID, s.drafts[sessionID], s.queue.bySession[sessionID], nil)
+	update.resume = nil
+	return s.commitSessions([]sessionUpdate{update})
 }

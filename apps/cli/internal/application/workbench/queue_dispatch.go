@@ -56,14 +56,14 @@ func (q *Queue) StageCancellation(sessionID string, commandID authoring.CommandI
 func (q *Queue) DispatchCanceling(sessionID string) bool {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	return len(pending) != 0 && pending[0].Cancellation() != nil
 }
 
 func (q *Queue) SettleDispatch(sessionID string, commandID authoring.CommandID) (bool, error) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	if len(pending) != 0 && pending[0].Command.CommandID == commandID && pending[0].Cancellation() != nil {
 		return false, ErrDispatchCanceling
 	}
@@ -77,7 +77,8 @@ func (q *Queue) Retire(sessionID string, commandID authoring.CommandID) (bool, e
 }
 
 func (q *Queue) retire(sessionID string, commandID authoring.CommandID) (bool, error) {
-	pending := q.bySession[sessionID]
+	update := q.store.sessionUpdate(sessionID)
+	pending := update.runs
 	index := pendingRunIndex(pending, commandID)
 	if index < 0 {
 		return false, nil
@@ -85,8 +86,7 @@ func (q *Queue) retire(sessionID string, commandID authoring.CommandID) (bool, e
 	if index != 0 || pending[0].Dispatch == nil {
 		return false, errors.New("only the dispatched queue head can be acknowledged")
 	}
-	update := q.store.sessionUpdate(sessionID)
-	update.runs = pending[1:]
+	update.runs = slices.Clone(pending[1:])
 	if err := q.store.recordPromptSettlement(update, pending[0].Command.Message); err != nil {
 		return false, err
 	}
@@ -108,7 +108,7 @@ func (q *Queue) RequeueDispatch(sessionID string, commandID authoring.CommandID)
 }
 
 func (q *Queue) current(sessionID string, commandID authoring.CommandID) (PendingRun, error) {
-	pending := q.bySession[sessionID]
+	pending := q.store.sessions[sessionID].runs
 	if len(pending) == 0 || pending[0].Command.CommandID != commandID {
 		return PendingRun{}, errors.New("pending run no longer owns the queue head")
 	}

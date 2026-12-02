@@ -84,8 +84,11 @@ type SessionRollbackRecovery struct {
 func (s *Store) PendingSessionRollback(sessionID string) (PendingSessionRollback, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pending, exists := s.pendingRollbacks[sessionID]
-	return pending.clone(), exists
+	pending := s.sessions[sessionID].rollback
+	if pending == nil {
+		return PendingSessionRollback{}, false
+	}
+	return pending.clone(), true
 }
 
 func (s *Store) StageSessionRollback(pending PendingSessionRollback) error {
@@ -97,16 +100,15 @@ func (s *Store) StageSessionRollback(pending PendingSessionRollback) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if current, exists := s.pendingRollbacks[pending.SessionID]; exists {
-		if pendingSessionRollbackEqual(current, pending) {
+	update := s.sessionUpdate(pending.SessionID)
+	if current := update.rollback; current != nil {
+		if pendingSessionRollbackEqual(*current, pending) {
 			return nil
 		}
 		return errors.New("another session rollback is already pending")
 	}
-	return s.saveSessionStateRecord(
-		pending.SessionID, s.drafts[pending.SessionID], s.queue.bySession[pending.SessionID],
-		s.pendingResumePointer(pending.SessionID), &pending, s.pendingSteerPointer(pending.SessionID),
-	)
+	update.rollback = &pending
+	return s.commitSessions([]sessionUpdate{update})
 }
 
 func (s *Store) ConfirmSessionRollback(sessionID string, commandID authoring.CommandID, restoration RollbackDraft) error {
@@ -115,8 +117,9 @@ func (s *Store) ConfirmSessionRollback(sessionID string, commandID authoring.Com
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pending, exists := s.pendingRollbacks[sessionID]
-	if !exists || pending.CommandID != commandID {
+	update := s.sessionUpdate(sessionID)
+	pending := update.rollback
+	if pending == nil || pending.CommandID != commandID {
 		return errors.New("session rollback journal does not match the confirmed command")
 	}
 	if pending.Restoration != nil {
@@ -125,14 +128,13 @@ func (s *Store) ConfirmSessionRollback(sessionID string, commandID authoring.Com
 		}
 		return nil
 	}
-	pending.Restoration = &restoration
-	if err := pending.Validate(); err != nil {
+	confirmed := *pending
+	confirmed.Restoration = &restoration
+	if err := confirmed.Validate(); err != nil {
 		return err
 	}
-	return s.saveSessionStateRecord(
-		sessionID, s.drafts[sessionID], s.queue.bySession[sessionID],
-		s.pendingResumePointer(sessionID), &pending, s.pendingSteerPointer(sessionID),
-	)
+	update.rollback = &confirmed
+	return s.commitSessions([]sessionUpdate{update})
 }
 
 func (s *Store) RejectSessionRollback(sessionID string, commandID authoring.CommandID) error {
@@ -141,23 +143,14 @@ func (s *Store) RejectSessionRollback(sessionID string, commandID authoring.Comm
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pending, exists := s.pendingRollbacks[sessionID]
-	if !exists {
+	update := s.sessionUpdate(sessionID)
+	pending := update.rollback
+	if pending == nil {
 		return nil
 	}
 	if pending.Restoration != nil || pending.CommandID != commandID {
 		return errors.New("session rollback journal does not match the rejected command")
 	}
-	return s.saveSessionStateRecord(
-		sessionID, s.drafts[sessionID], s.queue.bySession[sessionID],
-		s.pendingResumePointer(sessionID), nil, s.pendingSteerPointer(sessionID),
-	)
-}
-
-func (s *Store) pendingResumePointer(sessionID string) *PendingResume {
-	pending, exists := s.pendingResumes[sessionID]
-	if !exists {
-		return nil
-	}
-	return &pending
+	update.rollback = nil
+	return s.commitSessions([]sessionUpdate{update})
 }
