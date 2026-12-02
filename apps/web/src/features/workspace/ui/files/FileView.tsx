@@ -8,6 +8,7 @@ export function FileView({
   endLine,
   targetLine,
   intent,
+  shouldCenterTarget,
   ref,
   selectionContentRef,
   sourceScrollRef,
@@ -18,6 +19,7 @@ export function FileView({
   endLine: number;
   targetLine: number;
   intent: object | null;
+  shouldCenterTarget: () => boolean;
   ref?: Ref<HTMLDivElement>;
   selectionContentRef: RefObject<Element | null>;
   sourceScrollRef: RefObject<HTMLElement | null>;
@@ -30,6 +32,7 @@ export function FileView({
         lineRange={{ start: startLine, end: endLine }}
         targetLine={targetLine}
         intent={intent}
+        shouldCenterTarget={shouldCenterTarget}
         selectionContentRef={selectionContentRef}
         sourceScrollRef={sourceScrollRef}
       />

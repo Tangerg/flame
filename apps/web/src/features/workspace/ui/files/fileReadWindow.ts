@@ -1,5 +1,6 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -130,11 +131,16 @@ export function useFileReadWindow(
   const placeLine = displayedViewer.page === undefined && displayedViewer.intent.line > 0;
   const scrollMode = showRendered ? "rendered" : "source";
   const scrollData =
-    shown && !unsupported && (displayedViewer.page || (!placeLine && wholeFile)) ? data : undefined;
+    shown && !unsupported && (displayedViewer.page || placeLine || wholeFile) ? data : undefined;
   const positions = useRef(
     new WeakMap<WorkspaceFileContent, WeakMap<FileArrival, FileScrollPosition>>(),
   );
   const arrived = useRef<FileArrival>(null);
+  const savedPosition = useCallback(() => {
+    const position = scrollData && positions.current.get(scrollData)?.get(arrival);
+    return position?.mode === scrollMode ? position : undefined;
+  }, [arrival, scrollData, scrollMode]);
+  const shouldCenterTarget = useCallback(() => savedPosition() === undefined, [savedPosition]);
   useLayoutEffect(() => {
     const host = scrollPort.current;
     if (!visible || !host) return;
@@ -143,24 +149,22 @@ export function useFileReadWindow(
       return;
     }
     if (arrived.current === arrival) return;
-    // FileView places positive line targets.
-    if (!placeLine) {
-      const position = scrollData && positions.current.get(scrollData)?.get(arrival);
-      host.scrollTop = 0;
-      if (position?.mode === scrollMode && position.top > 0) {
-        const body = readingBody.current;
-        if (!body) return;
-        // The accepted bytes can precede the renderer's actual scrollable layout.
-        const observer = new ResizeObserver(() => {
-          if (scrollMode === "rendered" && sourceBody.current) return;
-          if (host.scrollHeight <= host.clientHeight) return;
-          observer.disconnect();
-          arrived.current = arrival;
-          if (host.scrollTop === 0) host.scrollTop = position.top;
-        });
-        observer.observe(body);
-        return () => observer.disconnect();
-      }
+    const position = savedPosition();
+    // FileView places fresh positive line targets.
+    if (!placeLine || position) host.scrollTop = 0;
+    if (position && position.top > 0) {
+      const body = readingBody.current;
+      if (!body) return;
+      // The accepted bytes can precede the renderer's actual scrollable layout.
+      const observer = new ResizeObserver(() => {
+        if (scrollMode === "rendered" && sourceBody.current) return;
+        if (host.scrollHeight <= host.clientHeight) return;
+        observer.disconnect();
+        arrived.current = arrival;
+        if (host.scrollTop === 0) host.scrollTop = position.top;
+      });
+      observer.observe(body);
+      return () => observer.disconnect();
     }
     arrived.current = arrival;
   }, [
@@ -168,7 +172,7 @@ export function useFileReadWindow(
     placeLine,
     scrollPort,
     shown,
-    scrollData,
+    savedPosition,
     scrollMode,
     visible,
     readingBody,
@@ -211,6 +215,7 @@ export function useFileReadWindow(
     canRender,
     modeSwitch,
     showRendered,
+    shouldCenterTarget,
     onScroll,
     retainedPrevious,
     awaitingPrevious: previousRequest !== undefined,

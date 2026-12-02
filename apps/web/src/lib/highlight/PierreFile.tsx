@@ -160,6 +160,7 @@ export function PierreFile({
   lineRange,
   targetLine,
   intent,
+  shouldCenterTarget,
   wrapped = false,
   selectionContentRef,
   onContentRendered,
@@ -172,6 +173,7 @@ export function PierreFile({
   lineRange?: { start: number; end: number };
   targetLine?: number;
   intent?: object | null;
+  shouldCenterTarget?: () => boolean;
   wrapped?: boolean;
   selectionContentRef?: CodeSourceProps["selectionContentRef"];
   onContentRendered?: CodeSourceProps["onContentRendered"];
@@ -226,7 +228,7 @@ export function PierreFile({
           }
           markTargetLine(line);
           if (presentedIntent.current?.file !== file || presentedIntent.current.intent !== intent) {
-            centerLine(line, code);
+            if (shouldCenterTarget?.() ?? true) centerLine(line, code);
             presentedIntent.current = { file, intent };
           }
         }
@@ -246,6 +248,7 @@ export function PierreFile({
       endLine,
       targetLine,
       intent,
+      shouldCenterTarget,
       file,
       selectionContentRef,
       onContentRendered,

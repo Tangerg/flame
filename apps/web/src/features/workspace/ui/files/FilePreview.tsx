@@ -337,6 +337,7 @@ export function FilePreview({
     canRender,
     modeSwitch,
     showRendered,
+    shouldCenterTarget,
     onScroll,
     retainedPrevious,
     awaitingPrevious,
@@ -510,6 +511,7 @@ export function FilePreview({
               cwd={cwd}
               targetLine={displayedViewer.page ? 0 : displayedViewer.intent.line}
               intent={shown ? displayedViewer.intent : null}
+              shouldCenterTarget={shouldCenterTarget}
               reader={reader}
               renderer={showRendered ? renderer : undefined}
               previewRef={readingControlRef}

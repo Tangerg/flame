@@ -5090,6 +5090,38 @@ Schema compilation cases hit the same five-second deadlines in a
 clean export of `073769ffc`. Native acceptance used the Lab's
 bounded reads and synthetic rejection.
 
+### Resume a read opened at a specific line (2026-12-03)
+
+From `45baad9cb`, open `line-window.txt` in the Workspace Files Lab and
+use **Go to line** for 110. Read farther into lines 110–310. Use **Browse
+panels** to open Files, open `README.md`, and return twice. The original
+range and panel picker returned, but the reader moved back to line 110.
+
+The Web file reader now records and restores the viewport position for
+that exact accepted read, intent, and reading mode. Pierre still marks
+the requested line. It centers a fresh request, including a new request
+for the same line, while the file reader restores a captured position
+once the returning content can scroll.
+
+- In signed Wails at Actual Size, English light at 14 px and a 320 px
+  Dock kept line 146 first fully visible across both Escape returns.
+  Focus returned to the `README.md` row and then **Browse panels**.
+  Command-L resumed the exact unsent draft and accepted more typing.
+- Chinese dark at 18 px with Blue (`#3B82F6`) and motion off kept line
+  147 first fully visible across the two pointer returns. Both focus
+  destinations and the mixed-language draft were retained.
+- Chromium kept the same first visible line and 551.5 px offset before
+  and after return. It repeated the check from a rejected jump to line
+  361, then verified that a fresh jump to line 110 returned to the
+  marked target. Mesurer confirmed that the standalone reader was
+  untransformed and independently scrollable.
+
+Scoped Prettier, Web typecheck, all 93 Web contracts, 26 bundle checks,
+the production artifact graph, workspace boundaries, and `git diff --check`
+passed. The interface review found no actionable changes to the reader's
+controls or visual states. Native acceptance used the loopback Lab's
+recorded reads.
+
 Next, follow a tool result and a delegated Run from the conversation,
 and check the return when the Dock has been resized.
 

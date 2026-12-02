@@ -164,6 +164,7 @@ export function FileReadingBody({
   cwd,
   targetLine,
   intent,
+  shouldCenterTarget,
   reader: { source, selectionContentRef, sourceScrollRef, displayed },
   renderer,
   previewRef,
@@ -174,6 +175,7 @@ export function FileReadingBody({
   cwd: string | undefined;
   targetLine: number;
   intent: WorkspaceFileIntent | null;
+  shouldCenterTarget: () => boolean;
   reader: Omit<ReturnType<typeof useFileReaderInput>, "onKeyDown" | "onCopy">;
   renderer: ReturnType<typeof fileRendererCandidates>[number] | undefined;
   previewRef: Ref<HTMLDivElement>;
@@ -191,6 +193,7 @@ export function FileReadingBody({
       endLine={file.endLine}
       targetLine={targetLine}
       intent={intent}
+      shouldCenterTarget={shouldCenterTarget}
     />
   );
   const Renderer = renderer?.component;
