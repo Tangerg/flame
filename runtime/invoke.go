@@ -9,7 +9,7 @@ import (
 )
 
 func (r *Runtime) invokeOperation(ctx context.Context, name delivery.Name, request any, options protocol.CallMetadata) (protocol.OperationResult, error) {
-	endpoint, err := r.endpoint()
+	endpoint, err := r.endpoint(ctx)
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}

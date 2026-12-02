@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/bootstrap"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/frame"
 )
 
 var (
@@ -23,8 +23,6 @@ type Config struct {
 }
 
 type Runtime struct {
-	mu       sync.RWMutex
-	stopping bool
 	instance *bootstrap.Instance
 }
 
@@ -62,40 +60,30 @@ func (c Config) withDefaults() (Config, error) {
 	return c, nil
 }
 
-func (r *Runtime) endpoint() (*delivery.Endpoint, error) {
-	if r == nil {
+func (r *Runtime) endpoint(ctx context.Context) (*delivery.Endpoint, error) {
+	if r == nil || r.instance == nil {
 		return nil, ErrClosed
 	}
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	if r.stopping || r.instance == nil {
+	endpoint := r.instance.Endpoint()
+	if !endpoint.AcceptsInvocations() {
 		return nil, ErrClosed
 	}
-	return r.instance.Endpoint(), nil
+	if err := frame.ContextError(ctx); err != nil {
+		return nil, err
+	}
+	return endpoint, nil
 }
 
 func (r *Runtime) Close() error {
-	instance := r.sealBinding()
-	if instance == nil {
+	if r == nil || r.instance == nil {
 		return nil
 	}
-	return instance.Close()
+	return r.instance.Close()
 }
 
 func (r *Runtime) Shutdown(ctx context.Context) error {
-	instance := r.sealBinding()
-	if instance == nil {
+	if r == nil || r.instance == nil {
 		return nil
 	}
-	return instance.Shutdown(ctx)
-}
-
-func (r *Runtime) sealBinding() *bootstrap.Instance {
-	if r == nil {
-		return nil
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.stopping = true
-	return r.instance
+	return r.instance.Shutdown(ctx)
 }

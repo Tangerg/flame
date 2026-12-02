@@ -1,14 +1,11 @@
 package delivery
 
 import (
-	"errors"
 	"slices"
 	"sync"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
-
-var errSubscriptionAdmissionsClosed = errors.New("delivery: runtime subscriptions are closed")
 
 const runtimeSubscriptionQueueCapacity = 64
 
@@ -18,7 +15,6 @@ const runtimeSubscriptionQueueCapacity = 64
 type runtimeEventHub struct {
 	mu            sync.Mutex
 	subscriptions map[*runtimeSubscription]struct{}
-	closed        bool
 }
 
 func newRuntimeEventHub() *runtimeEventHub {
@@ -55,7 +51,7 @@ func (w *runtimeEventHub) register(
 	events chan protocol.RuntimeEvent,
 	topics map[protocol.RuntimeTopic]bool,
 	watchIDs []string,
-) (*runtimeSubscription, func(), bool) {
+) (*runtimeSubscription, func()) {
 	subscription := &runtimeSubscription{
 		events:    events,
 		exhausted: make(chan struct{}),
@@ -63,23 +59,13 @@ func (w *runtimeEventHub) register(
 		watchIDs:  slices.Clone(watchIDs),
 	}
 	w.mu.Lock()
-	if w.closed {
-		w.mu.Unlock()
-		return nil, nil, false
-	}
 	w.subscriptions[subscription] = struct{}{}
 	w.mu.Unlock()
 	return subscription, func() {
 		w.mu.Lock()
 		delete(w.subscriptions, subscription)
 		w.mu.Unlock()
-	}, true
-}
-
-func (w *runtimeEventHub) closeAdmissions() {
-	w.mu.Lock()
-	w.closed = true
-	w.mu.Unlock()
+	}
 }
 
 func (w *runtimeEventHub) publish(event protocol.RuntimeEvent) {

@@ -2,104 +2,59 @@ package delivery
 
 import (
 	"context"
-	"errors"
 	"iter"
 	"sync"
 
+	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/frame"
 )
 
-type invocationGroup struct {
-	lifetime context.Context
+func (e *Endpoint) AcceptsInvocations() bool { return e.invocations.lifetime.Err() == nil }
 
-	mu     sync.Mutex
-	phase  invocationPhase
-	active map[*invocation]struct{}
-	done   chan struct{}
+func (e *Endpoint) AwaitShutdown(ctx context.Context) error {
+	return completion.Wait(ctx, e.invocations.done)
 }
 
-type invocationPhase uint8
-
-const (
-	invocationsAdmitting invocationPhase = iota
-	invocationsStopping
-	invocationsFinished
-)
-
-type invocation struct {
-	cancel context.CancelFunc
+type invocationGroup struct {
+	lifetime context.Context
+	mu       sync.Mutex
+	active   sync.WaitGroup
+	done     chan struct{}
 }
 
 func newInvocationGroup(lifetime context.Context) *invocationGroup {
 	group := &invocationGroup{
 		lifetime: lifetime,
-		active:   make(map[*invocation]struct{}),
 		done:     make(chan struct{}),
 	}
-	context.AfterFunc(lifetime, group.BeginShutdown)
+	context.AfterFunc(lifetime, func() {
+		// An attachment may already have checked lifetime under this lock.
+		group.mu.Lock()
+		group.mu.Unlock()
+		group.active.Wait()
+		close(group.done)
+	})
 	return group
 }
 
-func (i *invocationGroup) Attach(parent context.Context) (context.Context, func(), bool) {
+func (i *invocationGroup) attach(parent context.Context) (context.Context, func(), error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if err := frame.ContextError(i.lifetime); err != nil {
+		return nil, nil, err
+	}
+	if err := frame.ContextError(parent); err != nil {
+		return nil, nil, err
+	}
+
 	ctx, cancel := context.WithCancel(parent)
-	i.mu.Lock()
-	if i.phase != invocationsAdmitting || i.lifetime.Err() != nil {
-		i.mu.Unlock()
+	stop := context.AfterFunc(i.lifetime, cancel)
+	i.active.Add(1)
+	return ctx, func() {
+		stop()
 		cancel()
-		return nil, nil, false
-	}
-	registered := &invocation{cancel: cancel}
-	i.active[registered] = struct{}{}
-	i.mu.Unlock()
-
-	var once sync.Once
-	release := func() {
-		once.Do(func() {
-			registered.cancel()
-			i.mu.Lock()
-			delete(i.active, registered)
-			i.finishShutdownLocked()
-			i.mu.Unlock()
-		})
-	}
-	return ctx, release, true
-}
-
-func (i *invocationGroup) BeginShutdown() {
-	i.mu.Lock()
-	if i.phase == invocationsAdmitting {
-		i.phase = invocationsStopping
-	}
-	invocations := make([]*invocation, 0, len(i.active))
-	for registered := range i.active {
-		invocations = append(invocations, registered)
-	}
-	i.finishShutdownLocked()
-	i.mu.Unlock()
-
-	for _, registered := range invocations {
-		registered.cancel()
-	}
-}
-
-func (i *invocationGroup) AwaitShutdown(ctx context.Context) error {
-	if ctx == nil {
-		return errors.New("operation: shutdown context is required")
-	}
-	select {
-	case <-i.done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (i *invocationGroup) finishShutdownLocked() {
-	if i.phase != invocationsStopping || len(i.active) != 0 {
-		return
-	}
-	close(i.done)
-	i.phase = invocationsFinished
+		i.active.Done()
+	}, nil
 }
 
 func ownStream(

@@ -129,9 +129,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.approvalMode = approval.ModeSafe
 	cfg.processRunner = runner
-	runtimeCtx, stop := context.WithCancel(t.Context())
-	t.Cleanup(stop)
-	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(runtimeCtx, cfg.resources), buildToolEnvironment)
+	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), buildToolEnvironment)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +147,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	defer cancel()
 	started := make(chan error, 1)
 	go func() {
-		started <- host.start(startup, runtimeCtx, stop, info, testsupport.IdempotencyNamespace, stores.ValidateDirectory)
+		started <- host.start(startup, info, testsupport.IdempotencyNamespace, stores.ValidateDirectory)
 	}()
 	select {
 	case err := <-started:

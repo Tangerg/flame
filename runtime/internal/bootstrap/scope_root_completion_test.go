@@ -281,9 +281,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				if maintenanceCalls.Load() != 0 {
 					t.Fatal("maintenance was dispatched before the original Runtime exited")
 				}
-				workerCtx, stop := context.WithCancel(t.Context())
-				defer stop()
-				host.lifetime.workersDone = host.application.startWorkers(workerCtx)
+				host.lifetime.workersDone = host.application.startWorkers(host.lifetime.context)
 				select {
 				case event := <-maintenance:
 					if event.Run.RunID != original.RunID || event.Run.SessionID != run.SessionID {

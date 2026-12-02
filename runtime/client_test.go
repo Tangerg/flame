@@ -22,6 +22,17 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
+func TestNativeRequestPreservesPreDispatchCancellation(t *testing.T) {
+	rt, _, _ := remoteRuntime(t, testsupport.TempDirectory(t))
+	ctx, cancel := context.WithCancelCause(t.Context())
+	stopped := errors.New("caller canceled before dispatch")
+	cancel(stopped)
+
+	if _, err := rt.Discover(ctx, protocol.CallOptions{}); !errors.Is(err, context.Canceled) || !errors.Is(err, stopped) || errors.Is(err, protocol.ErrInternalError) {
+		t.Fatalf("native request lost its cancellation category or cause: %v", err)
+	}
+}
+
 func TestNativeSubscriptionReportsCancellationAfterCleanup(t *testing.T) {
 	rt, _, _ := remoteRuntime(t, testsupport.TempDirectory(t))
 	ctx, cancel := context.WithCancelCause(t.Context())
@@ -36,6 +47,9 @@ func TestNativeSubscriptionReportsCancellationAfterCleanup(t *testing.T) {
 	cancel(detached)
 	if err := rt.Close(); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := rt.Discover(t.Context(), protocol.CallOptions{}); !errors.Is(err, ErrClosed) {
+		t.Fatalf("native request after closing the Runtime: %v", err)
 	}
 	var observationErr error
 	for event, err := range events {
@@ -299,7 +313,7 @@ func remoteRuntime(t *testing.T, dataDirectory string) (*Runtime, *httptest.Serv
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint, err := rt.endpoint()
+	endpoint, err := rt.endpoint(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

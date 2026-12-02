@@ -11,7 +11,7 @@ import (
 
 // QueryJSON reads a registered unary Runtime query for a declarative client view.
 func (r *Runtime) QueryJSON(ctx context.Context, name string, input jsontext.Value, options protocol.CallOptions) (jsontext.Value, error) {
-	endpoint, err := r.endpoint()
+	endpoint, err := r.endpoint(ctx)
 	if err != nil {
 		return nil, err
 	}

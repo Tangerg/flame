@@ -121,10 +121,6 @@ type featureAvailability struct {
 	isolation bool
 }
 
-func (s *Handler) beginShutdown() {
-	s.runtimeEvents.closeAdmissions()
-}
-
 func NewHandler(cfg HandlerConfig) (*Handler, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, err

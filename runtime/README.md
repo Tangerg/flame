@@ -1434,7 +1434,8 @@ carry the validated public problem data.
 Repeated `Close` calls join or resume an incomplete shutdown. Once terminal
 resource teardown finishes, every call returns its retained diagnostic without
 repeating cleanup; a later call cannot turn a failed close into apparent success.
-Shutdown cancels accepted calls and component-owned work before joining delivery.
+Shutdown closes request admission for both bindings before waiting. It cancels
+accepted calls and component-owned work before joining delivery.
 Dependencies close only after their calls and components have returned.
 The HTTP drain closes sockets waiting for their first request headers and
 interrupts pending request-body reads. The standalone process begins transport

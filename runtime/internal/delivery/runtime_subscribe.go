@@ -48,11 +48,7 @@ func (s *Handler) SubscribeRuntime(ctx context.Context, request protocol.Runtime
 	// watches are present) the application-owned watcher emits to it. Closing it
 	// only after that watcher has stopped keeps emit from racing the close.
 	events := make(chan protocol.RuntimeEvent, runtimeSubscriptionQueueCapacity)
-	subscription, unregister, registered := s.runtimeEvents.register(events, topics, watchIDs)
-	if !registered {
-		close(events)
-		return nil, nil, errSubscriptionAdmissionsClosed
-	}
+	subscription, unregister := s.runtimeEvents.register(events, topics, watchIDs)
 
 	observationErrors := make(chan error, 1)
 	reportObservationError := func(err error) {

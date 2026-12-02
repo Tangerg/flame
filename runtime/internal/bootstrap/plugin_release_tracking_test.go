@@ -139,9 +139,7 @@ func publisherRelease(t *testing.T, version string) (string, catalogAsset) {
 
 func startTrackedRuntime(t *testing.T, r *poMCPRuntime) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
-	r.host.lifetime.stopRuntime = cancel
-	r.host.lifetime.workersDone = r.host.application.startWorkers(ctx)
+	r.host.lifetime.workersDone = r.host.application.startWorkers(r.host.lifetime.context)
 }
 
 func watchInstallationChanges(t *testing.T, r *poMCPRuntime) func(string, string, string) {

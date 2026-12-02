@@ -7,10 +7,10 @@ import (
 	"iter"
 	"reflect"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/frame"
 	"github.com/samber/lo"
 )
 
@@ -48,17 +48,6 @@ func NewEndpoint(target any, config EndpointConfig) (*Endpoint, error) {
 		idempotencyNamespace: namespace,
 		invocations:          newInvocationGroup(config.Lifetime),
 	}, nil
-}
-
-func (e *Endpoint) BeginShutdown() {
-	if target, ok := e.target.(interface{ beginShutdown() }); ok {
-		target.beginShutdown()
-	}
-	e.invocations.BeginShutdown()
-}
-
-func (e *Endpoint) AwaitShutdown(ctx context.Context) error {
-	return e.invocations.AwaitShutdown(ctx)
 }
 
 type admittedParameters struct {
@@ -102,18 +91,18 @@ func (e *Endpoint) StoreNamespace() string {
 }
 
 func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallMetadata, admit func(MethodMeta) (admittedParameters, *protocol.Failure)) protocol.OperationResult {
-	if err := e.validateStorage(); err != nil {
+	ctx, release, err := e.invocations.attach(ctx)
+	if err != nil {
 		return failed(projectError(err))
-	}
-	ctx, release, admitted := e.invocations.Attach(ctx)
-	if !admitted {
-		return failed(projectError(context.Canceled))
 	}
 	defer func() {
 		if release != nil {
 			release()
 		}
 	}()
+	if err := e.validateStorage(); err != nil {
+		return failed(projectError(err))
+	}
 	method, found := contract.lookup(name)
 	if !found {
 		return failed(protocol.NewFailure(protocol.ErrMethodNotFound, fmt.Sprintf("unknown method %q", name)))
@@ -132,7 +121,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallM
 	if failure != nil {
 		return failed(failure)
 	}
-	if err := ctx.Err(); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return failed(projectError(err))
 	}
 	if method.prepare != nil {
@@ -145,7 +134,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallM
 	if failure := validateMethodOptions(method.Meta, options); failure != nil {
 		return failed(failure)
 	}
-	ctx, options, err := e.bind(ctx, method, parameters.value, options)
+	ctx, options, err = e.bind(ctx, method, parameters.value, options)
 	if err != nil {
 		return failed(projectError(err))
 	}

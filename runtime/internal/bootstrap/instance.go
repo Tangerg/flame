@@ -97,14 +97,7 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	assemblyConfig.resources = append([]terminalResource{directory}, assemblyConfig.resources...)
 	assemblyConfig.userHome = cfg.UserHome
 	assemblyConfig.defaultWorkspacePath = cfg.DefaultWorkspacePath
-	runtimeContext, stopRuntime := context.WithCancel(context.Background())
-	runtimeOwned := true
-	defer func() {
-		if runtimeOwned {
-			stopRuntime()
-		}
-	}()
-	ownedLifetime := newRuntimeLifetime(runtimeContext, assemblyConfig.resources)
+	ownedLifetime := newRuntimeLifetime(context.Background(), assemblyConfig.resources)
 	directoryOwned = false
 	storesOwned = false
 	host, err := assemble(ctx, assemblyConfig, ownedLifetime, buildToolEnvironment)
@@ -117,32 +110,30 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 			err = errors.Join(err, host.Shutdown(context.WithoutCancel(ctx)))
 		}
 	}()
-	if err := host.start(ctx, runtimeContext, stopRuntime, cfg.serverInfo(), idempotencyNamespace, stores.ValidateDirectory); err != nil {
+	if err := host.start(ctx, cfg.serverInfo(), idempotencyNamespace, stores.ValidateDirectory); err != nil {
 		return nil, config.Settings{}, err
 	}
 	host.stores = stores
 
-	runtimeOwned = false
 	hostOwned = false
 	return host, settings, nil
 }
 
-func (h *Instance) start(ctx, runtimeContext context.Context, stopRuntime context.CancelFunc, serverInfo protocol.ServerInfo, idempotencyNamespace string, validateDirectory func() error) error {
+func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, idempotencyNamespace string, validateDirectory func() error) error {
 	if err := h.application.recoverStartup(ctx); err != nil {
 		return err
 	}
-	endpoint, err := h.application.newDeliveryEndpoint(runtimeContext, serverInfo, idempotencyNamespace, validateDirectory)
+	endpoint, err := h.application.newDeliveryEndpoint(h.lifetime.context, serverInfo, idempotencyNamespace, validateDirectory)
 	if err != nil {
 		return err
 	}
 	h.lifetime.delivery = endpoint
-	h.lifetime.stopRuntime = stopRuntime
 	// The delivery endpoint published the callback RPC, so background plugins can
 	// now activate; only now may uncertain-execution revival query their sessions.
 	if err := h.application.recoverUncertainExecutions(ctx); err != nil && !startupRecoveryDeferred(err) {
 		return err
 	}
-	h.lifetime.workersDone = h.application.startWorkers(runtimeContext)
+	h.lifetime.workersDone = h.application.startWorkers(h.lifetime.context)
 	h.serverInfo = serverInfo
 	return nil
 }

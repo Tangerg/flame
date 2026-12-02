@@ -18,7 +18,6 @@ type runtimeLifetime struct {
 
 	context  context.Context
 	closeMu  sync.Mutex
-	phase    lifetimePhase
 	shutdown *shutdownAttempt
 
 	goalDriver      shutdownComponent
@@ -32,24 +31,19 @@ type runtimeLifetime struct {
 	frameworkCauses *frame.CloseCauses
 }
 
-type lifetimePhase uint8
-
-const (
-	lifetimeRunning lifetimePhase = iota
-	lifetimeStopping
-	lifetimeClosed
-)
-
-func newRuntimeLifetime(ctx context.Context, resources []terminalResource) *runtimeLifetime {
+func newRuntimeLifetime(parent context.Context, resources []terminalResource) *runtimeLifetime {
+	ctx, stop := context.WithCancel(parent)
 	return &runtimeLifetime{
 		context:       ctx,
+		stopRuntime:   stop,
 		hostResources: terminalResources(resources),
 	}
 }
 
 type shutdownAttempt struct {
-	done chan struct{}
-	err  error
+	done    chan struct{}
+	settled bool
+	err     error
 }
 
 func (a *shutdownAttempt) completed() bool {
@@ -99,83 +93,51 @@ func (l *runtimeLifetime) awaitShutdown(ctx context.Context) (err error) {
 			}
 		}
 	}()
-	// Preserve instance trace values, but never let the caller that happened to
-	// start Close cancel the owner generation.
-	ownerCtx := context.WithoutCancel(l.context)
-	attempt, closed := beginShutdown(ownerCtx, l)
-	if closed {
-		return attempt.err
-	}
+	attempt := l.beginShutdown()
 	if err := completion.Wait(ctx, attempt.done); err != nil {
 		return err
 	}
 	return attempt.err
 }
 
-func beginShutdown(
-	ownerCtx context.Context,
-	lifetime *runtimeLifetime,
-) (attempt *shutdownAttempt, closed bool) {
-	lifetime.closeMu.Lock()
-	defer lifetime.closeMu.Unlock()
-	if lifetime.phase == lifetimeClosed {
-		return lifetime.shutdown, true
-	}
-	attempt = lifetime.shutdown
-	if attempt == nil || attempt.completed() {
-		attempt = &shutdownAttempt{done: make(chan struct{})}
-		lifetime.shutdown = attempt
-		go runShutdown(ownerCtx, lifetime, attempt)
-	}
-	return attempt, false
-}
-
-func runShutdown(
-	ownerCtx context.Context,
-	lifetime *runtimeLifetime,
-	attempt *shutdownAttempt,
-) {
-	components := []shutdownComponent{
-		lifetime.goalDriver,
-		lifetime.mcpCoordinator,
-		lifetime.runSegments,
-	}
-	if lifetime.beginStopping() {
-		lifetime.broadcastShutdown(components)
-	}
-	if err := lifetime.joinWork(ownerCtx, components); err != nil {
-		finishShutdown(lifetime, attempt, false, err)
-		return
-	}
-	settled, resourceErr := lifetime.teardownGraph().shutdown(ownerCtx)
-	finishShutdown(lifetime, attempt, settled, resourceErr)
-}
-
-func (l *runtimeLifetime) beginStopping() bool {
+func (l *runtimeLifetime) beginShutdown() *shutdownAttempt {
 	l.closeMu.Lock()
 	defer l.closeMu.Unlock()
-	if l.phase != lifetimeRunning {
-		return false
+	if current := l.shutdown; current != nil && (!current.completed() || current.settled) {
+		return current
 	}
-	l.phase = lifetimeStopping
-	return true
-}
-
-func (l *runtimeLifetime) broadcastShutdown(components []shutdownComponent) {
-	if l.delivery != nil {
-		l.delivery.BeginShutdown()
-	}
-	if l.stopRuntime != nil {
+	first := l.shutdown == nil
+	if first {
 		l.stopRuntime()
 	}
-	// An accepted invocation can await component-owned post-commit work.
-	// Broadcast component cancellation before joining delivery to avoid
-	// making that work wait for the shutdown that is waiting for it.
-	for _, component := range components {
-		if component != nil {
-			component.BeginShutdown()
+	attempt := &shutdownAttempt{done: make(chan struct{})}
+	l.shutdown = attempt
+	go l.runShutdown(attempt, first)
+	return attempt
+}
+
+func (l *runtimeLifetime) runShutdown(attempt *shutdownAttempt, first bool) {
+	ownerCtx := context.WithoutCancel(l.context)
+	components := []shutdownComponent{
+		l.goalDriver,
+		l.mcpCoordinator,
+		l.runSegments,
+	}
+	if first {
+		// Accepted invocations may await component-owned work, so cancel the
+		// components before waiting for delivery to drain.
+		for _, component := range components {
+			if component != nil {
+				component.BeginShutdown()
+			}
 		}
 	}
+	if err := l.joinWork(ownerCtx, components); err != nil {
+		l.finishShutdown(attempt, false, err)
+		return
+	}
+	settled, resourceErr := l.teardownGraph().shutdown(ownerCtx)
+	l.finishShutdown(attempt, settled, resourceErr)
 }
 
 func (l *runtimeLifetime) joinWork(ownerCtx context.Context, components []shutdownComponent) error {
@@ -226,19 +188,14 @@ func (l *runtimeLifetime) teardownGraph() *shutdownSequence {
 	return l.resourceGraph
 }
 
-func finishShutdown(
-	lifetime *runtimeLifetime,
-	attempt *shutdownAttempt,
-	closed bool,
-	err error,
-) {
-	lifetime.closeMu.Lock()
-	defer lifetime.closeMu.Unlock()
+func (l *runtimeLifetime) finishShutdown(attempt *shutdownAttempt, settled bool, err error) {
+	l.closeMu.Lock()
+	defer l.closeMu.Unlock()
 	attempt.err = err
-	if closed {
-		lifetime.toolResources = nil
-		lifetime.hostResources = nil
-		lifetime.phase = lifetimeClosed
+	attempt.settled = settled
+	if settled {
+		l.toolResources = nil
+		l.hostResources = nil
 	}
 	close(attempt.done)
 }

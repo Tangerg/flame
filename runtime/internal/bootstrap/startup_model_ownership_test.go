@@ -42,7 +42,7 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: t.Context(), IdempotencyStore: cfg.stores.Idempotency,
+		Lifetime: host.lifetime.context, IdempotencyStore: cfg.stores.Idempotency,
 		IdempotencyNamespace: cfg.stores.IdempotencyNamespace.String(), ValidateStorage: cfg.stores.ValidateDirectory,
 	})
 	if err != nil {

@@ -99,7 +99,7 @@ func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *delivery
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
 		IdempotencyStore:     replayStore,
 		IdempotencyNamespace: info.Capabilities.Limits.Idempotency.Namespace,
-		Lifetime:             t.Context(),
+		Lifetime:             host.lifetime.context,
 		ValidateStorage:      stores.ValidateDirectory,
 	})
 	if err != nil {
