@@ -3,13 +3,24 @@ import { asRunId, asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import { agentTextInput } from "@/features/agent/public/input";
-import { submitCapturedAgentInput } from "@/features/agent/application/input/submitAgentInput";
+import {
+  submitAgentInput,
+  submitCapturedAgentInput,
+} from "@/features/agent/application/input/submitAgentInput";
+import { submitComposer } from "@/features/composer/application/submitComposer";
+import { DraftContent } from "@/features/composer/domain/draft";
 import { captureToolInteraction } from "@/features/plugins/adapters/toolInteraction";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { useRuntimeFixture } from "./fixture";
-import { collectRunEvents, originalOpeningEvents, within } from "./observation";
-import { openWebSession } from "./webSessionFixture";
+import {
+  collectRunEvents,
+  observeRuntimeEvent,
+  originalOpeningEvents,
+  watchRuntimeTopic,
+  within,
+} from "./observation";
+import { openWebComposer, openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
   const fixture = useRuntimeFixture("captured-input");
@@ -23,6 +34,49 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("sends and recalls the exact indented text accepted by the Runtime", async () => {
+    const session = await fixture.client.sessions.create({
+      workspace: { path: fixture.root },
+      title: "Composer text",
+    });
+    const sessionId = asSessionId(session.id);
+    const web = openWebSession(fixture.client, fixture.baseUrl, sessionId);
+    const composer = openWebComposer(web, sessionId);
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => fixture.client,
+      sessionId,
+      () => {},
+    );
+    try {
+      expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
+      const prompt = "    E2E_RUN example()\n        return result\n\n";
+      composer.access.checkpoint(DraftContent.fromText(prompt));
+      const settled = Promise.withResolvers<void>();
+      const { events } = await watchRuntimeTopic(fixture.client, "runs.changed");
+      submitComposer({
+        draft: composer.access.captureSubmission(),
+        sendInput: (id, input) => submitAgentInput(web.agent.dependencies, id, input),
+        canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send),
+        restoreFocus: settled.resolve,
+      });
+      await within(settled.promise, "the submitted composer draft");
+      const snapshot = await observeRuntimeEvent(events, "the composer Run to finish", async () => {
+        const current = await fixture.client.sessions.snapshot({ sessionId });
+        if (current.runs.some((run) => run.status === "finished")) return current;
+      });
+      expect(snapshot.items.find((item) => item.type === "userMessage")).toMatchObject({
+        content: [{ type: "text", text: prompt }],
+      });
+      expect(composer.access.recallPreviousHistory()).toBe(true);
+      expect(composer.access.captureSubmission().value).toBe(prompt);
+    } finally {
+      unbind();
+      composer.dispose();
+      web.dispose();
+    }
   });
 
   it("keeps a new pending tool action when a previously recovered handle is invoked", async () => {

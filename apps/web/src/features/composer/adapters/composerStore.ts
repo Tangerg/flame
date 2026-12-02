@@ -336,12 +336,12 @@ export function createComposerStore() {
             setInputDelivery(owner, sessionId, true);
             return { sessionId, release: () => setInputDelivery(owner, sessionId, false) };
           },
-          consume: (historyText) => {
+          consume: () => {
             if (generation !== storageGeneration) return false;
             const current = get().composer;
             const matches = draft.attachmentsReady && current.activate(sessionId).draft === draft;
             publish(
-              { composer: current.consumeDraft(sessionId, draft, historyText) },
+              { composer: current.consumeDraft(sessionId, draft) },
               { sessionId, text: matches ? "replaced" : "compared" },
             );
             return matches && current.activeSessionId === sessionId;

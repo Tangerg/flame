@@ -19,7 +19,7 @@ export interface ComposerSubmission {
   readonly pastes: readonly PastedText[];
   readonly references: readonly ComposerDraftReference[];
   claimInputDelivery(): { readonly sessionId: string; release(): void } | null;
-  consume(historyText?: string): boolean;
+  consume(): boolean;
 }
 
 export type ComposerDraftRecovery = (input: ComposerDraftInput) => boolean;

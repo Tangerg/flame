@@ -40,7 +40,7 @@ export function useSubmitComposer(): () => void {
   );
 }
 
-function submitComposer({ draft, sendInput, canSend, restoreFocus }: SubmitDeps): void {
+export function submitComposer({ draft, sendInput, canSend, restoreFocus }: SubmitDeps): void {
   if (!draft.attachmentsReady) return;
   const { value, images, pastes, references } = draft;
   const intent = createComposerSendIntent({ value, images, pastes, references });
@@ -50,7 +50,7 @@ function submitComposer({ draft, sendInput, canSend, restoreFocus }: SubmitDeps)
   const accept = () => {
     if (settled) return;
     settled = true;
-    if (draft.consume(intent.historyText ?? undefined)) restoreFocus();
+    if (draft.consume()) restoreFocus();
   };
   const dispatch = (input: AgentInput): boolean => {
     if (!canSend()) return false;

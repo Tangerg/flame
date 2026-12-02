@@ -156,10 +156,10 @@ export function createComposer(
       const revision = capturedEditor?.revision();
       return {
         ...draft,
-        consume: (historyText) => {
+        consume: () => {
           if (capturedEditor && editor === capturedEditor && capturedEditor.revision() !== revision)
             return false;
-          const consumed = draft.consume(historyText);
+          const consumed = draft.consume();
           if (consumed) presentDraft();
           return consumed;
         },

@@ -298,9 +298,9 @@ export class Composer {
     );
   }
 
-  consumeDraft(sessionId: string, draft: ComposerDraft, historyText?: string): Composer {
+  consumeDraft(sessionId: string, draft: ComposerDraft): Composer {
     if (!draft.attachmentsReady || !this.drafts.has(sessionId)) return this;
-    const recorded = historyText ? this.record(historyText, sessionId) : this;
+    const recorded = this.record(draft.value, sessionId);
     if (this.drafts.get(sessionId) !== draft) return recorded;
     return new Composer(
       new Map(this.drafts).set(sessionId, ComposerDraft.empty()),
@@ -337,14 +337,13 @@ export class Composer {
     return new Composer(drafts, rings, this.activeSessionId, NOT_RECALLING);
   }
 
-  record(text: string, sessionId = this.activeSessionId): Composer {
-    const value = text.trim();
-    if (!value) return this;
+  private record(text: string, sessionId: string): Composer {
+    if (!text.trim()) return this;
     const ring = this.rings.get(sessionId) ?? [];
     const recorded =
-      ring[ring.length - 1] === value
+      ring[ring.length - 1] === text
         ? this
-        : this.withRing([...ring, value].slice(-HISTORY_CAP), sessionId);
+        : this.withRing([...ring, text].slice(-HISTORY_CAP), sessionId);
     return sessionId === this.activeSessionId ? recorded.withRecall(NOT_RECALLING) : recorded;
   }
 

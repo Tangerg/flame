@@ -8,7 +8,6 @@ interface ComposerSendIntent {
   body: string;
   slash: ComposerSlashCommand | null;
   shouldSend: boolean;
-  historyText: string | null;
 }
 
 interface SendableDraft {
@@ -23,13 +22,12 @@ export function hasSendableContent({ value, images, pastes, references }: Sendab
 }
 
 export function createComposerSendIntent(draft: SendableDraft): ComposerSendIntent {
-  const text = draft.value.trim();
+  const text = draft.value.trim() ? draft.value : "";
   const body = joinDraftParts([text, ...draft.pastes.map((paste) => paste.text)]);
   const shouldSend = hasSendableContent(draft);
   return {
     body,
     slash: parseComposerSlashCommand(draft.value),
     shouldSend,
-    historyText: text || null,
   };
 }
