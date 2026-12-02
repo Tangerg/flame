@@ -26,6 +26,7 @@ type store interface {
 	scheduling.WorkerStore
 	scheduling.ManualQueue
 	scheduling.DispatchStore
+	RefuseOccurrence(context.Context, schedule.Occurrence, string) error
 	QueueManual(context.Context, schedule.ManualRun) error
 	CapturedManual(context.Context, identity.RunID) (schedule.ManualRun, error)
 }

@@ -46,6 +46,80 @@ func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
 	})
 }
 
+func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T) {
+	cfg := poMCPConfig(t)
+	r := poMCPOpen(t, cfg)
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
+	r.poMCPTools(&protocol.MCPServerID{
+		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
+		Name:   "schedules",
+	}, scheduleToolsReady)
+	oldWorkspace, newWorkspace := t.TempDir(), t.TempDir()
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{
+		Enabled: true, Title: "Daily review", Instructions: "Review this workspace.",
+		Cron: "0 9 * * *", TimeZone: "Asia/Shanghai", Cwd: oldWorkspace,
+	}), "create-daily-schedule")
+	if err := os.Remove(oldWorkspace); err != nil {
+		t.Fatal(err)
+	}
+	setEnabled := func(enabled bool, key string) {
+		t.Helper()
+		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{
+			InstallationID: installed.ID, Enabled: enabled,
+		}, key)
+	}
+	setEnabled(false, "stop-before-first-firing")
+	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := protocolLifecycleContext(t.Context())
+	first := time.Now().UTC().Truncate(time.Minute).Add(-25 * time.Hour)
+	second := first.Add(24 * time.Hour)
+	scan := func(due time.Time, key string) (state, runID, cwd string) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, "UPDATE schedules SET next_run_at = ? WHERE id = ?", due.UnixMilli(), saved.Id); err != nil {
+			t.Fatal(err)
+		}
+		scanned := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
+		setEnabled(true, key)
+		requireManagedServiceChange(t, scanned)
+		if err := db.QueryRowContext(ctx, `SELECT state, run_id, cwd FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&state, &runID, &cwd); err != nil {
+			t.Fatalf("missing firing at %v: %v", due, err)
+		}
+		return state, runID, cwd
+	}
+	state, rejected, captured := scan(first, "scan-captured-unavailable-workspace")
+	if state != "refused" || captured != saved.Cwd {
+		t.Fatalf("unavailable captured workspace left its firing in state %q for %q", state, captured)
+	}
+	if _, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: rejected}); !errors.Is(err, protocol.ErrRunNotFound) {
+		t.Fatalf("refused firing produced a Run: %v", err)
+	}
+	var reason string
+	if err := db.QueryRowContext(ctx, `SELECT refusal FROM schedule_firings WHERE run_id = ?`, rejected).Scan(&reason); err != nil || !strings.Contains(reason, saved.Cwd) {
+		t.Fatalf("original refusal evidence = %q, %v", reason, err)
+	}
+	updated := r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateInput{
+		Id: saved.Id, ExpectedRevision: readSchedulePage(r, protocol.PageQuery{}).Data[0].Revision, Cwd: &newWorkspace,
+	}), "repair-schedule-workspace").(*protocol.CallPluginResponse)
+	if updated.Failure != nil {
+		t.Fatal(updated.Failure)
+	}
+	setEnabled(false, "stop-before-next-firing")
+	state, accepted, captured := scan(second, "scan-next-firing-with-repaired-workspace")
+	canonical, err := filepath.EvalSymlinks(newWorkspace)
+	if err != nil || state != "accepted" || captured != canonical || accepted == rejected {
+		t.Fatalf("next firing = %q, %q in %q, want a new accepted Run in %q, path error %v", state, accepted, captured, canonical, err)
+	}
+	waitForProtocolRunTerminal(t, ctx, r.api, accepted)
+	run, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: accepted})
+	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+		t.Fatalf("repaired occurrence did not run: %+v, %v", run, err)
+	}
+}
+
 func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, restart bool) {
 	t.Helper()
 	cfg := poMCPConfig(t)

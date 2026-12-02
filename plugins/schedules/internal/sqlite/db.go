@@ -13,6 +13,7 @@ import (
 const (
 	firingPending  = "pending"
 	firingAccepted = "accepted"
+	firingRefused  = "refused"
 )
 
 const runtimeTargetReference = `runtime_target_id INTEGER NOT NULL DEFAULT 1 REFERENCES runtime_target(id)`
@@ -54,9 +55,11 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			session_id  TEXT    NOT NULL UNIQUE,
 			run_id      TEXT    NOT NULL UNIQUE,
 			invocation_json TEXT NOT NULL CHECK(json_valid(invocation_json)),
-			state       TEXT    NOT NULL CHECK(state IN ('%s', '%s')),
+			state       TEXT    NOT NULL CHECK(state IN ('%s', '%s', '%s')),
+			refusal     TEXT,
+			CHECK ((state = '%s') = (refusal IS NOT NULL)),
 			PRIMARY KEY(schedule_id, due_at)
-		)`, firingPending, firingAccepted),
+		)`, firingPending, firingAccepted, firingRefused, firingRefused),
 		`CREATE TRIGGER IF NOT EXISTS immutable_schedule_invocation BEFORE UPDATE OF invocation_json ON schedule_firings
 		 BEGIN SELECT RAISE(ABORT,'captured invocation is immutable'); END`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_manual_request BEFORE UPDATE OF run_id,captured_request_json ON manual_firings

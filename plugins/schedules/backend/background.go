@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
@@ -101,7 +102,11 @@ func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, h
 	if manual, ok := request.(schedule.ManualRun); ok {
 		return resumeManual(ctx, db, store, host, manual)
 	}
-	return scheduling.Dispatch(ctx, request, host, store)
+	reference, err := scheduling.Dispatch(ctx, request, host, store)
+	if occurrence, ok := request.(schedule.Occurrence); ok && errors.Is(err, protocol.ErrWorkspaceUnavailable) {
+		err = errors.Join(err, store.RefuseOccurrence(ctx, occurrence, err.Error()))
+	}
+	return reference, err
 }
 
 func resumeManual(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.ManualRun) (scheduling.RunReference, error) {

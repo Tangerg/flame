@@ -69,6 +69,11 @@ of the same firing advance the definition once. SQL guards protect the captured
 caller evidence. A database with an earlier firing schema requires a
 fresh Schedules directory. Keep the original directory separately.
 
+When Runtime refuses a cron opening because its captured workspace is
+unavailable, the backend retains that occurrence and refusal, then releases the
+next occurrence to use the current definition. A lost or unknown admission
+continues to reconcile the original request and identity.
+
 Runtime rechecks installation authority inside the atomic Session/Run opening and
 records acceptance in the same transaction. Its receipt names the accepted Run;
 it is retained even after that Session or Run is deleted. Backend acceptance then
