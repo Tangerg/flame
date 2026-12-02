@@ -335,21 +335,9 @@ func (c *composerContent) clear() {
 	clear(c.chips)
 }
 
-func (c *composerContent) draft() (authoring.Message, bool, error) {
-	editor := c.Controller()
-	if editor.Empty() && len(editor.Elements()) == 0 {
-		return authoring.Message{}, false, nil
-	}
-	message, err := c.message()
-	if err != nil {
-		return authoring.Message{}, false, err
-	}
-	return message, true, nil
-}
-
 func (c *promptComposer) persistDraft() error {
 	c.drafts.cancel()
-	message, _, err := c.draft()
+	message, err := c.message()
 	if err == nil {
 		err = c.saveDraft(message)
 	}
@@ -390,7 +378,7 @@ func (c *promptComposer) scheduleDraftPersistence() {
 		return
 	}
 	c.drafts.schedule(c.after, func() (string, authoring.Message, error) {
-		message, _, err := c.draft()
+		message, err := c.message()
 		return c.session.current.ID, message, err
 	}, func(err error) { c.report(workbenchDraft, err) })
 }

@@ -12,20 +12,20 @@ func (m Message) PreparedInput(input []protocol.ContentBlock) ([]protocol.Conten
 		if len(m.Attachments) != 0 {
 			return nil, ErrCommandInputUnavailable
 		}
-		if !m.HasText() {
+		if !m.HasTextInput() {
 			return nil, fmt.Errorf("%w: message is empty", ErrCommandInputUnavailable)
 		}
 		return []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: m.Text}}, nil
 	}
 	want := len(m.Attachments)
-	if m.HasText() {
+	if m.HasTextInput() {
 		want++
 	}
 	if len(input) != want {
 		return nil, fmt.Errorf("%w: content count does not match message", ErrCommandInputUnavailable)
 	}
 	offset := 0
-	if m.HasText() {
+	if m.HasTextInput() {
 		if !input[0].Equal(protocol.ContentBlock{Type: protocol.ContentBlockText, Text: m.Text}) {
 			return nil, fmt.Errorf("%w: text does not match message", ErrCommandInputUnavailable)
 		}

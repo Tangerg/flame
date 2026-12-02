@@ -108,7 +108,7 @@ func (r *Connection) PrepareInput(ctx context.Context, message authoring.Message
 		return nil, err
 	}
 	blocks := make([]protocol.ContentBlock, 0, 1+len(message.Attachments))
-	if message.HasText() {
+	if message.HasTextInput() {
 		blocks = append(blocks, protocol.ContentBlock{Type: protocol.ContentBlockText, Text: message.Text})
 	}
 	for _, attachment := range message.Attachments {

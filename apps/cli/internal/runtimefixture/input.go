@@ -18,7 +18,7 @@ func (*Runtime) PrepareInput(ctx context.Context, message authoring.Message) ([]
 		return nil, nil
 	}
 	var input []protocol.ContentBlock
-	if message.HasText() {
+	if message.HasTextInput() {
 		input = append(input, protocol.ContentBlock{Type: protocol.ContentBlockText, Text: message.Text})
 	}
 	for _, attachment := range message.Attachments {

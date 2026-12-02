@@ -460,7 +460,7 @@ func (a *app) submit() {
 		a.message(err.Error())
 		return
 	}
-	if message.IsEmpty() {
+	if !message.HasInput() {
 		a.sendNextQueuedIfBusy()
 		return
 	}

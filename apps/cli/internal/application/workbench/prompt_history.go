@@ -29,7 +29,7 @@ func (s *Store) MoveDraftToHistory(sessionID string, message authoring.Message) 
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
 		return err
 	}
-	if err := message.ValidateForSend(); err != nil {
+	if err := message.ValidateDraft(); err != nil {
 		return fmt.Errorf("move draft to history: %w", err)
 	}
 	s.mu.Lock()
@@ -48,9 +48,6 @@ func (s *Store) recordPromptSettlement(update sessionUpdate, message authoring.M
 	history, record, err := encodePromptHistory(candidates)
 	if err != nil {
 		return err
-	}
-	if len(history) == 0 {
-		return s.commitSessions([]sessionUpdate{update})
 	}
 	if err := s.commitSessions([]sessionUpdate{update}, record); err != nil {
 		return err
@@ -80,7 +77,7 @@ func encodePromptHistory(candidates []authoring.Message) ([]authoring.Message, R
 		size += width
 	}
 	if len(values) == 0 {
-		return nil, RecordChange{}, nil
+		return nil, RecordChange{}, fmt.Errorf("prompt exceeds the %d-byte history limit", MaxStateRecordBytes)
 	}
 	slices.Reverse(values)
 	record, err := encodeRecord(historyName, values)

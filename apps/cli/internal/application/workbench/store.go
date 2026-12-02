@@ -119,7 +119,7 @@ func (s *Store) SaveDraft(sessionID string, message authoring.Message) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	update := s.sessionUpdate(sessionID)
-	if update.draft.Equal(message) || (update.draft.IsEmpty() && message.IsEmpty()) {
+	if update.draft.Equal(message) {
 		return nil
 	}
 	update.draft = message

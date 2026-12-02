@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -165,9 +164,9 @@ func mergeSessionDraft(existing, incoming authoring.Message) (authoring.Message,
 
 	merged := existing.Clone()
 	switch {
-	case strings.TrimSpace(merged.Text) == "":
+	case merged.Text == "":
 		merged.Text = incoming.Text
-	case strings.TrimSpace(incoming.Text) == "", merged.Text == incoming.Text:
+	case incoming.Text == "", merged.Text == incoming.Text:
 	default:
 		merged.Text += "\n\n" + incoming.Text
 	}

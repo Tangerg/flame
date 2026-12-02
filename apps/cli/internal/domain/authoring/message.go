@@ -18,6 +18,9 @@ type Message struct {
 }
 
 func (m Message) ValidateForSend() error {
+	if !m.HasInput() {
+		return errors.New("message is empty")
+	}
 	if len(m.Text) > MaxMessageTextBytes {
 		return fmt.Errorf("message text has %d bytes; limit is %d", len(m.Text), MaxMessageTextBytes)
 	}
@@ -62,6 +65,8 @@ func (m Message) Equal(other Message) bool {
 	return m.Text == other.Text && slices.Equal(m.Attachments, other.Attachments)
 }
 
-func (m Message) HasText() bool { return strings.TrimSpace(m.Text) != "" }
+func (m Message) HasTextInput() bool { return strings.TrimSpace(m.Text) != "" }
 
-func (m Message) IsEmpty() bool { return !m.HasText() && len(m.Attachments) == 0 }
+func (m Message) HasInput() bool { return m.HasTextInput() || len(m.Attachments) != 0 }
+
+func (m Message) IsEmpty() bool { return m.Text == "" && len(m.Attachments) == 0 }

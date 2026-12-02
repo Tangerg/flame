@@ -159,12 +159,12 @@ func (a *app) handleEscape() bool {
 		a.runs.cancel()
 		return true
 	}
-	message, hasDraft, err := a.composer.draft()
+	message, err := a.composer.message()
 	if err != nil {
 		a.message(err.Error())
 		return true
 	}
-	if !hasDraft || !a.shell.PromptFocused() {
+	if message.IsEmpty() || !a.shell.PromptFocused() {
 		a.confirmation.Reset()
 		return false
 	}
@@ -218,12 +218,12 @@ func (a *app) handleCancelGesture() {
 	if a.lifecycle.cancelSessionChange() {
 		return
 	}
-	message, hasDraft, err := a.composer.draft()
+	message, err := a.composer.message()
 	if err != nil {
 		a.message(err.Error())
 		return
 	}
-	if hasDraft {
+	if !message.IsEmpty() {
 		if err := a.retireDraft(message); err != nil {
 			a.message("draft clear blocked: " + err.Error())
 			return

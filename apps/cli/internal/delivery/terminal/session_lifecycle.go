@@ -160,7 +160,7 @@ func (l *sessionLifecycle) prepareSessionInstallation(snapshot conversation.Sess
 }
 
 func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session) (workbench.ActivatedSession, error) {
-	current, _, err := l.composer.draft()
+	current, err := l.composer.message()
 	if err != nil {
 		return workbench.ActivatedSession{}, err
 	}

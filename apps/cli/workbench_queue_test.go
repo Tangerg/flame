@@ -72,11 +72,22 @@ func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 	if retired, err := queue.SettleDispatch(sessionID, first.CommandID); err != nil || !retired {
 		t.Fatalf("acknowledged prompt retirement = %t, %v", retired, err)
 	}
+	savedDraft := authoring.Message{Text: "still editing"}
+	if err := store.SaveDraft(sessionID, savedDraft); err != nil {
+		t.Fatal(err)
+	}
+	pasted := authoring.Message{Text: strings.Repeat("x", workbench.MaxStateRecordBytes)}
+	if err := store.MoveDraftToHistory(sessionID, pasted); err == nil {
+		t.Fatal("cleared a draft that could not fit in history")
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	reopened := open()
+	if draft, ok := reopened.Draft(sessionID); !ok || !draft.Equal(savedDraft) {
+		t.Fatal("failed history move lost the saved draft")
+	}
 	history := reopened.History()
 	if len(history) != retainedPrompts || !history[0].Equal(prompt(1)) || !history[len(history)-1].Equal(message) {
 		t.Fatalf("reopened history has %d prompts and did not retain the newest entries", len(history))

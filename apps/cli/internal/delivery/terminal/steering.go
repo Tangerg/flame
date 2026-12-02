@@ -39,7 +39,7 @@ func (s *steerDesk) steerRequest(instruction string) (authoring.SteerRun, author
 	if runID == "" || segmentID == "" || observed.Phase() != conversation.Running {
 		return authoring.SteerRun{}, authoring.Message{}, errors.New("no observed run segment is available to steer")
 	}
-	draft, _, err := s.composer.draft()
+	draft, err := s.composer.message()
 	if err != nil {
 		return authoring.SteerRun{}, authoring.Message{}, err
 	}
@@ -86,7 +86,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 				s.drainQueue()
 				return
 			}
-			current, _, err := s.composer.draft()
+			current, err := s.composer.message()
 			if err != nil || !current.Equal(sourceDraft) {
 				s.notify("steer preparation canceled because the draft changed")
 				s.drainQueue()
@@ -188,7 +188,7 @@ func (s *steerDesk) acknowledgeSteer(pending workbench.PendingSteer) error {
 }
 
 func (s *steerDesk) rejectSteer(pending workbench.PendingSteer) (authoring.Message, error) {
-	current, _, err := s.composer.draft()
+	current, err := s.composer.message()
 	if err != nil {
 		return authoring.Message{}, fmt.Errorf("read composer for attachment recovery: %w", err)
 	}

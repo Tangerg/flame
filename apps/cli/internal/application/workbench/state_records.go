@@ -42,7 +42,7 @@ func (s *Store) loadState() error {
 		return fmt.Errorf("load prompt history: %w", err)
 	}
 	for index, message := range s.history {
-		if err := message.ValidateForSend(); err != nil {
+		if err := message.ValidateDraft(); err != nil {
 			return fmt.Errorf("load prompt history entry %d: %w", index+1, err)
 		}
 	}

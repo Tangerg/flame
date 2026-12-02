@@ -152,6 +152,23 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if len(stashes) != 1 || stashes[0].Message.Text != wantDraft {
 		t.Fatal("stashed draft did not retain the recovered text")
 	}
+	if err := edited.SaveDraft(created.ID, stashes[0].Message); err != nil {
+		t.Fatal(err)
+	}
+	if err := edited.MoveDraftToHistory(created.ID, stashes[0].Message); err != nil {
+		t.Fatalf("clear the recovered draft into prompt history: %v", err)
+	}
+	if err := edited.Close(); err != nil {
+		t.Fatal(err)
+	}
+	edited = openTestWorkbench(t, directory)
+	if _, exists := edited.Draft(created.ID); exists {
+		t.Fatal("cleared draft survived the move to history")
+	}
+	history := edited.History()
+	if len(history) == 0 || history[len(history)-1].Text != wantDraft {
+		t.Fatal("cleared draft was lost when prompt history reopened")
+	}
 	amended := authoring.Message{Text: droppedInput}
 	if err := edited.SaveDraft(created.ID, amended); err != nil {
 		t.Fatal(err)

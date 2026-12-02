@@ -297,7 +297,7 @@ func (a *app) runCommand(name, argument string, accept func()) {
 }
 
 func (a *app) pendingDraft() (bool, error) {
-	message, _, err := a.composer.draft()
+	message, err := a.composer.message()
 	if err != nil {
 		return false, err
 	}

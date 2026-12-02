@@ -21,11 +21,11 @@ func (c *promptComposer) moveDraftToHistory(message authoring.Message) error {
 }
 
 func (c *promptComposer) stashPrompt() error {
-	message, present, err := c.draft()
+	message, err := c.message()
 	if err != nil {
 		return err
 	}
-	if !present {
+	if message.IsEmpty() {
 		return errors.New("the composer has no prompt to stash")
 	}
 	sessionID := c.session.current.ID
@@ -58,9 +58,9 @@ func (c *promptComposer) showPromptStashes() {
 }
 
 func (c *promptComposer) applyPromptStash(identity string) error {
-	if _, present, err := c.draft(); err != nil {
+	if draft, err := c.message(); err != nil {
 		return err
-	} else if present {
+	} else if !draft.IsEmpty() {
 		return errors.New("the composer is not empty; stash or clear it before applying another prompt")
 	}
 	stash, err := c.findPromptStash(identity)

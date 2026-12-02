@@ -204,6 +204,65 @@ func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testin
 	}
 }
 
+func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
+	if !ptytest.Supported() {
+		t.Skip("no pty on this platform")
+	}
+	binary := buildProductionBinary(t)
+	capture := filepath.Join(t.TempDir(), "editor-input.md")
+	environment := terminalTestEnvironment(t, map[string]string{
+		"TERM": "xterm-256color", "XDG_CONFIG_HOME": t.TempDir(),
+		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
+		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1",
+		"FLAME_EDITOR":            `sh -c 'cp "$1" "$FLAME_TEST_EDITOR_INPUT"' sh`,
+		"FLAME_TEST_EDITOR_INPUT": capture,
+	})
+	workspace := t.TempDir()
+	endpoint := runtimefixture.StartService(t, workspace, environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	open := func(flags ...string) *ptytest.Session {
+		t.Helper()
+		session, err := ptytest.Start(t.Context(), ptytest.Config{
+			Size: ptytest.Size{Cols: 96, Rows: 28}, Env: environment,
+		}, binary, append(flags, "--mouse=false", "--notifications=false")...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = session.Close() })
+		waitForVisibleTerminalText(t, session, "Flame CLI")
+		return session
+	}
+	first := open("--workspace", workspace)
+	const indentation = "    \n  "
+	writeTerminalInput(t, first, "\x1b[200~"+indentation+"\x1b[201~\x05")
+	waitForVisibleTerminalText(t, first, "updated prompt from external editor")
+	quitInteractiveSession(t, first)
+	catalog := decodeCommandJSON[struct {
+		Items []protocol.Session `json:"items"`
+	}](t,
+		runTestBinary(t, binary, environment, "sessions", "ls", "--json"), "session catalog")
+	if len(catalog.Items) != 1 {
+		t.Fatalf("session count = %d; want one", len(catalog.Items))
+	}
+	reopened := open("--session", catalog.Items[0].ID)
+	writeTerminalInput(t, reopened, "\r\x05")
+	waitForVisibleTerminalText(t, reopened, "updated prompt from external editor")
+	quitInteractiveSession(t, reopened)
+	got, err := os.ReadFile(capture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != indentation {
+		t.Fatalf("reopened draft = %q; want %q", got, indentation)
+	}
+	snapshot := decodeCommandJSON[struct {
+		Runs []struct{} `json:"runs"`
+	}](t, runTestBinary(t, binary, environment, "sessions", "show", catalog.Items[0].ID, "--json"), "session")
+	if len(snapshot.Runs) != 0 {
+		t.Fatal("pressing Enter on an indentation-only draft started a run")
+	}
+}
+
 func requireSubmittedInputSequence(t *testing.T, binary string, size ptytest.Size, test submittedInputCase) {
 	t.Helper()
 	session, err := ptytest.Start(t.Context(), ptytest.Config{
