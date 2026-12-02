@@ -21,7 +21,7 @@ import (
 
 func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
-	host, _, stores := openProtocolRuntimeWithStores(t, newReplyStub("unused"))
+	host, api, stores := openProtocolRuntimeWithStores(t, newReplyStub("unused"))
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)
@@ -45,11 +45,17 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
+		request.Options.Model = "requested"
+		captured, err := modelref.CaptureChatRequest(request)
+		if err != nil {
+			t.Fatal(err)
+		}
 		id := fmt.Sprintf("usage_model_%d", index)
-		invocation := modelref.EndpointInvocation{ID: "endpoint_" + id, Caller: framecall.Invocation{ID: id, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeCall, Reference: id}}, Provider: provider, Model: "requested", SessionID: testsupport.MustSessionID(sessionID), StartedAt: now, Request: modelref.ChatEndpointRequest{Chat: request}}
+		invocation := modelref.EndpointInvocation{ID: "endpoint_" + id, Caller: framecall.Invocation{ID: id, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeCall, Reference: id}}, Provider: provider, Model: "requested", SessionID: testsupport.MustSessionID(sessionID), StartedAt: now, Request: captured}
 		if err := stores.ModelInvocations.StartEndpointInvocation(t.Context(), invocation, ""); err != nil {
 			t.Fatal(err)
 		}
+		request.Options.Model = "reused after dispatch"
 		message := chat.NewAssistantMessage(chat.NewTextPart("known"))
 		response := &chat.Response{Output: &chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, Metadata: &chat.ResponseMetadata{Model: model, Usage: &chat.Usage{InputTokens: 10}}}
 		outcome := modelref.EndpointOutcome{Response: modelref.ChatEndpointResponse{Chat: response}, FinishedAt: now}
@@ -61,6 +67,10 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 		}
 		if err := stores.ModelInvocations.SettleEndpointInvocation(t.Context(), invocation, outcome); err != nil {
 			t.Fatal(err)
+		}
+		physical, err := api.ListModelEndpoints(t.Context(), protocol.ListModelEndpointsRequest{ParentCallID: id})
+		if err != nil || len(physical.Data) != 1 || physical.Data[0].Request != captured.JSON().String() {
+			t.Fatalf("physical request after caller reuse = %+v, %v", physical, err)
 		}
 	}
 	read := endpoint.Invoke(t.Context(), delivery.UsageSession, protocol.SessionUsageRequest{SessionID: sessionID}, options)

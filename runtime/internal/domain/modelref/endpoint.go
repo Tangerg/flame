@@ -3,7 +3,6 @@ package modelref
 import (
 	json "encoding/json/v2"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
@@ -34,40 +33,55 @@ func (k EndpointKind) Validate() error {
 	}
 }
 
-type EndpointRequest interface {
-	Kind() EndpointKind
-	validate() error
-	clone() EndpointRequest
+// The journal owns the request as it was sent, even if the SDK caller reuses its buffers.
+type EndpointRequest struct {
+	kind     EndpointKind
+	document framevalue.JSON
 }
 
-type ChatEndpointRequest struct{ Chat *chat.Request }
+func CaptureChatRequest(request *chat.Request) (EndpointRequest, error) {
+	return captureEndpointRequest(EndpointChat, request)
+}
 
-type EmbeddingEndpointRequest struct{ Embedding *embedding.Request }
+func CaptureEmbeddingRequest(request *embedding.Request) (EndpointRequest, error) {
+	return captureEndpointRequest(EndpointEmbedding, request)
+}
 
-func (ChatEndpointRequest) Kind() EndpointKind      { return EndpointChat }
-func (EmbeddingEndpointRequest) Kind() EndpointKind { return EndpointEmbedding }
-
-func (r ChatEndpointRequest) validate() error {
-	if r.Chat == nil {
-		return errors.New("modelref: chat endpoint requires a chat request")
+func captureEndpointRequest(kind EndpointKind, request interface{ Validate() error }) (EndpointRequest, error) {
+	if err := request.Validate(); err != nil {
+		return EndpointRequest{}, err
 	}
-	return r.Chat.Validate()
-}
-
-func (r EmbeddingEndpointRequest) validate() error {
-	if r.Embedding == nil {
-		return errors.New("modelref: embedding endpoint requires an embedding request")
+	data, err := json.Marshal(request, json.FormatNilSliceAsNull(true), json.FormatNilMapAsNull(true))
+	if err != nil {
+		return EndpointRequest{}, err
 	}
-	return r.Embedding.Validate()
+	document, err := framevalue.ParseJSON(data)
+	if err != nil {
+		return EndpointRequest{}, err
+	}
+	return EndpointRequest{kind: kind, document: document}, nil
 }
 
-func (r ChatEndpointRequest) clone() EndpointRequest {
-	return ChatEndpointRequest{Chat: r.Chat.Clone()}
+func RestoreEndpointRequest(kind EndpointKind, document framevalue.JSON) (EndpointRequest, error) {
+	var request interface{ Validate() error }
+	switch kind {
+	case EndpointChat:
+		request = new(chat.Request)
+	case EndpointEmbedding:
+		request = new(embedding.Request)
+	default:
+		return EndpointRequest{}, kind.Validate()
+	}
+	if err := json.Unmarshal(document.Bytes(), request, json.RejectUnknownMembers(true)); err != nil {
+		return EndpointRequest{}, err
+	}
+	if err := request.Validate(); err != nil {
+		return EndpointRequest{}, err
+	}
+	return EndpointRequest{kind: kind, document: document}, nil
 }
 
-func (r EmbeddingEndpointRequest) clone() EndpointRequest {
-	return EmbeddingEndpointRequest{Embedding: cloneEmbeddingRequest(r.Embedding)}
-}
+func (r EndpointRequest) JSON() framevalue.JSON { return r.document }
 
 type EndpointResponse interface {
 	Kind() EndpointKind
@@ -119,7 +133,7 @@ type EndpointInvocation struct {
 	StartedAt time.Time
 }
 
-func (i EndpointInvocation) Kind() EndpointKind { return i.Request.Kind() }
+func (i EndpointInvocation) Kind() EndpointKind { return i.Request.kind }
 
 const MaximumInvocationIDCharacters = 256
 
@@ -148,14 +162,7 @@ func (i EndpointInvocation) Validate() error {
 	if err := selection.ValidateExact(); err != nil {
 		return err
 	}
-	switch i.Request.(type) {
-	case nil:
-		return errors.New("modelref: endpoint invocation requires a request")
-	case ChatEndpointRequest, EmbeddingEndpointRequest:
-		return i.Request.validate()
-	default:
-		return errors.New("modelref: endpoint request must be a value variant")
-	}
+	return i.Request.document.Validate()
 }
 
 type InvocationState string
@@ -261,16 +268,14 @@ func embeddingReportedUsage(response *embedding.Response) *chat.Usage {
 }
 
 type EndpointRecord struct {
-	Cost           accounting.Cost
-	RunID          identity.RunID
-	SegmentID      identity.SegmentID
-	Invocation     EndpointInvocation
-	State          InvocationState
-	Failure        string
-	FinishedAt     time.Time
-	InvocationJSON framevalue.JSON
-	RequestJSON    framevalue.JSON
-	ResponseJSON   framevalue.JSON
+	Cost         accounting.Cost
+	RunID        identity.RunID
+	SegmentID    identity.SegmentID
+	Invocation   EndpointInvocation
+	State        InvocationState
+	Failure      string
+	FinishedAt   time.Time
+	ResponseJSON framevalue.JSON
 }
 
 type EndpointObservation struct {
@@ -339,17 +344,11 @@ func RestoreEndpointObservation(record EndpointRecord) (EndpointObservation, err
 			return zero, err
 		}
 	}
-	if err := record.InvocationJSON.Validate(); err != nil {
-		return zero, err
-	}
-	if err := record.RequestJSON.Validate(); err != nil {
-		return zero, err
-	}
 	known := record.ResponseJSON.String() != ""
 	if err := validateEndpointEvidence(record.State, known, record.Failure, record.Invocation.StartedAt, record.FinishedAt); err != nil {
 		return zero, err
 	}
-	observation := EndpointObservation{record: cloneEndpointRecord(record), servedModel: record.Invocation.Model}
+	observation := EndpointObservation{record: record, servedModel: record.Invocation.Model}
 	if known {
 		var err error
 		observation, err = observation.withKnownResponse()
@@ -406,7 +405,7 @@ func (o EndpointObservation) Validate() error            { return o.record.State
 func (o EndpointObservation) State() InvocationState     { return o.record.State }
 func (o EndpointObservation) HasResponse() bool          { return o.record.State.HasResponse() }
 func (o EndpointObservation) Open() bool                 { return o.record.State == InvocationStarted }
-func (o EndpointObservation) Snapshot() EndpointRecord   { return cloneEndpointRecord(o.record) }
+func (o EndpointObservation) Snapshot() EndpointRecord   { return o.record }
 func (o EndpointObservation) Response() *chat.Response   { return o.response.Clone() }
 func (o EndpointObservation) ServedModel() string        { return o.servedModel }
 func (o EndpointObservation) ReportedUsage() *chat.Usage { return cloneEndpointUsage(o.reportedUsage) }
@@ -455,17 +454,6 @@ func cloneEndpointUsage(usage *chat.Usage) *chat.Usage {
 	}
 	value := usage.Clone()
 	return &value
-}
-
-func cloneEndpointRecord(record EndpointRecord) EndpointRecord {
-	if record.Invocation.Request != nil {
-		record.Invocation.Request = record.Invocation.Request.clone()
-	}
-	return record
-}
-
-func cloneEmbeddingRequest(r *embedding.Request) *embedding.Request {
-	return &embedding.Request{Texts: slices.Clone(r.Texts), Options: r.Options.Clone()}
 }
 
 type InvocationPageAnchor struct {

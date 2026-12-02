@@ -48,10 +48,7 @@ func presentModelEndpoint(observation modelref.EndpointObservation) (protocol.Mo
 		return protocol.ModelEndpointInvocation{}, err
 	}
 	row := observation.Snapshot()
-	if err := row.RequestJSON.Validate(); err != nil {
-		return protocol.ModelEndpointInvocation{}, err
-	}
-	value := protocol.ModelEndpointInvocation{CostUSD: row.Cost.OptionalUSD(), ID: row.Invocation.ID, Kind: modelEndpointKinds.mustWire(row.Invocation.Kind()), Caller: row.Invocation.Caller, Provider: row.Invocation.Provider, Model: row.Invocation.Model, SessionID: row.Invocation.SessionID.String(), RunID: row.RunID.String(), SegmentID: row.SegmentID.String(), Request: row.RequestJSON.String(), Failure: row.Failure, State: modelInvocationStates.mustWire(row.State), StartedAt: row.Invocation.StartedAt, SettledAt: row.FinishedAt}
+	value := protocol.ModelEndpointInvocation{CostUSD: row.Cost.OptionalUSD(), ID: row.Invocation.ID, Kind: modelEndpointKinds.mustWire(row.Invocation.Kind()), Caller: row.Invocation.Caller, Provider: row.Invocation.Provider, Model: row.Invocation.Model, SessionID: row.Invocation.SessionID.String(), RunID: row.RunID.String(), SegmentID: row.SegmentID.String(), Request: row.Invocation.Request.JSON().String(), Failure: row.Failure, State: modelInvocationStates.mustWire(row.State), StartedAt: row.Invocation.StartedAt, SettledAt: row.FinishedAt}
 	if observation.HasResponse() {
 		if err := row.ResponseJSON.Validate(); err != nil {
 			return protocol.ModelEndpointInvocation{}, err

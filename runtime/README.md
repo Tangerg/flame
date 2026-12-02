@@ -2980,6 +2980,8 @@ remain provider observations rather than conclusions inferred from equal hashes.
 ## Physical model evidence and accounting
 
 `modelref` admits each physical endpoint observation as an immutable value.
+At dispatch it captures the validated Scope request as JSON. Audits and recovery
+read that document even if the provider or its caller later reuses the SDK request.
 The captured provider response owns reported token counts for chat and embedding
 calls. A completed logical call keeps its usage receipt. A logical call that
 failed after the provider responded keeps the full response and reads its usage

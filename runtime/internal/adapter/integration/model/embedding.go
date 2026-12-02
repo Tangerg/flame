@@ -83,9 +83,6 @@ func (e *Embedder) Embed(ctx context.Context, texts []string) ([][]float32, erro
 		return nil, err
 	}
 	request.Options.Model = e.selection.Model()
-	if err := request.Validate(); err != nil {
-		return nil, err
-	}
 	invocation, err := e.start(ctx, request)
 	if err != nil {
 		return nil, err
@@ -131,7 +128,11 @@ func (e *Embedder) start(ctx context.Context, request *embedding.Request) (model
 	if err != nil {
 		return modelref.EndpointInvocation{}, err
 	}
-	invocation := modelref.EndpointInvocation{ID: modelref.NewEndpointID(uuid.NewString()), Caller: caller, Provider: e.selection.Provider(), Model: e.selection.Model(), SessionID: executionctx.SessionID(ctx), Request: modelref.EmbeddingEndpointRequest{Embedding: cloneEmbeddingRequest(request)}, StartedAt: time.Now().UTC()}
+	captured, err := modelref.CaptureEmbeddingRequest(request)
+	if err != nil {
+		return modelref.EndpointInvocation{}, err
+	}
+	invocation := modelref.EndpointInvocation{ID: modelref.NewEndpointID(uuid.NewString()), Caller: caller, Provider: e.selection.Provider(), Model: e.selection.Model(), SessionID: executionctx.SessionID(ctx), Request: captured, StartedAt: time.Now().UTC()}
 	if err := invocation.Validate(); err != nil {
 		return modelref.EndpointInvocation{}, err
 	}

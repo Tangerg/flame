@@ -3,11 +3,8 @@ package persistence
 import (
 	"context"
 	"database/sql"
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"reflect"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
@@ -20,8 +17,6 @@ import (
 
 	framecall "github.com/Tangerg/frame/call"
 	framevalue "github.com/Tangerg/frame/value"
-	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/embedding"
 )
 
 const endpointObservationColumns = `call_id,started_at,endpoint_json,state,finished_at,outcome_evidence,endpoint_failure,COALESCE(run_id,''),COALESCE(segment_id,''),endpoint_cost_nano_usd`
@@ -33,33 +28,40 @@ type storedEndpointInvocation struct {
 	Provider  string                `json:"provider"`
 	Model     string                `json:"model"`
 	SessionID identity.SessionID    `json:"sessionId,omitzero"`
-	Request   *chat.Request         `json:"request,omitzero"`
-	Embedding *embedding.Request    `json:"embedding,omitzero"`
+	Request   framevalue.JSON       `json:"request,omitzero"`
+	Embedding framevalue.JSON       `json:"embedding,omitzero"`
 	StartedAt time.Time             `json:"startedAt"`
 }
 
 func storeEndpointInvocation(value modelref.EndpointInvocation) storedEndpointInvocation {
 	stored := storedEndpointInvocation{ID: value.ID, Kind: value.Kind(), Caller: value.Caller, Provider: value.Provider, Model: value.Model, SessionID: value.SessionID, StartedAt: value.StartedAt}
-	switch request := value.Request.(type) {
-	case modelref.ChatEndpointRequest:
-		stored.Request = request.Chat
-	case modelref.EmbeddingEndpointRequest:
-		stored.Embedding = request.Embedding
+	switch value.Kind() {
+	case modelref.EndpointChat:
+		stored.Request = value.Request.JSON()
+	case modelref.EndpointEmbedding:
+		stored.Embedding = value.Request.JSON()
 	}
 	return stored
 }
 
 func (s storedEndpointInvocation) invocation() (modelref.EndpointInvocation, error) {
-	value := modelref.EndpointInvocation{ID: s.ID, Caller: s.Caller, Provider: s.Provider, Model: s.Model, SessionID: s.SessionID, StartedAt: s.StartedAt}
+	var document framevalue.JSON
 	switch {
-	case s.Kind == modelref.EndpointChat && s.Embedding == nil:
-		value.Request = modelref.ChatEndpointRequest{Chat: s.Request}
-	case s.Kind == modelref.EndpointEmbedding && s.Request == nil:
-		value.Request = modelref.EmbeddingEndpointRequest{Embedding: s.Embedding}
+	case s.Kind == modelref.EndpointChat && s.Embedding.String() == "":
+		document = s.Request
+	case s.Kind == modelref.EndpointEmbedding && s.Request.String() == "":
+		document = s.Embedding
 	default:
 		return modelref.EndpointInvocation{}, errors.New("sqlite: stored endpoint request does not match its kind")
 	}
-	return value, nil
+	request, err := modelref.RestoreEndpointRequest(s.Kind, document)
+	if err != nil {
+		return modelref.EndpointInvocation{}, err
+	}
+	return modelref.EndpointInvocation{
+		ID: s.ID, Caller: s.Caller, Provider: s.Provider, Model: s.Model,
+		SessionID: s.SessionID, StartedAt: s.StartedAt, Request: request,
+	}, nil
 }
 
 func encodeEndpointInvocation(value modelref.EndpointInvocation) ([]byte, error) {
@@ -254,38 +256,6 @@ func (m *ModelInvocationStore) PageEndpointInvocations(ctx context.Context, pare
 	})
 }
 
-type storedEndpointRequest struct {
-	Request   jsontext.Value `json:"request"`
-	Embedding jsontext.Value `json:"embedding"`
-}
-
-func (r storedEndpointRequest) of(kind modelref.EndpointKind) (framevalue.JSON, error) {
-	if kind == modelref.EndpointEmbedding {
-		return framevalue.ParseJSON(r.Embedding)
-	}
-	return framevalue.ParseJSON(r.Request)
-}
-
-func decodeEndpointInvocation(encoded []byte, value *modelref.EndpointRecord) error {
-	var err error
-	if value.InvocationJSON, err = framevalue.ParseJSON(encoded); err != nil {
-		return err
-	}
-	var admission storedEndpointInvocation
-	if err := decodeStoredJSON(encoded, &admission); err != nil {
-		return err
-	}
-	if value.Invocation, err = admission.invocation(); err != nil {
-		return err
-	}
-	var request storedEndpointRequest
-	if err := json.Unmarshal(encoded, &request); err != nil {
-		return err
-	}
-	value.RequestJSON, err = request.of(admission.Kind)
-	return err
-}
-
 func scanEndpointObservation(row scanRow) (modelref.EndpointObservation, error) {
 	var err error
 	var value modelref.EndpointRecord
@@ -301,7 +271,11 @@ func scanEndpointObservation(row scanRow) (modelref.EndpointObservation, error) 
 	if value.Cost, err = accounting.CostFromOptionalNanoUSD(costNanoUSD); err != nil {
 		return modelref.EndpointObservation{}, fmt.Errorf("sqlite: decode model invocation cost: %w", err)
 	}
-	if err := decodeEndpointInvocation([]byte(encoded), &value); err != nil {
+	var admission storedEndpointInvocation
+	if err := decodeStoredJSON([]byte(encoded), &admission); err != nil {
+		return modelref.EndpointObservation{}, err
+	}
+	if value.Invocation, err = admission.invocation(); err != nil {
 		return modelref.EndpointObservation{}, err
 	}
 	if value.Invocation.ID != id || value.Invocation.StartedAt.UTC().UnixNano() != startedAt {
@@ -384,7 +358,7 @@ func (m *ModelInvocationStore) RecoverModelInvocation(ctx context.Context, aband
 			return errors.New("sqlite: recovered model purpose changed")
 		}
 		if source != nil {
-			if err := m.validateEndpointProjection(ctx, *source); err != nil {
+			if err := m.validateRecoveryEndpoint(ctx, callID, *source); err != nil {
 				return err
 			}
 		}
@@ -397,18 +371,14 @@ func (m *ModelInvocationStore) RecoverModelInvocation(ctx context.Context, aband
 		if err := instant.Validate(startedAt, finishedAt); err != nil {
 			return err
 		}
-		record := source.Snapshot()
-		if err := record.ResponseJSON.Validate(); err != nil {
-			return err
-		}
-		if err := record.InvocationJSON.Validate(); err != nil {
-			return err
-		}
-		result, err := m.db.connection(ctx).ExecContext(ctx, `WITH evidence AS (
-	 SELECT outcome_evidence FROM model_invocations WHERE call_id=? AND endpoint_json=? AND session_id=? AND run_id=? AND segment_id=?
-	 AND state=? AND finished_at=? AND outcome_evidence=? AND endpoint_cost_nano_usd IS ? AND endpoint_failure=?)
-	 UPDATE model_invocations SET state=?,finished_at=?,outcome_evidence=(SELECT outcome_evidence FROM evidence)
-	 WHERE call_id=? AND session_id=? AND run_id=? AND segment_id=? AND state=? AND started_at=? AND endpoint_json IS NULL AND EXISTS(SELECT 1 FROM evidence)`, record.Invocation.ID, record.InvocationJSON.String(), sessionID, runID, segmentID, record.State, record.FinishedAt.UTC().UnixNano(), record.ResponseJSON.String(), record.Cost.OptionalNanoUSD(), record.Failure, string(modelref.InvocationFailed), finishedAt.UTC().UnixNano(), callID, sessionID, runID, segmentID, string(modelref.InvocationStarted), startedAt.UTC().UnixNano())
+		result, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE model_invocations AS logical
+	SET state=?,finished_at=?,outcome_evidence=physical.outcome_evidence FROM model_invocations AS physical
+	WHERE logical.call_id=? AND logical.session_id=? AND logical.run_id=? AND logical.segment_id=?
+	AND logical.state=? AND logical.started_at=? AND logical.endpoint_json IS NULL
+	AND physical.call_id=? AND physical.session_id=logical.session_id
+	AND physical.run_id=logical.run_id AND physical.segment_id=logical.segment_id`,
+			string(modelref.InvocationFailed), finishedAt.UTC().UnixNano(), callID, sessionID, runID, segmentID,
+			string(modelref.InvocationStarted), startedAt.UTC().UnixNano(), source.Snapshot().Invocation.ID)
 		if err != nil {
 			return err
 		}
@@ -493,25 +463,25 @@ func (m *ModelInvocationStore) ListIndependentEndpoints(ctx context.Context) ([]
 	})
 }
 
-func (m *ModelInvocationStore) validateEndpointProjection(ctx context.Context, expected modelref.EndpointObservation) error {
+func (m *ModelInvocationStore) validateRecoveryEndpoint(ctx context.Context, callerID string, expected modelref.EndpointObservation) error {
 	record := expected.Snapshot()
-	source, found, err := m.EndpointForCaller(ctx, record.Invocation.Caller.ID)
+	source, found, err := m.EndpointForCaller(ctx, callerID)
 	if err != nil {
 		return err
 	}
-	if !found || record.RunID.IsZero() || !reflect.DeepEqual(source.Snapshot(), record) {
-		return errors.New("sqlite: independent endpoint recovery source changed")
+	if !found || record.RunID.IsZero() || source.Snapshot() != record {
+		return errors.New("sqlite: model endpoint recovery source changed")
 	}
 	return nil
 }
 
 func (m *ModelInvocationStore) ValidateIndependentEndpoint(ctx context.Context, expected modelref.EndpointObservation) error {
 	return m.db.read(ctx, func(ctx context.Context) error {
-		if err := m.validateEndpointProjection(ctx, expected); err != nil {
+		if err := m.validateRecoveryEndpoint(ctx, expected.CallerID(), expected); err != nil {
 			return err
 		}
 		var logical int
-		if err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT count(*) FROM model_invocations WHERE call_id=? AND endpoint_json IS NULL`, expected.Snapshot().Invocation.Caller.ID).Scan(&logical); err != nil {
+		if err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT count(*) FROM model_invocations WHERE call_id=? AND endpoint_json IS NULL`, expected.CallerID()).Scan(&logical); err != nil {
 			return err
 		}
 		if logical != 0 {

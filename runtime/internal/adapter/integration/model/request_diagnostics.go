@@ -81,15 +81,11 @@ func (d RequestDiagnostics) FirstChangedMessage(next RequestDiagnostics) int {
 	return -1
 }
 
-func logRequestDiagnostics(ctx context.Context, invocation modelref.EndpointInvocation) {
+func logRequestDiagnostics(ctx context.Context, invocation modelref.EndpointInvocation, request *chat.Request) {
 	if !slog.Default().Enabled(ctx, slog.LevelDebug) {
 		return
 	}
-	request, chatRequest := invocation.Request.(modelref.ChatEndpointRequest)
-	if !chatRequest {
-		return
-	}
-	diagnostic, err := DescribeRequest(request.Chat)
+	diagnostic, err := DescribeRequest(request)
 	if err != nil {
 		slog.DebugContext(ctx, "model request diagnostics unavailable", telemetry.EndpointID(invocation.ID), telemetry.Error(err))
 		return
