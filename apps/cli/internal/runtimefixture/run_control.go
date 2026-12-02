@@ -205,7 +205,7 @@ func (r *Runtime) activateResumeLocked(ctx context.Context, message *authoring.M
 	}
 	r.recordAnswersLocked(run, prepared.answers)
 	for _, block := range answeredQuestions {
-		persistBlock(session, run.id, block)
+		session.persistBlock(block)
 	}
 	run.interrupts = nil
 	run.status = protocol.RunStatusRunning

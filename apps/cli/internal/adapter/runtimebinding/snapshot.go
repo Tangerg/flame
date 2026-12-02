@@ -81,12 +81,12 @@ func (r *Connection) readEarlierItems(ctx context.Context, snapshot *protocol.Se
 	}
 	var history []protocol.Item
 	for cursor := snapshot.BeforeItems; cursor != ""; {
-		page, err := r.client.ListItems(ctx, protocol.ListItemsRequest{
+		page, err := r.readItemPage(ctx, protocol.ListItemsRequest{
 			Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: snapshot.Session.ID},
 			Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: cursor},
-		}, r.callOptions())
+		})
 		if err != nil {
-			return classifyError(err)
+			return err
 		}
 		for _, run := range page.Runs {
 			if _, shown := runsByID[run.ID]; !shown {

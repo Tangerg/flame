@@ -32,6 +32,9 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = client.Close() })
 	const sessionID = "ses_timeline"
+	const firstRequest = "A question from the oldest run"
+	const firstAnswer = "The saved answer from the oldest run"
+	const latestRequest = "The newest request"
 	createdAt := time.Date(2026, time.July, 7, 10, 0, 0, 0, time.UTC)
 	const runCount = 3
 	artifact := protocol.SessionArtifact{
@@ -43,7 +46,7 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 		Messages: []jsontext.Value{}, ToolResults: []protocol.ArtifactToolResult{},
 	}
 	for index := range runCount {
-		id := fmt.Sprintf("run_timeline_%d", index+1)
+		id := fmt.Sprintf("run_%d_timeline", index+1)
 		openedAt := createdAt.Add(time.Duration(index) * time.Second)
 		closedAt := openedAt.Add(time.Second)
 		artifact.Runs = append(artifact.Runs, protocol.ArtifactRun{
@@ -54,14 +57,27 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 			},
 			MessageMark: new(0), CreatedAt: openedAt, FinishedAt: closedAt, UpdatedAt: closedAt,
 		})
+		request := latestRequest
+		switch index {
+		case 0:
+			request = firstRequest
+		case 1:
+			request = strings.Repeat("Earlier text ", 100_000)
+		}
 		artifact.Items = append(artifact.Items, protocol.ArtifactItem{
 			ID: fmt.Sprintf("item_timeline_%d", index+1), RunID: id,
 			Type: protocol.ItemTypeUserMessage, Status: protocol.ItemStatusCompleted,
 			InputOrigin: protocol.UserInputOpening, CreatedAt: openedAt,
-			Content: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "A retained request"}},
+			Content: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: request}},
 		})
+		if index == 0 {
+			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
+				ID: "item_timeline_first_answer", RunID: id, Type: protocol.ItemTypeAgentMessage,
+				Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseFinalAnswer, CreatedAt: closedAt,
+				Content: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: firstAnswer}},
+			})
+		}
 	}
-	artifact.Items[len(artifact.Items)-1].Content[0].Text = strings.Repeat("Recent text ", 100_000)
 	discovery, err := client.Discover(t.Context(), protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -85,10 +101,14 @@ func TestProductionTerminalTimelineReadsTheOlderRunsOnDemand(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = terminal.Close() })
-	waitForVisibleTerminalText(t, terminal, "Ask flame")
-	writeTerminalInput(t, terminal, "/timeline")
+	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
+	writeTerminalInput(t, terminal, "/timeline\r")
 	waitForVisibleTerminalText(t, terminal, "Current session timeline", "Run 1 of 3", "Run 3 of 3")
+	writeTerminalInput(t, terminal, "run_1_")
+	waitForVisibleTerminalText(t, terminal, "Run 1 of 3", "1/3")
 	writeTerminalInput(t, terminal, "\r")
-	waitForVisibleTerminalText(t, terminal, "that run no longer has retained transcript output")
+	waitForVisibleTerminalText(t, terminal, "Reader", firstRequest, firstAnswer)
+	writeTerminalInput(t, terminal, "\x1b")
+	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	quitInteractiveSession(t, terminal)
 }

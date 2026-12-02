@@ -3,6 +3,7 @@ package terminal
 import (
 	"strings"
 
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -296,23 +297,30 @@ func (t *transcriptView) readerTargetForSelected() (readerTarget, bool) {
 	if entry == nil || entry.content == nil {
 		return readerTarget{}, false
 	}
-	switch tool := entry.content.(type) {
+	return readerTargetForBlock(entry.content, t.readerWidth())
+}
+
+func (t *transcriptView) readerWidth() int {
+	return max(t.content.Layout().Width()-transcriptEntryInset, minimumCopyWidth)
+}
+
+func readerTargetForBlock(block base.Block, width int) (readerTarget, bool) {
+	switch tool := block.(type) {
 	case *toolBlock:
 		return readerTarget{document: tool.readerDocument(), source: tool}, true
 	case *toolGroupBlock:
 		return readerTarget{document: tool.readerDocument(), source: tool}, true
 	}
-	copyable, ok := entry.content.(text.Projector)
+	copyable, ok := block.(text.Projector)
 	if !ok {
 		return readerTarget{}, false
 	}
-	width := max(t.content.Layout().Width()-transcriptEntryInset, minimumCopyWidth)
 	value := copyableRowsText(copyable.Rows(width))
 	if strings.TrimSpace(value) == "" {
 		return readerTarget{}, false
 	}
 	title := "Transcript entry"
-	switch block := entry.content.(type) {
+	switch block := block.(type) {
 	case *markdownBlock:
 		title = block.speaker
 	case *userMessageBlock:

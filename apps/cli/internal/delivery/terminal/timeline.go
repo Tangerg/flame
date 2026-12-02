@@ -107,11 +107,13 @@ func appendTimelineDescendants(
 func (t *timelinePane) Element() scene.Element {
 	if t.group == nil {
 		footer := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
-			hint := "enter jump to retained output · alt+f fork from run · esc close"
+			hint := "enter view run output"
 			if t.live {
-				hint = "live run tree · enter jump to retained output · esc close"
+				hint = "live run tree · " + hint
+			} else {
+				hint += " · alt+f fork from run"
 			}
-			kit.Label{Text: hint, Style: t.theme.Subtle, Ellipsis: t.glyphs.Ellipsis}.Draw(frame.View)
+			kit.Label{Text: hint + " · esc close", Style: t.theme.Subtle, Ellipsis: t.glyphs.Ellipsis}.Draw(frame.View)
 		}})
 		t.group = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Items: []scene.Item{{Element: t.picker.Element(), Size: layout.Flex(1)}, {Element: footer, Size: layout.Fixed(1)}}, Element: scene.ElementConfig{Preview: func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: t.Handle(event.Input())} }}})
 	}
@@ -195,11 +197,11 @@ func (a *app) buildTimeline(theme kit.Theme, glyphs kit.Glyphs) {
 	a.timeline = newTimelineDialog(&a.stack, theme, glyphs,
 		func(entry timelineEntry) {
 			a.timeline.dialog.Dismiss()
-			if !a.transcript.JumpToRun(entry.Run.ID) {
-				a.message("that run no longer has retained transcript output")
+			if a.transcript.JumpToRun(entry.Run.ID) {
+				_ = a.transcript.Element().RequestFocusFirst()
 				return
 			}
-			_ = a.transcript.Element().RequestFocusFirst()
+			a.showSavedRunTranscript(entry.Run)
 		},
 		func(entry timelineEntry) {
 			if a.runs.blocksAdmission() {

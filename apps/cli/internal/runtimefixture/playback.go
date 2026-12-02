@@ -196,9 +196,9 @@ func approvalCompletionEvents(run *runState, answers []conversation.InterruptAns
 }
 
 func durableBlock(session *sessionState, runID, itemID string) (conversation.Block, bool) {
-	for _, item := range session.items {
-		if item.runID == runID && item.block.ID == itemID {
-			return item.block.Clone(), true
+	for _, block := range session.items {
+		if block.RunID == runID && block.ID == itemID {
+			return block.Clone(), true
 		}
 	}
 	return conversation.Block{}, false
@@ -319,7 +319,7 @@ func (r *Runtime) applyEventLocked(run *runState, session *sessionState, segment
 	switch item := event.(type) {
 	case conversation.BlockStarted:
 		if item.Block.Kind == conversation.BlockTool {
-			persistBlock(session, run.id, item.Block)
+			session.persistBlock(item.Block)
 		} else {
 			run.streaming = append(run.streaming, item.Block.Clone())
 		}
@@ -331,7 +331,7 @@ func (r *Runtime) applyEventLocked(run *runState, session *sessionState, segment
 		}
 	case conversation.BlockCompleted:
 		run.streaming = slices.DeleteFunc(run.streaming, func(open conversation.Block) bool { return open.ID == item.Block.ID })
-		persistBlock(session, run.id, item.Block)
+		session.persistBlock(item.Block)
 	case conversation.PlanChanged:
 		session.plan = conversation.ClonePlan(&item.Plan)
 	case conversation.RunProgress:
@@ -346,14 +346,14 @@ func (r *Runtime) applyEventLocked(run *runState, session *sessionState, segment
 	}
 }
 
-func persistBlock(session *sessionState, runID string, block conversation.Block) {
-	for i := range session.items {
-		if session.items[i].runID == runID && session.items[i].block.ID == block.ID {
-			session.items[i] = durableItem{runID: runID, block: block.Clone()}
+func (s *sessionState) persistBlock(block conversation.Block) {
+	for i, stored := range s.items {
+		if stored.RunID == block.RunID && stored.ID == block.ID {
+			s.items[i] = block.Clone()
 			return
 		}
 	}
-	session.items = append(session.items, durableItem{runID: runID, block: block.Clone()})
+	s.items = append(s.items, block.Clone())
 }
 
 func (r *Runtime) closeSegmentLocked(segment *segmentState) {
@@ -414,7 +414,7 @@ func (r *Runtime) finishLocked(run *runState, finish Finish) error {
 		}
 	} else {
 		for _, block := range settlements {
-			persistBlock(session, run.id, block)
+			session.persistBlock(block)
 		}
 	}
 	run.status = protocol.RunStatusFinished
@@ -438,8 +438,8 @@ func (r *Runtime) runningItemSettlementsLocked(run *runState, outcome conversati
 		unsettled = append(unsettled, block)
 	}
 	for _, item := range session.items {
-		if item.runID == run.id && item.block.Status == conversation.BlockStatusRunning {
-			block := item.block.Clone()
+		if item.RunID == run.id && item.Status == conversation.BlockStatusRunning {
+			block := item.Clone()
 			block.Status = conversation.BlockStatusIncomplete
 			if block.Tool != nil {
 				block.Tool.Status = conversation.ToolError

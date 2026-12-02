@@ -176,6 +176,25 @@ func (r *Runtime) ReadSessionRuns(ctx context.Context, id string) ([]conversatio
 	return snapshot.Runs, err
 }
 
+func (r *Runtime) ReadRunTranscript(ctx context.Context, id string) ([]conversation.Block, error) {
+	if err := context.Cause(ctx); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	run, ok := r.runs[id]
+	if !ok {
+		return nil, conversation.ErrRunNotFound
+	}
+	var blocks []conversation.Block
+	for _, block := range r.sessions[run.sessionID].items {
+		if block.RunID == id {
+			blocks = append(blocks, block.Clone())
+		}
+	}
+	return blocks, nil
+}
+
 func (r *Runtime) sessionSnapshotLocked(id string) (conversation.SessionSnapshot, error) {
 	state, ok := r.sessions[id]
 	if !ok {
@@ -187,8 +206,8 @@ func (r *Runtime) sessionSnapshotLocked(id string) (conversation.SessionSnapshot
 		Runs:       make([]conversation.Run, 0, len(state.runs)),
 		Plan:       conversation.ClonePlan(state.plan),
 	}
-	for i, item := range state.items {
-		snapshot.Transcript[i] = item.block.Clone()
+	for i, block := range state.items {
+		snapshot.Transcript[i] = block.Clone()
 	}
 	for _, runID := range state.runs {
 		if run := r.runs[runID]; run != nil {
@@ -359,8 +378,8 @@ func (r *Runtime) RollbackSession(ctx context.Context, in conversation.RollbackS
 		delete(planAtRun, runID)
 	}
 	runs := slices.Clone(state.runs[:keep+1])
-	items := slices.DeleteFunc(slices.Clone(state.items), func(item durableItem) bool {
-		_, dropped := droppedSet[item.runID]
+	items := slices.DeleteFunc(slices.Clone(state.items), func(block conversation.Block) bool {
+		_, dropped := droppedSet[block.RunID]
 		return dropped
 	})
 	var steps []protocol.PlanStep
@@ -396,9 +415,9 @@ func (r *Runtime) RollbackSession(ctx context.Context, in conversation.RollbackS
 
 func (s *sessionState) droppedRun(runID string) conversation.DroppedRun {
 	dropped := conversation.DroppedRun{RunID: runID}
-	for _, item := range s.items {
-		if item.runID == runID && item.block.Kind == conversation.BlockUser && strings.TrimSpace(item.block.Text) != "" {
-			dropped.Input = append(dropped.Input, conversation.InputContent{Kind: protocol.ContentBlockText, Text: item.block.Text})
+	for _, block := range s.items {
+		if block.RunID == runID && block.Kind == conversation.BlockUser && strings.TrimSpace(block.Text) != "" {
+			dropped.Input = append(dropped.Input, conversation.InputContent{Kind: protocol.ContentBlockText, Text: block.Text})
 			break
 		}
 	}
@@ -468,8 +487,8 @@ func (r *Runtime) seedHistory() {
 	r.runOrder = append(r.runOrder, run.id)
 	state.runs = append(state.runs, run.id)
 	state.items = append(state.items,
-		durableItem{runID: run.id, block: conversation.Block{ID: "demo_prompt", RunID: run.id, Status: conversation.BlockStatusCompleted, Kind: conversation.BlockUser, Text: "Why is the cache expiry test flaky?"}},
-		durableItem{runID: run.id, block: conversation.Block{ID: "demo_answer", RunID: run.id, Status: conversation.BlockStatusCompleted, Kind: conversation.BlockAssistant, Text: "The fixed sleep races the janitor. Wait for its sweep signal instead."}},
+		conversation.Block{ID: "demo_prompt", RunID: run.id, Status: conversation.BlockStatusCompleted, Kind: conversation.BlockUser, Text: "Why is the cache expiry test flaky?"},
+		conversation.Block{ID: "demo_answer", RunID: run.id, Status: conversation.BlockStatusCompleted, Kind: conversation.BlockAssistant, Text: "The fixed sleep races the janitor. Wait for its sweep signal instead."},
 	)
 	state.planAtRun = map[string]*protocol.Plan{run.id: nil}
 }

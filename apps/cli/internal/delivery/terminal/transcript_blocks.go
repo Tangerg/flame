@@ -140,6 +140,20 @@ func (t *transcriptView) finishToolGroupIfReady(group *trackedToolGroup) {
 func (t *transcriptView) SealToolGroups() { t.sealToolGroup() }
 
 func (t *transcriptView) present(block conversation.Block) ([]base.Block, error) {
+	presentation := t.blockPresentation()
+	presentation.Speaker = t.history.Speaker(block)
+	presentation.Image = t.presentImage
+	return presentation.present(block)
+}
+
+func (t *transcriptView) blockPresentation() blockPresentation {
+	return blockPresentation{
+		Theme: t.theme, Glyphs: t.glyphs, Look: t.look, Syntax: t.syntax,
+		Tools: defaultToolPresenters(),
+	}
+}
+
+func (p blockPresentation) present(block conversation.Block) ([]base.Block, error) {
 	var present func(blockPresentation, conversation.Block) []base.Block
 	switch block.Kind {
 	case conversation.BlockUser:
@@ -159,10 +173,7 @@ func (t *transcriptView) present(block conversation.Block) ([]base.Block, error)
 	default:
 		return nil, fmt.Errorf("terminal transcript: no presenter for block kind %q", block.Kind)
 	}
-	return presentSafely(present, blockPresentation{
-		Theme: t.theme, Glyphs: t.glyphs, Look: t.look, Syntax: t.syntax,
-		Tools: defaultToolPresenters(), Speaker: t.history.Speaker(block), Image: t.presentImage,
-	}, block)
+	return presentSafely(present, p, block)
 }
 
 func (t *transcriptView) presentImage(image conversation.InlineImage) base.Block {

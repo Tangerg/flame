@@ -43,16 +43,11 @@ type Runtime struct {
 
 type sessionState struct {
 	meta      conversation.Session
-	items     []durableItem
+	items     []conversation.Block
 	plan      *protocol.Plan
 	planAtRun map[string]*protocol.Plan
 	runs      []string
 	active    string
-}
-
-type durableItem struct {
-	runID string
-	block conversation.Block
 }
 
 type storedRule struct {

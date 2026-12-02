@@ -1,6 +1,7 @@
 package runtimebinding
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -12,6 +13,48 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
+
+func (r *Connection) ReadRunTranscript(ctx context.Context, runID string) ([]conversation.Block, error) {
+	request := protocol.ListItemsRequest{
+		Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID},
+		Order: protocol.ItemOrderAsc,
+	}
+	var blocks []conversation.Block
+	for {
+		page, err := r.readItemPage(ctx, request)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range page.Data {
+			if item.RunID != runID {
+				return nil, runtimeContractViolation("list items for run %q returned item %q from %q", runID, item.ID, item.RunID)
+			}
+			block, err := projectItem(item)
+			if err != nil {
+				return nil, runtimeContractViolation("list run items: %v", err)
+			}
+			blocks = append(blocks, block)
+		}
+		if page.NextCursor == "" {
+			return blocks, nil
+		}
+		request.Cursor = page.NextCursor
+	}
+}
+
+func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest) (*protocol.ListItemsResponse, error) {
+	page, err := r.client.ListItems(ctx, request, r.callOptions())
+	if err != nil {
+		return nil, classifyError(err)
+	}
+	if page == nil {
+		return nil, runtimeContractViolation("list items returned a nil page")
+	}
+	if err := validateContinuationCursor("list items", request.Cursor, page.NextCursor); err != nil {
+		return nil, err
+	}
+	return page, nil
+}
 
 func projectItem(value protocol.Item) (conversation.Block, error) {
 	projection := itemProjection{
