@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
@@ -42,27 +41,25 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	}
 	now := time.Date(2026, 10, 11, 1, 0, 0, 0, time.UTC)
 	for index, provider := range providers {
-		selection, err := flamemodel.New(provider, model)
+		request, err := chat.NewRequest(chat.NewUserMessage(chat.NewTextPart("captured")))
 		if err != nil {
 			t.Fatal(err)
 		}
-		value := testsupport.MustRestoreRun(run.Snapshot{
-			ID: testsupport.MustRunID(fmt.Sprintf("run_usage_%d", index)), SessionID: testsupport.MustSessionID(sessionID), ModelSelection: selection,
-			Lifecycle: run.Termination{Ending: run.Completed{}, FinishedAt: now}, CreatedAt: now, UpdatedAt: now,
-			Metrics: testsupport.MustRunMetrics(testsupport.RunMetricsInput{Usage: testsupport.Usage(accounting.Totals{InputTokens: 10}, map[string]accounting.Totals{model: {InputTokens: 10}})}),
-		})
-		if err := stores.Runs.Restore(t.Context(), value); err != nil {
-			t.Fatal(err)
-		}
-		request, _ := chat.NewRequest(chat.NewUserMessage(chat.NewTextPart("captured")))
 		id := fmt.Sprintf("usage_model_%d", index)
-		invocation := modelref.EndpointInvocation{ID: "endpoint_" + id, Caller: framecall.Invocation{ID: id, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeCall, Reference: id}}, Provider: provider, Model: model, SessionID: testsupport.MustSessionID(sessionID), StartedAt: now, Request: modelref.ChatEndpointRequest{Chat: request}}
+		invocation := modelref.EndpointInvocation{ID: "endpoint_" + id, Caller: framecall.Invocation{ID: id, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeCall, Reference: id}}, Provider: provider, Model: "requested", SessionID: testsupport.MustSessionID(sessionID), StartedAt: now, Request: modelref.ChatEndpointRequest{Chat: request}}
 		if err := stores.ModelInvocations.StartEndpointInvocation(t.Context(), invocation, ""); err != nil {
 			t.Fatal(err)
 		}
 		message := chat.NewAssistantMessage(chat.NewTextPart("known"))
 		response := &chat.Response{Output: &chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, Metadata: &chat.ResponseMetadata{Model: model, Usage: &chat.Usage{InputTokens: 10}}}
-		if err := stores.ModelInvocations.SettleEndpointInvocation(t.Context(), invocation, modelref.EndpointOutcome{Response: modelref.ChatEndpointResponse{Chat: response}, FinishedAt: now}); err != nil {
+		outcome := modelref.EndpointOutcome{Response: modelref.ChatEndpointResponse{Chat: response}, FinishedAt: now}
+		if index == 0 {
+			outcome.Cost, err = accounting.NewCost(0)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := stores.ModelInvocations.SettleEndpointInvocation(t.Context(), invocation, outcome); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -84,7 +81,27 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 		t.Fatal(summaryRead.Failure)
 	}
 	summary := summaryRead.Value.(*protocol.UsageSummary)
-	if !reflect.DeepEqual(usage.ByModel, summary.ByModel) {
-		t.Fatalf("Session and summary use different model accounting: %+v / %+v", usage.ByModel, summary.ByModel)
+	if !reflect.DeepEqual(usage.ByModel, summary.ByModel) || !reflect.DeepEqual(usage.RecordedUsage, summary.RecordedUsage) {
+		t.Fatalf("Session and summary account for different calls: %+v / %+v", usage, summary)
+	}
+	if summary.Coverage != (protocol.UsageCoverage{Calls: 2, ReportedCalls: 2, PricedCalls: 1, CompletedCalls: 2}) ||
+		summary.RecordedCostUSD == nil || *summary.RecordedCostUSD != 0 || summary.Total.CostUSD != nil {
+		t.Fatalf("partial pricing lost the explicitly recorded zero: %+v", summary.RecordedUsage)
+	}
+	if summary.Sessions != 1 || summary.Runs != 0 || len(summary.ByProvider) != len(providers) {
+		t.Fatalf("unexpected physical call groups: %+v", summary)
+	}
+	for index, bucket := range summary.ByProvider {
+		if bucket.Key != providers[index] || !reflect.DeepEqual(bucket.RecordedUsage, usage.ByModel[index].RecordedUsage) {
+			t.Fatalf("provider bucket lost its calls: %+v", bucket)
+		}
+	}
+	for _, group := range []struct {
+		key     string
+		buckets []protocol.UsageBucket
+	}{{now.Format(time.DateOnly), summary.ByDay}, {string(extension.Human), summary.ByOrigin}, {"session", summary.ByScope}} {
+		if len(group.buckets) != 1 || group.buckets[0].Key != group.key || !reflect.DeepEqual(group.buckets[0].RecordedUsage, summary.RecordedUsage) {
+			t.Fatalf("calls grouped under %q = %+v", group.key, group.buckets)
+		}
 	}
 }

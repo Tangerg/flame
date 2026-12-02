@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/samber/lo"
@@ -23,13 +22,16 @@ type usageSource interface {
 }
 
 type UsageCoverage struct {
-	Calls          int
 	ReportedCalls  int
 	PricedCalls    int
 	StartedCalls   int
 	CompletedCalls int
 	FailedCalls    int
 	UnknownCalls   int
+}
+
+func (c UsageCoverage) Calls() int {
+	return c.StartedCalls + c.CompletedCalls + c.FailedCalls + c.UnknownCalls
 }
 
 type UsageBucket struct {
@@ -82,11 +84,7 @@ func (r *UsageReporter) Session(ctx context.Context, sessionID identity.SessionI
 	if err := sessionID.Validate(); err != nil {
 		return UsageReport{}, err
 	}
-	report, err := r.collect(ctx, sessionID, time.Time{})
-	if err != nil {
-		return UsageReport{}, err
-	}
-	return report.UsageReport, nil
+	return r.collect(ctx, sessionID, time.Time{}, nil)
 }
 
 func (r *UsageReporter) Summary(ctx context.Context, period UsageSummaryPeriod) (UsageSummary, error) {
@@ -95,49 +93,58 @@ func (r *UsageReporter) Summary(ctx context.Context, period UsageSummaryPeriod) 
 	if err != nil {
 		return UsageSummary{}, err
 	}
-	report, err := r.collect(ctx, identity.SessionID{}, since)
-	if err != nil {
-		return UsageSummary{}, err
-	}
-	report.ObservedAt, report.Since = observedAt, since
-	return report, nil
-}
-
-func (r *UsageReporter) collect(ctx context.Context, sessionID identity.SessionID, since time.Time) (UsageSummary, error) {
-	total := usageAccumulator{}
-	groups := []map[string]*usageAccumulator{{}, {}, {}, {}, {}}
+	providers, days, origins, scopes := usageGroups{}, usageGroups{}, usageGroups{}, usageGroups{}
 	sessions := map[identity.SessionID]struct{}{}
 	runs := map[identity.RunID]struct{}{}
-	err := r.source.VisitEndpointInvocations(ctx, sessionID, since, func(observation modelref.EndpointObservation) error {
-		source := observation.Snapshot()
-		if err := total.addCall(observation); err != nil {
-			return fmt.Errorf("sessions: aggregate endpoint %q: %w", source.Invocation.ID, err)
+	report, err := r.collect(ctx, identity.SessionID{}, since, func(call modelref.EndpointUsage) error {
+		scope := usageScopeUnattached
+		if !call.SessionID.IsZero() {
+			sessions[call.SessionID] = struct{}{}
+			scope = usageScopeSession
 		}
-		model := observation.ServedModel()
-		if _, err := flamemodel.New(source.Invocation.Provider, model); err != nil {
-			return err
+		if !call.RunID.IsZero() {
+			runs[call.RunID] = struct{}{}
+			scope = usageScopeRun
 		}
-		scope := "unattached"
-		if !source.Invocation.SessionID.IsZero() {
-			sessions[source.Invocation.SessionID] = struct{}{}
-			scope = "session"
-		}
-		if !source.RunID.IsZero() {
-			runs[source.RunID] = struct{}{}
-			scope = "run"
-		}
-		keys := []string{source.Invocation.Provider, source.Invocation.Provider + "/" + model, source.Invocation.StartedAt.UTC().Format(time.DateOnly), string(source.Invocation.Caller.Origin), scope}
-		for index, key := range keys {
-			if err := accumulatorFor(groups[index], key).addCall(observation); err != nil {
-				return err
-			}
-		}
-		return nil
+		return addUsage(call, providers.bucket(call.Model.Provider()), days.bucket(call.StartedAt.UTC().Format(time.DateOnly)),
+			origins.bucket(string(call.Origin)), scopes.bucket(scope))
 	})
 	if err != nil {
 		return UsageSummary{}, err
 	}
-	return UsageSummary{UsageReport: UsageReport{Total: total.usage(), RecordedCost: total.recordedCost(), Coverage: total.coverage, ByModel: bucketsBySpend(groups[1])}, ByProvider: bucketsBySpend(groups[0]), ByDay: bucketsByKey(groups[2]), ByOrigin: bucketsByKey(groups[3]), ByScope: bucketsByKey(groups[4]), Sessions: len(sessions), Runs: len(runs)}, nil
+	return UsageSummary{
+		UsageReport: report, ObservedAt: observedAt, Since: since,
+		ByProvider: providers.bySpend(), ByDay: days.byKey(), ByOrigin: origins.byKey(), ByScope: scopes.byKey(),
+		Sessions: len(sessions), Runs: len(runs),
+	}, nil
+}
+
+const (
+	usageScopeUnattached = "unattached"
+	usageScopeSession    = "session"
+	usageScopeRun        = "run"
+)
+
+func (r *UsageReporter) collect(ctx context.Context, sessionID identity.SessionID, since time.Time, addSummaryGroups func(modelref.EndpointUsage) error) (UsageReport, error) {
+	var total usageAccumulator
+	models := usageGroups{}
+	err := r.source.VisitEndpointInvocations(ctx, sessionID, since, func(observation modelref.EndpointObservation) error {
+		call, err := observation.Usage()
+		if err != nil {
+			return err
+		}
+		if err := addUsage(call, &total, models.bucket(call.Model.String())); err != nil {
+			return err
+		}
+		if addSummaryGroups != nil {
+			return addSummaryGroups(call)
+		}
+		return nil
+	})
+	if err != nil {
+		return UsageReport{}, err
+	}
+	return UsageReport{Total: total.usage(), RecordedCost: total.cost, Coverage: total.coverage, ByModel: models.bySpend()}, nil
 }
 
 type usageAccumulator struct {
@@ -146,17 +153,21 @@ type usageAccumulator struct {
 	coverage UsageCoverage
 }
 
-func (u *usageAccumulator) addCall(observation modelref.EndpointObservation) error {
-	if err := observation.Validate(); err != nil {
-		return err
+func addUsage(call modelref.EndpointUsage, buckets ...*usageAccumulator) error {
+	for _, bucket := range buckets {
+		if err := bucket.add(call); err != nil {
+			return fmt.Errorf("sessions: aggregate endpoint %q: %w", call.ID, err)
+		}
 	}
-	source := observation.Snapshot()
+	return nil
+}
+
+func (u *usageAccumulator) add(call modelref.EndpointUsage) error {
 	next := *u
-	if next.coverage.Calls == math.MaxInt {
+	if next.coverage.Calls() == math.MaxInt {
 		return errors.New("usage call count overflows")
 	}
-	next.coverage.Calls++
-	switch source.State {
+	switch call.State {
 	case modelref.InvocationStarted:
 		next.coverage.StartedCalls++
 	case modelref.InvocationCompleted:
@@ -167,27 +178,19 @@ func (u *usageAccumulator) addCall(observation modelref.EndpointObservation) err
 		next.coverage.UnknownCalls++
 	}
 
-	reported := source.Usage
-	if reported != nil {
-		tokens, err := accounting.NewTokens(*reported)
+	if call.Tokens != nil {
+		tokens, err := next.tokens.Add(*call.Tokens)
 		if err != nil {
 			return err
 		}
-		next.tokens, err = next.tokens.Add(tokens)
-		if err != nil {
-			return err
-		}
+		next.tokens = tokens
 		next.coverage.ReportedCalls++
 	}
-	if _, priced := source.Cost.USD(); priced {
-		cost := source.Cost
-		if reported == nil {
-			return errors.New("usage source price has no reported usage")
-		}
+	if _, priced := call.Cost.NanoUSD(); priced {
 		if next.coverage.PricedCalls == 0 {
-			next.cost = cost
+			next.cost = call.Cost
 		} else {
-			sum, err := next.cost.Add(cost)
+			sum, err := next.cost.Add(call.Cost)
 			if err != nil {
 				return err
 			}
@@ -199,22 +202,17 @@ func (u *usageAccumulator) addCall(observation modelref.EndpointObservation) err
 	return nil
 }
 
-func (u *usageAccumulator) recordedCost() accounting.Cost {
-	if u.coverage.PricedCalls == 0 {
-		return accounting.Cost{}
-	}
-	return u.cost
-}
-
 func (u *usageAccumulator) usage() accounting.Totals {
 	value := accounting.Totals{Tokens: u.tokens}
-	if u.coverage.Calls > 0 && u.coverage.PricedCalls == u.coverage.Calls {
-		value.Cost = u.recordedCost()
+	if u.coverage.PricedCalls == u.coverage.Calls() {
+		value.Cost = u.cost
 	}
 	return value
 }
 
-func accumulatorFor(groups map[string]*usageAccumulator, key string) *usageAccumulator {
+type usageGroups map[string]*usageAccumulator
+
+func (groups usageGroups) bucket(key string) *usageAccumulator {
 	value := groups[key]
 	if value == nil {
 		value = &usageAccumulator{}
@@ -223,24 +221,24 @@ func accumulatorFor(groups map[string]*usageAccumulator, key string) *usageAccum
 	return value
 }
 
-func bucketsOf(groups map[string]*usageAccumulator) []UsageBucket {
+func (groups usageGroups) buckets() []UsageBucket {
 	result := make([]UsageBucket, 0, len(groups))
 	for key, value := range groups {
-		result = append(result, UsageBucket{Key: key, Usage: value.usage(), RecordedCost: value.recordedCost(), Coverage: value.coverage})
+		result = append(result, UsageBucket{Key: key, Usage: value.usage(), RecordedCost: value.cost, Coverage: value.coverage})
 	}
 	return result
 }
 
-func bucketsBySpend(groups map[string]*usageAccumulator) []UsageBucket {
-	result := bucketsOf(groups)
+func (groups usageGroups) bySpend() []UsageBucket {
+	result := groups.buckets()
 	slices.SortFunc(result, func(a, b UsageBucket) int {
 		return cmp.Or(cmp.Compare(costOf(b.RecordedCost), costOf(a.RecordedCost)), cmp.Compare(b.Usage.InputTokens, a.Usage.InputTokens), cmp.Compare(a.Key, b.Key))
 	})
 	return result
 }
 
-func bucketsByKey(groups map[string]*usageAccumulator) []UsageBucket {
-	result := bucketsOf(groups)
+func (groups usageGroups) byKey() []UsageBucket {
+	result := groups.buckets()
 	slices.SortFunc(result, func(a, b UsageBucket) int { return cmp.Compare(a.Key, b.Key) })
 	return result
 }

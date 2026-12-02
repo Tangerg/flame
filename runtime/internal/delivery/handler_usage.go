@@ -63,5 +63,5 @@ func presentUsageBuckets(buckets []sessions.UsageBucket) []protocol.UsageBucket 
 }
 
 func presentRecordedUsage(total accounting.Totals, cost accounting.Cost, coverage sessions.UsageCoverage) protocol.RecordedUsage {
-	return protocol.RecordedUsage{Total: presentModelUsage(total), RecordedCostUSD: cost.OptionalUSD(), Coverage: protocol.UsageCoverage{Calls: coverage.Calls, ReportedCalls: coverage.ReportedCalls, PricedCalls: coverage.PricedCalls, StartedCalls: coverage.StartedCalls, CompletedCalls: coverage.CompletedCalls, FailedCalls: coverage.FailedCalls, UnknownCalls: coverage.UnknownCalls}}
+	return protocol.RecordedUsage{Total: presentModelUsage(total), RecordedCostUSD: cost.OptionalUSD(), Coverage: protocol.UsageCoverage{Calls: coverage.Calls(), ReportedCalls: coverage.ReportedCalls, PricedCalls: coverage.PricedCalls, StartedCalls: coverage.StartedCalls, CompletedCalls: coverage.CompletedCalls, FailedCalls: coverage.FailedCalls, UnknownCalls: coverage.UnknownCalls}}
 }

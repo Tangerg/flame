@@ -420,6 +420,42 @@ func (o EndpointObservation) Snapshot() EndpointRecord { return cloneEndpointRec
 func (o EndpointObservation) Response() *chat.Response { return o.response.Clone() }
 func (o EndpointObservation) ServedModel() string      { return o.servedModel }
 
+type EndpointUsage struct {
+	ID        string
+	Model     flamemodel.Selection
+	State     InvocationState
+	Origin    framecall.Origin
+	SessionID identity.SessionID
+	RunID     identity.RunID
+	StartedAt time.Time
+	Tokens    *accounting.Tokens
+	Cost      accounting.Cost
+}
+
+func (o EndpointObservation) Usage() (EndpointUsage, error) {
+	if err := o.Validate(); err != nil {
+		return EndpointUsage{}, err
+	}
+	invocation := o.record.Invocation
+	model, err := flamemodel.New(invocation.Provider, o.ServedModel())
+	if err != nil {
+		return EndpointUsage{}, err
+	}
+	usage := EndpointUsage{
+		ID: invocation.ID, Model: model, State: o.State(), Origin: invocation.Caller.Origin,
+		SessionID: invocation.SessionID, RunID: o.record.RunID, StartedAt: invocation.StartedAt,
+		Cost: o.record.Cost,
+	}
+	if o.record.Usage != nil {
+		tokens, err := accounting.NewTokens(*o.record.Usage)
+		if err != nil {
+			return EndpointUsage{}, err
+		}
+		usage.Tokens = &tokens
+	}
+	return usage, nil
+}
+
 func cloneEndpointUsage(usage *chat.Usage) *chat.Usage {
 	if usage == nil {
 		return nil
