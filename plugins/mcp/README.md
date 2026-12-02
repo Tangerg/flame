@@ -20,9 +20,11 @@ once the current write has an uncertain outcome. Accepted writes refresh read
 projections without making a failed read appear to undo a successful command.
 
 Escape inside Add or Edit follows the inline Cancel action, discards the draft,
-cancels its connection test, and returns focus to the opener. A connection test
-blocks writes to its resource until the request settles. Editing and Cancel
-stay available. A nested confirmation handles Escape in its own dialog.
+cancels its connection test, and returns focus to the opener. A nested
+confirmation handles Escape in its own dialog. Changing the draft also cancels
+its connection test. The next test uses the current draft values. A connection
+test blocks writes to its resource until the request settles. Editing and Cancel
+stay available.
 
 Tool visibility and auto-approve writes own one command and feedback key per exact
 server, separate from that server's configuration editor, while still locking the

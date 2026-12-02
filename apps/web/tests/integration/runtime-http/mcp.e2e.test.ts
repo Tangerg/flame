@@ -263,94 +263,119 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     }
   }, 30_000);
 
-  it("does not publish connection feedback for a discarded MCP Add draft", async () => {
-    const received = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    const remote = createHttpServer(async (request, response) => {
-      if (request.method !== "POST") {
-        response.writeHead(405).end();
-        return;
-      }
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(Buffer.from(chunk));
-      const message = JSON.parse(Buffer.concat(chunks).toString()) as {
-        method: string;
-        id?: string | number;
-        params: { protocolVersion: string };
-      };
-      if (message.id === undefined) {
-        response.writeHead(202).end();
-        return;
-      }
-      if (message.method !== "initialize" && message.method !== "tools/list") {
-        response.writeHead(400).end();
-        return;
-      }
-      if (message.method === "initialize") {
-        received.resolve();
-        await release.promise;
-        if (response.destroyed) return;
-      }
-      const result =
-        message.method === "initialize"
-          ? {
-              protocolVersion: message.params.protocolVersion,
-              capabilities: { tools: {} },
-              serverInfo: { name: "discarded-draft-fixture", version: "1" },
-            }
-          : { tools: [] };
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
-    });
-
-    const lifetime = new AbortController();
-    let probe: Promise<void> | undefined;
-    await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
-    try {
-      const address = remote.address();
-      if (address === null || typeof address === "string")
-        throw new Error("missing fixture address");
-      const client = fixture.client;
-      const context = settingsContext(client, lifetime.signal);
-      const settings = new MCPSettings({ ...context, runtimeIdentity: client });
-      const key = editorKey();
-      const draft = MCPServerEdit.of()
-        .with("name", "http-e2e-discarded-draft")
-        .with("transport", "streamableHttp")
-        .with("url", `http://127.0.0.1:${address.port}/mcp`);
-      settings.edit(context, key, draft);
-      probe = settings.test(context, key, draft);
-      await within(received.promise, "the MCP Add draft handshake request");
-      expect(settings.getSnapshot().probing.has(key)).toBe(true);
-
-      settings.discardDraft(context, key);
-      release.resolve();
-      await within(probe, "the discarded MCP Add draft probe");
-      const { drafts, probing, feedback } = settings.getSnapshot();
-      expect(drafts.has(key)).toBe(false);
-      expect(probing.has(key)).toBe(false);
-      expect(feedback.get(key)).toBeUndefined();
-
-      const reopened = draft.with("description", "A fresh MCP Add draft");
-      settings.edit(context, key, reopened);
-      probe = settings.test(context, key, reopened);
-      await within(probe, "the reopened MCP Add draft probe");
-      expect(settings.getSnapshot().feedback.get(key)).toEqual({
-        kind: "tested",
-        outcome: "reachable",
+  it.each([
+    {
+      title: "drops a discarded Add probe result",
+      discard: true,
+    },
+    {
+      title: "cancels Add probe after URL edit",
+      discard: false,
+    },
+  ])(
+    "$title",
+    async ({ discard }) => {
+      const received = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const remote = createHttpServer(async (request, response) => {
+        if (request.method !== "POST") {
+          response.writeHead(405).end();
+          return;
+        }
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(Buffer.from(chunk));
+        const message = JSON.parse(Buffer.concat(chunks).toString()) as {
+          method: string;
+          id?: string | number;
+          params: { protocolVersion: string };
+        };
+        if (message.id === undefined) {
+          response.writeHead(202).end();
+          return;
+        }
+        if (message.method !== "initialize" && message.method !== "tools/list") {
+          response.writeHead(400).end();
+          return;
+        }
+        if (message.method === "initialize" && request.url === "/slow") {
+          received.resolve();
+          await release.promise;
+          if (response.destroyed) return;
+        }
+        const result =
+          message.method === "initialize"
+            ? {
+                protocolVersion: message.params.protocolVersion,
+                capabilities: { tools: {} },
+                serverInfo: { name: "draft-probe-fixture", version: "1" },
+              }
+            : { tools: [] };
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
       });
-    } finally {
-      release.resolve();
-      lifetime.abort();
-      remote.closeAllConnections();
-      await Promise.all([
-        probe,
-        new Promise<void>((resolve, reject) =>
-          remote.close((error) => (error ? reject(error) : resolve())),
-        ),
-      ]);
-    }
-  }, 30_000);
+
+      const lifetime = new AbortController();
+      let probe: Promise<void> | undefined;
+      await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
+      try {
+        const address = remote.address();
+        if (address === null || typeof address === "string")
+          throw new Error("missing fixture address");
+        const client = fixture.client;
+        const context = settingsContext(client, lifetime.signal);
+        const settings = new MCPSettings({ ...context, runtimeIdentity: client });
+        const key = editorKey();
+        const baseUrl = `http://127.0.0.1:${address.port}`;
+        const draft = MCPServerEdit.of()
+          .with("name", "http-e2e-draft-probe")
+          .with("transport", "streamableHttp")
+          .with("url", `${baseUrl}/slow`);
+        settings.edit(context, key, draft);
+        probe = settings.test(context, key, draft);
+        await within(received.promise, "the MCP Add draft handshake request");
+        expect(settings.getSnapshot().probing.has(key)).toBe(true);
+
+        const nextDraft = discard
+          ? draft.with("description", "A fresh MCP Add draft")
+          : draft.with("url", `${baseUrl}/mcp`);
+        if (discard) {
+          settings.discardDraft(context, key);
+          release.resolve();
+          await within(probe, "the discarded MCP Add draft probe");
+        } else {
+          settings.edit(context, key, nextDraft);
+          await within(probe, "the replaced MCP Add draft probe before its server responds");
+        }
+        const { drafts, probing, feedback } = settings.getSnapshot();
+        expect(probing.has(key)).toBe(false);
+        expect(feedback.get(key)).toBeUndefined();
+        if (discard) {
+          expect(drafts.has(key)).toBe(false);
+          settings.edit(context, key, nextDraft);
+        } else {
+          expect(drafts.get(key)).toBe(nextDraft);
+        }
+
+        probe = settings.test(context, key, nextDraft);
+        await within(probe, "the fresh MCP Add draft probe");
+        expect(settings.getSnapshot().feedback.get(key)).toEqual({
+          kind: "tested",
+          outcome: "reachable",
+        });
+      } finally {
+        release.resolve();
+        lifetime.abort();
+        remote.closeAllConnections();
+        await Promise.all([
+          probe,
+          new Promise<void>((resolve, reject) =>
+            remote.close((error) => (error ? reject(error) : resolve())),
+          ),
+        ]);
+      }
+    },
+    30_000,
+  );
 
   it("probes, connects, lists and reconnects a real stdio MCP server", async () => {
     const server = "http-e2e-stdio";

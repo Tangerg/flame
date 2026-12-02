@@ -4560,6 +4560,72 @@ while the old request ran. The draft was editable and the Edit
 toggle canceled the test. Check when a changed draft should retire
 its pending connection test and allow the edited values to be tried.
 
+### Retest the current MCP draft (2026-12-02)
+
+`MCPSettings.edit` cancels the active connection test for that editor
+key when it stores an authored edit. The retained draft and its
+feedback follow the existing state transition. The same cancellation
+owner used for explicit discard releases the lock when the request
+settles. A new test uses the current draft's values.
+
+#### Embedded Wails and private Runtime
+
+- Signed Wails v3.1.0 used the packaged Runtime with admitted
+  `flame.mcp 2.1.0` at `da5c71d1f221`. The distributed ESM
+  matched the regenerated resource. The private service exposed
+  a delayed and a faster endpoint with zero tools.
+- In Chinese dark at 18 px with Flame Orange and native left
+  tiling, a valid Add draft started its delayed test. Replacing
+  the URL held focus in the field, kept the name and restored
+  Test connection and Add. Tab and Return tested the new URL,
+  and the complete success message fit below the controls.
+  Pointer Cancel returned focus to Add server.
+- After scrolling, English light at the default size and native
+  Fill opened the existing server. While a three-second test of
+  the delayed endpoint was pending, clearing the limit kept the
+  URL and focus in the timeout field. The new
+  test connected to that same endpoint. Tab moved to Cancel and
+  success left it focused. Escape returned to Edit. Reopening
+  read the original saved URL and three seconds.
+- Both obsolete initializations were canceled at the HTTP
+  boundary. The new tests each completed initialize and the
+  tool-list read. The public directory retained the original
+  server revision and configuration. Closing Settings returned
+  to the original Session. The Composer accepted more of its
+  unsent draft beside the rendered workspace note.
+
+#### Repository checks
+
+The initial name filter selected no table cases. The complete MCP
+HTTP file exposed the new case's failure on the base while the
+old endpoint held initialize. The other eight cases passed. The
+fixed file passed all nine, including a successful test of the
+new endpoint while the original response gate stayed closed.
+Scoped Prettier, component build and type check, 54 plugin
+script tests, 26 plugin source tests, 30 plugin catalogs across
+eight locales and reproducible resources passed. Eight Linux-only
+Computer tests were skipped on macOS.
+
+Web types, 89 Web contracts, dependency boundaries, 927 host keys
+across eight locales, five Lab documents, bootstrap, component
+resources, 26 bundle checks, production linkage, native checks,
+both builds, strict signatures and `git diff --check` passed.
+Native OAuth, live inference, stdio cancellation, VoiceOver
+speech, physical IME, broader Runtime HTTP suites, browser suites
+and benchmarks were outside the native check. The documented
+second interrupt stopped the draining Runtime. The 23 scoped
+processes, both listeners, the private app registration and
+profile, fixtures, logs, build outputs and private cache were
+removed.
+
+In the same Session, the native Files panel opened the complete
+12-line `notes/mcp-review.md` in rendered Preview. Go to line 8
+read lines 8–12 as source and removed the Preview choice. Show
+7 earlier lines read lines 1–7, also as source. Back to Files
+returned to the exact row, and reopening restored the rendered
+document. Check the reader's direct return path from a line
+range to the complete preview.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

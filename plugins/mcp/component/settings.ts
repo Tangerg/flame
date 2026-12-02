@@ -221,6 +221,7 @@ export class MCPSettings {
   }
   edit(context: SettingsContext, key: string, draft: MCPServerEdit) {
     this.#assert(context);
+    this.#snapshot.probing.get(key)?.abort();
     this.#snapshot = {
       ...this.#snapshot,
       drafts: new Map(this.#snapshot.drafts).set(key, draft),
