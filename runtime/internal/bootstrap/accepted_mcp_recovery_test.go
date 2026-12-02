@@ -106,10 +106,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	defer upstream.release()
 
 	runnerDir := testsupport.TempDirectory(t)
-	runner := externalMCPRunner(t, runnerDir)
-	if _, err := runner.Identity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	runner := testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	probe := filepath.Join(t.TempDir(), "unrelated-run")
 	home, stores := acceptedCrashStores(t, crashAtAcceptance,
 		acceptedCrashMCPEnv+"="+upstream.url, acceptedCrashMCPRunnerEnv+"="+runnerDir, acceptedRecoveryProbeEnv+"="+probe)

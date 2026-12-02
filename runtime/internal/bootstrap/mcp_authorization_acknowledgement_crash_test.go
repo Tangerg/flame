@@ -282,9 +282,7 @@ func authorizationCrashStore(t *testing.T, path string) *sql.DB {
 func crashMCPAuthorization(t *testing.T, childTest string) (home, runnerDir string) {
 	t.Helper()
 	home, runnerDir = testsupport.TempDirectory(t), testsupport.TempDirectory(t)
-	if _, err := externalMCPRunner(t, runnerDir).Identity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+childTest+"$", "-test.timeout=35s")
 	child.Env = append(os.Environ(), "TMPDIR="+testsupport.TempDirectory(t), authorizationAckCrashHome+"="+home,

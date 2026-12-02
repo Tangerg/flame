@@ -66,9 +66,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 
 func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 	home, runnerDir := testsupport.TempDirectory(t), testsupport.TempDirectory(t)
-	if _, err := externalMCPRunner(t, runnerDir).Identity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMCPConnectorSelectionAcknowledgementChild$", "-test.timeout=35s")
 	child.Env = append(os.Environ(), "TMPDIR="+testsupport.TempDirectory(t), selectionAckHome+"="+home, selectionAckRunner+"="+runnerDir)
 	child.WaitDelay = 3 * time.Second

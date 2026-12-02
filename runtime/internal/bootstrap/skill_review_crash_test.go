@@ -101,9 +101,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			home, runnerDir := testsupport.TempDirectory(t), testsupport.TempDirectory(t)
-			if _, err := externalMCPRunner(t, runnerDir).Identity(t.Context()); err != nil {
-				t.Fatal(err)
-			}
+			testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 			command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestSkillReviewCrashChild$", "-test.timeout=35s")
 			command.Env = append(os.Environ(), "TMPDIR="+testsupport.TempDirectory(t), skillReviewCrashHome+"="+home,
 				skillReviewCrashRunner+"="+runnerDir, skillReviewCrashMethod+"="+test.method.String())

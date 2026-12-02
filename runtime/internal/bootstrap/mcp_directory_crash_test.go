@@ -50,9 +50,7 @@ func TestExternalDirectoryCrashChild(t *testing.T) {
 func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testing.T) {
 	home := testsupport.TempDirectory(t)
 	runnerDir := testsupport.TempDirectory(t)
-	if _, err := externalMCPRunner(t, runnerDir).Identity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestExternalDirectoryCrashChild$", "-test.timeout=30s")
 	child.Env = append(os.Environ(), "TMPDIR="+testsupport.TempDirectory(t), directoryCrashHome+"="+home,

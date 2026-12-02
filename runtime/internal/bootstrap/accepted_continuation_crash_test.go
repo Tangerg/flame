@@ -78,7 +78,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.approvalMode = approval.ModeSafe
 	if runnerDir := os.Getenv(acceptedCrashMCPRunnerEnv); runnerDir != "" {
-		cfg.processRunner = externalMCPRunner(t, runnerDir)
+		cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, runnerDir)
 	}
 	host, api := buildProtocolRuntime(t, cfg, home)
 	defer host.Close()

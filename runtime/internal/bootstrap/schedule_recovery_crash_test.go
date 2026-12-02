@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -24,7 +23,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
 	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/process/runner"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -221,20 +219,7 @@ func parkAfterScheduleResolution(stores *persistence.Bundle) {
 func scheduleCrashConfig(t *testing.T, stores *persistence.Bundle, home string) assemblyConfig {
 	t.Helper()
 	cfg := protocolRuntimeConfig(t, stores, scheduleCrashModel(t, home))
-	processRunner, err := runner.NewDaemon(runner.DaemonConfig{
-		Executable: cfg.deployment.RunnerExecutable(), Directory: filepath.Join(home, "runner"), StartTimeout: 10 * time.Second,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.processRunner = processRunner
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := processRunner.Close(ctx); err != nil {
-			t.Error(err)
-		}
-	})
+	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, filepath.Join(home, "runner"))
 	cfg.approvalMode = approval.ModeYolo
 	if os.Getenv("FLAME_TEST_SCHEDULE_EDITED") == "1" {
 		cfg.approvalMode = approval.ModeSafe

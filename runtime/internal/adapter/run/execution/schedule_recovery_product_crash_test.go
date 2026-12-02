@@ -35,7 +35,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
 	framecall "github.com/Tangerg/frame/call"
-	"github.com/Tangerg/frame/process/runner"
 	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/agent/interaction"
@@ -115,23 +114,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 	for _, cut := range scheduleCuts {
 		t.Run(cut.name, func(t *testing.T) {
 			home := testsupport.TempDirectory(t)
-			processRunner, err := runner.NewDaemon(runner.DaemonConfig{
-				Executable: filepath.Join(distribution, "frame-runner"),
-				Directory:  filepath.Join(home, "runner"), StartTimeout: 10 * time.Second,
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-				defer cancel()
-				if err := processRunner.Close(ctx); err != nil {
-					t.Error(err)
-				}
-			})
-			if _, err := processRunner.Identity(t.Context()); err != nil {
-				t.Fatal(err)
-			}
+			testsupport.StartRecoveryRunner(t, deployment, filepath.Join(home, "runner"))
 			source, evidence := scheduleLossPackage(t, module, packages)
 			if err := syscall.Mkfifo(evidence+".ready", 0600); err != nil {
 				t.Fatal(err)

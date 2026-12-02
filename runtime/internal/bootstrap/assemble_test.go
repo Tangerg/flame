@@ -1,9 +1,7 @@
 package bootstrap
 
 import (
-	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
@@ -17,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
-	"github.com/Tangerg/frame/process/runner"
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
@@ -35,10 +32,11 @@ func runtimeConfigWithRequiredDeps(t *testing.T) assemblyConfig {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = stores.Close() })
+	deployment := testsupport.CurrentDistribution(t)
 	return assemblyConfig{
 		distribution:     testDistributionPreset(t),
-		deployment:       testsupport.CurrentDistribution(t),
-		processRunner:    testProcessRunner(t),
+		deployment:       deployment,
+		processRunner:    testsupport.NewProcessRunner(t, deployment, testsupport.TempDirectory(t)),
 		stores:           stores,
 		defaultSelection: testsupport.MustModelSelection("anthropic", "claude-test"),
 		approvalMode:     approval.ModeSafe,
@@ -130,25 +128,4 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	if err != nil || len(runs) != 1 || !lost {
 		t.Fatalf("runs after assemble = (%+v, %v), want run_lost", runs, err)
 	}
-}
-
-func testProcessRunner(t *testing.T) *runner.Daemon {
-	t.Helper()
-	directory, err := os.MkdirTemp("", "flame-runner-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(directory) })
-	value, err := runner.NewDaemon(runner.DaemonConfig{Executable: testsupport.CurrentDistribution(t).RunnerExecutable(), Directory: directory, StartTimeout: 10 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := value.Close(ctx); err != nil {
-			t.Errorf("close test process runner: %v", err)
-		}
-	})
-	return value
 }

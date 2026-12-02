@@ -36,7 +36,7 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *d
 		t.Fatal(err)
 	}
 	cfg := protocolRuntimeConfig(t, stores, model)
-	cfg.processRunner = externalMCPRunner(t, os.Getenv(acceptedCrashMCPRunnerEnv))
+	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, os.Getenv(acceptedCrashMCPRunnerEnv))
 	host, api := buildProtocolRuntime(t, cfg, home)
 	r := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
 	const name = "subtree-original-source"
@@ -57,10 +57,7 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	home := testsupport.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	runnerDir := testsupport.TempDirectory(t)
-	runner := externalMCPRunner(t, runnerDir)
-	if _, err := runner.Identity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	runner := testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 
 	path := filepath.Join(t.TempDir(), "original-cancellation.json")
 	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)

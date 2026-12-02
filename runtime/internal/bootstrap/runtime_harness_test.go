@@ -67,7 +67,7 @@ func protocolRuntimeConfig(t *testing.T, stores *persistence.Bundle, model chat.
 	cfg.userHome = stores.DataDirectory
 	cfg.defaultWorkspacePath = stores.DataDirectory
 	cfg.maintenance = noMaintenance{}
-	cfg.processRunner = testProcessRunner(t)
+	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, testsupport.TempDirectory(t))
 	return cfg
 }
 

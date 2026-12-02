@@ -35,7 +35,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	authorPluginPackage(t, source)
 	cfg := poMCPConfig(t)
 	runnerDir := testsupport.TempDirectory(t)
-	daemon := externalMCPRunner(t, runnerDir)
+	daemon := testsupport.NewProcessRunner(t, cfg.deployment, runnerDir)
 	cfg.processRunner = daemon
 	runtime := poMCPOpen(t, cfg)
 	framework := runtime.framework

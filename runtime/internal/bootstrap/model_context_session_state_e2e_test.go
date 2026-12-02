@@ -197,7 +197,7 @@ func newSessionStateE2ERuntime(
 	cfg.userHome = home
 	cfg.defaultWorkspacePath = home
 	cfg.maintenance = noMaintenance{}
-	cfg.processRunner = testProcessRunner(t)
+	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, testsupport.TempDirectory(t))
 	host, api := buildProtocolRuntime(t, cfg, home)
 	fixture := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
 	t.Cleanup(func() {

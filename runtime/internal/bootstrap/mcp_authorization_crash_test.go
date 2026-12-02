@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/frame/process/runner"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
@@ -34,26 +32,10 @@ func externalMCPRestartConfig(t *testing.T, data, runnerDir string) assemblyConf
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	cfg.processRunner = externalMCPRunner(t, runnerDir)
+	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, runnerDir)
 	cfg.stores = store
 	cfg.providerRegistry = store.Providers
 	return cfg
-}
-
-func externalMCPRunner(t *testing.T, runnerDir string) *runner.Daemon {
-	t.Helper()
-	daemon, err := runner.NewDaemon(runner.DaemonConfig{Executable: testsupport.CurrentDistribution(t).RunnerExecutable(), Directory: runnerDir, StartTimeout: 10 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := daemon.Close(ctx); err != nil {
-			t.Error(err)
-		}
-	})
-	return daemon
 }
 
 func TestExternalAuthorizationCrashChild(t *testing.T) {
@@ -119,14 +101,8 @@ func TestExternalAuthorizationCrashChild(t *testing.T) {
 
 func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T) {
 	data := testsupport.TempDirectory(t)
-	runnerDir, err := os.MkdirTemp("", "mcp-crash-runner-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(runnerDir) })
-	if _, err := externalMCPRunner(t, runnerDir).Identity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	runnerDir := testsupport.TempDirectory(t)
+	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	var requests atomic.Int32
 	release := make(chan struct{})
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

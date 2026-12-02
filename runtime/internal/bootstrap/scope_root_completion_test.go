@@ -70,7 +70,7 @@ func rootCompletionConfig(t *testing.T, stores *persistence.Bundle, model chat.M
 	t.Helper()
 	cfg := protocolRuntimeConfig(t, stores, model)
 	if cut == rootCompletionMaintain {
-		cfg.processRunner = externalMCPRunner(t, filepath.Join(stores.DataDirectory, "runner"))
+		cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, filepath.Join(stores.DataDirectory, "runner"))
 	}
 	return cfg
 }
@@ -192,6 +192,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			maintenance := make(chan maintenanceEvent, 1)
 			var maintenanceCalls atomic.Int32
 			if cut == rootCompletionMaintain {
+				testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), filepath.Join(home, "runner"))
 				sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 					var event maintenanceEvent
 					if err := json.UnmarshalRead(request.Body, &event); err != nil {

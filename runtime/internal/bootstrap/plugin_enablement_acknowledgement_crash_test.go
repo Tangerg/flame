@@ -50,9 +50,7 @@ func TestPluginEnablementAcknowledgementCrashChild(t *testing.T) {
 
 func TestPluginEnablementCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	home, runnerDir := testsupport.TempDirectory(t), testsupport.TempDirectory(t)
-	if _, err := externalMCPRunner(t, runnerDir).Identity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestPluginEnablementAcknowledgementCrashChild$", "-test.timeout=35s")
 	child.Env = append(os.Environ(), "TMPDIR="+testsupport.TempDirectory(t), pluginEnablementCrashHome+"="+home, pluginEnablementCrashRunner+"="+runnerDir)
 	child.WaitDelay = 3 * time.Second
