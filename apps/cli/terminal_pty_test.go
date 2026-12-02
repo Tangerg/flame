@@ -177,18 +177,16 @@ func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testin
 	})
 	workspace := t.TempDir()
 	endpoint := runtimefixture.StartService(t, workspace, environment)
+	const original = "  First paragraph.\n\n"
 	session, err := ptytest.Start(t.Context(), ptytest.Config{
 		Size: ptytest.Size{Cols: 96, Rows: 28}, Env: append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint),
-	}, buildProductionBinary(t), "--workspace", workspace, "--mouse=false", "--notifications=false")
+	}, buildProductionBinary(t), "--workspace", workspace, "--mouse=false", "--notifications=false", original)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	waitForVisibleTerminalText(t, session, "Ask flame")
-	const original = "First paragraph.\n\n"
-	if _, err := io.WriteString(session, "\x1b[200~"+original+"\x1b[201~\x05"); err != nil {
-		t.Fatal(err)
-	}
+	waitForVisibleTerminalText(t, session, "First paragraph.")
+	writeTerminalInput(t, session, "\x05")
 	waitForVisibleTerminalText(t, session, "updated prompt from external editor")
 	const tail = "Second paragraph."
 	if _, err := io.WriteString(session, tail+"\x05"); err != nil {

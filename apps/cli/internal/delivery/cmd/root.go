@@ -217,7 +217,7 @@ func runInteractive(
 		SessionID:      sessionID,
 		Workspace:      workspacePath,
 		LocalDirectory: localDirectory,
-		InitialPrompt:  strings.TrimSpace(strings.Join(args, " ")),
+		InitialPrompt:  strings.Join(args, " "),
 		Settings:       config.Clone(),
 	})
 	var unavailable interface {
@@ -268,5 +268,3 @@ func canonicalWorkspacePath(path string) (string, error) {
 	}
 	return filesystem.ResolvePath(root, path)
 }
-
-var errNoPrompt = errors.New("no prompt: pass one as an argument, pipe one in, or both")

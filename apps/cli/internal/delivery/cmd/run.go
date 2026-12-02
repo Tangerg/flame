@@ -11,7 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/spf13/cobra"
@@ -47,6 +46,7 @@ type runFlags struct {
 	asJSON        bool
 	approveAll    bool
 	sessionID     string
+	workspace     string
 	files         []string
 	maxModelCalls int64
 }
@@ -58,7 +58,7 @@ func (r *runFlags) register(cmd *cobra.Command) {
 	cmd.Flags().StringVarP(&r.sessionID, sessionFlag, "s", "", "Run inside an existing session instead of a new one")
 	cmd.Flags().StringArrayVarP(&r.files, fileFlag, "f", nil, "Attach a local file (repeatable)")
 	cmd.Flags().Int64Var(&r.maxModelCalls, "max-model-calls", 0, "Limit model calls across this run and its descendants")
-	cmd.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (defaults to its workspace)")
+	cmd.Flags().StringVar(&r.workspace, workspaceFlag, "", "Workspace path on the selected Runtime (defaults to its workspace)")
 	cmd.MarkFlagsMutuallyExclusive(sessionFlag, workspaceFlag)
 }
 
@@ -79,12 +79,12 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 		return errors.New("--max-model-calls must be positive")
 	}
 	runOptions.MaxModelCalls = r.maxModelCalls
-	messageText, err := r.readMessageText(cmd, args)
+	start, err := r.readStart(cmd, args)
 	if err != nil {
 		return err
 	}
 
-	runtime, profile, start, err := r.prepareStart(cmd, provider, messageText)
+	runtime, profile, err := provider.Open(cmd)
 	if err != nil {
 		return err
 	}
@@ -102,41 +102,30 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	})
 }
 
-func (r *runFlags) prepareStart(cmd *cobra.Command, provider runtimeProvider, messageText string) (Runtime, RuntimeProfile, authoring.StartRun, error) {
-	if r.sessionID == "" {
-		workspacePath, err := cmd.Flags().GetString(workspaceFlag)
-		if err != nil {
-			return nil, nil, authoring.StartRun{}, err
-		}
-		message, err := r.messageFrom(cmd, messageText)
-		if err != nil {
-			return nil, nil, authoring.StartRun{}, err
-		}
-		start, err := authoring.NewSessionStart(workspacePath, message)
-		if err != nil {
-			return nil, nil, authoring.StartRun{}, fmt.Errorf("prepare new session: %w", err)
-		}
-		runtime, profile, err := provider.Open(cmd)
-		return runtime, profile, start, err
-	}
-	runtime, profile, err := provider.Open(cmd)
+func (r *runFlags) readStart(cmd *cobra.Command, args []string) (authoring.StartRun, error) {
+	text, err := readPrompt(cmd, args)
 	if err != nil {
-		return nil, nil, authoring.StartRun{}, err
+		return authoring.StartRun{}, err
 	}
-	opened, err := session.Open(cmd.Context(), runtime, r.sessionID, "")
-	if err != nil {
-		return nil, nil, authoring.StartRun{}, err
-	}
-	message, err := r.messageFrom(cmd, messageText)
-	return runtime, profile, authoring.StartRun{SessionID: opened.Session.ID, Message: message}, err
-}
-
-func (r *runFlags) messageFrom(cmd *cobra.Command, messageText string) (authoring.Message, error) {
 	local, err := resolveLocalDirectory(cmd)
 	if err != nil {
-		return authoring.Message{}, err
+		return authoring.StartRun{}, err
 	}
-	return r.buildMessage(cmd.Context(), messageText, local)
+	attachments, err := resolveAttachments(cmd.Context(), local, r.files)
+	if err != nil {
+		return authoring.StartRun{}, err
+	}
+	message := authoring.Message{Text: text, Attachments: attachments}
+	if !message.HasInput() {
+		return authoring.StartRun{}, errors.New("no prompt: pass text as an argument, pipe it in, or attach a file with --file")
+	}
+	if err := message.ValidateForSend(); err != nil {
+		return authoring.StartRun{}, err
+	}
+	if r.sessionID != "" {
+		return authoring.StartRun{SessionID: r.sessionID, Message: message}, nil
+	}
+	return authoring.NewSessionStart(r.workspace, message)
 }
 
 type outputFormat string
@@ -170,22 +159,6 @@ func completeOutputFormat(_ *cobra.Command, _ []string, toComplete string) ([]st
 		string(outputStreamingJSON) + "\tstream one event object per line",
 	}
 	return filterCompletionPrefix(candidates, toComplete), cobra.ShellCompDirectiveNoFileComp
-}
-
-func (r *runFlags) readMessageText(cmd *cobra.Command, args []string) (string, error) {
-	text, textErr := readPrompt(cmd, args)
-	if textErr != nil && (!errors.Is(textErr, errNoPrompt) || len(r.files) == 0) {
-		return "", textErr
-	}
-	return text, nil
-}
-
-func (r *runFlags) buildMessage(ctx context.Context, text, workspace string) (authoring.Message, error) {
-	attached, err := resolveAttachments(ctx, workspace, r.files)
-	if err != nil {
-		return authoring.Message{}, err
-	}
-	return authoring.Message{Text: text, Attachments: attached}, nil
 }
 
 func newRunRenderer(cmd *cobra.Command, format outputFormat) runworkflow.Renderer {
@@ -248,7 +221,7 @@ func resolveAttachments(ctx context.Context, workspace string, paths []string) (
 
 func readPrompt(cmd *cobra.Command, args []string) (string, error) {
 	parts := make([]string, 0, 2)
-	if given := strings.TrimSpace(strings.Join(args, " ")); given != "" {
+	if given := strings.Join(args, " "); given != "" {
 		parts = append(parts, given)
 	}
 	piped, err := readPipedPrompt(cmd.Context(), cmd.InOrStdin())
@@ -258,13 +231,7 @@ func readPrompt(cmd *cobra.Command, args []string) (string, error) {
 	if piped != "" {
 		parts = append(parts, piped)
 	}
-	if len(parts) == 0 {
-		return "", errNoPrompt
-	}
 	authoredPrompt := strings.Join(parts, "\n\n")
-	if len(authoredPrompt) > authoring.MaxMessageTextBytes {
-		return "", fmt.Errorf("prompt exceeds the %d-byte limit", authoring.MaxMessageTextBytes)
-	}
 	if !utf8.ValidString(authoredPrompt) {
 		return "", errors.New("prompt is not valid UTF-8")
 	}
@@ -292,8 +259,5 @@ func readPipedPrompt(ctx context.Context, in io.Reader) (_ string, err error) {
 	if len(b) > authoring.MaxMessageTextBytes {
 		return "", fmt.Errorf("piped prompt exceeds the %d-byte limit", authoring.MaxMessageTextBytes)
 	}
-	if !utf8.Valid(b) {
-		return "", errors.New("piped prompt is not valid UTF-8")
-	}
-	return strings.TrimSpace(string(b)), nil
+	return string(b), nil
 }

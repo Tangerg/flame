@@ -134,7 +134,11 @@ The process working directory is never an implicit Runtime configuration source.
 
 Run subscriptions reconnect with bounded backoff until canceled.
 
-`flame run` reads nonterminal stdin through EOF before opening Runtime. On Linux and macOS,
+The terminal preserves quoted arguments when opening an initial draft.
+`flame run` reads nonterminal stdin through EOF before opening Runtime.
+It joins positional arguments with one space and appends nonempty stdin after
+two newlines when both sources are present. Each source keeps its indentation
+and trailing line breaks. On Linux and macOS,
 canceling that read interrupts its descriptor poll without closing the borrowed
 input. Embedded callers may provide finite memory or regular-file readers; a
 blocking reader must implement `ReadContext(context.Context, []byte) (int, error)`
