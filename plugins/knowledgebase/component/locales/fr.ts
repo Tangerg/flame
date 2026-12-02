@@ -39,6 +39,9 @@ export const fr = {
   pdfCorrectPage: "Corriger le texte extrait de la page",
   pdfPageText: "Texte de la page",
   pdfSaveCorrection: "Enregistrer la correction",
+  pdfCorrectionConflict:
+    "Cette page a une révision plus récente. La charger remplace votre brouillon.",
+  pdfUseCurrentText: "Charger le texte actuel de la page",
   tableTitle: "Examiner un tableau",
   tableHeader: "Page et ligne de l’en-tête",
   tableRanges: "Page et plage de lignes, une par ligne",

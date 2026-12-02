@@ -32,7 +32,15 @@ const acceptWork = "flame.knowledgebase/accept-work.v1";
 type Work = MethodOutputs[typeof readWork];
 type Receipt = MethodOutputs[typeof acceptWork];
 type Claim = MethodOutputs["flame.knowledgebase/list-claims.v1"][number];
+type ClaimVersion = MethodInputs[typeof acceptWork]["claims"][number];
+type SelectedClaim = ClaimVersion & { statement?: string };
 type WorkSelection = Pick<MethodInputs[typeof readWork], "id" | "revision">;
+
+function sameClaimVersion(left: ClaimVersion, right: ClaimVersion): boolean {
+  return (
+    left.id === right.id && String(left.revision) === String(right.revision)
+  );
+}
 
 const english = {
   title: "Research deliverables",
@@ -44,6 +52,9 @@ const english = {
   name: "Work title",
   key: "Work ID",
   claims: "Accepted claims",
+  claimRevision: "Revision",
+  claimsChanged:
+    "Selected claims changed. Remove the old revision or select the current one.",
   provider: "Deliverables installation",
   artifact: "Native document ID",
   revision: "Native revision ID",
@@ -66,6 +77,8 @@ const chinese: typeof english = {
   name: "工作标题",
   key: "工作 ID",
   claims: "已接受的论断",
+  claimRevision: "版本",
+  claimsChanged: "所选论断已发生变化。请移除旧版本或选择当前版本。",
   provider: "成果交付安装",
   artifact: "原生文档 ID",
   revision: "原生版本 ID",
@@ -85,7 +98,7 @@ const empty = {
   title: "",
   method: { name: "", instructions: "" },
   artifact: { installationId: "", id: "", revision: "", object: "" },
-  claims: [] as string[],
+  claims: [] as SelectedClaim[],
 };
 
 export function WorkReview({
@@ -101,7 +114,7 @@ export function WorkReview({
   context: ComponentContext;
   locale: string;
   project: string;
-  claims: Claim[];
+  claims: Claim[] | undefined;
   refresh: number;
   selection?: WorkSelection;
 }) {
@@ -181,9 +194,31 @@ export function WorkReview({
     return () => reader.abort();
   }, [context, selection, operations, project, refresh, reload, t.error]);
 
-  const chosen = claims.filter(
-    (claim) => claim.state === "current" && draft.claims.includes(claim.id),
+  const currentClaims =
+    claims?.filter((claim) => claim.state === "current") ?? [];
+  const unavailableClaims = draft.claims.filter(
+    (selected) =>
+      !currentClaims.some((claim) => sameClaimVersion(claim, selected)),
   );
+  const canSubmit =
+    claims !== undefined &&
+    providers.length > 0 &&
+    draft.claims.length > 0 &&
+    unavailableClaims.length === 0;
+  function selectClaim(claim: SelectedClaim, checked: boolean) {
+    setDraft((current) => {
+      const remaining = current.claims.filter(
+        (selected) => selected.id !== claim.id,
+      );
+      return {
+        ...current,
+        claims: checked ? [...remaining, claim] : remaining,
+      };
+    });
+  }
+  function claimLabel(claim: SelectedClaim): string {
+    return `${claim.statement || claim.id} · ${t.claimRevision} ${claim.revision}`;
+  }
   function openWork(work: Receipt, origin?: HTMLElement) {
     context.views?.open(
       researchView,
@@ -236,7 +271,7 @@ export function WorkReview({
       title: work.title,
       expectedRevision: projectNumber(work.revision),
       method: work.method,
-      claims: work.claims.map((claim) => claim.id),
+      claims: work.claims.map(({ id, revision }) => ({ id, revision })),
       artifact: {
         ...work.artifact,
         revision: work.evidence.head ?? work.artifact.revision,
@@ -357,7 +392,7 @@ export function WorkReview({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (busy || recover || chosen.length === 0) return;
+          if (busy || recover || !canSubmit) return;
           void commit(
             operations.command(acceptWork, {
               project,
@@ -368,9 +403,9 @@ export function WorkReview({
                 name: draft.method.name.trim(),
                 instructions: draft.method.instructions.trim(),
               },
-              claims: chosen.map((claim) => ({
-                id: claim.id,
-                revision: claim.revision,
+              claims: draft.claims.map(({ id, revision }) => ({
+                id,
+                revision,
               })),
               artifact: {
                 ...draft.artifact,
@@ -436,23 +471,30 @@ export function WorkReview({
           </FormField>
           <fieldset>
             <legend>{t.claims}</legend>
-            {claims
-              .filter((claim) => claim.state === "current")
-              .map((claim) => (
+            {claims !== undefined && unavailableClaims.length > 0 && (
+              <p role="status">{t.claimsChanged}</p>
+            )}
+            {unavailableClaims.map((claim) => (
+              <Checkbox
+                key={claim.id}
+                checked
+                onCheckedChange={(checked) => selectClaim(claim, checked)}
+                label={claimLabel(claim)}
+              />
+            ))}
+            {currentClaims.map(({ id, revision, statement }) => {
+              const choice = { id, revision, statement };
+              return (
                 <Checkbox
-                  key={claim.id}
-                  checked={draft.claims.includes(claim.id)}
-                  onCheckedChange={(checked) =>
-                    setDraft({
-                      ...draft,
-                      claims: checked
-                        ? [...draft.claims, claim.id]
-                        : draft.claims.filter((id) => id !== claim.id),
-                    })
-                  }
-                  label={claim.statement || claim.id}
+                  key={id}
+                  checked={draft.claims.some((selected) =>
+                    sameClaimVersion(selected, choice),
+                  )}
+                  onCheckedChange={(checked) => selectClaim(choice, checked)}
+                  label={claimLabel(choice)}
                 />
-              ))}
+              );
+            })}
           </fieldset>
           {providers.length > 1 && (
             <FormField label={t.provider}>
@@ -517,11 +559,7 @@ export function WorkReview({
               {t.retry}
             </Button>
           ) : (
-            <Button
-              type="submit"
-              pending={busy}
-              disabled={providers.length === 0 || chosen.length === 0}
-            >
+            <Button type="submit" pending={busy} disabled={!canSubmit}>
               {t.accept}
             </Button>
           )}

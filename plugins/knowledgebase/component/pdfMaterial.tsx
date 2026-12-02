@@ -25,6 +25,10 @@ export const correctPDF = "flame.knowledgebase/correct-pdf-page.v1";
 export const researchArtifacts = "research-artifacts";
 type Source = MethodInputs[typeof importPDF]["source"];
 type Document = MethodOutputs[typeof readMaterial];
+type PageCorrection = Pick<
+  MethodInputs[typeof correctPDF],
+  "expectedRevision" | "text"
+>;
 
 const nativeID = z.string().regex(/^[a-f0-9]{64}$/u);
 const sourceSchema = z.strictObject({
@@ -110,18 +114,21 @@ export function PDFPageActions({
 }: {
   context: ComponentContext;
   project: string;
-  document: Document;
+  document: Document | undefined;
   page: number;
   disabled: boolean;
   t: Translate;
-  onSave: (text: string) => void;
+  onSave: (correction: PageCorrection, onCommitted: () => void) => void;
   onError: (error: string | undefined) => void;
 }) {
-  const [text, setText] = useState(document.text);
-  const original = document.document.pdf;
+  const [draft, setDraft] = useState<PageCorrection>();
+  const original = document?.document.pdf;
   if (!original || document.document.project !== project) return null;
   const open = context.views?.openRelated;
   const hasGap = original.gaps?.some((value) => projectNumber(value) === page);
+  const revision = document.document.revision;
+  const conflicted =
+    draft && String(draft.expectedRevision) !== String(revision);
   return (
     <>
       {open && (
@@ -144,21 +151,47 @@ export function PDFPageActions({
         </Button>
       )}
       {hasGap && <Metadata>{t("pdfExtractionGap")}</Metadata>}
-      <Disclosure title={t("pdfCorrectPage")}>
+      <Disclosure title={t("pdfCorrectPage")} defaultOpen={draft !== undefined}>
         <FormField label={t("pdfPageText")}>
           <TextArea
-            value={text}
+            value={draft?.text ?? document.text}
             rows={8}
             disabled={disabled}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              const text = event.target.value;
+              setDraft((current) =>
+                text === document.text
+                  ? undefined
+                  : {
+                      text,
+                      expectedRevision: current?.expectedRevision ?? revision,
+                    },
+              );
+            }}
           />
         </FormField>
-        <Button
-          disabled={disabled || text === document.text}
-          onClick={() => onSave(text)}
-        >
-          {t("pdfSaveCorrection")}
-        </Button>
+        {conflicted ? (
+          <>
+            <p role="status">{t("pdfCorrectionConflict")}</p>
+            <Button disabled={disabled} onClick={() => setDraft(undefined)}>
+              {t("pdfUseCurrentText")}
+            </Button>
+          </>
+        ) : (
+          <Button
+            disabled={disabled || !draft}
+            onClick={() => {
+              if (draft)
+                onSave(draft, () =>
+                  setDraft((current) =>
+                    current === draft ? undefined : current,
+                  ),
+                );
+            }}
+          >
+            {t("pdfSaveCorrection")}
+          </Button>
+        )}
       </Disclosure>
     </>
   );

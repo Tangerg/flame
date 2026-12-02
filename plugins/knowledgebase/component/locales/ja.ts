@@ -38,6 +38,9 @@ export const ja = {
   pdfCorrectPage: "ページの抽出テキストを修正",
   pdfPageText: "ページのテキスト",
   pdfSaveCorrection: "修正を保存",
+  pdfCorrectionConflict:
+    "このページには新しい版があります。読み込むと下書きが置き換わります。",
+  pdfUseCurrentText: "現在のページのテキストを読み込む",
   tableTitle: "表を確認",
   tableHeader: "見出しのページと行",
   tableRanges: "ページと行の範囲を 1 行ずつ入力",

@@ -40,6 +40,9 @@ export const de = {
   pdfCorrectPage: "Extrahierten Seitentext korrigieren",
   pdfPageText: "Text dieser Seite",
   pdfSaveCorrection: "Korrektur speichern",
+  pdfCorrectionConflict:
+    "Für diese Seite ist eine neuere Version verfügbar. Beim Laden wird dein Entwurf ersetzt.",
+  pdfUseCurrentText: "Aktuellen Seitentext laden",
   tableTitle: "Tabelle prüfen",
   tableHeader: "Seite und Zeile der Kopfzeile",
   tableRanges: "Seite und Zeilenbereich, einer pro Zeile",

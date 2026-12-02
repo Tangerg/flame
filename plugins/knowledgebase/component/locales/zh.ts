@@ -37,6 +37,8 @@ export const zh = {
   pdfCorrectPage: "校正本页提取文字",
   pdfPageText: "本页文字",
   pdfSaveCorrection: "保存校正",
+  pdfCorrectionConflict: "此页已有更新版本。载入新版会替换当前草稿。",
+  pdfUseCurrentText: "载入当前页面的文字",
   tableTitle: "查看表格",
   tableHeader: "表头页码和行号",
   tableRanges: "页码与行号范围，每行填写一段",

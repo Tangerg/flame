@@ -38,6 +38,9 @@ export const ko = {
   pdfCorrectPage: "페이지에서 추출한 텍스트 수정",
   pdfPageText: "페이지 텍스트",
   pdfSaveCorrection: "수정 저장",
+  pdfCorrectionConflict:
+    "이 페이지에 새 버전이 있습니다. 불러오면 초안이 바뀝니다.",
+  pdfUseCurrentText: "현재 페이지 텍스트 불러오기",
   tableTitle: "표 확인",
   tableHeader: "헤더의 페이지와 줄 번호",
   tableRanges: "페이지와 줄 범위를 한 줄에 하나씩 입력",

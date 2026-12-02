@@ -87,6 +87,8 @@ type MaterialReading = {
   last: string;
 };
 
+const noClaims: MethodOutputs[typeof claims] = [];
+
 function sameRevision(row: RevisionRef, displayed: RevisionRef | undefined) {
   return (
     displayed?.id === row.id &&
@@ -260,7 +262,9 @@ function Research({
   const [workSelection, setWorkSelection] =
     useState<ComponentProps<typeof WorkReview>["selection"]>();
   const [sources, setSources] = useState<MethodOutputs[typeof library]>([]);
-  const [results, setResults] = useState<MethodOutputs[typeof claims]>([]);
+  const [loadedClaims, setLoadedClaims] =
+    useState<MethodOutputs[typeof claims]>();
+  const results = loadedClaims ?? noClaims;
   const [libraryReading, setLibraryReading] = useState<MaterialReading>({
     first: "1",
     last: "1",
@@ -377,7 +381,7 @@ function Research({
           signal,
           () => {
             setSources([]);
-            setResults([]);
+            setLoadedClaims(undefined);
             setRefresh((current) => current + 1);
           },
         ),
@@ -410,7 +414,7 @@ function Research({
       ([nextSources, nextResults]) => {
         if (reader.signal.aborted) return;
         setSources(nextSources);
-        setResults(nextResults);
+        setLoadedClaims(nextResults);
       },
       (failure) => {
         if (!reader.signal.aborted) setError(failureText(failure));
@@ -606,7 +610,7 @@ function Research({
         context={context}
         locale={locale}
         project={project.id}
-        claims={results}
+        claims={loadedClaims}
         refresh={refresh}
         selection={workSelection}
       />
@@ -871,40 +875,40 @@ function Research({
                 }}
               />
             )}
-            {projectDocument?.pdf && (
-              <PDFPageActions
-                key={JSON.stringify([
-                  projectDocument.id,
-                  projectNumber(projectDocument.revision),
+          </>
+        )}
+        {/* The requested page owns its draft even while its read is invalidated. */}
+        <PDFPageActions
+          key={JSON.stringify([material.id, String(material.page ?? 1)])}
+          context={context}
+          project={project.id}
+          document={document}
+          page={page}
+          disabled={mutable}
+          t={t}
+          onSave={(correction, onCommitted) => {
+            void settle(
+              operations.command(correctPDF, {
+                ...scope,
+                id: material.id,
+                page,
+                ...correction,
+              }),
+              (header) => {
+                onCommitted();
+                setMaterial({
+                  ...scope,
+                  id: header.id,
+                  revision: header.revision,
                   page,
-                ])}
-                context={context}
-                project={project.id}
-                document={document}
-                page={page}
-                disabled={mutable}
-                t={t}
-                onSave={(text) => {
-                  void settle(
-                    operations.command(correctPDF, {
-                      ...scope,
-                      id: projectDocument.id,
-                      expectedRevision: projectDocument.revision,
-                      page,
-                      text,
-                    }),
-                    (header) =>
-                      setMaterial({
-                        ...scope,
-                        id: header.id,
-                        revision: header.revision,
-                        page,
-                      }),
-                  );
-                }}
-                onError={setError}
-              />
-            )}
+                });
+              },
+            );
+          }}
+          onError={setError}
+        />
+        {document && (
+          <>
             <ol style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
               {lines.map((line, index) => {
                 const start = target?.firstLine;

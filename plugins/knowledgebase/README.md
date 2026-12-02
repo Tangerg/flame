@@ -128,10 +128,16 @@ from a complete retained extraction.
 
 From a material page, open the original render at that page and correct the
 extracted text. A correction advances only the indexed material revision.
+The correction draft stays with the page during a refresh and keeps the
+revision where editing began. Loading newer page text replaces that draft.
 Historical citations keep their inspected text. Claims whose passages changed
 need a new acceptance. Import a newer native revision or render into the same
 material to review supplier changes. A PDF material remains in the Project
 that granted access to its native source.
+
+Research deliverable drafts keep the exact revision of each selected claim.
+If a selected revision becomes unavailable, remove it or explicitly select
+the current revision before accepting the work.
 
 In a Project Session, use the installed `review-supplier-quotes` skill to
 review a supplier comparison in the conversation. The review button calls the

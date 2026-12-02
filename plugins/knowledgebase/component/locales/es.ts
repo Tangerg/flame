@@ -39,6 +39,9 @@ export const es = {
   pdfCorrectPage: "Corregir el texto extraído de la página",
   pdfPageText: "Texto de la página",
   pdfSaveCorrection: "Guardar corrección",
+  pdfCorrectionConflict:
+    "Esta página tiene una revisión más reciente. Cargarla reemplaza tu borrador.",
+  pdfUseCurrentText: "Cargar el texto actual de la página",
   tableTitle: "Inspeccionar una tabla",
   tableHeader: "Página y línea del encabezado",
   tableRanges: "Página e intervalo de líneas, uno por línea",

@@ -38,6 +38,9 @@ export const en = {
   pdfCorrectPage: "Correct extracted page text",
   pdfPageText: "Page text",
   pdfSaveCorrection: "Save correction",
+  pdfCorrectionConflict:
+    "This page has a newer revision. Loading it replaces your draft.",
+  pdfUseCurrentText: "Load current page text",
   tableTitle: "Inspect a table",
   tableHeader: "Header page and line",
   tableRanges: "Page and line ranges, one per line",
