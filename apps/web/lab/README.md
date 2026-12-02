@@ -580,6 +580,13 @@ In Agent `delegated`, open the second task in the four-task group and use
 finish loading beside the conversation. The original task opener keeps focus.
 Repeat after beginning to edit the Composer again while the detail is loading.
 
+In Workspace `dock-files` with `agent-state=table-reading&font-size=18`,
+open Diff from the conversation header. Set the Dock to 320 px with End
+on its splitter and use a narrow native window. Focus the inline table,
+press Down three times, and pan right to **Checks**. Its sticky header
+keeps a clean upper edge. Scroll the wrapped `DockResizer.tsx` patch,
+then return to the table and continue from the same row and column.
+
 Open `/lab/a2ui.html?scenario=validation&font-size=18` and choose **Show
 interface**. Shorten the review note, set the threshold to its minimum with
 Home, and uncheck the source confirmation. The controls expose their associated

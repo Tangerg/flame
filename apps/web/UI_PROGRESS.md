@@ -5253,8 +5253,43 @@ The native checks used recorded scenarios over loopback. Web typecheck,
 93 contracts including legacy Session storage, all five Lab documents,
 26 production bundle checks, workspace boundaries, scoped Prettier and
 `git diff --check` passed. Scoped interface and Web Design Guidelines
-reviews found no actionable regressions. The next reading check can follow
-a wide table in a reply while a narrow Diff remains open beside it.
+reviews found no actionable regressions.
+
+#### Keep inline table paint inside its scrollport
+
+At `8f26703a3`, the Workspace `dock-files` scene with
+`agent-state=table-reading` let a reader scroll a wide reply table beside
+the wrapped `DockResizer.tsx` Diff. Signed Wails at Actual Size used a
+window of 1121 × 950, a 320 px Dock and 18 px interface text. The
+scrollport and its sticky header both started at 229.375 CSS px at 2×.
+After three Down presses, strokes from a body row showed above the
+header and moved with horizontal panning.
+
+The Modern Web Guidance responsive table guide informed the check of
+the semantic table and its two-axis scrollport. The inline Markdown
+scrollport now explicitly clips its own paint. A temporary native A/B
+at x73 and y120 removed the stray strokes while preserving the 0 CSS px
+edge delta, scroll offsets and inset keyboard ring.
+
+- English light with motion off reached **Checks** at the same row. Escape
+  from the expanded table focused **Expand table** and the inline table
+  resumed at y120. Scrolling the wrapped patch moved its content
+  by 120 px. A wheel scroll advanced the table from y120 to y569 while the
+  patch and conversation stayed at their reading positions. **Back to
+  conversation** focused the worktree summary and the draft accepted typing.
+- Chinese dark with Blue (`#3B82F6`) and motion off showed the clean
+  edge and visible keyboard ring at the same window, Dock and text sizes.
+  A cell word remained selectable. Escape returned to the conversation
+  and Command-L resumed the exact Chinese draft.
+
+The signed macOS Wails host served the built Lab over loopback with
+recorded data. Web typecheck, 93 contracts, the five Lab documents, 26
+bundle tests and the production artifact graph, workspace boundaries,
+scoped CSS formatting and `git diff --check` passed. The interface and
+Web Design Guidelines reviews found no actionable regressions in the
+inline reader. The next reading check can follow a file reference from the
+expanded table into the Dock and back to the same part of the reply.
+[Lab reproduction](lab/README.md#design-comparisons)
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

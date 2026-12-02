@@ -54,6 +54,8 @@
   max-width: 100%;
   max-height: min(28rem, 60vh);
   overflow: auto;
+  /* WebKit can paint past overflow at a fractional sticky-header edge. */
+  clip-path: inset(0);
   overscroll-behavior: contain auto;
 }
 .md-table-scroller > table {
