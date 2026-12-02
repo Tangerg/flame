@@ -172,10 +172,16 @@ export function useCachedParameterizedData<P, T>(
   params: P | undefined,
 ): T | undefined {
   const client = useQueryClient();
-  const queryHash =
-    params === undefined
-      ? undefined
-      : client.defaultQueryOptions(parameterizedQuery<P, T>(key, params)).queryHash;
+  const query = parameterizedQuery<P, T>(key, params);
+  // Keep the entry from being collected without fetching it. The live cache still owns
+  // the data when a reset or removal retires the read.
+  useQuery({
+    ...query,
+    enabled: false,
+    subscribed: params !== undefined,
+    notifyOnChangeProps: [],
+  });
+  const queryHash = params === undefined ? undefined : client.defaultQueryOptions(query).queryHash;
   return useQueryCacheState<T>(client.getQueryCache(), queryHash)?.data;
 }
 

@@ -5645,11 +5645,49 @@ scoped interface and Web Design Guidelines reviews covered the
 requested line, retained source and Retry.
 [Lab reproduction](lab/README.md#use)
 
-During the longer Chinese failure replay, lines 2–202 disappeared
-while the same error and Retry remained. Replay past the lifetime
-of an inactive read query. Check whether the file reader keeps the
-accepted read available until a replacement succeeds or the reader
-closes.
+#### Keep the accepted page after a long read failure
+
+At `d950f9cae`, **Show 1 earlier line** failed from lines 2–202
+in `line-window.txt`. The request for line 1 took over the active read.
+The accepted page remained visible through the failure. Its cache
+entry lost its last observer when the request started. The default
+five-minute collection removed that entry and the reader lost the
+line range and Source while the error and Retry stayed visible.
+
+The data-query hook keeps a read-only observer on the exact accepted
+query while the reader is waiting for a replacement or showing its
+failure. It releases that observer when the accepted read changes
+or the reader closes. The live cache still supplies the visible
+data, so removing or resetting an entry withdraws its source.
+
+The loopback Workspace `dock-files` replay used a signed Wails
+window at Actual Size, 1121 × 950, a 320 px Dock and 18 px text.
+The fixture failed line 1 and its automatic retry at the read
+provider, then recorded the cache entry's observer lifetime.
+
+- English light with motion off reproduced removal at 300 seconds
+  on the baseline. The candidate still showed **Lines 2–202 of 360**,
+  Source lines 2 and 202 and Retry after more than 305 seconds.
+  The old page issued one read. Pointer Retry requested line 1
+  again. The draft kept the focus and edits made during the retry.
+  When line 1 arrived, the accepted page's observer was released.
+- Chinese dark with Blue (`#3B82F6`) and full motion kept lines
+  2–202 through the failure. Explicit removal of the old cache entry
+  withdrew that range and Source. Retry recovered line 1. Escape
+  focused `line-window.txt` in Files and the draft was editable.
+
+Web typecheck, 93 contracts, 934 keys across eight locales, bootstrap
+projections, published component resources, five Lab documents,
+26 bundle tests and the production artifact graph, plugin module
+linkage, workspace boundaries, scoped formatting and
+`git diff --check` passed. Scoped interface and Web Design
+Guidelines review covered pending, failed and recovered reads.
+[Lab reproduction](lab/README.md#use)
+
+After the long English replay, pointer Back returned to the Files
+table. A short return in Chinese focused the original row even
+after editing the draft. Replay the long return while observing when
+the hidden directory query is collected and when its row remounts.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
