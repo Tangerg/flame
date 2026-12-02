@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -18,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -26,7 +28,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "original checkout")
-	body := strings.Repeat("Retain this original Tool output. ", 128)
+	body := strings.Repeat("中", 7000)
 	if err := os.WriteFile(filepath.Join(source, "large.txt"), []byte(body), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +44,8 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	var sessionID atomic.Value
 	var detachedBody atomic.Bool
 	watchDetachedToolBodies(stores, probe, &sessionID, &detachedBody)
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	var paging offloadedResultPaging
+	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		call := chat.ToolCall{ID: "read_original", Name: string(builtin.Read), Arguments: `{"path":"large.txt"}`}
 		for _, message := range slices.Backward(request.Messages) {
 			for _, part := range slices.Backward(message.Parts) {
@@ -52,18 +55,39 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 				text, _ := part.ToolResult.Output.Text()
 				switch part.ToolResult.Name {
 				case string(builtin.ReadToolResult):
-					if !strings.Contains(text, body) {
-						return nil, fmt.Errorf("read_tool_result did not retrieve the original file")
+					next, err := paging.advance(*part.ToolResult, text)
+					if err != nil {
+						t.Error(err)
+						return nil, err
 					}
-					return completedTextResponse("The file was read."), nil
+					if next.ID == "" {
+						return completedTextResponse("The file was read."), nil
+					}
+					call = next
 				case string(builtin.Read):
 					_, marker, found := strings.Cut(text, `"result_id":"`)
 					id, _, closed := strings.Cut(marker, `"`)
 					if !found || !closed || strings.Contains(text, body) {
 						return nil, fmt.Errorf("model did not receive a bounded preview with a result ID")
 					}
-					call = chat.ToolCall{ID: "retrieve_original", Name: string(builtin.ReadToolResult), Arguments: fmt.Sprintf(`{"result_id":%q}`, id)}
+					resultID, err := transcript.ParseToolResultID(id)
+					if err != nil {
+						return nil, err
+					}
+					original, found, err := stores.ToolResults.Fetch(ctx, testsupport.MustSessionID(sessionID.Load().(string)), resultID)
+					if err != nil || !found || !strings.Contains(original, body) {
+						return nil, fmt.Errorf("original tool output missing: found=%t, error=%v", found, err)
+					}
+					paging = offloadedResultPaging{id: id, original: original, limit: 20_000}
+					if utf8.RuneStart(original[paging.limit]) {
+						paging.limit--
+					}
+					call = paging.call(tooSmallToolWindow, strings.Index(original, "中"), 1)
 				}
+				break
+			}
+			if call.ID != "read_original" {
+				break
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
@@ -154,6 +178,47 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	}
 	assertRemoved(session.ID)
 	assertOriginal(forked.ID)
+}
+
+const tooSmallToolWindow = "too_small_tool_window"
+
+type offloadedResultPaging struct {
+	id       string
+	original string
+	offset   int
+	limit    int
+}
+
+func (p *offloadedResultPaging) call(id string, offset, limit int) chat.ToolCall {
+	return chat.ToolCall{ID: id, Name: string(builtin.ReadToolResult), Arguments: fmt.Sprintf(`{"result_id":%q,"offset_bytes":%d,"limit_bytes":%d}`, p.id, offset, limit)}
+}
+
+func (p *offloadedResultPaging) advance(result chat.ToolResult, text string) (chat.ToolCall, error) {
+	if result.ID == tooSmallToolWindow {
+		if !result.IsError || !strings.Contains(text, "at least 3") {
+			return chat.ToolCall{}, fmt.Errorf("reading a three-byte character with one byte must report the required budget: %q", text)
+		}
+		return p.call("first_tool_window", 0, p.limit), nil
+	}
+	_, payload, ok := strings.Cut(text, "\n")
+	if result.IsError || !ok {
+		return chat.ToolCall{}, fmt.Errorf("read tool result window failed: %q", text)
+	}
+	var continuation string
+	if strings.Contains(payload, `"offset_bytes":`) {
+		continuation, payload, _ = strings.Cut(payload, "\n")
+	}
+	if len(payload) == 0 || len(payload) > p.limit || !utf8.ValidString(payload) || !strings.HasPrefix(p.original[p.offset:], payload) {
+		return chat.ToolCall{}, fmt.Errorf("tool result window at %d returned %d bytes with limit %d or changed the source", p.offset, len(payload), p.limit)
+	}
+	p.offset += len(payload)
+	if p.offset == len(p.original) && continuation == "" {
+		return chat.ToolCall{}, nil
+	}
+	if !strings.Contains(continuation, fmt.Sprintf(`"offset_bytes":%d}`, p.offset)) {
+		return chat.ToolCall{}, fmt.Errorf("expected continuation at %d: %q", p.offset, continuation)
+	}
+	return p.call("last_tool_window", p.offset, p.limit), nil
 }
 
 // watchDetachedToolBodies flags, before every transaction of the watched
