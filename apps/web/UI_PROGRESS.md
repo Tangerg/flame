@@ -5170,8 +5170,46 @@ Web typecheck, 93 Web contracts, all five Lab documents, 26 production
 bundle checks, workspace boundaries, scoped Prettier and
 `git diff --check` passed. The scoped interface and Web Design
 Guidelines reviews found no actionable regressions. The native replay
-used the recorded Lab over loopback. A further return check can combine
-an inspected view with a source tab closed during the visit.
+used the recorded Lab over loopback.
+
+#### Return through a closed source tab
+
+At `183b01dd2`, Files → `README.md` → **Browse panels** → Workspace diff
+formed two inspection steps. Closing **File preview** from its background tab
+menu changed the Diff action to **Back to conversation**. Return skipped the
+still-open Files tree. The same sequence from a Read result kept its filter
+but returned focus to the Conversation region instead of **Open current file**.
+
+The Workspace navigation resolver now follows the recorded sources past closed
+Dock tabs. The label, route, target, file reader state, delegated run and focus
+anchor come from the same reachable visit. Modern Web Guidance's drill-down
+and focus guidance informed the destination and its named return action.
+
+- English light at Actual Size returned to the exact `README.md` row by
+  pointer and Escape after closing the intermediate preview. Returning while
+  the preview was still open restored that preview and its **Browse panels**
+  trigger. Closing Files as the only recorded source focused Conversation and
+  left the active preview and editable draft available.
+- Chinese dark at 18 px, Blue (`#3B82F6`), motion off and a 320 px Dock returned
+  to **Open current file** in the original Read. `observation 63`, its matching
+  row and the editable draft survived. Native Pinyin committed `你` in Diff.
+  Escape canceled the next marked composition while the field and Diff stayed
+  active. A later Escape from the Diff tab restored the Read opener.
+- Workspace `dock-subagents` opened the finished first task and its
+  `runtime/internal/session/store.go:4` reference. After closing the file
+  preview while in Diff, **Back to task** restored that same task and focused
+  its original link. The draft remained available.
+
+A pointer replay interrupted by an automation reconnect reached the Files
+region. A fresh launch and a repeat with an intervening return to the open
+preview each restored the exact row by pointer. The native checks used the
+recorded loopback Lab. Web typecheck, 93 contracts, the five Lab documents,
+26 production bundle checks, workspace boundaries, scoped Prettier and
+`git diff --check` passed. The scoped interface and Web Design Guidelines
+reviews found no actionable regressions.
+
+The next return check can combine an outstanding material load with a later
+user focus change in the originating conversation.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

@@ -37,7 +37,7 @@ interface ComposerRequest {
 // An inspection's source is presented again once its main view, its dock view,
 // or the conversation is back, for the same subagent run when it came from one.
 function returnSourcePresented(
-  { inspection, destination }: ReturnFocus,
+  destination: ReturnFocus["destination"],
   presented: {
     mainViewId: string | null;
     presentedViewId: string | null;
@@ -52,8 +52,7 @@ function returnSourcePresented(
       : presented.conversationVisible;
   return (
     back &&
-    (destination.viewId !== "subagents" ||
-      presented.subagentRunId === inspection.returnSubagentRunId)
+    (destination.viewId !== "subagents" || presented.subagentRunId === destination.subagentRunId)
   );
 }
 
@@ -175,7 +174,7 @@ export function useInspectionFocus({
       return;
     }
     if (
-      !returnSourcePresented(returning, {
+      !returnSourcePresented(destination, {
         mainViewId,
         presentedViewId,
         conversationVisible: fullPaneViewId === null,

@@ -187,20 +187,18 @@ export function createWorkspaceNavigation(
     returnFromInspection: (inspection) => {
       const state = useContextDockStore.getState();
       if (state.inspection !== inspection) return false;
-      const { mainViewId, dockViewId, viewId, previous } = resolveInspectionReturn(
-        inspection,
-        state.dockViewIds,
-      );
+      const { mainViewId, dockViewId, viewId, previous, target, subagentRunId, fileViewer } =
+        resolveInspectionReturn(inspection, state.dockViewIds);
       useContextDockStore.setState({ inspection: previous, readingDockViewId: dockViewId });
       if (viewId === "file") {
-        state.setFileViewer(inspection.returnFileViewer);
+        state.setFileViewer(fileViewer);
       }
       if (dockViewId) state.adoptDockLocation(dockViewId);
       navigation.go({
         view: mainViewId,
         ...(dockViewId ? { dock: dockViewId } : {}),
-        ...(viewId ? { target: inspection.returnTarget } : {}),
-        ...(viewId === "subagents" ? { subagent: inspection.returnSubagentRunId } : {}),
+        ...(viewId ? { target } : {}),
+        ...(viewId === "subagents" ? { subagent: subagentRunId } : {}),
       });
       return true;
     },

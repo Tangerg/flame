@@ -31,9 +31,8 @@ function returnLabel(
   dockViewIds: readonly string[],
   viewTitle: (id: string) => string | undefined,
 ): string {
-  const { viewId: returnViewId } = resolveInspectionReturn(inspection, dockViewIds);
-  if (returnViewId === "subagents" && inspection.returnSubagentRunId)
-    return t("dock.action.returnToTask");
+  const { viewId: returnViewId, subagentRunId } = resolveInspectionReturn(inspection, dockViewIds);
+  if (returnViewId === "subagents" && subagentRunId) return t("dock.action.returnToTask");
   if (returnViewId === WORKSPACE_DOCK_CATALOG) return t("dock.action.returnToCatalog");
   const returnTitle = returnViewId ? viewTitle(returnViewId) : undefined;
   return returnTitle

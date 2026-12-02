@@ -20,20 +20,27 @@ export function resolveInspectionReturn(
   inspection: WorkspaceInspection,
   dockViewIds: readonly string[],
 ) {
-  const { returnViewId: mainViewId, returnDockId } = inspection;
-  const dockViewId =
-    mainViewId === null &&
-    returnDockId !== null &&
-    (returnDockId === WORKSPACE_DOCK_CATALOG || dockViewIds.includes(returnDockId))
-      ? returnDockId
-      : null;
+  let source: WorkspaceInspection | null = inspection;
+  while (
+    source?.returnViewId === null &&
+    source.returnDockId !== null &&
+    source.returnDockId !== WORKSPACE_DOCK_CATALOG &&
+    !dockViewIds.includes(source.returnDockId)
+  ) {
+    source = source.previous;
+  }
+  const mainViewId = source?.returnViewId ?? null;
+  const dockViewId = mainViewId === null ? (source?.returnDockId ?? null) : null;
   const viewId = mainViewId ?? dockViewId;
   return {
     mainViewId,
     dockViewId,
     viewId,
-    previous: viewId !== null ? inspection.previous : null,
-    origin: viewId !== null || returnDockId === null ? inspection.origin : null,
+    previous: viewId !== null ? (source?.previous ?? null) : null,
+    origin: source?.origin ?? null,
+    target: viewId !== null ? (source?.returnTarget ?? null) : null,
+    subagentRunId: viewId === "subagents" ? (source?.returnSubagentRunId ?? null) : null,
+    fileViewer: viewId === "file" ? (source?.returnFileViewer ?? null) : null,
   };
 }
 

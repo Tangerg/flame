@@ -557,6 +557,17 @@ Select **File preview** to recover **Back to Files** and return to the
 `README.md` row. From the file preview, **Browse panels** → **Workspace
 diff** starts a new inspection with **Back to File preview**.
 
+Open the **File preview** tab's context menu while Diff is selected and
+choose **Close File preview**. The return control now names **Files**.
+Activate it or press Escape from the Dock and check that the same
+`README.md` row takes focus and the preview tab stays closed.
+
+In Workspace `dock-light` with `agent-state=waves&long-result=1`, expand
+Read, filter its output to `observation 63`, and select **Open current file**.
+From the preview, open Diff through **Browse panels** and close the
+background preview tab. **Back to conversation** restores focus to
+**Open current file**, with the same filter, matching row and draft.
+
 In Agent `delegated`, open the second task in the four-task group and use
 **Back to conversation** while its detail is loading. Let the retained Dock
 finish loading beside the conversation. The original task opener keeps focus.
