@@ -4771,6 +4771,83 @@ The Runtime used its documented second interrupt during drain. All
 listeners retired. Both app registrations, their profiles, fixture
 data, logs, build outputs and private cache were removed.
 
+### Resume a whole-file reading position (2026-12-02)
+
+A wheel page in the signed baseline at `9898e328b` put marker 08 near
+the top of `long-return.md`. Opening a second preview through Files
+and returning twice reached the correct file and Browse panels
+control, but the reader opened at marker 01.
+
+`useFileReadWindow` records the native reader viewport's vertical
+position for the exact file intent and accepted whole-file read.
+Returning in the same reading mode restores the position after the
+reading body has scrollable geometry. A fresh open begins at the top.
+The viewport forwards its own scroll event, and the reader shares the
+body references already used for keyboard selection and copy. A
+read-only review of ZCode's `PreviewPane` informed the separation
+between capturing a position and restoring it when a preview is ready.
+
+The first signed candidate captured and matched 791 px, but WebKit
+still reported a scroll height equal to the 785 px viewport when the
+position was applied. A single-frame placement recovered the short
+Markdown route. The binary route still had a 785 px scroll height at
+that frame. The final implementation observes the reading body until
+the matching presentation is scrollable, then releases the observer.
+The private diagnostics were removed from source and packaged assets.
+
+#### Embedded Wails and private Runtime
+
+- In signed Wails v3.1.0, English light at the default size with native
+  Fill opened `long-return.md` in rendered Preview. From marker 08,
+  Browse panels, Files and the binary preview showed **This file isn’t
+  text**. Back focused the exact binary row. The next Back focused
+  Browse panels and restored marker 08 at its previous placement.
+  The same path through rendered `short-note.md` restored that placement
+  again. Jumping to line 80 read lines 80–259. The keyboard **Open from
+  start** action showed the first heading and focused the named reader.
+  Command-L returned to the unsent draft.
+- Chinese dark at 18 px with native left tiling and the 320 px Dock
+  minimum returned from the short Markdown preview to line 40 at the
+  same position in the complete `source-return.txt`. Browse panels
+  regained focus and the original draft remained editable.
+- After the Go SDK update, a rebuilt signed copy with a fresh packaged
+  Runtime replayed both Markdown and binary return paths in Chinese
+  light with native Fill. Both restored marker 08 and the captured
+  focus. Command-L appended text to the retained draft. Runtime reported
+  51 installation records and zero Runs, and the loopback provider
+  received no generation requests.
+
+#### Repository checks
+
+Scoped Prettier, Web types, 89 Web contracts, dependency boundaries,
+927 host keys across eight locales, five Lab documents, bootstrap,
+component resources, 26 bundle checks and production plugin linkage
+passed. The Go SDK update was verified with Web types, all 89
+contracts, 10 Workspace Runtime HTTP cases, `make check-native`,
+`make build-runtime`, `make package-desktop` and strict signatures.
+Setup recovered from a Node companion download timeout using the
+exact archive already cached locally, verified against the pinned
+checksum. Later CLI and MCP SDK changes left the accepted UI patch
+byte-identical. Web types, 89 contracts and all four existing backend
+lifetime checks passed on the rebased worktree. Live inference,
+VoiceOver speech, physical IME, the remaining Runtime cases, browser
+suites and benchmarks were outside this acceptance.
+
+All seven designated Wails launches exited. Both private Runtime
+instances used their documented second interrupt during drain. Each
+group of 23 Runtime and provider processes and its two listeners
+retired. The six private registrations, app profiles, fixture data,
+diagnostics, build outputs and private cache were removed.
+
+#### Milestone pause
+
+Resume with adjacent line windows. In the signed candidate,
+`source-return.txt` showed lines 110–136 after a jump and then accepted
+lines 1–109 through **Show 109 earlier lines**. Opening
+`short-note.md`, jumping to line 3 and using both Back actions restored
+the right file and focus but showed 110–136 again. Trace ownership of
+the accepted adjacent window when another file changes its line range.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

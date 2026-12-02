@@ -4,6 +4,7 @@ import {
   type KeyboardEventHandler,
   type ReactNode,
   type Ref,
+  type UIEventHandler,
 } from "react";
 import { clsx } from "clsx";
 import { edge } from "@flame/ui/tokens.stylex";
@@ -26,6 +27,7 @@ interface Props {
   "aria-label"?: string;
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
   onCopy?: ClipboardEventHandler<HTMLDivElement>;
+  onScroll?: UIEventHandler<HTMLDivElement>;
 }
 
 export function ScrollArea({ className, children, ref, ...attributes }: Props) {

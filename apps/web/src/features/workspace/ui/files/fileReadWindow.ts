@@ -1,5 +1,12 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type RefObject,
+  type UIEvent,
+} from "react";
 import { useT, type Translate } from "@/lib/i18n/index";
 import {
   isWorkspaceResolving,
@@ -9,6 +16,7 @@ import {
 import {
   useCachedWorkspaceReadFile,
   useWorkspaceReadFile,
+  type WorkspaceFileContent,
   type WorkspaceReadFileQuery,
 } from "@/features/workspace/application/workspaceQueries";
 import { openWorkspaceFile } from "@/features/workspace/public/navigation";
@@ -42,15 +50,12 @@ function shownLines(data: { startLine: number; endLine: number; totalLines: numb
   };
 }
 
-export function coversWholeFile(
-  file: { truncated?: boolean },
-  moreBefore: boolean,
-  moreAfter: boolean,
-) {
+function coversWholeFile(file: { truncated?: boolean }, moreBefore: boolean, moreAfter: boolean) {
   return !file.truncated && !moreBefore && !moreAfter;
 }
 
 type DisplayedRead = { request: WorkspaceReadFileQuery; viewer: WorkspaceFileViewer };
+type FileScrollPosition = { mode: WorkspaceFileMode; top: number };
 
 // Which read the reader shows: the exact previous read while its replacement is
 // pending, otherwise the accepted read for this request.
@@ -88,6 +93,17 @@ export function useFileReadWindow(
   viewer: WorkspaceFileViewer,
   scrollPort: RefObject<HTMLDivElement | null>,
   onOpenFromStart: () => WorkspaceFileIntent,
+  {
+    visible,
+    rendererAvailable,
+    readingBody,
+    sourceBody,
+  }: {
+    visible: boolean;
+    rendererAvailable: boolean;
+    readingBody: RefObject<HTMLDivElement | null>;
+    sourceBody: RefObject<HTMLDivElement | null>;
+  },
 ) {
   const workspaceAccess = useWorkspace();
   const { intent } = viewer;
@@ -119,22 +135,77 @@ export function useFileReadWindow(
   });
   const displayedViewer = displayedRead?.viewer ?? viewer;
   const lines = shownLines(data);
+  const moreBefore = lines.first > 1;
+  const moreAfter = lines.later > 0;
+  const unsupported = workspaceAccess.errors.isUnsupportedFile(read.error);
+  const wholeFile = data !== undefined && coversWholeFile(data, moreBefore, moreAfter);
+  const mode = displayedViewer.mode ?? (displayedViewer.intent.line > 0 ? "source" : "rendered");
+  const canRender = wholeFile && !unsupported;
+  const modeSwitch = canRender && rendererAvailable;
+  const showRendered = modeSwitch && mode === "rendered";
 
+  const scrollMode = showRendered ? "rendered" : "source";
+  const scrollData = !page && intent.line <= 0 && canRender ? acceptedData : undefined;
+  const positions = useRef(
+    new WeakMap<WorkspaceFileContent, WeakMap<WorkspaceFileIntent, FileScrollPosition>>(),
+  );
   const arrived = useRef<WorkspaceFileIntent | AdjacentLineWindow>(null);
   useLayoutEffect(() => {
     const host = scrollPort.current;
-    if (!host || acceptedData === undefined) return;
+    if (!host) return;
     const arrival = page ?? intent;
-    if (arrived.current !== arrival) {
-      // FileView places positive line targets. Other arrivals start at their top.
-      if (page || intent.line <= 0) host.scrollTop = 0;
-      arrived.current = arrival;
+    if (acceptedData === undefined) {
+      if (previousData === undefined && arrived.current !== arrival) arrived.current = null;
+      return;
     }
     if (transition?.previous) {
       const settled = page ? { intent, window: page } : undefined;
       setTransitionFor((current) => (current === transition ? settled : current));
     }
-  }, [acceptedData, page, scrollPort, transition, intent]);
+    if (arrived.current === arrival) return;
+    // FileView places positive line targets.
+    if (page || intent.line <= 0) {
+      const position = scrollData && positions.current.get(scrollData)?.get(intent);
+      host.scrollTop = 0;
+      if (position?.mode === scrollMode && position.top > 0) {
+        const body = readingBody.current;
+        if (!visible || !body) return;
+        // The accepted bytes can precede the renderer's actual scrollable layout.
+        const observer = new ResizeObserver(() => {
+          if (scrollMode === "rendered" && sourceBody.current) return;
+          if (host.scrollHeight <= host.clientHeight) return;
+          observer.disconnect();
+          arrived.current = arrival;
+          if (host.scrollTop === 0) host.scrollTop = position.top;
+        });
+        observer.observe(body);
+        return () => observer.disconnect();
+      }
+    }
+    arrived.current = arrival;
+  }, [
+    acceptedData,
+    page,
+    scrollPort,
+    transition,
+    intent,
+    previousData,
+    scrollData,
+    scrollMode,
+    visible,
+    readingBody,
+    sourceBody,
+  ]);
+
+  const onScroll = ({ currentTarget, target }: UIEvent<HTMLDivElement>) => {
+    if (!visible || target !== currentTarget || !scrollData || arrived.current !== intent) return;
+    let positionsForRead = positions.current.get(scrollData);
+    if (!positionsForRead) {
+      positionsForRead = new WeakMap();
+      positions.current.set(scrollData, positionsForRead);
+    }
+    positionsForRead.set(intent, { mode: scrollMode, top: currentTarget.scrollTop });
+  };
 
   const loadPage = (control: HTMLElement, window: AdjacentLineWindow) => {
     if (!displayedRead) return;
@@ -155,6 +226,13 @@ export function useFileReadWindow(
     data,
     loading,
     shown: acceptedData !== undefined || previousData !== undefined,
+    unsupported,
+    wholeFile,
+    mode,
+    canRender,
+    modeSwitch,
+    showRendered,
+    onScroll,
     retainedPrevious: previousData !== undefined,
     awaitingPrevious: previousRead !== undefined,
     displayedRead,
@@ -174,8 +252,8 @@ export function useFileReadWindow(
     },
     retainedPending,
     pagePending,
-    moreBefore: lines.first > 1,
-    moreAfter: lines.later > 0,
+    moreBefore,
+    moreAfter,
     paging: {
       earlier: lines.earlier,
       later: lines.later,

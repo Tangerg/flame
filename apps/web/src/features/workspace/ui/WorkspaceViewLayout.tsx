@@ -5,6 +5,7 @@ import {
   type KeyboardEventHandler,
   type ReactNode,
   type Ref,
+  type UIEventHandler,
 } from "react";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
@@ -25,6 +26,7 @@ interface Props extends ViewHeaderProps {
   scrollLabel?: string;
   onScrollKeyDown?: KeyboardEventHandler<HTMLDivElement>;
   onScrollCopy?: ClipboardEventHandler<HTMLDivElement>;
+  onScroll?: UIEventHandler<HTMLDivElement>;
   beforeScroll?: ReactNode;
   children: ReactNode;
 }
@@ -35,6 +37,7 @@ export function WorkspaceViewLayout({
   scrollLabel,
   onScrollKeyDown,
   onScrollCopy,
+  onScroll,
   beforeScroll,
   children,
   ...header
@@ -50,6 +53,7 @@ export function WorkspaceViewLayout({
         aria-label={scrollLabel}
         onKeyDown={onScrollKeyDown}
         onCopy={onScrollCopy}
+        onScroll={onScroll}
         className={stylex.props(wl.viewport, scrollInset === "rows" && wl.rows).className}
       >
         {children}

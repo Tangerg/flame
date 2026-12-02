@@ -53,7 +53,6 @@ import {
   useRetiringControlFocus,
 } from "@/features/workspace/ui/files/FileReader";
 import {
-  coversWholeFile,
   describeFileRead,
   fileRangeSummary,
   useFileReadWindow,
@@ -226,26 +225,6 @@ function FilePreviewActions({
   );
 }
 
-// A renderer presents only a whole file the reader can read.
-function renderedPresentation({
-  rendererAvailable,
-  wholeFile,
-  mode,
-  unsupported,
-}: {
-  rendererAvailable: boolean;
-  wholeFile: boolean;
-  mode: WorkspaceFileMode;
-  unsupported: boolean;
-}) {
-  const canRender = wholeFile && !unsupported;
-  return {
-    canRender,
-    modeSwitch: canRender && rendererAvailable,
-    showRendered: rendererAvailable && wholeFile && mode === "rendered",
-  };
-}
-
 function fileSubline({
   directory,
   range,
@@ -338,6 +317,15 @@ export function FilePreview({
   const t = useT();
   const { path, line: targetLine } = viewer.intent;
   const scrollPort = useRef<HTMLDivElement>(null);
+  const readingBody = useRef<HTMLDivElement>(null);
+  const sourceBody = useRef<HTMLDivElement>(null);
+  const renderers = useExtensionPoint(WORKSPACE_FILE_RENDERER);
+  const extension = fileExtension(path);
+  const { renderer, control } = useRendererChoice(
+    "file",
+    extension,
+    fileRendererCandidates(renderers, extension),
+  );
   const {
     cwd,
     read: { isPlaceholderData, isFetching, error, refetch },
@@ -345,6 +333,13 @@ export function FilePreview({
     data,
     loading,
     shown,
+    unsupported,
+    wholeFile,
+    mode,
+    canRender,
+    modeSwitch,
+    showRendered,
+    onScroll,
     retainedPrevious,
     awaitingPrevious,
     displayedRead,
@@ -357,28 +352,20 @@ export function FilePreview({
     paging,
     goToLine,
     openFromStart,
-  } = useFileReadWindow(workspace, viewer, scrollPort, onOpenFromStart);
-
-  const renderers = useExtensionPoint(WORKSPACE_FILE_RENDERER);
-  const extension = fileExtension(path);
-  const { renderer, control } = useRendererChoice(
-    "file",
-    extension,
-    fileRendererCandidates(renderers, extension),
-  );
-  const mode = displayedViewer.mode ?? (displayedViewer.intent.line > 0 ? "source" : "rendered");
-
-  const { onKeyDown, onCopy, ...reader } = useFileReaderInput(data?.content);
-
-  const unsupported = workspaceAccess.errors.isUnsupportedFile(error);
-  const retained = shown && !unsupported;
-  const wholeFile = data !== undefined && coversWholeFile(data, moreBefore, moreAfter);
-  const { canRender, modeSwitch, showRendered } = renderedPresentation({
+  } = useFileReadWindow(workspace, viewer, scrollPort, onOpenFromStart, {
+    visible,
     rendererAvailable: renderer !== undefined,
-    wholeFile,
-    mode,
-    unsupported,
+    readingBody,
+    sourceBody,
   });
+
+  const { onKeyDown, onCopy, ...reader } = useFileReaderInput(
+    data?.content,
+    readingBody,
+    sourceBody,
+  );
+
+  const retained = shown && !unsupported;
   const readingControlRef = useRetiringControlFocus(scrollPort, visible && retained);
 
   const icon = fileIconName(path);
@@ -422,6 +409,7 @@ export function FilePreview({
       scrollLabel={path}
       onScrollKeyDown={onKeyDown}
       onScrollCopy={onCopy}
+      onScroll={onScroll}
       beforeScroll={
         <>
           <FileReadNotice

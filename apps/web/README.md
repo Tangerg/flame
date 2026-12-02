@@ -1013,6 +1013,9 @@ the new Query already has identical paths cached. Pagination, presentation mode
 and popup drafts belong to that workspace; returning does not revive them.
 File changes within one workspace retain the reader. Go to line belongs to that
 file path and retires its popup and draft when the path changes.
+Returning from a nested inspection restores the vertical position when the same
+whole-file read is still cached and returns in the same mode. A fresh open from
+the start begins at the top.
 
 Provider retirement resets subscribed Query observers rather than removing their
 cache entries behind them. Accepted data clears, absence reports a read failure,

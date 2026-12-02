@@ -95,11 +95,13 @@ export function FilePageAction({
 
 // Set only while FileView presents the source, including as a renderer's fallback;
 // rendered content keeps the browser's formatted copy and editable fields stay native.
-export function useFileReaderInput(content: string | undefined) {
-  const source = useRef<HTMLDivElement>(null);
+export function useFileReaderInput(
+  content: string | undefined,
+  displayed: RefObject<HTMLDivElement | null>,
+  source: RefObject<HTMLDivElement | null>,
+) {
   const selectionContentRef = useRef<Element | null>(null);
   const sourceScrollRef = useRef<HTMLElement | null>(null);
-  const displayed = useRef<HTMLDivElement>(null);
   const onKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
     const sourceView = source.current;
     const sourceContent = sourceView ? selectionContentRef.current : null;
