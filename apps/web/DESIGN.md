@@ -630,8 +630,9 @@ that control. A hosted PanelHeader keeps the visible title in the shell and
 preserves the accessible title in the content.
 
 Use FormField for one named input and FormGroup or FormSection for related
-controls. Keep field feedback with its input as the container narrows. A routine
-editor starts on its field. A destructive confirmation starts on Cancel and
+controls. Keep field feedback with its input as the container narrows.
+A focused invalid field in a reader reveals its inline error when both fit.
+A routine editor starts on its field. A destructive confirmation starts on Cancel and
 identifies the exact object affected. Use the Button hierarchy that matches the
 action's scope, and reserve a danger tone for the action's consequence.
 

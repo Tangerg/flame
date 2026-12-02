@@ -1,5 +1,28 @@
 import { A2UI_VERSION, CATALOG_ID } from "./catalog";
-export function interfaceRequest() {
+
+export function interfaceRequest(
+  variant: "default" | "validation" = "default",
+) {
+  const validation = variant === "validation";
+  const noteCheck = {
+    condition: {
+      "@call": "length",
+      args: { value: { "@path": "/draft/note" }, min: 6 },
+    },
+    message: "Enter a review note of at least six characters.",
+  };
+  const thresholdCheck = {
+    condition: {
+      "@call": "numeric",
+      args: { value: { "@path": "/draft/threshold" }, min: 0.25 },
+    },
+    message: "Choose a confidence threshold of at least 0.25.",
+  };
+  const sourceCheck = {
+    condition: { "@path": "/draft/reviewedSources" },
+    message:
+      "Confirm that you reviewed the source documents before submitting this review.",
+  };
   return {
     title: "Release review",
     operations: [],
@@ -12,13 +35,25 @@ export function interfaceRequest() {
           sendDataModel: false,
           dataModel: {
             data: { title: "Release 9007199254740993" },
-            draft: { note: "original", portal: "", threshold: 0.375 },
+            draft: {
+              note: "original",
+              portal: validation ? "Original source note" : "",
+              threshold: 0.375,
+              ...(validation && { reviewedSources: true }),
+            },
           },
           components: [
             {
               id: "root",
               component: "Column",
-              children: ["title", "note", "threshold", "send", "dialog"],
+              children: [
+                "title",
+                "note",
+                "threshold",
+                ...(validation ? ["reviewedSources"] : []),
+                "send",
+                "dialog",
+              ],
             },
             {
               id: "title",
@@ -30,6 +65,7 @@ export function interfaceRequest() {
               component: "TextField",
               label: "Review note",
               value: { "@path": "/draft/note" },
+              ...(validation && { "@checks": [noteCheck] }),
             },
             {
               id: "threshold",
@@ -38,11 +74,26 @@ export function interfaceRequest() {
               min: 0,
               max: 1,
               value: { "@path": "/draft/threshold" },
+              ...(validation && { "@checks": [thresholdCheck] }),
             },
+            ...(validation
+              ? [
+                  {
+                    id: "reviewedSources",
+                    component: "CheckBox",
+                    label: "I checked the source documents",
+                    value: { "@path": "/draft/reviewedSources" },
+                    "@checks": [sourceCheck],
+                  },
+                ]
+              : []),
             {
               id: "send",
               component: "Button",
               child: "caption",
+              ...(validation && {
+                "@checks": [noteCheck, thresholdCheck, sourceCheck],
+              }),
               action: {
                 event: {
                   name: "followup",
@@ -65,6 +116,19 @@ export function interfaceRequest() {
               component: "TextField",
               label: "Portal note",
               value: { "@path": "/draft/portal" },
+              ...(validation && {
+                variant: "longText",
+                "@checks": [
+                  {
+                    condition: {
+                      "@call": "length",
+                      args: { value: { "@path": "/draft/portal" }, min: 6 },
+                    },
+                    message:
+                      "Enter at least six characters about the source review.",
+                  },
+                ],
+              }),
             },
           ],
         },

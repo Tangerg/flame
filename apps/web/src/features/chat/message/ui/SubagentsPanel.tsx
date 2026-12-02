@@ -242,7 +242,8 @@ export function SubagentsPanel() {
   }
   const panelRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const previousRun = useRef<string | null>(null);
+  // A lazy panel can mount after its inspection returned to the conversation.
+  const previousRun = useRef(inspection?.viewId === "subagents" ? null : selectedId);
   const previousInspection = useRef(inspection);
   useLayoutEffect(() => {
     const fromRun = previousRun.current;

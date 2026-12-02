@@ -85,10 +85,24 @@ const fieldLayout = {
   minWidth: 0,
 };
 
-function FieldErrors({ id, errors }: { id: string; errors?: readonly string[] }) {
+function FieldErrors({
+  id,
+  errors,
+}: {
+  id: string;
+  errors?: readonly string[];
+}) {
   if (!errors?.length) return null;
   return (
-    <span id={id} role="alert" style={{ fontSize: token.fontSize.uiSm }}>
+    <span
+      id={id}
+      role="alert"
+      style={{
+        color: token.color.negative,
+        fontSize: token.fontSize.uiSm,
+        overflowWrap: "anywhere",
+      }}
+    >
       {errors.join(" ")}
     </span>
   );
@@ -231,7 +245,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       value: text(props.value ?? ""),
       placeholder:
         props.placeholder === undefined ? undefined : text(props.placeholder),
-      "aria-invalid": props.isValid === false,
+      invalid: props.isValid === false,
       "aria-describedby": props.validationErrors?.length ? id : undefined,
     };
     return (
@@ -264,17 +278,17 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     const id = useId();
     const errors = props.validationErrors ?? [];
     return (
-      <div style={{ flexGrow: props.weight, minWidth: 0 }}>
+      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
         <FormField>
           <Checkbox
             label={text(props.label)}
             checked={props.value === true}
             onCheckedChange={props.setValue}
-            aria-invalid={props.isValid === false}
+            invalid={props.isValid === false}
             aria-describedby={errors.length ? id : undefined}
           />
-          <FieldErrors id={id} errors={errors} />
         </FormField>
+        <FieldErrors id={id} errors={errors} />
       </div>
     );
   },

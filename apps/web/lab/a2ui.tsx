@@ -42,7 +42,7 @@ const request =
     ? quoteReviewRequest()
     : scenario === "analysis"
       ? dataReviewRequest()
-      : interfaceRequest();
+      : interfaceRequest(scenario === "validation" ? "validation" : "default");
 const result = Presentation.accept(PresentationRequest.parse(request), []).json();
 const appearance = failureSelection(query, "fixture");
 const environment = await createLabEnvironment(appearance);

@@ -61,9 +61,10 @@ Components do not track another pointer or keyboard modality.
 `Checkbox` accepts either a visible `label` or an `ariaLabel` when adjacent
 content already identifies the object. The latter keeps a named, controlled
 checkbox without repeating a technical identifier in the reading surface.
-Its mark retains the shared focus and disabled behavior, with a centered target
-using the existing control-size and pointer-target roles. Ordinary form labels
-keep their existing presentation.
+The label meets the shared touch target, and the icon-only variant centers the
+mark in its existing control size. `invalid` gives the mark the validation edge
+and exposes the invalid state on the focusable checkbox. Use
+`aria-describedby` to associate the checkbox with its field feedback.
 
 `Tabs` owns horizontal Base UI tab navigation, token-dressed controls and retained
 panels. Its controlled value belongs to the consumer; arrow focus activates the
@@ -736,7 +737,9 @@ Its public pinning retains the complete selected range and rows owning native
 focus, composition or a React portal. It exposes only the library handle for
 navigation. Clipboard receipts are projected by each host's existing Toast feed.
 Focus inside a row stays clear of the viewport’s scroll padding when it returns
-from a popup or the row reflows. A reader’s wheel movement releases that reveal.
+from a popup or the row reflows. A focused invalid control also reveals its
+linked, visible validation alert inside the same row when both fit. A reader’s
+wheel movement releases that reveal.
 The optional `maintainScrollAtEndThreshold` uses Legend's viewport fraction.
 Zero uses the physical edge tolerance for automatic end following.
 

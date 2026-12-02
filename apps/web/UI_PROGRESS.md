@@ -8,6 +8,53 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Read validation where it occurs and return during loading (2026-12-03)
+
+The checklist was replayed from the conversation through recorded evidence,
+Files refresh and preview return, Diff file selection and wrap, delegated
+details, menus, confirmations, Usage, quote sources, and the generated form.
+The design checklist points to the narrative tool row. Chromium and WebKit
+kept the selected evidence, exact draft, accepted Usage totals, and source
+identities through the captured transitions. Signed Wails exercised marked
+Chinese input, reply arrival and Files return across the split layout.
+Files retry was checked by moving from the folder through the tree's arrow
+navigation to Retry. The initial and failed refresh both recover the entry.
+The refresh keeps the accepted child while the error is visible.
+
+The generated form showed errors while its textbox still appeared valid.
+The checkbox also dropped its error description. The renderer now passes
+the accepted validation state through the shared field APIs. Text fields,
+multiline notes and checkboxes expose their invalid state and connected error.
+At 320 px and 18 px text the errors wrap and the captured review can be
+submitted after correction. The range retains its fractional value and step.
+At 390 px with touch the checkbox label grew from 29.25 to 44 px and a tap
+at the label's lower edge activates it.
+
+Activating that checkbox near the bottom of the reader left 56 px of
+its error outside the viewport. ReadingList now includes the visible linked
+alert when it fits beside the focused control in the same row. Chromium and
+WebKit revealed the complete message, retained the control for an oversized
+alert and respected a deliberate wheel scroll afterward. Signed Wails
+confirmed complete error visibility, marked Chinese input, focus retention,
+and the exact corrected review receipt in the Lab.
+
+A Subagents view that arrived after Back to conversation reactivated its
+saved selection and focused the Dock again. The panel now takes initial
+focus from an active inspection. When it mounts after that inspection
+has returned, the selected detail can finish loading beside the conversation
+while focus stays with the original task or the Composer the user resumed.
+Both browser engines passed held module loading and the already-loaded path.
+Signed Wails returned while the detail was loading and retained the same
+origin and native Composer draft after it arrived.
+[Lab reproductions](lab/README.md#design-comparisons)
+
+Web and plugin typechecks, 93 Web contracts, 26 artifact tests, and the
+packed shared UI passed. The plugin suite passed 54 tooling tests and
+27 source tests, with eight Linux-only sandbox tests skipped on macOS.
+The five Lab documents, localized messages, bootstrap projections,
+installed components, production module linkage, workspace boundaries,
+and the signed macOS package and native checks passed.
+
 ## Readable menus and recovery in narrow panels (2026-12-02)
 
 The Session row's More and context menus share the wrapping command label and

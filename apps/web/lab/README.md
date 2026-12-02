@@ -551,6 +551,20 @@ workbench until the preview fills it, then press Escape on the reader.
 The same Files row takes focus. Widen the workbench and check that the
 row and the draft are still present beside each other.
 
+In Agent `delegated`, open the second task in the four-task group and use
+**Back to conversation** while its detail is loading. Let the retained Dock
+finish loading beside the conversation. The original task opener keeps focus.
+Repeat after beginning to edit the Composer again while the detail is loading.
+
+Open `/lab/a2ui.html?scenario=validation&font-size=18` and choose **Show
+interface**. Shorten the review note, set the threshold to its minimum with
+Home, and uncheck the source confirmation. The controls expose their associated
+errors. Put the checkbox near the bottom of the reader and activate it with
+Space. Its fitting error comes into view with the checkbox. At 390 px with
+touch, tap the label's lower edge. Correct the fields and send the review to
+inspect the captured input. The dialog's multiline note has its own check
+and retains edits on close and reopen.
+
 In `dock-usage`, search for ` openai ` and confirm that padding the term
 with spaces gives the same rows. Search for an unmatched term, then activate
 the empty result's Clear filter action. Focus returns to the filter and the

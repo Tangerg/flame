@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import type { ReactNode } from "react";
+import type { AriaAttributes, ReactNode } from "react";
 import { clsx as cn } from "clsx";
 import { color, motion, space, type } from "./tokens.stylex";
 import { CHOICE_SURFACE } from "./control-surface";
@@ -15,6 +15,7 @@ const styles = stylex.create({
     color: color.fgMuted,
     userSelect: "none",
     cursor: "default",
+    minHeight: "var(--control-target-min)",
   },
   off: { cursor: "not-allowed", opacity: "var(--control-disabled-opacity)" },
   target: {
@@ -27,6 +28,7 @@ const styles = stylex.create({
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
   },
+  invalid: { borderColor: color.negative },
   mark: { color: color.onAccent },
 });
 
@@ -34,10 +36,13 @@ type CheckboxProps = {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
+  invalid?: boolean;
   className?: string;
-} & (
-  { label: ReactNode; ariaLabel?: never } | { label?: never; ariaLabel: string }
-);
+} & Pick<AriaAttributes, "aria-describedby"> &
+  (
+    | { label: ReactNode; ariaLabel?: never }
+    | { label?: never; ariaLabel: string }
+  );
 
 export function Checkbox({
   checked,
@@ -45,6 +50,8 @@ export function Checkbox({
   label,
   ariaLabel,
   disabled,
+  invalid,
+  "aria-describedby": describedBy,
   className,
 }: CheckboxProps) {
   const row = stylex.props(
@@ -60,12 +67,15 @@ export function Checkbox({
         onCheckedChange={onCheckedChange}
         disabled={disabled}
         aria-label={ariaLabel}
-        data-focus-outset={checked ? "" : undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        data-focus-outset={checked || invalid ? "" : undefined}
         {...stylex.props(
           CHOICE_SURFACE.mark,
           CHOICE_SURFACE.square,
           styles.box,
           checked && CHOICE_SURFACE.selected,
+          invalid && styles.invalid,
         )}
       >
         <CheckboxPrimitive.Indicator>

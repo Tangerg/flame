@@ -155,8 +155,34 @@ function useOverflowing(
   return overflowing;
 }
 
-// Keeps the focused control visible on focus return, row resize and list
-// repositioning, until the reader scrolls away on purpose.
+function focusedControlBounds(
+  control: HTMLElement,
+  row: HTMLElement,
+  availableHeight: number,
+) {
+  const controlBounds = control.getBoundingClientRect();
+  const describedBy = control.getAttribute("aria-describedby");
+  if (!describedBy || control.getAttribute("aria-invalid") !== "true")
+    return controlBounds;
+
+  let { top, bottom } = controlBounds;
+  for (const id of describedBy.trim().split(/\s+/)) {
+    const feedback = row.ownerDocument.getElementById(id);
+    if (
+      !feedback ||
+      !row.contains(feedback) ||
+      feedback.getAttribute("role") !== "alert" ||
+      !feedback.checkVisibility({ visibilityProperty: true })
+    )
+      continue;
+    const bounds = feedback.getBoundingClientRect();
+    top = Math.min(top, bounds.top);
+    bottom = Math.max(bottom, bounds.bottom);
+  }
+  return bottom - top <= availableHeight ? { top, bottom } : controlBounds;
+}
+
+// Follow focus and fitting validation feedback until the reader scrolls away.
 function useFocusedControlVisible({
   root,
   rowSelector,
@@ -194,7 +220,6 @@ function useFocusedControlVisible({
       // The mounted control can move before Legend measures the new item layout.
       const viewportTop =
         viewport.getBoundingClientRect().top + viewport.clientTop;
-      const bounds = active.getBoundingClientRect();
       const { scrollPaddingTop, scrollPaddingBottom } =
         getComputedStyle(viewport);
       const start =
@@ -203,8 +228,9 @@ function useFocusedControlVisible({
         viewportTop +
         clientHeight -
         Math.max(8, parseFloat(scrollPaddingBottom) || 0);
+      const bounds = focusedControlBounds(active, row, end - start);
       const delta =
-        bounds.top < start || bounds.height > end - start
+        bounds.top < start || bounds.bottom - bounds.top > end - start
           ? bounds.top - start
           : Math.max(0, bounds.bottom - end);
       if (Math.abs(delta) <= 0.5) return;
