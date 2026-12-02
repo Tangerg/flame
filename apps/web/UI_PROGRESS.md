@@ -5471,8 +5471,47 @@ artifact graph, workspace boundaries, scoped Prettier and
 Guidelines reviews found no actionable regressions.
 [Lab reproduction](lab/README.md#use)
 
-The next replay can hold **Open from start** after a rejected opening
-reference and check return to the original link while recovery loads.
+#### Return while a rejected opening recovers
+
+At `bcfac1915`, Workspace `dock-files` with
+`agent-state=table-reading` put `line-window.txt:361` in Observation 18
+of the inline table. The captured file has 360 lines. The provider
+rejected the requested window with `invalid_params` and held the new
+whole-file read at the data boundary. Both replays attempted the original
+window twice under the default query retry policy before offering
+**Open from start**.
+
+The file reader keeps the recovery tied to its opening intent. The
+error action hands focus to the file viewport, and the inspection's
+return targets the original conversation reference while the Dock keeps
+the in-flight read.
+
+- In signed Wails at Actual Size, 1121 × 950, a 320 px Dock and 18 px
+  text, English light with motion off opened the recovery by keyboard.
+  The status changed to **Loading…**, and Escape focused
+  `line-window.txt:361` in the same table row. Command-L resumed the
+  original draft. The released result drew from Source line 1 and
+  left the Composer focused and editable.
+- Chinese dark with Blue (`#3B82F6`) and full motion used pointer
+  **Back to conversation** during the held read. A failed start read
+  and its automatic retry left the newly edited draft focused. The
+  terminal state showed `无法打开文件` and **Retry** in the Dock.
+  Pointer Retry requested the beginning again. Source opened at line 1,
+  and the draft retained its focus and both edits. A subsequent jump
+  reached lines 40–240 and Command-L resumed the same draft.
+
+The loopback receipts confirmed that the original recovery in both runs
+and the manual retry delivered with active signals. `make setup`,
+`make stage-web`, all five Lab documents, strict signature verification
+and `git diff --check` passed. The observed return and recovery contract
+holds in the recorded Lab.
+[Lab reproduction](lab/README.md#use)
+
+The native inspection showed the header and reader controls for the
+360-line result while the screenshot showed its Source body. The same
+inspection returned Source text for the 201-line result. Compare an
+ordinary Files open with a bounded read to determine whether this
+difference comes from the reader or the inspection's long-text output.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
