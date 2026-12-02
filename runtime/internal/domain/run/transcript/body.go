@@ -62,7 +62,7 @@ func (p UserMessageBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted {
 		return errors.New("transcript: userMessage must be complete")
 	}
-	return validateMessageContent(p.Content)
+	return validateMessageContent(p.Content, ContentBlock.ValidateUserInput)
 }
 
 func (p AgentMessageBody) validate(status ItemStatus, _ time.Time) error {
@@ -72,10 +72,7 @@ func (p AgentMessageBody) validate(status ItemStatus, _ time.Time) error {
 	if !p.Phase.Valid() {
 		return fmt.Errorf("transcript: unknown AgentMessage phase %q", p.Phase)
 	}
-	if slices.ContainsFunc(p.Content, func(block ContentBlock) bool { return block.Kind == ReferenceContent }) {
-		return errors.New("transcript: only the user attaches references")
-	}
-	return validateMessageContent(p.Content)
+	return validateMessageContent(p.Content, ContentBlock.Validate)
 }
 
 func (p ReasoningBody) validate(status ItemStatus, _ time.Time) error {
@@ -171,12 +168,12 @@ func (p CompactionBody) validate(status ItemStatus, _ time.Time) error {
 	return nil
 }
 
-func validateMessageContent(content []ContentBlock) error {
+func validateMessageContent(content []ContentBlock, validate func(ContentBlock) error) error {
 	if len(content) == 0 {
 		return errors.New("transcript: message has no content")
 	}
 	for index, block := range content {
-		if err := block.Validate(); err != nil {
+		if err := validate(block); err != nil {
 			return fmt.Errorf("transcript: content %d: %w", index, err)
 		}
 	}

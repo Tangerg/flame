@@ -1,11 +1,13 @@
 package protocol
 
 import (
+	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
+	"github.com/Tangerg/scope/core/content"
 )
 
 //flame:enum
@@ -87,8 +89,7 @@ type ContentBlockType string
 const (
 	ContentBlockText  ContentBlockType = "text"
 	ContentBlockImage ContentBlockType = "image"
-	// A reference pins something the user pointed at, such as a slide element
-	// or lines of a file, as its producer described it when the user added it.
+	// A reference names a captured source without resolving it.
 	ContentBlockReference ContentBlockType = "reference"
 )
 
@@ -135,12 +136,18 @@ type Item struct {
 }
 
 type ContentBlock struct {
-	Type ContentBlockType `json:"type"`
-	Text string           `json:"text,omitempty"`
-	Mime string           `json:"mime,omitempty"`
-	Data string           `json:"data,omitempty"`
-	// Label names a reference for people; Text is what the model receives.
+	Type      ContentBlockType   `json:"type"`
+	Text      string             `json:"text,omitempty"`
+	Mime      string             `json:"mime,omitempty"`
+	Data      string             `json:"data,omitempty"`
+	Citations []content.Citation `json:"citations,omitempty"`
+	// Label names the reference and Text preserves its captured value.
 	Label string `json:"label,omitempty"`
+}
+
+func (c ContentBlock) Equal(other ContentBlock) bool {
+	return c.Type == other.Type && c.Text == other.Text && c.Mime == other.Mime &&
+		c.Data == other.Data && c.Label == other.Label && slices.Equal(c.Citations, other.Citations)
 }
 
 type Question struct {

@@ -1,6 +1,5 @@
 import {
   type CancelRunResponse,
-  type ContentBlock,
   type Interrupt,
   type Item,
   type ItemDelta,
@@ -22,7 +21,6 @@ import {
   type AgentInterrupt,
   type AgentItem,
   type AgentItemDelta,
-  type AgentMessagePart,
   type AgentPendingInterruptSet,
   type AgentQuestion,
   type AgentRunFact,
@@ -116,17 +114,6 @@ export function runtimeRunFact(run: RunRef): AgentRunFact {
   };
 }
 
-function runtimeContent(block: ContentBlock): AgentMessagePart {
-  switch (block.type) {
-    case "text":
-      return { type: "text", text: block.text };
-    case "image":
-      return { type: "image", data: block.data, mime: block.mime };
-    case "reference":
-      return { type: "reference", label: block.label, text: block.text };
-  }
-}
-
 function runtimeQuestion(question: Question): AgentQuestion {
   return {
     fields: question.fields.map((field) =>
@@ -183,7 +170,7 @@ export function runtimeItem(item: Item): AgentItem {
         runId: item.runId,
         status: item.status,
         createdAt: item.createdAt,
-        content: item.content.map(runtimeContent),
+        content: item.content,
       };
     case "agentMessage":
       return {
@@ -193,7 +180,7 @@ export function runtimeItem(item: Item): AgentItem {
         status: item.status,
         createdAt: item.createdAt,
         ...(item.phase ? { phase: item.phase } : {}),
-        ...(item.content ? { content: item.content.map(runtimeContent) } : {}),
+        ...(item.content ? { content: item.content } : {}),
       };
     case "reasoning":
       return {

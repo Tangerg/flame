@@ -106,6 +106,13 @@ export function renderBlock(
       return (
         <div key={key} data-slot="message-text">
           <MarkdownMessage text={block.text} streaming={block.status === "running"} />
+          {block.citations?.map(({ source, title, quote }, index) => (
+            <ReferenceBlock
+              key={index}
+              label={title || source.value}
+              text={quote ? source.value + "\n\n" + quote : source.value}
+            />
+          ))}
         </div>
       );
 

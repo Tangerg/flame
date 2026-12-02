@@ -108,7 +108,7 @@ func (s SteerRun) Clone() SteerRun {
 
 func (s SteerRun) Equal(other SteerRun) bool {
 	return s.CommandID == other.CommandID && s.RunID == other.RunID &&
-		s.SegmentID == other.SegmentID && s.Message.Equal(other.Message) && slices.Equal(s.Input, other.Input)
+		s.SegmentID == other.SegmentID && s.Message.Equal(other.Message) && slices.EqualFunc(s.Input, other.Input, protocol.ContentBlock.Equal)
 }
 
 func (s StartRun) Clone() StartRun {
@@ -123,7 +123,7 @@ func (s StartRun) Clone() StartRun {
 
 func (s StartRun) Equal(other StartRun) bool {
 	if s.CommandID != other.CommandID || s.SessionID != other.SessionID ||
-		!s.Message.Equal(other.Message) || !s.Options.Equal(other.Options) || !slices.Equal(s.Input, other.Input) {
+		!s.Message.Equal(other.Message) || !s.Options.Equal(other.Options) || !slices.EqualFunc(s.Input, other.Input, protocol.ContentBlock.Equal) {
 		return false
 	}
 	if s.Opening == nil || other.Opening == nil {

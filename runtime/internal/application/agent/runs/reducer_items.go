@@ -144,15 +144,11 @@ func (r *reducer) completeModelMessage(message corechat.Message) ([]ProjectionEv
 	for index, part := range message.Parts {
 		switch part.Kind {
 		case corechat.PartText, corechat.PartRefusal:
-			content = append(content, transcript.ContentBlock{Kind: transcript.TextContent, Text: part.Text})
+			content = append(content, transcript.ContentBlock{Kind: transcript.TextContent, Text: part.Text, Citations: part.Citations})
 		case corechat.PartReasoning:
 			reasoning.WriteString(part.Text)
 		case corechat.PartMedia:
-			block, err := assistantMediaBlock(part.Media)
-			if err != nil {
-				return nil, fmt.Errorf("part[%d]: %w", index, err)
-			}
-			content = append(content, block)
+			content = append(content, assistantMediaBlock(part.Media))
 		case corechat.PartToolCall:
 			phase = transcript.MessageCommentary
 		default:
@@ -172,19 +168,23 @@ func (r *reducer) completeModelMessage(message corechat.Message) ([]ProjectionEv
 	return out, nil
 }
 
-func assistantMediaBlock(value *media.Media) (transcript.ContentBlock, error) {
-	if value == nil {
-		return transcript.ContentBlock{}, errors.New("assistant media is nil")
+// The native message retains the original source. Only inline images are rendered as bytes.
+func assistantMediaBlock(value *media.Media) transcript.ContentBlock {
+	kind := value.Type()
+	label := string(kind)
+	if label == "" {
+		label = "Media"
 	}
-	data, err := value.Bytes()
-	if err != nil {
-		return transcript.ContentBlock{}, fmt.Errorf("assistant image must use an inline byte source: %w", err)
+	switch value.Source.Kind {
+	case media.SourceURI:
+		return transcript.ContentBlock{Kind: transcript.ReferenceContent, Label: label, Text: value.Source.URI}
+	case media.SourceReference:
+		return transcript.ContentBlock{Kind: transcript.ReferenceContent, Label: label, Text: value.Source.Ref}
 	}
-	block := transcript.ContentBlock{Kind: transcript.ImageContent, MediaType: value.MIME, Bytes: data}
-	if err := block.Validate(); err != nil {
-		return transcript.ContentBlock{}, fmt.Errorf("assistant media is not Transcript content: %w", err)
+	if kind.TopLevel() == media.TopLevelImage {
+		return transcript.ContentBlock{Kind: transcript.ImageContent, MediaType: string(kind), Bytes: value.Source.Bytes}
 	}
-	return block, nil
+	return transcript.ContentBlock{Kind: transcript.TextContent, Text: fmt.Sprintf("[%s, %d bytes]", label, len(value.Source.Bytes))}
 }
 
 func (r *reducer) completeReasoning(text string) ([]ProjectionEvent, error) {

@@ -9285,6 +9285,7 @@
         "github.com/Tangerg/flame/packages/go-sdk/runevent",
         "github.com/Tangerg/frame/call",
         "github.com/Tangerg/go-sdk/jsonrpc",
+        "github.com/Tangerg/scope/core/content",
         "iter",
         "reflect",
         "time"
@@ -12384,9 +12385,20 @@
               "tag": "json:\"data,omitempty\""
             },
             {
+              "name": "Citations",
+              "type": "[]content.Citation",
+              "tag": "json:\"citations,omitempty\""
+            },
+            {
               "name": "Label",
               "type": "string",
               "tag": "json:\"label,omitempty\""
+            }
+          ],
+          "methods": [
+            {
+              "name": "Equal",
+              "signature": "func(other ContentBlock) bool"
             }
           ]
         },

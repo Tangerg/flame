@@ -43,7 +43,7 @@ type ResumeRun struct {
 }
 
 func (r ResumeRun) Equal(other ResumeRun) bool {
-	if r.CommandID != other.CommandID || r.RunID != other.RunID || (r.Message == nil) != (other.Message == nil) || !slices.Equal(r.Input, other.Input) {
+	if r.CommandID != other.CommandID || r.RunID != other.RunID || (r.Message == nil) != (other.Message == nil) || !slices.EqualFunc(r.Input, other.Input, protocol.ContentBlock.Equal) {
 		return false
 	}
 	if r.Message != nil && !r.Message.Equal(*other.Message) {

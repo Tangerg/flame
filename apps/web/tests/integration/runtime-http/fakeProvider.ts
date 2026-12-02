@@ -89,7 +89,15 @@ async function requestJson(request: IncomingMessage): Promise<FakeChatRequest> {
   return JSON.parse(Buffer.concat(chunks).toString("utf8")) as FakeChatRequest;
 }
 
-type ScriptedReply = { text?: string; tool?: FakeToolCall; tools?: FakeToolCall[] };
+type ScriptedReply = {
+  text?: string;
+  tool?: FakeToolCall;
+  tools?: FakeToolCall[];
+  annotations?: {
+    type: "url_citation";
+    url_citation: { url: string; title: string; start_index: number; end_index: number };
+  }[];
+};
 
 // One provider request as the script sees it: transcript markers select a
 // scenario, offered tools gate a step, and tool results advance it.
@@ -113,6 +121,23 @@ const call = (name: string, input: unknown): ScriptedReply => ({
 // The first matching rule answers; order encodes precedence between scenarios
 // whose markers can appear in the same transcript.
 const SCRIPT: readonly ScriptRule[] = [
+  {
+    when: (turn) => said(turn, "E2E_CITED_ANSWER"),
+    reply: () => ({
+      text: "Measured result.",
+      annotations: [
+        {
+          type: "url_citation",
+          url_citation: {
+            url: "https://example.org/report",
+            title: "Measurement",
+            start_index: 0,
+            end_index: 15,
+          },
+        },
+      ],
+    }),
+  },
   {
     when: (turn) => said(turn, "E2E_RESUME_INPUT"),
     reply: () => ({ text: "Resume follow-up input observed." }),
@@ -331,6 +356,11 @@ function writeChatCompletion(
   const finishReason = tools.length > 0 ? "tool_calls" : "stop";
   const callID = (index: number) =>
     index === 0 ? `call-e2e-${sequence}` : `call-e2e-${sequence}-${index}`;
+  const textDelta = {
+    role: "assistant",
+    content: reply.text,
+    ...(reply.annotations ? { annotations: reply.annotations } : {}),
+  };
   const message =
     tools.length > 0
       ? {
@@ -342,7 +372,7 @@ function writeChatCompletion(
             function: { name: tool.name, arguments: tool.arguments },
           })),
         }
-      : { role: "assistant", content: reply.text };
+      : textDelta;
   const usage = JSON.stringify(body.messages ?? []).includes("E2E_COMPACTION_")
     ? undefined
     : { prompt_tokens: 8, completion_tokens: 4, total_tokens: 12 };
@@ -366,9 +396,7 @@ function writeChatCompletion(
     tools.length > 0
       ? [
           {
-            choices: [
-              { index: 0, delta: { role: "assistant", content: reply.text }, finish_reason: null },
-            ],
+            choices: [{ index: 0, delta: textDelta, finish_reason: null }],
           },
           {
             choices: [
@@ -393,7 +421,7 @@ function writeChatCompletion(
             choices: [
               {
                 index: 0,
-                delta: { role: "assistant", content: reply.text },
+                delta: textDelta,
                 finish_reason: finishReason,
               },
             ],

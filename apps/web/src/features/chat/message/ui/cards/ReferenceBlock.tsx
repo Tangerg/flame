@@ -12,7 +12,6 @@ const rb = stylex.create({
   },
 });
 
-// Opening a reference shows exactly what the model received for it.
 export function ReferenceBlock({ label, text }: { label: string; text: string }) {
   const [open, setOpen] = useState(false);
   return (

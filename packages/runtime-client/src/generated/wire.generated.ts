@@ -455,6 +455,17 @@ export type CapabilityRequirementType = "feature" | "interruptType" | "runtimeTo
 
 export type ChangeStatus = "added" | "deleted" | "modified" | "moved";
 
+export interface Citation {
+  quote?: string;
+  source: CitationSource;
+  title?: string;
+}
+
+export interface CitationSource {
+  kind: string;
+  value: string;
+}
+
 export interface ClientCapabilities {
   excludedEphemeralEvents?: SuppressibleRunEventType[];
   features?: Record<string, FeaturePreference>;
@@ -498,7 +509,7 @@ export interface ConfigurePluginRequest {
 }
 
 export type ContentBlock =
-  | { type: "text"; text: string }
+  | { type: "text"; citations?: Citation[]; text: string }
   | { type: "image"; data: string; mime: string }
   | { type: "reference"; label: string; text: string };
 

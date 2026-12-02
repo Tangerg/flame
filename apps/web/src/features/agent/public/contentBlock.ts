@@ -1,3 +1,4 @@
+import type { Citation } from "@flame/runtime-client/wire";
 import { type ToolCategory } from "@/features/agent/public/sessionView";
 
 export type BlockStatus = "running" | "complete" | "incomplete";
@@ -27,9 +28,15 @@ export interface ChoiceQuestionItem extends QuestionItemBase {
 export type QuestionItem = TextQuestionItem | ChoiceQuestionItem;
 
 interface ContentBlockMap {
-  text: { kind: "text"; text: string; status: BlockStatus; itemId?: string };
+  text: {
+    kind: "text";
+    text: string;
+    citations?: Citation[];
+    status: BlockStatus;
+    itemId?: string;
+  };
   image: { kind: "image"; mime: string; data: string; itemId?: string };
-  reference: { kind: "reference"; label: string; text: string };
+  reference: { kind: "reference"; label: string; text: string; itemId?: string };
   reasoning: { kind: "reasoning"; itemId: string; text: string; status: BlockStatus };
   tool: { kind: "tool"; itemId: string };
   approval: {

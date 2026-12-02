@@ -171,6 +171,16 @@ func projectContentValue(itemID string, content []protocol.ContentBlock) (conten
 		switch block.Type {
 		case protocol.ContentBlockText:
 			textParts = append(textParts, block.Text)
+			for _, citation := range block.Citations {
+				source := citation.Source.Value
+				if citation.Title != "" {
+					source = citation.Title + " · " + source
+				}
+				if citation.Quote != "" {
+					source += "\n" + citation.Quote
+				}
+				textParts = append(textParts, source)
+			}
 		case protocol.ContentBlockReference:
 			textParts = append(textParts, referenceText(block))
 		case protocol.ContentBlockImage:

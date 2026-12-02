@@ -1,3 +1,4 @@
+import type { ContentBlock as AgentMessagePart } from "@flame/runtime-client";
 import type { CapturedToolSource } from "@flame/component-sdk";
 import { type ResultShape } from "@/foundation/protocolValues.generated";
 import { type ItemStatus as AgentItemStatus } from "@/foundation/protocolValues.generated";
@@ -15,10 +16,7 @@ import {
   type AgentPlan,
   type ToolCategory,
 } from "@/features/agent/public/sessionView";
-export type AgentMessagePart =
-  | { type: "text"; text: string }
-  | { type: "image"; data: string; mime: string }
-  | { type: "reference"; label: string; text: string };
+export type { AgentMessagePart };
 
 interface AgentQuestionOption {
   label: string;

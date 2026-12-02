@@ -16,7 +16,7 @@ type contentDecodeError struct {
 }
 
 func decodeContent(encoded protocol.ContentBlock) (transcript.ContentBlock, *contentDecodeError) {
-	block := transcript.ContentBlock{Text: encoded.Text, Label: encoded.Label}
+	block := transcript.ContentBlock{Text: encoded.Text, Label: encoded.Label, Citations: encoded.Citations}
 	switch encoded.Type {
 	case protocol.ContentBlockText:
 		block.Kind = transcript.TextContent
@@ -59,6 +59,8 @@ func wireContentField(field transcript.ContentField) string {
 		return "mime"
 	case transcript.ContentBytesField:
 		return "data"
+	case transcript.ContentCitationsField:
+		return "citations"
 	case transcript.ContentLabelField:
 		return "label"
 	default:
@@ -69,7 +71,7 @@ func wireContentField(field transcript.ContentField) string {
 func encodeContent(block transcript.ContentBlock) (protocol.ContentBlock, error) {
 	switch block.Kind {
 	case transcript.TextContent:
-		return protocol.ContentBlock{Type: protocol.ContentBlockText, Text: block.Text}, nil
+		return protocol.ContentBlock{Type: protocol.ContentBlockText, Text: block.Text, Citations: block.Citations}, nil
 	case transcript.ImageContent:
 		return protocol.ContentBlock{
 			Type: protocol.ContentBlockImage,

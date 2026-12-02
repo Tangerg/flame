@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/scope/core/content"
 )
 
 func encodeContentPayloads(content []transcript.ContentBlock) ([]contentPayload, error) {
@@ -92,6 +93,7 @@ type transcriptItemPayload struct {
 }
 
 type contentPayload struct {
+	Citations []content.Citation     `json:"citations,omitempty"`
 	Kind      transcript.ContentKind `json:"kind"`
 	Text      string                 `json:"text,omitempty"`
 	MediaType string                 `json:"mediaType,omitempty"`
@@ -275,7 +277,7 @@ func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, err
 func encodeContentPayload(block transcript.ContentBlock) (contentPayload, error) {
 	switch block.Kind {
 	case transcript.TextContent:
-		return contentPayload{Kind: block.Kind, Text: block.Text}, nil
+		return contentPayload{Kind: block.Kind, Text: block.Text, Citations: block.Citations}, nil
 	case transcript.ImageContent:
 		return contentPayload{
 			Kind: block.Kind, MediaType: block.MediaType,
@@ -293,7 +295,7 @@ func decodeContentPayload(payload contentPayload) (transcript.ContentBlock, erro
 	if err != nil {
 		return transcript.ContentBlock{}, fmt.Errorf("decode content data: %w", err)
 	}
-	return transcript.ContentBlock{Kind: payload.Kind, Text: payload.Text, MediaType: payload.MediaType, Bytes: data, Label: payload.Label}, nil
+	return transcript.ContentBlock{Kind: payload.Kind, Text: payload.Text, MediaType: payload.MediaType, Bytes: data, Label: payload.Label, Citations: payload.Citations}, nil
 }
 
 func encodeQuestionPayload(question transcript.Question) (questionPayload, error) {

@@ -191,6 +191,8 @@ A parked Interaction holds new Effect dispatch until the next product Segment ac
 
 Delegates adapt only Runtime's task input to Scope Interaction. Their executions, checkpoints, and outputs remain Scope-owned. The parent receives the complete `interaction.Output`, preserving reasoning, refusal, media, metadata, and direct Tool results. Runtime commits each model response and its accounting before returning it to Scope; that single boundary owns assistant transcript content. Process termination closes the Segment without a second message projection or confirmation handshake. There is no Runtime reply envelope or in-memory reply cache.
 
+The Session keeps the native assistant message alongside its transcript projection. Each cited text block carries Scope's source identity, title and quote through snapshots and Session export. Inline images retain their bytes. URI and provider media handles appear as labeled references and require no fetch. Other inline media show their MIME class and size; the original payload remains in the native message. Interrupted text, refusal and reasoning use the same admitted part order as a completed response.
+
 Each Scope Deployment owns its static Tool and Delegate bindings through
 `Definition.ChildDeployments`. The delegated-input adapter preserves those
 bindings, and Scope includes them in Deployment identity and resolves them for

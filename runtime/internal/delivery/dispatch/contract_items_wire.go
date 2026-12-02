@@ -67,7 +67,7 @@ func registerItemUnions(s *Shapes) {
 	s.union(UnionSpec{
 		GoType: typeOf[protocol.ContentBlock](),
 		Variants: []VariantSpec{
-			{Tag: string(protocol.ContentBlockText), Required: []string{"text"}},
+			{Tag: string(protocol.ContentBlockText), Required: []string{"text"}, Optional: []string{"citations"}},
 			{Tag: string(protocol.ContentBlockImage), Required: []string{"mime", "data"}},
 			{Tag: string(protocol.ContentBlockReference), Required: []string{"label", "text"}},
 		},

@@ -85,7 +85,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 			t.Fatalf("pending command in %s disappeared after reopen", sessionID)
 		}
 		replayed, err := pending.ReplayCommand()
-		if err != nil || !slices.Equal(replayed.Input, blocks) {
+		if err != nil || !slices.EqualFunc(replayed.Input, blocks, protocol.ContentBlock.Equal) {
 			t.Fatalf("recovered input = %+v, %v", replayed.Input, err)
 		}
 	}

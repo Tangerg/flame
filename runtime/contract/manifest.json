@@ -4613,6 +4613,9 @@
           "tag": "text",
           "required": [
             "text"
+          ],
+          "optional": [
+            "citations"
           ]
         },
         {

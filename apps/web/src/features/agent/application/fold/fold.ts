@@ -208,12 +208,19 @@ export function foldAgentMessage(
       : (item.content ?? []).flatMap((part): ContentBlock[] => {
           switch (part.type) {
             case "text":
-              return [{ kind: "text", itemId: item.id, text: part.text, status }];
+              return [
+                {
+                  kind: "text",
+                  itemId: item.id,
+                  text: part.text,
+                  citations: part.citations,
+                  status,
+                },
+              ];
             case "image":
               return [{ kind: "image", itemId: item.id, mime: part.mime, data: part.data }];
             case "reference":
-              // Runtime refuses references outside user input.
-              return [];
+              return [{ kind: "reference", itemId: item.id, label: part.label, text: part.text }];
           }
         });
   // Empty terminal Items still need their identity so replay cannot open another turn.
@@ -235,7 +242,10 @@ export function foldAgentMessage(
 }
 
 function assistantItemBlock(block: ContentBlock, itemId: string): boolean {
-  return (block.kind === "text" || block.kind === "image") && block.itemId === itemId;
+  return (
+    (block.kind === "text" || block.kind === "image" || block.kind === "reference") &&
+    block.itemId === itemId
+  );
 }
 
 function foldFinalMessage(

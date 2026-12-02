@@ -73,7 +73,7 @@ func TestReferencedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	index := slices.IndexFunc(items.Data, func(item protocol.Item) bool { return item.Type == protocol.ItemTypeUserMessage })
-	if index < 0 || !slices.Equal(items.Data[index].Content, input) {
+	if index < 0 || !slices.EqualFunc(items.Data[index].Content, input, protocol.ContentBlock.Equal) {
 		t.Fatalf("restored items = %+v", items.Data)
 	}
 }

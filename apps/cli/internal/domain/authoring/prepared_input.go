@@ -26,7 +26,7 @@ func (m Message) PreparedInput(input []protocol.ContentBlock) ([]protocol.Conten
 	}
 	offset := 0
 	if m.HasText() {
-		if input[0] != (protocol.ContentBlock{Type: protocol.ContentBlockText, Text: m.Text}) {
+		if !input[0].Equal(protocol.ContentBlock{Type: protocol.ContentBlockText, Text: m.Text}) {
 			return nil, fmt.Errorf("%w: text does not match message", ErrCommandInputUnavailable)
 		}
 		offset = 1

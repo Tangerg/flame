@@ -26,6 +26,42 @@ import { openWebSession } from "./webSessionFixture";
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery");
 
+  it("restores a provider's cited text on its original Web message", async () => {
+    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+    const sessionId = asSessionId(session.id);
+    const run = await fixture.client.runs.start({
+      sessionId,
+      input: [{ type: "text", text: "E2E_CITED_ANSWER report the measurement." }],
+    });
+    const events = await collectRunEvents(originalOpeningEvents(run));
+    expect(events.at(-1)?.event).toMatchObject({
+      type: "segment.finished",
+      run: { outcome: { type: "completed" } },
+    });
+    const web = openWebSession(fixture.client, fixture.baseUrl, session.id);
+    try {
+      expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
+      const answer = web.agent.dependencies.view
+        .getCurrentView()
+        .messages.find(
+          (message) => message.role === "assistant" && message.phase === "finalAnswer",
+        );
+      expect(answer?.blocks).toMatchObject([
+        {
+          kind: "text",
+          text: "Measured result.",
+          citations: [
+            { source: { kind: "uri", value: "https://example.org/report" }, title: "Measurement" },
+          ],
+        },
+      ]);
+      const exported = await fixture.client.sessions.export(sessionId, "md");
+      expect(exported.markdown).toContain("https://example.org/report");
+    } finally {
+      web.dispose();
+    }
+  }, 30_000);
+
   it("keeps the newest Session opening when an older lookup returns first", async () => {
     const workspace = { path: fixture.root };
     const [current, older, newest] = await Promise.all([

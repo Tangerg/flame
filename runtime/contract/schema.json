@@ -1588,6 +1588,38 @@
         "moved"
       ]
     },
+    "Citation": {
+      "type": "object",
+      "properties": {
+        "quote": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CitationSource"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ]
+    },
+    "CitationSource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
     "ClientCapabilities": {
       "type": "object",
       "properties": {
@@ -1760,6 +1792,12 @@
     "ContentBlock": {
       "type": "object",
       "properties": {
+        "citations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          }
+        },
         "data": {
           "type": "string"
         },
@@ -1795,6 +1833,7 @@
         },
         {
           "properties": {
+            "citations": false,
             "label": false,
             "text": false,
             "type": {
@@ -1809,6 +1848,7 @@
         },
         {
           "properties": {
+            "citations": false,
             "data": false,
             "mime": false,
             "type": {

@@ -124,7 +124,7 @@ func renderReference(block transcript.ContentBlock) string {
 func MaterializeUserMessage(input []transcript.ContentBlock) (corechat.Message, error) {
 	parts := make([]corechat.Part, 0, len(input))
 	for index, block := range input {
-		if err := block.Validate(); err != nil {
+		if err := block.ValidateUserInput(); err != nil {
 			return corechat.Message{}, invalidInputContent(index, err)
 		}
 		switch block.Kind {

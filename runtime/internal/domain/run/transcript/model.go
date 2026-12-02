@@ -13,6 +13,7 @@ import (
 	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/scope/core/content"
 )
 
 var ErrIdentityConflict = errors.New("transcript: identity conflict")
@@ -90,9 +91,7 @@ type ContentKind string
 const (
 	TextContent  ContentKind = "text"
 	ImageContent ContentKind = "image"
-	// ReferenceContent is something the user pointed at. Its producer wrote the
-	// Label people see and the Text the model receives when the user added it,
-	// so the reference keeps the version and position it named.
+	// ReferenceContent preserves a source as labeled text without resolving it.
 	ReferenceContent ContentKind = "reference"
 )
 
@@ -102,14 +101,16 @@ type ContentBlock struct {
 	MediaType string
 	Bytes     []byte
 	Label     string
+	Citations []content.Citation
 }
 
 func (c ContentBlock) Equal(other ContentBlock) bool {
-	return c.Kind == other.Kind && c.Text == other.Text && c.MediaType == other.MediaType && bytes.Equal(c.Bytes, other.Bytes) && c.Label == other.Label
+	return c.Kind == other.Kind && c.Text == other.Text && c.MediaType == other.MediaType && bytes.Equal(c.Bytes, other.Bytes) && c.Label == other.Label && slices.Equal(c.Citations, other.Citations)
 }
 
 func (c ContentBlock) Clone() ContentBlock {
 	c.Bytes = slices.Clone(c.Bytes)
+	c.Citations = slices.Clone(c.Citations)
 	return c
 }
 
@@ -269,6 +270,7 @@ const (
 	ContentMediaTypeField
 	ContentBytesField
 	ContentLabelField
+	ContentCitationsField
 )
 
 type ContentError struct {
@@ -278,7 +280,22 @@ type ContentError struct {
 
 func (e *ContentError) Error() string { return "transcript: content " + e.Detail }
 
+func (c ContentBlock) ValidateUserInput() error {
+	if len(c.Citations) > 0 {
+		return &ContentError{Field: ContentCitationsField, Detail: "citations belong to model output"}
+	}
+	return c.Validate()
+}
+
 func (c ContentBlock) Validate() error {
+	for _, citation := range c.Citations {
+		if c.Kind != TextContent {
+			return &ContentError{Field: ContentCitationsField, Detail: "citations require a text block"}
+		}
+		if err := citation.Validate(); err != nil {
+			return &ContentError{Field: ContentCitationsField, Detail: err.Error()}
+		}
+	}
 	if c.Kind != ReferenceContent && c.Label != "" {
 		return &ContentError{Field: ContentLabelField, Detail: "only a reference carries a label"}
 	}

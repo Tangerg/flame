@@ -10057,6 +10057,33 @@
           }
         ]
       },
+      "Citation": {
+        "properties": {
+          "quote": {},
+          "source": {
+            "$ref": "#/components/schemas/CitationSource"
+          },
+          "title": {}
+        },
+        "unevaluatedProperties": false,
+        "allOf": [
+          {
+            "$ref": "schema.json#/$defs/Citation"
+          }
+        ]
+      },
+      "CitationSource": {
+        "properties": {
+          "kind": {},
+          "value": {}
+        },
+        "unevaluatedProperties": false,
+        "allOf": [
+          {
+            "$ref": "schema.json#/$defs/CitationSource"
+          }
+        ]
+      },
       "ClientCapabilities": {
         "properties": {
           "excludedEphemeralEvents": {
@@ -10092,6 +10119,11 @@
       },
       "ContentBlock": {
         "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            }
+          },
           "data": {},
           "label": {},
           "mime": {},

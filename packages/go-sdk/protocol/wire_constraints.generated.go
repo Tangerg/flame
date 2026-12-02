@@ -1648,9 +1648,11 @@ func (c ContentBlock) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "image"), "mime", object),
 		requiredWhen(object.equals("type", "image"), "data", object),
 		forbiddenWhen(object.equals("type", "image"), "text", object),
+		forbiddenWhen(object.equals("type", "image"), "citations", object),
 		forbiddenWhen(object.equals("type", "image"), "label", object),
 		requiredWhen(object.equals("type", "reference"), "label", object),
 		requiredWhen(object.equals("type", "reference"), "text", object),
+		forbiddenWhen(object.equals("type", "reference"), "citations", object),
 		forbiddenWhen(object.equals("type", "reference"), "mime", object),
 		forbiddenWhen(object.equals("type", "reference"), "data", object),
 	)

@@ -79,8 +79,20 @@ func contentText(item protocol.ArtifactItem) string {
 		switch block.Type {
 		case protocol.ContentBlockText:
 			parts = append(parts, block.Text)
+			for _, citation := range block.Citations {
+				source := citation.Source.Value
+				if citation.Title != "" {
+					source = citation.Title + " · " + source
+				}
+				parts = append(parts, source)
+				if citation.Quote != "" {
+					parts = append(parts, "> " + strings.ReplaceAll(citation.Quote, "\n", "\n> "))
+				}
+			}
 		case protocol.ContentBlockImage:
 			parts = append(parts, "[image]")
+		case protocol.ContentBlockReference:
+			parts = append(parts, block.Label+" · "+block.Text)
 		}
 	}
 	return strings.Join(parts, "\n")

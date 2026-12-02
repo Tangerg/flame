@@ -55,6 +55,8 @@ export type WireTypeName =
   | "CapabilityRequirement"
   | "CapabilityRequirementType"
   | "ChangeStatus"
+  | "Citation"
+  | "CitationSource"
   | "ClientCapabilities"
   | "ClientInfo"
   | "ClosePluginBrowserRealmRequest"
@@ -1021,6 +1023,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   CapabilityRequirementType: enumOf(["feature", "interruptType", "runtimeTopic"]),
   ChangeStatus: enumOf(["added", "deleted", "modified", "moved"]),
+  Citation: object({
+    quote: text(),
+    source: ref(() => CHECKS.CitationSource),
+    title: text(),
+  }, ["source"]),
+  CitationSource: object({
+    kind: text(),
+    value: text(),
+  }, ["kind", "value"]),
   ClientCapabilities: object({
     excludedEphemeralEvents: allOf([array(ref(() => CHECKS.SuppressibleRunEventType)), uniqueItems()]),
     features: record(ref(() => CHECKS.FeaturePreference)),
@@ -1057,6 +1068,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["digest", "installationId", "serverChanges", "skillChanges", "valueChanges"]),
   ContentBlock: allOf([
     object({
+      citations: array(ref(() => CHECKS.Citation)),
       data: text(),
       label: text(),
       mime: allOf([text(), pattern("^image/")]),
@@ -1071,11 +1083,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         type: literal("text"),
       }, ["text", "type"]),
       fields({
+        citations: absent(),
         label: absent(),
         text: absent(),
         type: literal("image"),
       }, ["data", "mime", "type"]),
       fields({
+        citations: absent(),
         data: absent(),
         mime: absent(),
         type: literal("reference"),

@@ -316,7 +316,7 @@ publish one namespaced pattern branch without weakening first-party tags.
 
 | tag | required | optional |
 | --- | --- | --- |
-| `text` | `text` | — |
+| `text` | `text` | `citations` |
 | `image` | `mime`, `data` | — |
 | `reference` | `label`, `text` | — |
 
