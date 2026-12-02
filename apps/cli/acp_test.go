@@ -26,8 +26,7 @@ import (
 
 func TestProductionACPAgent(t *testing.T) {
 	binary := buildProductionBinary(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
+	fixture := t.Context()
 	const cancelPrompt = "ACP streaming cancellation probe"
 	const fragment = "visible before cancellation"
 	providerStopped := make(chan struct{}, 1)
@@ -54,9 +53,9 @@ func TestProductionACPAgent(t *testing.T) {
 			case <-r.Context().Done():
 				select {
 				case providerStopped <- struct{}{}:
-				case <-ctx.Done():
+				case <-fixture.Done():
 				}
-			case <-ctx.Done():
+			case <-fixture.Done():
 			}
 			return
 		}
@@ -104,25 +103,11 @@ func TestProductionACPAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connect := func() *acp.ClientConn {
+	connect := func(t *testing.T, ctx context.Context) *acp.ClientConn {
+		t.Helper()
 		return connectACPBinary(t, ctx, client, binary, workspace, environment)
 	}
-	conn := connect()
-	info, _ := conn.Negotiated().AgentInfo.Get()
-	if info.Name != "flame" {
-		t.Fatalf("agent info = %+v", info)
-	}
-
-	// A session setup request must not install or run editor-supplied commands.
-	if _, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{
-		Cwd: workspace, McpServers: []acp.McpServer{&acp.McpServerStdio{
-			Name: "unapproved", Command: filepath.Join(workspace, "mcp-server"), Args: []string{}, Env: []acp.EnvVariable{},
-		}},
-	}); !errors.Is(err, &acp.Error{Code: acp.ErrorCodeInvalidParams}) {
-		t.Fatalf("session with a client-supplied MCP server = %v", err)
-	}
-
-	open := func(cwd string) *acp.ClientSession {
+	open := func(t *testing.T, ctx context.Context, conn *acp.ClientConn, cwd string) *acp.ClientSession {
 		t.Helper()
 		session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{}})
 		if err != nil {
@@ -130,106 +115,8 @@ func TestProductionACPAgent(t *testing.T) {
 		}
 		return session
 	}
-	session := open(workspace)
-	padded := filepath.Join(t.TempDir(), "workspace ")
-	if err := os.Mkdir(padded, 0700); err != nil {
-		t.Fatal(err)
-	}
-	listOnly := open(padded)
-	paddedPage, err := conn.ListSessions(ctx, &acp.ListSessionsRequest{Cwd: acp.OptValue(padded)})
-	if err != nil || len(paddedPage.Sessions) != 1 || paddedPage.Sessions[0].SessionID != listOnly.ID() {
-		t.Fatalf("list ACP sessions in workspace with trailing space = %+v, %v", paddedPage, err)
-	}
-	page, err := conn.ListSessions(ctx, &acp.ListSessionsRequest{Cwd: acp.OptValue(workspace)})
-	if err != nil || len(page.Sessions) != 1 || page.Sessions[0].SessionID != session.ID() {
-		t.Fatalf("list ACP sessions = %+v, %v", page, err)
-	}
-
-	reply, err := session.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{
-		&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
-		&acp.ResourceLink{Name: "Reference", URI: "https://example.invalid/reference"},
-	}})
-	if err != nil || reply.StopReason != acp.StopReasonEndTurn {
-		t.Fatalf("approved ACP prompt = %+v, %v", reply, err)
-	}
-	permission := receiveACP(t, ctx, permissions)
-	if permission.SessionID != session.ID() {
-		t.Fatalf("permission session = %s, want %s", permission.SessionID, session.ID())
-	}
-	turn := drainACPUpdates(updates, session.ID())
-	if text := acpAssistantText(turn); text != "root complete" {
-		t.Fatalf("ACP assistant chunks = %q", text)
-	}
-	if !slices.ContainsFunc(turn, func(update acp.SessionUpdate) bool {
-		change, ok := update.(*acp.ToolCallUpdate)
-		if !ok {
-			return false
-		}
-		status, _ := change.Status.Get()
-		content, _ := change.Content.Get()
-		return change.ToolCallID == permission.ToolCall.ToolCallID && status == acp.ToolCallStatusCompleted &&
-			slices.ContainsFunc(content, func(entry acp.ToolCallContent) bool {
-				result, ok := entry.(*acp.Content)
-				return ok && strings.Contains(acpContentText(result.Content), "approved")
-			})
-	}) {
-		t.Fatalf("ACP tool result did not complete the approved call %s", permission.ToolCall.ToolCallID)
-	}
-
-	streaming := open(workspace)
-	startACPCancelPrompt(t, ctx, streaming, cancelPrompt, func() {
-		for {
-			note := receiveACP(t, ctx, updates)
-			update, ok := note.Update.(*acp.AgentMessageChunk)
-			if note.SessionID == streaming.ID() && ok && acpContentText(update.Content) == fragment {
-				return
-			}
-		}
-	})
-	receiveACP(t, ctx, providerStopped)
-
-	holdPermission.Store(true)
-	waiting := open(workspace)
-	startACPCancelPrompt(t, ctx, waiting, runtimefixture.DelegateApprovalProbe, func() {
-		if request := receiveACP(t, ctx, permissions); request.SessionID != waiting.ID() {
-			t.Fatalf("permission session = %s, want %s", request.SessionID, waiting.ID())
-		}
-	})
-	detached := open(workspace)
-	promptClosed := make(chan error, 1)
-	go func() {
-		_, err := detached.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{
-			&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
-		}})
-		promptClosed <- err
-	}()
-	if request := receiveACP(t, ctx, permissions); request.SessionID != detached.ID() {
-		t.Fatalf("detached permission session = %s, want %s", request.SessionID, detached.ID())
-	}
-	if err := conn.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := receiveACP(t, ctx, promptClosed); err == nil {
-		t.Fatal("disconnected editor received a prompt result")
-	}
-	holdPermission.Store(false)
-	detachedRuns := decodeCommandJSON[struct {
-		Items []struct {
-			Status protocol.RunStatus `json:"status"`
-		} `json:"items"`
-	}](t, runTestBinary(t, binary, environment, "runs", "ls", "--session", string(detached.ID()), "--json"), "detached ACP run")
-	if len(detachedRuns.Items) != 1 || detachedRuns.Items[0].Status != protocol.RunStatusWaiting {
-		t.Fatalf("original run after editor disconnect = %+v, want waiting", detachedRuns.Items)
-	}
-	for _, scenario := range []struct {
-		name string
-		id   acp.SessionID
-		want protocol.RunOutcomeType
-	}{
-		{"streaming", streaming.ID(), protocol.OutcomeLost},
-		{"waiting", waiting.ID(), protocol.OutcomeCanceled},
-	} {
+	checkRun := func(t *testing.T, session *acp.ClientSession, status protocol.RunStatus, outcome protocol.RunOutcomeType) {
+		t.Helper()
 		runs := decodeCommandJSON[struct {
 			Items []struct {
 				Status  protocol.RunStatus `json:"status"`
@@ -237,39 +124,167 @@ func TestProductionACPAgent(t *testing.T) {
 					Status protocol.RunOutcomeType `json:"status"`
 				} `json:"outcome"`
 			} `json:"items"`
-		}](t, runTestBinary(t, binary, environment, "runs", "ls", "--session", string(scenario.id), "--json"), "cancelled ACP run")
-		if len(runs.Items) != 1 || runs.Items[0].Status != protocol.RunStatusFinished || runs.Items[0].Outcome.Status != scenario.want {
-			t.Fatalf("durable run after cancelling a %s ACP session %s = %+v, want %s", scenario.name, scenario.id, runs.Items, scenario.want)
+		}](t, runTestBinary(t, binary, environment, "runs", "ls", "--session", string(session.ID()), "--json"), "ACP run")
+		if len(runs.Items) != 1 || runs.Items[0].Status != status || runs.Items[0].Outcome.Status != outcome {
+			t.Fatalf("durable run for session %s = %+v, want %s with outcome %q", session.ID(), runs.Items, status, outcome)
 		}
 	}
+	scenario := func(name string, exercise func(*testing.T, context.Context)) {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			exercise(t, ctx)
+		})
+	}
+	scenario("approve and replay a delegated turn", func(t *testing.T, ctx context.Context) {
+		conn := connect(t, ctx)
+		info, _ := conn.Negotiated().AgentInfo.Get()
+		if info.Name != "flame" {
+			t.Fatalf("agent info = %+v", info)
+		}
 
-	conn = connect()
-	if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{
-		SessionID: session.ID(), Cwd: t.TempDir(), McpServers: []acp.McpServer{},
-	}); !errors.Is(err, &acp.Error{Code: acp.ErrorCodeInvalidParams}) {
-		t.Fatalf("load with a different cwd = %v", err)
-	}
-	if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{}}); err != nil {
-		t.Fatalf("load ACP session after restart: %v", err)
-	}
-	replay := drainACPUpdates(updates, session.ID())
-	if text := acpAssistantText(replay); text != "root complete" {
-		t.Fatalf("replayed ACP assistant chunks = %q", text)
-	}
-	if !slices.ContainsFunc(replay, func(update acp.SessionUpdate) bool {
-		message, ok := update.(*acp.UserMessageChunk)
-		return ok && strings.Contains(acpContentText(message.Content), "https://example.invalid/reference")
-	}) {
-		t.Fatal("replayed ACP history omitted the original resource link")
-	}
-	if _, _, err := conn.ResumeSession(ctx, &acp.ResumeSessionRequest{
-		SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{},
-	}); err != nil {
-		t.Fatalf("resume ACP session: %v", err)
-	}
-	if updates := drainACPUpdates(updates, session.ID()); len(updates) != 0 {
-		t.Fatalf("resuming an ACP session replayed %d updates", len(updates))
-	}
+		// A session setup request must not install or run editor-supplied commands.
+		if _, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{
+			Cwd: workspace, McpServers: []acp.McpServer{&acp.McpServerStdio{
+				Name: "unapproved", Command: filepath.Join(workspace, "mcp-server"), Args: []string{}, Env: []acp.EnvVariable{},
+			}},
+		}); !errors.Is(err, &acp.Error{Code: acp.ErrorCodeInvalidParams}) {
+			t.Fatalf("session with a client-supplied MCP server = %v", err)
+		}
+
+		session := open(t, ctx, conn, workspace)
+		padded := filepath.Join(t.TempDir(), "workspace ")
+		if err := os.Mkdir(padded, 0700); err != nil {
+			t.Fatal(err)
+		}
+		listOnly := open(t, ctx, conn, padded)
+		paddedPage, err := conn.ListSessions(ctx, &acp.ListSessionsRequest{Cwd: acp.OptValue(padded)})
+		if err != nil || len(paddedPage.Sessions) != 1 || paddedPage.Sessions[0].SessionID != listOnly.ID() {
+			t.Fatalf("list ACP sessions in workspace with trailing space = %+v, %v", paddedPage, err)
+		}
+		page, err := conn.ListSessions(ctx, &acp.ListSessionsRequest{Cwd: acp.OptValue(workspace)})
+		if err != nil || len(page.Sessions) != 1 || page.Sessions[0].SessionID != session.ID() {
+			t.Fatalf("list ACP sessions = %+v, %v", page, err)
+		}
+
+		reply, err := session.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{
+			&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
+			&acp.ResourceLink{Name: "Reference", URI: "https://example.invalid/reference"},
+		}})
+		if err != nil || reply.StopReason != acp.StopReasonEndTurn {
+			t.Fatalf("approved ACP prompt = %+v, %v", reply, err)
+		}
+		permission := receiveACP(t, ctx, permissions)
+		if permission.SessionID != session.ID() {
+			t.Fatalf("permission session = %s, want %s", permission.SessionID, session.ID())
+		}
+		turn := drainACPUpdates(updates, session.ID())
+		if text := acpAssistantText(turn); text != "root complete" {
+			t.Fatalf("ACP assistant chunks = %q", text)
+		}
+		if !slices.ContainsFunc(turn, func(update acp.SessionUpdate) bool {
+			change, ok := update.(*acp.ToolCallUpdate)
+			if !ok {
+				return false
+			}
+			status, _ := change.Status.Get()
+			content, _ := change.Content.Get()
+			return change.ToolCallID == permission.ToolCall.ToolCallID && status == acp.ToolCallStatusCompleted &&
+				slices.ContainsFunc(content, func(entry acp.ToolCallContent) bool {
+					result, ok := entry.(*acp.Content)
+					return ok && strings.Contains(acpContentText(result.Content), "approved")
+				})
+		}) {
+			t.Fatalf("ACP tool result did not complete the approved call %s", permission.ToolCall.ToolCallID)
+		}
+
+		if err := conn.Close(); err != nil {
+			t.Fatal(err)
+		}
+		conn = connect(t, ctx)
+		if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{
+			SessionID: session.ID(), Cwd: t.TempDir(), McpServers: []acp.McpServer{},
+		}); !errors.Is(err, &acp.Error{Code: acp.ErrorCodeInvalidParams}) {
+			t.Fatalf("load with a different cwd = %v", err)
+		}
+		if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{}}); err != nil {
+			t.Fatalf("load ACP session after restart: %v", err)
+		}
+		replay := drainACPUpdates(updates, session.ID())
+		if text := acpAssistantText(replay); text != "root complete" {
+			t.Fatalf("replayed ACP assistant chunks = %q", text)
+		}
+		if !slices.ContainsFunc(replay, func(update acp.SessionUpdate) bool {
+			message, ok := update.(*acp.UserMessageChunk)
+			return ok && strings.Contains(acpContentText(message.Content), "https://example.invalid/reference")
+		}) {
+			t.Fatal("replayed ACP history omitted the original resource link")
+		}
+		if _, _, err := conn.ResumeSession(ctx, &acp.ResumeSessionRequest{
+			SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{},
+		}); err != nil {
+			t.Fatalf("resume ACP session: %v", err)
+		}
+		if updates := drainACPUpdates(updates, session.ID()); len(updates) != 0 {
+			t.Fatalf("resuming an ACP session replayed %d updates", len(updates))
+		}
+	})
+	scenario("cancel streamed output", func(t *testing.T, ctx context.Context) {
+		conn := connect(t, ctx)
+		streaming := open(t, ctx, conn, workspace)
+		startACPCancelPrompt(t, ctx, streaming, cancelPrompt, func() {
+			for {
+				note := receiveACP(t, ctx, updates)
+				update, ok := note.Update.(*acp.AgentMessageChunk)
+				if note.SessionID == streaming.ID() && ok && acpContentText(update.Content) == fragment {
+					return
+				}
+			}
+		})
+		receiveACP(t, ctx, providerStopped)
+
+		checkRun(t, streaming, protocol.RunStatusFinished, protocol.OutcomeLost)
+	})
+	holdPermission.Store(true)
+	scenario("cancel a parked permission", func(t *testing.T, ctx context.Context) {
+		conn := connect(t, ctx)
+		waiting := open(t, ctx, conn, workspace)
+		startACPCancelPrompt(t, ctx, waiting, runtimefixture.DelegateApprovalProbe, func() {
+			if request := receiveACP(t, ctx, permissions); request.SessionID != waiting.ID() {
+				t.Fatalf("permission session = %s, want %s", request.SessionID, waiting.ID())
+			}
+		})
+		checkRun(t, waiting, protocol.RunStatusFinished, protocol.OutcomeCanceled)
+	})
+	scenario("disconnect while permission is pending", func(t *testing.T, ctx context.Context) {
+		conn := connect(t, ctx)
+		detached := open(t, ctx, conn, workspace)
+		promptClosed := make(chan error, 1)
+		go func() {
+			_, err := detached.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{
+				&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
+			}})
+			promptClosed <- err
+		}()
+		select {
+		case request := <-permissions:
+			if request.SessionID != detached.ID() {
+				t.Fatalf("detached permission session = %s, want %s", request.SessionID, detached.ID())
+			}
+		case err := <-promptClosed:
+			t.Fatalf("detached prompt finished before requesting permission: %v", err)
+		case <-ctx.Done():
+			t.Fatalf("waiting for permission before detaching: %v", ctx.Err())
+		}
+		if err := conn.Close(); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := receiveACP(t, ctx, promptClosed); err == nil {
+			t.Fatal("disconnected editor received a prompt result")
+		}
+		checkRun(t, detached, protocol.RunStatusWaiting, "")
+	})
 }
 
 func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
