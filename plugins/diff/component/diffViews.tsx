@@ -30,7 +30,7 @@ import {
   Toolbar,
   type DiffFileSummary,
 } from "@flame/ui";
-import { type DiffFile, type Query, type Read } from "./diffRead";
+import { type DiffFile, type Read } from "./diffRead";
 
 const COMPARISONS: DiffMode[] = ["worktree", "base"];
 
@@ -177,28 +177,21 @@ export function DiffOverview({
 
 export function DiffReadFeedback({
   t,
-  read,
-  query,
-  showingReader,
+  mode,
+  loading,
+  error,
+  acceptedStatus,
   partial,
 }: {
   t: Translate;
-  read: Read;
-  query: Query;
-  showingReader: boolean;
+  mode: DiffMode;
+  loading: boolean;
+  error: Read["error"];
+  acceptedStatus: string | undefined;
   partial: boolean;
 }) {
-  const accepted = read.accepted;
-  const settled = !read.loading && !read.error;
-  const acceptedStatusClass =
-    !showingReader && accepted?.query.mode === query.mode
-      ? "sr-only"
-      : undefined;
   const hasVisibleFeedback =
-    read.loading ||
-    Boolean(read.error) ||
-    partial ||
-    (accepted !== undefined && acceptedStatusClass === undefined);
+    loading || Boolean(error) || acceptedStatus !== undefined || partial;
   return (
     <div
       style={
@@ -207,25 +200,18 @@ export function DiffReadFeedback({
           : { display: "contents" }
       }
     >
-      {read.loading && (
-        <Metadata role="status">{t(`status.reading.${query.mode}`)}</Metadata>
+      {loading && (
+        <Metadata role="status">{t(`status.reading.${mode}`)}</Metadata>
       )}
-      {read.error && (
+      {error && (
         <Metadata role="alert">
-          {t(`status.error.${query.mode}`, {
-            error: failureText(read.error.cause, t("read.failed")),
+          {t(`status.error.${mode}`, {
+            error: failureText(error.cause, t("read.failed")),
           })}
         </Metadata>
       )}
-      {accepted && (!settled || accepted.query !== query) && (
-        <Metadata role="status" className={acceptedStatusClass}>
-          {t(`status.stale.${accepted.query.mode}`)}
-        </Metadata>
-      )}
-      {accepted && settled && accepted.query === query && (
-        <Metadata role="status" className={acceptedStatusClass}>
-          {t(`status.loaded.${accepted.query.mode}`)}
-        </Metadata>
+      {acceptedStatus !== undefined && (
+        <Metadata role="status">{acceptedStatus}</Metadata>
       )}
       {partial && <Metadata role="note">{t("partial")}</Metadata>}
     </div>

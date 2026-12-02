@@ -5851,9 +5851,52 @@ and its local callers. Existing installations select the regenerated resource
 through the normal package rollout.
 [Lab reproduction](lab/README.md#use)
 
-Next, hold a comparison switch with a populated filter and move focus to the
-draft. Inspect the read status when the result settles while the accepted
-comparison and filter outcome can both change.
+#### Keep the accepted Diff scope beside the comparison control
+
+At `39f19917e`, the `module-0` filter matched 64 of 65 worktree files.
+With `module-019.ts` the first complete row in view, choosing **Branch changes**
+changed the selector while the view retained the worktree rows. The note
+identifying those rows sat above the scrolled viewport during the read and
+after failure. The compact **Read failed** cue stayed visible.
+
+The Diff overview now keeps the accepted comparison status between the
+selector and Filter. It is visible while the requested and accepted modes
+differ. Its live region remains available when the requested mode settles.
+`WorkspaceDiff` derives one status from the accepted read. An open reader
+displays that status in the scrolling body alongside the read feedback.
+[Flame scope and reading order](DESIGN.md#1-overview)
+
+The Lab held the production component's unscoped branch request at the
+Workspace data boundary. It used the scaled 65-file worktree snapshot and
+the existing three-file branch snapshot. Signed Wails at Actual Size used
+a 1121 × 950 window, a 320 px Dock and 18 px text.
+
+- English light with motion off repeated the keyboard switch. The old
+  comparison label stayed visible with `module-019.ts` still the first
+  complete row. A failed response kept the label and the existing failure
+  cue. Opening that row showed the full error and accepted scope in the
+  reader. Escape returned focus to the row. Refresh accepted the three
+  branch files and kept `module-0`, now with no matches. The Composer kept
+  focus when each response arrived and accepted more text after the retry.
+- Chinese dark with Blue (`#3B82F6`) and full motion selected the same scopes
+  by pointer. The retained-scope label wrapped above the filter. Switching
+  back to the worktree before the branch reply kept its 64 matches and the
+  late branch result left them in place. The next branch selection settled
+  with no matches. The draft remained editable on arrival. Clear showed the
+  three branch files and returned focus to Filter.
+
+Plugin and Web typechecks, 93 Web contracts, 26 bundle tests, the production
+artifact graph, five Lab documents, eight-locale catalog checks, bootstrap,
+plugin resource reproducibility and linkage, workspace boundaries, scoped
+formatting and `git diff --check` passed. Native acceptance used recorded
+responses and verified the visible state, accessibility tree and focus.
+Existing installations select the regenerated resource through the normal
+package rollout.
+[Lab reproduction](lab/README.md#use)
+
+Next, replay a failed comparison deep in the overview and follow the
+**Read failed** cue to its full cause. Check the trip to the diagnostic
+and back to the same row at the narrow Dock width.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

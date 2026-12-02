@@ -136,6 +136,18 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     patchActions.copy,
   );
   const showingReader = file !== undefined;
+  const currentRead = !read.loading && !read.error && accepted?.query === query;
+  const acceptedStatus = accepted
+    ? t(
+        currentRead
+          ? `status.loaded.${accepted.query.mode}`
+          : `status.stale.${accepted.query.mode}`,
+      )
+    : undefined;
+  const showAcceptedScope =
+    !showingReader &&
+    accepted !== undefined &&
+    accepted.query.mode !== query.mode;
   const { matching, navigationFiles, index } = fileNavigation(
     files,
     filter,
@@ -234,6 +246,13 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               onRefresh={() => void refresh()}
             />
           )}
+          <Metadata
+            role="status"
+            aria-atomic="true"
+            className={showAcceptedScope ? undefined : "sr-only"}
+          >
+            {showingReader ? undefined : acceptedStatus}
+          </Metadata>
           {showingReader ? (
             <>
               <DiffReaderToolbar
@@ -297,9 +316,10 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     >
       <DiffReadFeedback
         t={t}
-        read={read}
-        query={query}
-        showingReader={showingReader}
+        mode={query.mode}
+        loading={read.loading}
+        error={read.error}
+        acceptedStatus={showingReader ? acceptedStatus : undefined}
         partial={hasFiles && truncated}
       />
       {accepted && (

@@ -63,9 +63,9 @@ The localized wrap action beside the layout selector uses the shared page-wide
 code preference in unified and split layouts. The patch caption's copy action
 uses the same accepted patch.
 The file reader shows the accepted comparison above the patch. The overview
-shows the requested mode in its Comparison control and identifies the accepted
-mode when a different comparison remains on screen. Comparison details holds
-the workspace path, the real baseline and the read time. Read time records
+shows the requested mode in its Comparison control and keeps the accepted mode
+next to it when a different comparison remains on screen. Comparison details
+holds the workspace path, the real baseline and the read time. Read time records
 when the client accepted the response. During a pending or failed request,
 the accepted comparison and details stay with the content they describe.
 Display-locale changes reformat labels and dates without changing those accepted
@@ -75,8 +75,8 @@ tracking collaborator and comparison query. Actual replacement, query changes
 and retirement retain their cancellation boundaries.
 Failures retain their original cause. Error and RPC detail text stays literal;
 a missing or unsupported cause uses the current display locale's fallback.
-Reading and failure messages, the accepted comparison and partial-read notes
-share a compact group in the scrolling body. The persistent toolbar keeps a
+Reading and failure messages, the reader's accepted comparison and partial-read
+notes share a compact group in the scrolling body. The persistent toolbar keeps a
 compact failure cue and Refresh, leaving room to read at large font sizes or zoom.
 The persistent filename takes at most two lines. The complete current path and
 rename provenance remain selectable in the scrolling content for text, binary
