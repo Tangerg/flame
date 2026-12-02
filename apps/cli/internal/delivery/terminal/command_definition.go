@@ -16,7 +16,7 @@ func parseSlashCommand(line string) (name, argument string, ok bool) {
 		return "", "", false
 	}
 	name, argument, _ = strings.Cut(strings.TrimPrefix(line, commandPrefix), " ")
-	return name, strings.TrimLeftFunc(argument, unicode.IsSpace), true
+	return name, argument, true
 }
 
 func splitCommandArgument(value string) (identity, remainder string, ok bool) {
@@ -32,9 +32,10 @@ func splitCommandArgument(value string) (identity, remainder string, ok bool) {
 }
 
 type localCommand struct {
-	Descriptor extensions.CommandDescriptor
-	Available  func(*app) extensions.CommandAvailability
-	Run        func(*app, string) error
+	StagesDraft bool
+	Descriptor  extensions.CommandDescriptor
+	Available   func(*app) extensions.CommandAvailability
+	Run         func(*app, string) error
 }
 
 func (l localCommand) validate() error {

@@ -88,10 +88,11 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		t.Fatal(ctx.Err())
 	}
 	mark("first provider entered; steer requested")
+	const instruction = "    finish with the steered marker  \n"
 	unacknowledged := dispatchSteerWithoutLocalSettlement(t, ctx, connection, session.ID, authoring.SteerRun{
 		CommandID: mutation.NewCommandID(),
 		RunID:     opened.RunID, SegmentID: opened.SegmentID,
-		Message: authoring.Message{Text: "finish with the steered marker"},
+		Message: authoring.Message{Text: instruction},
 	})
 	receipt := unacknowledged.receipt
 	if recoveryType == protocol.RunAcceptanceAccepted {
@@ -149,7 +150,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(applied.Transcript, func(block conversation.Block) bool {
-		return findReceiptItem(block) && block.Status == conversation.BlockStatusCompleted && block.Text == "finish with the steered marker"
+		return findReceiptItem(block) && block.Status == conversation.BlockStatusCompleted && block.Text == instruction
 	}) {
 		t.Fatalf("applied receipt Item %s is absent from the authoritative transcript", receipt.UserItemID)
 	}
@@ -198,7 +199,7 @@ func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, conn
 		t.Fatal(err)
 	}
 	store := openTestWorkbench(t, directory)
-	draft := authoring.Message{Text: workbench.SteerSourcePrefix + command.Message.Text}
+	draft := authoring.Message{Text: "/steer " + command.Message.Text}
 	if err := store.SaveDraft(sessionID, draft); err != nil {
 		t.Fatal(err)
 	}

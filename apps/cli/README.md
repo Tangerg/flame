@@ -71,6 +71,9 @@ lines. Sending requires nonblank text or an attachment. Clearing a draft moves
 it to history in the same transaction, even when it exceeds the send limit.
 If the draft alone exceeds the history budget, it stays in the editor.
 Stashing a draft moves its visible content directly to a saved stash.
+A terminal `/steer ` command preserves the instruction after the first separating
+space, including indentation and trailing whitespace. The composer keeps the
+source draft until the Workbench has staged the command and its attachments.
 Steer recovery queries the original acceptance in the same Runtime store. A
 recorded acceptance settles the Workbench entry even after its replay deadline.
 The transcript confirms when the instruction enters the model context.

@@ -31,7 +31,7 @@ type steerDesk struct {
 }
 
 func (s *steerDesk) steerRequest(instruction string) (authoring.SteerRun, authoring.Message, error) {
-	if instruction == "" {
+	if strings.TrimSpace(instruction) == "" {
 		return authoring.SteerRun{}, authoring.Message{}, errors.New("/steer needs a non-empty instruction")
 	}
 	observed := s.runs.conversation()
@@ -55,18 +55,15 @@ func (s *steerDesk) steerRequest(instruction string) (authoring.SteerRun, author
 }
 
 func (s *steerDesk) steerRun(instruction string) error {
-	instruction = strings.TrimSpace(instruction)
-	request, draft, err := s.steerRequest(instruction)
+	request, sourceDraft, err := s.steerRequest(instruction)
 	if err != nil {
 		return err
 	}
-	sourceDraft := authoring.Message{Text: workbench.SteerSourcePrefix + instruction, Attachments: slices.Clone(draft.Attachments)}
 	if err := s.composer.saveDraft(sourceDraft); err != nil {
 		s.report(workbenchDraft, err)
 		return fmt.Errorf("steer blocked: save command draft: %w", err)
 	}
 	s.report(workbenchDraft, nil)
-	s.composer.replaceDraft(sourceDraft)
 	for _, slot := range []operationSlot{inputPreparationOperation, steerRunOperation} {
 		if s.tasks.operations.Active(slot) {
 			return slot.busy()

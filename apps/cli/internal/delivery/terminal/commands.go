@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/oolong/ui/base"
@@ -119,7 +120,10 @@ func (a *app) registerCommands() {
 		}
 		if err := a.commands.add(extensions.HostNamespace, command.Descriptor,
 			func(argument string, accept func()) {
-				accept()
+				if !command.StagesDraft {
+					accept()
+					argument = strings.TrimLeftFunc(argument, unicode.IsSpace)
+				}
 				if err := runLocalCommandSafely(command, a, argument); err != nil {
 					a.message(err.Error())
 				}
@@ -216,7 +220,7 @@ func (e *localExtensions) executeCommand(pluginID string, command extensions.Sla
 	name := command.Descriptor.Name
 	e.status.note("running /" + name)
 	request := extensions.CommandRequest{
-		Argument: argument, Workspace: e.session.current.Workspace.Path, SessionID: e.session.current.ID,
+		Argument: strings.TrimLeftFunc(argument, unicode.IsSpace), Workspace: e.session.current.Workspace.Path, SessionID: e.session.current.ID,
 		LocalDirectory: authoringDirectory(e.localDirectory, e.session.current.Workspace.Path),
 	}
 	operation, err := e.running.reserve(pluginID)
@@ -293,6 +297,8 @@ func (a *app) runCommand(name, argument string, accept func()) {
 		return
 	}
 	a.commands.used(command.Name)
+	a.operations.Cancel(completionOperation)
+	a.completion.popup.Dismiss()
 	registration.run(argument, accept)
 }
 

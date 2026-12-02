@@ -35,7 +35,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 		t.Fatal("Runtime did not enter the loopback provider", context.Cause(ctx))
 	}
 	host.Shows(t, "holding the first model call")
-	const instruction = "remember the accepted steering instruction"
+	const instruction = "    remember the accepted steering instruction  "
 	if !host.Type("/steer "+instruction) || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the steering command")
 	}

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -27,8 +26,6 @@ type pendingSteerRecord struct {
 	StagedAt    time.Time             `json:"stagedAt"`
 	Replay      authoring.ReplayGuard `json:"replay"`
 }
-
-const SteerSourcePrefix = "/steer "
 
 func NewPendingSteer(
 	sessionID string,
@@ -60,9 +57,6 @@ func (p PendingSteer) Validate() error {
 	}
 	if p.command.CommandID == "" {
 		return errors.New("pending steer command id is empty")
-	}
-	if p.command.Message.Text != strings.TrimSpace(p.command.Message.Text) {
-		return errors.New("pending steer instruction must not have surrounding whitespace")
 	}
 	if p.stagedAt.IsZero() {
 		return errors.New("pending steer staging time is empty")
@@ -130,10 +124,6 @@ func (s *Store) StagePendingSteer(pending PendingSteer, sourceDraft authoring.Me
 		return PendingSteer{}, err
 	}
 	pending.command.Input, pending.inputDigest = blocks, digest
-	wantCommand := SteerSourcePrefix + pending.command.Message.Text
-	if strings.TrimSpace(sourceDraft.Text) != wantCommand {
-		return PendingSteer{}, errors.New("pending steer source draft does not contain the exact command")
-	}
 	if !slices.Equal(sourceDraft.Attachments, pending.command.Message.Attachments) {
 		return PendingSteer{}, errors.New("pending steer does not own the source draft attachments")
 	}
