@@ -93,9 +93,6 @@ func (c ModelCallCompleted) clone() ModelCallCompleted {
 	if c.FirstOutputLatencyMillis != nil {
 		c.FirstOutputLatencyMillis = new(*c.FirstOutputLatencyMillis)
 	}
-	if c.ReportedUsage != nil {
-		c.ReportedUsage = new(c.ReportedUsage.Clone())
-	}
 	if c.Message != nil {
 		c.Message = new(c.Message.Clone())
 	}
@@ -103,9 +100,8 @@ func (c ModelCallCompleted) clone() ModelCallCompleted {
 }
 
 func (f ModelCallFailed) clone() ModelCallFailed {
-	f.KnownResponse = f.KnownResponse.Clone()
-	if f.Accounting != nil {
-		f.Accounting = new(f.Accounting.clone())
+	if f.Endpoint != nil {
+		f.Endpoint = new(*f.Endpoint)
 	}
 	if f.FirstOutputLatencyMillis != nil {
 		f.FirstOutputLatencyMillis = new(*f.FirstOutputLatencyMillis)

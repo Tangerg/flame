@@ -1,6 +1,10 @@
 package run
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+)
 
 type ModelCallPurpose uint8
 
@@ -14,6 +18,15 @@ func (p ModelCallPurpose) Validate() error {
 		return fmt.Errorf("run: invalid model call purpose %d", p)
 	}
 	return nil
+}
+
+func (p ModelCallPurpose) ContextTokens(endpoint modelref.EndpointObservation) int64 {
+	if p == ModelConversation {
+		if reported := endpoint.ReportedUsage(); reported != nil {
+			return reported.InputTokens
+		}
+	}
+	return 0
 }
 
 func (p ModelCallPurpose) String() string {

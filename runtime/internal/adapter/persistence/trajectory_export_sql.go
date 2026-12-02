@@ -30,7 +30,7 @@ func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID ident
 		UNION ALL SELECT COUNT(*), SUM(length(CAST(body AS BLOB))
 			+ length(CAST(id AS BLOB))) FROM tool_result_blobs WHERE session_id = ?
 		UNION ALL SELECT COUNT(*), SUM(length(CAST(steps AS BLOB))) FROM session_plans JOIN plan_documents ON digest = document WHERE session_id = ?
-		UNION ALL SELECT COUNT(*), SUM(COALESCE(length(CAST(usage AS BLOB)), 0) + COALESCE(length(CAST(known_response AS BLOB)), 0) + length(CAST(call_id AS BLOB))
+		UNION ALL SELECT COUNT(*), SUM(COALESCE(length(CAST(outcome_evidence AS BLOB)), 0) + length(CAST(call_id AS BLOB))
 			+ COALESCE(length(CAST(run_id AS BLOB)),0) + COALESCE(length(CAST(segment_id AS BLOB)),0) + length(CAST(state AS BLOB))
 			+ COALESCE(length(CAST(endpoint_json AS BLOB)),0) + length(CAST(endpoint_failure AS BLOB))) FROM model_invocations WHERE session_id = ?
 		UNION ALL SELECT COUNT(*), SUM(length(CAST(call_id AS BLOB)) + length(CAST(item_id AS BLOB))

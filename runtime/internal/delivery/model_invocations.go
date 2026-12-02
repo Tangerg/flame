@@ -47,7 +47,7 @@ func presentModelInvocation(runID identity.RunID, row runs.ModelInvocationCommit
 		}
 		out.KnownResponse = string(encoded)
 	}
-	if usage := row.Usage; usage != nil {
+	if usage := row.ReportedUsage(); usage != nil {
 		owned := usage.Clone()
 		out.Usage = &protocol.ModelInvocationUsage{
 			InputTokens: owned.InputTokens, OutputTokens: owned.OutputTokens,

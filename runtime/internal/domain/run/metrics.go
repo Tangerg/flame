@@ -8,8 +8,8 @@ import (
 	"time"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 type Metrics struct {
@@ -148,20 +148,19 @@ func (m Metrics) Steps() int { return m.steps }
 
 func (m Metrics) ActiveDuration() time.Duration { return m.activeDuration }
 
-func (m Metrics) AccrueModelCall(model string, reported *chat.Usage, cost accounting.Cost) (Metrics, error) {
+func (m Metrics) AccrueModelCall(endpoint modelref.EndpointObservation) (Metrics, error) {
 	if err := m.Validate(); err != nil {
 		return Metrics{}, err
 	}
-	if _, err := flamemodel.NewModelIdentity(model); err != nil {
+	call, err := endpoint.Usage()
+	if err != nil {
 		return Metrics{}, err
 	}
+	model := call.Model.Model()
 	if m.steps == math.MaxInt {
 		return Metrics{}, errors.New("run: model call count overflows")
 	}
-	if reported == nil {
-		if _, priced := cost.USD(); priced {
-			return Metrics{}, errors.New("run: model price requires reported usage")
-		}
+	if call.Tokens == nil {
 		if m.usage != nil {
 			usage, err := m.usage.Accrue(model, accounting.Totals{})
 			if err != nil {
@@ -174,11 +173,7 @@ func (m Metrics) AccrueModelCall(model string, reported *chat.Usage, cost accoun
 		m.steps++
 		return m, nil
 	}
-	tokens, err := accounting.NewTokens(*reported)
-	if err != nil {
-		return Metrics{}, err
-	}
-	delta := accounting.Totals{Tokens: tokens, Cost: cost}
+	delta := accounting.Totals{Tokens: *call.Tokens, Cost: call.Cost}
 	var usage accounting.Usage
 	switch {
 	case m.usage != nil:

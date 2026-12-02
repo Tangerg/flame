@@ -391,31 +391,6 @@ func (r *reducer) completeTool(ref *openTool, e ToolCallFinished) ([]ProjectionE
 	return append(out, settledItem(settlement, e.MutatedPaths)), nil
 }
 
-func (r *reducer) modelUsageProgress(e ModelCallCompleted) ([]ProjectionEvent, error) {
-	accrued, err := r.accrued.AccrueModelCall(e.Model, e.ReportedUsage, e.Cost)
-	if err != nil {
-		return nil, err
-	}
-	r.accrued = accrued
-	metrics, err := r.metrics()
-	if err != nil {
-		return nil, err
-	}
-	usage, reported := metrics.Usage()
-	progress := Progress{}
-	if reported {
-		progress.Usage = &usage
-	}
-	if e.ContextTokens > 0 {
-		r.contextTokens = e.ContextTokens
-		contextTokens := e.ContextTokens
-		progress.ContextTokens = &contextTokens
-	}
-	step := r.accrued.Steps()
-	progress.Step = &step
-	return []ProjectionEvent{SegmentProgressed{Progress: progress}}, nil
-}
-
 func (r *reducer) compaction(e CompactionBoundary) ([]ProjectionEvent, error) {
 	if durable := e.Rewrite != nil; durable != r.cfg.Opened.Lineage().IsRoot() {
 		return nil, fmt.Errorf("%w: compaction rewrite does not match the Run's lineage", errExecutorContract)

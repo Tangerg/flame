@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	framevalue "github.com/Tangerg/frame/value"
 	"github.com/Tangerg/scope/core/chat"
 	modernsqlite "modernc.org/sqlite"
 )
@@ -29,6 +30,7 @@ const (
 	modelAttemptCrashPointEnv                 = "FLAME_TEST_MODEL_ATTEMPT_CRASH_POINT"
 	beforeModelEndpoint       modelCrashPoint = "before_endpoint"
 	duringModelEndpoint       modelCrashPoint = "during_endpoint"
+	afterModelResponse        modelCrashPoint = "after_response"
 )
 
 func TestOpenModelAttemptCrashHelper(t *testing.T) {
@@ -37,8 +39,8 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 		return
 	}
 	point := modelCrashPoint(os.Getenv(modelAttemptCrashPointEnv))
-	if point == beforeModelEndpoint {
-		if err := modernsqlite.RegisterScalarFunction("test_exit_before_model_endpoint", 0,
+	if point != duringModelEndpoint {
+		if err := modernsqlite.RegisterScalarFunction("test_exit_model_attempt", 0,
 			func(_ *modernsqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
 				os.Exit(commandCrashExit)
 				return nil, nil
@@ -48,17 +50,28 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 	}
 	home := os.Getenv("FLAME_HOME")
 	model := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
-		if point == duringModelEndpoint {
+		switch point {
+		case duringModelEndpoint:
 			os.Exit(commandCrashExit)
+		case afterModelResponse:
+			message := chat.NewAssistantMessage(chat.NewTextPart("captured before the process exited"))
+			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, &chat.ResponseMetadata{
+				Model: "served-model", Usage: &chat.Usage{InputTokens: 7, OutputTokens: 2, CacheReadInputTokens: new(int64(0))},
+			})
 		}
 		return nil, errors.New("the endpoint was reached before the crash")
 	})}
 	host, api := openProtocolRuntime(t, model)
 	defer host.Close()
-	if point == beforeModelEndpoint {
-		questionCrashDatabase(t, home, `CREATE TRIGGER crash_before_model_endpoint BEFORE INSERT ON model_invocations
+	switch point {
+	case beforeModelEndpoint:
+		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_attempt BEFORE INSERT ON model_invocations
 			WHEN NEW.endpoint_json IS NOT NULL AND NEW.run_id IS NOT NULL
-			BEGIN SELECT test_exit_before_model_endpoint(); END`)
+			BEGIN SELECT test_exit_model_attempt(); END`)
+	case afterModelResponse:
+		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_attempt BEFORE UPDATE OF state ON model_invocations
+			WHEN NEW.endpoint_json IS NULL AND NEW.state = 'completed'
+			BEGIN SELECT test_exit_model_attempt(); END`)
 	}
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
@@ -92,7 +105,7 @@ func TestModelAttemptWithEndpointRecoversAfterProcessExit(t *testing.T) {
 	testModelAttemptRecoversAfterProcessExit(t, duringModelEndpoint)
 }
 
-func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoint) {
+func crashModelAttempt(t *testing.T, point modelCrashPoint) (string, runs.OpenModelInvocation) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
@@ -111,10 +124,16 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 	}
 	sessionID := string(recordedSession)
 	ctx := protocolLifecycleContext(t.Context())
-	if point == beforeModelEndpoint {
-		questionCrashDatabase(t, home, "DROP TRIGGER crash_before_model_endpoint")
+	if point != duringModelEndpoint {
+		questionCrashDatabase(t, home, "DROP TRIGGER crash_model_attempt")
 	}
-	attempt := readAbandonedModelAttempt(t, ctx, home, sessionID)
+	return sessionID, readAbandonedModelAttempt(t, ctx, home, sessionID)
+}
+
+func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoint) {
+	t.Helper()
+	sessionID, attempt := crashModelAttempt(t, point)
+	ctx := protocolLifecycleContext(t.Context())
 	if (attempt.Endpoint != nil) != (point == duringModelEndpoint) {
 		t.Fatalf("crash at %s retained physical endpoint = %t", point, attempt.Endpoint != nil)
 	}
@@ -183,6 +202,50 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 	}
 	if issued := modelCalls.Load(); issued != 1 {
 		t.Fatalf("only the new Run should dispatch: got %d model calls", issued)
+	}
+}
+
+func TestModelAttemptRecoversCapturedResponseAndUsageOnce(t *testing.T) {
+	sessionID, attempt := crashModelAttempt(t, afterModelResponse)
+	if attempt.Endpoint == nil || attempt.Endpoint.State() != modelref.InvocationCompleted {
+		t.Fatal("the process did not exit between physical and logical settlement")
+	}
+	captured := attempt.Endpoint.Snapshot().ResponseJSON
+	var dispatched atomic.Int32
+	model := chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+		dispatched.Add(1)
+		return nil, errors.New("the captured call must not be dispatched again")
+	})
+	ctx := protocolLifecycleContext(t.Context())
+	for range 2 {
+		host, api := openProtocolRuntime(t, model)
+		t.Cleanup(func() { _ = host.Close() })
+		calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: attempt.RunID.String()})
+		if err != nil || len(calls.Data) != 1 {
+			t.Fatalf("recovered logical calls = %+v, %v", calls, err)
+		}
+		call := calls.Data[0]
+		response, err := framevalue.ParseJSON([]byte(call.KnownResponse))
+		if err != nil || response != captured || call.CallID != attempt.CallID || call.State != protocol.ModelInvocationFailed ||
+			call.Usage == nil || call.Usage.InputTokens != 7 || call.Usage.OutputTokens != 2 ||
+			call.Usage.CacheReadTokens == nil || *call.Usage.CacheReadTokens != 0 || call.Usage.CacheWriteTokens != nil {
+			t.Fatalf("recovered logical call lost its captured response or usage: %+v, %v", call, err)
+		}
+		recovered, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: attempt.RunID.String()})
+		if err != nil || recovered.Outcome == nil || recovered.Outcome.Type != protocol.OutcomeLost ||
+			recovered.Metrics.Steps != 1 || recovered.Metrics.Usage == nil || recovered.Metrics.Usage.InputTokens != 7 || recovered.Metrics.Usage.OutputTokens != 2 {
+			t.Fatalf("recovered Run accounting = %+v, %v", recovered, err)
+		}
+		usage, err := api.SessionUsage(ctx, sessionID)
+		if err != nil || usage.Coverage.Calls != 1 || usage.Coverage.ReportedCalls != 1 || usage.Total.InputTokens != 7 || usage.Total.OutputTokens != 2 {
+			t.Fatalf("recovered Session usage = %+v, %v", usage, err)
+		}
+		if err := host.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if dispatched.Load() != 0 {
+		t.Fatalf("recovery dispatched %d model calls", dispatched.Load())
 	}
 }
 

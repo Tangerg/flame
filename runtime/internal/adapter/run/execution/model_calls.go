@@ -7,7 +7,6 @@ import (
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
@@ -44,26 +43,9 @@ func (m modelCalls) Start(ctx context.Context, id string, selection flamemodel.S
 		if record.RunID.IsZero() || record.SegmentID.IsZero() || record.Invocation.Caller.ID != id || record.Invocation.SessionID != m.session.scope.SessionID || record.Invocation.Provider != selection.Provider() || record.Invocation.Model != selection.Model() {
 			return errors.New("execution: independent model evidence differs from admitted call")
 		}
-		completed, err := accountModelEndpoint(id, source)
-		if err != nil {
-			return err
+		if cause != nil || !source.HasChatResponse() {
+			return m.session.commitFact(publication, m.member, runs.ModelCallFailed{CallID: id, Endpoint: &source})
 		}
-		if cause != nil || source.Response() == nil {
-			return m.session.commitFact(publication, m.member, runs.ModelCallFailed{CallID: id, KnownResponse: source.Response(), Accounting: &completed})
-		}
-		return m.session.commitFact(publication, m.member, completed)
+		return m.session.commitFact(publication, m.member, runs.ModelCallCompleted{Endpoint: source})
 	}, nil
-}
-
-func accountModelEndpoint(callID string, source modelref.EndpointObservation) (runs.ModelCallCompleted, error) {
-	if err := source.Validate(); err != nil {
-		return runs.ModelCallCompleted{}, err
-	}
-	record := source.Snapshot()
-	consumption := runs.ModelCallCompleted{CallID: callID, Model: source.ServedModel(), Cost: record.Cost}
-	if record.Usage != nil {
-		usage := record.Usage.Clone()
-		consumption.ReportedUsage = &usage
-	}
-	return consumption, nil
 }

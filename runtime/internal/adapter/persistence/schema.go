@@ -47,11 +47,6 @@ func modelInvocationLatencyColumn() string {
 		" AND first_output_latency_millis >= 0))"
 }
 
-func modelInvocationUsageColumn() string {
-	return fmt.Sprintf("usage TEXT CHECK (usage IS NULL OR ((%s OR (state = '%s' AND endpoint_json IS NULL AND known_response IS NOT NULL)) AND json_valid(usage)))",
-		modelInvocationStatePredicate([]modelref.InvocationState{modelref.InvocationCompleted}, endpointResponseStates()), string(modelref.InvocationFailed))
-}
-
 const resultPublicationSourceColumn = "source_message_seq INTEGER REFERENCES messages(seq) ON DELETE SET NULL"
 const resultPublicationResultsColumn = "model_results TEXT CHECK (model_results IS NULL OR json_valid(model_results))"
 
@@ -199,7 +194,7 @@ func currentSchema() []string {
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_commit
 			ON runs(commit_id) WHERE commit_id != ''`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS model_invocations (
-			logical_purpose TEXT CHECK (logical_purpose IS NULL OR logical_purpose IN ('%[3]s','%[4]s')),
+			logical_purpose TEXT CHECK (logical_purpose IS NULL OR logical_purpose IN ('%[2]s','%[3]s')),
 			call_id     TEXT    PRIMARY KEY,
 			session_id  TEXT REFERENCES sessions(id) ON DELETE CASCADE,
 			run_id      TEXT,
@@ -208,23 +203,21 @@ func currentSchema() []string {
 			started_at  INTEGER NOT NULL,
 			finished_at INTEGER,
 			%[1]s,
-			%[2]s,
 			endpoint_json TEXT CHECK (endpoint_json IS NULL OR json_valid(endpoint_json)),
 			endpoint_failure TEXT NOT NULL DEFAULT '',
-			endpoint_cost_nano_usd INTEGER CHECK (endpoint_cost_nano_usd IS NULL OR (endpoint_cost_nano_usd >= 0 AND endpoint_json IS NOT NULL AND known_response IS NOT NULL)),
-			known_response TEXT CHECK (known_response IS NULL OR (%[7]s AND json_valid(known_response))),
+			endpoint_cost_nano_usd INTEGER CHECK (endpoint_cost_nano_usd IS NULL OR (endpoint_cost_nano_usd >= 0 AND endpoint_json IS NOT NULL AND outcome_evidence IS NOT NULL)),
+			outcome_evidence TEXT CHECK (outcome_evidence IS NULL OR (%[6]s AND json_valid(outcome_evidence) AND json_type(outcome_evidence) = 'object')),
 			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE,
 			CHECK (run_id IS NULL OR session_id IS NOT NULL),
-			CHECK (endpoint_json IS NULL OR json_extract(endpoint_json,'$.kind') IN ('%[5]s', '%[6]s')),
+			CHECK (endpoint_json IS NULL OR json_extract(endpoint_json,'$.kind') IN ('%[4]s', '%[5]s')),
 			CHECK (endpoint_json IS NOT NULL OR (session_id IS NOT NULL AND run_id IS NOT NULL AND segment_id IS NOT NULL AND logical_purpose IS NOT NULL)),
-			CHECK (%[8]s),
-			CHECK ((%[9]s AND finished_at IS NULL) OR (NOT %[9]s AND finished_at IS NOT NULL AND finished_at >= started_at))
+			CHECK (%[7]s),
+			CHECK ((%[8]s AND finished_at IS NULL) OR (NOT %[8]s AND finished_at IS NOT NULL AND finished_at >= started_at))
 		)`,
 			modelInvocationLatencyColumn(),
-			modelInvocationUsageColumn(),
 			run.ModelConversation.String(), run.ModelIndependent.String(),
 			modelref.EndpointChat, modelref.EndpointEmbedding,
-			modelInvocationStatePredicate([]modelref.InvocationState{modelref.InvocationFailed}, endpointResponseStates()),
+			modelInvocationStatePredicate([]modelref.InvocationState{modelref.InvocationCompleted, modelref.InvocationFailed}, endpointResponseStates()),
 			modelInvocationStatePredicate(modelref.InvocationState("").Values(), modelref.InvocationState("").Values()),
 			startedModelInvocationPredicate(),
 		),

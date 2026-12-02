@@ -24,7 +24,7 @@ import (
 	"github.com/Tangerg/scope/core/embedding"
 )
 
-const endpointObservationColumns = `call_id,started_at,endpoint_json,state,finished_at,known_response,endpoint_failure,COALESCE(run_id,''),COALESCE(segment_id,''),endpoint_cost_nano_usd,usage`
+const endpointObservationColumns = `call_id,started_at,endpoint_json,state,finished_at,outcome_evidence,endpoint_failure,COALESCE(run_id,''),COALESCE(segment_id,''),endpoint_cost_nano_usd`
 
 type storedEndpointInvocation struct {
 	ID        string                `json:"id"`
@@ -191,14 +191,9 @@ func (m *ModelInvocationStore) SettleEndpointInvocation(ctx context.Context, inv
 		if err != nil {
 			return err
 		}
-		usage := outcome.ReportedUsage()
-		encodedUsage, err := encodeModelInvocationUsage(usage)
-		if err != nil {
-			return err
-		}
 		return m.finishOpenEndpoint(ctx, invocation, `UPDATE model_invocations
-		SET state=?,finished_at=?,known_response=?,usage=?,endpoint_failure=?,endpoint_cost_nano_usd=?`,
-			state, outcome.FinishedAt.UTC().UnixNano(), response, encodedUsage, outcome.Failure, outcome.Cost.OptionalNanoUSD())
+		SET state=?,finished_at=?,outcome_evidence=?,endpoint_failure=?,endpoint_cost_nano_usd=?`,
+			state, outcome.FinishedAt.UTC().UnixNano(), response, outcome.Failure, outcome.Cost.OptionalNanoUSD())
 	})
 }
 
@@ -299,9 +294,8 @@ func scanEndpointObservation(row scanRow) (modelref.EndpointObservation, error) 
 	var startedAt int64
 	var finishedAt *int64
 	var response *string
-	var encodedUsage *string
 	var costNanoUSD *int64
-	if err := row.Scan(&id, &startedAt, &encoded, &value.State, &finishedAt, &response, &value.Failure, &value.RunID, &value.SegmentID, &costNanoUSD, &encodedUsage); err != nil {
+	if err := row.Scan(&id, &startedAt, &encoded, &value.State, &finishedAt, &response, &value.Failure, &value.RunID, &value.SegmentID, &costNanoUSD); err != nil {
 		return modelref.EndpointObservation{}, err
 	}
 	if value.Cost, err = accounting.CostFromOptionalNanoUSD(costNanoUSD); err != nil {
@@ -315,12 +309,6 @@ func scanEndpointObservation(row scanRow) (modelref.EndpointObservation, error) 
 	}
 	if response != nil {
 		value.ResponseJSON, err = framevalue.ParseJSON([]byte(*response))
-		if err != nil {
-			return modelref.EndpointObservation{}, err
-		}
-	}
-	if encodedUsage != nil {
-		value.Usage, err = decodeModelInvocationUsage(*encodedUsage)
 		if err != nil {
 			return modelref.EndpointObservation{}, err
 		}
@@ -416,15 +404,11 @@ func (m *ModelInvocationStore) RecoverModelInvocation(ctx context.Context, aband
 		if err := record.InvocationJSON.Validate(); err != nil {
 			return err
 		}
-		usage, err := encodeModelInvocationUsage(record.Usage)
-		if err != nil {
-			return err
-		}
 		result, err := m.db.connection(ctx).ExecContext(ctx, `WITH evidence AS (
-	 SELECT usage,known_response FROM model_invocations WHERE call_id=? AND endpoint_json=? AND session_id=? AND run_id=? AND segment_id=?
-	 AND state=? AND finished_at=? AND known_response=? AND endpoint_cost_nano_usd IS ? AND endpoint_failure=? AND usage IS ?)
-	 UPDATE model_invocations SET state=?,finished_at=?,usage=(SELECT usage FROM evidence),known_response=(SELECT known_response FROM evidence)
-	 WHERE call_id=? AND session_id=? AND run_id=? AND segment_id=? AND state=? AND started_at=? AND endpoint_json IS NULL AND EXISTS(SELECT 1 FROM evidence)`, record.Invocation.ID, record.InvocationJSON.String(), sessionID, runID, segmentID, record.State, record.FinishedAt.UTC().UnixNano(), record.ResponseJSON.String(), record.Cost.OptionalNanoUSD(), record.Failure, usage, string(modelref.InvocationFailed), finishedAt.UTC().UnixNano(), callID, sessionID, runID, segmentID, string(modelref.InvocationStarted), startedAt.UTC().UnixNano())
+	 SELECT outcome_evidence FROM model_invocations WHERE call_id=? AND endpoint_json=? AND session_id=? AND run_id=? AND segment_id=?
+	 AND state=? AND finished_at=? AND outcome_evidence=? AND endpoint_cost_nano_usd IS ? AND endpoint_failure=?)
+	 UPDATE model_invocations SET state=?,finished_at=?,outcome_evidence=(SELECT outcome_evidence FROM evidence)
+	 WHERE call_id=? AND session_id=? AND run_id=? AND segment_id=? AND state=? AND started_at=? AND endpoint_json IS NULL AND EXISTS(SELECT 1 FROM evidence)`, record.Invocation.ID, record.InvocationJSON.String(), sessionID, runID, segmentID, record.State, record.FinishedAt.UTC().UnixNano(), record.ResponseJSON.String(), record.Cost.OptionalNanoUSD(), record.Failure, string(modelref.InvocationFailed), finishedAt.UTC().UnixNano(), callID, sessionID, runID, segmentID, string(modelref.InvocationStarted), startedAt.UTC().UnixNano())
 		if err != nil {
 			return err
 		}

@@ -2979,13 +2979,13 @@ remain provider observations rather than conclusions inferred from equal hashes.
 
 ## Physical model evidence and accounting
 
-`modelref` admits each physical endpoint observation as an immutable value. Its
-state, response, failure, completion time and reported accounting must agree at
-one admission boundary. Storage decodes that record; recovery consumes its facts
-and checks Run ownership and recovery bounds. The logical invocation journal
-retains its own identity and state vocabulary. Both vocabularies project into the
-host schema independently. This schema revision requires a fresh data directory
-under the pre-release data policy; existing evidence is not relabeled or converted.
+`modelref` admits each physical endpoint observation as an immutable value.
+The captured provider response owns reported token counts for chat and embedding
+calls. A completed logical call keeps its usage receipt. A logical call that
+failed after the provider responded keeps the full response and reads its usage
+from that response. Recovery uses the same evidence after checking Run ownership
+and recovery bounds. The journal schema requires a fresh Runtime data directory
+under the pre-release data policy.
 
 The existing model invocation journal records each physical admission before
 provider I/O with original caller, origin, parent, exact provider/model/request,

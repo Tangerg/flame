@@ -41,26 +41,27 @@ func (r *reducer) startModelCall(started ModelCallStarted) (factReduction, error
 }
 
 func (r *reducer) completeModelCall(completed ModelCallCompleted) (factReduction, error) {
-	if err := ValidateInvocation(completed.CallID); err != nil {
-		return factReduction{}, fmt.Errorf("%w: model call completion: %w", errExecutorContract, err)
+	if !completed.Endpoint.HasChatResponse() {
+		return factReduction{}, fmt.Errorf("%w: model completion has no captured chat response", errExecutorContract)
 	}
-	call, started := r.modelCalls[completed.CallID]
+	callID := completed.Endpoint.CallerID()
+	call, started := r.modelCalls[callID]
 	startedAt := call.startedAt
 	if !started {
-		return factReduction{}, fmt.Errorf("%w: model call %q completed without a start", errExecutorContract, completed.CallID)
+		return factReduction{}, fmt.Errorf("%w: model call %q completed without a start", errExecutorContract, callID)
 	}
 	finishedAt := r.now()
 	if finishedAt.Before(startedAt) {
 		return factReduction{}, fmt.Errorf(
 			"%w: model call %q completion precedes its start",
 			errExecutorContract,
-			completed.CallID,
+			callID,
 		)
 	}
-	if call.purpose == run.ModelIndependent && (completed.Message != nil || completed.ContextTokens != 0 || completed.FirstOutputLatencyMillis != nil) {
+	if call.purpose == run.ModelIndependent && (completed.Message != nil || completed.FirstOutputLatencyMillis != nil) {
 		return factReduction{}, fmt.Errorf("%w: independent model completion carries conversation state", errExecutorContract)
 	}
-	delete(r.modelCalls, completed.CallID)
+	delete(r.modelCalls, callID)
 	var events []ProjectionEvent
 	var conversationMessages []corechat.Message
 	if completed.Message != nil {
@@ -80,7 +81,7 @@ func (r *reducer) completeModelCall(completed ModelCallCompleted) (factReduction
 		}
 		events = append(events, previews...)
 	}
-	progressEvents, err := r.modelUsageProgress(completed)
+	progressEvents, err := r.modelUsageProgress(completed.Endpoint, call.purpose)
 	if err != nil {
 		return factReduction{}, fmt.Errorf("%w: model call usage: %w", errExecutorContract, err)
 	}
@@ -92,8 +93,8 @@ func (r *reducer) completeModelCall(completed ModelCallCompleted) (factReduction
 		events:               append(events, progressEvents...),
 		conversationMessages: conversationMessages,
 		modelInvocations: []ModelInvocationCommit{{
-			CallID: completed.CallID, SegmentID: r.cfg.Opened.ActiveSegmentID(),
-			State: modelref.InvocationCompleted, Purpose: call.purpose, StartedAt: startedAt, FinishedAt: finishedAt, Usage: completed.ReportedUsage,
+			CallID: callID, SegmentID: r.cfg.Opened.ActiveSegmentID(),
+			State: modelref.InvocationCompleted, Purpose: call.purpose, StartedAt: startedAt, FinishedAt: finishedAt, CompletedUsage: completed.Endpoint.ReportedUsage(),
 			FirstOutputLatencyMillis: completed.FirstOutputLatencyMillis,
 		}},
 		progress: &progressed,
@@ -115,18 +116,25 @@ func (r *reducer) failModelCall(failed ModelCallFailed) (factReduction, error) {
 	if err := failed.validateFor(call.purpose); err != nil {
 		return factReduction{}, err
 	}
+	var response *corechat.Response
+	if failed.Endpoint != nil {
+		response = failed.Endpoint.Response()
+	}
 	var events []ProjectionEvent
 	if call.purpose == run.ModelConversation {
-		retained, err := r.retainIncompleteModelOutput(failed.Observation)
+		observed := failed.Observation
+		if response != nil && response.Output.Message != nil {
+			observed = ObserveModelOutput(slices.Values(response.Output.Message.Parts))
+		}
+		retained, err := r.retainIncompleteModelOutput(observed)
 		if err != nil {
 			return factReduction{}, err
 		}
 		events = retained
 	}
-	var usage *corechat.Usage
 	var progressed *run.Run
-	if failed.Accounting != nil {
-		progressEvents, err := r.modelUsageProgress(*failed.Accounting)
+	if failed.Endpoint != nil {
+		progressEvents, err := r.modelUsageProgress(*failed.Endpoint, call.purpose)
 		if err != nil {
 			return factReduction{}, err
 		}
@@ -136,7 +144,6 @@ func (r *reducer) failModelCall(failed ModelCallFailed) (factReduction, error) {
 			return factReduction{}, err
 		}
 		progressed = &value
-		usage = failed.Accounting.ReportedUsage
 	}
 
 	delete(r.modelCalls, failed.CallID)
@@ -149,10 +156,34 @@ func (r *reducer) failModelCall(failed ModelCallFailed) (factReduction, error) {
 		modelInvocations: []ModelInvocationCommit{{
 			CallID: failed.CallID, SegmentID: r.cfg.Opened.ActiveSegmentID(),
 			State: modelref.InvocationFailed, Purpose: call.purpose, StartedAt: call.startedAt, FinishedAt: finishedAt,
-			Usage: usage, KnownResponse: failed.KnownResponse.Clone(),
+			KnownResponse:            response,
 			FirstOutputLatencyMillis: failed.FirstOutputLatencyMillis,
 		}},
 	}, nil
+}
+
+func (r *reducer) modelUsageProgress(endpoint modelref.EndpointObservation, purpose run.ModelCallPurpose) ([]ProjectionEvent, error) {
+	accrued, err := r.accrued.AccrueModelCall(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	r.accrued = accrued
+	metrics, err := r.metrics()
+	if err != nil {
+		return nil, err
+	}
+	usage, reported := metrics.Usage()
+	progress := Progress{}
+	if reported {
+		progress.Usage = &usage
+	}
+	if contextTokens := purpose.ContextTokens(endpoint); contextTokens > 0 {
+		r.contextTokens = contextTokens
+		progress.ContextTokens = &contextTokens
+	}
+	step := r.accrued.Steps()
+	progress.Step = &step
+	return []ProjectionEvent{SegmentProgressed{Progress: progress}}, nil
 }
 
 func (r *reducer) closeLostModelCalls(ending run.Ending) ([]ModelInvocationCommit, error) {

@@ -90,15 +90,13 @@ func recoverLostRun(
 			continue
 		}
 		current := replacement.State()
-		record := invocation.Endpoint.Snapshot()
-		reported := record.Usage
-		metrics, err := current.Metrics().AccrueModelCall(invocation.Endpoint.ServedModel(), reported, record.Cost)
+		metrics, err := current.Metrics().AccrueModelCall(*invocation.Endpoint)
 		if err != nil {
 			return rundomain.Replacement{}, err
 		}
 		contextTokens := current.ContextTokens()
-		if invocation.Purpose == rundomain.ModelConversation && reported != nil && reported.InputTokens > 0 {
-			contextTokens = reported.InputTokens
+		if reported := invocation.Purpose.ContextTokens(*invocation.Endpoint); reported > 0 {
+			contextTokens = reported
 		}
 		if replacement, err = replacement.AdvanceProgress(metrics, contextTokens, finishedAt); err != nil {
 			return rundomain.Replacement{}, err
@@ -110,7 +108,7 @@ func recoverLostRun(
 			continue
 		}
 		current := replacement.State()
-		metrics, err := current.Metrics().AccrueModelCall(source.ServedModel(), record.Usage, record.Cost)
+		metrics, err := current.Metrics().AccrueModelCall(source)
 		if err != nil {
 			return rundomain.Replacement{}, err
 		}

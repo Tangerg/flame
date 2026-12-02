@@ -108,22 +108,14 @@ func (m *ModelInvocationStore) finish(ctx context.Context, sessionID identity.Se
 		if err := instant.Validate(invocation.StartedAt, invocation.FinishedAt); err != nil {
 			return fmt.Errorf("sqlite: model invocation times: %w", err)
 		}
-		encodedUsage, err := encodeModelInvocationUsage(invocation.Usage)
+		evidence, err := encodeLogicalModelEvidence(invocation)
 		if err != nil {
 			return err
 		}
-		var encodedResponse *string
-		if invocation.KnownResponse != nil {
-			data, err := encodeStoredJSON(invocation.KnownResponse)
-			if err != nil {
-				return err
-			}
-			encodedResponse = new(string(data))
-		}
 		result, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE model_invocations
-		    SET state = ?, finished_at = ?, first_output_latency_millis = ?, usage = ?, known_response = ?
+		    SET state = ?, finished_at = ?, first_output_latency_millis = ?, outcome_evidence = ?
 		  WHERE call_id = ? AND session_id = ? AND run_id = ? AND segment_id = ?
-		    AND state = ? AND started_at = ?`, string(invocation.State), invocation.FinishedAt.UTC().UnixNano(), invocation.FirstOutputLatencyMillis, encodedUsage, encodedResponse, invocation.CallID, sessionID, runID, invocation.SegmentID, string(modelref.InvocationStarted), invocation.StartedAt.UTC().UnixNano())
+		    AND state = ? AND started_at = ?`, string(invocation.State), invocation.FinishedAt.UTC().UnixNano(), invocation.FirstOutputLatencyMillis, evidence, invocation.CallID, sessionID, runID, invocation.SegmentID, string(modelref.InvocationStarted), invocation.StartedAt.UTC().UnixNano())
 		if err != nil {
 			return fmt.Errorf("sqlite: finish model invocation %q as %s: %w", invocation.CallID, invocation.State, err)
 		}
@@ -138,7 +130,24 @@ func (m *ModelInvocationStore) finish(ctx context.Context, sessionID identity.Se
 	})
 }
 
-const modelInvocationColumns = `call_id, segment_id, logical_purpose, state, started_at, finished_at, usage, first_output_latency_millis, known_response`
+func encodeLogicalModelEvidence(invocation runs.ModelInvocationCommit) (*string, error) {
+	var value any
+	switch {
+	case invocation.CompletedUsage != nil:
+		value = invocation.CompletedUsage
+	case invocation.KnownResponse != nil:
+		value = invocation.KnownResponse
+	default:
+		return nil, nil
+	}
+	data, err := encodeStoredJSON(value)
+	if err != nil {
+		return nil, err
+	}
+	return new(string(data)), nil
+}
+
+const modelInvocationColumns = `call_id, segment_id, logical_purpose, state, started_at, finished_at, first_output_latency_millis, outcome_evidence`
 
 func (m *ModelInvocationStore) PageModelInvocations(ctx context.Context, runID identity.RunID, beforeStartedAt int64, beforeCallID string, limit int) ([]runs.ModelInvocationCommit, error) {
 	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]runs.ModelInvocationCommit, error) {
@@ -175,10 +184,9 @@ func scanModelInvocation(row scanRow) (runs.ModelInvocationCommit, error) {
 	var purpose, state string
 	var startedAt int64
 	var finishedAt sql.NullInt64
-	var usage sql.NullString
-	var response sql.NullString
+	var evidence sql.NullString
 	var latency sql.NullInt64
-	if err := row.Scan(&record.CallID, &record.SegmentID, &purpose, &state, &startedAt, &finishedAt, &usage, &latency, &response); err != nil {
+	if err := row.Scan(&record.CallID, &record.SegmentID, &purpose, &state, &startedAt, &finishedAt, &latency, &evidence); err != nil {
 		return runs.ModelInvocationCommit{}, fmt.Errorf("sqlite: scan model invocation: %w", err)
 	}
 	var err error
@@ -186,21 +194,25 @@ func scanModelInvocation(row scanRow) (runs.ModelInvocationCommit, error) {
 		return runs.ModelInvocationCommit{}, err
 	}
 	record.State = modelref.InvocationState(state)
-	if response.Valid {
-		if err := decodeStoredJSON([]byte(response.String), &record.KnownResponse); err != nil {
+	if evidence.Valid {
+		var target any
+		switch record.State {
+		case modelref.InvocationCompleted:
+			target = &record.CompletedUsage
+		case modelref.InvocationFailed:
+			target = &record.KnownResponse
+		default:
+			return runs.ModelInvocationCommit{}, errors.New("sqlite: logical model evidence requires a completed or failed call")
+		}
+		if err := decodeStoredJSON([]byte(evidence.String), target); err != nil {
 			return runs.ModelInvocationCommit{}, err
 		}
-		if record.KnownResponse == nil {
-			return runs.ModelInvocationCommit{}, errors.New("sqlite: null model response evidence")
+		if record.KnownResponse == nil && record.CompletedUsage == nil {
+			return runs.ModelInvocationCommit{}, errors.New("sqlite: null logical model evidence")
 		}
 	}
 	if latency.Valid {
 		record.FirstOutputLatencyMillis = new(latency.Int64)
-	}
-	if usage.Valid {
-		if record.Usage, err = decodeModelInvocationUsage(usage.String); err != nil {
-			return runs.ModelInvocationCommit{}, err
-		}
 	}
 	record.StartedAt = time.Unix(0, startedAt).UTC()
 	if finishedAt.Valid {

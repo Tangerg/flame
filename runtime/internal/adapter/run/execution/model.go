@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
@@ -166,20 +164,7 @@ func (s *streamedResponse) add(chunk *corechat.ResponseDelta, receivedAt time.Ti
 }
 
 func (s *streamedResponse) observation() runs.ModelObservation {
-	return observedParts(s.accumulated.Parts())
-}
-
-func observedParts(parts iter.Seq[corechat.Part]) runs.ModelObservation {
-	var text, reasoning strings.Builder
-	for part := range parts {
-		switch part.Kind {
-		case corechat.PartText, corechat.PartRefusal:
-			text.WriteString(part.Text)
-		case corechat.PartReasoning:
-			reasoning.WriteString(part.Text)
-		}
-	}
-	return runs.ModelObservation{Text: text.String(), Reasoning: reasoning.String()}
+	return runs.ObserveModelOutput(s.accumulated.Parts())
 }
 
 func (o *observedInteractionModel) finishFailedCall(
@@ -209,15 +194,6 @@ func (o *observedInteractionModel) endpoint(ctx context.Context, callID string) 
 	return &row, nil
 }
 
-func (o *observedInteractionModel) accountEndpoint(invocation modelCallSource, callID string, source modelref.EndpointObservation) (runs.ModelCallCompleted, error) {
-	consumption, err := accountModelEndpoint(callID, source)
-	if err != nil || consumption.ReportedUsage == nil {
-		return consumption, err
-	}
-	consumption.ContextTokens = consumption.ReportedUsage.InputTokens
-	return consumption, o.session.material.observeInput(invocation, consumption.ContextTokens)
-}
-
 func (o *observedInteractionModel) stopFailedCall(ctx context.Context, invocation modelCallSource, cause, projectionErr error) error {
 	if projectionErr == nil {
 		if cause != nil && !errors.Is(cause, context.Canceled) && !errors.Is(cause, context.DeadlineExceeded) {
@@ -244,17 +220,10 @@ func (o *observedInteractionModel) settleFailedCall(ctx context.Context, invocat
 	if err != nil {
 		return err
 	}
-	failed := runs.ModelCallFailed{CallID: callID, Observation: observation, FirstOutputLatencyMillis: latency}
+	failed := runs.ModelCallFailed{CallID: callID, Endpoint: source, Observation: observation, FirstOutputLatencyMillis: latency}
 	if source != nil {
-		accounted, err := o.accountEndpoint(invocation, callID, *source)
-		if err != nil {
+		if err := o.session.material.observeInput(invocation, run.ModelConversation.ContextTokens(*source)); err != nil {
 			return err
-		}
-		failed.Accounting = &accounted
-		response := source.Response()
-		failed.KnownResponse = response
-		if response != nil && response.Output.Message != nil {
-			failed.Observation = observedParts(slices.Values(response.Output.Message.Parts))
 		}
 	}
 	return o.session.commitFact(
@@ -311,7 +280,6 @@ func (o *observedInteractionModel) complete(
 	response *corechat.Response,
 	firstOutputLatencyMillis *int64,
 ) error {
-	modelOutput := response.Output
 	// Agent owns Delta validation, ordering, buffering, and listener observation. Wait on its
 	// ordering barrier before committing the authoritative full response so an
 	// accepted stream increment can never reopen an Item after completion.
@@ -324,25 +292,20 @@ func (o *observedInteractionModel) complete(
 	if err != nil {
 		return err
 	}
-	if source == nil || source.Response() == nil {
+	if source == nil {
 		return errors.New("execution: completed model operation has no known physical endpoint evidence")
 	}
-	fact, err := o.accountEndpoint(invocation, callID, *source)
-	if err != nil {
+	if err := o.session.material.observeInput(invocation, run.ModelConversation.ContextTokens(*source)); err != nil {
 		return err
 	}
-	fact.FirstOutputLatencyMillis = firstOutputLatencyMillis
-	fact.Message = nil
-	if response.Output.Message != nil {
-		fact.Message = new(response.Output.Message.Clone())
-	}
+	fact := runs.ModelCallCompleted{Endpoint: *source, FirstOutputLatencyMillis: firstOutputLatencyMillis, Message: response.Output.Message}
 	if err := o.session.commitFact(
 		projectionCtx, o.session.executorMember(invocation.process), fact,
 	); err != nil {
 		return err
 	}
-	if modelOutput.Message != nil {
-		return o.session.registerDelegateCalls(invocation, modelOutput.Message)
+	if response.Output.Message != nil {
+		return o.session.registerDelegateCalls(invocation, response.Output.Message)
 	}
 	return nil
 }

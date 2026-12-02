@@ -3,7 +3,9 @@ package runs
 import (
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
@@ -11,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -96,13 +97,9 @@ type ModelCallStarted struct {
 
 type ModelCallCompleted struct {
 	executionFactBase
-	CallID                   string
+	Endpoint                 modelref.EndpointObservation
 	FirstOutputLatencyMillis *int64
-	ReportedUsage            *corechat.Usage
 	Message                  *corechat.Message
-	Model                    string
-	Cost                     accounting.Cost
-	ContextTokens            int64
 }
 
 type ModelObservation struct {
@@ -110,51 +107,37 @@ type ModelObservation struct {
 	Reasoning string
 }
 
+func ObserveModelOutput(parts iter.Seq[corechat.Part]) ModelObservation {
+	var text, reasoning strings.Builder
+	for part := range parts {
+		switch part.Kind {
+		case corechat.PartText, corechat.PartRefusal:
+			text.WriteString(part.Text)
+		case corechat.PartReasoning:
+			reasoning.WriteString(part.Text)
+		}
+	}
+	return ModelObservation{Text: text.String(), Reasoning: reasoning.String()}
+}
+
 // If this fact cannot be durably committed, the dispatcher must leave the
 // invocation open and reconcile the Effect as unknown.
 type ModelCallFailed struct {
-	KnownResponse *corechat.Response
-	Accounting    *ModelCallCompleted
-	Observation   ModelObservation
+	Endpoint    *modelref.EndpointObservation
+	Observation ModelObservation
 	executionFactBase
 	FirstOutputLatencyMillis *int64
 	CallID                   string
 }
 
 func (f ModelCallFailed) validateFor(purpose run.ModelCallPurpose) error {
-	if purpose == run.ModelIndependent && f.carriesConversationState() {
+	if purpose == run.ModelIndependent && (f.Observation != (ModelObservation{}) || f.FirstOutputLatencyMillis != nil) {
 		return fmt.Errorf("%w: independent model failure carries conversation state", errExecutorContract)
 	}
-	if f.KnownResponse != nil {
-		if err := f.KnownResponse.Validate(); err != nil {
-			return err
-		}
-		if f.Accounting == nil || !modelref.UsageMatchesResponse(f.Accounting.ReportedUsage, f.KnownResponse) {
-			return fmt.Errorf("%w: known model failure response lacks its usage", errExecutorContract)
-		}
-	}
-	if f.Accounting == nil {
-		return nil
-	}
-	if f.Accounting.CallID != f.CallID {
-		return fmt.Errorf("%w: model failure accounting names another call", errExecutorContract)
-	}
-	if f.KnownResponse == nil && f.Accounting.describesResponse() {
-		return fmt.Errorf("%w: model failure accounting describes an unknown response", errExecutorContract)
+	if f.Endpoint != nil && f.Endpoint.CallerID() != f.CallID {
+		return fmt.Errorf("%w: physical endpoint belongs to another logical call", errExecutorContract)
 	}
 	return nil
-}
-
-func (f ModelCallFailed) carriesConversationState() bool {
-	if f.Observation != (ModelObservation{}) || f.FirstOutputLatencyMillis != nil {
-		return true
-	}
-	a := f.Accounting
-	return a != nil && (a.Message != nil || a.ContextTokens != 0 || a.FirstOutputLatencyMillis != nil)
-}
-
-func (c ModelCallCompleted) describesResponse() bool {
-	return c.ReportedUsage != nil || c.Cost.OptionalUSD() != nil || c.ContextTokens != 0 || c.Message != nil
 }
 
 type ToolCallStarted struct {

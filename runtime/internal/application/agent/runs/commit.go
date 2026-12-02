@@ -29,7 +29,7 @@ type ModelInvocationCommit struct {
 	Purpose                  run.ModelCallPurpose
 	KnownResponse            *corechat.Response
 	FirstOutputLatencyMillis *int64
-	Usage                    *corechat.Usage
+	CompletedUsage           *corechat.Usage
 	CallID                   string
 	SegmentID                identity.SegmentID
 	State                    modelref.InvocationState
@@ -134,11 +134,11 @@ func (m ModelInvocationCommit) validateEvidence() error {
 	if m.FirstOutputLatencyMillis != nil && (*m.FirstOutputLatencyMillis < 0 || !m.State.HasResponse()) {
 		return errors.New("runs: first output latency requires a nonnegative measurement and a definite model outcome")
 	}
-	if m.Usage != nil {
-		if m.State != modelref.InvocationCompleted && (m.State != modelref.InvocationFailed || m.KnownResponse == nil) {
-			return errors.New("runs: model invocation usage requires a known response")
+	if m.CompletedUsage != nil {
+		if m.State != modelref.InvocationCompleted {
+			return errors.New("runs: usage-only evidence requires a completed model invocation")
 		}
-		if err := m.Usage.Validate(); err != nil {
+		if err := m.CompletedUsage.Validate(); err != nil {
 			return fmt.Errorf("runs: model invocation usage: %w", err)
 		}
 	}
@@ -148,11 +148,17 @@ func (m ModelInvocationCommit) validateEvidence() error {
 	if m.State != modelref.InvocationFailed {
 		return errors.New("runs: known response evidence requires a failed outer model invocation")
 	}
-	if err := m.KnownResponse.Validate(); err != nil {
-		return err
-	}
-	if !modelref.UsageMatchesResponse(m.Usage, m.KnownResponse) {
-		return errors.New("runs: usage differs from known response evidence")
+	return m.KnownResponse.Validate()
+}
+
+func (m ModelInvocationCommit) ReportedUsage() *corechat.Usage {
+	switch m.State {
+	case modelref.InvocationCompleted:
+		return m.CompletedUsage
+	case modelref.InvocationFailed:
+		if m.KnownResponse != nil && m.KnownResponse.Metadata != nil {
+			return m.KnownResponse.Metadata.Usage
+		}
 	}
 	return nil
 }
@@ -200,9 +206,9 @@ func (e EventCommit) clone() EventCommit {
 		if latency := e.ModelInvocations[index].FirstOutputLatencyMillis; latency != nil {
 			e.ModelInvocations[index].FirstOutputLatencyMillis = new(*latency)
 		}
-		if usage := e.ModelInvocations[index].Usage; usage != nil {
+		if usage := e.ModelInvocations[index].CompletedUsage; usage != nil {
 			cloned := usage.Clone()
-			e.ModelInvocations[index].Usage = &cloned
+			e.ModelInvocations[index].CompletedUsage = &cloned
 		}
 	}
 	e.ToolInvocations = slices.Clone(e.ToolInvocations)

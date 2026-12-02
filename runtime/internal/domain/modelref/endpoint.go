@@ -3,7 +3,6 @@ package modelref
 import (
 	json "encoding/json/v2"
 	"errors"
-	"reflect"
 	"slices"
 	"time"
 
@@ -103,7 +102,7 @@ func (r ChatEndpointResponse) reportedUsage() *chat.Usage {
 	if r.Chat == nil || r.Chat.Metadata == nil {
 		return nil
 	}
-	return cloneEndpointUsage(r.Chat.Metadata.Usage)
+	return r.Chat.Metadata.Usage
 }
 
 func (r EmbeddingEndpointResponse) reportedUsage() *chat.Usage {
@@ -142,7 +141,11 @@ func (i EndpointInvocation) Validate() error {
 	if i.Caller.Target.Scope != extension.ScopeCall || i.Caller.Target.Reference != i.Caller.ID || i.Caller.ID == i.ID || i.StartedAt.IsZero() {
 		return errors.New("modelref: endpoint invocation requires a distinct calling model operation")
 	}
-	if _, err := flamemodel.New(i.Provider, i.Model); err != nil {
+	selection, err := flamemodel.New(i.Provider, i.Model)
+	if err != nil {
+		return err
+	}
+	if err := selection.ValidateExact(); err != nil {
 		return err
 	}
 	switch i.Request.(type) {
@@ -237,25 +240,17 @@ func (o EndpointOutcome) State(invocation EndpointInvocation) (InvocationState, 
 	if err := validateEndpointEvidence(state, known, o.Failure, invocation.StartedAt, o.FinishedAt); err != nil {
 		return "", err
 	}
-	if err := validateEndpointPrice(o.Cost, o.ReportedUsage()); err != nil {
+	if err := validateEndpointPrice(o.Cost, o.reportedUsage()); err != nil {
 		return "", err
 	}
 	return state, nil
 }
 
-func (o EndpointOutcome) ReportedUsage() *chat.Usage {
+func (o EndpointOutcome) reportedUsage() *chat.Usage {
 	if o.Response == nil {
 		return nil
 	}
 	return o.Response.reportedUsage()
-}
-
-func UsageMatchesResponse(usage *chat.Usage, response *chat.Response) bool {
-	var reported *chat.Usage
-	if response != nil && response.Metadata != nil {
-		reported = response.Metadata.Usage
-	}
-	return reflect.DeepEqual(usage, reported)
 }
 
 func embeddingReportedUsage(response *embedding.Response) *chat.Usage {
@@ -267,7 +262,6 @@ func embeddingReportedUsage(response *embedding.Response) *chat.Usage {
 
 type EndpointRecord struct {
 	Cost           accounting.Cost
-	Usage          *chat.Usage
 	RunID          identity.RunID
 	SegmentID      identity.SegmentID
 	Invocation     EndpointInvocation
@@ -280,39 +274,39 @@ type EndpointRecord struct {
 }
 
 type EndpointObservation struct {
-	record      EndpointRecord
-	response    *chat.Response
-	servedModel string
+	record        EndpointRecord
+	response      *chat.Response
+	servedModel   string
+	reportedUsage *chat.Usage
 }
 
-func (o EndpointObservation) withKnownResponse() (EndpointObservation, *chat.Usage, error) {
+func (o EndpointObservation) withKnownResponse() (EndpointObservation, error) {
 	raw := o.record.ResponseJSON.Bytes()
 	switch o.record.Invocation.Kind() {
 	case EndpointChat:
 		response, err := decodeEndpointResponse[chat.Response](raw)
 		if err != nil {
-			return EndpointObservation{}, nil, err
+			return EndpointObservation{}, err
 		}
 		o.response = response
 		if response.Metadata == nil {
-			return o, nil, nil
+			return o, nil
 		}
 		if response.Metadata.Model != "" {
 			o.servedModel = response.Metadata.Model
 		}
-		return o, response.Metadata.Usage, nil
+		o.reportedUsage = response.Metadata.Usage
 	case EndpointEmbedding:
 		response, err := decodeEndpointResponse[embedding.Response](raw)
 		if err != nil {
-			return EndpointObservation{}, nil, err
+			return EndpointObservation{}, err
 		}
 		if response.Metadata != nil && response.Metadata.Model != "" {
 			o.servedModel = response.Metadata.Model
 		}
-		return o, embeddingReportedUsage(response), nil
-	default:
-		return o, nil, nil
+		o.reportedUsage = embeddingReportedUsage(response)
 	}
+	return o, nil
 }
 
 func decodeEndpointResponse[R any, P interface {
@@ -356,18 +350,14 @@ func RestoreEndpointObservation(record EndpointRecord) (EndpointObservation, err
 		return zero, err
 	}
 	observation := EndpointObservation{record: cloneEndpointRecord(record), servedModel: record.Invocation.Model}
-	var reported *chat.Usage
 	if known {
 		var err error
-		observation, reported, err = observation.withKnownResponse()
+		observation, err = observation.withKnownResponse()
 		if err != nil {
 			return zero, err
 		}
 	}
-	if !reflect.DeepEqual(record.Usage, reported) {
-		return zero, errors.New("modelref: endpoint usage differs from known response")
-	}
-	if err := validateEndpointPrice(record.Cost, reported); err != nil {
+	if err := validateEndpointPrice(record.Cost, observation.reportedUsage); err != nil {
 		return zero, err
 	}
 	return observation, nil
@@ -412,13 +402,16 @@ func validateEndpointPrice(cost accounting.Cost, usage *chat.Usage) error {
 	return nil
 }
 
-func (o EndpointObservation) Validate() error          { return o.record.State.Validate() }
-func (o EndpointObservation) State() InvocationState   { return o.record.State }
-func (o EndpointObservation) HasResponse() bool        { return o.record.State.HasResponse() }
-func (o EndpointObservation) Open() bool               { return o.record.State == InvocationStarted }
-func (o EndpointObservation) Snapshot() EndpointRecord { return cloneEndpointRecord(o.record) }
-func (o EndpointObservation) Response() *chat.Response { return o.response.Clone() }
-func (o EndpointObservation) ServedModel() string      { return o.servedModel }
+func (o EndpointObservation) Validate() error            { return o.record.State.Validate() }
+func (o EndpointObservation) State() InvocationState     { return o.record.State }
+func (o EndpointObservation) HasResponse() bool          { return o.record.State.HasResponse() }
+func (o EndpointObservation) Open() bool                 { return o.record.State == InvocationStarted }
+func (o EndpointObservation) Snapshot() EndpointRecord   { return cloneEndpointRecord(o.record) }
+func (o EndpointObservation) Response() *chat.Response   { return o.response.Clone() }
+func (o EndpointObservation) ServedModel() string        { return o.servedModel }
+func (o EndpointObservation) ReportedUsage() *chat.Usage { return cloneEndpointUsage(o.reportedUsage) }
+func (o EndpointObservation) CallerID() string           { return o.record.Invocation.Caller.ID }
+func (o EndpointObservation) HasChatResponse() bool      { return o.response != nil }
 
 type EndpointUsage struct {
 	ID        string
@@ -446,8 +439,8 @@ func (o EndpointObservation) Usage() (EndpointUsage, error) {
 		SessionID: invocation.SessionID, RunID: o.record.RunID, StartedAt: invocation.StartedAt,
 		Cost: o.record.Cost,
 	}
-	if o.record.Usage != nil {
-		tokens, err := accounting.NewTokens(*o.record.Usage)
+	if o.reportedUsage != nil {
+		tokens, err := accounting.NewTokens(*o.reportedUsage)
 		if err != nil {
 			return EndpointUsage{}, err
 		}
@@ -468,7 +461,6 @@ func cloneEndpointRecord(record EndpointRecord) EndpointRecord {
 	if record.Invocation.Request != nil {
 		record.Invocation.Request = record.Invocation.Request.clone()
 	}
-	record.Usage = cloneEndpointUsage(record.Usage)
 	return record
 }
 
