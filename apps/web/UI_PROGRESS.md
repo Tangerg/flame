@@ -5122,8 +5122,14 @@ passed. The interface review found no actionable changes to the reader's
 controls or visual states. Native acceptance used the loopback Lab's
 recorded reads.
 
-Next, follow a tool result and a delegated Run from the conversation,
-and check the return when the Dock has been resized.
+The native follow-up used Workspace `dock-light` with
+`agent-state=waves&long-result=1`. Filtering the recorded Read to
+`observation 63`, opening its current file, resizing the Dock to
+320 px, and returning kept the filter, its one matching row, the
+file opener's focus, and the editable draft. Agent `delegated` kept
+the second task's opener and draft through the same Dock resize and
+return. A later change to tool mounting or delegated arrival should
+replay these paths with the original result or task still in view.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
