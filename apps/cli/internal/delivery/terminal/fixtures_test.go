@@ -13,6 +13,9 @@ import (
 
 func runUIFromConfig(t *testing.T, config Config) (*uitest.Host, func(), func() *workbench.Store) {
 	t.Helper()
+	if config.OpenWorkbench == nil {
+		config.OpenWorkbench = persistentTestWorkbench(t.TempDir())
+	}
 	openWorkbench, currentWorkbench := observeTestWorkbench(config.OpenWorkbench)
 	config.OpenWorkbench = openWorkbench
 	host := uitest.New(t, uitest.Config{Width: 96, Height: 28})

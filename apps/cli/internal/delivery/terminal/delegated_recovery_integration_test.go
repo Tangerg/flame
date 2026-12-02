@@ -109,7 +109,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 					t.Fatal(err)
 				}
 			}
-			openWorkbench, currentWorkbench := observeTestWorkbench(persistentTestWorkbench(t, stateDirectory))
+			openWorkbench, currentWorkbench := observeTestWorkbench(persistentTestWorkbench(stateDirectory))
 			backend := &persistedTreeResumeRuntime{
 				Connection: connection, workbench: currentWorkbench, sessionID: session.ID,
 				observed: make(chan workbench.PendingResume, 1), rootFinished: make(chan error, 1),

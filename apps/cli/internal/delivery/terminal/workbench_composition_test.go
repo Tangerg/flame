@@ -24,11 +24,7 @@ func observeTestWorkbench(open func() (*workbench.Store, error)) (func() (*workb
 
 func openTestWorkbench(t testing.TB, directory string) (*workbench.Store, error) {
 	t.Helper()
-	persistence, err := workbenchdb.Open(directory)
-	if err != nil {
-		return nil, err
-	}
-	store, err := workbench.Open(persistence)
+	store, err := persistentTestWorkbench(directory)()
 	if err == nil {
 		t.Cleanup(func() {
 			if err := store.Close(); err != nil {
@@ -39,9 +35,14 @@ func openTestWorkbench(t testing.TB, directory string) (*workbench.Store, error)
 	return store, err
 }
 
-func persistentTestWorkbench(t testing.TB, directory string) func() (*workbench.Store, error) {
-	t.Helper()
-	return func() (*workbench.Store, error) { return openTestWorkbench(t, directory) }
+func persistentTestWorkbench(directory string) func() (*workbench.Store, error) {
+	return func() (*workbench.Store, error) {
+		persistence, err := workbenchdb.Open(directory)
+		if err != nil {
+			return nil, err
+		}
+		return workbench.Open(persistence)
+	}
 }
 
 func inspectSessionWorkbench(t *testing.T, directory string) *sql.DB {

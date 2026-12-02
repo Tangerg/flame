@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	sessionworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -87,28 +86,11 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	directory := t.TempDir()
-	openStore := func() *workbench.Store {
-		t.Helper()
-		persistence, err := workbenchdb.Open(directory)
-		if err != nil {
-			t.Fatal(err)
-		}
-		store, err := workbench.Open(persistence)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := store.Close(); err != nil {
-				t.Error(err)
-			}
-		})
-		return store
-	}
 	policy, err := mutation.NewReplayPolicy(connection.Profile().IdempotencyLimits(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := openStore()
+	store := openTestWorkbench(t, directory)
 	call, disconnect := context.WithCancel(ctx)
 	defer disconnect()
 	interrupted := interruptedRollbackReply{Connection: connection, disconnect: disconnect}
@@ -129,7 +111,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatalf("committed rollback = %+v, %v; want original surviving Run and unchanged Session revision", committed.Runs, err)
 	}
 	later := startRun("This later prompt must survive recovery.")
-	reopened := openStore()
+	reopened := openTestWorkbench(t, directory)
 	pending, ok := reopened.PendingSessionRollback(created.ID)
 	if !ok {
 		t.Fatal("lost the original rollback request")

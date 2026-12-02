@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 )
@@ -56,8 +55,7 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := workbench.OpenMemory()
-	t.Cleanup(func() { _ = store.Close() })
+	store := openTestWorkbench(t, t.TempDir())
 	result, err := session.Delete(t.Context(), connection, store, created.ID, policy)
 	if err != nil || result.LocalCleanupError != nil {
 		t.Fatalf("delete after lost reply = %+v, %v", result, err)

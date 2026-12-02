@@ -22,7 +22,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 	backend := &heldTerminalSteerReceipt{Connection: connection, accepted: observed, release: release}
 	directory := t.TempDir()
 	config := sessionNavigationConfig(connection, backend, source)
-	config.OpenWorkbench = persistentTestWorkbench(t, directory)
+	config.OpenWorkbench = persistentTestWorkbench(directory)
 	host, stop, currentStore := runUIFromConfig(t, config)
 	defer stop()
 	host.Shows(t, "Ask flame")

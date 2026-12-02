@@ -79,22 +79,10 @@ type Store struct {
 	closeErr          error
 }
 
-func OpenMemory() *Store {
-	return newStore(newMemoryStorage())
-}
-
 func Open(storage Persistence) (*Store, error) {
 	if storage == nil {
 		return nil, errors.New("workbench persistence is not configured")
 	}
-	store := newStore(storage)
-	if err := store.loadState(); err != nil {
-		return nil, errors.Join(err, storage.Close())
-	}
-	return store, nil
-}
-
-func newStore(storage Persistence) *Store {
 	store := &Store{
 		persistence:       storage,
 		drafts:            make(map[string]authoring.Message),
@@ -105,7 +93,10 @@ func newStore(storage Persistence) *Store {
 		installedCommands: make(map[string]PendingInstalledCommand),
 	}
 	store.queue = Queue{store: store, bySession: make(map[string][]PendingRun)}
-	return store
+	if err := store.loadState(); err != nil {
+		return nil, errors.Join(err, storage.Close())
+	}
+	return store, nil
 }
 
 func (s *Store) Queue() *Queue { return &s.queue }

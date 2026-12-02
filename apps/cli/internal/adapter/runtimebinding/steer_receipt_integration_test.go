@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -198,7 +197,7 @@ func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, conn
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := openSteerWorkbench(t, directory)
+	store := openTestWorkbench(t, directory)
 	draft := authoring.Message{Text: workbench.SteerSourcePrefix + command.Message.Text}
 	if err := store.SaveDraft(sessionID, draft); err != nil {
 		t.Fatal(err)
@@ -232,7 +231,7 @@ func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Cont
 	if err != nil || original.Type != wantType || original.UserItemID != itemID {
 		t.Fatalf("Runtime acceptance after client expiry = %+v, %v; want %s Item %q", original, err, wantType, itemID)
 	}
-	reopened := openSteerWorkbench(t, s.directory)
+	reopened := openTestWorkbench(t, s.directory)
 	runtime := &steerRecoveryConnection{Connection: connection}
 	recovered, err := runworkflow.RecoverSteer(ctx, runtime, reopened, sessionID, s.policy)
 	result, accepted := recovered, recovered.Outcome() == mutation.Confirmed
@@ -245,24 +244,6 @@ func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Cont
 	if history := reopened.History(); len(history) != 1 || !history[0].Equal(s.pending.Message()) {
 		t.Fatalf("recovered steer history = %+v; want exactly the original instruction", history)
 	}
-}
-
-func openSteerWorkbench(t *testing.T, directory string) *workbench.Store {
-	t.Helper()
-	persistence, err := workbenchdb.Open(directory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store, err := workbench.Open(persistence)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := store.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	return store
 }
 
 // steerDiagnostics records when each stage of the steer scenario began and

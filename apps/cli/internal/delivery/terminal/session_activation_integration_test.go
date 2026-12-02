@@ -54,7 +54,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 		read: heldSessionRead{captured: captured, release: release},
 	}
 	config := sessionNavigationConfig(connection, backend, source)
-	config.OpenWorkbench = persistentTestWorkbench(t, directory)
+	config.OpenWorkbench = persistentTestWorkbench(directory)
 	host, stop, currentStore := runUIFromConfig(t, config)
 	defer stop()
 	host.Shows(t, baseline)

@@ -105,6 +105,18 @@ func testProcessArguments(arguments ...string) []string {
 	return append([]string{"-test.run=^TestFlameProcess$", "--"}, arguments...)
 }
 
+func TestShippedExampleIsValidCLIConfiguration(t *testing.T) {
+	environment := terminalTestEnvironment(t, map[string]string{
+		"FLAME_CLI_PROVIDER": "", "FLAME_CLI_MODEL": "",
+	})
+	output := runTestBinary(t, buildProductionBinary(t), environment,
+		"--config", filepath.Join("config", "config.example.yaml"), "config", "show")
+	config := decodeCommandJSON[settings.Config](t, output, "shipped CLI example")
+	if config.Provider != "" || config.Model != "" {
+		t.Fatalf("example model override = %q/%q, want omitted", config.Provider, config.Model)
+	}
+}
+
 func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 	binary := buildProductionBinary(t)
 	ambientHome := t.TempDir()

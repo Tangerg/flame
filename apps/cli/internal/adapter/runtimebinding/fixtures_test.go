@@ -5,7 +5,9 @@ import (
 	"os"
 	"testing"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 )
@@ -38,4 +40,22 @@ func testStartRequest(sessionID string, message authoring.Message) authoring.Sta
 		SessionID: sessionID, Message: message,
 		Options: authoring.RunOptions{},
 	}
+}
+
+func openTestWorkbench(t *testing.T, directory string) *workbench.Store {
+	t.Helper()
+	persistence, err := workbenchdb.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := workbench.Open(persistence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return store
 }

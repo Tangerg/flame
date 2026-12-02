@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -271,8 +270,8 @@ func sessionNavigationConfig(connection *runtimebinding.Connection, backend Runt
 		Goals: connection, Skills: connection, MCP: connection, Plugins: connection,
 		DiagnosticTools: connection.DiagnosticTools(), AuthoringContext: connection.AuthoringContext(),
 		Hooks: connection.Hooks(), Feedback: connection.Feedback(),
-		SessionID: source.ID, OpenWorkbench: func() (*workbench.Store, error) { return workbench.OpenMemory(), nil },
-		Settings: settings.Default(),
+		SessionID: source.ID,
+		Settings:  settings.Default(),
 	}
 }
 
