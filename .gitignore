@@ -15,6 +15,7 @@ runtime/cmd/contractgen/contractgen
 /examples/plugins/reviews/package/bin/
 */**/config.yaml
 /out/
+/plugins/deliverables/out/
 /apps/desktop/assets/web/
 /apps/desktop/.cache/
 /apps/desktop/.task/

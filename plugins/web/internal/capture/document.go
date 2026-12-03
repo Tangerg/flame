@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
+	"github.com/Tangerg/scope/httpguard"
 	"github.com/Tangerg/scope/tools/web"
 )
 
@@ -79,7 +79,7 @@ func ValidateURL(raw string) error {
 	if !utf8.ValidString(raw) || len(raw) > MaxURLBytes || strings.TrimSpace(raw) != raw {
 		return ErrDocument
 	}
-	if _, err := httporigin.ParseEndpoint(raw); err != nil {
+	if _, err := httpguard.ParseEndpoint(raw); err != nil {
 		return ErrDocument
 	}
 	return nil

@@ -49,6 +49,8 @@ require (
 	github.com/Tangerg/go-sdk v1.9.0-scope.1
 	github.com/Tangerg/scope/agent v0.66.0
 	github.com/Tangerg/scope/core v0.66.0
+	github.com/Tangerg/scope/httpguard v0.0.0
+	github.com/Tangerg/scope/jsonschema v0.0.0
 	github.com/Tangerg/scope/mcp v0.66.0
 	github.com/Tangerg/scope/models/catalog v0.66.0
 	github.com/Tangerg/scope/otel v0.66.0

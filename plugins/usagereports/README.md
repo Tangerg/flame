@@ -93,8 +93,8 @@ unconfirmed rollback, including reads and receipt lookup until reopening.
 Build a portable package with the ordinary first-party builder:
 
 ```sh
-node plugins/scripts/build-packages.mjs --plugin usagereports --output /absolute/new/packages
-node plugins/scripts/build-author-kit.mjs --plugin usagereports --output /absolute/new/author --offline
+node tooling/plugins/build-packages.mjs --plugin usagereports --output /absolute/new/packages
+node tooling/plugins/build-author-kit.mjs --plugin usagereports --output /absolute/new/author --offline
 ```
 
 The exported full-stack project has its own lock, packed SDKs and prebuilt

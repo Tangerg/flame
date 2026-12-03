@@ -20,6 +20,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/tooling/internal/firstparty"
 
 	framecall "github.com/Tangerg/frame/call"
 )
@@ -229,11 +230,11 @@ func (d *distribution) captureRequest(ctx context.Context) (protocol.CallPluginR
 		if len(usage.Selected.Components) != 1 {
 			break
 		}
-		contract, err := plugincontract.ParseCapability([]byte(UsageReportsCapabilityJSON))
+		contract, err := plugincontract.ParseCapability([]byte(firstparty.UsageReportsCapabilityJSON))
 		if err != nil {
 			return protocol.CallPluginRequest{}, err
 		}
-		input, err := json.Marshal(UsageReportsCaptureInput{Period: UsageReportsCaptureInputPeriodDaily})
+		input, err := json.Marshal(firstparty.UsageReportsCaptureInput{Period: firstparty.UsageReportsCaptureInputPeriodDaily})
 		if err != nil {
 			return protocol.CallPluginRequest{}, err
 		}
@@ -243,7 +244,7 @@ func (d *distribution) captureRequest(ctx context.Context) (protocol.CallPluginR
 				Digest:         usage.Selected.Digest,
 				Contribution:   "usage-reports",
 				Contract:       contract.Identity().String(),
-				Method:         UsageReportsCaptureV1Method,
+				Method:         firstparty.UsageReportsCaptureV1Method,
 				Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: usage.ID},
 			},
 			Input: string(input),
@@ -296,11 +297,11 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err := d.captureWithCLI(ctx, request); err != nil {
 		return err
 	}
-	var header UsageReportsCaptureV1OutputRpcHeader
+	var header firstparty.UsageReportsCaptureV1OutputRpcHeader
 	if err := json.Unmarshal([]byte(original.Output), &header); err != nil {
 		return err
 	}
-	read, err := reportRequest(request, UsageReportsGetV1Method, UsageReportsGetV1InputRpcReportInput{Id: header.Id})
+	read, err := reportRequest(request, firstparty.UsageReportsGetV1Method, firstparty.UsageReportsGetV1InputRpcReportInput{Id: header.Id})
 	if err != nil {
 		return err
 	}
@@ -317,7 +318,7 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	); err != nil {
 		return err
 	}
-	remove, err := reportRequest(request, UsageReportsDeleteV2Method, UsageReportsDeleteV2InputRpcReportInput{Id: header.Id})
+	remove, err := reportRequest(request, firstparty.UsageReportsDeleteV2Method, firstparty.UsageReportsDeleteV2InputRpcReportInput{Id: header.Id})
 	if err != nil {
 		return err
 	}
@@ -325,7 +326,7 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var receipt UsageReportsDeleteV2Output
+	var receipt firstparty.UsageReportsDeleteV2Output
 	if err := json.Unmarshal([]byte(removed.Output), &receipt); err != nil {
 		return err
 	}

@@ -103,7 +103,7 @@ var providers = mustProviderCatalog(
 	bundledProvider(providerAlibaba, apiMount, alibaba.ModelQwen37Plus, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
 		return alibaba.NewChatCompletions(ctx, alibaba.ChatCompletionsConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 	}).withEmbedding(alibaba.ModelEmbeddingV4, buildAlibabaEmbeddingModel),
-	bundledProvider(providerFireworks, apiMount, fireworks.ModelGPTOSS120B, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
+	bundledProvider(providerFireworks, apiMount, fireworks.ModelGLM53, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
 		return fireworks.NewChatCompletions(ctx, fireworks.ChatCompletionsConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 	}),
 	bundledProvider(providerGroq, apiMount, groq.ModelGPTOSS20B, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
@@ -124,13 +124,13 @@ var providers = mustProviderCatalog(
 	endpointProvider(providerPerplexity, apiMount, providerEndpoint, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
 		return perplexity.NewResponses(ctx, perplexity.ResponsesConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 	}),
-	bundledProvider(providerTogether, apiMount, together.ModelGPTOSS120B, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
+	bundledProvider(providerTogether, apiMount, together.ModelGLM53, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
 		return together.NewChatCompletions(ctx, together.ChatCompletionsConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 	}),
 	bundledProvider(providerXAI, apiMount, xai.ModelGrok45, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
 		return xai.NewChatCompletions(ctx, xai.ChatCompletionsConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 	}),
-	bundledProvider(providerXiaomi, apiMount, xiaomi.ModelV25Pro, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
+	bundledProvider(providerXiaomi, apiMount, xiaomi.ModelV26Pro, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
 		return xiaomi.NewChatCompletions(ctx, xiaomi.ChatCompletionsConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 	}),
 	bundledProvider(providerZhipu, apiMount, zhipu.ModelGLM52, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {

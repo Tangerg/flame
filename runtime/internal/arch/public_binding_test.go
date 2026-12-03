@@ -58,7 +58,6 @@ var _ runtimeclient.PluginStreamer = (*runtimeclient.PluginCallbackCaller)(nil)
 var _ *flameruntime.Runtime
 var _ = localruntime.ReadToken
 var _ = flamemodel.NewWithReasoningEffort
-var _ = catalog.NewAdmission
 var _ protocol.RunEvent
 var _ = protocol.DecodeRequest
 var _ = pluginsdk.CallTextEmbedding

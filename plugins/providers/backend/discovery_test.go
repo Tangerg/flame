@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	scopehttp "github.com/Tangerg/scope/core/httpclient"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 func probeModels(t *testing.T, baseURL, apiKey string, provider Provider) ([]string, error) {
@@ -30,7 +30,7 @@ func TestListRemoteModelsBlocksCredentialRedirectAcrossOrigins(t *testing.T) {
 	t.Cleanup(source.Close)
 
 	_, err := probeModels(t, source.URL, "test-key", providerAnthropicCompatible)
-	if !errors.Is(err, scopehttp.ErrOriginNotAllowed) {
+	if !errors.Is(err, httpguard.ErrOriginNotAllowed) {
 		t.Fatalf("ListRemoteModels error = %v, want Scope origin refusal", err)
 	}
 	if targetHit.Load() {

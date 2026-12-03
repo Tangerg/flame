@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n/index";
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
 import { ImageNotice, ButtonPrimitive } from "@flame/ui";
 import { radius, space } from "@flame/ui/tokens.stylex";
-import { inlineImageSize, isInlineImage } from "@/foundation/imageExport";
+import { inlineImageSize, isInlineImage } from "@/lib/inlineImage";
 const mi = stylex.create({
   trigger: {
     marginBlock: space.s3,

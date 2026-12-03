@@ -39,7 +39,7 @@ Regenerate the contract with:
 make generate
 ```
 
-Build the ordinary target package with `plugins/scripts/build-packages.mjs`; installation never
+Build the ordinary target package with `tooling/plugins/build-packages.mjs`; installation never
 compiles source. The backend uses no shared UI components or new dependencies.
 
 The maintainer-only `contractgen` command owns the capability descriptor. It

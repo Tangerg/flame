@@ -31,7 +31,7 @@ func prepareDistribution(ctx context.Context, deployment localruntime.Distributi
 	if err := companion.Run(); err != nil {
 		return err
 	}
-	command := exec.CommandContext(ctx, "node", filepath.Join(repository, "plugins/scripts/build-packages.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
+	command := exec.CommandContext(ctx, "node", filepath.Join(repository, "tooling/plugins/build-packages.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
 }

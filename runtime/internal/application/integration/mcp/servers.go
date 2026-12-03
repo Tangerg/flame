@@ -8,9 +8,9 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 var errClosed = errors.New("mcp: closed")
@@ -156,7 +156,7 @@ func resolveHTTPConnection(input ConnectionInput, current *mcpserver.Server) (mc
 	if current != nil {
 		previous, wasHTTP = current.Connection.(mcpserver.HTTPConnection)
 	}
-	sameOrigin := wasHTTP && httporigin.Same(previous.URL, input.URL)
+	sameOrigin := wasHTTP && sameHTTPOrigin(previous.URL, input.URL)
 	authorization, err := resolveSecret("authorization", "HTTP origin", input.Authorization, previous.Authorization, current != nil, sameOrigin, func(value string) bool { return value == "" })
 	if err != nil {
 		return nil, err
@@ -240,4 +240,15 @@ func resolveSecret[T any](name, target string, change *SecretChange[T], previous
 	default:
 		return zero, fmt.Errorf("%w: unknown %s change", ErrInvalidServerConfiguration, name)
 	}
+}
+
+// sameHTTPOrigin reports whether both URLs parse to one origin, so a retained
+// credential follows its server only within the origin it was granted to.
+func sameHTTPOrigin(left, right string) bool {
+	leftEndpoint, err := httpguard.ParseEndpoint(left)
+	if err != nil {
+		return false
+	}
+	rightEndpoint, err := httpguard.ParseEndpoint(right)
+	return err == nil && leftEndpoint.Origin() == rightEndpoint.Origin()
 }

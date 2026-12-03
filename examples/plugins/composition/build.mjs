@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { rolldown } from "rolldown";
-import { buildDeclaredComponent } from "../../../plugins/scripts/author-component.mjs";
+import { buildDeclaredComponent } from "../../../tooling/plugins/author-component.mjs";
 
 const root = import.meta.dirname;
 const ns = "io.github.tangerg.flame";

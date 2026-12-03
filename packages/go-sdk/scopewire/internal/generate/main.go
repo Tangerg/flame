@@ -17,8 +17,8 @@ import (
 	"github.com/Tangerg/frame/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/content"
-	"github.com/Tangerg/scope/core/jsonschema"
 	"github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 type projection struct {

@@ -15,26 +15,23 @@ func main() {
 	source := flag.String("source", "", "Desktop package source directory")
 	receiver := flag.String("receiver", "", "actual exported service receiver")
 	output := flag.String("out", "", "generated Desktop TypeScript path")
-	foundation := flag.String("foundation", "", "generated notification authorization path")
 	flag.Parse()
-	if *source == "" || *receiver == "" || *output == "" || *foundation == "" || flag.NArg() != 0 {
-		fail(fmt.Errorf("source, receiver, out and foundation are required"))
+	if *source == "" || *receiver == "" || *output == "" || flag.NArg() != 0 {
+		fail(fmt.Errorf("source, receiver and out are required"))
 	}
 	contract, err := loadContract(*source, *receiver)
 	if err != nil {
 		fail(err)
 	}
-	desktop, neutral, err := render(contract)
+	desktop, err := render(contract)
 	if err != nil {
 		fail(err)
 	}
-	for path, body := range map[string][]byte{*output: desktop, *foundation: neutral} {
-		if err := os.MkdirAll(filepath.Dir(path), filesystem.SharedDirectoryMode); err != nil {
-			fail(err)
-		}
-		if err := os.WriteFile(path, body, filesystem.SharedFileMode); err != nil {
-			fail(err)
-		}
+	if err := os.MkdirAll(filepath.Dir(*output), filesystem.SharedDirectoryMode); err != nil {
+		fail(err)
+	}
+	if err := os.WriteFile(*output, desktop, filesystem.SharedFileMode); err != nil {
+		fail(err)
 	}
 }
 

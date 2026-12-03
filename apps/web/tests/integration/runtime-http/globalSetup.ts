@@ -56,7 +56,7 @@ export default async function prepareRuntimeHttp(project: TestProject) {
       env: { ...process.env, GOWORK: resolve(runtimeDirectory, "../go.work") },
     });
     await execFileAsync(process.execPath, [
-      resolve(runtimeDirectory, "../plugins/scripts/build-packages.mjs"),
+      resolve(runtimeDirectory, "../tooling/plugins/build-packages.mjs"),
       "--os",
       os,
       "--arch",

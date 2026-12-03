@@ -18,7 +18,7 @@ import { ProviderSelectionCommands } from "@/features/plugins/adapters/providerS
 import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { createAppearanceProjection } from "@/lib/appearance";
-import { createMemoryNavigator } from "@/lib/navigation.testkit";
+import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { queryClient } from "@/lib/queryClient";
 import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";

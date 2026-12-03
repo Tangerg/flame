@@ -12,7 +12,6 @@ import (
 	framevalue "github.com/Tangerg/frame/value"
 )
 
-//go:generate go run ./cmd/protocolgen --out ../../../backend-sdk/src/mcp/protocol.generated.json
 type ProtocolConstants struct {
 	Protocol                string `json:"protocol"`
 	PortableProtocol        string `json:"portableProtocol"`

@@ -374,8 +374,8 @@ From the repository root, use the normal workspace prerequisites, then:
 ```sh
 npm run generate --workspace @flame/plugins
 npm run check --workspace @flame/plugins
-node plugins/scripts/build-packages.mjs --plugin computer --output /absolute/new/packages
-node plugins/scripts/build-author-kit.mjs --plugin computer --output /absolute/new/author --offline
+node tooling/plugins/build-packages.mjs --plugin computer --output /absolute/new/packages
+node tooling/plugins/build-author-kit.mjs --plugin computer --output /absolute/new/author --offline
 ```
 
 Inspect the Computer console in the [UI lab](../../apps/web/lab/README.md).

@@ -3,7 +3,7 @@ package wire
 import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 
-	"github.com/Tangerg/scope/core/jsonschema"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 type ImportInput struct {

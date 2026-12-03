@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httpresponse"
 	framecall "github.com/Tangerg/frame/call"
 
+	"github.com/Tangerg/scope/httpguard"
 	"github.com/Tangerg/scope/tools/web"
 	"github.com/Tangerg/scope/tools/web/jina"
 	"github.com/Tangerg/scope/tools/web/tavily"
@@ -21,7 +21,7 @@ var errProviderResponseTooLarge = errors.New("web: provider response exceeds eig
 const providerTimeout = 30 * time.Second
 
 func newProviderHTTPClient() *http.Client {
-	client := httpresponse.NewClient(maxProviderResponseBytes, errProviderResponseTooLarge)
+	client := httpguard.FrameLimit{MaxBytes: maxProviderResponseBytes, TooLarge: errProviderResponseTooLarge}.Client()
 	client.Timeout = providerTimeout
 	return client
 }
@@ -36,26 +36,26 @@ func (e *sourceFailure) Unwrap() error { return e.cause }
 
 func jinaSource(ctx context.Context, key apiKey, httpClient *http.Client) (fetchPage, error) {
 	if !key.configured() {
-		return func(context.Context, *web.FetchRequest) (*web.FetchResponse, error) {
-			return nil, &framecall.Refusal{Code: refusalFetchNotConfigured, Message: "web: Jina Reader credentials are not configured"}
+		return func(context.Context, *web.FetchRequest) (string, error) {
+			return "", &framecall.Refusal{Code: refusalFetchNotConfigured, Message: "web: Jina Reader credentials are not configured"}
 		}, nil
 	}
 	client, err := jina.NewClient(ctx, jina.Config{APIKey: key.value, HTTPClient: httpClient})
 	if err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context, input *web.FetchRequest) (*web.FetchResponse, error) {
-		response, err := client.Fetch(ctx, input)
+	return func(ctx context.Context, input *web.FetchRequest) (string, error) {
+		content, err := client.Fetch(ctx, input)
 		if err != nil {
-			return nil, &sourceFailure{operation: "fetch", cause: err}
+			return "", &sourceFailure{operation: "fetch", cause: err}
 		}
-		return response, nil
+		return content, nil
 	}, nil
 }
 
 func tavilySource(ctx context.Context, key apiKey, httpClient *http.Client) (searchWeb, error) {
 	if !key.configured() {
-		return func(context.Context, *web.SearchRequest) (*web.SearchResponse, error) {
+		return func(context.Context, *web.SearchRequest) ([]*web.SearchResult, error) {
 			return nil, &framecall.Refusal{Code: refusalSearchNotConfigured, Message: "web: Tavily credentials are not configured"}
 		}, nil
 	}
@@ -63,11 +63,11 @@ func tavilySource(ctx context.Context, key apiKey, httpClient *http.Client) (sea
 	if err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context, input *web.SearchRequest) (*web.SearchResponse, error) {
-		response, err := client.Search(ctx, input)
+	return func(ctx context.Context, input *web.SearchRequest) ([]*web.SearchResult, error) {
+		results, err := client.Search(ctx, input)
 		if err != nil {
 			return nil, &sourceFailure{operation: "search", cause: err}
 		}
-		return response, nil
+		return results, nil
 	}, nil
 }

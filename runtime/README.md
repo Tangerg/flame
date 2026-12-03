@@ -610,7 +610,7 @@ empty strings for the default selection. Schedules contracts and typed CLI/TS
 consumers are regenerated from that owner; arbitrary string maps are not accepted.
 
 [`model`](../packages/go-sdk/model/README.md) owns that immutable public choice for Runtime and
-independent authors. [`model/catalog`](../packages/go-sdk/model/catalog/README.md) applies the shared
+independent authors. The model adapter's catalog admission applies the
 model owner's captured effort and modality facts without a static vendor lookup
 or model inference. An unreported reasoning default remains unknown. Schedules
 retain exact choices; Runtime performs model admission when creating their Run. Former private selection/catalog implementations are removed. Moving

@@ -15,7 +15,7 @@ import { bindGoalRuntime } from "@/features/goal/adapters/runtimeGoalCommandsGat
 import { createGoals } from "@/features/goal/application/goals";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
 import { createSessionImport } from "../../../../../plugins/trajectory/component/importSession";
-import { createMemoryNavigator } from "@/lib/navigation.testkit";
+import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { createBrowserHost } from "@/platform/browserHost";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";

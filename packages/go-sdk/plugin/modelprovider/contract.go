@@ -14,7 +14,6 @@ import (
 	"unicode"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
@@ -25,6 +24,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
+	"github.com/Tangerg/scope/httpguard"
 	"github.com/Tangerg/scope/models/catalog"
 )
 
@@ -141,7 +141,7 @@ func (c Connection) Validate() error {
 	if c.BaseURL == "" {
 		return nil
 	}
-	if endpoint, err := httporigin.ParseEndpoint(c.BaseURL); err != nil || endpoint.HasFragment() {
+	if endpoint, err := httpguard.ParseEndpoint(c.BaseURL); err != nil || endpoint.HasFragment() {
 		return errors.New("model provider: endpoint must be an absolute HTTP(S) URL without userinfo or fragment")
 	}
 	return nil

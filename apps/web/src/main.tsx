@@ -1,4 +1,4 @@
-import { createImageExport } from "@/foundation/imageExport";
+import { createImageExport } from "@/platform/imageExport";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { createGoals } from "@/features/goal/application/goals";
 import { GoalProvider } from "@/features/goal/public/goals";

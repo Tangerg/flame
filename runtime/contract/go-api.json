@@ -2157,53 +2157,6 @@
       ]
     },
     {
-      "path": "github.com/Tangerg/flame/packages/go-sdk/filesystem/commit",
-      "constants": [
-        {
-          "name": "Durable",
-          "type": "State",
-          "value": "2"
-        },
-        {
-          "name": "Uncommitted",
-          "type": "State",
-          "value": "0"
-        },
-        {
-          "name": "Visible",
-          "type": "State",
-          "value": "1"
-        }
-      ],
-      "types": [
-        {
-          "name": "Result",
-          "kind": "struct",
-          "fields": [
-            {
-              "name": "State",
-              "type": "State"
-            },
-            {
-              "name": "Err",
-              "type": "error"
-            }
-          ],
-          "methods": [
-            {
-              "name": "Committed",
-              "signature": "func() bool"
-            }
-          ]
-        },
-        {
-          "name": "State",
-          "kind": "defined",
-          "underlying": "uint8"
-        }
-      ]
-    },
-    {
       "path": "github.com/Tangerg/flame/packages/go-sdk/goalworkflow",
       "imports": [
         "github.com/Tangerg/flame/packages/go-sdk/extension",
@@ -2808,132 +2761,6 @@
               "tag": "json:\"resultTruncated,omitzero\""
             }
           ]
-        }
-      ]
-    },
-    {
-      "path": "github.com/Tangerg/flame/packages/go-sdk/httporigin",
-      "imports": [
-        "net/url"
-      ],
-      "functions": [
-        {
-          "name": "FromURL",
-          "signature": "func(u *url.URL) (Origin, error)"
-        },
-        {
-          "name": "Parse",
-          "signature": "func(raw string) (Origin, error)"
-        },
-        {
-          "name": "ParseEndpoint",
-          "signature": "func(raw string) (Endpoint, error)"
-        },
-        {
-          "name": "Same",
-          "signature": "func(left string, right string) bool"
-        }
-      ],
-      "types": [
-        {
-          "name": "Endpoint",
-          "kind": "struct",
-          "methods": [
-            {
-              "name": "CanonicalBase",
-              "signature": "func() string"
-            },
-            {
-              "name": "HasFragment",
-              "signature": "func() bool"
-            },
-            {
-              "name": "HasQuery",
-              "signature": "func() bool"
-            },
-            {
-              "name": "IsOrigin",
-              "signature": "func() bool"
-            },
-            {
-              "name": "Loopback",
-              "signature": "func() bool"
-            },
-            {
-              "name": "LoopbackIP",
-              "signature": "func() bool"
-            },
-            {
-              "name": "Origin",
-              "signature": "func() Origin"
-            },
-            {
-              "name": "Port",
-              "signature": "func() string"
-            },
-            {
-              "name": "Secure",
-              "signature": "func() bool"
-            },
-            {
-              "name": "String",
-              "signature": "func() string"
-            },
-            {
-              "name": "URL",
-              "signature": "func() *url.URL"
-            }
-          ]
-        },
-        {
-          "name": "Origin",
-          "kind": "struct",
-          "methods": [
-            {
-              "name": "String",
-              "signature": "func() string"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "path": "github.com/Tangerg/flame/packages/go-sdk/httpresponse",
-      "imports": [
-        "context",
-        "net/http"
-      ],
-      "constants": [
-        {
-          "name": "Document",
-          "type": "BodyMode",
-          "value": "0"
-        },
-        {
-          "name": "DocumentOrEvents",
-          "type": "BodyMode",
-          "value": "1"
-        }
-      ],
-      "functions": [
-        {
-          "name": "LimitBody",
-          "signature": "func(response *http.Response, mode BodyMode, maxFrameBytes int64, tooLarge error)"
-        },
-        {
-          "name": "NewClient",
-          "signature": "func(maxFrameBytes int64, tooLarge error) *http.Client"
-        },
-        {
-          "name": "WithEventStream",
-          "signature": "func(ctx context.Context) context.Context"
-        }
-      ],
-      "types": [
-        {
-          "name": "BodyMode",
-          "kind": "defined",
-          "underlying": "uint8"
         }
       ]
     },
@@ -4035,46 +3862,6 @@
             {
               "name": "Validate",
               "signature": "func() error"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "path": "github.com/Tangerg/flame/packages/go-sdk/model/catalog",
-      "imports": [
-        "github.com/Tangerg/flame/packages/go-sdk/model",
-        "github.com/Tangerg/scope/core/chat",
-        "github.com/Tangerg/scope/models/catalog"
-      ],
-      "variables": [
-        {
-          "name": "ErrUnsupportedInputModality",
-          "type": "error"
-        },
-        {
-          "name": "ErrUnsupportedReasoningEffort",
-          "type": "error"
-        }
-      ],
-      "functions": [
-        {
-          "name": "NewAdmission",
-          "signature": "func(selection model.Selection, metadata *catalog.Model) (Admission, error)"
-        }
-      ],
-      "types": [
-        {
-          "name": "Admission",
-          "kind": "struct",
-          "methods": [
-            {
-              "name": "AdmitInput",
-              "signature": "func(messages []chat.Message) error"
-            },
-            {
-              "name": "Selection",
-              "signature": "func() model.Selection"
             }
           ]
         }
@@ -6007,7 +5794,7 @@
         "github.com/Tangerg/frame/host",
         "github.com/Tangerg/frame/value",
         "github.com/Tangerg/go-sdk/mcp",
-        "github.com/Tangerg/scope/core/jsonschema",
+        "github.com/Tangerg/scope/jsonschema",
         "io",
         "iter",
         "net/http"

@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
+	"github.com/Tangerg/scope/httpguard"
 
 	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -95,7 +95,7 @@ func (r CallbackRef) Validate() error {
 	if !callbackEndpointSyntax.MatchString(r.Endpoint) || r.MaxResponseBytes <= 0 || r.MaxResponseBytes == math.MaxInt64 {
 		return errInvalidCallbackRef
 	}
-	if _, err := httporigin.ParseEndpoint(r.Endpoint); err != nil {
+	if _, err := httpguard.ParseEndpoint(r.Endpoint); err != nil {
 		return fmt.Errorf("%w: %w", errInvalidCallbackRef, err)
 	}
 	for _, token := range []string{r.Credential, r.Call} {

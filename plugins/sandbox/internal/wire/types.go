@@ -2,7 +2,7 @@ package wire
 
 import (
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
-	"github.com/Tangerg/scope/core/jsonschema"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 type ExecuteInput struct {

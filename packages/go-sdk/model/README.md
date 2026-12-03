@@ -23,8 +23,8 @@ work and complete encoded-request bytes for independent calls. These values info
 routing; capacity admission, envelope enforcement and pricing retain their core
 owners. Interaction does not invent an envelope from its current input size.
 
-[`model/catalog`](catalog/README.md) supplies shared admission against the released
-Scope model catalog. Host role configuration, physical endpoint evidence and
+Runtime's model adapter admits choices against the released Scope model
+catalog. Host role configuration, physical endpoint evidence and
 execution token-limit policy retain their existing owners. Former private
 Selection constructors/readers are removed; source consumers migrate directly.
 Moving the schema owner changes Go-derived reference identities. Regenerate and

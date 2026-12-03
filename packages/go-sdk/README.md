@@ -25,12 +25,11 @@ including in tests and development commands.
 | `plugin/sqlite`                                                                        | Atomic plugin mutations and durable receipts                                         |
 | `scopewire`                                                                            | Explicit portable encodings of Scope requests, responses and content                 |
 | `model`                                                                                | Provider/model selection, generation values and token estimates                      |
-| `model/catalog`                                                                        | Translation of Scope's released model catalog                                        |
 | `identity`                                                                             | Shared resource identities, canonical digests and lexical constraints                |
-| `filesystem`, `filesystem/commit`                                                      | File admission, path identity, directory resolution, leases and publication evidence |
+| `filesystem`                                                                           | File admission, path identity, directory resolution and leases                       |
 | `pagination`                                                                           | Page limits and bounded opaque cursors                                               |
 | `timezone`                                                                             | The host's IANA time zone for values recorded on a person's behalf                   |
-| `capture`, `exactint`, `httpresponse`, `httporigin`, `instant`, `procgroup`, `sandbox` | Focused technical guarantees used across owners                                      |
+| `capture`, `exactint`, `instant`, `procgroup`, `sandbox`                               | Focused technical guarantees used across owners                                      |
 
 `filesystem.ResolvePath` uses the filesystem's spelling for the existing
 directory prefix on macOS. It preserves any unresolved suffix for paths used to
@@ -147,16 +146,12 @@ Cross-module regeneration is coordinated from the repository root by
 consumer projections and its commands never import publisher implementations.
 Runtime's generator owns the typed Runtime operations and wire constraints.
 
-`filesystem/commit` owns the pure publication evidence used by persistence ports:
-uncommitted, visible and durable outcomes retain their original I/O diagnostic.
-Applications consume that value without importing filesystem operations. The
-filesystem adapter remains responsible for establishing the physical evidence.
 
-`httporigin.Endpoint` admits one host identity and effective port for routing,
-origins and loopback policy. International domain names use the HTTP transport's IDNA lookup profile;
-invalid names and names that normalize to an empty host are refused before I/O.
-IP literals retain their zone identity. Parsed redirect URLs enter the same
-admission boundary without modifying the caller's URL.
+HTTP endpoint admission, origin identity and per-frame response limits come
+from Scope's `httpguard` module: `httpguard.Endpoint` admits one host identity
+and effective port for routing, origins and loopback policy, and
+`httpguard.FrameLimit` bounds each document or server-sent event before a
+decoder allocates.
 
 Workspace directory listing returns `protocol.FileListPage` with explicit completion,
 coverage and cursor fields. This replaces the generic file-entry page. Directories

@@ -8,13 +8,13 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 func workbenchFactory(base string) func(settings.Runtime, string) (*workbench.Store, error) {
 	return func(target settings.Runtime, storeNamespace string) (*workbench.Store, error) {
 		storeDigest := directoryDigest(storeNamespace)
-		endpoint, err := httporigin.ParseEndpoint(target.Endpoint)
+		endpoint, err := httpguard.ParseEndpoint(target.Endpoint)
 		if err != nil {
 			return nil, err
 		}

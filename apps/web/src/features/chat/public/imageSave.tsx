@@ -1,5 +1,9 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { type ImageExport } from "@/foundation/imageExport";
+import { type FileSaveResult } from "@flame/component-sdk";
+
+// The host saves an inline image as a PNG file; the chat feature only asks for it.
+export type ImageExport = (source: string) => Promise<FileSaveResult>;
+
 const ImageSaveContext = createContext<ImageExport | null>(null);
 export function ImageSaveProvider({
   saveImage,

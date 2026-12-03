@@ -9,8 +9,8 @@ import (
 	"unsafe"
 
 	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type nativeWindow interface {
@@ -69,7 +69,7 @@ func newDesktopHost(productRoot, localRuntimeEndpoint string) (*DesktopHost, err
 // loopback IP literal qualifies and host names are never resolved. Errors omit the
 // input because it may carry credentials.
 func loopbackRuntimeOrigin(raw string) (string, error) {
-	endpoint, err := httporigin.ParseEndpoint(raw)
+	endpoint, err := httpguard.ParseEndpoint(raw)
 	if err != nil {
 		return "", errors.New("must be an absolute http or https URL without credentials")
 	}

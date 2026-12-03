@@ -61,7 +61,7 @@ jobs:
           (cd "$ports" && sudo /opt/local/bin/portindex)
           echo "file://$ports [default]" | sudo tee /opt/local/etc/macports/sources.conf
           sudo /opt/local/bin/port -N install poppler tesseract
-          office_executable=$(node tooling/office-toolchain.mjs --output "$GITHUB_WORKSPACE/out/toolchains")
+          office_executable=$(node plugins/deliverables/scripts/office-toolchain.mjs --output "$GITHUB_WORKSPACE/out/toolchains")
           office_root=$(dirname "$(dirname "$office_executable")")
           echo "FLAME_DELIVERABLES_OFFICE=$office_executable" >> "$GITHUB_ENV"
           echo "FLAME_DELIVERABLES_PDFINFO=/opt/local/bin/pdfinfo" >> "$GITHUB_ENV"

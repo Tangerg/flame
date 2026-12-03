@@ -10,9 +10,9 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/frame/distribution"
 	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type Client struct {
@@ -27,7 +27,7 @@ func CatalogURL(raw string) (string, error) {
 	return endpoint.String(), nil
 }
 
-func catalogEndpoint(raw string) (httporigin.Endpoint, error) {
+func catalogEndpoint(raw string) (httpguard.Endpoint, error) {
 	endpoint, err := httpsEndpoint(raw)
 	if err == nil && endpoint.HasQuery() {
 		err = errors.New("release catalog URL cannot carry a query")
@@ -35,15 +35,15 @@ func catalogEndpoint(raw string) (httporigin.Endpoint, error) {
 	return endpoint, err
 }
 
-func httpsEndpoint(raw string) (httporigin.Endpoint, error) {
-	endpoint, err := httporigin.ParseEndpoint(raw)
+func httpsEndpoint(raw string) (httpguard.Endpoint, error) {
+	endpoint, err := httpguard.ParseEndpoint(raw)
 	if err != nil || !endpoint.Secure() || endpoint.HasFragment() || len(raw) > 4096 {
-		return httporigin.Endpoint{}, errors.New("expected an HTTPS URL without credentials or fragment")
+		return httpguard.Endpoint{}, errors.New("expected an HTTPS URL without credentials or fragment")
 	}
 	return endpoint, nil
 }
 
-func (c Client) open(ctx context.Context, endpoint httporigin.Endpoint, origin *httporigin.Origin) (io.ReadCloser, error) {
+func (c Client) open(ctx context.Context, endpoint httpguard.Endpoint, origin *httpguard.Origin) (io.ReadCloser, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
 	if err != nil {
 		return nil, err

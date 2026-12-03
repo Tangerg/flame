@@ -338,8 +338,8 @@ export interface RootRunSettlement {
   readonly errorMessage: string | null;
 }
 
-import type { NotificationAuthorization } from "./notificationAuthorization.generated";
-export type { NotificationAuthorization } from "./notificationAuthorization.generated";
+import type { NotificationAuthorization } from "./notificationAuthorization";
+export type { NotificationAuthorization } from "./notificationAuthorization";
 
 export interface ComponentNotification {
   readonly id: string;

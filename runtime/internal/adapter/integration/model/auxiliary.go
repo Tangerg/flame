@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/model/catalog"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
@@ -60,7 +59,7 @@ func (b AuxiliaryBudget) Validate() error {
 }
 
 type SelectedChat struct {
-	admission catalog.Admission
+	admission catalogAdmission
 	resolved  ResolvedChat
 	limits    modelref.TokenLimits
 }
@@ -72,7 +71,7 @@ func NewSelectedChat(selection flamemodel.Selection, resolved ResolvedChat) (Sel
 	if lo.IsNil(resolved.Model()) {
 		return SelectedChat{}, errors.New("auxiliary model: resolved model is required")
 	}
-	admission, err := catalog.NewAdmission(selection, resolved.metadata)
+	admission, err := newCatalogAdmission(selection, resolved.metadata)
 	if err != nil {
 		return SelectedChat{}, err
 	}

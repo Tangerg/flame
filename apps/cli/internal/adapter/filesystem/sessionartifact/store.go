@@ -9,7 +9,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem/commit"
 	"github.com/spf13/fileflow"
 	"github.com/spf13/pathologize"
 
@@ -26,9 +25,25 @@ const (
 
 type Store struct{}
 
+// State is how far a publication has committed.
+type State uint8
+
+const (
+	Uncommitted State = iota
+	Visible
+	Durable
+)
+
+// A visible publication must be adopted even when Err reports a later failure;
+// retrying it as uncommitted could replace its identity.
 type Publication struct {
-	Path string
-	commit.Result
+	Path  string
+	State State
+	Err   error
+}
+
+func (p Publication) Committed() bool {
+	return p.State == Visible || p.State == Durable
 }
 
 func (Store) Publish(workspace, title, requestedName string, document session.Document) (result Publication) {
@@ -65,16 +80,16 @@ func (Store) Publish(workspace, title, requestedName string, document session.Do
 
 func publishStaged(publish func() (string, error), confirm func(string) error) Publication {
 	path, publishErr := publish()
-	result := Publication{Path: path, Result: commit.Result{Err: publishErr}}
+	result := Publication{Path: path, Err: publishErr}
 	if path == "" {
 		return result
 	}
-	result.State = commit.Visible
+	result.State = Visible
 	if err := confirm(path); err != nil {
 		result.Err = errors.Join(publishErr, fmt.Errorf("confirm session document durability: %w", err))
 		return result
 	}
-	result.State = commit.Durable
+	result.State = Durable
 	return result
 }
 

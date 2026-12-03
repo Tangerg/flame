@@ -4,7 +4,7 @@ import { createRuntimeConnectionProjection } from "@/features/connection/adapter
 import { createRuntimeEndpoint } from "@/features/connection/application/runtimeEndpoint";
 import { createComposer } from "@/features/composer/adapters/composerStatePorts";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
-import { createMemoryNavigator } from "@/lib/navigation.testkit";
+import { createMemoryNavigator } from "@/test/memoryNavigator";
 
 export function openWebSession(
   client: FlameClient,

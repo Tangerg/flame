@@ -13,8 +13,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
-	"github.com/Tangerg/scope/core/jsonschema"
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 var resolutionSchema = sync.OnceValues(func() (jsonschema.Schema, error) {

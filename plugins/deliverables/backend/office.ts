@@ -90,7 +90,7 @@ export class Office {
       signal.throwIfAborted();
       throw refusal(
         "engine_configuration",
-        "macOS requires the verified LibreOfficeKit installation produced by tooling/office-toolchain.mjs, with its entire directory admitted as a tool installation root.",
+        "macOS requires the verified LibreOfficeKit installation produced by the Deliverables scripts/office-toolchain.mjs, with its entire directory admitted as a tool installation root.",
       );
     }
     return new Office(executable, program);

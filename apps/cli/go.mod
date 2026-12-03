@@ -27,6 +27,7 @@ require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
 	github.com/Tangerg/go-sdk v1.9.0-scope.1 // indirect
 	github.com/Tangerg/scope/core v0.66.0 // indirect
+	github.com/Tangerg/scope/httpguard v0.0.0
 	github.com/Tangerg/sse v0.0.6 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect

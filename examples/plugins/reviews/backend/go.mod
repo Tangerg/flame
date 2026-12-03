@@ -10,6 +10,7 @@ require (
 )
 
 require (
+	github.com/Tangerg/scope/jsonschema v0.0.0
 	github.com/Tangerg/scope/mcp v0.66.0 // indirect
 	github.com/Tangerg/scope/otel v0.66.0 // indirect
 	github.com/Tangerg/sse v0.0.6 // indirect

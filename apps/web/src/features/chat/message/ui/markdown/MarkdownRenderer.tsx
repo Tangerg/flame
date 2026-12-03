@@ -6,7 +6,7 @@ import { remarkSyntax } from "./remarkSyntax";
 import { MarkdownBlockSource, markdownComponents } from "./markdownComponents";
 import { MARKDOWN_COPY_ROOT } from "./markdownSelectionCopy";
 import { rehypeFileRefs } from "./rehypeFileRefs";
-import { isInlineImage } from "@/foundation/imageExport";
+import { isInlineImage } from "@/lib/inlineImage";
 import { isMarkdownFragment, rehypeFootnoteLabels, remarkCallouts } from "@flame/ui";
 import { useVisibleTextMaterial } from "../messageVisibleMaterial";
 import { useT } from "@/lib/i18n/index";

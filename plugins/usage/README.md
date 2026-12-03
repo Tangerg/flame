@@ -56,7 +56,7 @@ Only within calling-origin and association grouping, the known `human`, `model`,
 the original key. Other keys, including provider names that resemble them, stay
 raw. Original keys, accounting and the read lifecycle remain authoritative.
 
-The repository's `plugins/scripts/build-author-kit.mjs` exports this complete feature with
+The repository's `tooling/plugins/build-author-kit.mjs` exports this complete feature with
 packed public dependencies and a standalone locked toolchain. It typechecks and
 builds outside the checkout and requires byte-identical release resources without
 loading the UI. Its built release uses ordinary installation from any origin;

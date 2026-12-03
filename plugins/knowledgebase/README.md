@@ -230,9 +230,12 @@ package and client projections. Handwritten DTOs and schema hooks in
 exported author implementation bind the published contract with `pluginmcp.Implement`;
 an author's local `go generate` refreshes projections without redefining identity
 from relocated Go types.
-The exported author project carries the Go bindings and exact descriptors
-published by Analysis and Research Artifact. Their publishers generate those
-bindings before the Knowledgebase feature contract.
+`contractgen/` pulls the Analysis quote contract and the Research Artifact
+contract published by Deliverables before the Knowledgebase feature contract is
+generated; neither provider writes into this plugin. The Go bindings copy each
+provider's definition verbatim because Knowledgebase embeds those types in its
+own model-facing schema. The exported author project omits `contractgen/` and
+carries the pulled bindings and exact descriptors.
 
 ## Compare supplier quotes
 

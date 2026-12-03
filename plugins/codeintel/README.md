@@ -66,7 +66,7 @@ columns and Unicode code-point counts are not interchangeable with this
 coordinate. Initialization advertises only UTF-16 and rejects a server that
 selects another encoding. Omitted server encoding uses the LSP UTF-16 default.
 
-Build through `node plugins/scripts/build-packages.mjs`; the first-party catalog
+Build through `node tooling/plugins/build-packages.mjs`; the first-party catalog
 selects this package's code-intelligence contribution on a fresh default install.
 Disabling it removes its Tools and prevents new analysis. An existing borrowed
 activation retains the usual Frame cancellation and release protections.

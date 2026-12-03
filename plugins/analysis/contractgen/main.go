@@ -1,8 +1,6 @@
 package main
 
 //go:generate sh -c "go run . | go run github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk feature --feature - --out ../package/io.github.tangerg.flame/contracts --ts ../package/io.github.tangerg.flame/contracts --go-out ../contracts/contract.generated.go --go-package contracts"
-//go:generate cp ../package/io.github.tangerg.flame/contracts/capability.generated.json ../../deliverables/package/io.github.tangerg.flame/sales-analysis/analysis.generated.json
-//go:generate cp ../package/io.github.tangerg.flame/contracts/methods.generated.ts ../../deliverables/contracts/analysis.generated.ts
 
 import (
 	"errors"

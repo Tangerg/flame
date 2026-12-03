@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/frame"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 const defaultMaximumMessageBytes = 128 << 20
@@ -65,7 +65,7 @@ func connect(ctx context.Context, cfg RemoteConfig, transport *http.Transport) (
 	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
-	endpoint, err := httporigin.ParseEndpoint(cfg.Endpoint)
+	endpoint, err := httpguard.ParseEndpoint(cfg.Endpoint)
 	if err != nil || endpoint.HasQuery() || endpoint.HasFragment() {
 		return nil, errors.New("runtime: endpoint must be an absolute http or https base url without credentials, query, or fragment")
 	}

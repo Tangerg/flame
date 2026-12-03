@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/tooling/internal/firstparty"
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
@@ -40,7 +41,7 @@ type standaloneAuthor struct {
 var standaloneAuthors = []standaloneAuthor{
 	{
 		name: "guardrails", contribution: "guardrails-policy",
-		method: GuardrailsReplacePolicyV1Method, input: `{"expectedRevision":1,"phrases":["private phrase"]}`,
+		method: firstparty.GuardrailsReplacePolicyV1Method, input: `{"expectedRevision":1,"phrases":["private phrase"]}`,
 	},
 	{
 		name: "memory", contribution: "memory-provider", publishedContract: memorycontract.CapabilityJSON,
@@ -48,8 +49,8 @@ var standaloneAuthors = []standaloneAuthor{
 		memoryProvider: true,
 	},
 	{
-		name: "usagereports", typescript: true, contribution: "usage-reports", publishedContract: UsageReportsCapabilityJSON,
-		method: UsageReportsCaptureV1Method, input: `{"period":"daily"}`,
+		name: "usagereports", typescript: true, contribution: "usage-reports", publishedContract: firstparty.UsageReportsCapabilityJSON,
+		method: firstparty.UsageReportsCaptureV1Method, input: `{"period":"daily"}`,
 	},
 }
 
@@ -79,7 +80,7 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 			t.Fatalf("%s %v: %v\n%s", command, args, err, output)
 		}
 	}
-	export := []string{"plugins/scripts/build-author-kit.mjs", "--plugin", name, "--output", project, "--offline"}
+	export := []string{"tooling/plugins/build-author-kit.mjs", "--plugin", name, "--output", project, "--offline"}
 	if !author.typescript {
 		export = append(export, "--module-path", "example.com/flame-author/"+name)
 	}

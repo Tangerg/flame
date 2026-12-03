@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 const maximumRedirects = 10
@@ -25,11 +25,11 @@ func checkRedirect(request *http.Request, via []*http.Request) error {
 	if len(via) >= maximumRedirects {
 		return fmt.Errorf("mcp: stopped after %d redirects", maximumRedirects)
 	}
-	source, err := httporigin.FromURL(via[0].URL)
+	source, err := httpguard.NewOrigin(via[0].URL)
 	if err != nil {
 		return fmt.Errorf("mcp: initial redirect request: %w", err)
 	}
-	target, err := httporigin.FromURL(request.URL)
+	target, err := httpguard.NewOrigin(request.URL)
 	if err != nil {
 		return fmt.Errorf("mcp: redirect target: %w", err)
 	}

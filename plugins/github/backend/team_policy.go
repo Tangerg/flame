@@ -10,8 +10,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 const (
@@ -88,7 +88,7 @@ func validSigningSecret(secret string) bool {
 }
 
 func bareWebOrigin(raw string, loopback bool) (string, error) {
-	endpoint, err := httporigin.ParseEndpoint(strings.TrimSpace(raw))
+	endpoint, err := httpguard.ParseEndpoint(strings.TrimSpace(raw))
 	if err != nil {
 		return "", err
 	}

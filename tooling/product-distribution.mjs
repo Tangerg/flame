@@ -27,7 +27,7 @@ export async function stageProductDistribution(
     run(
       process.execPath,
       [
-        "plugins/scripts/build-packages.mjs",
+        "tooling/plugins/build-packages.mjs",
         "--os",
         os,
         "--arch",

@@ -2,7 +2,7 @@ package wire
 
 import (
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/routing"
-	"github.com/Tangerg/scope/core/jsonschema"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 type ReplaceInput struct {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/packages/go-sdk/capture"
+	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -79,7 +80,10 @@ func (e executableCommand) Execute(ctx context.Context, request extensions.Comma
 	}
 	// #nosec G204 -- stage verified the private executable against the discovery digest.
 	process := exec.CommandContext(ctx, entry)
-	configureProcess(process)
+	// A command may spawn helpers; cancellation must reach its whole tree.
+	procgroup.Prepare(process)
+	process.Cancel = func() error { return procgroup.Stop(process) }
+	process.WaitDelay = processWaitDelay
 	process.Dir = e.directory
 	process.Env = commandEnvironment(e.pluginID, e.command)
 	process.Stdin = bytes.NewReader(append(payload, '\n'))

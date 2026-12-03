@@ -100,11 +100,10 @@
     "CallV1InputMetadataMap": {
       "oneOf": [
         {
-          "type": "null"
+          "type": "object"
         },
         {
-          "additionalProperties": true,
-          "type": "object"
+          "type": "null"
         }
       ]
     },
@@ -525,11 +524,10 @@
     "CallV1OutputMetadataMap": {
       "oneOf": [
         {
-          "type": "null"
+          "type": "object"
         },
         {
-          "additionalProperties": true,
-          "type": "object"
+          "type": "null"
         }
       ]
     },
@@ -949,11 +947,10 @@
     "CountV1InputMetadataMap": {
       "oneOf": [
         {
-          "type": "null"
+          "type": "object"
         },
         {
-          "additionalProperties": true,
-          "type": "object"
+          "type": "null"
         }
       ]
     },
@@ -1877,11 +1874,10 @@
     "StreamV1ChunkMetadataMap": {
       "oneOf": [
         {
-          "type": "null"
+          "type": "object"
         },
         {
-          "additionalProperties": true,
-          "type": "object"
+          "type": "null"
         }
       ]
     },
@@ -2053,11 +2049,10 @@
     "StreamV1InputMetadataMap": {
       "oneOf": [
         {
-          "type": "null"
+          "type": "object"
         },
         {
-          "additionalProperties": true,
-          "type": "object"
+          "type": "null"
         }
       ]
     },

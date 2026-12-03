@@ -244,7 +244,7 @@ not offer a reset that would imply retained records.
 
 The resource is ordinary prebuilt ESM from `component/component.tsx`, using shared React,
 public SDK and UI provider context. Build `icons` and `ui`, install plugin dependencies,
-and use `node plugins/scripts/build-components.mjs` (or `--check` for exact reproduction).
+and use `node tooling/plugins/build-components.mjs` (or `--check` for exact reproduction).
 The former HTML guest/channel and separate static control build are removed.
 Presentation changes use the ordinary Memory resource rebuild and exact-digest
 publication; they do not require a Runtime or SDK contract change.

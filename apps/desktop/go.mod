@@ -14,6 +14,7 @@ require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
 	github.com/Tangerg/frame v0.8.1 // indirect
 	github.com/Tangerg/scope/core v0.66.0 // indirect
+	github.com/Tangerg/scope/httpguard v0.0.0
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect
 	github.com/coder/websocket v1.8.15 // indirect

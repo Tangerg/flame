@@ -520,11 +520,11 @@ currently requires Linux or macOS; Windows does not silently run without limits.
 
 ### macOS Office installation
 
-From the repository root, stage the pinned native package for the current
+From this plugin directory, stage the pinned native package for the current
 architecture into an absolute installation directory:
 
 ```sh
-node tooling/office-toolchain.mjs --output /absolute/toolchains
+node scripts/office-toolchain.mjs --output /absolute/toolchains
 ```
 
 The command prints the executable path to use for `office-executable`. Add its
@@ -568,11 +568,17 @@ External sharing and messaging continue to belong to their existing connectors.
 The generated annotation fields require a fresh development archive.
 
 Install dependencies at the repository root. Generate contracts and components
-with `make generate`. Build and export through the ordinary first-party tooling:
+with `make generate`. Deliverables implements the Research Artifact contract,
+so its Go definition lives in `contractgen/researchartifact` and publishes
+`contracts/research-artifact.json`; consumers such as Knowledgebase pull that
+descriptor. `contractgen/` also pulls the optional Analysis contract this
+package requires. The author export omits `contractgen/` and carries the
+published and pulled files. Build and export through the ordinary first-party
+tooling:
 
 ```sh
-node plugins/scripts/build-packages.mjs --plugin deliverables --output /absolute/new/packages
-node plugins/scripts/build-author-kit.mjs --plugin deliverables --output /absolute/new/author --offline
+node tooling/plugins/build-packages.mjs --plugin deliverables --output /absolute/new/packages
+node tooling/plugins/build-author-kit.mjs --plugin deliverables --output /absolute/new/author --offline
 ```
 
 The managed Node backend is bundled with its dependencies. Activation performs

@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/scope/tools/web"
 	"github.com/Tangerg/scope/tools/web/jina"
 
-	scopehttp "github.com/Tangerg/scope/core/httpclient"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type diagnosticCause interface {
@@ -66,7 +66,7 @@ func TestProviderHTTPClientBlocksCredentialRedirectAcrossOrigins(t *testing.T) {
 	}
 	_, err = client.Fetch(t.Context(), &web.FetchRequest{URL: "https://example.test"})
 	diagnostic, ok := errors.AsType[diagnosticCause](err)
-	if !ok || !errors.Is(diagnostic.Cause(), scopehttp.ErrOriginNotAllowed) {
+	if !ok || !errors.Is(diagnostic.Cause(), httpguard.ErrOriginNotAllowed) {
 		t.Fatalf("Fetch error = %v, want Scope origin refusal", err)
 	}
 	if targetHit.Load() {

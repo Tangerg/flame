@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -16,6 +15,7 @@ import (
 	"github.com/Tangerg/frame"
 	framebrowser "github.com/Tangerg/frame/browser"
 	framehost "github.com/Tangerg/frame/host"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type Config struct {
@@ -54,7 +54,7 @@ func validControlEndpoint(raw string) bool {
 		_, err := url.Parse(raw)
 		return err == nil
 	}
-	endpoint, err := httporigin.ParseEndpoint(raw)
+	endpoint, err := httpguard.ParseEndpoint(raw)
 	return err == nil && endpoint.URL().Path != ""
 }
 

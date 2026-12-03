@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httpresponse"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 const maxModelResponseFrameBytes int64 = 64 << 20
@@ -15,7 +15,7 @@ var (
 )
 
 func newModelHTTPClient() *http.Client {
-	client := httpresponse.NewClient(maxModelResponseFrameBytes, errModelResponseFrameTooLarge)
+	client := httpguard.FrameLimit{MaxBytes: maxModelResponseFrameBytes, TooLarge: errModelResponseFrameTooLarge}.Client()
 	client.CheckRedirect = func(_ *http.Request, via []*http.Request) error {
 		// A redirect can change the method, but the original exchange still owns one attempt.
 		if via[0].Method == http.MethodPost {

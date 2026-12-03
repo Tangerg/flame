@@ -2,16 +2,6 @@ import { failureText as untranslatedFailureText } from "@flame/component-sdk";
 import { isErrorType, RpcError } from "@flame/runtime-client";
 import { t, isMessageKey } from "@/lib/i18n/index";
 
-export function describeActiveRunRefusal(problem: {
-  code?: string;
-  activeRun?: { status: string };
-}): string | undefined {
-  if (problem.code !== "session_has_active_run") return undefined;
-  if (problem.activeRun?.status === "running") return t("runError.activeRun.running");
-  if (problem.activeRun?.status === "waiting") return t("runError.activeRun.waiting");
-  return undefined;
-}
-
 // A Problem type has a user-facing message exactly when the base dictionary has one.
 export function describeErrorType(type: string | undefined): string | undefined {
   const key = `rpcError.${type}`;

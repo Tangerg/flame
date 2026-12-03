@@ -2,9 +2,6 @@ package main
 
 //go:generate sh -c "go run . > ../../contracts/quotes/descriptor.generated.json"
 //go:generate cp ../../contracts/quotes/descriptor.generated.json ../../package/io.github.tangerg.flame/contracts/quotes.generated.json
-//go:generate cp ../../contracts/quotes/descriptor.generated.json ../../../knowledgebase/package/io.github.tangerg.flame/contracts/quotes.generated.json
-//go:generate sh -c "mkdir -p ../../../knowledgebase/contracts/quotes && (printf '%s\n' '// Code generated from the Analysis quote contract. DO NOT EDIT.'; cat ../../contracts/quotes/contract.go) > ../../../knowledgebase/contracts/quotes/contract.generated.go"
-//go:generate cp ../../contracts/quotes/descriptor.generated.json ../../../knowledgebase/contracts/quotes/descriptor.generated.json
 
 import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"

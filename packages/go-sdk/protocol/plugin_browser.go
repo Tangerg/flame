@@ -1,5 +1,7 @@
 package protocol
 
+//go:generate go run ./internal/browsergen
+
 type OpenPluginBrowserRealmRequest struct {
 	OperationID string              `json:"operationId"`
 	ResumeToken string              `json:"resumeToken"`

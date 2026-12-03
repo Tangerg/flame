@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	modelcatalog "github.com/Tangerg/flame/packages/go-sdk/model/catalog"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
@@ -108,7 +107,7 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 			break
 		}
 	}
-	_, err = modelcatalog.NewAdmission(selection, metadata)
+	_, err = newCatalogAdmission(selection, metadata)
 	return err
 }
 

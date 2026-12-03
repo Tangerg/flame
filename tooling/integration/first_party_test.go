@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/tooling/internal/firstparty"
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -144,11 +145,11 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	}
 	waitForDefaultBackends(t, current, backends)
 	checkUsageReportsList(t, current, reports)
-	contract, err := plugincontract.ParseCapability([]byte(SchedulesCapabilityJSON))
+	contract, err := plugincontract.ParseCapability([]byte(firstparty.SchedulesCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := json.Marshal(SchedulesListInput{})
+	input, err := json.Marshal(firstparty.SchedulesListInput{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +159,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 			Digest:         scheduling.Selected.Digest,
 			Contribution:   "schedules-provider",
 			Contract:       string(contract.Identity().Bytes()),
-			Method:         SchedulesListV2Method,
+			Method:         firstparty.SchedulesListV2Method,
 			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: scheduling.ID},
 		},
 		Input: string(input),
@@ -166,7 +167,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil || reply.Failure != nil {
 		t.Fatalf("default schedule backend: %+v, %v", reply, err)
 	}
-	var schedules SchedulesPage
+	var schedules firstparty.SchedulesPage
 	if err := json.Unmarshal([]byte(reply.Output), &schedules); err != nil || len(schedules.Rows) != 0 {
 		t.Fatalf("default schedules: %+v, %v", schedules, err)
 	}
@@ -257,12 +258,12 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 
 func checkUsageReportsList(t *testing.T, current *flameruntime.Runtime, reports protocol.PluginInstallation) {
 	t.Helper()
-	contract, err := plugincontract.ParseCapability([]byte(UsageReportsCapabilityJSON))
+	contract, err := plugincontract.ParseCapability([]byte(firstparty.UsageReportsCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
 	view := reports.Selected.TerminalViews[0]
-	if view.List.Method != UsageReportsListV2Method {
+	if view.List.Method != firstparty.UsageReportsListV2Method {
 		t.Fatalf("terminal list uses %q", view.List.Method)
 	}
 	reply, err := current.CallPlugin(t.Context(), protocol.CallPluginRequest{
@@ -279,7 +280,7 @@ func checkUsageReportsList(t *testing.T, current *flameruntime.Runtime, reports 
 	if err != nil || reply.Failure != nil {
 		t.Fatalf("terminal archive list: %+v, %v", reply, err)
 	}
-	var output UsageReportsListV2Output
+	var output firstparty.UsageReportsListV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &output); err != nil || output.Reports == nil || len(output.Reports) != 0 {
 		t.Fatalf("fresh report archive: %+v, %v", output, err)
 	}

@@ -7,9 +7,10 @@ import (
 	"fmt"
 	"slices"
 
+	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/model/catalog"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -196,7 +197,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 	} else {
 		countable := contextView.compose(candidate)
 		if err := i.session.selectedChat.AdmitInput(countable); err != nil {
-			if !errors.Is(err, catalog.ErrUnsupportedInputModality) {
+			if !errors.Is(err, modeladapter.ErrUnsupportedInputModality) {
 				return nil, err
 			}
 			input.Counter = nil

@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type azureResource struct {
-	origin httporigin.Origin
+	origin httpguard.Origin
 	mount  string
 }
 
@@ -21,7 +21,7 @@ type azureDeployments map[azureResource][]string
 const azureDeploymentsVariable = "AZURE_DEPLOYMENTS"
 
 func parseAzureResource(raw string) (azureResource, error) {
-	endpoint, err := httporigin.ParseEndpoint(raw)
+	endpoint, err := httpguard.ParseEndpoint(raw)
 	if err != nil || endpoint.HasQuery() || endpoint.HasFragment() {
 		return azureResource{}, errors.New("model provider: invalid Azure deployment endpoint")
 	}

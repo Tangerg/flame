@@ -5,7 +5,7 @@
       "description": "Read extraction and page coverage from an exact retained render of a Project PDF without starting a new render.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvcmVzZWFyY2hhcnRpZmFjdA.UERGUmVxdWVzdA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZGVsaXZlcmFibGVzL2NvbnRyYWN0Z2VuL3Jlc2VhcmNoYXJ0aWZhY3Q.UERGUmVxdWVzdA": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -68,7 +68,7 @@
       "name": "flame.research-artifact/extract-pdf.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvcmVzZWFyY2hhcnRpZmFjdA.UERGRXh0cmFjdGlvbg": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZGVsaXZlcmFibGVzL2NvbnRyYWN0Z2VuL3Jlc2VhcmNoYXJ0aWZhY3Q.UERGRXh0cmFjdGlvbg": {
             "additionalProperties": false,
             "properties": {
               "available": {
@@ -159,7 +159,7 @@
       "description": "Check Project access, exact native revision and optional chart identity at the original revision and current head.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvcmVzZWFyY2hhcnRpZmFjdA.UmVxdWVzdA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZGVsaXZlcmFibGVzL2NvbnRyYWN0Z2VuL3Jlc2VhcmNoYXJ0aWZhY3Q.UmVxdWVzdA": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -220,7 +220,7 @@
       "name": "flame.research-artifact/read.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZGVsaXZlcmFibGVzL2NvbnRyYWN0Z2VuL3Jlc2VhcmNoYXJ0aWZhY3Q.RXZpZGVuY2U": {
             "additionalProperties": false,
             "properties": {
               "acceptedSha256": {

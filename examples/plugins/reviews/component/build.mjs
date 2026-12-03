@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { rolldown } from "rolldown";
-import { buildDeclaredComponent } from "../../../../plugins/scripts/author-component.mjs";
+import { buildDeclaredComponent } from "../../../../tooling/plugins/author-component.mjs";
 
 await buildDeclaredComponent({
   project: join(import.meta.dirname, ".."),

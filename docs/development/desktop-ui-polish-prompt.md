@@ -12,7 +12,7 @@ and write repository documentation in English.
 1. Read the handoff opening and search the relevant product sections by surface, action or fixture.
    Check the recorded decision against recent commits, the current source and a running build.
    A historical finding is a lead. Reopen a settled decision when you can demonstrate a regression
-   or point to a changed requirement. [Desktop UI handoff](../../apps/web/UI_PROGRESS.md)
+   or point to a changed requirement. [Desktop UI handoff](UI_PROGRESS.md)
 2. Inspect `git status --short --branch`, `git worktree list` and the upstream of `main`.
    Record the starting commit and create a `codex/` branch in a dedicated worktree from the
    current mainline. Preserve existing worktrees and user edits. Run the batch from the new
@@ -135,7 +135,7 @@ branch and record the exact unverified step.
    `npm run check:plugin-resources --workspace @flame/web` for published component resources.
    Use `make check-native` for native host or packaging changes. Keep browser suites, layout
    snapshots and benchmarks out of routine polish. Inspect the full diff and run `git diff --check`.
-2. Update the relevant section of `apps/web/UI_PROGRESS.md` in place. Record the task, the owner,
+2. Update the relevant section of `docs/development/UI_PROGRESS.md` in place. Record the task, the owner,
    the reference or measurement that informed the decision, native results, remaining coverage
    and the next worthwhile lead. This is the single maintained handoff. Keep transient screenshots
    and skill reports in task-owned scratch space.

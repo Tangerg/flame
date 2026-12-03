@@ -14,8 +14,8 @@ import (
 	framecall "github.com/Tangerg/frame/call"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
+	"github.com/Tangerg/scope/httpguard"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httpresponse"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
@@ -137,7 +137,7 @@ func (s *store) stream(ctx context.Context, method string, command pluginmcp.Com
 			if entry.stream == nil || (request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID) {
 				return modelprovider.StreamReceipt{Failure: notExecuted(errors.New("model provider: captured stream is unavailable"))}, leave, nil
 			}
-			sequence := entry.stream.Stream(httpresponse.WithEventStream(ctx), request.Request.Clone())
+			sequence := entry.stream.Stream(httpguard.WithEventStream(ctx), request.Request.Clone())
 			if sequence == nil {
 				return modelprovider.StreamReceipt{Failure: failure(chat.ErrNilStream)}, leave, nil
 			}

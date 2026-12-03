@@ -20,8 +20,8 @@ const (
 	maxSearchResponseBytes = 128 << 10
 )
 
-type fetchPage func(context.Context, *web.FetchRequest) (*web.FetchResponse, error)
-type searchWeb func(context.Context, *web.SearchRequest) (*web.SearchResponse, error)
+type fetchPage func(context.Context, *web.FetchRequest) (string, error)
+type searchWeb func(context.Context, *web.SearchRequest) ([]*web.SearchResult, error)
 
 type research struct {
 	store  *store
@@ -44,11 +44,12 @@ func (r *research) searchWeb(ctx context.Context, input web.SearchRequest) (wire
 	if err != nil {
 		return wire.SearchResponse{}, errors.Join(&framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid search request"}, err)
 	}
-	response, err := r.search(ctx, prepared)
+	results, err := r.search(ctx, prepared)
 	if err != nil {
 		return wire.SearchResponse{}, err
 	}
-	if err := response.ValidateFor(prepared); err != nil {
+	response, err := web.NewSearchResponse(prepared, results)
+	if err != nil {
 		return wire.SearchResponse{}, err
 	}
 	encoded, err := json.Marshal(response)
@@ -76,11 +77,12 @@ func (r *research) fetchPage(ctx context.Context, input web.FetchRequest) (captu
 	if err := capture.ValidateURL(prepared.URL); err != nil {
 		return capture.Page{}, err
 	}
-	response, err := r.fetch(ctx, prepared)
+	content, err := r.fetch(ctx, prepared)
 	if err != nil {
 		return capture.Page{}, err
 	}
-	if err := response.ValidateFor(prepared); err != nil {
+	response, err := web.NewFetchResponse(prepared, content)
+	if err != nil {
 		return capture.Page{}, err
 	}
 	document, err := capture.NewDocument(capture.Content{URL: prepared.URL, Format: response.Format, Text: response.Content})

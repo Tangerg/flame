@@ -122,14 +122,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
   }, 30_000);
 
   it("carries catalog reasoning capabilities and an exact effort into provider execution", async () => {
-    const openAIModels = await fixture.client.models.list("openai");
-    expect(openAIModels.data).toContainEqual(
+    const anthropicModels = await fixture.client.models.list("anthropic");
+    expect(anthropicModels.data).toContainEqual(
       expect.objectContaining({
-        id: "gpt-5.6-sol",
-        provider: "openai",
+        id: "claude-opus-5-5",
+        provider: "anthropic",
         capabilities: expect.objectContaining({
           reasoning: true,
-          reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
+          reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
           reasoningDefaultLevel: "medium",
           inputModalities: expect.arrayContaining(["text", "image"]),
           outputModalities: expect.arrayContaining(["text"]),

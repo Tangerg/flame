@@ -6,9 +6,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 var (
@@ -53,7 +53,7 @@ func NewBaseURL(value string) (BaseURL, error) {
 		strings.IndexFunc(value, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) >= 0 {
 		return BaseURL{}, errBaseURLInvalid
 	}
-	endpoint, err := httporigin.ParseEndpoint(value)
+	endpoint, err := httpguard.ParseEndpoint(value)
 	if err != nil || endpoint.HasQuery() || endpoint.HasFragment() {
 		return BaseURL{}, errBaseURLInvalid
 	}

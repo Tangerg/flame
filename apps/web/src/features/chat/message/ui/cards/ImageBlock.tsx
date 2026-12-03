@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useT } from "@/lib/i18n/index";
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
 import { ImageNotice, ButtonPrimitive } from "@flame/ui";
-import { inlineImageSize, isInlineImage } from "@/foundation/imageExport";
+import { inlineImageSize, isInlineImage } from "@/lib/inlineImage";
 import { radius } from "@flame/ui/tokens.stylex";
 const ib = stylex.create({
   frame: {

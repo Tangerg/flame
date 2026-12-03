@@ -13,10 +13,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/capture"
+	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 
@@ -151,10 +151,9 @@ func (s seatbeltRunner) Run(ctx context.Context, dir string, input toolshell.Inp
 	cmd := exec.CommandContext(runCtx, confined.Name, confined.Args...)
 	cmd.Dir = realDir
 	cmd.Env = confined.Env
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	// Cancellation and normal teardown share one signal. After a successful kill,
-	// Darwin may report EPERM while the group contains only exiting processes.
-	stop := sync.OnceValue(func() error { return killProcessGroup(cmd) })
+	procgroup.Prepare(cmd)
+	// Cancellation and normal teardown share one signal to the group.
+	stop := sync.OnceValue(func() error { return procgroup.Stop(cmd) })
 	cmd.Cancel = stop
 	cmd.WaitDelay = sandboxProcessWaitDelay
 	stdout, stderr := capture.NewWriter(MaxCommandOutputBytes), capture.NewWriter(MaxCommandOutputBytes)
@@ -180,18 +179,4 @@ func (s seatbeltRunner) Run(ctx context.Context, dir string, input toolshell.Inp
 		runErr = fmt.Errorf("sandbox: start command: %w", err)
 	}
 	return out, errors.Join(runErr, cleanupErr)
-}
-
-func killProcessGroup(cmd *exec.Cmd) error {
-	if cmd.Process == nil {
-		return os.ErrProcessDone
-	}
-	err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	if errors.Is(err, syscall.ESRCH) {
-		return os.ErrProcessDone
-	}
-	if err == nil {
-		return nil
-	}
-	return fmt.Errorf("sandbox: stop command descendants: %w", err)
 }

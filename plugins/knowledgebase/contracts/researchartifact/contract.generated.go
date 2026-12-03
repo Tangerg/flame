@@ -1,4 +1,4 @@
-// Code generated from the research artifact contract. DO NOT EDIT.
+// Code generated from the Deliverables research artifact contract. DO NOT EDIT.
 package researchartifact
 
 import (

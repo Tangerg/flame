@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 const defaultTranscriptRetain = 24
@@ -57,7 +57,7 @@ type Runtime struct {
 }
 
 func (r Runtime) Validate() error {
-	endpoint, err := httporigin.ParseEndpoint(r.Endpoint)
+	endpoint, err := httpguard.ParseEndpoint(r.Endpoint)
 	if err != nil || endpoint.HasQuery() || endpoint.HasFragment() {
 		return errors.New("runtime.endpoint must be an HTTP or HTTPS URL without credentials, query, or fragment")
 	}

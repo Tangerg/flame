@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/process"
@@ -17,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 
 	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/scope/httpguard"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -554,7 +554,7 @@ func validatePackageCommand(command string) error {
 // URL user information is structurally a credential, and package bytes are public,
 // so a credential reaches a server only through an input.
 func validatePackageEndpoint(raw string) error {
-	endpoint, err := httporigin.ParseEndpoint(raw)
+	endpoint, err := httpguard.ParseEndpoint(raw)
 	if err != nil {
 		return fmt.Errorf("%w: package server URL: %w", ErrInvalid, err)
 	}

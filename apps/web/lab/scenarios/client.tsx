@@ -1,12 +1,12 @@
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
-import { createImageExport } from "@/foundation/imageExport";
+import { createImageExport } from "@/platform/imageExport";
 import { createGoals } from "@/features/goal/application/goals";
 import { GoalProvider } from "@/features/goal/public/goals";
 import { ApplicationCalloutLabels } from "@/app/calloutLabels";
 import { IMAGE_FILENAME_STEM } from "@/app/product";
 import { type ReactNode } from "react";
 import { type FlameClient } from "@flame/runtime-client";
-import { createMemoryNavigator } from "@/lib/navigation.testkit";
+import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { createBrowserHost } from "@/platform/browserHost";
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
 import {

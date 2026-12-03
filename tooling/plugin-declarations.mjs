@@ -1,9 +1,6 @@
 import { glob, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import {
-  pluginManifestName,
-  readPackageManifest,
-} from "../plugins/scripts/build.mjs";
+import { pluginManifestName, readPackageManifest } from "./plugins/build.mjs";
 
 export async function projectDeclarationProtocols(repository) {
   const projection = join(

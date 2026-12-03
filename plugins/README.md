@@ -158,7 +158,7 @@ cannot satisfy that request.
 Build target-specific packages from the repository's local `go.work`:
 
 ```sh
-node plugins/scripts/build-packages.mjs --os darwin --arch arm64 --output /absolute/new/packages
+node tooling/plugins/build-packages.mjs --os darwin --arch arm64 --output /absolute/new/packages
 ```
 
 The output directory must not exist. Native backend compilation accepts Darwin,
@@ -293,8 +293,8 @@ Each backend owns its changes and their receipt.
 Export one complete plugin outside the checkout:
 
 ```sh
-node plugins/scripts/build-author-kit.mjs --plugin guardrails --module-path example.com/author/guardrails --output /absolute/new/author --offline
-node plugins/scripts/build-author-kit.mjs --plugin usagereports --output /absolute/new/typescript-author --offline
+node tooling/plugins/build-author-kit.mjs --plugin guardrails --module-path example.com/author/guardrails --output /absolute/new/author --offline
+node tooling/plugins/build-author-kit.mjs --plugin usagereports --output /absolute/new/typescript-author --offline
 ```
 
 Go authors own their explicit module namespace. TypeScript authors need no Go

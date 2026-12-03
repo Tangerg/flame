@@ -62,8 +62,9 @@ The actual exported `DesktopHost` receiver methods own the native IPC entrance.
 refinements. `cmd/bridgegen` reads those declarations without compiling Wails,
 reuses the SDK's pure `wiregen` Schema/TypeScript renderer and emits the Web method,
 type and Zod projection. Unsupported types or schema keywords fail generation.
-The notification permission projection is generated in Web foundation so Browser
-does not depend on the native platform adapter.
+The component SDK owns the notification permission vocabulary. The bridge
+keeps its own closed values, and the generated schema's SDK type annotation
+fails type checking if Desktop could report a value the SDK does not define.
 On macOS, authorization reads the operating system's full notification setting.
 Desktop asks for permission only while that setting is undecided, then reads
 the same setting again. Wails owns the request, delivery and opened callbacks.
@@ -78,13 +79,12 @@ From `apps/desktop`, regenerate the bridge with:
 
 ```sh
 go run ./cmd/bridgegen --source . --receiver DesktopHost \
-  --out ../web/src/platform/desktop.generated.ts \
-  --foundation ../../packages/component-sdk/src/notificationAuthorization.generated.ts
+  --out ../web/src/platform/desktop.generated.ts
 ```
 
 The generator is pure and runs on Linux as well as macOS. The repository's
 `make check-generated` and `tooling/integration` compare the actual generator
-output with both checked-in Web projections byte for byte. Full service binding and native I/O still require
+output with the checked-in Web projection byte for byte. Full service binding and native I/O still require
 `make check-native` on macOS. The Web adapter owns
 in-flight bootstrap sharing, endpoint normalization, cancellation translation and unmeasured
 window geometry; the generator does not replace those behaviors. Browser uses its

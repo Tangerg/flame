@@ -2,7 +2,7 @@ package wire
 
 import (
 	"github.com/Tangerg/flame/plugins/guardrails/internal/guardrail"
-	"github.com/Tangerg/scope/core/jsonschema"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 type ReplaceInput struct {

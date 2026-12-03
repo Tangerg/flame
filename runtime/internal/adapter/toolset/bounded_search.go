@@ -17,8 +17,8 @@ import (
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 
 	"github.com/Tangerg/frame"
-	"github.com/Tangerg/scope/core/jsonschema"
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/jsonschema"
 	"github.com/samber/lo"
 )
 

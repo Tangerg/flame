@@ -12,13 +12,12 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
-	"github.com/Tangerg/flame/packages/go-sdk/httpresponse"
 	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/frame"
 	sdk "github.com/Tangerg/go-sdk/mcp"
+	"github.com/Tangerg/scope/httpguard"
 	"golang.org/x/oauth2"
 )
 
@@ -203,10 +202,11 @@ var (
 )
 
 func endpointHTTPClient(lifetime context.Context, connection mcpserver.HTTPConnection, oauth oauthAuthorization) (*http.Client, error) {
-	origin, err := httporigin.Parse(connection.URL)
+	endpoint, err := httpguard.ParseEndpoint(connection.URL)
 	if err != nil {
 		return nil, err
 	}
+	origin := endpoint.Origin()
 	transport := &headerRoundTripper{
 		lifetime:              lifetime,
 		origin:                origin,
@@ -221,7 +221,7 @@ func endpointHTTPClient(lifetime context.Context, connection mcpserver.HTTPConne
 
 type headerRoundTripper struct {
 	lifetime              context.Context
-	origin                httporigin.Origin
+	origin                httpguard.Origin
 	authorization         string
 	oauth                 oauthAuthorization
 	headers               map[string]string
@@ -239,7 +239,7 @@ func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 	}
 	response, err := h.base.RoundTrip(request)
 	if response != nil {
-		httpresponse.LimitBody(response, httpresponse.DocumentOrEvents, h.maxResponseFrameBytes, errMCPResponseFrameTooLarge)
+		httpguard.FrameLimit{MaxBytes: h.maxResponseFrameBytes, TooLarge: errMCPResponseFrameTooLarge}.Limit(response, httpguard.BodyDocumentOrEvents)
 	}
 	return response, err
 }
@@ -318,7 +318,7 @@ func rejectAuthorizationChallenge(response *http.Response) error {
 }
 
 func (h *headerRoundTripper) validateTarget(target *url.URL) error {
-	origin, err := httporigin.FromURL(target)
+	origin, err := httpguard.NewOrigin(target)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errCrossOrigin, err)
 	}

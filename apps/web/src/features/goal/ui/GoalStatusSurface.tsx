@@ -24,13 +24,13 @@ import { GoalEditorTarget } from "@/features/goal/public/editorTarget";
 import {
   GOAL_STATUS_I18N,
   goalReasonLabel,
-  goalCanChangeStatus,
-  goalCanEdit,
   goalCreatedAtMillis,
-  goalIsActive,
-} from "@/features/goal/application/goalStatusPresentation";
+} from "@/features/goal/ui/goalStatusPresentation";
 import {
   GOAL_MATERIAL,
+  goalCanChangeStatus,
+  goalCanEdit,
+  goalIsActive,
   type GoalMaterial,
   type GoalReadModel,
 } from "@/features/goal/application/goalReadModel";

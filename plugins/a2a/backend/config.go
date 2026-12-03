@@ -9,11 +9,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
-	"github.com/Tangerg/flame/packages/go-sdk/httpresponse"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	scopea2a "github.com/Tangerg/scope/a2a"
+	"github.com/Tangerg/scope/httpguard"
 
 	framevalue "github.com/Tangerg/frame/value"
 )
@@ -78,7 +77,7 @@ func newAgent(spec agentSpec) (agent, error) {
 	}
 	slices.Sort(origins)
 	origins = slices.Compact(origins)
-	client := httpresponse.NewClient(maxResponseBytes, errResponseLimit)
+	client := httpguard.FrameLimit{MaxBytes: maxResponseBytes, TooLarge: errResponseLimit}.Client()
 	client.Timeout = rpcTimeout
 	return agent{
 		info:      wire.Agent{Name: spec.Name, Description: spec.Description},
@@ -89,17 +88,17 @@ func newAgent(spec agentSpec) (agent, error) {
 
 const maxEndpointBytes = 8192
 
-func parseEndpoint(raw string) (*url.URL, httporigin.Origin, error) {
+func parseEndpoint(raw string) (*url.URL, httpguard.Origin, error) {
 	if len(raw) == 0 || len(raw) > maxEndpointBytes || strings.TrimSpace(raw) != raw {
-		return nil, httporigin.Origin{}, errors.New("a2a: invalid endpoint URL")
+		return nil, httpguard.Origin{}, errors.New("a2a: invalid endpoint URL")
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Fragment != "" {
-		return nil, httporigin.Origin{}, errors.New("a2a: invalid endpoint URL")
+		return nil, httpguard.Origin{}, errors.New("a2a: invalid endpoint URL")
 	}
-	origin, err := httporigin.FromURL(u)
+	origin, err := httpguard.NewOrigin(u)
 	if err != nil {
-		return nil, httporigin.Origin{}, errors.New("a2a: endpoint requires an HTTP(S) origin without URL credentials")
+		return nil, httpguard.Origin{}, errors.New("a2a: endpoint requires an HTTP(S) origin without URL credentials")
 	}
 	return u, origin, nil
 }

@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/scope/httpguard"
 	"golang.org/x/oauth2"
 )
 
@@ -152,7 +152,7 @@ func (s storedOAuthToken) validate() error {
 }
 
 func validateStoredOAuthURL(field, raw string) error {
-	if _, err := httporigin.ParseEndpoint(raw); err != nil {
+	if _, err := httpguard.ParseEndpoint(raw); err != nil {
 		return fmt.Errorf("mcp oauth: stored %s is not an absolute HTTP(S) URL", field)
 	}
 	return nil

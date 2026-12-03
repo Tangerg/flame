@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type Connection interface {
@@ -48,7 +48,7 @@ func (c HTTPConnection) validate() error {
 	if c.URL == "" {
 		return fmt.Errorf("URL is required for streamableHttp transport")
 	}
-	if _, err := httporigin.ParseEndpoint(c.URL); err != nil {
+	if _, err := httpguard.ParseEndpoint(c.URL); err != nil {
 		return fmt.Errorf("invalid HTTP endpoint: %w", err)
 	}
 	return ValidateHTTPHeaders(c.Authorization, c.Headers)

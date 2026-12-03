@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type EndpointPolicy struct {
@@ -37,7 +37,7 @@ func (p EndpointPolicy) ValidateOverride(raw string) error {
 	if raw == "" {
 		return nil
 	}
-	endpoint, err := httporigin.ParseEndpoint(raw)
+	endpoint, err := httpguard.ParseEndpoint(raw)
 	if err != nil || endpoint.HasFragment() || endpoint.HasQuery() {
 		return ErrEndpointOverride
 	}
@@ -52,7 +52,7 @@ func (p EndpointPolicy) EffectivePath(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	endpoint, err := httporigin.ParseEndpoint(raw)
+	endpoint, err := httpguard.ParseEndpoint(raw)
 	if err != nil || endpoint.HasQuery() || endpoint.HasFragment() {
 		return ""
 	}

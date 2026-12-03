@@ -62,10 +62,10 @@ Each open discovery file retains the complete list published when it was opened.
 Publishers serialize each module's discovery scan and list replacement.
 
 ```sh
-node plugins/scripts/build-author-kit.mjs \
+node tooling/plugins/build-author-kit.mjs \
   --plugin memory --module-path example.com/author/memory \
   --output /absolute/new/memory-author --revision HEAD
-node plugins/scripts/build-author-kit.mjs \
+node tooling/plugins/build-author-kit.mjs \
   --plugin usagereports --output /absolute/new/typescript-author --revision HEAD
 ```
 

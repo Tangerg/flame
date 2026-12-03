@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
+	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 
 	framevalue "github.com/Tangerg/frame/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -29,13 +30,21 @@ func runBackendProtocol(args []string) error {
 	flags := flag.NewFlagSet("flame-sdk backend-protocol", flag.ContinueOnError)
 	nodeRelease := flags.String("node-release", "", "managed Node release manifest")
 	out := flags.String("out", "", "protocol JSON output file")
+	mcpOut := flags.String("mcp-out", "", "MCP backend protocol JSON output file")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *nodeRelease == "" || *out == "" {
-		return fmt.Errorf("node-release and out are required")
+	if flags.NArg() != 0 || *nodeRelease == "" || *out == "" || *mcpOut == "" {
+		return fmt.Errorf("node-release, out and mcp-out are required")
 	}
-	return generateBackendProtocol(*nodeRelease, *out)
+	if err := generateBackendProtocol(*nodeRelease, *out); err != nil {
+		return err
+	}
+	mcpProtocol, err := pluginmcp.ProtocolJSON()
+	if err != nil {
+		return err
+	}
+	return writeProjection(*mcpOut, mcpProtocol)
 }
 
 func generateBackendProtocol(nodeReleasePath, output string) error {
@@ -74,8 +83,12 @@ func generateBackendProtocol(nodeReleasePath, output string) error {
 	if err != nil {
 		return err
 	}
+	return writeProjection(output, append(data, '\n'))
+}
+
+func writeProjection(output string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(output), filesystem.SharedDirectoryMode); err != nil {
 		return err
 	}
-	return os.WriteFile(output, append(data, '\n'), filesystem.SharedFileMode)
+	return os.WriteFile(output, data, filesystem.SharedFileMode)
 }

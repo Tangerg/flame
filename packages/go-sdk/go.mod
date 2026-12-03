@@ -16,9 +16,12 @@ require (
 	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
+	golang.org/x/tools v0.52.0
 )
 
 require (
+	github.com/Tangerg/scope/httpguard v0.0.0
+	github.com/Tangerg/scope/jsonschema v0.0.0
 	github.com/Tangerg/scope/otel v0.66.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect

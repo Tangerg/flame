@@ -24,7 +24,7 @@ func PrepareFirstPartyPackages(ctx context.Context, deployment localruntime.Dist
 	if !ok {
 		return fmt.Errorf("locate first-party test sources")
 	}
-	script := filepath.Join(filepath.Dir(file), "../../..", "plugins", "scripts", "build-packages.mjs")
+	script := filepath.Join(filepath.Dir(file), "../../..", "tooling", "plugins", "build-packages.mjs")
 	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()

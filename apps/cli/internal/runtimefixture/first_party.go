@@ -35,7 +35,7 @@ func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distrib
 	if err := node.Run(); err != nil {
 		return fmt.Errorf("prepare pinned Node companion: %w", err)
 	}
-	script := filepath.Join(repository, "plugins", "scripts", "build-packages.mjs")
+	script := filepath.Join(repository, "tooling", "plugins", "build-packages.mjs")
 	command := exec.CommandContext(ctx, nodeExecutable, script, "--preset", filepath.Join(filepath.Dir(file), "preset.json"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {

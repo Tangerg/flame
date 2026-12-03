@@ -904,10 +904,10 @@ inside Runtime.
 ## Model choices
 
 [`model`](../model/README.md) owns the immutable provider/model/reasoning choice
-and atomic patch rules shared with Runtime. [`model/catalog`](../model/catalog/README.md)
-admits known effort levels and input modalities from the released Scope catalog.
-Authors use these public packages directly; role configuration, endpoint evidence
-and execution budgets retain their respective owners.
+and atomic patch rules shared with Runtime. Runtime admits known effort levels and
+input modalities against the released Scope catalog when it executes the choice.
+Role configuration, endpoint evidence and execution budgets retain their
+respective owners.
 
 ## Lifecycle hook sources
 

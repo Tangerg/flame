@@ -22,7 +22,7 @@
   "scripts": {
     "check": "make check",
     "generate": "make generate",
-    "test:tooling": "node --test tooling/*.test.mjs"
+    "test:tooling": "node --test tooling/*.test.mjs tooling/plugins/*.test.mjs"
   },
   "devDependencies": {
     "prettier": "^3.9.10",

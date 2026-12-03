@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/scope/core/jsonschema"
+import "github.com/Tangerg/scope/jsonschema"
 
 const (
 	MaxBodyRunes  = 65536

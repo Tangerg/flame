@@ -3,8 +3,7 @@ import {
   type SlashCommandContext,
   type SlashCommandHandler,
 } from "@/features/composer/public/types";
-import { type GoalMaterial } from "@/features/goal/application/goalReadModel";
-import { goalCanResume } from "@/features/goal/application/goalStatusPresentation";
+import { goalCanResume, type GoalMaterial } from "@/features/goal/application/goalReadModel";
 import type { StartGoalRequest } from "@flame/runtime-client/wire";
 import {
   type CompleteGoalSubmission,

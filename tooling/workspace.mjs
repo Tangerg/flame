@@ -54,16 +54,16 @@ async function generateRuntimeContract(repository, env) {
     go(
       [
         "run",
-        "./wireenum",
+        "./protocol/internal/enumgen",
         "--source",
         dirname(enumVocabulary),
         "--out",
         enumVocabulary,
       ],
-      "tooling",
+      "packages/go-sdk",
     );
     await writeFile(overlay, JSON.stringify({ Replace: { [validator]: "" } }));
-    go(["generate", "./scopewire", "./plugin/mcp"], "packages/go-sdk");
+    go(["generate", "./scopewire"], "packages/go-sdk");
     go(
       [
         "run",
@@ -73,6 +73,8 @@ async function generateRuntimeContract(repository, env) {
         "../local-runtime/node-release.json",
         "--out",
         "../backend-sdk/src/protocol.generated.json",
+        "--mcp-out",
+        "../backend-sdk/src/mcp/protocol.generated.json",
       ],
       "packages/go-sdk",
     );
@@ -112,7 +114,8 @@ async function generateRuntimeContract(repository, env) {
       [
         "generate",
         "./analysis/contractgen/quotes",
-        "./researchartifact/cmd/descriptor",
+        "./deliverables/contractgen/researchartifact/cmd/descriptor",
+        "./knowledgebase/contractgen",
       ],
       "plugins",
     );
@@ -147,15 +150,7 @@ async function generateRuntimeContract(repository, env) {
         "plugins",
       );
     }
-    go(
-      [
-        "run",
-        "./cmd/pluginbrowsergen",
-        "--out",
-        "../packages/go-sdk/protocol/plugin_browser.generated.go",
-      ],
-      "runtime",
-    );
+    go(["generate", "./protocol"], "packages/go-sdk");
     const contractgen = join(temporary, "contractgen");
     go(["build", "-o", contractgen, "./cmd/contractgen"], "runtime");
     run(
@@ -187,7 +182,7 @@ async function generateRuntimeContract(repository, env) {
 }
 
 export async function generate(repository = root) {
-  run("node", ["plugins/scripts/generate-runtime-profile.mjs"], repository);
+  run("node", ["tooling/plugins/generate-runtime-profile.mjs"], repository);
   await buildShared(repository);
   const { generatePresentation } = await import("./presentation.mjs");
   await generatePresentation(repository);
@@ -229,7 +224,7 @@ export async function generate(repository = root) {
     "plugins",
   );
   go(["generate", "./internal/testsupport"], "runtime");
-  go(["generate", "./nodequalification", "./integration"], "tooling");
+  go(["generate", "./internal/firstparty"], "tooling");
   go(["generate", "./..."], "apps/cli");
   go(["generate", "./..."], "examples/plugins/reviews/backend");
   go(
@@ -242,8 +237,6 @@ export async function generate(repository = root) {
       "DesktopHost",
       "--out",
       "../web/src/platform/desktop.generated.ts",
-      "--foundation",
-      "../../packages/component-sdk/src/notificationAuthorization.generated.ts",
     ],
     "apps/desktop",
   );

@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/httporigin"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type Authentication struct {
@@ -83,7 +83,7 @@ func (s *Server) trustedLoopbackRequest(r *http.Request) bool {
 	if !bare {
 		return false
 	}
-	origin, err := httporigin.FromURL(u)
+	origin, err := httpguard.NewOrigin(u)
 	return (err == nil && origin == requestOrigin) || slices.Contains(s.corsOrigins, origins[0])
 }
 
@@ -118,19 +118,19 @@ func validBearer(header, expected string) bool {
 	return subtle.ConstantTimeCompare([]byte(got), []byte(expected)) == 1
 }
 
-func localRequestOrigin(r *http.Request) (httporigin.Origin, bool) {
+func localRequestOrigin(r *http.Request) (httpguard.Origin, bool) {
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"
 	}
-	endpoint, err := httporigin.ParseEndpoint(scheme + "://" + r.Host)
+	endpoint, err := httpguard.ParseEndpoint(scheme + "://" + r.Host)
 	if err != nil || endpoint.URL().Path != "" || endpoint.HasQuery() || endpoint.HasFragment() || !endpoint.Loopback() {
-		return httporigin.Origin{}, false
+		return httpguard.Origin{}, false
 	}
 	if local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok {
 		_, actualPort, err := net.SplitHostPort(local.String())
 		if err != nil || endpoint.Port() != actualPort {
-			return httporigin.Origin{}, false
+			return httpguard.Origin{}, false
 		}
 	}
 	return endpoint.Origin(), true

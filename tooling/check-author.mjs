@@ -133,7 +133,7 @@ try {
       name === "memory" ? "memory author 作者" : name,
     );
     run("node", [
-      "plugins/scripts/build-author-kit.mjs",
+      "tooling/plugins/build-author-kit.mjs",
       "--plugin",
       name,
       ...(!managed
