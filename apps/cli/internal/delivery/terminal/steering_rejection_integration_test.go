@@ -87,7 +87,7 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	host.Shows(t, draft)
 	host.Shows(t, "workbench: commit workbench state")
 	finishModel()
-	waitForSteeringState(t, ctx, "the original run to finish", func() (bool, error) {
+	waitForTerminalState(t, ctx, "the original run to finish", func() (bool, error) {
 		snapshot, err := connection.GetSession(ctx, source.ID)
 		_, active := snapshot.ActiveRun()
 		return !active, err
@@ -101,7 +101,7 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	case <-ctx.Done():
 		t.Fatal("Runtime did not answer the original steering request", context.Cause(ctx))
 	}
-	waitForSteeringState(t, ctx, "the refused steer to leave the Workbench journal", func() (bool, error) {
+	waitForTerminalState(t, ctx, "the refused steer to leave the Workbench journal", func() (bool, error) {
 		_, pending := currentStore().PendingSteer(source.ID)
 		return !pending, nil
 	})
@@ -147,27 +147,6 @@ func openSteeringModel(t *testing.T) (string, <-chan struct{}, func()) {
 	t.Cleanup(provider.Close)
 	t.Cleanup(finishModel)
 	return provider.URL, entered, finishModel
-}
-
-func waitForSteeringState(t *testing.T, ctx context.Context, label string, read func() (bool, error)) {
-	t.Helper()
-	const probeInterval = 20 * time.Millisecond
-	probe := time.NewTicker(probeInterval)
-	defer probe.Stop()
-	for {
-		ready, err := read()
-		if err != nil {
-			t.Fatalf("read %s: %v", label, err)
-		}
-		if ready {
-			return
-		}
-		select {
-		case <-probe.C:
-		case <-ctx.Done():
-			t.Fatalf("waiting for %s: %v", label, context.Cause(ctx))
-		}
-	}
 }
 
 type heldTerminalSteerDispatch struct {

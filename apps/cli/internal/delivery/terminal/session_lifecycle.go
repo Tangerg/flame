@@ -24,7 +24,6 @@ type sessionRoot interface {
 	enterSessionHealth()
 	dismissModals()
 	dismissCompletion()
-	cancelPluginCommands(pluginIDs ...string)
 	followRuntimeChanges()
 	requireRuntimeFeature(feature string) error
 }
@@ -209,8 +208,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 		l.state.freshness = sessionObserved
 	}
 	l.prepareSessionProjectionReplacement(s.snapshot.Session, s.projection.conversation)
-	l.root.cancelPluginCommands()
-	l.tasks.operations.CancelScope(sessionOperationScope)
+	l.tasks.operations.CancelSession()
 	l.root.dismissCompletion()
 	l.setActiveSession(s.snapshot.Session)
 	l.queue.ReleasePreparation(previousSessionID)

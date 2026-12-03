@@ -64,7 +64,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 	host.Shows(t, draft)
 	host.Shows(t, "workbench: commit workbench state")
 	close(release)
-	waitForSteeringState(t, ctx, "the accepted steer to leave the Workbench journal", func() (bool, error) {
+	waitForTerminalState(t, ctx, "the accepted steer to leave the Workbench journal", func() (bool, error) {
 		_, pending := currentStore().PendingSteer(source.ID)
 		return !pending, nil
 	})

@@ -100,7 +100,7 @@ func (s *readingSearch) Current(result readingSearchResult) bool {
 
 // Subscribe and capture the committed layout on the UI owner. Dispatching an
 // observation does not invalidate the frame it just observed.
-func (s *readingSearch) listen(ctx context.Context, tasks taskRunner, lease operationLease, content func() *base.Transcript, accept func(readingSearchResult)) {
+func (s *readingSearch) listen(ctx context.Context, tasks taskRunner, lease *operationLease, content func() *base.Transcript, accept func(readingSearchResult)) {
 	for {
 		var changes <-chan struct{}
 		if err := tasks.dispatch.Dispatch(ctx, func() error {

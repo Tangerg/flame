@@ -89,13 +89,13 @@ func (r *runs) restorePendingResume() {
 }
 
 func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
-	r.tasks.operations.GoSession(resumeRecoveryOperation, func(ctx context.Context, lease operationLease) {
+	r.tasks.operations.GoSession(resumeRecoveryOperation, func(ctx context.Context, lease *operationLease) {
 		_, err := runworkflow.RecoverPendingResume(ctx, r.runtime, pending, r.replayPolicy)
 		if context.Cause(ctx) != nil {
 			return
 		}
 		_ = r.tasks.deliver(ctx, func() {
-			if !r.tasks.operations.Current(lease) || !r.tasks.operations.Release(lease) {
+			if !r.tasks.operations.Release(lease) {
 				return
 			}
 			if err == nil || errors.Is(err, conversation.ErrOpeningRetired) {
@@ -114,13 +114,13 @@ func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
 
 func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
 	command := pending.Command
-	r.tasks.operations.GoSession(pendingRunRecoveryOperation, func(ctx context.Context, lease operationLease) {
+	r.tasks.operations.GoSession(pendingRunRecoveryOperation, func(ctx context.Context, lease *operationLease) {
 		_, err := runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
 		if context.Cause(ctx) != nil {
 			return
 		}
 		_ = r.tasks.deliver(ctx, func() {
-			if !r.tasks.operations.Current(lease) || r.link.terminalClosed() || r.session.current.ID != command.SessionID ||
+			if r.link.terminalClosed() || r.session.current.ID != command.SessionID ||
 				!r.tasks.operations.Release(lease) {
 				return
 			}

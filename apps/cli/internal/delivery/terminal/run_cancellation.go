@@ -80,13 +80,13 @@ func (r *runs) stageOpeningCancellation() (workbench.PendingRun, bool, error) {
 }
 
 func (r *runs) reconcileCanceledStart(pending workbench.PendingRun) {
-	r.tasks.operations.GoSession(pendingRunRecoveryOperation, func(ctx context.Context, lease operationLease) {
+	r.tasks.operations.GoSession(pendingRunRecoveryOperation, func(ctx context.Context, lease *operationLease) {
 		opened, err := runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
 		if context.Cause(ctx) != nil {
 			return
 		}
 		_ = r.tasks.deliver(ctx, func() {
-			if !r.tasks.operations.Current(lease) || r.link.terminalClosed() || r.session.current.ID != pending.Command.SessionID ||
+			if r.link.terminalClosed() || r.session.current.ID != pending.Command.SessionID ||
 				!r.tasks.operations.Release(lease) {
 				return
 			}
@@ -160,7 +160,7 @@ func (r *runs) cancelRuntime(target conversation.CancelRun) {
 	}
 
 	r.execution.pendingCancel = &pending
-	r.tasks.operations.Go(cancelRunOperation, func(ownerCtx context.Context, lease operationLease) {
+	r.tasks.operations.Go(cancelRunOperation, func(ownerCtx context.Context, lease *operationLease) {
 		err := r.cancelRootRun(ownerCtx, target, pending.replay)
 		_ = r.tasks.deliver(ownerCtx, func() {
 			r.handleRuntimeCancellation(lease, pending, err)
@@ -199,7 +199,7 @@ func (r *runs) cancelRootRun(
 }
 
 func (r *runs) handleRuntimeCancellation(
-	lease operationLease,
+	lease *operationLease,
 	pending pendingCancellation,
 	err error,
 ) {

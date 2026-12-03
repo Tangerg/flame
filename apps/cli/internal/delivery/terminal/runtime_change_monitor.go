@@ -23,7 +23,7 @@ func (a *app) followRuntimeChanges() {
 	if a.runtimeSupports(protocol.FeatureGit) {
 		repository = a.workspaces
 	}
-	a.operations.Go(runtimeChangesOperation, func(ctx context.Context, lease operationLease) {
+	a.operations.Go(runtimeChangesOperation, func(ctx context.Context, lease *operationLease) {
 		deliver := func(apply func()) error {
 			return a.tasks.deliver(ctx, func() {
 				if a.operations.Current(lease) && !a.closed && a.lifecycle.state.current.Workspace.Path == workspacePath {

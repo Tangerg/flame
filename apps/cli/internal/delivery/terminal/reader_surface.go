@@ -112,7 +112,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 }
 
 func (r *readerSurface) listenForSearch() {
-	r.tasks.operations.Go(readerSearchOperation, func(ctx context.Context, lease operationLease) {
+	r.tasks.operations.Go(readerSearchOperation, func(ctx context.Context, lease *operationLease) {
 		r.pane.search.listen(ctx, r.tasks, lease, func() *base.Transcript { return r.pane.content }, r.pane.acceptSearch)
 	})
 }

@@ -10,14 +10,12 @@ import (
 type localExtensions struct {
 	host           *extensions.Host
 	issues         []extensions.SourceIssue
-	running        commandOperationRegistry
 	tasks          taskRunner
 	session        *sessionState
 	localDirectory string
 	status         *statusView
 
 	notify          func(string)
-	closed          func() bool
 	commandsChanged func()
 }
 
@@ -58,7 +56,7 @@ func (e *localExtensions) ReloadPlugin(id string) {
 		e.notify(err.Error())
 		return
 	}
-	e.cancelPluginCommands(affected...)
+	e.tasks.operations.CancelPluginCommands(affected)
 	results, err := e.host.Reload(id)
 	e.commandsChanged()
 	if err != nil {
@@ -88,7 +86,7 @@ func (e *localExtensions) UnloadPlugin(id string) {
 		e.notify(err.Error())
 		return
 	}
-	e.cancelPluginCommands(affected...)
+	e.tasks.operations.CancelPluginCommands(affected)
 	err = e.host.Unload(id)
 	e.commandsChanged()
 	if err != nil {
