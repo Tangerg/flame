@@ -5939,9 +5939,56 @@ boundaries, scoped formatting and `git diff --check` passed. Existing
 installations select the regenerated resource through the package rollout.
 [Lab reproduction](lab/README.md#use)
 
-Next, open the failure details at native zoom and switch the reader between
-the Dock and the main area. Check that the popup and its focus follow the
-visible owner and that the retained reader resumes at its prior position.
+#### Keep the end of a reader in view when its width changes
+
+At `1c6ae2f2b`, open the retained `module-019.ts` after the recorded
+branch-read failure. Scroll the patch to its final lines and **Comparison
+details**, then open it full width and close it. The same Diff view returns,
+but the final lines and details have moved below the viewport. In the
+Chinese dark scene at Actual Size, the Dock body went from 597/597 px
+to 238/239 px in the main area and returned at 496/597 px. The numerator
+is the scroll position and the denominator is its native limit.
+
+The workbench keeps the Panel mounted across the change. The bounded
+Panel body reads its endpoint before a visible compact/page transition
+and restores it at the first resize observation. At React's layout
+commit, the returning viewport was still 869 px wide and had only 180 px
+of vertical range. The settled Dock body was 308 px wide. A one-shot
+observer uses the settled layout and retires with a superseded or hidden
+viewport. The native body remains the scroll-position owner.
+[Resize Observer](https://drafts.csswg.org/resize-observer/#resize-observer-interface)
+
+Signed Wails used the recorded 65-file Workspace Lab with an isolated
+long branch failure. The window was 1121 × 950 with a 320 px Diff Dock
+and 18 px text.
+
+- Chinese dark with Blue (`#3B82F6`) and full motion returned to 597/597 px,
+  with the final code and `比较详情` visible. Opening full width retired the
+  details popup and focused the main reader. Close focused the Dock reader.
+  Scrolling back to the start in main returned at 0 px. Two Escapes from
+  the reopened popup returned to the trigger and the exact file row.
+  `module-0` and the continued draft `保留侧栏阅读草稿 继续` both survived.
+- English light with motion off went from 633/633 px to 239/239 px and
+  back to 633/633 px. Shift-Tab and Return activated the full-width Close
+  button. At native 200%, Page Down reached the final marker inside the
+  popup while the Diff body stayed at 240 px. Restoring Actual Size
+  preserved popup focus. Escape returned it to **Read failed**.
+- The bounded Skills catalog kept `runtime` and its last matching row
+  through 2284/2284 px, 2316/2316 px and 2284/2284 px. Opening
+  `runtime-review-079` started its document at the top. Escape restored
+  the exact row and the catalog's end.
+
+The portable UI package check, full Web check with 276 tests including
+isolated Runtime, 26 bundle tests, five Lab documents, locale and startup
+projections, plugin resources and linkage, signed Desktop packaging and
+Go checks passed. Native VoiceOver speech and Pinyin composition remain
+unverified.
+
+At 13 px the same retained reader fits completely in main. Its position
+goes from 138/138 px in the Dock to 0/0 px in main and returns at 0/138 px.
+The next batch should follow that endpoint through the fitting viewport
+and verify the difference between entering full width from the start
+and from the end.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

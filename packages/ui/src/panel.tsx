@@ -1,11 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 import {
+  Component,
   createContext,
+  useCallback,
   useContext,
+  useRef,
   type ComponentPropsWithRef,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from "react";
+import { useContentVisible } from "./content-visibility";
 import { CARD_SURFACE } from "./control-surface";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
 import { clsx } from "clsx";
@@ -263,6 +268,90 @@ export function PanelHost({
   return <PanelHostContext value={density}>{children}</PanelHostContext>;
 }
 
+interface PanelBodyLayoutProps {
+  viewport: RefObject<HTMLDivElement | null> | undefined;
+  compact: boolean;
+  visible: boolean;
+  children: ReactNode;
+}
+
+class PanelBodyLayout extends Component<
+  PanelBodyLayoutProps,
+  unknown,
+  HTMLDivElement | null
+> {
+  private pendingEnd?: { body: HTMLDivElement; observer: ResizeObserver };
+
+  // Measure the old end before density changes let the browser clamp the offset.
+  override getSnapshotBeforeUpdate(previous: PanelBodyLayoutProps) {
+    const { viewport, compact, visible } = this.props;
+    if (
+      !visible ||
+      !previous.visible ||
+      previous.compact === compact ||
+      previous.viewport !== viewport
+    )
+      return null;
+
+    const body = viewport?.current;
+    if (!body?.isConnected) return null;
+    const { clientHeight, scrollHeight, scrollTop } = body;
+    const end = scrollHeight - clientHeight;
+    return clientHeight > 0 && end > 0 && scrollTop > 0 && end - scrollTop <= 1
+      ? body
+      : null;
+  }
+
+  override componentDidUpdate(
+    previous: PanelBodyLayoutProps,
+    _state: unknown,
+    body: HTMLDivElement | null,
+  ) {
+    const { viewport, compact, visible } = this.props;
+    if (
+      this.pendingEnd &&
+      (this.pendingEnd.body !== viewport?.current ||
+        previous.compact !== compact ||
+        previous.visible !== visible)
+    )
+      this.cancelEndRestore();
+
+    if (!body?.isConnected || body !== viewport?.current) return;
+    // The host can finish sizing its panes after this component's layout commit.
+    const observer = new ResizeObserver(() => {
+      if (this.pendingEnd?.observer !== observer) return;
+      this.cancelEndRestore();
+      if (
+        !this.props.visible ||
+        body !== this.props.viewport?.current ||
+        !body.isConnected ||
+        body.clientHeight <= 0
+      )
+        return;
+
+      body.scrollTo({
+        top: body.scrollHeight - body.clientHeight,
+        behavior: "instant",
+      });
+    });
+    this.pendingEnd = { body, observer };
+    observer.observe(body);
+  }
+
+  override componentWillUnmount() {
+    this.cancelEndRestore();
+  }
+
+  private cancelEndRestore() {
+    this.pendingEnd?.observer.disconnect();
+    this.pendingEnd = undefined;
+  }
+
+  override render() {
+    return this.props.children;
+  }
+}
+
 export function Panel({
   children,
   label,
@@ -289,6 +378,24 @@ export function Panel({
     bounded && styles.viewportPanel,
   );
   const compact = useContext(PanelHostContext) === "compact";
+  const visible = useContentVisible();
+  const body = useRef<HTMLDivElement>(null);
+  const attachBody = useCallback(
+    (node: HTMLDivElement | null) => {
+      body.current = node;
+      if (typeof bodyViewportRef === "function") {
+        const cleanup = bodyViewportRef(node);
+        if (cleanup)
+          return () => {
+            body.current = null;
+            cleanup();
+          };
+      } else if (bodyViewportRef) {
+        bodyViewportRef.current = node;
+      }
+    },
+    [bodyViewportRef],
+  );
   return (
     <section
       {...props}
@@ -312,16 +419,22 @@ export function Panel({
               {controls}
             </div>
           )}
-          <div
-            ref={bodyViewportRef}
-            data-slot="panel-body"
-            role={namedBody ? "region" : undefined}
-            aria-labelledby={namedBody ? bodyViewportLabelledBy : undefined}
-            tabIndex={bounded ? (namedBody ? 0 : -1) : undefined}
-            {...stylex.props(styles.body, bounded && styles.bodyViewport)}
+          <PanelBodyLayout
+            viewport={bounded ? body : undefined}
+            compact={compact}
+            visible={visible}
           >
-            {children}
-          </div>
+            <div
+              ref={attachBody}
+              data-slot="panel-body"
+              role={namedBody ? "region" : undefined}
+              aria-labelledby={namedBody ? bodyViewportLabelledBy : undefined}
+              tabIndex={bounded ? (namedBody ? 0 : -1) : undefined}
+              {...stylex.props(styles.body, bounded && styles.bodyViewport)}
+            >
+              {children}
+            </div>
+          </PanelBodyLayout>
         </HeadingLevel>
       </div>
     </section>
