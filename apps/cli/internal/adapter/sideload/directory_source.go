@@ -180,47 +180,28 @@ type commandDeclaration struct {
 }
 
 type commandManifest struct {
-	Name      string                    `json:"name"`
-	Title     string                    `json:"title"`
-	Aliases   []string                  `json:"aliases"`
-	Arguments string                    `json:"arguments"`
-	Timeout   commandTimeoutDeclaration `json:"timeoutSeconds,omitzero"`
+	Name      string         `json:"name"`
+	Title     string         `json:"title"`
+	Aliases   []string       `json:"aliases"`
+	Arguments string         `json:"arguments"`
+	Timeout   jsontext.Value `json:"timeoutSeconds,omitzero"`
 }
 
-type commandTimeoutDeclaration struct {
-	present bool
-	seconds int
-}
-
-func (d commandTimeoutDeclaration) IsZero() bool { return !d.present }
-
-func (d commandTimeoutDeclaration) MarshalJSON() ([]byte, error) {
-	return json.Marshal(d.seconds)
-}
-
-func (d *commandTimeoutDeclaration) UnmarshalJSON(encoded []byte) error {
-	if string(encoded) == "null" {
-		return errors.New("plugin command timeout must be an integer")
-	}
-	var seconds int
-	if err := json.Unmarshal(encoded, &seconds); err != nil {
-		return fmt.Errorf("plugin command timeout: %w", err)
-	}
-	d.present, d.seconds = true, seconds
-	return nil
-}
-
-func (d commandTimeoutDeclaration) resolve(name string) (time.Duration, error) {
-	if !d.present {
-		if d.seconds != 0 {
-			return 0, fmt.Errorf("command %q absent timeout carries seconds", name)
-		}
+func commandTimeout(name string, value jsontext.Value) (time.Duration, error) {
+	if len(value) == 0 {
 		return defaultCommandTimeout, nil
 	}
-	if d.seconds <= 0 || d.seconds > int(maxCommandTimeout/time.Second) {
+	if value.Kind() == 'n' {
+		return 0, fmt.Errorf("command %q timeout must be an integer", name)
+	}
+	var seconds int
+	if err := json.Unmarshal(value, &seconds); err != nil {
+		return 0, fmt.Errorf("command %q timeout: %w", name, err)
+	}
+	if seconds <= 0 || seconds > int(maxCommandTimeout/time.Second) {
 		return 0, fmt.Errorf("command %q timeout must be between 1 and %.0f seconds", name, maxCommandTimeout.Seconds())
 	}
-	return time.Duration(d.seconds) * time.Second, nil
+	return time.Duration(seconds) * time.Second, nil
 }
 
 func readPlugin(directory string) (extensions.Plugin, bool, error) {
@@ -414,7 +395,7 @@ func compileCommand(
 	if err != nil {
 		return extensions.SlashCommand{}, err
 	}
-	timeout, err := declared.Timeout.resolve(name)
+	timeout, err := commandTimeout(name, declared.Timeout)
 	if err != nil {
 		return extensions.SlashCommand{}, err
 	}
