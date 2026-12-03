@@ -1176,7 +1176,8 @@ hidden material and replacement Tool identities retain their own focus. The grou
 adds no Tab stop, deferred restoration or result lifecycle state.
 
 Selected subagent readers keep the complete task purpose and sibling identity
-visible in their header. Overview rows retain their compact summaries. Each
+visible in their header. Compact task openers include the enclosing delegation
+title after the visible row label and status in their accessible name. Each
 visited run keeps its reader while the Subagents view is mounted for the
 current session, so returning through the overview preserves its reading
 position and local disclosures. The selected reader alone receives interaction

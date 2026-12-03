@@ -6375,6 +6375,41 @@ Web typecheck, 93 contracts, 26 bundle tests, the five Lab documents and
 `git diff --check` passed. The recorded outcomes exercise the rendered
 focus paths through the fixture's cancellation entry.
 
+#### Distinguish compact delegated task openers
+
+In Workspace `dock-subagents` at `d4c5986d`, canceling Verify inside Audit
+and canceling Audit from the conversation produced two visible openers
+named `Subagent Canceled The isolated fixture canceled this run.` Their
+groups named the two different tasks. Both Chromium and signed Wails
+exposed identical button names.
+
+`DelegatedRunLink` includes the existing delegation title as visually hidden
+content for compact rows whose group carries that title. The visible label
+and status lead the button's accessible name, followed by the task title and
+any reason. This uses native button naming and the same task label already
+used for cancellation.
+[WCAG Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html)
+
+- Chromium found one named opener each for `run_child` and `run_nested`.
+  After Verify was canceled, Return opened Verify and Back focused its
+  overview row. The visible transcript titles read `Subagent`.
+- Signed Wails at Actual Size exposed both canceled task names along with
+  their status and reason. The keyboard opened Verify from its focused row
+  and returned to the matching overview entry. A pointer click opened
+  Verify from Audit after both runs were canceled, and Command-L resumed
+  the exact draft.
+- In Simplified Chinese dark at 18 px, Chromium exposed the delegation
+  title, the visible `子智能体 2 / 4` label and the error reason together.
+  Return opened the Run for member two. A single-run overview row included
+  its visible task name once.
+
+After main advanced to `fb76f8ed9`, the Chromium and Wails replays passed
+against the rebuilt candidate. Web typecheck, 933 keys across eight locales,
+bootstrap, component resources, production module linkage, the Go and Web
+boundary checks, 93 contracts, 26 bundle tests, the five Lab documents and
+`git diff --check` passed. The replay uses the recorded cancellation fixture
+and native accessibility tree.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

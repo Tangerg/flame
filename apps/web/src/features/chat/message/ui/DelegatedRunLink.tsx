@@ -112,6 +112,7 @@ export function DelegatedRunLink({
               </span>
             }
           />
+          {taskLabelInParent && taskLabel && <span className="sr-only">{taskLabel}</span>}
           {model.detail && (
             <span {...stylex.props(vocab.muted, vocab.truncate, typeStep.uiXs)}>
               {model.detail}
