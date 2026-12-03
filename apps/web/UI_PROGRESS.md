@@ -6115,12 +6115,56 @@ issues. Web typecheck, 93 Web contract tests, 26 bundle tests,
 five Lab documents, signed Desktop packaging and Desktop Go checks
 passed.
 
-In the formatted `reading-guide.md` preview, Code block 31 scrolls on
-its own CodeBody. At a 334 px code width it pans to 381 px. A pointer
-drag widens it to 457 px and clamps it to 258 px. Dragging back leaves
-258 px at the original width. The same formatted file's Back to Files
-returned focus to its exact row in the list.
-[CodeBody](../../packages/ui/src/code-block.tsx)
+#### Keep inline code at the reading column during Dock changes
+
+At `09a21c8ec`, a horizontal wheel pans Code block 31 in the formatted
+`reading-guide.md` preview to 381 px at a 334 px code width. Widening
+the Dock to a 457 px code width clamps it to 258 px. Returning the
+width leaves the same node at 258 px. The recorded long conversation
+also loses its 241.5 px position when the Dock is hidden and shown.
+
+[CodeBody](../../packages/ui/src/code-block.tsx) and
+[PierreFile](src/lib/highlight/PierreFile.tsx) now share the same
+[horizontal viewport tracking](../../packages/ui/src/scroll-region.tsx).
+Each uses its own scroll element and content lifetime. The browser
+projects the last chosen offset into the new range. A deliberate pan
+within the settled width chooses a new offset. Changing the code or
+its wrap mode retires the old offset. The outer viewport, ref and
+focus target continue to serve the same source.
+[CSSOM View element scrolling](https://www.w3.org/TR/cssom-view/#scroll-an-element)
+
+- Signed Wails at Actual Size, English light at 14 px with motion off.
+  Home and End on the focused Dock separator returned Code block 31
+  through 378/440, 319/319 and 378/440 px. Left while widened chose
+  279/319 px and narrowing kept 279/440 px. Word wrap fitted the code,
+  and unwrapping resumed at the leading column. Back to Files focused
+  the exact `reading-guide.md` row. Command-L continued the draft.
+- Signed Wails in Chinese dark at 18 px with Blue (`#3B82F6`) and full
+  motion. The standalone source column for `DockResizer.tsx` still
+  returned through 129/232, 0/0 and 129/232 px.
+- Chromium wheel and pointer drag returned Code block 31 through 381,
+  258 and 381 px. Mesurer measured the border box at 337.50, 460.51
+  and 337.50 px. The conversation's third code block returned through
+  241.5, 0 and 241.5 px with focus on the same Dock toggle.
+
+In `table-reading`, the conversation's Table content independently
+returned through horizontal offsets of 40, 0 and 40 px. Its vertical
+position returned through 360, 256 and 360 px.
+
+Portable UI and icons, Web typecheck, published plugin resource
+reproduction, the 93 Web contract tests, the 26 Web bundle tests, the
+five Lab documents, signed Desktop packaging and Desktop Go checks
+passed. Earlier contract runs reached the five-second schema compilation
+limit. The focused baseline and final full run passed with the same
+configuration.
+
+Next, open the activity group in `tool-shells` and expand the recorded
+`Run the session suite` result. The result stays open through a Dock
+hide and show. Its Tool output preview goes from an offset of 70/70 px
+at a 429 px viewport to 0/0 px at 718 px and returns to 0/70 px. Focus
+stays on the Dock toggle. Inspect the
+[recorded output reader](../../plugins/tool-results/component/recorded-output.tsx)
+and exercise both preview and full output.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

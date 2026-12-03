@@ -70,6 +70,51 @@ function horizontalPlacement(region: HTMLElement, target: Element) {
   return { frame, displacement };
 }
 
+export function trackHorizontalScroll(viewport: HTMLElement) {
+  let width = viewport.clientWidth;
+  let position = viewport.scrollLeft;
+  let projected = position;
+  let active = true;
+
+  const onScroll = () => {
+    // Layout can clamp the native position before ResizeObserver measures the viewport.
+    if (
+      width <= 0 ||
+      viewport.clientWidth !== width ||
+      viewport.scrollWidth <= width
+    )
+      return;
+    const left = viewport.scrollLeft;
+    if (left === projected) return;
+    position = left;
+    projected = left;
+  };
+
+  const measure = () => {
+    if (!active || !viewport.isConnected) return;
+    const nextWidth = viewport.clientWidth;
+    if (nextWidth === width) return;
+    width = nextWidth;
+    if (width <= 0) return;
+    // Let the browser project the saved position into its actual fractional range.
+    if (viewport.scrollLeft !== position)
+      viewport.scrollTo({ left: position, behavior: "instant" });
+    projected = viewport.scrollLeft;
+  };
+
+  const observer = new ResizeObserver(measure);
+  observer.observe(viewport);
+  viewport.addEventListener("scroll", onScroll, { passive: true });
+  return {
+    measure,
+    disconnect() {
+      active = false;
+      observer.disconnect();
+      viewport.removeEventListener("scroll", onScroll);
+    },
+  };
+}
+
 // Some native hosts do not pan a focused scroller with arrows, so the reader owns the transition.
 export function scrollWithHorizontalArrow(
   event: KeyboardEvent<HTMLElement>,

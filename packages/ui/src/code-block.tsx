@@ -2,6 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx as cn } from "clsx";
 import { Copy, UnfoldHorizontal, WrapText } from "@flame/icons/react";
 import {
+  useCallback,
+  useLayoutEffect,
   useRef,
   useSyncExternalStore,
   type ComponentPropsWithRef,
@@ -17,7 +19,10 @@ import {
   scrollReaderWithForeignSelection,
   selectAllInReader,
 } from "./reader-selection";
-import { scrollWithHorizontalArrow } from "./scroll-region";
+import {
+  scrollWithHorizontalArrow,
+  trackHorizontalScroll,
+} from "./scroll-region";
 import {
   literalSourceStyles,
   useCodeSource,
@@ -235,9 +240,31 @@ export function CodeBody({
   const wrapped = useCodeWrap();
   const Source = useCodeSource();
   const selectionContentRef = useRef<Element | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const attachViewport = useCallback(
+    (node: HTMLDivElement | null) => {
+      viewport.current = node;
+      if (typeof ref === "function") {
+        const cleanup = ref(node);
+        if (cleanup)
+          return () => {
+            viewport.current = null;
+            cleanup();
+          };
+      } else if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref],
+  );
+  useLayoutEffect(() => {
+    const body = viewport.current;
+    if (wrapped || !body) return;
+    return trackHorizontalScroll(body).disconnect;
+  }, [children, language, wrapped]);
   return (
     <div
-      ref={ref}
+      ref={attachViewport}
       dir="ltr"
       role="region"
       aria-label={label}

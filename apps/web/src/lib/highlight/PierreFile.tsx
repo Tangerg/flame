@@ -9,6 +9,7 @@ import {
   markQuoteLine,
   markReaderLine,
   selectAllInReader,
+  trackHorizontalScroll,
   type CodeSourceProps,
 } from "@flame/ui";
 import {
@@ -152,47 +153,6 @@ function releaseReaderRefs(
   for (const ref of refs) if (ref) ref.current = null;
 }
 
-function trackSourceScroll(code: HTMLElement, identity: object) {
-  let width = code.clientWidth;
-  let position = code.scrollLeft;
-  let projected = position;
-  let active = true;
-
-  const onScroll = () => {
-    // Layout can clamp the native position before ResizeObserver measures the column.
-    if (width <= 0 || code.clientWidth !== width || code.scrollWidth <= width) return;
-    const left = code.scrollLeft;
-    if (left === projected) return;
-    position = left;
-    projected = left;
-  };
-
-  const measure = () => {
-    if (!active || !code.isConnected) return;
-    const nextWidth = code.clientWidth;
-    if (nextWidth === width) return;
-    width = nextWidth;
-    if (width <= 0) return;
-    // Let the browser project the saved position into its actual fractional range.
-    if (code.scrollLeft !== position) code.scrollTo({ left: position, behavior: "instant" });
-    projected = code.scrollLeft;
-  };
-
-  const observer = new ResizeObserver(measure);
-  observer.observe(code);
-  code.addEventListener("scroll", onScroll, { passive: true });
-  return {
-    code,
-    identity,
-    measure,
-    disconnect() {
-      active = false;
-      observer.disconnect();
-      code.removeEventListener("scroll", onScroll);
-    },
-  };
-}
-
 export function PierreFile({
   presentation = "standalone",
   source,
@@ -242,7 +202,9 @@ export function PierreFile({
     () => (isCodeBlock ? null : { file, served }),
     [file, isCodeBlock, served],
   );
-  const codeScroll = useRef<ReturnType<typeof trackSourceScroll> | null>(null);
+  const codeScroll = useRef<
+    (ReturnType<typeof trackHorizontalScroll> & { code: HTMLElement; identity: object }) | null
+  >(null);
   useLayoutEffect(() => {
     // A new source can be waiting on Pierre before its next post-render callback.
     const previous = codeScroll.current;
@@ -294,7 +256,9 @@ export function PierreFile({
         } else {
           previous?.disconnect();
           codeScroll.current =
-            sourceIdentity && code ? trackSourceScroll(code, sourceIdentity) : null;
+            sourceIdentity && code
+              ? { code, identity: sourceIdentity, ...trackHorizontalScroll(code) }
+              : null;
         }
         if (selectionContentRef) {
           selectionContentRef.current = code && endLine !== undefined ? columnContent(code) : code;

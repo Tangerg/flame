@@ -378,6 +378,9 @@ share this frame without adding another wrapper or reading policy.
 A consumer's `styles` override merges on that same viewport.
 Compact Tool inspectors retain their smaller existing bound. Highlighting changes
 only the child `code`, preserving the reading region, scroll position and focus.
+The unwrapped code viewport keeps its horizontal reading position when a width
+change temporarily reduces the available scroll range. A deliberate pan updates
+the position at the current width.
 The literal remains natively selectable even inside an otherwise non-selectable
 host. With the region focused, Ctrl/Cmd+A selects the presented code.
 Host renderers can expose their mounted source boundary through

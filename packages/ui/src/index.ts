@@ -109,7 +109,11 @@ export {
   Tile,
 } from "./records";
 export { Disclosure } from "./disclosure";
-export { ScrollRegion, scrollWithHorizontalArrow } from "./scroll-region";
+export {
+  ScrollRegion,
+  scrollWithHorizontalArrow,
+  trackHorizontalScroll,
+} from "./scroll-region";
 export { ComparisonCell, ComparisonTable } from "./comparison-table";
 export { useFieldVisibility } from "./field-visibility";
 export {
