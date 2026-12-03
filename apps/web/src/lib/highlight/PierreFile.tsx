@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useRef, type ClipboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type ClipboardEvent, type RefObject } from "react";
 import { File, useWorkerPool, type FileOptions } from "@pierre/diffs/react";
 import { registerCustomCSSVariableTheme, type FileContents } from "@pierre/diffs";
 import { useScheme } from "@/lib/appearance";
@@ -152,6 +152,47 @@ function releaseReaderRefs(
   for (const ref of refs) if (ref) ref.current = null;
 }
 
+function trackSourceScroll(code: HTMLElement, identity: object) {
+  let width = code.clientWidth;
+  let position = code.scrollLeft;
+  let projected = position;
+  let active = true;
+
+  const onScroll = () => {
+    // Layout can clamp the native position before ResizeObserver measures the column.
+    if (width <= 0 || code.clientWidth !== width || code.scrollWidth <= width) return;
+    const left = code.scrollLeft;
+    if (left === projected) return;
+    position = left;
+    projected = left;
+  };
+
+  const measure = () => {
+    if (!active || !code.isConnected) return;
+    const nextWidth = code.clientWidth;
+    if (nextWidth === width) return;
+    width = nextWidth;
+    if (width <= 0) return;
+    // Let the browser project the saved position into its actual fractional range.
+    if (code.scrollLeft !== position) code.scrollTo({ left: position, behavior: "instant" });
+    projected = code.scrollLeft;
+  };
+
+  const observer = new ResizeObserver(measure);
+  observer.observe(code);
+  code.addEventListener("scroll", onScroll, { passive: true });
+  return {
+    code,
+    identity,
+    measure,
+    disconnect() {
+      active = false;
+      observer.disconnect();
+      code.removeEventListener("scroll", onScroll);
+    },
+  };
+}
+
 export function PierreFile({
   presentation = "standalone",
   source,
@@ -197,6 +238,19 @@ export function PierreFile({
   const root = useRef<ShadowRoot | null>(null);
   const presentedIntent = useRef<{ file: FileContents; intent: object } | null>(null);
   const served = useMemo<ServedRange>(() => ({ startLine, endLine }), [startLine, endLine]);
+  const sourceIdentity = useMemo(
+    () => (isCodeBlock ? null : { file, served }),
+    [file, isCodeBlock, served],
+  );
+  const codeScroll = useRef<ReturnType<typeof trackSourceScroll> | null>(null);
+  useLayoutEffect(() => {
+    // A new source can be waiting on Pierre before its next post-render callback.
+    const previous = codeScroll.current;
+    if (previous && previous.identity !== sourceIdentity) {
+      previous.disconnect();
+      codeScroll.current = null;
+    }
+  }, [sourceIdentity]);
   const options = useMemo<FileOptions<undefined, undefined>>(
     () => ({
       ...CODE_RENDERING,
@@ -207,6 +261,8 @@ export function PierreFile({
       unsafeCSS: isCodeBlock ? CODE_BLOCK_APPEARANCE : undefined,
       onPostRender: (node, _instance, phase) => {
         if (phase === "unmount") {
+          codeScroll.current?.disconnect();
+          codeScroll.current = null;
           root.current = null;
           releaseReaderRefs(selectionContentRef, sourceScrollRef);
           onContentRendered?.(node, null);
@@ -232,6 +288,14 @@ export function PierreFile({
             presentedIntent.current = { file, intent };
           }
         }
+        const previous = codeScroll.current;
+        if (previous?.code === code && previous.identity === sourceIdentity) {
+          previous.measure();
+        } else {
+          previous?.disconnect();
+          codeScroll.current =
+            sourceIdentity && code ? trackSourceScroll(code, sourceIdentity) : null;
+        }
         if (selectionContentRef) {
           selectionContentRef.current = code && endLine !== undefined ? columnContent(code) : code;
         }
@@ -250,6 +314,7 @@ export function PierreFile({
       intent,
       shouldCenterTarget,
       file,
+      sourceIdentity,
       selectionContentRef,
       onContentRendered,
       sourceScrollRef,

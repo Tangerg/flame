@@ -6078,12 +6078,49 @@ first focused rerun. The two files with remaining timeouts then passed
 all seven tests on both the untouched baseline and the candidate at the
 original deadlines.
 
-In the recorded `dock-file` scene, three Right presses with the source
-focused reveal the end of line 6 in `DockResizer.tsx`. After Open full
-width and Close, the same file and highlighted line return with the
-initial columns visible, clipping the line ending again. Use that
-horizontal reading position as the next file-preview check.
-[File reader input](src/features/workspace/ui/files/FileReader.tsx)
+#### Keep horizontal place in standalone file source
+
+At `c2a92773c`, three Right presses in the recorded `dock-file` source
+move `DockResizer.tsx` to 129/232 px. Opening full width fits the code
+at 0/0. Closing returns the same source column and marked line 6 at
+0/232 px, clipping the columns the user was reading. A direct Dock
+resize similarly leaves a 341 px position clamped at 232 px after
+the narrow width returns.
+
+[PierreFile](src/lib/highlight/PierreFile.tsx) tracks the chosen offset
+at the live standalone code column. A width observation asks the
+browser to scroll to that offset and reads back its physical position.
+Scroll events from the width change or restoration leave the chosen
+offset in place. Movement within the settled range updates it.
+The file content and served range identify the read. Replacing the
+source or retiring the source column disconnects its observation.
+[CSSOM View element scrolling](https://drafts.csswg.org/cssom-view/#scroll-an-element)
+
+- Signed Wails at Actual Size, 1121 × 950, English light at 14 px with
+  motion off. The same line returned through 129/232, 0/0 and
+  129/232 px after keyboard Close and after clicking Close. The panel
+  regained focus. Going to Files and opening `go.mod` started its own
+  column at 0/232 px. Command-L continued the exact unsent draft.
+- Chinese dark at 18 px with Blue (`#3B82F6`) and full motion.
+  Home and End kept separator focus and moved through 341/353,
+  232/232 and 341/353 px. A Left press after widening chose 188/232 px.
+  Narrowing kept 188/353 px. The highlighted line and Chinese draft
+  survived the resize.
+- Chromium horizontal wheel and presentation clicks returned the same
+  column through 170.5, 0 and 170.5 px. Mesurer measured the live
+  source wrapper at 494.51, 997.01 and 494.51 px.
+
+The scoped interface review found no new focus, layout or motion
+issues. Web typecheck, 93 Web contract tests, 26 bundle tests,
+five Lab documents, signed Desktop packaging and Desktop Go checks
+passed.
+
+In the formatted `reading-guide.md` preview, Code block 31 scrolls on
+its own CodeBody. At a 334 px code width it pans to 381 px. A pointer
+drag widens it to 457 px and clamps it to 258 px. Dragging back leaves
+258 px at the original width. The same formatted file's Back to Files
+returned focus to its exact row in the list.
+[CodeBody](../../packages/ui/src/code-block.tsx)
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
