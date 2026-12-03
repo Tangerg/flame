@@ -34,32 +34,30 @@ const (
 	maxCommandTitleBytes      = 256
 )
 
-type DirectorySource struct {
-	directories []string
+type Discovery struct {
+	Plugins []extensions.Plugin
+	Issues  []error
 }
 
-func New(directories []string) DirectorySource {
-	return DirectorySource{directories: slices.Clone(directories)}
-}
-
-func (DirectorySource) ID() string { return "sideload" }
-
-func (d DirectorySource) Discover(ctx context.Context) (extensions.SourceResult, error) {
-	discovery := directoryDiscovery{
-		scannedRoots: make(map[string]struct{}, len(d.directories)),
+func Discover(ctx context.Context, directories []string) (Discovery, error) {
+	scan := directoryDiscovery{
+		scannedRoots: make(map[string]struct{}, len(directories)),
 		seenPlugins:  make(map[string]struct{}),
 	}
-	for _, configured := range d.directories {
+	for _, directory := range directories {
 		if err := context.Cause(ctx); err != nil {
-			return extensions.SourceResult{}, err
+			return Discovery{}, err
 		}
-		discovery.scanRoot(configured)
+		scan.scanRoot(directory)
 	}
-	return discovery.sourceResult, nil
+	if err := context.Cause(ctx); err != nil {
+		return Discovery{}, err
+	}
+	return scan.result, nil
 }
 
 type directoryDiscovery struct {
-	sourceResult extensions.SourceResult
+	result       Discovery
 	scannedRoots map[string]struct{}
 	seenPlugins  map[string]struct{}
 }
@@ -70,7 +68,7 @@ func (d *directoryDiscovery) scanRoot(configured string) {
 		return
 	}
 	if err != nil {
-		d.sourceResult.Issues = append(d.sourceResult.Issues, fmt.Errorf("resolve plugin directory %q: %w", configured, err))
+		d.result.Issues = append(d.result.Issues, fmt.Errorf("resolve plugin directory %q: %w", configured, err))
 		return
 	}
 	rootKey := pathKey(root)
@@ -80,7 +78,7 @@ func (d *directoryDiscovery) scanRoot(configured string) {
 	d.scannedRoots[rootKey] = struct{}{}
 	entries, err := readDirectoryEntries(root)
 	if err != nil {
-		d.sourceResult.Issues = append(d.sourceResult.Issues, err)
+		d.result.Issues = append(d.result.Issues, err)
 		return
 	}
 	d.discover(root)
@@ -122,29 +120,25 @@ func (d *directoryDiscovery) discoverChild(root string, entry os.DirEntry) {
 	path := filepath.Join(root, entry.Name())
 	directory, err := canonicalDirectory(path)
 	if err != nil {
-		d.sourceResult.Issues = append(d.sourceResult.Issues, fmt.Errorf("resolve plugin directory %q: %w", path, err))
+		d.result.Issues = append(d.result.Issues, fmt.Errorf("resolve plugin directory %q: %w", path, err))
 		return
 	}
 	d.discover(directory)
 }
 
 func (d *directoryDiscovery) discover(directory string) {
-	discoverDirectory(&d.sourceResult, d.seenPlugins, directory)
-}
-
-func discoverDirectory(result *extensions.SourceResult, seen map[string]struct{}, directory string) {
 	key := pathKey(directory)
-	if _, duplicate := seen[key]; duplicate {
+	if _, duplicate := d.seenPlugins[key]; duplicate {
 		return
 	}
-	seen[key] = struct{}{}
+	d.seenPlugins[key] = struct{}{}
 	plugin, ok, err := readPlugin(directory)
 	if err != nil {
-		result.Issues = append(result.Issues, err)
+		d.result.Issues = append(d.result.Issues, err)
 		return
 	}
 	if ok {
-		result.Plugins = append(result.Plugins, plugin)
+		d.result.Plugins = append(d.result.Plugins, plugin)
 	}
 }
 
@@ -465,5 +459,3 @@ func compileAliases(name string, declared []string, seen map[string]struct{}) ([
 	}
 	return aliases, nil
 }
-
-var _ extensions.Source = DirectorySource{}

@@ -196,8 +196,8 @@ and aliases. Unloading removes the package and its dependents. Reload appends
 their commands in dependency order after packages that stayed active.
 Terminal cancels provider-owned executions before changing that provider's lifecycle.
 
-`adapter/sideload` reads trusted local packages and translates bounded process
-I/O into this command contract without importing terminal delivery. Built-in
+`adapter/sideload` scans the configured `plugins.directories` for trusted local
+packages and translates bounded process I/O into the command contract. Built-in
 transcript and Tool rendering belong directly to terminal delivery.
 
 The terminal's `/plugins` combines a projection of the CLI command host with

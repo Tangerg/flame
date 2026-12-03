@@ -141,7 +141,7 @@ type appConfig struct {
 	snapshot         conversation.SessionSnapshot
 
 	pluginHost     *extensions.Host
-	pluginIssues   []extensions.SourceIssue
+	pluginIssues   []error
 	attachments    *attachment.Resolver
 	initialDraft   authoring.Message
 	recoveredSteer runworkflow.SteerResult

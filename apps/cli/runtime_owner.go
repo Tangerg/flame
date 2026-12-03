@@ -5,8 +5,6 @@ import (
 	"os"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
-	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/cmd"
@@ -47,7 +45,7 @@ func runtimeDependencies(owner *runtimebinding.Owner, stateDirectory string) cmd
 func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalRequest, openWorkbench func(settings.Runtime, string) (*workbench.Store, error)) terminal.Config {
 	profile := connection.Profile()
 	configured := request.Settings.Clone()
-	cfg := terminal.Config{
+	return terminal.Config{
 		Runtime: connection, RuntimeProfile: profile,
 		Workspaces: connection, Changes: connection, Transfers: connection, Usage: connection, ModelConfig: connection,
 		Goals: connection, Skills: connection, MCP: connection, Plugins: connection,
@@ -56,10 +54,8 @@ func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalR
 		Feedback:      connection.Feedback(),
 		ClientVersion: cmd.Version(), SessionID: request.SessionID, Workspace: request.Workspace,
 		InitialPrompt: request.InitialPrompt, Settings: configured, LocalDirectory: request.LocalDirectory,
-		PluginSources: []extensions.Source{sideload.New(configured.Plugins.Directories)},
 		OpenWorkbench: func() (*workbench.Store, error) {
 			return openWorkbench(configured.Runtime, profile.IdempotencyLimits().Namespace)
 		},
 	}
-	return cfg
 }

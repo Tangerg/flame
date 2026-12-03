@@ -14,8 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
-	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 )
 
@@ -38,7 +36,7 @@ func TestTerminalLocalCommandsFollowPluginAndSessionLifetimes(t *testing.T) {
 	}
 	connection, source := openSessionNavigationRuntime(t)
 	config := sessionNavigationConfig(connection, connection, source)
-	config.PluginSources = []extensions.Source{sideload.New([]string{root})}
+	config.Settings.Plugins.Directories = []string{root}
 	host, stop, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)

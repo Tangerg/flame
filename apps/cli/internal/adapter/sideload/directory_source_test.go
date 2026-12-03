@@ -66,7 +66,7 @@ printf '%s\n' '{"protocol":2,"message":"read local notes"}'
 			t.Fatal(err)
 		}
 	}
-	discovered, err := extensions.Discover(t.Context(), sideload.New([]string{root}))
+	discovered, err := sideload.Discover(t.Context(), []string{root})
 	if err != nil || len(discovered.Plugins) != 1 || len(discovered.Issues) != 0 {
 		t.Fatalf("discover local packages: %+v, %v", discovered, err)
 	}
@@ -97,7 +97,7 @@ printf '%s\n' '{"protocol":2,"message":"read local notes"}'
 	if err := os.WriteFile(manifestPath, []byte(missingEntry), 0600); err != nil {
 		t.Fatal(err)
 	}
-	discovered, err = extensions.Discover(t.Context(), sideload.New([]string{root}))
+	discovered, err = sideload.Discover(t.Context(), []string{root})
 	if err != nil || len(discovered.Plugins) != 0 || len(discovered.Issues) != 1 {
 		t.Fatalf("package with a different entry = %+v, %v", discovered, err)
 	}
@@ -129,7 +129,7 @@ func TestLocalCommandOwnershipAcrossReload(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	discovered, err := extensions.Discover(t.Context(), sideload.New([]string{root}))
+	discovered, err := sideload.Discover(t.Context(), []string{root})
 	if err != nil || len(discovered.Issues) != 0 {
 		t.Fatalf("discover: %v, %v", discovered.Issues, err)
 	}

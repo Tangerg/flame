@@ -46,7 +46,7 @@ func localPluginSections(local *localExtensions) []toolSection {
 		lines = append(lines, line, "  "+status.Source)
 	}
 	for _, issue := range local.issues {
-		lines = append(lines, fmt.Sprintf("failed   source:%s · %v", issue.Source, issue.Err))
+		lines = append(lines, fmt.Sprintf("failed   source:sideload · %v", issue))
 	}
 	if len(lines) == 0 {
 		lines = append(lines, "No local command packages.")

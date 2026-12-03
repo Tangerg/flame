@@ -9,7 +9,7 @@ import (
 
 type localExtensions struct {
 	host           *extensions.Host
-	issues         []extensions.SourceIssue
+	issues         []error
 	tasks          taskRunner
 	session        *sessionState
 	localDirectory string
@@ -32,7 +32,7 @@ func (e *localExtensions) registerCommands(catalog *commandCatalog) {
 	}
 }
 
-func unloadedPluginsNotice(results []extensions.LifecycleResult, issues []extensions.SourceIssue) string {
+func unloadedPluginsNotice(results []extensions.LifecycleResult, issues []error) string {
 	unloaded := len(issues)
 	for _, result := range results {
 		if result.Phase != extensions.PluginLoaded {
