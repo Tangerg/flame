@@ -6101,6 +6101,31 @@ first focused rerun. The two files with remaining timeouts then passed
 all seven tests on both the untouched baseline and the candidate at the
 original deadlines.
 
+#### Switch between matching paths at the narrow Diff limit
+
+At `10bd1985d`, Workspace `dock-files` with `agent-state=table-reading`
+and `review-files=12` used `review-path` to put two files named
+`module-010.ts` in different directories. Filtering by the basename
+left two rows whose button names included their complete directories.
+
+- In Chromium dark at 18 px, End on the Conversation separator set a
+  320 px Dock. The unwrapped code measured 3269 px in a 280 px viewport.
+  Right moved the code 28 px and kept the diff scrollport focused. Word
+  wrap reduced the code extent to 280 px. Next opened the second matching
+  path, and Return at its disabled Next control stayed on that file.
+  Back returned to the selected row with the filter. Back to conversation
+  restored the original Review button and kept the draft.
+- Signed Wails at Actual Size used the same appearance and the narrow
+  separator limit. Pointer opening and keyboard Next identified the two
+  paths by their directories. Return at the disabled Next control kept
+  the short-path file selected. Back focused that exact row in the filtered
+  list. Escape returned to the original conversation action, and Command-L
+  resumed the exact draft.
+
+`make setup`, production Web staging, all five Lab documents, the signed
+Wails host and `git diff --check` passed. The replay used the recorded
+comparison and rendered focus paths.
+
 #### Keep horizontal place in standalone file source
 
 At `c2a92773c`, three Right presses in the recorded `dock-file` source
