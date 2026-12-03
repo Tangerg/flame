@@ -6,23 +6,24 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 )
 
-var diffFormats = wireVocabulary[workspaceapp.DiffFormat, protocol.DiffFormat]{
-	{workspaceapp.DiffFormatRows, protocol.DiffFormatRows},
-	{workspaceapp.DiffFormatRaw, protocol.DiffFormatRaw},
-	{workspaceapp.DiffFormatVisual, protocol.DiffFormatVisual},
+var diffFormats = wireVocabulary[diff.Format, protocol.DiffFormat]{
+	{diff.Rows, protocol.DiffFormatRows},
+	{diff.Raw, protocol.DiffFormatRaw},
+	{diff.Visual, protocol.DiffFormatVisual},
 }
 
-var diffModes = wireVocabulary[workspaceapp.DiffMode, protocol.DiffMode]{
-	{workspaceapp.DiffModeWorktree, protocol.DiffModeWorktree},
-	{workspaceapp.DiffModeBase, protocol.DiffModeBase},
+var diffModes = wireVocabulary[diff.Mode, protocol.DiffMode]{
+	{diff.Worktree, protocol.DiffModeWorktree},
+	{diff.Base, protocol.DiffModeBase},
 }
 
-var diffBaselines = wireVocabulary[workspaceapp.DiffBaselineType, protocol.DiffBaselineType]{
-	{workspaceapp.DiffBaselineHead, protocol.DiffBaselineHead},
-	{workspaceapp.DiffBaselineMergeBase, protocol.DiffBaselineMergeBase},
-	{workspaceapp.DiffBaselineEmptyTree, protocol.DiffBaselineEmptyTree},
+var diffBaselines = wireVocabulary[diff.BaselineType, protocol.DiffBaselineType]{
+	{diff.BaselineHead, protocol.DiffBaselineHead},
+	{diff.BaselineMergeBase, protocol.DiffBaselineMergeBase},
+	{diff.BaselineEmptyTree, protocol.DiffBaselineEmptyTree},
 }
 
 func (s *Handler) ListWorkspaceFileChanges(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.Page[protocol.WorkspaceFileChange], error) {
@@ -46,11 +47,11 @@ func (s *Handler) GetWorkspaceDiff(ctx context.Context, in protocol.GetDiffReque
 	if err != nil {
 		return nil, err
 	}
-	diff, err := s.workspaceVCS.Diff(ctx, input)
+	result, err := s.workspaceVCS.Diff(ctx, input)
 	if err != nil {
 		return nil, wireWorkspaceError(err)
 	}
-	return presentDiff(diff)
+	return presentDiff(result)
 }
 
 func workspaceDiffInput(in protocol.GetDiffRequest) (workspaceapp.DiffInput, error) {
@@ -59,53 +60,39 @@ func workspaceDiffInput(in protocol.GetDiffRequest) (workspaceapp.DiffInput, err
 		return workspaceapp.DiffInput{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown diff format %q", in.Format))
 	}
 	mode, known := diffModes.domain(in.Mode)
-	switch {
-	case in.Mode == "":
-		mode = workspaceapp.DiffModeWorktree
-	case !known:
+	if !known && in.Mode != "" {
 		return workspaceapp.DiffInput{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown mode %q", in.Mode))
 	}
-	if in.Format == protocol.DiffFormatRaw && in.Limit != nil {
-		return workspaceapp.DiffInput{}, protocol.NewFailure(protocol.ErrInvalidParams, "limit is only valid for rows or visual format")
-	}
-	rowLimit := workspaceapp.DefaultDiffRowLimit()
-	if in.Limit != nil {
-		explicit, err := workspaceapp.NewDiffRowLimit(*in.Limit)
-		if err != nil {
-			return workspaceapp.DiffInput{}, wireWorkspaceError(err)
-		}
-		rowLimit = explicit
-	}
 	return workspaceapp.DiffInput{
-		CWD: in.Workspace.Path, Path: in.Path, Mode: mode, Format: format, RowLimit: rowLimit,
+		CWD: in.Workspace.Path, Path: in.Path, Mode: mode, Format: format, RowLimit: in.Limit,
 	}, nil
 }
 
-func presentDiff(diff workspaceapp.Diff) (*protocol.Diff, error) {
-	baseline := protocol.DiffBaseline{Type: diffBaselines.mustWire(diff.Baseline.Type), Commit: diff.Baseline.Commit}
-	if diff.Format == workspaceapp.DiffFormatRaw {
-		return &protocol.Diff{Type: protocol.DiffFormatRaw, Baseline: baseline, Patch: &diff.Patch}, nil
+func presentDiff(result diff.Result) (*protocol.Diff, error) {
+	baseline := protocol.DiffBaseline{Type: diffBaselines.mustWire(result.Baseline.Type), Commit: result.Baseline.Commit}
+	if result.Format == diff.Raw {
+		return &protocol.Diff{Type: protocol.DiffFormatRaw, Baseline: baseline, Patch: &result.Patch}, nil
 	}
-	budget := protocol.DiffBudget{Files: diff.Budget.Files, Rows: diff.Budget.Rows, Bytes: diff.Budget.Bytes}
-	if diff.Format == workspaceapp.DiffFormatVisual {
-		manifest, err := presentDiffManifest(diff.Files)
+	budget := protocol.DiffBudget{Files: result.Budget.Files, Rows: result.Budget.Rows, Bytes: result.Budget.Bytes}
+	if result.Format == diff.Visual {
+		manifest, err := presentDiffManifest(result.Files)
 		if err != nil {
 			return nil, err
 		}
 		return &protocol.Diff{Type: protocol.DiffFormatVisual, Baseline: baseline, Visual: &protocol.VisualDiff{
-			Patch: diff.Patch, Manifest: manifest, Truncated: diff.Truncated, Budget: budget,
+			Patch: result.Patch, Manifest: manifest, Truncated: result.Truncated, Budget: budget,
 		}}, nil
 	}
-	files, err := presentDiffFiles(diff.Files)
+	files, err := presentDiffFiles(result.Files)
 	if err != nil {
 		return nil, err
 	}
 	return &protocol.Diff{Type: protocol.DiffFormatRows, Baseline: baseline, Rows: &protocol.DiffRows{
-		Files: files, Truncated: diff.Truncated, Budget: budget,
+		Files: files, Truncated: result.Truncated, Budget: budget,
 	}}, nil
 }
 
-func presentDiffManifest(files []workspaceapp.FileDiff) ([]protocol.WorkspaceFileChange, error) {
+func presentDiffManifest(files []diff.File) ([]protocol.WorkspaceFileChange, error) {
 	manifest := make([]protocol.WorkspaceFileChange, 0, len(files))
 	for _, file := range files {
 		entry, err := presentFileChange(file.Change)
@@ -117,7 +104,7 @@ func presentDiffManifest(files []workspaceapp.FileDiff) ([]protocol.WorkspaceFil
 	return manifest, nil
 }
 
-func presentDiffFiles(files []workspaceapp.FileDiff) ([]protocol.FileDiff, error) {
+func presentDiffFiles(files []diff.File) ([]protocol.FileDiff, error) {
 	out := make([]protocol.FileDiff, 0, len(files))
 	for _, file := range files {
 		change, err := presentFileChange(file.Change)
@@ -133,7 +120,7 @@ func presentDiffFiles(files []workspaceapp.FileDiff) ([]protocol.FileDiff, error
 	return out, nil
 }
 
-func presentDiffRows(rows []workspaceapp.DiffRow) ([]protocol.DiffRow, error) {
+func presentDiffRows(rows []diff.Row) ([]protocol.DiffRow, error) {
 	out := make([]protocol.DiffRow, 0, len(rows))
 	for _, row := range rows {
 		kind, ok := presentDiffRowType(row.Type)
@@ -151,20 +138,20 @@ func presentDiffRows(rows []workspaceapp.DiffRow) ([]protocol.DiffRow, error) {
 	return out, nil
 }
 
-func presentFileChange(change workspaceapp.FileChange) (protocol.WorkspaceFileChange, error) {
+func presentFileChange(change diff.Change) (protocol.WorkspaceFileChange, error) {
 	entry := protocol.WorkspaceFileChange{
 		Path: change.Path, PreviousPath: change.PreviousPath, Binary: change.Binary, NonUTF8Patch: change.NonUTF8Patch,
 	}
 	switch change.Status {
-	case workspaceapp.FileStatusAdded:
+	case diff.StatusAdded:
 		entry.Status = protocol.FileStatusAdded
-	case workspaceapp.FileStatusModified:
+	case diff.StatusModified:
 		entry.Status = protocol.FileStatusModified
-	case workspaceapp.FileStatusDeleted:
+	case diff.StatusDeleted:
 		entry.Status = protocol.FileStatusDeleted
-	case workspaceapp.FileStatusRenamed:
+	case diff.StatusRenamed:
 		entry.Status = protocol.FileStatusRenamed
-	case workspaceapp.FileStatusUntracked:
+	case diff.StatusUntracked:
 		entry.Status = protocol.FileStatusUntracked
 	default:
 		return protocol.WorkspaceFileChange{}, fmt.Errorf("workspace: unsupported file status %q", change.Status)
@@ -175,15 +162,15 @@ func presentFileChange(change workspaceapp.FileChange) (protocol.WorkspaceFileCh
 	return entry, nil
 }
 
-func presentDiffRowType(kind workspaceapp.DiffRowType) (protocol.DiffRowType, bool) {
+func presentDiffRowType(kind diff.RowType) (protocol.DiffRowType, bool) {
 	switch kind {
-	case workspaceapp.DiffRowHunk:
+	case diff.RowHunk:
 		return protocol.DiffRowHunk, true
-	case workspaceapp.DiffRowContext:
+	case diff.RowContext:
 		return protocol.DiffRowContext, true
-	case workspaceapp.DiffRowAdded:
+	case diff.RowAdded:
 		return protocol.DiffRowAdded, true
-	case workspaceapp.DiffRowDeleted:
+	case diff.RowDeleted:
 		return protocol.DiffRowDeleted, true
 	default:
 		return "", false

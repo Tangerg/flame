@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
@@ -18,7 +19,7 @@ const maxUntrackedDiffPaths = 10_000
 type worktreeComparison struct {
 	revision string
 	path     string
-	mode     Mode
+	mode     diff.Mode
 }
 
 type worktreeComparisonOutput struct {
@@ -26,15 +27,15 @@ type worktreeComparisonOutput struct {
 	untracked map[string]struct{}
 }
 
-func (o worktreeComparisonOutput) status(path string, status Status) Status {
-	if _, untracked := o.untracked[path]; untracked && status == StatusAdded {
-		return StatusUntracked
+func (o worktreeComparisonOutput) status(path string, status diff.Status) diff.Status {
+	if _, untracked := o.untracked[path]; untracked && status == diff.StatusAdded {
+		return diff.StatusUntracked
 	}
 	return status
 }
 
 func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxBytes int) ([]byte, error) {
-	comparison := worktreeComparison{revision: revision, mode: Worktree}
+	comparison := worktreeComparison{revision: revision, mode: diff.Worktree}
 	output, err := comparison.capture(ctx, w.Command, dir, maxBytes, "--binary")
 	return output.data, err
 }
@@ -62,7 +63,7 @@ func (comparison worktreeComparison) read(ctx context.Context, command process.E
 	args = append(args, "-M", "--relative", comparison.revision, "--", pathspec)
 	var untracked map[string]struct{}
 	result, err := command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
-		if comparison.mode == Worktree {
+		if comparison.mode == diff.Worktree {
 			if err := recognizeUnchangedLFSFiles(query, dir, pathspec); err != nil {
 				return process.Result{}, err
 			}
