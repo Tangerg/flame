@@ -1,14 +1,5 @@
 import { type AgentDependencies } from "./agentDependencies";
-import {
-  closeActiveAgentSession,
-  getAgentSessionLifecycleSnapshot,
-  getActiveSessionId,
-  openExistingAgentSession,
-  selectAgentSession,
-  subscribeAgentSessionLifecycle,
-  subscribeDeletedAgentSession,
-  subscribeActiveSessionId,
-} from "./session/activeSession";
+import { invalidateAgentSessions } from "./session/sessionQueries";
 import { createSession } from "./session/createSession";
 import {
   activeAgentConversation,
@@ -20,7 +11,6 @@ import { synchronizeRewrittenSessionView } from "./session/synchronizeRewrittenS
 import { synchronizeMountedAgentSessions } from "./session/refreshSessionProjection";
 import { stepActiveAgentSession } from "./session/stepSession";
 import { cancelSessionRun, stopCurrentRootRun } from "./run/runCommands";
-import { subscribeAnySessionRunning } from "./run/rootAttention";
 import { retrySteerInput } from "./input/steering";
 import { forgetRules, setApprovalMode } from "./approvalPolicy";
 import { submitPendingApproval } from "./hitl/submitPendingApproval";
@@ -28,17 +18,34 @@ import { loadEarlierSessionHistory } from "./session/earlierHistory";
 
 export function createAgentAccess(dependencies: AgentDependencies) {
   return {
-    closeActiveAgentSession: closeActiveAgentSession.bind(undefined, dependencies),
-    getAgentSessionLifecycleSnapshot: getAgentSessionLifecycleSnapshot.bind(
-      undefined,
-      dependencies,
-    ),
-    getActiveSessionId: getActiveSessionId.bind(undefined, dependencies),
-    openExistingAgentSession: openExistingAgentSession.bind(undefined, dependencies),
-    selectAgentSession: selectAgentSession.bind(undefined, dependencies),
-    subscribeAgentSessionLifecycle: subscribeAgentSessionLifecycle.bind(undefined, dependencies),
-    subscribeDeletedAgentSession: subscribeDeletedAgentSession.bind(undefined, dependencies),
-    subscribeActiveSessionId: subscribeActiveSessionId.bind(undefined, dependencies),
+    closeActiveAgentSession(): boolean {
+      const id = dependencies.state.getActiveSessionId();
+      if (!id) return false;
+      dependencies.state.closeSession(id);
+      return true;
+    },
+    async openExistingAgentSession(
+      id: string,
+      signal: AbortSignal,
+      options?: { readonly refreshHistory?: boolean },
+    ) {
+      if (signal.aborted) return "superseded";
+      if (options?.refreshHistory) invalidateAgentSessions([id]);
+      const opened = await dependencies.state.selectExistingSession(
+        id,
+        signal,
+        async (reading) => (await dependencies.runtime.loadSessionSummary(id, reading)) !== null,
+      );
+      if (opened === "opened" && options?.refreshHistory && !signal.aborted)
+        await synchronizeRewrittenSessionView(dependencies, id);
+      return opened;
+    },
+    getAgentSessionLifecycleSnapshot: dependencies.state.getLifecycleSnapshot.bind(dependencies.state),
+    getActiveSessionId: dependencies.state.getActiveSessionId.bind(dependencies.state),
+    selectAgentSession: dependencies.state.selectSession.bind(dependencies.state),
+    subscribeAgentSessionLifecycle: dependencies.state.subscribeLifecycle.bind(dependencies.state),
+    subscribeDeletedAgentSession: dependencies.state.subscribeDeletedSession.bind(dependencies.state),
+    subscribeActiveSessionId: dependencies.state.subscribeActiveSessionId.bind(dependencies.state),
     createSession: createSession.bind(undefined, dependencies),
     activeAgentConversation: activeAgentConversation.bind(undefined, dependencies),
     loadEarlierSessionHistory: loadEarlierSessionHistory.bind(undefined, dependencies),
@@ -50,7 +57,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     stepActiveAgentSession: stepActiveAgentSession.bind(undefined, dependencies),
     cancelSessionRun: cancelSessionRun.bind(undefined, dependencies),
     stopCurrentRootRun: stopCurrentRootRun.bind(undefined, dependencies),
-    subscribeAnySessionRunning: subscribeAnySessionRunning.bind(undefined, dependencies),
+    subscribeAnySessionRunning: dependencies.view.subscribeAnySessionRunning,
     subscribeRootRunSettlements: dependencies.view.subscribeRootRunSettlements,
     retrySteerInput: retrySteerInput.bind(undefined, dependencies),
     forgetRules: forgetRules.bind(undefined, dependencies),

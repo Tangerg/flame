@@ -39,10 +39,7 @@ func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) 
 			return conversation.RunPage{}, err
 		}
 	}
-	limit, err := query.PageSize.Rows()
-	if err != nil {
-		return conversation.RunPage{}, err
-	}
+	limit := query.PageSize.Rows()
 	if err := validateRequestCursor("list runs", query.Cursor); err != nil {
 		return conversation.RunPage{}, err
 	}
@@ -52,7 +49,7 @@ func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) 
 	}
 	page, err := r.client.ListRuns(ctx, protocol.ListRunsRequest{
 		SessionID: query.SessionID, Statuses: statuses, IncludeDescendants: query.IncludeDescendants,
-		PageQuery: protocol.PageQuery{Cursor: query.Cursor, Limit: protocolPositiveInt(limit)},
+		PageQuery: protocol.PageQuery{Cursor: query.Cursor, Limit: &limit},
 	}, r.callOptions())
 	if err != nil {
 		return conversation.RunPage{}, classifyError(err)

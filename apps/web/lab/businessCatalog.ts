@@ -4,8 +4,7 @@ import { VISUAL_AGENT_STATES } from "./scenarios/agentFixtureStates";
 import { VISUAL_WORK_INDEX_STATES } from "./scenarios/shellFixtureStates";
 import {
   VISUAL_SETTINGS_PANES,
-  VISUAL_WORKSPACE_STATE_TITLES,
-  VISUAL_WORKSPACE_STATES,
+  VISUAL_WORKSPACE_SCENARIOS,
 } from "./scenarios/workspaceFixtureStates";
 import { businessMessages as messages } from "./businessMessages";
 import {
@@ -21,24 +20,25 @@ import {
   reasoningVariants,
   statusVariants,
 } from "./businessVariants";
-import type { FixtureVariant, LabFixtureTarget, LabStory, LabText } from "./story";
+import type { FixtureVariant, LabFixtureTarget, LabStory } from "./story";
 
 const COMPACT_PREVIEW = { width: 480, height: 260 } as const;
 const READING_PREVIEW = { width: 560, height: 360 } as const;
 const CATALOG_PREVIEW = { width: 480, height: 420 } as const;
 const PRODUCT_PREVIEW = { width: 1440, height: 900 } as const;
 
+function variantsFrom<T extends readonly [unknown, ...unknown[]]>(
+  values: T,
+  variant: (value: T[number]) => FixtureVariant,
+): readonly [FixtureVariant, ...FixtureVariant[]] {
+  return [variant(values[0]), ...values.slice(1).map(variant)];
+}
+
 function fixtureVariants<T extends string>(
   values: readonly [T, ...T[]],
-  target: (value: T) => LabFixtureTarget,
-  title: (value: T) => LabText = (value) => ({ "zh-CN": value, en: value }),
-): readonly [FixtureVariant, ...FixtureVariant[]] {
-  const variant = (value: T): FixtureVariant => ({
-    id: value,
-    title: title(value),
-    target: target(value),
-  });
-  return [variant(values[0]), ...values.slice(1).map(variant)];
+  target: (id: T) => LabFixtureTarget,
+) {
+  return variantsFrom(values, (id) => ({ id, title: { "zh-CN": id, en: id }, target: target(id) }));
 }
 
 function compositionVariant(sample: (typeof COMPOSITION_SAMPLES)[number]): FixtureVariant {
@@ -180,7 +180,8 @@ export const businessStories: readonly LabStory[] = [
     width: 320,
     height: 460,
     variants: [{ id: "comparison", title: { en: "Price and terms", "zh-CN": "价格与条款" } }],
-    load: () => import("./businessQuoteSources").then((module) => ({ default: module.QuoteSourcesExample })),
+    load: () =>
+      import("./businessQuoteSources").then((module) => ({ default: module.QuoteSourcesExample })),
   },
   {
     kind: "component",
@@ -251,11 +252,11 @@ export const businessStories: readonly LabStory[] = [
     group: messages.groups.scenarios,
     source: "apps/web/lab/scenarios/installVisualWorkspaceFixture.ts",
     ...PRODUCT_PREVIEW,
-    variants: fixtureVariants(
-      VISUAL_WORKSPACE_STATES,
-      (state) => ({ fixture: "workspace", state }),
-      (state) => VISUAL_WORKSPACE_STATE_TITLES[state],
-    ),
+    variants: variantsFrom(VISUAL_WORKSPACE_SCENARIOS, ({ id, title }) => ({
+      id,
+      title,
+      target: { fixture: "workspace", state: id },
+    })),
   },
   {
     kind: "fixture",
@@ -310,9 +311,6 @@ export const businessStories: readonly LabStory[] = [
     group: messages.groups.scenarios,
     source: "apps/web/lab/scenarios/compositionBaseline.tsx",
     ...PRODUCT_PREVIEW,
-    variants: [
-      compositionVariant(COMPOSITION_SAMPLES[0]),
-      ...COMPOSITION_SAMPLES.slice(1).map(compositionVariant),
-    ],
+    variants: variantsFrom(COMPOSITION_SAMPLES, compositionVariant),
   },
 ];

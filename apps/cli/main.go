@@ -29,10 +29,7 @@ func run() int {
 		return reportFailure(err, failureExitStatus)
 	}
 	owner := newRuntimeOwnerAt(flameHome)
-	return runWithDependencies(runtimeDependencies(owner, filepath.Join(flameHome, "cli")), owner)
-}
-
-func runWithDependencies(dependencies cmd.Dependencies, owner runtimeOwner) int {
+	dependencies := runtimeDependencies(owner, filepath.Join(flameHome, "cli"))
 	ctx, stop := processSignalContext()
 	defer stop()
 
@@ -43,7 +40,9 @@ func runWithDependencies(dependencies cmd.Dependencies, owner runtimeOwner) int 
 		root.SetErr(os.Stderr)
 		err = root.ExecuteContext(ctx)
 	}
-	err = errors.Join(err, shutdownRuntimeOwner(context.WithoutCancel(ctx), owner))
+	if closeErr := owner.Shutdown(context.WithoutCancel(ctx)); closeErr != nil {
+		err = errors.Join(err, fmt.Errorf("close runtime: %w", closeErr))
+	}
 	status := failureExitStatus
 	if received, ok := context.Cause(ctx).(processSignal); ok {
 		status = signalExitBase + int(received)
@@ -60,17 +59,6 @@ func runWithDependencies(dependencies cmd.Dependencies, owner runtimeOwner) int 
 func reportFailure(err error, status int) int {
 	_, _ = fmt.Fprintln(os.Stderr, "Error:", err)
 	return status
-}
-
-type runtimeOwner interface {
-	Shutdown(context.Context) error
-}
-
-func shutdownRuntimeOwner(ctx context.Context, owner runtimeOwner) error {
-	if err := owner.Shutdown(ctx); err != nil {
-		return fmt.Errorf("close runtime: %w", err)
-	}
-	return nil
 }
 
 type processSignal syscall.Signal

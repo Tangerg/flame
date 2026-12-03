@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 )
 
@@ -15,19 +16,19 @@ func (q *Queue) PrepareDispatch(sessionID string, commandID authoring.CommandID,
 		return PendingRun{}, err
 	}
 	if current.Dispatch != nil {
-		_, err := current.ReplayCommand()
+		_, err := q.store.startCommand(current)
 		return current.clone(), err
 	}
-	blocks, digest, err := input.bind(q.store, current.Command.Message)
-	if err != nil {
-		return PendingRun{}, err
-	}
-	prepared, err := current.prepare(replay, blocks, digest)
-	if err != nil {
-		return PendingRun{}, err
-	}
 	key := attachmentRecordKey(sessionID, startAttachments, commandID)
-	if err := q.replaceHead(sessionID, prepared, input.records(key)...); err != nil {
+	digest, changes, err := input.bind(q.store, current.Command.Message, key)
+	if err != nil {
+		return PendingRun{}, err
+	}
+	prepared, err := current.prepare(replay, digest)
+	if err != nil {
+		return PendingRun{}, err
+	}
+	if err := q.replaceHead(sessionID, prepared, changes...); err != nil {
 		return PendingRun{}, err
 	}
 	return prepared.clone(), nil
@@ -100,11 +101,15 @@ func (q *Queue) RequeueDispatch(sessionID string, commandID authoring.CommandID)
 	if err != nil {
 		return err
 	}
-	next, err := current.requeue()
-	if err != nil {
+	if current.Dispatch == nil || current.Dispatch.Cancellation != nil {
+		return errors.New("only an active dispatch can be requeued")
+	}
+	if _, err := q.store.startCommand(current); err != nil {
 		return err
 	}
-	return q.replaceHead(sessionID, next)
+	current.Command.CommandID = mutation.NewCommandID()
+	current.Dispatch = nil
+	return q.replaceHead(sessionID, current)
 }
 
 func (q *Queue) current(sessionID string, commandID authoring.CommandID) (PendingRun, error) {

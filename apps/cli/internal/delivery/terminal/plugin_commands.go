@@ -9,41 +9,30 @@ import (
 
 type localExtensions struct {
 	host           *extensions.Host
-	issues         []extensions.SourceIssue
-	running        commandOperationRegistry
+	issues         []error
 	tasks          taskRunner
 	session        *sessionState
 	localDirectory string
 	status         *statusView
 
 	notify          func(string)
-	closed          func() bool
 	commandsChanged func()
 }
 
-func (e *localExtensions) registerCommands(add func(owner string, descriptor extensions.CommandDescriptor, run func(string, func()), available func() extensions.CommandAvailability) error) {
+func (e *localExtensions) registerCommands(catalog *commandCatalog) {
 	for _, contributed := range e.host.Commands() {
-		command := contributed.Command
-		pluginID := contributed.PluginID
-		var available func() extensions.CommandAvailability
-		if command.Available != nil {
-			available = func() extensions.CommandAvailability {
-				return command.Available(extensions.CommandRequest{
-					Workspace: e.session.current.Workspace.Path, SessionID: e.session.current.ID,
-					LocalDirectory: authoringDirectory(e.localDirectory, e.session.current.Workspace.Path),
-				})
-			}
-		}
-		if err := add(pluginID, command.Descriptor,
-			func(argument string, accept func()) { e.executeCommand(pluginID, command, argument, accept) },
-			available,
+		if err := catalog.add(contributed.PluginID, contributed.Command.Descriptor,
+			func(argument string, accept func()) {
+				e.executeCommand(contributed.PluginID, contributed.Command, argument, accept)
+			},
+			nil,
 		); err != nil {
 			e.notify(err.Error())
 		}
 	}
 }
 
-func unloadedPluginsNotice(results []extensions.LifecycleResult, issues []extensions.SourceIssue) string {
+func unloadedPluginsNotice(results []extensions.LifecycleResult, issues []error) string {
 	unloaded := len(issues)
 	for _, result := range results {
 		if result.Phase != extensions.PluginLoaded {
@@ -67,7 +56,7 @@ func (e *localExtensions) ReloadPlugin(id string) {
 		e.notify(err.Error())
 		return
 	}
-	e.cancelPluginCommands(affected...)
+	e.tasks.operations.CancelPluginCommands(affected)
 	results, err := e.host.Reload(id)
 	e.commandsChanged()
 	if err != nil {
@@ -97,7 +86,7 @@ func (e *localExtensions) UnloadPlugin(id string) {
 		e.notify(err.Error())
 		return
 	}
-	e.cancelPluginCommands(affected...)
+	e.tasks.operations.CancelPluginCommands(affected)
 	err = e.host.Unload(id)
 	e.commandsChanged()
 	if err != nil {

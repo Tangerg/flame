@@ -5,16 +5,21 @@ module. Each maintained Go module has an independent compilation and dependency
 boundary; packages within one module follow cohesive ownership rather than a
 module-per-directory rule.
 
-| Module directory                   | Responsibility                                                  | Allowed first-party dependencies      |
-| ---------------------------------- | --------------------------------------------------------------- | ------------------------------------- |
-| `packages/go-sdk`                  | Flame values, protocol, client and product-specific author APIs | Frame                                 |
-| `packages/local-runtime`           | Runtime process and companion distribution contracts            | None                                  |
-| `plugins`                          | First-party plugin implementations and publisher contracts      | Go SDK, Frame                         |
-| `runtime`                          | Product domain, application, adapters and delivery              | Go SDK, Frame, local-runtime          |
-| `apps/cli`                         | Workbench and CLI/terminal delivery                             | Go SDK, Frame, local-runtime, Runtime |
-| `apps/desktop`                     | Native host, pure bridge DTOs and source generator              | Go SDK, Frame, local-runtime          |
-| `tooling`                          | Repository coordination, API inventory and cross-product tests  | Required public modules               |
-| `examples/plugins/reviews/backend` | Independent author namespace                                    | Go SDK, Frame                         |
+| Module directory                   | Responsibility                                                  |
+| ---------------------------------- | --------------------------------------------------------------- |
+| `packages/go-sdk`                  | Flame values, protocol, client and product-specific author APIs |
+| `packages/local-runtime`           | Runtime process and companion distribution contracts            |
+| `plugins`                          | First-party plugin implementations and publisher contracts      |
+| `runtime`                          | Product domain, application, adapters and delivery              |
+| `apps/cli`                         | Workbench and CLI/terminal delivery over the public protocol    |
+| `apps/desktop`                     | Native host, pure bridge DTOs and source generator              |
+| `tooling`                          | Repository coordination, API inventory and cross-product tests  |
+| `examples/plugins/reviews/backend` | Independent author namespace                                    |
+
+`tooling/check-boundaries.mjs` owns the allowed dependencies between these
+modules. It checks them against each member's Go manifest. Domain and
+Application imports in Runtime and CLI are checked against their inward
+dependency rules using the packages selected by the Go toolchain.
 
 Root npm workspaces own one lock. Exported author projects select their own
 dependencies and locks. `module-candidates.json` maps an already selected module
@@ -75,7 +80,12 @@ Settings composes public feature controls while features contribute Settings
 panes. These are distinct modules and contracts in the same owner directories.
 Cross-feature imports go through the owning feature's public modules. Review
 cycles and dependency direction at the module level, including type imports
-and re-exports. Agent public types expose neutral facts. Installed component
+and re-exports. `tooling/check-source-imports.mjs` checks authored JavaScript and
+TypeScript across product, lab, SDK, author and build sources before type erasure.
+Rolldown resolves literal imports with the Web path aliases and StyleX source
+export conditions. Imports between features must resolve to the target feature’s public directory.
+The app composition root wires the concrete feature implementations. Test fixtures
+and packaged distributions have separate checks. Agent public types expose neutral facts. Installed component
 build checks verify their published modules and resources against the host's
 shared module list.
 

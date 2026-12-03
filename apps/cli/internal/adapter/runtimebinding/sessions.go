@@ -13,15 +13,12 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 	if err != nil {
 		return conversation.SessionPage{}, err
 	}
-	limit, err := query.PageSize.Rows()
-	if err != nil {
-		return conversation.SessionPage{}, err
-	}
+	limit := query.PageSize.Rows()
 	if err := validateRequestCursor("list sessions", query.Cursor); err != nil {
 		return conversation.SessionPage{}, err
 	}
 	request := protocol.ListSessionsRequest{
-		PageQuery: protocol.PageQuery{Limit: protocolPositiveInt(limit), Cursor: query.Cursor},
+		PageQuery: protocol.PageQuery{Limit: &limit, Cursor: query.Cursor},
 		Search:    query.Search,
 		IDPrefix:  query.IDPrefix,
 		Workspace: optionalWorkspaceRef(query.Workspace),

@@ -1,4 +1,4 @@
-import { type MCPTransport } from "./model";
+import type { MCPTransport } from "@flame/runtime-client/wire";
 import { type MCPHandshakeTimeout } from "./timeout";
 export interface MCPConnectionInput {
   transport: MCPTransport;

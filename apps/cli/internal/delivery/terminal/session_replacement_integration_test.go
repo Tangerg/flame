@@ -73,7 +73,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	if _, err := connection.GetSession(ctx, source.ID); !errors.Is(err, conversation.ErrSessionNotFound) {
 		t.Fatalf("deleted source read returned %v", err)
 	}
-	page, err := connection.ListSessions(ctx, conversation.SessionQuery{PageSize: conversation.DefaultPageSize()})
+	page, err := connection.ListSessions(ctx, conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != replacement.ID {
 		t.Fatalf("Runtime Sessions = %+v, error = %v, want only %s", page.Items, err, replacement.ID)
 	}

@@ -115,11 +115,8 @@ func DeliverSteer(
 	if err := policy.Admit(guard); err != nil {
 		return result, err
 	}
-	command, err := pending.ReplayCommand()
+	command, err := store.ReplaySteer(pending.SessionID(), pending.CommandID())
 	if err != nil {
-		return result, err
-	}
-	if err := store.DispatchReady(); err != nil {
 		return result, err
 	}
 	receipt, err := runtime.SteerRun(ctx, command)

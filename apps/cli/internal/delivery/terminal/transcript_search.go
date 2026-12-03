@@ -151,7 +151,7 @@ func (p *liveSearch) step(delta int) {
 
 func (p *liveSearch) listen() {
 	view := p.transcript()
-	p.tasks.operations.Go(searchOperation, func(ctx context.Context, lease operationLease) {
+	p.tasks.operations.Go(searchOperation, func(ctx context.Context, lease *operationLease) {
 		view.search.worker.listen(ctx, p.tasks, lease, func() *base.Transcript { return view.content }, func(result readingSearchResult) {
 			accepted, err := view.search.worker.accept(view.content, result)
 			if err != nil {

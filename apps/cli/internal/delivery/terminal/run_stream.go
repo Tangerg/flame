@@ -190,7 +190,7 @@ func (r *runs) followOpening(
 	open func(context.Context) (runworkflow.Opening, error),
 	observer streamOpeningObserver,
 ) {
-	r.startFollowing(func(ctx context.Context, lease operationLease) {
+	r.startFollowing(func(ctx context.Context, lease *operationLease) {
 		follower := streamFollower{
 			runs: r, ctx: ctx, lease: lease, sessionID: sessionID,
 			open: open, applyEvent: r.apply,
@@ -369,7 +369,7 @@ func (r *runs) dropStream() {
 	r.tasks.operations.Cancel(streamOperation)
 }
 
-func (r *runs) startFollowing(work func(context.Context, operationLease)) {
+func (r *runs) startFollowing(work func(context.Context, *operationLease)) {
 	r.sessions.supersedeSessionRefresh()
 	if r.tasks.operations.GoSession(streamOperation, work) {
 		r.syncAnimation()

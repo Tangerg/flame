@@ -5,7 +5,7 @@ import { toolFamilyId } from "@/features/agent/public/toolFamilies";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
 import { type ApprovalDecision } from "@/features/agent/public/hitl";
 import { type RememberScope } from "@/features/agent/public/hitl";
-import { type ToolCategory } from "@/features/agent/public/sessionView";
+import type { ToolCategory } from "@/foundation/protocolValues.generated";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
 import { TranscriptMark } from "@/ui/index";

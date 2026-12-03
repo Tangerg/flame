@@ -11,8 +11,12 @@ import (
 
 type SlashCommand struct {
 	Descriptor CommandDescriptor
-	Available  func(CommandRequest) CommandAvailability
 	Execute    func(context.Context, CommandRequest) (CommandResult, error)
+}
+
+type OwnedCommand struct {
+	PluginID string
+	Command  SlashCommand
 }
 
 type ArgumentMode string
@@ -135,7 +139,7 @@ type CommandResult struct {
 	Message string
 }
 
-func (s SlashCommand) Validate() error {
+func (s SlashCommand) validate() error {
 	if err := s.Descriptor.Validate(); err != nil {
 		return err
 	}

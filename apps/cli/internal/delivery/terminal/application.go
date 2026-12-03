@@ -141,7 +141,7 @@ type appConfig struct {
 	snapshot         conversation.SessionSnapshot
 
 	pluginHost     *extensions.Host
-	pluginIssues   []extensions.SourceIssue
+	pluginIssues   []error
 	attachments    *attachment.Resolver
 	initialDraft   authoring.Message
 	recoveredSteer runworkflow.SteerResult
@@ -248,9 +248,9 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	}
 	a.prepareDiagram = prepareMermaid(diagramTheme)
 	a.extensions = &localExtensions{
-		host: cfg.pluginHost, issues: cfg.pluginIssues, running: newCommandOperationRegistry(), tasks: a.tasks,
+		host: cfg.pluginHost, issues: cfg.pluginIssues, tasks: a.tasks,
 		session: &a.lifecycle.state, localDirectory: cfg.localDirectory, status: a.status,
-		notify: a.message, closed: func() bool { return a.closed }, commandsChanged: a.registerCommands,
+		notify: a.message, commandsChanged: a.registerCommands,
 	}
 	a.configureMarkdown(a.transcript)
 	a.configureComposer(appearance, cfg.keyBindings.editor, cfg.initialDraft)
@@ -430,8 +430,6 @@ func (a *app) Close(ctx context.Context) error {
 	a.scope.Close()
 	shutdown := a.runs.planShutdown(closeErr == nil)
 	a.runs.dropStream()
-	a.operations.Cancel(completionOperation)
-	a.extensions.cancelPluginCommands()
 	a.operations.Close()
 	if a.screens.mcp.form != nil {
 		a.screens.mcp.closeMCPForm(a.screens.mcp.form)
@@ -567,8 +565,4 @@ func (a *app) presentOptions() {
 
 func (a *app) appendNote(label, body string) {
 	a.transcript.Append(&kit.Entry{Theme: a.transcript.theme, Label: label, Body: kit.NewParagraph(body, a.transcript.theme.Text)})
-}
-
-func (a *app) cancelPluginCommands(pluginIDs ...string) {
-	a.extensions.cancelPluginCommands(pluginIDs...)
 }

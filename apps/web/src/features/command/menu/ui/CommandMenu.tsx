@@ -8,7 +8,7 @@ import { normalizeHotkey, formatForDisplay } from "@tanstack/hotkeys";
 import { Kbd } from "@/ui/index";
 import { EmptyState, SearchOverlay } from "@flame/ui";
 import { useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
-import { COMMAND } from "@/features/command/public/extensionPoints";
+import { COMMAND } from "@/features/command/public/commands";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
 import { useContextDockCatalog } from "@/features/workspace/public/contextDockCatalog";

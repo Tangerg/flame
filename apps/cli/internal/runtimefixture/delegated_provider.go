@@ -10,22 +10,30 @@ import (
 )
 
 const (
-	probePromptTokens     = 4
-	probeCompletionTokens = 2
+	probePromptTokens     = 400
+	probeCompletionTokens = 200
 )
 
 func ServeDelegatedApproval(w http.ResponseWriter, r *http.Request) {
-	var request delegatedRequest
+	serveModelTurn(w, r, modelRequest.delegatedApproval)
+}
+
+func serveModelTurn(w http.ResponseWriter, r *http.Request, choose func(modelRequest) (modelTurn, bool)) {
+	var request modelRequest
 	if err := json.UnmarshalRead(r.Body, &request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	turn, scripted := request.turn()
-	if !scripted {
-		http.Error(w, "unexpected delegated approval request", http.StatusBadRequest)
-		return
+	turn := modelTurn{content: "maintenance complete"}
+	if len(request.Tools) > 0 {
+		var scripted bool
+		turn, scripted = choose(request)
+		if !scripted {
+			http.Error(w, "unexpected model request", http.StatusBadRequest)
+			return
+		}
 	}
-	response := turn.response(request.Stream)
+	response := turn.response(request)
 	if !request.Stream {
 		w.Header().Set(headerContentType, "application/json")
 		_ = json.MarshalWrite(w, response)
@@ -40,8 +48,9 @@ func ServeDelegatedApproval(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", data)
 }
 
-type delegatedRequest struct {
-	Stream   bool `json:"stream"`
+type modelRequest struct {
+	Model    string `json:"model"`
+	Stream   bool   `json:"stream"`
 	Messages []struct {
 		Role       string         `json:"role"`
 		Content    jsontext.Value `json:"content"`
@@ -70,28 +79,29 @@ const (
 	objectCompletionChunk = "chat.completion.chunk"
 )
 
-type delegatedTurn struct {
-	content                 string
-	callID, name, arguments string
+type modelTurn struct {
+	content string
+	calls   []modelCall
 }
 
-func (r delegatedRequest) turn() (delegatedTurn, bool) {
-	if len(r.Tools) == 0 {
-		return delegatedTurn{content: "maintenance complete"}, true
-	}
+type modelCall struct {
+	id, name, arguments string
+}
+
+func (r modelRequest) delegatedApproval() (modelTurn, bool) {
 	for _, message := range slices.Backward(r.Messages) {
 		switch {
 		case message.Role == wireRoleTool && message.ToolCallID == childShellCallID:
-			return delegatedTurn{content: "child complete"}, true
+			return modelTurn{content: "child complete"}, true
 		case message.Role == wireRoleTool && message.ToolCallID == delegateChildCallID:
-			return delegatedTurn{content: "root complete"}, true
+			return modelTurn{content: "root complete"}, true
 		case message.Role == wireRoleUser && strings.Contains(string(message.Content), ChildApprovalProbe):
-			return delegatedTurn{callID: childShellCallID, name: "shell", arguments: `{"command":"printf approved","description":"Return the approved marker"}`}, true
+			return modelTurn{calls: []modelCall{{childShellCallID, "shell", `{"command":"printf approved","description":"Return the approved marker"}`}}}, true
 		case message.Role == wireRoleUser && strings.Contains(string(message.Content), DelegateApprovalProbe):
-			return delegatedTurn{callID: delegateChildCallID, name: "delegate_task", arguments: `{"summary":"approval probe","instructions":"` + ChildApprovalProbe + `"}`}, true
+			return modelTurn{calls: []modelCall{{delegateChildCallID, "delegate_task", `{"summary":"approval probe","instructions":"` + ChildApprovalProbe + `"}`}}}, true
 		}
 	}
-	return delegatedTurn{}, false
+	return modelTurn{}, false
 }
 
 type completionResponse struct {
@@ -127,26 +137,30 @@ type completionToolCall struct {
 }
 
 type completionUsage struct {
+	PromptDetails struct {
+		CachedTokens int `json:"cached_tokens"`
+	} `json:"prompt_tokens_details"`
 	PromptTokens     int `json:"prompt_tokens"`
 	CompletionTokens int `json:"completion_tokens"`
 	TotalTokens      int `json:"total_tokens"`
 }
 
-func (t delegatedTurn) response(stream bool) completionResponse {
+func (t modelTurn) response(request modelRequest) completionResponse {
 	message := &completionMessage{Role: wireRoleAssistant, Content: t.content}
 	finish := finishStop
-	if t.name != "" {
-		call := completionToolCall{ID: t.callID, Type: toolTypeFunction}
-		call.Function.Name, call.Function.Arguments = t.name, t.arguments
-		message, finish = &completionMessage{Role: wireRoleAssistant, ToolCalls: []completionToolCall{call}}, finishToolCalls
+	for index, tool := range t.calls {
+		call := completionToolCall{Index: index, ID: tool.id, Type: toolTypeFunction}
+		call.Function.Name, call.Function.Arguments = tool.name, tool.arguments
+		message.ToolCalls = append(message.ToolCalls, call)
+		finish = finishToolCalls
 	}
 	choice := completionChoice{FinishReason: finish, Message: message}
 	object := objectCompletion
-	if stream {
+	if request.Stream {
 		choice.Delta, choice.Message, object = message, nil, objectCompletionChunk
 	}
 	return completionResponse{
-		ID: "chatcmpl_probe", Object: object, Created: 1, Model: "deepseek-chat",
+		ID: "chatcmpl_probe", Object: object, Created: 1, Model: request.Model,
 		Choices: []completionChoice{choice}, Usage: completionUsage{PromptTokens: probePromptTokens, CompletionTokens: probeCompletionTokens, TotalTokens: probePromptTokens + probeCompletionTokens},
 	}
 }

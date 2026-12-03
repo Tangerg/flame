@@ -104,6 +104,7 @@ export interface AgentSessionViewPort {
   subscribeRootRunSettlements(onSettled: (settlement: RootRunSettlement) => void): () => void;
   useCurrentRootRun(): AgentRunView | null;
   useCurrentRootRunning(): boolean;
+  subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;
   useHasPrecedingRootRun(runId: string | null): boolean;
   useRootNarrativeMessages(): Message[];
   useSteerInputs(): Message[];

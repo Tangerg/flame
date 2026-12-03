@@ -1,5 +1,5 @@
 import type { Citation } from "@flame/runtime-client/wire";
-import { type ToolCategory } from "@/features/agent/public/sessionView";
+import type { ToolCategory } from "@/foundation/protocolValues.generated";
 
 export type BlockStatus = "running" | "complete" | "incomplete";
 

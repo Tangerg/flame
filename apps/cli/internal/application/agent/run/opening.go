@@ -35,13 +35,13 @@ func OpenPendingStart(ctx context.Context, source OpeningSource, store *workbenc
 	if pending.Dispatch == nil {
 		return Opening{}, fmt.Errorf("queued prompt %q has no dispatch", pending.EntryID)
 	}
-	return openStartCommand(ctx, source, pending.Command.RunStartParameters, pending.Dispatch.Replay, policy, dispatchPending(store, func(ctx context.Context) (conversation.SegmentStream, error) {
-		command, err := pending.ReplayCommand()
+	return openStartCommand(ctx, source, pending.Command.RunStartParameters, pending.Dispatch.Replay, policy, func(ctx context.Context) (conversation.SegmentStream, error) {
+		command, err := store.ReplayStart(pending.Command.SessionID, pending.Command.CommandID)
 		if err != nil {
 			return conversation.SegmentStream{}, err
 		}
 		return source.StartRun(ctx, command)
-	}))
+	})
 }
 
 // RecoverPendingStart only observes the original command, including after its replay window.
@@ -54,15 +54,6 @@ func RecoverPendingStart(ctx context.Context, source OpeningSource, pending work
 
 func RecoverPendingResume(ctx context.Context, source OpeningSource, pending workbench.PendingResume, policy mutation.ReplayPolicy) (Opening, error) {
 	return openResumeCommand(ctx, source, pending.CommandID, pending.RunID, pending.Replay, policy, nil)
-}
-
-func dispatchPending(store *workbench.Store, send func(context.Context) (conversation.SegmentStream, error)) func(context.Context) (conversation.SegmentStream, error) {
-	return func(ctx context.Context) (conversation.SegmentStream, error) {
-		if err := store.DispatchReady(); err != nil {
-			return conversation.SegmentStream{}, err
-		}
-		return send(ctx)
-	}
 }
 
 func openStartCommand(ctx context.Context, source OpeningSource, command authoring.RunStartParameters, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {
@@ -78,9 +69,12 @@ func OpenPendingResume(ctx context.Context, source OpeningSource, store *workben
 	if store == nil {
 		return Opening{}, workbench.ErrUnavailable
 	}
-	return openResumeCommand(ctx, source, pending.CommandID, pending.RunID, pending.Replay, policy, dispatchPending(store, func(ctx context.Context) (conversation.SegmentStream, error) {
+	return openResumeCommand(ctx, source, pending.CommandID, pending.RunID, pending.Replay, policy, func(ctx context.Context) (conversation.SegmentStream, error) {
+		if err := store.DispatchReady(); err != nil {
+			return conversation.SegmentStream{}, err
+		}
 		return source.ResumeRun(ctx, pending.Command())
-	}))
+	})
 }
 
 func openResumeCommand(ctx context.Context, source OpeningSource, commandID authoring.CommandID, runID string, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {

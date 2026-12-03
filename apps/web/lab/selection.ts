@@ -1,3 +1,4 @@
+import { COLOR_SCHEMES, type Scheme } from "@/lib/appearance";
 import type { StoryCatalog } from "./catalog";
 import {
   UI_FONT_SIZE_DEFAULT_PX,
@@ -5,7 +6,7 @@ import {
   UI_FONT_SIZE_MAX_PX,
   normalizeUiFontSize,
 } from "@flame/ui/typography";
-import type { LabLocale, LabMotion, LabStory, LabTheme } from "./story";
+import type { LabLocale, LabMotion, LabStory } from "./story";
 
 export const LAB_PATH = "/lab/";
 export const LAB_INSTANCE_QUERY = "lab-instance";
@@ -28,7 +29,7 @@ type LabMode = "gallery" | "inspect";
 export interface LabSelection {
   readonly storyId: string;
   readonly variantId: string;
-  readonly theme: LabTheme;
+  readonly theme: Scheme;
   readonly locale: LabLocale;
   readonly motion: LabMotion;
   readonly fontSize: number;
@@ -39,7 +40,7 @@ export interface LabSelection {
 
 type FailureSelection = Pick<LabSelection, "theme" | "locale" | "motion" | "fontSize">;
 
-export function fixtureTheme(value: string | null): LabTheme {
+export function fixtureTheme(value: string | null): Scheme {
   return value === "dark" ? "dark" : "light";
 }
 
@@ -127,7 +128,7 @@ export function readSelection(search: string, catalog: StoryCatalog): LabSelecti
   return {
     storyId: story.id,
     variantId,
-    theme: option(query, "theme", ["light", "dark"] as const, "light"),
+    theme: option(query, "theme", COLOR_SCHEMES, "light"),
     locale: option(query, "locale", ["zh-CN", "en"] as const, LAB_DEFAULT_LOCALE),
     motion: option(query, "motion", ["off", "full"] as const, "off"),
     fontSize: Number(

@@ -76,7 +76,7 @@ connection. The independent Runtime owns execution, its data lease and shutdown.
 
 Availability and mutation certainty are separate observations. A lost connection may be reattached or retried with the retained command identity. A malformed acknowledgement is permanent for that connection but still cannot prove that its mutation was refused: durable outboxes retain the unknown intent without retrying malformed data. Authoritative Runtime problem responses remain definitive refusals. Closing and later recovering an explicitly canceled but unacknowledged opening reuses one exact cancellation identity and payload.
 
-The remote terminal detaches on exit without canceling an observed or newly accepted Run. An explicitly requested cancellation retains its settlement and durable recovery obligations. One-shot execution retains its separate process-interruption policy: cancel the Run that invocation started, release observations, and leave the shared Runtime alive.
+The remote terminal detaches on exit without canceling an observed or newly accepted Run. An explicit cancellation keeps its command identity and recovery obligations through terminal closure. A successful reply confirms cancellation. A `run_finished` reply settles the local stop request and the refreshed Session supplies the actual outcome. One-shot execution retains its separate process-interruption policy: cancel the Run that invocation started, release observations, and leave the shared Runtime alive.
 
 `runtimebinding.Connection` owns binding lifecycle, capability negotiation, exact protocol translation, and safe error classification. It does not own product state. The adapter preserves exact provider/model identity and never stores credentials in CLI state, history, frames, errors, or logs.
 
@@ -148,7 +148,7 @@ The application root only composes the terminal: it builds the owners below, rou
 - `runs` owns the observed Run and is the only writer of execution state: starts and queue dispatch into admission, stream following and recovery, cancellation, interrupt resume, outbox settlement and shutdown. Others read the conversation through `runs` queries. It reaches the lifecycle through `runSession` and the root through `runLink`.
 - `promptComposer` owns the prompt being written: editor content with its attachments, draft autosave, history, stashes and external editing. `promptCompletion` offers commands and files for the token under the cursor. `steerDesk` owns steering and its receipts.
 - `interruptPrompts` walks a waiting Run's approvals and questions and hands the outcome to `runs` through `interruptRun`. `queueEditor` edits the prompt queue and asks admission through `queueRun`.
-- `sessionBrowser` is the Session center. `localExtensions` owns the local command extension host and the operations its commands run.
+- `sessionBrowser` is the Session center. `localExtensions` dispatches the commands declared by the local package host. Session operations track each invocation with its plugin so unloading one package can cancel its work.
 - `screens` are the management surfaces, each owning one Runtime port and its state: run options (model choice, catalog, status), approval policy, workspace inspection, goals, model configuration, usage, feedback, MCP, Skills, hooks, diagnostic tools, agent documents, and installed plugins with their terminal views. A screen reaches the terminal only through `screenHost`; a screen whose port is absent is nil, which command availability reports.
 - `taskRunner` applies background results on the loop under an operation lease. `readerSurface` owns the reader and the query behind its document. `pickerDialog` pairs a searchable picker with its modal; `confirmPrompt`, `contextEditing`, `liveSearch`, the timeline and the shortcut guide own their modals likewise. `keyRouter` owns key bindings and partial sequences.
 
@@ -190,14 +190,14 @@ executable and slash commands. Its command request carries the Runtime workspace
 reference and the local authoring directory separately.
 
 `application/extensions` owns local command identity, argument cardinality,
-availability, request snapshots, results, dependency ordering and lifetime.
-Each Host creates its private command registry. The Host retains command and
-alias ownership, preserves registration order, and releases registrations
-during rollback, unload, reload, and final close. Terminal cancels
-provider-owned executions before changing that provider's lifecycle.
+request snapshots, results and dependency ordering. The Host publishes a
+package's declared commands together after checking its dependencies, names
+and aliases. Unloading removes the package and its dependents. Reload appends
+their commands in dependency order after packages that stayed active.
+Terminal cancels provider-owned executions before changing that provider's lifecycle.
 
-`adapter/sideload` reads trusted local packages and translates bounded process
-I/O into this command contract without importing terminal delivery. Built-in
+`adapter/sideload` scans the configured `plugins.directories` for trusted local
+packages and translates bounded process I/O into the command contract. Built-in
 transcript and Tool rendering belong directly to terminal delivery.
 
 The terminal's `/plugins` combines a projection of the CLI command host with
@@ -278,6 +278,8 @@ the current callback can stage a command for delivery.
 Workbench prepares attachment bytes in memory. Dispatch admission commits the
 snapshot and its digest with the original pending command. The separate record
 preserves the attachment limit independently of the authoring-record budget.
+Startup restores command metadata. When delivery needs the input, Workbench looks up
+the current command by identity and verifies the stored bytes against its digest.
 Settlement, rejection and session retirement remove the snapshot with its
 command. Missing or damaged content blocks redelivery while the Runtime receipt
 remains available for reconciliation. The adapter checks the original physical
@@ -312,4 +314,4 @@ Do not create packages for individual actions, interfaces, or DTOs. Merge a sing
 
 ## Verification
 
-Use fresh-root in-memory tests for command syntax and streams, Application tests for workflow ordering, deterministic terminal state/render tests for interaction behavior, and a real PTY only for terminal mode, input decoding, resize, focus, or restoration. Architecture checks enforce dependency direction and framework isolation without freezing private fields, filenames, or package inventories.
+Process tests launch the CLI binary against a packaged Runtime with private data and workspace roots. A loopback model provider supplies responses and controls when the external request completes. Runtime creates the Session, records tool decisions and determines each Run outcome. PTY tests cover terminal modes, input decoding, resize and review interactions. They can read committed results through the Runtime binding. Architecture checks enforce dependency direction and framework isolation.

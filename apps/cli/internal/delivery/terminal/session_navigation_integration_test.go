@@ -115,7 +115,7 @@ func verifyCommittedForkOpening(t *testing.T, cancelOpening bool) {
 		t.Fatal("terminal refused to open the original fork")
 	}
 	host.Shows(t, "session · "+title)
-	page, err := connection.ListSessions(ctx, conversation.SessionQuery{Search: title, PageSize: conversation.DefaultPageSize()})
+	page, err := connection.ListSessions(ctx, conversation.SessionQuery{Search: title})
 	if err != nil {
 		t.Fatal(err)
 	}

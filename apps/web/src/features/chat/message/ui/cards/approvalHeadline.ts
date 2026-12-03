@@ -1,5 +1,5 @@
 import { type Translate } from "@/lib/i18n/index";
-import { type ToolCategory } from "@/features/agent/public/sessionView";
+import type { ToolCategory } from "@/foundation/protocolValues.generated";
 export function approvalHeadline(
   t: Translate,
   toolName: string | undefined,

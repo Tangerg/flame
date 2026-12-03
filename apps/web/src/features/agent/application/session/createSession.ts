@@ -1,13 +1,11 @@
-import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { useCallback } from "react";
 import { t } from "@/lib/i18n/index";
 import { tupleKey } from "@/lib/tupleKey";
 import { invalidateAgentSessions } from "@/features/agent/application/session/sessionQueries";
 import { type AgentSessionCreation } from "@/features/agent/application/runtimeGateway";
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
-interface CreateSessionOptions {
+export interface CreateSessionOptions {
   cwd: string;
   projectId?: string;
 }
@@ -50,7 +48,7 @@ function observeSessionCreation(
     });
 }
 
-function doCreate(
+export function createSessionInWorkspace(
   agentAccess: AgentDependencies,
   opts: CreateSessionOptions,
 ): Promise<string | null> {
@@ -78,15 +76,9 @@ export async function createSession(agentAccess: AgentDependencies): Promise<str
     const active = await owner.settle(agentAccess.runtime.loadSessionSummary(sessionId));
     owner.assertCurrent();
     if (!active) return null;
-    return doCreate(agentAccess, { cwd: active.workspace.path, projectId: active.projectId });
+    return createSessionInWorkspace(agentAccess, { cwd: active.workspace.path, projectId: active.projectId });
   } catch (error) {
     if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "create", error);
     return null;
   }
-}
-
-export function useCreateSession(): (opts: CreateSessionOptions) => Promise<string | null> {
-  const agentAccess = useAgentDependencies();
-
-  return useCallback((opts) => doCreate(agentAccess, opts), [agentAccess]);
 }

@@ -1,3 +1,4 @@
+import type { Scheme } from "@/lib/appearance";
 import { visualFilePage } from "./filePage";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { type VisualClient } from "./client";
@@ -80,7 +81,7 @@ import { READY_HANDLER } from "@/extensions/lifecycle";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { settingsGroupForIntent } from "@/features/settings/public/intent";
-import { SHORTCUT } from "@/features/command/public/extensionPoints";
+import { SHORTCUT } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { definePlugin } from "@/extensions/definePlugin";
 import { type AnyPlugin } from "dougong";
@@ -101,7 +102,6 @@ import {
   VISUAL_REVIEW_DOCK_WIDTH_RATIO,
   type VisualWorkspaceState,
   type VisualSettingsPane,
-  type VisualWorkspaceTheme,
   DOCK_VIEW_BY_STATE,
   VISUAL_DIRECTORY_PATH,
   VISUAL_DIRECTORY_CHANGED_EVENT,
@@ -913,7 +913,7 @@ export async function installVisualWorkspaceFixture(
   visual: VisualClient,
   runtimeClient: () => FlameClient,
   state: VisualWorkspaceState,
-  theme: VisualWorkspaceTheme,
+  theme: Scheme,
   { agentState, snapshot, capabilities, readDiff }: ReturnType<typeof visualWorkspaceRuntime>,
   {
     sidebarOpen,

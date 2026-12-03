@@ -10,7 +10,7 @@ import {
 } from "@/features/agent/public/session";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
-import { COMMAND } from "@/features/command/public/extensionPoints";
+import { COMMAND } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace/public/navigation";
 import { ComposerFolderTray } from "@/features/shell/workbench/panel/FolderSelector";

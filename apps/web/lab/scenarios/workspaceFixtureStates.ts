@@ -1,5 +1,3 @@
-import type { LabText } from "../story";
-
 export const VISUAL_DOCK_WIDTH_RATIO = 0.5;
 
 export const VISUAL_REVIEW_DOCK_WIDTH_RATIO = 0.36;
@@ -38,79 +36,54 @@ export function isVisualDirectoryState(value: string | null): value is VisualDir
   return VISUAL_DIRECTORY_STATES.includes(value as VisualDirectoryState);
 }
 
-export const VISUAL_WORKSPACE_STATES = [
-  "dock-light",
-  "dock-review",
-  "dock-diff-evidence",
-  "dock-diff-budget",
-  "dock-diff-large",
-  "dock-trajectory",
-  "dock-runs",
-  "dock-subagents",
-  "dock-diagnostics",
-  "dock-diagnostics-recorded",
-  "dock-files",
-  "dock-skills",
-  "dock-skills-catalog",
-  "dock-agent-memory",
-  "dock-agent-memory-recorded",
-  "dock-schedules",
-  "dock-schedules-models",
-  "dock-usage",
-  "dock-usage-reports",
-  "dock-feature-off",
-  "dock-file",
-  "dock-file-error",
-  "dock-file-unsupported",
-  "dock-empty",
-  "dock-catalog",
-  "dock-loading",
-  "dock-error",
-  "full-view",
-  "settings",
+export const VISUAL_WORKSPACE_SCENARIOS = [
+  { id: "dock-light", title: { en: "Files workspace", "zh-CN": "文件工作区" } },
+  { id: "dock-review", title: { en: "Diff review", "zh-CN": "差异审阅" } },
+  { id: "dock-diff-evidence", title: { en: "Diff · source evidence", "zh-CN": "差异 · 原文边界" } },
+  { id: "dock-diff-budget", title: { en: "Diff · budget reached", "zh-CN": "差异 · 预算边界" } },
+  { id: "dock-diff-large", title: { en: "Diff · row budget", "zh-CN": "差异 · 行数上限" } },
+  { id: "dock-trajectory", title: { en: "Session trajectory", "zh-CN": "会话轨迹" } },
+  { id: "dock-runs", title: { en: "Run tree", "zh-CN": "运行树" } },
+  { id: "dock-subagents", title: { en: "Subagents", "zh-CN": "子代理" } },
+  { id: "dock-diagnostics", title: { en: "Diagnostics", "zh-CN": "诊断" } },
+  {
+    id: "dock-diagnostics-recorded",
+    title: { en: "Diagnostics · recorded", "zh-CN": "诊断 · 已记录" },
+  },
+  { id: "dock-files", title: { en: "Files", "zh-CN": "文件" } },
+  { id: "dock-skills", title: { en: "Skills", "zh-CN": "技能" } },
+  { id: "dock-skills-catalog", title: { en: "Skills · catalog", "zh-CN": "技能 · 目录" } },
+  { id: "dock-agent-memory", title: { en: "Agent memory", "zh-CN": "智能体记忆" } },
+  {
+    id: "dock-agent-memory-recorded",
+    title: {
+      en: "Agent memory · long records",
+      "zh-CN": "智能体记忆 · 长记录",
+    },
+  },
+  { id: "dock-schedules", title: { en: "Schedules", "zh-CN": "计划任务" } },
+  {
+    id: "dock-schedules-models",
+    title: { en: "Schedules · model choices", "zh-CN": "计划任务 · 模型选择" },
+  },
+  { id: "dock-usage", title: { en: "Usage", "zh-CN": "用量" } },
+  { id: "dock-usage-reports", title: { en: "Saved usage reports", "zh-CN": "已保存的用量报告" } },
+  { id: "dock-feature-off", title: { en: "Features off", "zh-CN": "功能已关闭" } },
+  { id: "dock-file", title: { en: "File viewer", "zh-CN": "文件阅读" } },
+  { id: "dock-file-error", title: { en: "File read failure", "zh-CN": "文件读取失败" } },
+  { id: "dock-file-unsupported", title: { en: "Unsupported file", "zh-CN": "不支持的文件" } },
+  { id: "dock-empty", title: { en: "Diff · empty", "zh-CN": "差异 · 空状态" } },
+  { id: "dock-catalog", title: { en: "Dock catalogue", "zh-CN": "面板目录" } },
+  { id: "dock-loading", title: { en: "Diff · loading", "zh-CN": "差异 · 加载中" } },
+  { id: "dock-error", title: { en: "Diff · error", "zh-CN": "差异 · 加载失败" } },
+  { id: "full-view", title: { en: "Full view", "zh-CN": "全宽阅读" } },
+  { id: "settings", title: { en: "Settings", "zh-CN": "设置" } },
 ] as const;
 
-export type VisualWorkspaceState = (typeof VISUAL_WORKSPACE_STATES)[number];
-
-export const VISUAL_WORKSPACE_STATE_TITLES: Readonly<Record<VisualWorkspaceState, LabText>> = {
-  "dock-light": { en: "Files workspace", "zh-CN": "文件工作区" },
-  "dock-review": { en: "Diff review", "zh-CN": "差异审阅" },
-  "dock-diff-evidence": { en: "Diff · source evidence", "zh-CN": "差异 · 原文边界" },
-  "dock-diff-budget": { en: "Diff · budget reached", "zh-CN": "差异 · 预算边界" },
-  "dock-diff-large": { en: "Diff · row budget", "zh-CN": "差异 · 行数上限" },
-  "dock-trajectory": { en: "Session trajectory", "zh-CN": "会话轨迹" },
-  "dock-runs": { en: "Run tree", "zh-CN": "运行树" },
-  "dock-subagents": { en: "Subagents", "zh-CN": "子代理" },
-  "dock-diagnostics": { en: "Diagnostics", "zh-CN": "诊断" },
-  "dock-diagnostics-recorded": { en: "Diagnostics · recorded", "zh-CN": "诊断 · 已记录" },
-  "dock-files": { en: "Files", "zh-CN": "文件" },
-  "dock-skills": { en: "Skills", "zh-CN": "技能" },
-  "dock-skills-catalog": { en: "Skills · catalog", "zh-CN": "技能 · 目录" },
-  "dock-agent-memory": { en: "Agent memory", "zh-CN": "智能体记忆" },
-  "dock-agent-memory-recorded": {
-    en: "Agent memory · long records",
-    "zh-CN": "智能体记忆 · 长记录",
-  },
-  "dock-schedules": { en: "Schedules", "zh-CN": "计划任务" },
-  "dock-schedules-models": { en: "Schedules · model choices", "zh-CN": "计划任务 · 模型选择" },
-  "dock-usage": { en: "Usage", "zh-CN": "用量" },
-  "dock-usage-reports": { en: "Saved usage reports", "zh-CN": "已保存的用量报告" },
-  "dock-feature-off": { en: "Features off", "zh-CN": "功能已关闭" },
-  "dock-file": { en: "File viewer", "zh-CN": "文件阅读" },
-  "dock-file-error": { en: "File read failure", "zh-CN": "文件读取失败" },
-  "dock-file-unsupported": { en: "Unsupported file", "zh-CN": "不支持的文件" },
-  "dock-empty": { en: "Diff · empty", "zh-CN": "差异 · 空状态" },
-  "dock-catalog": { en: "Dock catalogue", "zh-CN": "面板目录" },
-  "dock-loading": { en: "Diff · loading", "zh-CN": "差异 · 加载中" },
-  "dock-error": { en: "Diff · error", "zh-CN": "差异 · 加载失败" },
-  "full-view": { en: "Full view", "zh-CN": "全宽阅读" },
-  settings: { en: "Settings", "zh-CN": "设置" },
-};
-
-export type VisualWorkspaceTheme = "light" | "dark";
+export type VisualWorkspaceState = (typeof VISUAL_WORKSPACE_SCENARIOS)[number]["id"];
 
 export function isVisualWorkspaceState(value: string | null): value is VisualWorkspaceState {
-  return VISUAL_WORKSPACE_STATES.includes(value as VisualWorkspaceState);
+  return VISUAL_WORKSPACE_SCENARIOS.some(({ id }) => id === value);
 }
 
 export const DOCK_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {

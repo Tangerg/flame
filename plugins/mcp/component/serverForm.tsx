@@ -5,7 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { MCPDirectoryTarget } from "@flame/runtime-client/wire";
+import type { MCPDirectoryTarget, MCPTransport } from "@flame/runtime-client/wire";
 import type { ComponentContext, Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -19,7 +19,7 @@ import {
   Segmented,
   TextField,
 } from "@flame/ui";
-import type { MCPServerSettings, MCPTransport } from "./model";
+import type { MCPServerSettings } from "./model";
 import { MCPServerEdit, type MCPServerFields } from "./draft";
 import { MCPSettings, editorKey } from "./settings";
 import { CommandFeedback } from "./feedback";

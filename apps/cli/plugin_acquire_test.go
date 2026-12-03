@@ -24,7 +24,10 @@ import (
 const archiveTestCA = "FLAME_TEST_PLUGIN_ARCHIVE_CA"
 
 func TestPluginArchiveAcquisition(t *testing.T) {
-	binary := buildTestBinary(t)
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	local := t.TempDir()
 	source := t.TempDir()
 	if err := os.WriteFile(filepath.Join(source, "plugin.json"), []byte(`{"name":"external.review","version":"1.0.0"}`), 0o600); err != nil {

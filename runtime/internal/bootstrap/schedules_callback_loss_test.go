@@ -15,9 +15,42 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
+// Wait for the first committed opening so a refused start under a paused
+// Project can be retried before its acknowledgement is lost.
+type lostOpeningFault struct {
+	opening         chan protocol.StartRunResponse
+	dropped         atomic.Bool
+	allowRecovery   atomic.Bool
+	startsAfterLoss atomic.Int32
+}
+
+func newLostOpeningFault() *lostOpeningFault {
+	return &lostOpeningFault{opening: make(chan protocol.StartRunResponse, 1)}
+}
+
+func (f *lostOpeningFault) wrap(next http.Handler) http.Handler {
+	method := runtimehttp.Contract().Headers.Method
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Header.Get(method) {
+		case delivery.RunsStart.String():
+			if f.dropped.Load() {
+				f.startsAfterLoss.Add(1)
+			} else {
+				w = lostOpeningWriter{ResponseWriter: w, fault: f}
+			}
+		case delivery.RunsGetAcceptance.String():
+			if f.dropped.Load() && !f.allowRecovery.Load() {
+				http.Error(w, "fixture withholding acceptance", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 type lostOpeningWriter struct {
 	http.ResponseWriter
-	opening chan<- protocol.StartRunResponse
+	fault *lostOpeningFault
 }
 
 func (w lostOpeningWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
@@ -28,12 +61,15 @@ func (w lostOpeningWriter) Write(body []byte) (int, error) {
 		return w.ResponseWriter.Write(body)
 	}
 	var response struct {
-		Result protocol.StartRunResponse `json:"result"`
+		Result *protocol.StartRunResponse `json:"result"`
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(payload), &response); err != nil {
 		return 0, err
 	}
-	w.opening <- response.Result
+	if response.Result == nil || !w.fault.dropped.CompareAndSwap(false, true) {
+		return w.ResponseWriter.Write(body)
+	}
+	w.fault.opening <- *response.Result
 	return 0, io.ErrClosedPipe
 }
 
@@ -77,31 +113,9 @@ func poMCPOpenWithCallbackRPC(t *testing.T, cfg assemblyConfig, decorate func(ht
 
 func schedulesWithLostOpening(t *testing.T, cfg assemblyConfig) (*poMCPRuntime, <-chan protocol.StartRunResponse) {
 	t.Helper()
-	opening := make(chan protocol.StartRunResponse, 1)
-	var withheld atomic.Bool
-	r := poMCPOpenWithCallbackRPC(t, cfg, func(rpc http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-			body, err := io.ReadAll(request.Body)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			request.Body = io.NopCloser(bytes.NewReader(body))
-			var envelope struct {
-				Method string `json:"method"`
-			}
-			if err := json.Unmarshal(body, &envelope); err != nil {
-				t.Error(err)
-				return
-			}
-			if envelope.Method == "runs.start" && withheld.CompareAndSwap(false, true) {
-				rpc.ServeHTTP(lostOpeningWriter{ResponseWriter: w, opening: opening}, request)
-				return
-			}
-			rpc.ServeHTTP(w, request)
-		})
-	})
-	return r, opening
+	fault := newLostOpeningFault()
+	fault.allowRecovery.Store(true)
+	return poMCPOpenWithCallbackRPC(t, cfg, fault.wrap), fault.opening
 }
 
 func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testing.T) {

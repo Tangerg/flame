@@ -60,8 +60,8 @@ type WorkspaceChanges interface {
 }
 
 type Usage interface {
-	SessionUsage(context.Context, string) (conversation.SessionUsageReport, error)
-	Summary(context.Context, conversation.UsageSummaryPeriod) (conversation.UsageSummary, error)
+	SessionUsage(context.Context, string) (protocol.SessionUsage, error)
+	Summary(context.Context, protocol.UsageSummaryRequest) (protocol.UsageSummary, error)
 }
 
 type ModelConfiguration interface {

@@ -1,7 +1,6 @@
 import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
-import { type ShortcutSpec } from "@/features/command/public/commands";
+import { SHORTCUT, type ShortcutSpec } from "@/features/command/public/commands";
 import { definePlugin } from "@/extensions/definePlugin";
-import { SHORTCUT } from "@/features/command/public/extensionPoints";
 import { closeActiveWorkspaceView } from "@/features/workspace/public/navigation";
 function workspaceEscapeShortcut(closeActiveView: () => boolean): ShortcutSpec {
   return {

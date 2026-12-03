@@ -1,11 +1,4 @@
-import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-
-export function useStopCurrentRootRun(): (() => boolean) | null {
-  const agentAccess = useAgentDependencies();
-
-  return agentAccess.view.useAction("stop");
-}
 
 export function stopCurrentRootRun(agentAccess: AgentDependencies): boolean {
   const sessionId = agentAccess.state.getActiveSessionId();

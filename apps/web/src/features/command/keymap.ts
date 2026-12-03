@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import { type CommandSpec, type ShortcutSpec } from "@/features/command/public/commands";
-import { SHORTCUT } from "@/features/command/public/extensionPoints";
+import { SHORTCUT, type CommandSpec, type ShortcutSpec } from "@/features/command/public/commands";
 import { useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { normalizeHotkey } from "@tanstack/hotkeys";

@@ -1,3 +1,4 @@
+import type { Scheme } from "@/lib/appearance";
 import { type VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
 import { type FlameClient, type Session } from "@flame/runtime-client";
@@ -38,7 +39,6 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { type AnyPlugin } from "dougong";
 import {
   type VisualShellOverlay,
-  type VisualShellTheme,
   type VisualWorkIndexState,
 } from "./shellFixtureStates";
 import { loadPluginsForTest } from "@/test/kernel";
@@ -257,7 +257,7 @@ export async function installVisualShellFixture(
   visual: VisualClient,
   runtimeClient: () => FlameClient,
   state: VisualWorkIndexState,
-  theme: VisualShellTheme,
+  theme: Scheme,
   sidebarOpen: boolean,
   overlay: VisualShellOverlay | null = null,
   longSessionAction = false,

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -82,7 +83,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 		if !found {
 			t.Fatalf("pending command in %s disappeared after reopen", sessionID)
 		}
-		replayed, err := pending.ReplayCommand()
+		replayed, err := store.ReplayStart(sessionID, pending.Command.CommandID)
 		if err != nil || !slices.EqualFunc(replayed.Input, blocks, protocol.ContentBlock.Equal) {
 			t.Fatalf("recovered input = %+v, %v", replayed.Input, err)
 		}
@@ -92,12 +93,21 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 		t.Fatalf("settlement = %t, %v", retired, err)
 	}
 	assertSnapshots(1)
+	if _, err := store.ReplayStart(session, commandID); !errors.Is(err, authoring.ErrCommandNotDispatched) {
+		t.Fatalf("redelivery after settlement = %v", err)
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
 	store = openPersistentWorkbench(t, directory)
 	queue = store.Queue()
 	assertRecovered(otherSession)
+	if _, err := database.Exec("DELETE FROM authoring_records WHERE key = ?", "attachment/"+otherSession+"/start/"+string(otherCommandID)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ReplayStart(otherSession, otherCommandID); !errors.Is(err, authoring.ErrCommandInputUnavailable) {
+		t.Fatalf("redelivery after captured input loss = %v", err)
+	}
 	if retired, err := queue.SettleDispatch(otherSession, otherCommandID); err != nil || !retired {
 		t.Fatalf("settlement of other command = %t, %v", retired, err)
 	}
@@ -165,7 +175,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 	if !found {
 		t.Fatal("reopened Workbench lost the pending steer")
 	}
-	replay, err := restored.ReplayCommand()
+	replay, err := reopened.ReplaySteer(sessionID, restored.CommandID())
 	if err != nil {
 		t.Fatal(err)
 	}

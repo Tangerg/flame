@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
-import { COMMAND } from "@/features/command/public/extensionPoints";
-import type { CommandMenuAction, CommandSpec } from "@/features/command/public/commands";
+import { COMMAND, type CommandMenuAction, type CommandSpec } from "@/features/command/public/commands";
 
 interface CommandMenuState {
   preparedActions: ReadonlyMap<CommandSpec, CommandMenuAction> | null;

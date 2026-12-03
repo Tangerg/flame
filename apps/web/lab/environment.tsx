@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { MotionConfig } from "motion/react";
 import { FontScaleProvider, TooltipProvider } from "@flame/ui";
-import { useMotionScale, useUiFontSize } from "@/lib/appearance";
+import { type Scheme, useMotionScale, useUiFontSize } from "@/lib/appearance";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { createAppearancePlugins } from "@/features/theme/index";
 import { ThemeProvider } from "@/features/theme/public/theme";
@@ -15,10 +15,10 @@ import { selectLocale } from "@/features/i18n/application/localeSelection";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { loadPluginsForTest, resetKernelForTest } from "@/test/kernel";
 import { visualLocalePackages } from "./scenarios/localePackages";
-import type { LabLocale, LabMotion, LabTheme } from "./story";
+import type { LabLocale, LabMotion } from "./story";
 
 interface LabAppearance {
-  readonly theme: LabTheme;
+  readonly theme: Scheme;
   readonly locale: LabLocale;
   readonly motion: LabMotion;
   readonly fontSize: number;

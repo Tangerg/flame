@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/oolong/ui/core/term"
@@ -57,4 +58,25 @@ func (h *handoverTestHost) Hand(prepare, run func() error) error {
 		return run()
 	}
 	return nil
+}
+
+func waitForTerminalState(t *testing.T, ctx context.Context, label string, read func() (bool, error)) {
+	t.Helper()
+	const probeInterval = 20 * time.Millisecond
+	probe := time.NewTicker(probeInterval)
+	defer probe.Stop()
+	for {
+		ready, err := read()
+		if err != nil {
+			t.Fatalf("read %s: %v", label, err)
+		}
+		if ready {
+			return
+		}
+		select {
+		case <-probe.C:
+		case <-ctx.Done():
+			t.Fatalf("waiting for %s: %v", label, context.Cause(ctx))
+		}
+	}
 }

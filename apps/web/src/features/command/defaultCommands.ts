@@ -5,7 +5,7 @@ import { type ComposerAccess } from "@/features/composer/public/composer";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
 import { type Navigator } from "@/lib/navigation";
-import { type CommandSpec } from "@/features/command/public/commands";
+import { COMMAND, type CommandSpec } from "@/features/command/public/commands";
 import { toggleThemeScheme } from "@/features/theme/public/scheme";
 
 import {
@@ -14,7 +14,6 @@ import {
   toggleWorkspaceDock,
   toggleWorkspaceSidebar,
 } from "@/features/workspace/public/navigation";
-import { COMMAND } from "@/features/command/public/extensionPoints";
 import { definePlugin } from "@/extensions/definePlugin";
 
 import { createNewSession } from "@/features/navigation/public/workIndex";

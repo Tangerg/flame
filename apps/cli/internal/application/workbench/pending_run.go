@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
 type promptClaim uint8
@@ -26,11 +25,9 @@ type PendingRun struct {
 }
 
 type RunDispatch struct {
-	AttachmentDigest  attachmentDigest      `json:"attachmentDigest,omitzero"`
-	Replay            authoring.ReplayGuard `json:"replay"`
-	Cancellation      *StartCancellation    `json:"cancellation,omitzero"`
-	attachments       []protocol.ContentBlock
-	attachmentFailure error
+	AttachmentDigest attachmentDigest      `json:"attachmentDigest,omitzero"`
+	Replay           authoring.ReplayGuard `json:"replay"`
+	Cancellation     *StartCancellation    `json:"cancellation,omitzero"`
 }
 
 type StartCancellation struct {
@@ -60,7 +57,6 @@ func (p PendingRun) clone() PendingRun {
 	p.Command = p.Command.Clone()
 	if p.Dispatch != nil {
 		dispatch := *p.Dispatch
-		dispatch.attachments = slices.Clone(dispatch.attachments)
 		if dispatch.Cancellation != nil {
 			dispatch.Cancellation = new(*dispatch.Cancellation)
 		}
@@ -104,7 +100,7 @@ func (d RunDispatch) validate() error {
 	return d.Cancellation.Replay.Validate()
 }
 
-func (p PendingRun) prepare(replay authoring.ReplayGuard, blocks []protocol.ContentBlock, digest attachmentDigest) (PendingRun, error) {
+func (p PendingRun) prepare(replay authoring.ReplayGuard, digest attachmentDigest) (PendingRun, error) {
 	if p.claim != preparingPrompt || p.Dispatch != nil {
 		return PendingRun{}, errors.New("prompt preparation no longer owns the queue head")
 	}
@@ -112,7 +108,7 @@ func (p PendingRun) prepare(replay authoring.ReplayGuard, blocks []protocol.Cont
 		return PendingRun{}, err
 	}
 	p.claim = unclaimedPrompt
-	p.Dispatch = &RunDispatch{AttachmentDigest: digest, Replay: replay, attachments: blocks}
+	p.Dispatch = &RunDispatch{AttachmentDigest: digest, Replay: replay}
 	return p, nil
 }
 
@@ -129,18 +125,6 @@ func (p PendingRun) beginCancellation(replay authoring.ReplayGuard) (PendingRun,
 	dispatch := *p.Dispatch
 	dispatch.Cancellation = &StartCancellation{CommandID: mutation.NewCommandID(), Replay: replay}
 	p.Dispatch = &dispatch
-	return p, nil
-}
-
-func (p PendingRun) requeue() (PendingRun, error) {
-	if p.Dispatch == nil || p.Dispatch.Cancellation != nil {
-		return PendingRun{}, errors.New("only an active dispatch can be requeued")
-	}
-	if _, err := p.ReplayCommand(); err != nil {
-		return PendingRun{}, err
-	}
-	p.Command.CommandID = mutation.NewCommandID()
-	p.Dispatch = nil
 	return p, nil
 }
 

@@ -13,7 +13,7 @@ import (
 
 func (r *runs) followRecoveredSession() {
 	sessionID := r.session.current.ID
-	r.startFollowing(func(ctx context.Context, lease operationLease) {
+	r.startFollowing(func(ctx context.Context, lease *operationLease) {
 		follower := streamFollower{
 			runs: r, ctx: ctx, lease: lease, sessionID: sessionID,
 			applyEvent: r.apply,
@@ -36,7 +36,7 @@ func (s *streamFollower) followAttachedSession() {
 type streamFollower struct {
 	runs       *runs
 	ctx        context.Context
-	lease      operationLease
+	lease      *operationLease
 	sessionID  string
 	open       func(context.Context) (runworkflow.Opening, error)
 	applyEvent func(conversation.RunEvent) error

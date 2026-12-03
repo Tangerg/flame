@@ -4,99 +4,78 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
+	"slices"
 	"sync"
 
 	"github.com/Tangerg/oolong/ui/core/program"
 )
 
+// Superseding a slot keeps its key. Each concurrent plugin invocation gets its own.
 type operationSlot struct {
-	name       string
-	subject    string
-	contention slotContention
+	key            *operationKey
+	replaceRunning bool
 }
 
-type slotContention uint8
-
-const (
-	keepRunning slotContention = iota
-	replaceRunning
-)
-
-func exclusiveSlot(name string) operationSlot {
-	return operationSlot{name: name, contention: keepRunning}
+type operationKey struct {
+	subject  string
+	pluginID string
 }
 
-// reported names an exclusive slot the person can start from several entry
-// points, so every refusal tells them the same thing.
-func (s operationSlot) reported(subject string) operationSlot {
-	s.subject = subject
-	return s
+func exclusiveSlot(subject string) operationSlot {
+	return operationSlot{key: &operationKey{subject: subject}}
+}
+
+func pluginCommandSlot(pluginID string) operationSlot {
+	return operationSlot{key: &operationKey{pluginID: pluginID}}
 }
 
 func (s operationSlot) busy() error {
-	return fmt.Errorf("wait for the current %s to finish", s.subject)
+	return fmt.Errorf("wait for the current %s to finish", s.key.subject)
 }
 
-func latestSlot(name string) operationSlot {
-	return operationSlot{name: name, contention: replaceRunning}
-}
+func latestSlot() operationSlot { return exclusiveSlot("").superseding() }
 
 func (s operationSlot) superseding() operationSlot {
-	s.contention = replaceRunning
+	s.replaceRunning = true
 	return s
 }
 
 var (
-	streamOperation               = latestSlot("stream")
-	inputPreparationOperation     = exclusiveSlot("input-preparation").reported("input preparation")
-	pendingRunRecoveryOperation   = exclusiveSlot("pending-run-recovery")
-	pendingRunSettlementOperation = exclusiveSlot("pending-run-settlement")
-	resumeSettlementOperation     = exclusiveSlot("resume-settlement")
-	resumeRecoveryOperation       = exclusiveSlot("resume-recovery")
-	ownershipSettlementOperation  = exclusiveSlot("ownership-settlement")
-	completionOperation           = latestSlot("completion")
-	searchOperation               = latestSlot("search")
-	readerSearchOperation         = latestSlot("reader-search")
-	readerDocumentOperation       = latestSlot("reader-document")
-	pickerCatalogOperation        = latestSlot("picker-catalog")
-	sessionCatalogOperation       = exclusiveSlot("session-catalog").reported("session catalog read")
-	approvalModeOperation         = latestSlot("approval-mode")
-	sessionCenterOperation        = exclusiveSlot("session-center").reported("session action")
-	sessionChangeOperation        = exclusiveSlot("session-change").reported("session change")
-	sessionOutputOperation        = exclusiveSlot("session-output").reported("session output operation")
-	approvalRuleOperation         = exclusiveSlot("approval-rule").reported("approval operation")
-	cancelRunOperation            = latestSlot("cancel-run")
-	steerRunOperation             = exclusiveSlot("steer-run").reported("steer operation")
-	steerReceiptReadOperation     = exclusiveSlot("steer-receipt-read")
-	workspaceQueryOperation       = latestSlot("workspace-query")
-	runtimeChangesOperation       = latestSlot("runtime-changes")
-	sessionInvalidationOperation  = exclusiveSlot("session-invalidation")
-	modelConfigOperation          = exclusiveSlot("model-config").reported("model configuration operation")
-	goalOperation                 = exclusiveSlot("goal").reported("goal operation")
-	skillOperation                = exclusiveSlot("skill").reported("skill operation")
-	mcpOperation                  = exclusiveSlot("mcp").reported("MCP operation")
-	mcpAuthorizationOperation     = exclusiveSlot("mcp-authorization")
-	pluginViewsOperation          = latestSlot("plugin-views")
-	pluginViewOperation           = exclusiveSlot("plugin-view")
-	diagnosticToolOperation       = exclusiveSlot("diagnostic-tool").reported("diagnostic tool operation")
-	hookOperation                 = exclusiveSlot("hook").reported("hook operation")
-	feedbackOperation             = exclusiveSlot("feedback").reported("feedback operation")
+	streamOperation               = latestSlot()
+	inputPreparationOperation     = exclusiveSlot("input preparation")
+	pendingRunRecoveryOperation   = exclusiveSlot("")
+	pendingRunSettlementOperation = exclusiveSlot("")
+	resumeSettlementOperation     = exclusiveSlot("")
+	resumeRecoveryOperation       = exclusiveSlot("")
+	ownershipSettlementOperation  = exclusiveSlot("")
+	completionOperation           = latestSlot()
+	searchOperation               = latestSlot()
+	readerSearchOperation         = latestSlot()
+	readerDocumentOperation       = latestSlot()
+	pickerCatalogOperation        = latestSlot()
+	sessionCatalogOperation       = exclusiveSlot("session catalog read")
+	approvalModeOperation         = latestSlot()
+	sessionCenterOperation        = exclusiveSlot("session action")
+	sessionChangeOperation        = exclusiveSlot("session change")
+	sessionOutputOperation        = exclusiveSlot("session output operation")
+	approvalRuleOperation         = exclusiveSlot("approval operation")
+	cancelRunOperation            = latestSlot()
+	steerRunOperation             = exclusiveSlot("steer operation")
+	steerReceiptReadOperation     = exclusiveSlot("")
+	workspaceQueryOperation       = latestSlot()
+	runtimeChangesOperation       = latestSlot()
+	sessionInvalidationOperation  = exclusiveSlot("")
+	modelConfigOperation          = exclusiveSlot("model configuration operation")
+	goalOperation                 = exclusiveSlot("goal operation")
+	skillOperation                = exclusiveSlot("skill operation")
+	mcpOperation                  = exclusiveSlot("MCP operation")
+	mcpAuthorizationOperation     = exclusiveSlot("")
+	pluginViewsOperation          = latestSlot()
+	pluginViewOperation           = exclusiveSlot("")
+	diagnosticToolOperation       = exclusiveSlot("diagnostic tool operation")
+	hookOperation                 = exclusiveSlot("hook operation")
+	feedbackOperation             = exclusiveSlot("feedback operation")
 )
-
-type operationLease struct {
-	slot operationSlot
-	id   operationLeaseID
-}
-
-type operationLeaseID uint64
-
-func (id operationLeaseID) successor() (operationLeaseID, bool) {
-	if id == operationLeaseID(math.MaxUint64) {
-		return 0, false
-	}
-	return id + 1, true
-}
 
 type operationScope uint8
 
@@ -118,8 +97,8 @@ type operationPolicy struct {
 	runAdmission runAdmissionPolicy
 }
 
-type ownedOperation struct {
-	id     operationLeaseID
+type operationLease struct {
+	key    *operationKey
 	policy operationPolicy
 	cancel context.CancelFunc
 }
@@ -129,8 +108,7 @@ type operationOwner struct {
 	cancel context.CancelFunc
 
 	mu        sync.Mutex
-	next      operationLeaseID
-	active    map[string]ownedOperation
+	active    map[*operationKey]*operationLease
 	closed    bool
 	failure   error
 	onFailure func()
@@ -146,22 +124,22 @@ func post(ctx context.Context, dispatcher program.Dispatcher, fn func()) error {
 
 func newOperationOwner(parent context.Context) *operationOwner {
 	ctx, cancel := context.WithCancel(parent)
-	return &operationOwner{ctx: ctx, cancel: cancel, active: make(map[string]ownedOperation)}
+	return &operationOwner{ctx: ctx, cancel: cancel, active: make(map[*operationKey]*operationLease)}
 }
 
-func (o *operationOwner) Go(slot operationSlot, work func(context.Context, operationLease)) bool {
+func (o *operationOwner) Go(slot operationSlot, work func(context.Context, *operationLease)) bool {
 	return o.goWithPolicy(operationPolicy{scope: applicationOperationScope}, slot, work)
 }
 
 // A projection replacement cancels all work in this scope before the new session
 // becomes visible, so a late result cannot bleed into it.
-func (o *operationOwner) GoSession(slot operationSlot, work func(context.Context, operationLease)) bool {
+func (o *operationOwner) GoSession(slot operationSlot, work func(context.Context, *operationLease)) bool {
 	return o.goWithPolicy(operationPolicy{scope: sessionOperationScope}, slot, work)
 }
 
 func (o *operationOwner) GoSessionSettlement(
 	slot operationSlot,
-	work func(context.Context, operationLease),
+	work func(context.Context, *operationLease),
 ) bool {
 	return o.goWithPolicy(operationPolicy{
 		scope: sessionOperationScope, runAdmission: runAdmissionAfterSettlement,
@@ -171,57 +149,46 @@ func (o *operationOwner) GoSessionSettlement(
 func (o *operationOwner) goWithPolicy(
 	policy operationPolicy,
 	slot operationSlot,
-	work func(context.Context, operationLease),
+	work func(context.Context, *operationLease),
 ) bool {
 	o.mu.Lock()
 	if o.closed {
 		o.mu.Unlock()
 		return false
 	}
-	next, available := o.next.successor()
-	if !available {
-		o.mu.Unlock()
-		return false
-	}
-	if previous, exists := o.active[slot.name]; exists {
-		if slot.contention != replaceRunning {
+	if previous := o.active[slot.key]; previous != nil {
+		if !slot.replaceRunning {
 			o.mu.Unlock()
 			return false
 		}
 		previous.cancel()
 	}
 	ctx, cancel := context.WithCancel(o.ctx)
-	o.next = next
-	lease := operationLease{slot: slot, id: next}
-	o.active[slot.name] = ownedOperation{id: lease.id, policy: policy, cancel: cancel}
+	lease := &operationLease{key: slot.key, policy: policy, cancel: cancel}
+	o.active[slot.key] = lease
 	o.wg.Go(func() {
-		defer o.release(lease, cancel)
+		defer o.Release(lease)
 		work(ctx, lease)
 	})
 	o.mu.Unlock()
 	return true
 }
 
-func (o *operationOwner) Current(lease operationLease) bool {
+func (o *operationOwner) Current(lease *operationLease) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	active, ok := o.active[lease.slot.name]
-	return !o.closed && ok && active.id == lease.id
+	return o.active[lease.key] == lease
 }
 
 func (o *operationOwner) Active(slot operationSlot) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	_, ok := o.active[slot.name]
-	return !o.closed && ok
+	return o.active[slot.key] != nil
 }
 
 func (o *operationOwner) BlocksRunAdmission() bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.closed {
-		return false
-	}
 	for _, operation := range o.active {
 		if operation.policy.runAdmission != runAdmissionUnrestricted {
 			return true
@@ -232,70 +199,60 @@ func (o *operationOwner) BlocksRunAdmission() bool {
 
 func (o *operationOwner) Cancel(slot operationSlot) bool {
 	o.mu.Lock()
-	active, ok := o.active[slot.name]
-	if ok {
-		delete(o.active, slot.name)
-	}
+	active := o.active[slot.key]
+	delete(o.active, slot.key)
 	o.mu.Unlock()
-	if ok {
-		active.cancel()
+	if active == nil {
+		return false
 	}
-	return ok
+	active.cancel()
+	return true
 }
 
-// Removing all leases under one lock prevents a completed old worker from winning
-// a race with a newly installed session projection.
-func (o *operationOwner) CancelScope(scope operationScope) {
+func (o *operationOwner) CancelSession() {
+	o.cancelMatching(func(lease *operationLease) bool { return lease.policy.scope == sessionOperationScope })
+}
+
+func (o *operationOwner) CancelPluginCommands(pluginIDs []string) {
+	o.cancelMatching(func(lease *operationLease) bool {
+		return lease.key.pluginID != "" && slices.Contains(pluginIDs, lease.key.pluginID)
+	})
+}
+
+// Revoke all matching leases before their workers can publish another result.
+func (o *operationOwner) cancelMatching(matches func(*operationLease) bool) {
 	o.mu.Lock()
-	operations := make([]ownedOperation, 0, len(o.active))
-	for slot, operation := range o.active {
-		if operation.policy.scope != scope {
-			continue
+	var revoked []*operationLease
+	for key, lease := range o.active {
+		if matches(lease) {
+			delete(o.active, key)
+			revoked = append(revoked, lease)
 		}
-		delete(o.active, slot)
-		operations = append(operations, operation)
 	}
 	o.mu.Unlock()
-	for _, operation := range operations {
-		operation.cancel()
+	for _, lease := range revoked {
+		lease.cancel()
 	}
 }
 
-func (o *operationOwner) Release(lease operationLease) bool {
+func (o *operationOwner) Release(lease *operationLease) bool {
 	o.mu.Lock()
-	active, ok := o.active[lease.slot.name]
-	if ok && active.id == lease.id {
-		delete(o.active, lease.slot.name)
+	if o.active[lease.key] != lease {
+		o.mu.Unlock()
+		return false
 	}
+	delete(o.active, lease.key)
 	o.mu.Unlock()
-	if ok && active.id == lease.id {
-		active.cancel()
-		return true
-	}
-	return false
+	lease.cancel()
+	return true
 }
 
 func (o *operationOwner) Close() {
-	if o == nil {
-		return
-	}
 	o.mu.Lock()
-	if o.closed {
-		o.mu.Unlock()
-		return
-	}
 	o.closed = true
-	active := make([]ownedOperation, 0, len(o.active))
-	for _, operation := range o.active {
-		active = append(active, operation)
-	}
 	clear(o.active)
 	o.mu.Unlock()
-
 	o.cancel()
-	for _, operation := range active {
-		operation.cancel()
-	}
 	o.wg.Wait()
 }
 
@@ -318,15 +275,6 @@ func (o *operationOwner) Failure() error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.failure
-}
-
-func (o *operationOwner) release(lease operationLease, cancel context.CancelFunc) {
-	cancel()
-	o.mu.Lock()
-	if active, ok := o.active[lease.slot.name]; ok && active.id == lease.id {
-		delete(o.active, lease.slot.name)
-	}
-	o.mu.Unlock()
 }
 
 type taskRunner struct {
@@ -363,13 +311,13 @@ func (r taskRunner) admissionMutation[T any](slot operationSlot, work func(conte
 }
 
 func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, work func(context.Context) (T, error), apply func(T, error)) bool {
-	return r.operations.goWithPolicy(policy, slot, func(ctx context.Context, lease operationLease) {
+	return r.operations.goWithPolicy(policy, slot, func(ctx context.Context, lease *operationLease) {
 		result, err := work(ctx)
 		if context.Cause(ctx) != nil {
 			return
 		}
 		_ = r.deliver(ctx, func() {
-			if !r.operations.Current(lease) || !r.operations.Release(lease) {
+			if !r.operations.Release(lease) {
 				return
 			}
 			apply(result, err)

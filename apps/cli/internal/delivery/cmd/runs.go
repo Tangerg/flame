@@ -71,7 +71,7 @@ func (r *runsListFlags) execute(cmd *cobra.Command, provider runtimeProvider) er
 	if err != nil {
 		return err
 	}
-	pageSize, err := pageSizeFromFlag(cmd, r.limit)
+	pageSize, err := conversation.NewPageSize(r.limit)
 	if err != nil {
 		return err
 	}
@@ -244,7 +244,7 @@ func parseRunStatuses(names []string) ([]protocol.RunStatus, error) {
 		}
 		statuses = append(statuses, status)
 	}
-	query := conversation.RunQuery{Statuses: statuses, PageSize: conversation.DefaultPageSize()}
+	query := conversation.RunQuery{Statuses: statuses}
 	if err := query.Validate(); err != nil {
 		return nil, err
 	}

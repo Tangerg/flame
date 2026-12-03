@@ -91,7 +91,7 @@ func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 	var (
 		query     conversation.SessionQuery
-		limitRows = conversation.DefaultPageRows
+		limitRows int
 		asJSON    bool
 	)
 	cmd := &cobra.Command{
@@ -101,7 +101,7 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			pageSize, err := pageSizeFromFlag(cmd, limitRows)
+			pageSize, err := conversation.NewPageSize(limitRows)
 			if err != nil {
 				return err
 			}

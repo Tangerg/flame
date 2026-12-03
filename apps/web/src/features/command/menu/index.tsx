@@ -1,6 +1,6 @@
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
-import { COMMAND } from "@/features/command/public/extensionPoints";
+import { COMMAND } from "@/features/command/public/commands";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
 import { COMMAND_MENU_COMMAND } from "@/features/command/menu/public/commandMenu";
 import { CommandMenu } from "@/features/command/menu/ui/CommandMenu";

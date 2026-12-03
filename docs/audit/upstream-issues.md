@@ -188,3 +188,10 @@ nodes and 48 levels before passing incoming documents to A2UI's message parser.
 The advisory remains open for the dependency. A2UI can resolve it by moving its
 parser and React peer range to a patched Zod release, then verifying the same
 protocol messages against that parser before publishing.
+
+On 2026-12-03 the published A2UI 0.17.0 React and web core manifests still
+required Zod `^3.25.76`. The advisory identifies 4.6.6 as the first patched
+release. Recheck the parser and React manifests when A2UI publishes support for
+a patched major version. [A2UI React 0.17.0](https://registry.npmjs.org/@a2ui%2freact/0.17.0)
+[A2UI web core 0.17.0](https://registry.npmjs.org/@a2ui%2fweb_core/0.17.0)
+[Zod advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)

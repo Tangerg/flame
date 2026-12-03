@@ -202,6 +202,10 @@ Each direct `features` directory is an actual owner. Chat groups its conversatio
 Shared conversation styling lives in `ui/agent/chatStyles.ts`, so the `chat`
 namespace does not also act as an enclosing feature.
 
+Agent Session commands receive their dependencies at composition. React hooks bind
+those commands for mounted consumers. The session view selectors own both the
+active-root running indicator and change notifications across mounted Sessions.
+
 Static registration belongs beside the feature's plugin entry. A function that
 only wraps an extension specification does not need an Application package.
 Interfaces are shaped around real consumer needs. Neither a broad dependency

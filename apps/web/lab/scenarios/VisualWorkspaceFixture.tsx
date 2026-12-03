@@ -14,8 +14,7 @@ import { AgentRow } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import { useLocale } from "@/lib/i18n";
 import {
-  VISUAL_WORKSPACE_STATE_TITLES,
-  VISUAL_WORKSPACE_STATES,
+  VISUAL_WORKSPACE_SCENARIOS,
   type VisualWorkspaceState,
   type VisualDirectoryState,
   VISUAL_DIRECTORY_PATH,
@@ -68,20 +67,14 @@ function WorkspaceStateSidebar({
       <AgentSurfaceHeader corner="drawer" divider={false} />
       <div ref={listRef} {...stylex.props(fx.scroller)}>
         <span {...stylex.props(fx.listHead, typeStep.uiMd)}>Workspace states</span>
-        {VISUAL_WORKSPACE_STATES.map((candidate) => (
+        {VISUAL_WORKSPACE_SCENARIOS.map(({ id, title }) => (
           <AgentRow
-            key={candidate}
-            icon={
-              candidate === "settings"
-                ? "settings"
-                : candidate.includes("error")
-                  ? "alert"
-                  : "panel-r"
-            }
-            active={candidate === state}
+            key={id}
+            icon={id === "settings" ? "settings" : id.includes("error") ? "alert" : "panel-r"}
+            active={id === state}
             revealOverflow
           >
-            {localize(VISUAL_WORKSPACE_STATE_TITLES[candidate], locale)}
+            {localize(title, locale)}
           </AgentRow>
         ))}
       </div>

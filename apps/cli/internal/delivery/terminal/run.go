@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
@@ -45,7 +46,6 @@ type Config struct {
 	SessionID        string
 	Workspace        string
 	InitialPrompt    string
-	PluginSources    []extensions.Source
 	Settings         settings.Config
 	OpenWorkbench    func() (*workbench.Store, error)
 	LocalDirectory   string
@@ -89,23 +89,18 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 		}
 	}
 
-	extensionHost := extensions.NewHost()
-	defer func() { runErr = errors.Join(runErr, extensionHost.Close()) }()
-	discovered, err := extensions.Discover(ctx, cfg.PluginSources...)
+	discovered, err := sideload.Discover(ctx, prepared.settings.Plugins.Directories)
 	if err != nil {
 		return err
 	}
-	results, err := extensionHost.Activate(discovered.Plugins)
-	if err != nil {
-		return err
-	}
+	extensionHost, results := extensions.NewHost(discovered.Plugins)
 
 	images, _ := host.(program.ImageHost)
 	var active *app
 	prompts := prepared.workbench.Queue()
 	screen, err := program.NewScreen(program.ScreenConfig{
 		Build: func(loop *program.Runtime) (scene.Element, error) {
-			started, err := startApp(ctx, loop, images, cfg, prepared, extensionHost, discovered, results, prompts)
+			started, err := startApp(ctx, loop, images, cfg, prepared, extensionHost, discovered.Issues, results, prompts)
 			if err != nil {
 				return scene.Element{}, err
 			}
@@ -131,7 +126,7 @@ func startApp(
 	cfg Config,
 	prepared preparedSession,
 	extensionHost *extensions.Host,
-	discovered extensions.Discovery,
+	pluginIssues []error,
 	results []extensions.LifecycleResult,
 	prompts *workbench.Queue,
 ) (*app, error) {
@@ -151,7 +146,7 @@ func startApp(
 		diagnosticTools: cfg.DiagnosticTools, authoringContext: cfg.AuthoringContext,
 		hooks: cfg.Hooks, feedback: cfg.Feedback,
 		snapshot: prepared.opened.snapshot, clientVersion: cfg.ClientVersion,
-		pluginHost: extensionHost, pluginIssues: discovered.Issues,
+		pluginHost: extensionHost, pluginIssues: pluginIssues,
 		attachments: prepared.attachments,
 		settings:    prepared.settings,
 		options:     prepared.options, keyBindings: prepared.keyBindings, queue: prompts,
@@ -168,7 +163,7 @@ func startApp(
 	}
 	active.announceStartup(append(prepared.opened.recoveryNotices(),
 		rollbackNotice,
-		unloadedPluginsNotice(results, discovered.Issues),
+		unloadedPluginsNotice(results, pluginIssues),
 		pendingInstalledCommandsNotice(prepared.workbench),
 	)...)
 	for _, problem := range prepared.pluginViews.problems {

@@ -20,10 +20,6 @@ import { type ToolCall, type ToolCallStatus } from "@/features/agent/public/sess
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
 import { type AgentFoldSource } from "@/features/agent/application/fold/source";
 import { type AgentInputPart } from "@/features/agent/domain/input";
-export function itemStartedAt(item: AgentItem): string {
-  return item.type === "toolCall" ? item.startedAt : item.createdAt;
-}
-
 export function blockStatus(status: AgentItemStatus): BlockStatus {
   if (status === "running") return "running";
   if (status === "incomplete") return "incomplete";

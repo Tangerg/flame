@@ -1,13 +1,11 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	json "encoding/json/v2"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -68,11 +66,8 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.modelProviders = testChatResolver(model)
-	opening := make(chan protocol.StartRunResponse, 1)
-	var starts atomic.Int32
-	var allowRecovery atomic.Bool
-	decorate := loseFirstIssueOpening(t, opening, &starts, &allowRecovery)
-	r := poMCPOpenWithCallbackRPC(t, cfg, decorate)
+	fault := newLostOpeningFault()
+	r := poMCPOpenWithCallbackRPC(t, cfg, fault.wrap)
 	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Issue delivery"}, "create-project").(*protocol.Project)
 	activity := func() *protocol.ProjectBackgroundActivity {
 		return r.must(delivery.ProjectsGetBackground, protocol.GetProjectRequest{ProjectID: project.ID}, "").(*protocol.ProjectBackgroundActivity)
@@ -133,14 +128,14 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 		return call(testsupport.GitHubPublishIssueDeliveryV1Method, testsupport.GitHubPublishIssueDeliveryInput{Id: row.Id, Digest: digest}, key)
 	}
 	wait := func(number, status string) *testsupport.GitHubIssueDelivery {
-		return waitIssueDelivery(t, list, number, status)
+		return waitIssueDelivery(t, list, number, status, "")
 	}
 
 	fixture.webhook(t, port, "bad", "invalid", http.StatusUnauthorized)
 	fixture.webhook(t, port, "first", githubIssueFixtureSecret, http.StatusAccepted)
 	fixture.webhook(t, port, "first", githubIssueFixtureSecret, http.StatusNoContent)
 	fixture.webhook(t, port, "different-delivery", githubIssueFixtureSecret, http.StatusNoContent)
-	queued := wait("41", "queued")
+	queued := waitIssueDelivery(t, list, "41", "queued", "admission is paused")
 	if len(list().Items) != 1 || queued.RunId != nil || activity().Admitted != 0 {
 		t.Fatalf("duplicate delivery or paused project created an extra admission: %+v", queued)
 	}
@@ -148,9 +143,9 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	setPause(false, "resume-issue-admission")
 	var accepted protocol.StartRunResponse
 	select {
-	case accepted = <-opening:
+	case accepted = <-fault.opening:
 	case <-time.After(25 * time.Second):
-		t.Fatalf("did not receive the committed Run whose response was discarded; last queue: %+v", list().Items)
+		t.Fatalf("no committed opening for Issue #%s after unpausing; Runtime reports %d admitted Runs", queued.Number.String(), activity().Admitted)
 	}
 	if before := activity(); before.Admitted != 1 || len(before.Recent) != 1 || before.Recent[0].RunID != accepted.RunID {
 		t.Fatalf("the dropped opening did not leave one original admission: %+v", before)
@@ -162,16 +157,16 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	fixture.reconcileSecond.Store(true)
 	r.close()
 	reopenPluginStores(t, &cfg)
-	allowRecovery.Store(true)
-	r = poMCPOpenWithCallbackRPC(t, cfg, decorate)
+	fault.allowRecovery.Store(true)
+	r = poMCPOpenWithCallbackRPC(t, cfg, fault.wrap)
 	waitForConnector()
 	phase := "checking"
 	if goruntime.GOOS != "darwin" {
 		phase = "blocked"
 	}
 	first, second := wait("41", phase), wait("42", phase)
-	if first.Id != queued.Id || first.RunId == nil || *first.RunId != accepted.RunID || starts.Load() != 2 || activity().Admitted != 2 {
-		t.Fatalf("lost acknowledgement or restart created a second Run for the same Issue: starts=%d activity=%+v", starts.Load(), activity())
+	if first.Id != queued.Id || first.RunId == nil || *first.RunId != accepted.RunID || fault.startsAfterLoss.Load() != 1 || activity().Admitted != 2 {
+		t.Fatalf("lost acknowledgement or restart created a second Run for the same Issue: starts after the lost opening=%d activity=%+v", fault.startsAfterLoss.Load(), activity())
 	}
 	if secondReads := fixture.secondPage.Load(); secondReads == 0 {
 		t.Fatal("the Issue without a webhook was not recovered from the next GitHub page")
@@ -337,35 +332,6 @@ func waitForIssueRun(t *testing.T, r *poMCPRuntime, id string) {
 	}
 }
 
-func loseFirstIssueOpening(t *testing.T, opening chan<- protocol.StartRunResponse, starts *atomic.Int32, allowRecovery *atomic.Bool) func(http.Handler) http.Handler {
-	return func(rpc http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-			body, err := io.ReadAll(request.Body)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			request.Body = io.NopCloser(bytes.NewReader(body))
-			var envelope struct {
-				Method string `json:"method"`
-			}
-			if err := json.Unmarshal(body, &envelope); err != nil {
-				t.Error(err)
-				return
-			}
-			if envelope.Method == "runs.start" && starts.Add(1) == 1 {
-				rpc.ServeHTTP(lostOpeningWriter{ResponseWriter: w, opening: opening}, request)
-				return
-			}
-			if envelope.Method == "runs.getAcceptance" && starts.Load() > 0 && !allowRecovery.Load() {
-				http.Error(w, "fixture withholding acceptance until restart", http.StatusServiceUnavailable)
-				return
-			}
-			rpc.ServeHTTP(w, request)
-		})
-	}
-}
-
 func decodeIssueDelivery[T any](t *testing.T, response *protocol.CallPluginResponse) T {
 	t.Helper()
 	if response.Failure != nil {
@@ -385,7 +351,7 @@ func assertIssueDeliveryRefused(t *testing.T, response *protocol.CallPluginRespo
 	}
 }
 
-func waitIssueDelivery(t *testing.T, list func() testsupport.GitHubIssueDeliveryPage, number, status string) *testsupport.GitHubIssueDelivery {
+func waitIssueDelivery(t *testing.T, list func() testsupport.GitHubIssueDeliveryPage, number, status, reasonFragment string) *testsupport.GitHubIssueDelivery {
 	t.Helper()
 	deadline := time.After(30 * time.Second)
 	tick := time.NewTicker(100 * time.Millisecond)
@@ -396,11 +362,12 @@ func waitIssueDelivery(t *testing.T, list func() testsupport.GitHubIssueDelivery
 			if item.Number.String() != number {
 				continue
 			}
-			observed = item.Status
+			var reason string
 			if item.Reason != nil {
-				observed += ": " + *item.Reason
+				reason = *item.Reason
 			}
-			if item.Status == status && (status != "checking" || item.Ci != nil) {
+			observed = strings.TrimSpace(item.Status + " " + reason)
+			if item.Status == status && strings.Contains(reason, reasonFragment) && (status != "checking" || item.Ci != nil) {
 				return item
 			}
 		}

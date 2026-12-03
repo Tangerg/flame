@@ -2,11 +2,15 @@ import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import {
   OperationFailure,
   pluginMethod,
+  type FlameClient,
   type MutationPromise,
   type PluginRecoveryResolution,
 } from "@flame/runtime-client";
-import type { CallPluginResponse, Target } from "@flame/runtime-client/wire";
-import type { ComponentContext } from "./index";
+import type {
+  CallPluginResponse,
+  PluginOperationBinding,
+  Target,
+} from "@flame/runtime-client/wire";
 
 function output<R>(reply: CallPluginResponse): R {
   if (reply.failure)
@@ -16,10 +20,13 @@ function output<R>(reply: CallPluginResponse): R {
   return parseJSON(reply.output!) as R;
 }
 
-type OperationContext = Pick<
-  ComponentContext,
-  "binding" | "runtime" | "signal" | "track"
->;
+export interface OperationContext {
+  readonly runtime: FlameClient;
+  readonly binding?: Readonly<PluginOperationBinding>;
+  readonly signal: AbortSignal;
+  // Admission happens synchronously and preserves the original command's retry identity.
+  track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P;
+}
 
 type BoundCommand<K extends string, O> = {
   readonly method: K;

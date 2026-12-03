@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"unicode"
 
@@ -133,88 +132,13 @@ func (a *app) registerCommands() {
 			a.message(err.Error())
 		}
 	}
-	a.extensions.registerCommands(func(owner string, descriptor extensions.CommandDescriptor, run func(string, func()), available func() extensions.CommandAvailability) error {
-		var evaluate func(*app) extensions.CommandAvailability
-		if available != nil {
-			evaluate = func(*app) extensions.CommandAvailability { return available() }
-		}
-		return a.commands.add(owner, descriptor, run, evaluate)
-	})
+	a.extensions.registerCommands(&a.commands)
 	a.screens.plugins.registerViewCommands(a)
 }
-
-type commandOperation struct {
-	id       commandOperationID
-	pluginID string
-}
-
-const pluginCommandOperationSlotPrefix = "command:"
 
 const allArgument = "all"
 
 func isAllArgument(argument string) bool { return strings.EqualFold(argument, allArgument) }
-
-var errCommandOperationIdentityExhausted = errors.New("plugin command operation identity space is exhausted")
-
-type commandOperationID uint64
-
-func (id commandOperationID) successor() (commandOperationID, bool) {
-	if id == commandOperationID(math.MaxUint64) {
-		return 0, false
-	}
-	return id + 1, true
-}
-
-func (o commandOperation) slot() operationSlot {
-	return exclusiveSlot(fmt.Sprintf("%s%d", pluginCommandOperationSlotPrefix, o.id))
-}
-
-type commandOperationRegistry struct {
-	next   commandOperationID
-	active map[commandOperationID]commandOperation
-}
-
-func newCommandOperationRegistry() commandOperationRegistry {
-	return commandOperationRegistry{active: make(map[commandOperationID]commandOperation)}
-}
-
-func (r *commandOperationRegistry) reserve(pluginID string) (commandOperation, error) {
-	next, ok := r.next.successor()
-	if !ok {
-		return commandOperation{}, errCommandOperationIdentityExhausted
-	}
-	if r.active == nil {
-		r.active = make(map[commandOperationID]commandOperation)
-	}
-	operation := commandOperation{id: next, pluginID: pluginID}
-	r.next = next
-	r.active[next] = operation
-	return operation, nil
-}
-
-func (r *commandOperationRegistry) retire(operation commandOperation) {
-	if current, ok := r.active[operation.id]; ok && current == operation {
-		delete(r.active, operation.id)
-	}
-}
-
-func (r *commandOperationRegistry) take(pluginIDs ...string) []commandOperation {
-	selected := make(map[string]struct{}, len(pluginIDs))
-	for _, pluginID := range pluginIDs {
-		selected[pluginID] = struct{}{}
-	}
-	operations := make([]commandOperation, 0, len(r.active))
-	for id, operation := range r.active {
-		if len(selected) > 0 {
-			if _, take := selected[operation.pluginID]; !take {
-				continue
-			}
-		}
-		operations = append(operations, operation)
-		delete(r.active, id)
-	}
-	return operations
-}
 
 func (e *localExtensions) executeCommand(pluginID string, command extensions.SlashCommand, argument string, accept func()) {
 	name := command.Descriptor.Name
@@ -223,19 +147,11 @@ func (e *localExtensions) executeCommand(pluginID string, command extensions.Sla
 		Argument: strings.TrimLeftFunc(argument, unicode.IsSpace), Workspace: e.session.current.Workspace.Path, SessionID: e.session.current.ID,
 		LocalDirectory: authoringDirectory(e.localDirectory, e.session.current.Workspace.Path),
 	}
-	operation, err := e.running.reserve(pluginID)
-	if err != nil {
-		e.notify("could not start /" + name + ": " + err.Error())
-		return
-	}
-	slot := operation.slot()
-	started := e.tasks.operations.GoSession(slot, func(ctx context.Context, lease operationLease) {
-		result, err := executeCommandSafely(ctx, command, request)
-		_ = e.tasks.deliver(ctx, func() {
-			if !e.tasks.operations.Current(lease) || e.closed() {
-				return
-			}
-			e.running.retire(operation)
+	started := e.tasks.session(pluginCommandSlot(pluginID),
+		func(ctx context.Context) (extensions.CommandResult, error) {
+			return executeCommandSafely(ctx, command, request)
+		},
+		func(result extensions.CommandResult, err error) {
 			if errors.Is(err, context.Canceled) {
 				return
 			}
@@ -248,20 +164,13 @@ func (e *localExtensions) executeCommand(pluginID string, command extensions.Sla
 				message = "completed /" + name
 			}
 			e.notify(message)
-		})
-	})
+		},
+	)
 	if !started {
-		e.running.retire(operation)
 		e.notify("could not start /" + name)
 		return
 	}
 	accept()
-}
-
-func (e *localExtensions) cancelPluginCommands(pluginIDs ...string) {
-	for _, operation := range e.running.take(pluginIDs...) {
-		e.tasks.operations.Cancel(operation.slot())
-	}
 }
 
 func executeCommandSafely(ctx context.Context, command extensions.SlashCommand, request extensions.CommandRequest) (result extensions.CommandResult, err error) {

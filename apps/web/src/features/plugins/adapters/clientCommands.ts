@@ -8,7 +8,7 @@ import { disposeSymbol } from "dougong";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
-import { COMMAND } from "@/features/command/public/extensionPoints";
+import { COMMAND } from "@/features/command/public/commands";
 import type { ComposerAccess } from "@/features/composer/public/composer";
 import { SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import {
