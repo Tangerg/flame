@@ -5507,6 +5507,29 @@ and `git diff --check` passed. The observed return and recovery contract
 holds in the recorded Lab.
 [Lab reproduction](lab/README.md#use)
 
+The `7053ad9c8` replay also switched files during a retry. A temporary
+Workspace Lab read provider rejected the first read and its automatic
+retry, then held the manual retry until the Composer received focus.
+
+- In Chromium, Retry kept focus in the `reading-blocks.md` viewport and
+  the status said **Going to line 64**. Escape returned to the original
+  reference. By the time `README.md:1` was open, the pending request had
+  been canceled. The held response arrived after focus moved to the
+  Composer, while README and the continued draft stayed active. Back
+  focused `README.md:1`. Opening `reading-blocks.md:64` again issued a
+  fourth read and showed line 64.
+- Signed Wails at Actual Size started from the inline `README.md:1`
+  reference. Keyboard Retry focused the README viewport and Escape
+  returned to the exact reference. A pointer opened `reading-guide.md`
+  from Files. Command-L resumed the original draft while that preview
+  remained selected. **Back to Files** focused `reading-guide.md`.
+
+The fixed-error scene also let keyboard users reach Retry again and return
+to the original table. In a recorded success variant, the third read showed
+line 64 in Source, focused the file viewport and cleared the failure status.
+`make setup`, production Web staging, five Lab documents and the signed
+Wails build passed for the recorded source, focus and draft paths.
+
 #### Compare long Source in the native snapshot
 
 At `3080be929`, signed Wails at Actual Size, 1121 × 950, a 320 px
