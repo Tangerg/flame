@@ -30,8 +30,8 @@ per second at a 100 ms interval.
 Frame now serializes acquisition on the original Realm control channel, including
 product-selected grants. Its bounded poll wakes when plans or fences change. The
 transport regression completed eight concurrent grants and an unrelated request
-through two HTTP/1.1 connections. Flame's Web consumer requires the SDK containing
-this change before removing its private admission queue. [Frame control change](https://github.com/Tangerg/frame/commit/5ba0a8e)
+through two HTTP/1.1 connections. Flame's component loader uses the Realm's
+`acquireFrom` queue to acquire the installation selected by the product. [Frame control change](https://github.com/Tangerg/frame/commit/5ba0a8e)
 
 An empty poll reads the pending projection immediately. A caller opts into
 waiting for a change on that same projection. When a workbench stops, its HTTP
@@ -118,6 +118,19 @@ file set atomically. Flame's generator uses those two owners directly. Memory an
 the independently defined Reviews plugin exercise the generated bindings.
 [Scope definition source](https://github.com/Tangerg/scope/commit/44d4cde7d)
 [Frame contract publication](https://github.com/Tangerg/frame/commit/0c84a74)
+
+## Dougong contribution withdrawal and outstanding commands
+
+The Web workbench formerly had to unregister a child scope's contributions
+itself and wrap asynchronous commands to join them during shutdown. A rendered
+reader could still hold a lease, and a command could carry a receipt and a retry
+method on its original Promise.
+
+The workbench disposes the publishing child and releases the selected leases
+when Dougong reports a changed contribution snapshot. It passes external work
+to `LifetimeContext.track` at admission, so callers retain the original command
+handle. The Host log receiver reads the issuing plugin instance directly from
+each record, with application details available separately. [Dougong upgrade guide](https://github.com/Tangerg/dougong/blob/v0.15.0/docs/en/reference/release-0.15.0.md)
 
 ## Scope retries inside model calls (Scope v0.64.0)
 
