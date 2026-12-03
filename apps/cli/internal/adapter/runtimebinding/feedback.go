@@ -6,10 +6,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type Feedback struct{ runtime *Connection }
-
-func (f *Feedback) Record(ctx context.Context, request protocol.FeedbackRequest) error {
-	r := f.runtime
+func (r *Connection) RecordFeedback(ctx context.Context, request protocol.FeedbackRequest) error {
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return err
 	}

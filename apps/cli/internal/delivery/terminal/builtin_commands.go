@@ -122,7 +122,7 @@ func builtinCommands() []localCommand {
 		),
 		commandGroup(commandCategoryExtensions,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plugins", Title: "inspect packages on the CLI and Runtime hosts"}, Run: func(a *app, _ string) error {
-				a.screens.plugins.ShowPlugins(a.extensions, a.runtimeSupports(protocol.FeaturePlugins))
+				a.screens.plugins.ShowPlugins(a.extensions, a.runtime.SupportsFeature(protocol.FeaturePlugins))
 				return nil
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "reload", Title: "reload a local command extension and its dependents", Arguments: extensions.RequiredArguments}, Run: func(a *app, id string) error { a.extensions.ReloadPlugin(id); return nil }},

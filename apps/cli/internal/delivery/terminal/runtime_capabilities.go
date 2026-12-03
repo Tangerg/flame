@@ -11,16 +11,12 @@ import (
 type RuntimeProfile interface {
 	IdempotencyLimits() protocol.IdempotencyLimits
 	Discovery() protocol.DiscoverResponse
-	Supports(string) bool
+	SupportsFeature(string) bool
 	AvailableFeatureNames() []string
 }
 
-func (a *app) runtimeSupports(feature string) bool {
-	return a.runtimeProfile.Supports(feature)
-}
-
 func (a *app) requireRuntimeFeature(feature string) error {
-	if a.runtimeSupports(feature) {
+	if a.runtime.SupportsFeature(feature) {
 		return nil
 	}
 	return fmt.Errorf("runtime capability %q was not negotiated", feature)

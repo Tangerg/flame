@@ -48,33 +48,33 @@ func (a *app) screenHost(replayPolicy mutation.ReplayPolicy) screenHost {
 func (a *app) buildScreens(cfg appConfig) {
 	host := a.screenHost(cfg.replayPolicy)
 	a.screens.options = &runOptionScreens{
-		screenHost: host, service: a.runtime, profile: a.runtimeProfile, options: &a.options, lifecycle: a.lifecycle,
+		screenHost: host, service: a.runtime, options: &a.options, lifecycle: a.lifecycle,
 		observing: a.runs.observing, displayOptions: a.displayOptions, presentOptions: a.presentOptions,
 		appendNote: a.appendNote,
 	}
 	a.screens.options.buildModelPicker(host.theme, host.glyphs)
 	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.observing)
-	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.workspaces}
-	a.screens.goals = &goalScreens{screenHost: host, service: cfg.goals, options: &a.options, header: a.header}
-	a.screens.modelConfig = &modelConfigScreens{screenHost: host, service: cfg.modelConfig}
-	a.screens.usage = &usageScreens{screenHost: host, service: cfg.usage}
+	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.runtime}
+	a.screens.goals = &goalScreens{screenHost: host, service: a.runtime, options: &a.options, header: a.header}
+	a.screens.modelConfig = &modelConfigScreens{screenHost: host, service: a.runtime}
+	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}
 	a.screens.mcp = &mcpScreens{
-		screenHost: host, service: cfg.mcp, setApprovalRule: a.screens.approvals.setApprovalRule,
+		screenHost: host, service: a.runtime, setApprovalRule: a.screens.approvals.setApprovalRule,
 		pendingAuthorizationStarts: make(map[protocol.MCPServerID]mcpAuthorizationStart),
 	}
-	a.screens.skills = &skillScreens{screenHost: host, service: cfg.skills}
-	a.screens.hooks = &hookScreens{screenHost: host, service: cfg.hooks}
-	a.screens.diagnosticTools = &diagnosticScreens{screenHost: host, service: cfg.diagnosticTools}
-	a.screens.plugins = &pluginScreens{screenHost: host, service: cfg.plugins, workbench: a.workbench, views: cfg.pluginViews.views, viewsChanged: func() {
+	a.screens.skills = &skillScreens{screenHost: host, service: a.runtime}
+	a.screens.hooks = &hookScreens{screenHost: host, service: a.runtime}
+	a.screens.diagnosticTools = &diagnosticScreens{screenHost: host, service: a.runtime}
+	a.screens.plugins = &pluginScreens{screenHost: host, service: a.runtime, workbench: a.workbench, views: cfg.pluginViews.views, viewsChanged: func() {
 		a.confirm.withdrawUnavailable()
 		a.registerCommands()
 		a.completion.refreshCompletion()
 	}}
-	a.screens.authoringContext = &agentDocumentScreens{screenHost: host, service: cfg.authoringContext}
+	a.screens.authoringContext = &agentDocumentScreens{screenHost: host, service: a.runtime}
 }
 
 func (a *app) loadPluginViews(affected bool) {
-	if affected && a.runtimeSupports(protocol.FeaturePlugins) {
+	if affected && a.runtime.SupportsFeature(protocol.FeaturePlugins) {
 		a.screens.plugins.loadPluginViews()
 	}
 }

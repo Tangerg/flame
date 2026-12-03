@@ -84,7 +84,7 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 		return err
 	}
 
-	runtime, profile, err := provider.Open(cmd)
+	runtime, err := provider.Open(cmd)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	if err != nil {
 		return fmt.Errorf("prepare run input: %w", err)
 	}
-	replayPolicy, err := mutation.NewReplayPolicy(profile.IdempotencyLimits(), time.Now)
+	replayPolicy, err := mutation.NewReplayPolicy(runtime.IdempotencyLimits(), time.Now)
 	if err != nil {
 		return fmt.Errorf("runtime command replay policy: %w", err)
 	}

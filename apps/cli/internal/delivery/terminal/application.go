@@ -11,8 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
@@ -58,15 +56,11 @@ const (
 )
 
 type app struct {
-	ctx            context.Context
-	loop           *program.Runtime
-	scope          *program.Scope
-	runtimeErr     error
-	runtime        Runtime
-	feedback       Feedback
-	workspaces     Workspaces
-	changes        changefeed.Source
-	runtimeProfile RuntimeProfile
+	ctx        context.Context
+	loop       *program.Runtime
+	scope      *program.Scope
+	runtimeErr error
+	runtime    Runtime
 
 	operations       *operationOwner
 	tasks            taskRunner
@@ -118,27 +112,13 @@ type app struct {
 }
 
 type appConfig struct {
-	images           program.ImageHost
-	context          context.Context
-	runtime          Runtime
-	workspaces       Workspaces
-	changes          changefeed.Source
-	transfers        session.TransferService
-	usage            Usage
-	modelConfig      ModelConfiguration
-	goals            Goals
-	skills           Skills
-	mcp              MCPManagement
-	plugins          Plugins
-	pluginViews      pluginViewCatalog
-	diagnosticTools  DiagnosticTools
-	authoringContext AuthoringContext
-	hooks            Hooks
-	feedback         Feedback
-	runtimeProfile   RuntimeProfile
-	replayPolicy     mutation.ReplayPolicy
-	clientVersion    string
-	snapshot         conversation.SessionSnapshot
+	images        program.ImageHost
+	context       context.Context
+	runtime       Runtime
+	pluginViews   pluginViewCatalog
+	replayPolicy  mutation.ReplayPolicy
+	clientVersion string
+	snapshot      conversation.SessionSnapshot
 
 	pluginHost     *extensions.Host
 	pluginIssues   []error
@@ -188,10 +168,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	)
 	transcript.SetEntrance(brand)
 	a := &app{
-		ctx: cfg.context, loop: loop, scope: scope, runtime: cfg.runtime, workspaces: cfg.workspaces,
-		runtimeProfile: cfg.runtimeProfile,
-		feedback:       cfg.feedback,
-		changes:        cfg.changes,
+		ctx: cfg.context, loop: loop, scope: scope, runtime: cfg.runtime,
 
 		operations:     newOperationOwner(cfg.context),
 		transcript:     transcript,
@@ -271,7 +248,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	}
 	a.runs.steering = a.steering
 	*a.lifecycle = sessionLifecycle{
-		state: a.lifecycle.state, root: a, runtime: a.runtime, workspaces: a.workspaces, transfers: cfg.transfers,
+		state: a.lifecycle.state, root: a, runtime: a.runtime,
 		workbench: a.workbench, queue: a.queue, replayPolicy: cfg.replayPolicy, localDirectory: a.localDirectory, tasks: a.tasks,
 		report: a.reportWorkbenchIssue, status: a.status, prompt: a.prompt, header: a.header, activity: a.activity,
 		runs: a.runs, composer: a.composer, prompts: a.prompts, steering: a.steering, reader: a.reader, confirm: a.confirm,

@@ -262,6 +262,6 @@ func (e Event) Validate() error {
 type EventStream = iter.Seq2[Event, error]
 
 type Source interface {
-	Supports(protocol.RuntimeTopic) bool
+	SupportsTopic(protocol.RuntimeTopic) bool
 	Subscribe(context.Context, Subscription) (EventStream, error)
 }

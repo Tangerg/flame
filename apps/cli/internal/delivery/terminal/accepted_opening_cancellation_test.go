@@ -82,7 +82,7 @@ func startUnobservedTerminalRun(t *testing.T, connection *runtimebinding.Connect
 	t.Helper()
 	observing := make(chan string, 1)
 	backend := &heldOpeningEvents{Connection: connection, observing: observing, releaseSnapshot: releaseSnapshot}
-	host, _, store := runUIFromConfig(t, sessionNavigationConfig(connection, backend, session))
+	host, _, store := runUIFromConfig(t, sessionNavigationConfig(backend, session))
 	host.Shows(t, "Ask flame")
 	if !host.Type(prompt) || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the prompt")

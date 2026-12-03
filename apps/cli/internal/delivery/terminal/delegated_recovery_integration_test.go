@@ -79,7 +79,6 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			if childID == root.ID {
 				t.Fatal("fixture did not delegate the approval")
 			}
-			profile := connection.Profile()
 			stateDirectory := t.TempDir()
 			var stagedCommand authoring.CommandID
 			if pendingAtStartup {
@@ -88,7 +87,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 					t.Fatal(err)
 				}
 				stagedCommand = "cli_33333333333333333333333333333333"
-				policy, policyErr := mutation.NewReplayPolicy(profile.IdempotencyLimits(), time.Now)
+				policy, policyErr := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
 				if policyErr != nil {
 					t.Fatal(policyErr)
 				}
@@ -115,11 +114,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				observed: make(chan workbench.PendingResume, 1), rootFinished: make(chan error, 1),
 			}
 			host, stop, _ := runUIFromConfig(t, Config{
-				Runtime: backend, RuntimeProfile: &profile, Workspace: workspace,
-				Workspaces: connection, Changes: connection, Transfers: connection, Usage: connection, ModelConfig: connection,
-				Goals: connection, Skills: connection, MCP: connection, Plugins: connection,
-				DiagnosticTools: connection.DiagnosticTools(), AuthoringContext: connection.AuthoringContext(),
-				Hooks: connection.Hooks(), Feedback: connection.Feedback(),
+				Runtime: backend, Workspace: workspace,
 				SessionID: session.ID, OpenWorkbench: openWorkbench, Settings: settings.Default(),
 			})
 			if pendingAtStartup {

@@ -193,7 +193,7 @@ func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, conn
 	t.Helper()
 	directory := t.TempDir()
 	now := time.Now()
-	policy, err := mutation.NewReplayPolicy(connection.Profile().IdempotencyLimits(), func() time.Time { return now })
+	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}

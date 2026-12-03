@@ -134,8 +134,7 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	profile := connection.Profile()
-	replayGuard, err := mutation.NewReplayPolicy(profile.IdempotencyLimits(), time.Now)
+	replayGuard, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

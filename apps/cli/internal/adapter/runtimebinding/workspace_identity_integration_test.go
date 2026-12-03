@@ -33,21 +33,21 @@ func TestWorkspaceCommandsKeepInstructionsSkillsAndTrustInTheSelectedDirectory(t
 		t.Fatal(err)
 	}
 	conn := openIntegrationRuntime(t, root)
-	docs, err := conn.AuthoringContext().Documents(t.Context(), selected)
+	docs, err := conn.ListAgentDocuments(t.Context(), selected)
 	if err != nil || len(docs) != 1 || docs[0].Path != filepath.Join(selected, "AGENTS.md") {
 		t.Errorf("selected instructions = %+v, %v", docs, err)
 	}
 	if _, err := conn.InspectSkill(t.Context(), selected, "selected-review"); err != nil {
 		t.Errorf("selected skill: %v", err)
 	}
-	if err := conn.Hooks().SetRepositoryTrust(t.Context(), "", true); err == nil {
+	if err := conn.SetRepositoryTrust(t.Context(), "", true); err == nil {
 		t.Fatal("accepted repository trust without a target")
 	}
-	if err := conn.Hooks().SetRepositoryTrust(t.Context(), selected, true); err != nil {
+	if err := conn.SetRepositoryTrust(t.Context(), selected, true); err != nil {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{selected, sibling} {
-		trust, err := conn.Hooks().RepositoryTrust(t.Context(), dir)
+		trust, err := conn.RepositoryTrust(t.Context(), dir)
 		if err != nil || trust.RepositoryRoot != dir || trust.Trusted != (dir == selected) {
 			t.Errorf("trust for %q = %+v, %v", dir, trust, err)
 		}

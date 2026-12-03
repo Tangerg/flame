@@ -87,7 +87,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	directory := t.TempDir()
-	policy, err := mutation.NewReplayPolicy(connection.Profile().IdempotencyLimits(), time.Now)
+	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

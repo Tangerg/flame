@@ -53,7 +53,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 		Connection: connection, destinationID: destination.ID,
 		read: heldSessionRead{captured: captured, release: release},
 	}
-	config := sessionNavigationConfig(connection, backend, source)
+	config := sessionNavigationConfig(backend, source)
 	config.OpenWorkbench = persistentTestWorkbench(directory)
 	host, stop, currentStore := runUIFromConfig(t, config)
 	defer stop()
@@ -114,7 +114,7 @@ func confirmSessionActivationRollback(t *testing.T, ctx context.Context, connect
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy, err := mutation.NewReplayPolicy(connection.Profile().IdempotencyLimits(), time.Now)
+	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

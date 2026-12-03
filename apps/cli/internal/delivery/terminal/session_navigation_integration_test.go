@@ -34,7 +34,7 @@ func TestTerminalForkSupersedesTheSourceSessionRefresh(t *testing.T) {
 		refresh: heldSessionRead{captured: gotRefresh, release: releaseRefresh},
 		fork:    heldSessionRead{captured: gotFork, release: releaseFork},
 	}
-	host := openSessionNavigationTerminal(t, connection, backend, source)
+	host := openSessionNavigationTerminal(t, backend, source)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	relocated := t.TempDir()
@@ -80,7 +80,7 @@ func verifyCommittedForkOpening(t *testing.T, cancelOpening bool) {
 	captured := make(chan string, 1)
 	release := make(chan struct{})
 	backend := &unavailableForkSnapshot{Connection: connection, title: title, captured: captured, release: release}
-	host := openSessionNavigationTerminal(t, connection, backend, source)
+	host := openSessionNavigationTerminal(t, backend, source)
 	if !host.Type("/fork "+title) || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the fork command")
 	}
@@ -136,7 +136,7 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	config := sessionNavigationConfig(connection, connection, source)
+	config := sessionNavigationConfig(connection, source)
 	config.LocalDirectory = t.TempDir()
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
@@ -165,8 +165,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	connection, source := openSessionNavigationRuntime(t)
 	notifications := make(chan struct{})
 	defer close(notifications)
-	config := sessionNavigationConfig(connection, connection, source)
-	config.Changes = delayedSessionNotifications{connection, notifications}
+	config := sessionNavigationConfig(delayedSessionNotifications{connection, notifications}, source)
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
 
@@ -255,21 +254,16 @@ func openTerminalIntegrationRuntime(t *testing.T, providerURL string) (*runtimeb
 	return connection, source
 }
 
-func openSessionNavigationTerminal(t *testing.T, connection *runtimebinding.Connection, backend Runtime, source conversation.Session) *uitest.Host {
+func openSessionNavigationTerminal(t *testing.T, backend Runtime, source conversation.Session) *uitest.Host {
 	t.Helper()
-	host, _, _ := runUIFromConfig(t, sessionNavigationConfig(connection, backend, source))
+	host, _, _ := runUIFromConfig(t, sessionNavigationConfig(backend, source))
 	host.Shows(t, "Ask flame")
 	return host
 }
 
-func sessionNavigationConfig(connection *runtimebinding.Connection, backend Runtime, source conversation.Session) Config {
-	profile := connection.Profile()
+func sessionNavigationConfig(backend Runtime, source conversation.Session) Config {
 	return Config{
-		Runtime: backend, RuntimeProfile: &profile, Workspace: source.Workspace.Path,
-		Workspaces: connection, Changes: connection, Transfers: connection, Usage: connection, ModelConfig: connection,
-		Goals: connection, Skills: connection, MCP: connection, Plugins: connection,
-		DiagnosticTools: connection.DiagnosticTools(), AuthoringContext: connection.AuthoringContext(),
-		Hooks: connection.Hooks(), Feedback: connection.Feedback(),
+		Runtime: backend, Workspace: source.Workspace.Path,
 		SessionID: source.ID,
 		Settings:  settings.Default(),
 	}

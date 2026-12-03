@@ -43,7 +43,7 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	backend := &heldSessionCatalog{
 		Connection: connection, title: incoming, captured: captured, release: release,
 	}
-	host := openSessionNavigationTerminal(t, connection, backend, source)
+	host := openSessionNavigationTerminal(t, backend, source)
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}

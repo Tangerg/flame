@@ -11,10 +11,7 @@ import (
 	framevalue "github.com/Tangerg/frame/value"
 )
 
-type DiagnosticTools struct{ runtime *Connection }
-
-func (d *DiagnosticTools) Tools(ctx context.Context) ([]workspace.DiagnosticToolDescriptor, error) {
-	r := d.runtime
+func (r *Connection) ListDiagnosticTools(ctx context.Context) ([]workspace.DiagnosticToolDescriptor, error) {
 	page, err := r.client.ListTools(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
@@ -53,8 +50,7 @@ func (d *DiagnosticTools) Tools(ctx context.Context) ([]workspace.DiagnosticTool
 	return tools, nil
 }
 
-func (d *DiagnosticTools) Invoke(ctx context.Context, invocation workspace.DiagnosticToolInvocation) (workspace.DiagnosticToolResult, error) {
-	r := d.runtime
+func (r *Connection) InvokeDiagnosticTool(ctx context.Context, invocation workspace.DiagnosticToolInvocation) (workspace.DiagnosticToolResult, error) {
 	if err := invocation.Validate(); err != nil {
 		return workspace.DiagnosticToolResult{}, err
 	}

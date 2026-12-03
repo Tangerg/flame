@@ -29,7 +29,7 @@ func (a *app) recordLatestFeedback(source extension.ContributionSource, argument
 				request := protocol.FeedbackRequest{
 					Source: &source, SessionID: sessionID, RunID: reply.RunID, ItemID: reply.ID, Payload: payload,
 				}
-				return reply.ID, a.feedback.Record(ctx, request)
+				return reply.ID, a.runtime.RecordFeedback(ctx, request)
 			}
 			return "", errors.New("there is no finished assistant response for feedback")
 		},

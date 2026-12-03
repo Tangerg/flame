@@ -5,6 +5,8 @@ import (
 	"encoding/json/jsontext"
 	"iter"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
+	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -13,9 +15,21 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-// Feature-specific capabilities stay separate so an unavailable negotiated feature
-// is nil instead of a partially functioning method set.
 type Runtime interface {
+	RuntimeProfile
+	Workspaces
+	changefeed.Source
+	session.TransferService
+	Usage
+	ModelConfiguration
+	Goals
+	Skills
+	MCPManagement
+	Plugins
+	DiagnosticTools
+	AuthoringContext
+	Hooks
+	RecordFeedback(context.Context, protocol.FeedbackRequest) error
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
@@ -114,19 +128,15 @@ type Plugins interface {
 }
 
 type DiagnosticTools interface {
-	Tools(context.Context) ([]workspace.DiagnosticToolDescriptor, error)
-	Invoke(context.Context, workspace.DiagnosticToolInvocation) (workspace.DiagnosticToolResult, error)
+	ListDiagnosticTools(context.Context) ([]workspace.DiagnosticToolDescriptor, error)
+	InvokeDiagnosticTool(context.Context, workspace.DiagnosticToolInvocation) (workspace.DiagnosticToolResult, error)
 }
 
 type AuthoringContext interface {
-	Documents(context.Context, string) ([]protocol.AgentDoc, error)
+	ListAgentDocuments(context.Context, string) ([]protocol.AgentDoc, error)
 }
 
 type Hooks interface {
 	RepositoryTrust(context.Context, string) (workspace.RepositoryHookTrust, error)
 	SetRepositoryTrust(context.Context, string, bool) error
-}
-
-type Feedback interface {
-	Record(context.Context, protocol.FeedbackRequest) error
 }

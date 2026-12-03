@@ -20,8 +20,8 @@ func (a *app) followRuntimeChanges() {
 	a.header.SetWorkspaceChanges(0)
 	workspacePath := a.lifecycle.state.current.Workspace.Path
 	var repository WorkspaceChanges
-	if a.runtimeSupports(protocol.FeatureGit) {
-		repository = a.workspaces
+	if a.runtime.SupportsFeature(protocol.FeatureGit) {
+		repository = a.runtime
 	}
 	a.operations.Go(runtimeChangesOperation, func(ctx context.Context, lease *operationLease) {
 		deliver := func(apply func()) error {
@@ -32,10 +32,10 @@ func (a *app) followRuntimeChanges() {
 			})
 		}
 		monitor := runtimeChangeMonitor{
-			workspace: workspacePath, repository: repository, source: a.changes,
+			workspace: workspacePath, repository: repository, source: a.runtime,
 			recovery:           runtimeRecoveryBackoff,
 			subscriptionLimits: a.runtimeChangeSubscriptionLimits(),
-			watchFiles:         a.runtimeSupports(protocol.FeatureFileWatch),
+			watchFiles:         a.runtime.SupportsFeature(protocol.FeatureFileWatch),
 			topics:             a.observedRuntimeTopics(),
 			applyFiles: func(changes []workspace.Change) error {
 				return deliver(func() { a.applyWorkspaceChanges(changes) })
@@ -73,18 +73,18 @@ type runtimeChangeMonitor struct {
 
 func (a *app) observedRuntimeTopics() []protocol.RuntimeTopic {
 	topics := []protocol.RuntimeTopic{protocol.TopicSessionsChanged, protocol.TopicRunsChanged}
-	if a.runtimeSupports(protocol.FeaturePlan) {
+	if a.runtime.SupportsFeature(protocol.FeaturePlan) {
 		topics = append(topics, protocol.TopicPlanChanged)
 	}
 	topics = append(topics, protocol.TopicInterruptsChanged)
-	if a.runtimeSupports(protocol.FeatureGoals) {
+	if a.runtime.SupportsFeature(protocol.FeatureGoals) {
 		topics = append(topics, protocol.TopicGoalsChanged)
 	}
-	if a.runtimeSupports(protocol.FeatureSkills) {
+	if a.runtime.SupportsFeature(protocol.FeatureSkills) {
 		topics = append(topics, protocol.TopicSkillsChanged)
 	}
 	topics = append(topics, protocol.TopicMCPChanged)
-	if a.runtimeSupports(protocol.FeaturePlugins) {
+	if a.runtime.SupportsFeature(protocol.FeaturePlugins) {
 		topics = append(topics, protocol.TopicPluginsChanged, protocol.TopicPluginDataChanged)
 	}
 	return append(topics, protocol.TopicHooksChanged, protocol.TopicModelsChanged, protocol.TopicApprovalsChanged)
@@ -114,7 +114,7 @@ func (r runtimeChangeMonitor) run(ctx context.Context) error {
 }
 
 func (a *app) runtimeChangeSubscriptionLimits() changefeed.SubscriptionLimits {
-	limits := a.runtimeProfile.Discovery().Capabilities.Limits.RuntimeSubscription
+	limits := a.runtime.Discovery().Capabilities.Limits.RuntimeSubscription
 	return changefeed.SubscriptionLimits{MaxTopics: limits.MaxTopics, MaxWatches: limits.MaxWatches}
 }
 
@@ -315,7 +315,7 @@ func (r runtimeChangeMonitor) supportedTopics() []protocol.RuntimeTopic {
 	}
 	topics := make([]protocol.RuntimeTopic, 0, len(candidates))
 	for _, topic := range candidates {
-		if r.source.Supports(topic) {
+		if r.source.SupportsTopic(topic) {
 			topics = append(topics, topic)
 		}
 	}

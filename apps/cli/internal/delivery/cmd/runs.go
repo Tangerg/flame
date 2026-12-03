@@ -82,11 +82,11 @@ func (r *runsListFlags) execute(cmd *cobra.Command, provider runtimeProvider) er
 	if err := query.Validate(); err != nil {
 		return err
 	}
-	runtime, profile, err := provider.Open(cmd)
+	runtime, err := provider.Open(cmd)
 	if err != nil {
 		return err
 	}
-	if r.includeDescendants && !profile.Supports(protocol.FeatureChildRuns) {
+	if r.includeDescendants && !runtime.SupportsFeature(protocol.FeatureChildRuns) {
 		return fmt.Errorf("runtime capability %q was not negotiated", protocol.FeatureChildRuns)
 	}
 	page, err := runtime.ListRuns(cmd.Context(), query)
@@ -128,7 +128,7 @@ func newRunsShowCommand(provider runtimeProvider) *cobra.Command {
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			runtime, err := provider.Runtime(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
@@ -193,13 +193,13 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 			if !yes {
 				return errors.New("refusing to cancel a run without --yes")
 			}
-			runtime, profile, err := provider.Open(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
 			commandID := mutation.NewCommandID()
 			request := conversation.CancelRun{CommandID: commandID, RunID: args[0], Reason: reason}
-			replayPolicy, err := mutation.NewReplayPolicy(profile.IdempotencyLimits(), time.Now)
+			replayPolicy, err := mutation.NewReplayPolicy(runtime.IdempotencyLimits(), time.Now)
 			if err != nil {
 				return fmt.Errorf("runtime command replay policy: %w", err)
 			}
@@ -265,12 +265,12 @@ func completeFirstRunArgument(provider runtimeProvider) cobra.CompletionFunc {
 		if len(args) > 0 {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
-		runtime, profile, err := provider.Open(cmd)
+		runtime, err := provider.Open(cmd)
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveError
 		}
 		page, err := runtime.ListRuns(cmd.Context(), conversation.RunQuery{
-			IncludeDescendants: profile.Supports(protocol.FeatureChildRuns), PageSize: conversation.MaximumPageSize(),
+			IncludeDescendants: runtime.SupportsFeature(protocol.FeatureChildRuns), PageSize: conversation.MaximumPageSize(),
 		})
 		if err != nil || page.Validate() != nil {
 			return nil, cobra.ShellCompDirectiveError

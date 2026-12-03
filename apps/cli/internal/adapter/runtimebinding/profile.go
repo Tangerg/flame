@@ -1,52 +1,30 @@
 package runtimebinding
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type Profile struct {
-	discovery protocol.DiscoverResponse
-	client    *protocol.ClientCapabilities
+func (r *Connection) Discovery() protocol.DiscoverResponse { return cloneDiscovery(r.discovery) }
+
+func (r *Connection) ClientCapabilities() *protocol.ClientCapabilities {
+	return cloneClientCapabilities(r.meta.ClientCapabilities)
 }
 
-func NewProfile(discovery *protocol.DiscoverResponse, client *protocol.ClientCapabilities) (Profile, error) {
-	if err := validateDiscovery(discovery); err != nil {
-		return Profile{}, fmt.Errorf("negotiate runtime profile: %w", err)
-	}
-	if client != nil {
-		if err := protocol.ValidateWireTree(*client); err != nil {
-			return Profile{}, fmt.Errorf("negotiate client capabilities: %w", err)
-		}
-	}
-	return Profile{discovery: cloneDiscovery(*discovery), client: cloneClientCapabilities(client)}, nil
+func (r *Connection) IdempotencyLimits() protocol.IdempotencyLimits {
+	return r.discovery.Capabilities.Limits.Idempotency
 }
 
-func (p Profile) Discovery() protocol.DiscoverResponse { return cloneDiscovery(p.discovery) }
-
-func (p Profile) ClientCapabilities() *protocol.ClientCapabilities {
-	return cloneClientCapabilities(p.client)
+func (r *Connection) SupportsFeature(feature string) bool {
+	return len(protocol.MissingFeatureRequirements(r.discovery.Capabilities.Features, r.meta.ClientCapabilities, feature)) == 0
 }
 
-func (p Profile) IdempotencyLimits() protocol.IdempotencyLimits {
-	return p.discovery.Capabilities.Limits.Idempotency
-}
-
-func (p Profile) Supports(feature string) bool {
-	return len(protocol.MissingFeatureRequirements(p.discovery.Capabilities.Features, p.client, feature)) == 0
-}
-
-func (p Profile) supportsRuntimeTopic(topic protocol.RuntimeTopic) bool {
-	return slices.Contains(p.discovery.Capabilities.RuntimeTopics, topic)
-}
-
-func (p Profile) AvailableFeatureNames() []string {
+func (r *Connection) AvailableFeatureNames() []string {
 	var names []string
-	for name := range p.discovery.Capabilities.Features {
-		if p.Supports(name) {
+	for name := range r.discovery.Capabilities.Features {
+		if r.SupportsFeature(name) {
 			names = append(names, name)
 		}
 	}

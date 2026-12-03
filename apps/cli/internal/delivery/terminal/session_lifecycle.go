@@ -33,8 +33,6 @@ type sessionLifecycle struct {
 	root  sessionRoot
 
 	runtime        Runtime
-	workspaces     Workspaces
-	transfers      session.TransferService
 	workbench      *workbench.Store
 	queue          *workbench.Queue
 	replayPolicy   mutation.ReplayPolicy

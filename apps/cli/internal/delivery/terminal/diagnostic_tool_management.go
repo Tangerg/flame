@@ -17,7 +17,7 @@ type diagnosticScreens struct {
 
 func (d *diagnosticScreens) ShowDiagnosticTools() {
 	d.reader.show(&readerQuery{status: "loading diagnostic tools", read: func(ctx context.Context) (readerDocument, error) {
-		tools, err := d.service.Tools(ctx)
+		tools, err := d.service.ListDiagnosticTools(ctx)
 		if err != nil {
 			return readerDocument{}, err
 		}
@@ -52,7 +52,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 	d.status.note("invoking diagnostic tool " + identity)
 	started := d.tasks.session(diagnosticToolOperation,
 		func(ctx context.Context) (diagnosticInvocationResult, error) {
-			tools, err := d.service.Tools(ctx)
+			tools, err := d.service.ListDiagnosticTools(ctx)
 			if err != nil {
 				return diagnosticInvocationResult{}, err
 			}
@@ -60,7 +60,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 			if err != nil {
 				return diagnosticInvocationResult{}, err
 			}
-			result, err := d.service.Invoke(ctx, workspace.DiagnosticToolInvocation{
+			result, err := d.service.InvokeDiagnosticTool(ctx, workspace.DiagnosticToolInvocation{
 				Tool: tool, Arguments: arguments, Workspace: workspacePath,
 			})
 			return diagnosticInvocationResult{tool: tool, result: result}, err

@@ -59,7 +59,7 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 func (l *sessionLifecycle) importSession(artifact session.Document) {
 	text := sessionChangeText{working: "importing session", committed: "imported session"}
 	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
-		imported, err := l.transfers.ImportSession(ctx, session.ImportRequest{Artifact: artifact})
+		imported, err := l.runtime.ImportSession(ctx, session.ImportRequest{Artifact: artifact})
 		return sessionMutationResult{session: imported}, err
 	})
 }
@@ -74,7 +74,7 @@ func (l *sessionLifecycle) exportSession(argument string, admitted func() bool) 
 	title := l.state.current.Title
 	started := l.tasks.application(sessionOutputOperation,
 		func(ctx context.Context) (session.Document, error) {
-			return l.transfers.ExportSession(ctx, session.ExportRequest{SessionID: sessionID, Format: format})
+			return l.runtime.ExportSession(ctx, session.ExportRequest{SessionID: sessionID, Format: format})
 		},
 		func(document session.Document, err error) {
 			if err != nil {
