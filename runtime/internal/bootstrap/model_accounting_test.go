@@ -71,12 +71,44 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
+	db, err := persistencefixture.OpenRawSQL(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var onlyModelSubtotals bool
+	if err := db.QueryRowContext(ctx, `SELECT json_type(usage,'$.byModel') IS 'object' AND
+        json_remove(usage,'$.byModel') = '{}' FROM runs WHERE run_id = ?`, started.RunID).Scan(&onlyModelSubtotals); err != nil || !onlyModelSubtotals {
+		t.Fatalf("attributed Run did not store only model subtotals: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE runs SET usage = json_set(usage,'$.total',json_object()) WHERE run_id = ?`, started.RunID); err == nil {
+		t.Fatal("SQLite accepted a second total for an attributed Run")
+	}
 	reopened, reader := openProtocolRuntime(t, newReplyStub("unused"))
 	defer reopened.Close()
 	restored, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
 	if err != nil || restored.Metrics.Usage == nil || restored.Metrics.Usage.CostUSD != nil || restored.Metrics.Usage.InputTokens != 7 || restored.Metrics.Steps != 2 {
 		t.Fatalf("restart changed committed consumption: %+v %v", restored.Metrics, err)
 	}
+	t.Run("import unattributed reported zero", func(t *testing.T) {
+		archive, err := reader.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
+		if err != nil || archive.Artifact == nil || len(archive.Artifact.Runs) != 1 {
+			t.Fatalf("export the completed Run: %v", err)
+		}
+		archive.Artifact.Runs[0].Metrics.Usage = &protocol.Usage{ModelUsage: protocol.ModelUsage{CostUSD: new(0.0)}}
+		if _, err := reader.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: *archive.Artifact}); err != nil {
+			t.Fatal(err)
+		}
+		imported, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		usage := imported.Metrics.Usage
+		if usage == nil || usage.ByModel != nil || usage.InputTokens != 0 || usage.CostUSD == nil || *usage.CostUSD != 0 {
+			t.Fatalf("imported aggregate zero: %+v", usage)
+		}
+	})
+
 }
 
 type knownThenUnknownModel struct{ calls int }

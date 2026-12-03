@@ -53,7 +53,6 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	profile := connection.Profile()
 	releaseProvider := sync.OnceFunc(func() { close(allowProvider) })
 	defer releaseProvider()
 	waitingReads := make(chan context.Context, 1)
@@ -76,11 +75,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		},
 	}
 	host, stop, store := runUIFromConfig(t, Config{
-		Runtime: backend, RuntimeProfile: &profile, Workspace: workspace,
-		Workspaces: connection, Changes: connection, Transfers: connection, Usage: connection, ModelConfig: connection,
-		Goals: connection, Skills: connection, MCP: connection, Plugins: connection,
-		DiagnosticTools: connection.DiagnosticTools(), AuthoringContext: connection.AuthoringContext(),
-		Hooks: connection.Hooks(), Feedback: connection.Feedback(),
+		Runtime: backend, Workspace: workspace,
 		SessionID: session.ID,
 		Settings:  settings.Default(),
 	})

@@ -65,11 +65,11 @@ func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 			if err := update.Validate(); err != nil {
 				return err
 			}
-			runtime, profile, err := provider.Open(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
-			if update.Workspace != nil && !profile.Supports(protocol.FeatureRelocate) {
+			if update.Workspace != nil && !runtime.SupportsFeature(protocol.FeatureRelocate) {
 				return fmt.Errorf("runtime capability %q was not negotiated", protocol.FeatureRelocate)
 			}
 			updated, err := runtime.UpdateSession(cmd.Context(), update)
@@ -106,7 +106,7 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 				return err
 			}
 			query.PageSize = pageSize
-			runtime, err := provider.Runtime(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
@@ -159,7 +159,7 @@ func newSessionsShowCommand(provider runtimeProvider) *cobra.Command {
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			runtime, err := provider.Runtime(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
@@ -196,7 +196,7 @@ func newSessionsRenameCommand(provider runtimeProvider) *cobra.Command {
 		Args:         cobra.ExactArgs(2),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			runtime, err := provider.Runtime(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
@@ -227,11 +227,11 @@ func newSessionsForkCommand(provider runtimeProvider) *cobra.Command {
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			runtime, profile, err := provider.Open(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
-			idempotency := profile.IdempotencyLimits()
+			idempotency := runtime.IdempotencyLimits()
 			policy, err := mutation.NewReplayPolicy(idempotency, time.Now)
 			if err != nil {
 				return err
@@ -272,11 +272,11 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 			if !yes {
 				return errors.New("refusing to delete without --yes")
 			}
-			runtime, profile, err := provider.Open(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
-			idempotency := profile.IdempotencyLimits()
+			idempotency := runtime.IdempotencyLimits()
 			replayPolicy, err := mutation.NewReplayPolicy(idempotency, time.Now)
 			if err != nil {
 				return fmt.Errorf("runtime command replay policy: %w", err)
@@ -317,7 +317,7 @@ func completeFirstSessionArgument(provider runtimeProvider) cobra.CompletionFunc
 
 func completeSessionIDs(provider runtimeProvider) cobra.CompletionFunc {
 	return func(cmd *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-		runtime, err := provider.Runtime(cmd)
+		runtime, err := provider.Open(cmd)
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveError
 		}

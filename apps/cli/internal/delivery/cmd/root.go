@@ -37,7 +37,7 @@ const (
 )
 
 type Dependencies struct {
-	OpenRuntime   func(context.Context, settings.Runtime) (Runtime, RuntimeProfile, error)
+	OpenRuntime   func(context.Context, settings.Runtime) (Runtime, error)
 	StartTerminal func(context.Context, TerminalRequest) error
 	OpenWorkbench func(target settings.Runtime, namespace string) (*workbench.Store, error)
 }
@@ -51,33 +51,21 @@ type TerminalRequest struct {
 }
 
 type runtimeProvider struct {
-	open          func(context.Context) (Runtime, RuntimeProfile, error)
+	open          func(context.Context, settings.Runtime) (Runtime, error)
 	openWorkbench func(settings.Runtime, string) (*workbench.Store, error)
 	configuration *viper.Viper
 	prepare       func(*cobra.Command) error
 }
 
-func (r runtimeProvider) Runtime(cmd *cobra.Command) (Runtime, error) {
-	runtime, _, err := r.Open(cmd)
-	return runtime, err
-}
-
-func (r runtimeProvider) Open(cmd *cobra.Command) (Runtime, RuntimeProfile, error) {
-	ctx := cmd.Context()
+func (r runtimeProvider) Open(cmd *cobra.Command) (Runtime, error) {
 	if err := r.prepare(cmd); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	runtime, profile, err := r.open(ctx)
+	configured, err := readSettings(r.configuration)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if runtime == nil {
-		return nil, nil, errors.New("runtime factory returned no agent runtime")
-	}
-	if profile == nil {
-		return nil, nil, errors.New("runtime factory returned no negotiated profile")
-	}
-	return runtime, profile, nil
+	return r.open(cmd.Context(), configured.Runtime)
 }
 
 const (
@@ -105,14 +93,9 @@ func NewRoot(dependencies Dependencies, agentTransport acp.Transport) (*cobra.Co
 		loaded = true
 		return nil
 	}
-	provider := runtimeProvider{configuration: v, prepare: prepare, openWorkbench: dependencies.OpenWorkbench,
-		open: func(ctx context.Context) (Runtime, RuntimeProfile, error) {
-			configured, err := readSettings(v)
-			if err != nil {
-				return nil, nil, err
-			}
-			return dependencies.OpenRuntime(ctx, configured.Runtime)
-		},
+	provider := runtimeProvider{
+		configuration: v, prepare: prepare,
+		open: dependencies.OpenRuntime, openWorkbench: dependencies.OpenWorkbench,
 	}
 	root := newRootCommand(v, dependencies.StartTerminal, prepare)
 	configureRoot(v, root)

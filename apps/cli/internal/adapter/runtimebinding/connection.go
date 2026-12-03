@@ -37,9 +37,9 @@ type Config struct {
 }
 
 type Connection struct {
-	client  *runtimeclient.Client
-	meta    protocol.RequestMeta
-	profile Profile
+	client    *runtimeclient.Client
+	meta      protocol.RequestMeta
+	discovery protocol.DiscoverResponse
 }
 
 var _ changefeed.Source = (*Connection)(nil)
@@ -73,11 +73,12 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 	}
 	discovery, err := connection.client.Discover(ctx, connection.callOptions())
 	if err == nil {
-		connection.profile, err = NewProfile(discovery, connection.meta.ClientCapabilities)
+		err = validateDiscovery(discovery)
 	}
 	if err != nil {
 		return nil, errors.Join(classifyError(err), binding.Close())
 	}
+	connection.discovery = *discovery
 	return connection, nil
 }
 
@@ -99,7 +100,7 @@ func (r *Connection) commandOptions() protocol.CommandOptions {
 	key := string(mutation.NewCommandID())
 	return protocol.CommandOptions{
 		RequestMeta: r.meta, IdempotencyKey: key,
-		IdempotencyNamespace: r.profile.IdempotencyLimits().Namespace,
+		IdempotencyNamespace: r.IdempotencyLimits().Namespace,
 	}
 }
 
@@ -116,7 +117,7 @@ func (r *Connection) originalCommandOptions(commandID authoring.CommandID) (prot
 	}
 	return protocol.CommandOptions{
 		RequestMeta: r.meta, IdempotencyKey: string(commandID),
-		IdempotencyNamespace: r.profile.IdempotencyLimits().Namespace,
+		IdempotencyNamespace: r.IdempotencyLimits().Namespace,
 	}, nil
 }
 
@@ -194,28 +195,8 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 	return opened, nil
 }
 
-func (r *Connection) Profile() Profile { return r.profile }
-
-// An accessor that returned a nil pointer would reach a consumer's interface field
-// as a non-nil interface and defeat the composition root's availability check.
-func (r *Connection) DiagnosticTools() *DiagnosticTools {
-	return &DiagnosticTools{runtime: r}
-}
-
-func (r *Connection) AuthoringContext() *AuthoringContext {
-	return &AuthoringContext{runtime: r}
-}
-
-func (r *Connection) Hooks() *Hooks {
-	return &Hooks{runtime: r}
-}
-
-func (r *Connection) Feedback() *Feedback {
-	return &Feedback{runtime: r}
-}
-
 func (r *Connection) requireFeature(name string) error {
-	if r.profile.Supports(name) {
+	if r.SupportsFeature(name) {
 		return nil
 	}
 	return fmt.Errorf("%w: runtime capability %q was not negotiated", conversation.ErrIncompatibleRuntime, name)

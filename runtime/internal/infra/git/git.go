@@ -22,16 +22,6 @@ var (
 // submodule records it as a file instead of a directory.
 const MetadataDirectory = ".git"
 
-type Status string
-
-const (
-	StatusAdded     Status = "added"
-	StatusModified  Status = "modified"
-	StatusDeleted   Status = "deleted"
-	StatusRenamed   Status = "renamed"
-	StatusUntracked Status = "untracked"
-)
-
 const fatalExitCode = 128
 
 type Workspace struct{ Command process.Executable }
@@ -144,5 +134,3 @@ func (w Workspace) ListFiles(ctx context.Context, dir, relPath string, maxFiles 
 	}
 	return files, nil
 }
-
-// Porcelain v1 records read "XY PATH": two status letters, a space, then the path.

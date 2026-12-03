@@ -10,8 +10,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-func (r *Connection) Supports(topic protocol.RuntimeTopic) bool {
-	return r.profile.supportsRuntimeTopic(topic)
+func (r *Connection) SupportsTopic(topic protocol.RuntimeTopic) bool {
+	return slices.Contains(r.discovery.Capabilities.RuntimeTopics, topic)
 }
 
 func (r *Connection) admitSubscription(subscription changefeed.Subscription) error {
@@ -20,7 +20,7 @@ func (r *Connection) admitSubscription(subscription changefeed.Subscription) err
 			return err
 		}
 	}
-	limits := r.profile.discovery.Capabilities.Limits.RuntimeSubscription
+	limits := r.discovery.Capabilities.Limits.RuntimeSubscription
 	if limits.MaxTopics > 0 && len(subscription.Topics) > limits.MaxTopics {
 		return fmt.Errorf("runtime change subscription has %d topics; maximum is %d", len(subscription.Topics), limits.MaxTopics)
 	}
@@ -28,7 +28,7 @@ func (r *Connection) admitSubscription(subscription changefeed.Subscription) err
 		return fmt.Errorf("runtime change subscription has %d watches; maximum is %d", len(subscription.Watches), limits.MaxWatches)
 	}
 	for _, topic := range subscription.Topics {
-		if !r.Supports(topic) {
+		if !r.SupportsTopic(topic) {
 			return errors.New("runtime does not support change topic " + string(topic))
 		}
 	}

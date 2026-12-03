@@ -65,7 +65,7 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 	recentWorkspaces := l.workbench.Workspaces()
 	l.tasks.session(workspaceQueryOperation,
 		func(ctx context.Context) ([]workspaceChoice, error) {
-			known, err := l.workspaces.List(ctx)
+			known, err := l.runtime.List(ctx)
 			if err != nil {
 				return nil, err
 			}

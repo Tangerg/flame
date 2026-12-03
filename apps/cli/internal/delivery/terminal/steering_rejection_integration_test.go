@@ -28,7 +28,7 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	release := make(chan struct{})
 	backend := &heldTerminalSteerDispatch{Connection: connection, arrived: arrived, refused: refused, release: release}
 	directory := t.TempDir()
-	config := sessionNavigationConfig(connection, backend, source)
+	config := sessionNavigationConfig(backend, source)
 	config.OpenWorkbench = persistentTestWorkbench(directory)
 	host, stop, currentStore := runUIFromConfig(t, config)
 	defer stop()

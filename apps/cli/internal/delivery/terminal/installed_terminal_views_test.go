@@ -31,7 +31,7 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 	if hooks < 0 {
 		t.Fatal("the distribution has no Hooks package")
 	}
-	host := openSessionNavigationTerminal(t, connection, connection, session)
+	host := openSessionNavigationTerminal(t, connection, session)
 	press := func(key input.Code) {
 		t.Helper()
 		if !host.Press(key) {

@@ -6,10 +6,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-type AuthoringContext struct{ runtime *Connection }
-
-func (a *AuthoringContext) Documents(ctx context.Context, workspacePath string) ([]protocol.AgentDoc, error) {
-	r := a.runtime
+func (r *Connection) ListAgentDocuments(ctx context.Context, workspacePath string) ([]protocol.AgentDoc, error) {
 	page, err := r.client.ListAgentDocs(ctx, protocol.WorkspaceQuery{
 		Workspace: protocol.WorkspaceRef{Path: workspacePath},
 	}, r.callOptions())

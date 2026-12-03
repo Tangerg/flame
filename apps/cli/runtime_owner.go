@@ -21,13 +21,8 @@ func newRuntimeOwnerAt(flameHome string) *runtimebinding.Owner {
 func runtimeDependencies(owner *runtimebinding.Owner, stateDirectory string) cmd.Dependencies {
 	openWorkbench := workbenchFactory(stateDirectory)
 	return cmd.Dependencies{
-		OpenRuntime: func(ctx context.Context, target settings.Runtime) (cmd.Runtime, cmd.RuntimeProfile, error) {
-			connection, err := owner.Connection(ctx, target)
-			if err != nil {
-				return nil, nil, err
-			}
-			profile := connection.Profile()
-			return connection, profile, nil
+		OpenRuntime: func(ctx context.Context, target settings.Runtime) (cmd.Runtime, error) {
+			return owner.Connection(ctx, target)
 		},
 		StartTerminal: func(ctx context.Context, request cmd.TerminalRequest) error {
 			return terminal.RunOnTerminal(ctx, request.Settings.UI.Mouse, func(ctx context.Context) (terminal.Config, error) {
@@ -43,19 +38,13 @@ func runtimeDependencies(owner *runtimebinding.Owner, stateDirectory string) cmd
 }
 
 func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalRequest, openWorkbench func(settings.Runtime, string) (*workbench.Store, error)) terminal.Config {
-	profile := connection.Profile()
 	configured := request.Settings.Clone()
 	return terminal.Config{
-		Runtime: connection, RuntimeProfile: profile,
-		Workspaces: connection, Changes: connection, Transfers: connection, Usage: connection, ModelConfig: connection,
-		Goals: connection, Skills: connection, MCP: connection, Plugins: connection,
-		DiagnosticTools:  connection.DiagnosticTools(),
-		AuthoringContext: connection.AuthoringContext(), Hooks: connection.Hooks(),
-		Feedback:      connection.Feedback(),
+		Runtime:       connection,
 		ClientVersion: cmd.Version(), SessionID: request.SessionID, Workspace: request.Workspace,
 		InitialPrompt: request.InitialPrompt, Settings: configured, LocalDirectory: request.LocalDirectory,
 		OpenWorkbench: func() (*workbench.Store, error) {
-			return openWorkbench(configured.Runtime, profile.IdempotencyLimits().Namespace)
+			return openWorkbench(configured.Runtime, connection.IdempotencyLimits().Namespace)
 		},
 	}
 }

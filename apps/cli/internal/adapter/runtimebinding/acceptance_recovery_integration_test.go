@@ -67,10 +67,9 @@ func TestOneShotQueriesAcceptedStartAndResumeAfterDeliveryExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	profile := connection.Profile()
-	limits := profile.Discovery().Capabilities.Limits.Idempotency
+	limits := connection.IdempotencyLimits()
 	runtime := &lostOpeningAcknowledgements{Connection: connection, clock: time.Now(), advance: time.Duration(limits.RetentionSeconds+1) * time.Second}
-	policy, err := mutation.NewReplayPolicy(profile.IdempotencyLimits(), func() time.Time { return runtime.clock })
+	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), func() time.Time { return runtime.clock })
 	if err != nil {
 		t.Fatal(err)
 	}

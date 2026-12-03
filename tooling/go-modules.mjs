@@ -44,37 +44,11 @@ export async function prepareGoDependencies(repository, env) {
     await rm(scratch, { recursive: true, force: true });
   }
 }
-// A directory tree survives patch application and rebasing without pinning
-// an unpublished commit from another checkout.
-function resolveModuleSource(repository, key, pinned, directory) {
-  const isCommit = typeof pinned === "string";
-  if (
-    !isCommit &&
-    (!/^[a-f0-9]{40}$/.test(pinned.tree) || typeof pinned.time !== "string")
-  )
-    throw new Error(`module proxy: invalid tree pin for ${key}`);
-  const source = run(
-    "git",
-    ["rev-parse", isCommit ? `${pinned}^{commit}` : `${pinned.tree}^{tree}`],
-    repository,
-    process.env,
-    true,
-  )
-    .toString()
-    .trim();
-  if (isCommit) return { source, directory, timeArgs: [] };
-  if (pinned.tree !== source)
-    throw new Error(
-      `module proxy: pin for ${key} does not identify a directory tree`,
-    );
-  return { source, directory: "", timeArgs: ["--tree-time", pinned.time] };
-}
 export async function moduleArtifacts({
   repository = root,
   revision = "HEAD",
   output = moduleProxyDirectory(repository),
   offline = false,
-  targets,
 } = {}) {
   const frozen = run(
     "git",
@@ -180,16 +154,14 @@ export async function moduleArtifacts({
     );
     const candidates = JSON.parse(readFrozen(frozen, "module-candidates.json"));
     const own = (path) => members.has(path);
-    const requested =
-      targets ??
-      [...members.values()].flatMap(({ manifest }) =>
-        (manifest.Require ?? [])
-          .filter((dependency) => own(dependency.Path))
-          .map((dependency) => ({
-            path: dependency.Path,
-            version: dependency.Version,
-          })),
-      );
+    const requested = [...members.values()].flatMap(({ manifest }) =>
+      (manifest.Require ?? [])
+        .filter((dependency) => own(dependency.Path))
+        .map((dependency) => ({
+          path: dependency.Path,
+          version: dependency.Version,
+        })),
+    );
     const artifacts = {};
     const visiting = new Set();
     const prepare = async ({ path, version }) => {
@@ -197,27 +169,19 @@ export async function moduleArtifacts({
       if (artifacts[key]) return;
       if (visiting.has(key))
         throw new Error(`module proxy: candidate dependency cycle at ${key}`);
-      const member = members.get(path);
-      if (!member)
-        throw new Error(
-          `module proxy: target is not a workspace member: ${path}`,
-        );
-      const pinned = candidates[path]?.[version];
-      if (!pinned)
+      const pin = candidates[path]?.[version];
+      if (!pin)
         throw new Error(
           `module proxy: ${key} has no pinned source in module-candidates.json`,
         );
-      const { source, directory, timeArgs } = resolveModuleSource(
-        repository,
-        key,
-        pinned,
-        member.directory,
-      );
+      if (
+        typeof pin.tree !== "string" ||
+        !/^[0-9a-f]{40}$/.test(pin.tree) ||
+        typeof pin.time !== "string"
+      )
+        throw new Error(`module proxy: invalid tree pin for ${key}`);
       visiting.add(key);
-      const manifest = await manifestAt(
-        source,
-        directory ? `${directory}/go.mod` : "go.mod",
-      );
+      const manifest = await manifestAt(pin.tree, "go.mod");
       if (manifest.Module.Path !== path)
         throw new Error(`module proxy: source module does not match ${key}`);
       for (const dependency of manifest.Require ?? []) {
@@ -233,17 +197,16 @@ export async function moduleArtifacts({
         [
           "--repository",
           repository,
-          "--revision",
-          source,
+          "--tree",
+          pin.tree,
+          "--time",
+          pin.time,
           "--output",
           output,
           "--module",
           path,
           "--version",
           version,
-          "--subdir",
-          directory,
-          ...timeArgs,
         ],
         repository,
         toolEnv,
@@ -251,8 +214,7 @@ export async function moduleArtifacts({
       artifacts[key] = {
         path,
         version,
-        revision: source,
-        directory,
+        tree: pin.tree,
         go: manifest.Go,
       };
       visiting.delete(key);

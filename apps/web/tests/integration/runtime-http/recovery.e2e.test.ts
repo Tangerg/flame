@@ -634,7 +634,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     await fixture.startRuntimeProcess();
     fixture.client = fixture.createRuntimeClient();
     fixture.negotiated = (await fixture.client.runtime.discover()).capabilities;
-    await fixture.awaitManagedOwners();
+    await fixture.awaitManagedTools();
 
     const afterRestart = await fixture.client.runtime.discover();
     expect(afterRestart).toMatchObject({
@@ -825,7 +825,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
       await fixture.startRuntimeProcess();
       fixture.client = fixture.createRuntimeClient();
-      await fixture.awaitManagedOwners();
+      await fixture.awaitManagedTools();
       await expect(fixture.client.runs.get(runId)).resolves.toMatchObject({
         status: "finished",
         outcome: { type: "lost", loss: expect.objectContaining({ reason: expect.any(String) }) },
@@ -932,7 +932,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
       await fixture.startRuntimeProcess();
       fixture.client = fixture.createRuntimeClient();
-      await fixture.awaitManagedOwners();
+      await fixture.awaitManagedTools();
 
       const afterKill = await fixture.client.runtime.discover();
       expect(afterKill).toMatchObject({

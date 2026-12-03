@@ -32,7 +32,7 @@ func (r *Connection) ReadSessionTranscript(ctx context.Context, sessionID string
 
 func (r *Connection) readSessionSnapshot(ctx context.Context, sessionID string) (*protocol.SessionSnapshot, error) {
 	request := protocol.GetSessionSnapshotRequest{
-		SessionID: sessionID, IncludeDescendants: r.profile.Supports(protocol.FeatureChildRuns),
+		SessionID: sessionID, IncludeDescendants: r.SupportsFeature(protocol.FeatureChildRuns),
 	}
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return nil, fmt.Errorf("get session: %w", err)
@@ -54,14 +54,14 @@ func (r *Connection) validateSessionSnapshot(sessionID string, snapshot *protoco
 	if snapshot.Session.ID != sessionID {
 		return runtimeContractViolation("session snapshot returned session %q for %q", snapshot.Session.ID, sessionID)
 	}
-	planEnabled := r.profile.Supports(protocol.FeaturePlan)
+	planEnabled := r.SupportsFeature(protocol.FeaturePlan)
 	if planEnabled && snapshot.Plan == nil {
 		return runtimeContractViolation("get session snapshot omitted plan while the plan feature is enabled")
 	}
 	if !planEnabled && snapshot.Plan != nil {
 		return runtimeContractViolation("get session snapshot returned plan while the plan feature is disabled")
 	}
-	if !r.profile.Supports(protocol.FeatureGoals) && snapshot.Goal != nil {
+	if !r.SupportsFeature(protocol.FeatureGoals) && snapshot.Goal != nil {
 		return runtimeContractViolation("get session snapshot returned goal while the goals feature is disabled")
 	}
 	return nil

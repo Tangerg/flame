@@ -81,7 +81,7 @@ Core `2026-11-27.4` also distinguishes a supplied request protocol version from
 omission. A supplied version must equal the Runtime's version. HTTP requests
 that omit the member use the current Runtime protocol.
 
-Run accounting retains unreported model identities until the first reported usage. Missing cache partitions yield an unknown price when the catalog could charge different amounts. The private Run accounting representation requires a fresh development directory.
+Run accounting retains unreported model identities until the first reported usage. Missing cache partitions yield an unknown price when the catalog could charge different amounts. SQLite stores model subtotals when attribution is available and derives their aggregate on read. An unattributed report stores its total alone. Start this build with a fresh development directory and retain the previous one for the corresponding Runtime.
 
 Read-only Git status, diff and file listing compare the workspace against an isolated metadata view. It retains the original HEAD, index (including linked worktrees and split indexes), object store, path attributes and ignore rules. Repository hooks, external clean filters, lazy remote fetches and recursive submodule worktree scans cannot run as part of a query. Changed submodule commits remain visible. Set the process temporary directory outside the worktree so inspection cannot enumerate its own metadata.
 Git opens split-index companions only in the private view because opening one

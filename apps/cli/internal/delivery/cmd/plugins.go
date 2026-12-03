@@ -36,18 +36,14 @@ type pluginRuntime interface {
 }
 
 func requirePluginRuntime(cmd *cobra.Command, provider runtimeProvider) (pluginRuntime, error) {
-	runtime, profile, err := provider.Open(cmd)
+	runtime, err := provider.Open(cmd)
 	if err != nil {
 		return nil, err
 	}
-	if !profile.Supports(protocol.FeaturePlugins) {
+	if !runtime.SupportsFeature(protocol.FeaturePlugins) {
 		return nil, errors.New("runtime plugins are unavailable")
 	}
-	supported, ok := runtime.(pluginRuntime)
-	if !ok {
-		return nil, errors.New("runtime plugin operations are unavailable")
-	}
-	return supported, nil
+	return runtime, nil
 }
 
 func newPluginsCommand(provider runtimeProvider) *cobra.Command {

@@ -35,7 +35,7 @@ func TestTerminalLocalCommandsFollowPluginAndSessionLifetimes(t *testing.T) {
 		}
 	}
 	connection, source := openSessionNavigationRuntime(t)
-	config := sessionNavigationConfig(connection, connection, source)
+	config := sessionNavigationConfig(connection, source)
 	config.Settings.Plugins.Directories = []string{root}
 	host, stop, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")

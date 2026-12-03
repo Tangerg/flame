@@ -44,7 +44,7 @@ func TestPromptHistoryDoesNotRestoreAnotherSessionsDraft(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	config := sessionNavigationConfig(connection, connection, source)
+	config := sessionNavigationConfig(connection, source)
 	config.OpenWorkbench = persistentTestWorkbench(directory)
 	host, stop, _ := runUIFromConfig(t, config)
 	defer stop()

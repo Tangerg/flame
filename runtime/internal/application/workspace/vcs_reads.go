@@ -2,12 +2,10 @@ package workspace
 
 import (
 	"context"
-	"crypto/sha1"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/samber/lo"
 )
 
@@ -33,153 +31,20 @@ func NewVCS(scope *Scope, git gitReader) (*VCS, error) {
 	return &VCS{scope: scope, git: git}, nil
 }
 
-type FileStatus string
-
-const (
-	FileStatusAdded     FileStatus = "added"
-	FileStatusModified  FileStatus = "modified"
-	FileStatusDeleted   FileStatus = "deleted"
-	FileStatusRenamed   FileStatus = "renamed"
-	FileStatusUntracked FileStatus = "untracked"
-)
-
-type FileChange struct {
-	Path         string
-	Status       FileStatus
-	PreviousPath string
-	Binary       bool
-	NonUTF8Patch bool
-	Added        int
-	Removed      int
-}
-
-type DiffRowType string
-
-const (
-	DiffRowHunk    DiffRowType = "hunk"
-	DiffRowContext DiffRowType = "context"
-	DiffRowAdded   DiffRowType = "added"
-	DiffRowDeleted DiffRowType = "deleted"
-)
-
-type DiffRow struct {
-	Type      DiffRowType
-	Text      string
-	LeftLine  int
-	RightLine int
-	Code      string
-	NoNewline bool
-}
-
-type FileDiff struct {
-	Change FileChange
-	Rows   []DiffRow
-}
-
-type DiffBaselineType string
-
-const (
-	DiffBaselineHead      DiffBaselineType = "head"
-	DiffBaselineMergeBase DiffBaselineType = "mergeBase"
-	DiffBaselineEmptyTree DiffBaselineType = "emptyTree"
-)
-
-type DiffBaseline struct {
-	Type   DiffBaselineType
-	Commit string
-}
-
-func (b DiffBaseline) Validate() error {
-	switch b.Type {
-	case DiffBaselineEmptyTree:
-		if b.Commit == "" {
-			return nil
-		}
-	case DiffBaselineHead, DiffBaselineMergeBase:
-		if len(b.Commit) == hex.EncodedLen(sha1.Size) || len(b.Commit) == hex.EncodedLen(sha256.Size) {
-			if _, err := hex.DecodeString(b.Commit); err == nil {
-				return nil
-			}
-		}
-	}
-	return errors.New("workspace: invalid diff baseline")
-}
-
-type StructuredDiffResult struct {
-	Baseline  DiffBaseline
-	Files     []FileDiff
-	Patch     string
-	Truncated bool
-}
-
-type RawDiffResult struct {
-	Baseline DiffBaseline
-	Patch    string
-}
-
 type gitReader interface {
-	Changes(ctx context.Context, root string, maxChanges int) ([]FileChange, error)
-	StructuredDiff(ctx context.Context, root, path string, mode DiffMode, format DiffFormat, budget DiffBudget) (StructuredDiffResult, error)
-	RawDiff(ctx context.Context, root, path string, mode DiffMode, maxBytes int) (RawDiffResult, error)
-}
-
-type DiffMode string
-
-const (
-	DiffModeWorktree DiffMode = "worktree"
-	DiffModeBase     DiffMode = "base"
-)
-
-type DiffFormat string
-
-const (
-	DiffFormatRows   DiffFormat = "rows"
-	DiffFormatRaw    DiffFormat = "raw"
-	DiffFormatVisual DiffFormat = "visual"
-)
-
-type DiffBudget struct {
-	Files int
-	Rows  int
-	Bytes int
+	Changes(ctx context.Context, root string, maxChanges int) ([]diff.Change, error)
+	Diff(ctx context.Context, root, path string, mode diff.Mode, format diff.Format, budget diff.Budget) (diff.Result, error)
 }
 
 type DiffInput struct {
 	CWD      string
 	Path     string
-	Mode     DiffMode
-	Format   DiffFormat
-	RowLimit DiffRowLimit
+	Mode     diff.Mode
+	Format   diff.Format
+	RowLimit *int
 }
 
-type DiffRowLimit struct{ rows int }
-
-func DefaultDiffRowLimit() DiffRowLimit { return DiffRowLimit{} }
-
-func NewDiffRowLimit(rows int) (DiffRowLimit, error) {
-	if rows <= 0 {
-		return DiffRowLimit{}, ErrPageLimit
-	}
-	return DiffRowLimit{rows: rows}, nil
-}
-
-func (l DiffRowLimit) Rows() int {
-	if l.rows == 0 {
-		return maxWorkspaceDiffRows
-	}
-	return min(l.rows, maxWorkspaceDiffRows)
-}
-
-type Diff struct {
-	Format    DiffFormat
-	Baseline  DiffBaseline
-	Patch     string
-	Files     []FileDiff
-	Truncated bool
-	Budget    DiffBudget
-}
-
-func (v *VCS) Changes(ctx context.Context, cwd string) ([]FileChange, error) {
+func (v *VCS) Changes(ctx context.Context, cwd string) ([]diff.Change, error) {
 	root, err := v.scope.ResolveRoot(cwd)
 	if err != nil {
 		return nil, err
@@ -187,74 +52,35 @@ func (v *VCS) Changes(ctx context.Context, cwd string) ([]FileChange, error) {
 	return v.git.Changes(ctx, root, maxWorkspaceChanges)
 }
 
-func (v *VCS) Diff(ctx context.Context, input DiffInput) (Diff, error) {
-	format, err := input.format()
-	if err != nil {
-		return Diff{}, err
+func (v *VCS) Diff(ctx context.Context, input DiffInput) (diff.Result, error) {
+	mode := input.Mode
+	if mode == "" {
+		mode = diff.Worktree
+	}
+	format := input.Format
+	if format == "" {
+		format = diff.Rows
+	}
+	budget := diff.Budget{Files: maxWorkspaceDiffFiles, Rows: maxWorkspaceDiffRows, Bytes: maxWorkspaceDiffBytes}
+	if limit := input.RowLimit; limit != nil {
+		if format == diff.Raw {
+			return diff.Result{}, fmt.Errorf("%w: limit is only valid for rows or visual format", ErrPageLimit)
+		}
+		if *limit <= 0 {
+			return diff.Result{}, ErrPageLimit
+		}
+		budget.Rows = min(*limit, budget.Rows)
 	}
 	root, err := v.scope.ResolveRoot(input.CWD)
 	if err != nil {
-		return Diff{}, err
+		return diff.Result{}, err
 	}
 	path := ""
 	if input.Path != "" {
 		path, err = v.scope.paths.ResolveInRoot(root, input.Path)
 		if err != nil {
-			return Diff{}, err
+			return diff.Result{}, err
 		}
 	}
-	if format == DiffFormatRaw {
-		return v.rawDiff(ctx, root, path, input.Mode)
-	}
-	return v.structuredDiff(ctx, root, path, input, format)
-}
-
-func (d DiffInput) format() (DiffFormat, error) {
-	format := d.Format
-	if format == "" {
-		format = DiffFormatRows
-	}
-	switch format {
-	case DiffFormatRaw:
-		if d.RowLimit.rows != 0 {
-			return "", errors.New("workspace: raw diff does not accept a row budget")
-		}
-	case DiffFormatRows, DiffFormatVisual:
-	default:
-		return "", fmt.Errorf("workspace: unsupported diff format %q", format)
-	}
-	return format, nil
-}
-
-func (v *VCS) rawDiff(ctx context.Context, root, path string, mode DiffMode) (Diff, error) {
-	result, err := v.git.RawDiff(ctx, root, path, mode, maxWorkspaceDiffBytes)
-	if err != nil {
-		return Diff{}, err
-	}
-	if len(result.Patch) > maxWorkspaceDiffBytes {
-		return Diff{}, fmt.Errorf("%w: raw diff exceeds %d bytes", ErrVCSResultTooLarge, maxWorkspaceDiffBytes)
-	}
-	if err := result.Baseline.Validate(); err != nil {
-		return Diff{}, err
-	}
-	return Diff{Format: DiffFormatRaw, Baseline: result.Baseline, Patch: result.Patch}, nil
-}
-
-func (v *VCS) structuredDiff(ctx context.Context, root, path string, input DiffInput, format DiffFormat) (Diff, error) {
-	budget := DiffBudget{Files: maxWorkspaceDiffFiles, Rows: input.RowLimit.Rows(), Bytes: maxWorkspaceDiffBytes}
-	result, err := v.git.StructuredDiff(ctx, root, path, input.Mode, format, budget)
-	if err != nil {
-		return Diff{}, err
-	}
-	if err := result.Baseline.Validate(); err != nil {
-		return Diff{}, err
-	}
-	if len(result.Patch) > maxWorkspaceDiffBytes {
-		return Diff{}, fmt.Errorf("%w: visual diff exceeds %d bytes", ErrVCSResultTooLarge, maxWorkspaceDiffBytes)
-	}
-	return Diff{
-		Format: format, Baseline: result.Baseline, Files: result.Files,
-		Patch: result.Patch, Truncated: result.Truncated,
-		Budget: budget,
-	}, nil
+	return v.git.Diff(ctx, root, path, mode, format, budget)
 }

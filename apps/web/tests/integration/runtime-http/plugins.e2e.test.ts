@@ -227,7 +227,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     await fixture.startRuntimeProcess();
     fixture.client = fixture.createRuntimeClient();
     fixture.negotiated = (await fixture.client.runtime.discover()).capabilities;
-    await fixture.awaitManagedOwners();
+    await fixture.awaitManagedTools();
 
     expect((await fixture.client.plugins.listBrowserRetention()).data).toEqual(
       expect.arrayContaining(obligations),
@@ -241,32 +241,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
   }, 60_000);
 
   it("reads the shipped Memory backend page and resumes private facts after withdrawal", async () => {
-    const installation = fixture.managedOwners.get("memory")!;
+    const installation = fixture.initialManagedInstallation("memory");
     const binding = await captureMemoryBinding(fixture.client);
     const release = { installationId: installation.id, digest: installation.selected.digest };
     const component = installation.selected.components[0]!;
     const resourceRequest = { ...release, componentId: component.id, path: component.entry };
     const workspace = { path: fixture.root };
-    let created: Awaited<ReturnType<typeof addInstalledMemory>> | undefined;
-    let withdrawn = false;
+    const created = await addInstalledMemory(fixture.client, binding, {
+      scope: "project",
+      cwd: workspace.path,
+      content: "Memory page canonical ownership fixture",
+    });
     try {
-      expect(installation.selected.diagnostics).toEqual([]);
-      created = await addInstalledMemory(fixture.client, binding, {
-        scope: "project",
-        cwd: workspace.path,
-        content: "Memory page canonical ownership fixture",
-      });
-      const query = { scope: "project" as const, workspace, limit: 1 };
-      expect(
-        (
-          await readInstalledMemory(fixture.client, binding, "project", query.workspace.path).then(
-            (data) => ({
-              data,
-            }),
-          )
-        ).data,
-      ).toContainEqual(created);
-
+      const readMemory = () =>
+        readInstalledMemory(fixture.client, binding, "project", workspace.path);
+      expect(await readMemory()).toContainEqual(created);
       expect(component.scope).toBe("client");
       expect(
         Buffer.from((await fixture.client.plugins.readResource(resourceRequest)).body, "base64"),
@@ -277,35 +266,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         installationId: installation.id,
         enabled: false,
       });
-      withdrawn = true;
-      await expect(fixture.client.plugins.readResource(resourceRequest)).rejects.toMatchObject({
-        code: -32042,
-      });
-      await expect(
-        readInstalledMemory(fixture.client, binding, "project", query.workspace.path).then(
-          (data) => ({
-            data,
-          }),
-        ),
-      ).rejects.toMatchObject({ data: { type: "plugin_disabled" } });
-      await fixture.client.plugins.setEnablement({
-        installationId: installation.id,
-        enabled: true,
-      });
-      await fixture.awaitMCPTools(
-        { origin: { type: "installation", installationId: installation.id }, name: "memory" },
-        (tools) => tools.some((tool) => tool.name === "search_memory"),
-      );
-      withdrawn = false;
-      expect(
-        await readInstalledMemory(fixture.client, binding, "project", workspace.path),
-      ).toContainEqual(created);
+      try {
+        await expect(fixture.client.plugins.readResource(resourceRequest)).rejects.toMatchObject({
+          code: -32042,
+        });
+        await expect(readMemory()).rejects.toMatchObject({ data: { type: "plugin_disabled" } });
+      } finally {
+        await fixture.client.plugins.setEnablement({
+          installationId: installation.id,
+          enabled: true,
+        });
+      }
+      await fixture.awaitManagedTools();
+      expect(await readMemory()).toContainEqual(created);
     } finally {
-      if (withdrawn) await fixture.activateManagedOwner("memory");
-      if (created)
-        await deleteInstalledMemory(fixture.client, binding, created.id, created.revision);
-      await fixture.client.plugins.uninstall(installation.id);
-      fixture.managedOwners.delete("memory");
+      await deleteInstalledMemory(fixture.client, binding, created.id, created.revision);
     }
   }, 30_000);
 

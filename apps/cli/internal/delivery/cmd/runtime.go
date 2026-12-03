@@ -22,10 +22,12 @@ type RuntimeProfile interface {
 	IdempotencyLimits() protocol.IdempotencyLimits
 	Discovery() protocol.DiscoverResponse
 	ClientCapabilities() *protocol.ClientCapabilities
-	Supports(string) bool
+	SupportsFeature(string) bool
 }
 
 type Runtime interface {
+	RuntimeProfile
+	pluginRuntime
 	Resolve(context.Context, string) (workspace.Workspace, error)
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
@@ -62,7 +64,7 @@ func newRuntimeInfoCommand(provider runtimeProvider) *cobra.Command {
 		Short: "Show discovery identity, capabilities, and hard limits",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, profile, err := provider.Open(cmd)
+			profile, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
@@ -111,7 +113,7 @@ func writeRuntimeProfile(output io.Writer, profile RuntimeProfile) error {
 		if feature.RequiredByRun {
 			flags = append(flags, "run protocol")
 		}
-		if profile.Supports(name) {
+		if profile.SupportsFeature(name) {
 			flags = append(flags, "available")
 		}
 		rows = append(rows, [2]string{"feature " + name, strings.Join(flags, format.Separator)})

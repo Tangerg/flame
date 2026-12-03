@@ -17,7 +17,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	created := make(chan conversation.Session, 2)
 	backend := &observedSessionCreations{Connection: connection, created: created}
 	directory := t.TempDir()
-	config := sessionNavigationConfig(connection, backend, source)
+	config := sessionNavigationConfig(backend, source)
 	config.OpenWorkbench = persistentTestWorkbench(directory)
 	host, stop, currentStore := runUIFromConfig(t, config)
 	defer stop()

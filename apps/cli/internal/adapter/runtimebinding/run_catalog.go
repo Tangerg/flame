@@ -60,7 +60,7 @@ func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) 
 func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]conversation.Run, error) {
 	query := conversation.RunQuery{
 		SessionID:          sessionID,
-		IncludeDescendants: r.profile.Supports(protocol.FeatureChildRuns),
+		IncludeDescendants: r.SupportsFeature(protocol.FeatureChildRuns),
 		PageSize:           conversation.MaximumPageSize(),
 	}
 	var result []conversation.Run

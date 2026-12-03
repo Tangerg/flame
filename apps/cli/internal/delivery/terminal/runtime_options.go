@@ -23,7 +23,6 @@ const runtimeOptionsDialogHeight = 14
 type runOptionScreens struct {
 	screenHost
 	service   Runtime
-	profile   RuntimeProfile
 	options   *authoring.RunOptions
 	lifecycle *sessionLifecycle
 	models    *pickerDialog[protocol.Model]
@@ -121,7 +120,7 @@ func (o *runOptionScreens) ShowRuntimeStatus() {
 				o.message("could not read runtime status: " + err.Error())
 				return
 			}
-			o.appendNote("runtime options", runtimeStatusText(o.profile, o.displayOptions(), result.Mode))
+			o.appendNote("runtime options", runtimeStatusText(o.service, o.displayOptions(), result.Mode))
 		},
 	)
 }

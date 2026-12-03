@@ -22,7 +22,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	trajectory := terminalActionInstallation(t, connection, "flame.trajectory")
 	localDirectory := t.TempDir()
-	config := sessionNavigationConfig(connection, connection, source)
+	config := sessionNavigationConfig(connection, source)
 	config.LocalDirectory = localDirectory
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
@@ -97,8 +97,7 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	// Observe the one-line command acknowledgement before subscribing to
 	// background refreshes that can replace it.
 	notifications := make(chan struct{})
-	config := sessionNavigationConfig(connection, connection, source)
-	config.Changes = delayedSessionNotifications{connection, notifications}
+	config := sessionNavigationConfig(delayedSessionNotifications{connection, notifications}, source)
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
 	invokeTerminalAction(t, host, `/feedback {"rating":"positive"}`)

@@ -99,7 +99,7 @@ The connection shares its immutable request metadata with synchronous binding ca
 
 MCP management consumes Runtime server, tool, probe, and authorization values directly. Runtime also owns MCP error identities; the adapter applies the shared problem formatter without adding synonymous CLI errors. CLI retains form drafts and write intent and projects the server Runtime returns; the terminal formats tool schemas when building the displayed document. An editor takes ownership of its fresh server query result.
 
-The binding adapter's immutable `Profile` retains the validated `protocol.DiscoverResponse` and client capability declaration. Command and terminal delivery declare their own read interfaces; only process composition imports the concrete binding. Runtime owns the wire constraints and feature-negotiation rule; CLI adds only its supported-surface checks and local command-replay policy. The mutation application projects the negotiated replay limits and owns the live replay clock and admission policy; Domain owns the immutable capability and guard values. Readers receive owned protocol values. Command delivery renders `runtime info --json` under `discovery` and `clientCapabilities`, using the Runtime field names and limit representations directly.
+The connection retains its validated discovery response and uses the client capabilities sent in its own request metadata. Commands and terminal screens obtain operations, feature availability and replay limits from that connection. Runtime owns the wire constraints and feature-negotiation rule. CLI checks the surface it supports. The mutation application projects the negotiated replay limits and owns the live replay clock and admission policy; Domain owns the immutable capability and guard values. Readers receive owned protocol values. Command delivery renders `runtime info --json` under `discovery` and `clientCapabilities`, using the Runtime field names and limit representations directly.
 
 The terminal model catalog aggregates Runtime's per-provider discovery results. A provider discovery failure remains visible beside successfully discovered models; the CLI never invents fallback models. Cancellation, Runtime closure, and invalid protocol responses abort the aggregate read.
 
@@ -170,8 +170,6 @@ Configured product actions replace Oolong's default bindings for those actions.
 Input routing and help read the resulting maps; configured sequence order
 determines which shortcut help presents first. Oolong supplies defaults only for
 unconfigured editor actions.
-
-Whether the connected Runtime offers an optional surface is the composition root's question, answered once against the negotiated `Profile` and expressed by leaving that consumer port unset. A binding accessor therefore returns a usable value and never reports absence with a nil pointer: assigned into a consumer's interface-typed port, a nil pointer arrives as a non-nil interface, so the consumer's own "is this wired?" check cannot fire and its first call dereferences nil. Absence is the absent field, not a present value that fails on use.
 
 The terminal requires a Workbench factory and owns the returned Store until
 shutdown. Process composition supplies the same lazy SQLite factory to terminal

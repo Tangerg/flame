@@ -630,7 +630,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   ])(
     "leaves a plugin configuration key reusable after rejecting $label",
     async ({ changes, fields }) => {
-      const installation = await fixture.activateManagedOwner("schedules");
+      const installation = fixture.initialManagedInstallation("schedules");
       const release = { installationId: installation.id, digest: installation.selected.digest };
       const key = crypto.randomUUID();
       const configure = async (changes: object) => {

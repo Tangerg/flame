@@ -40,7 +40,7 @@ func newApprovalsCommand(provider runtimeProvider) *cobra.Command {
 			if !yes {
 				return errors.New("refusing to delete an approval rule without --yes")
 			}
-			runtime, err := provider.Runtime(cmd)
+			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
 			}
@@ -63,7 +63,7 @@ func completeApprovalRuleIDs(provider runtimeProvider, sessionID *string) cobra.
 		if len(args) > 0 {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
-		runtime, err := provider.Runtime(cmd)
+		runtime, err := provider.Open(cmd)
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveError
 		}
@@ -85,7 +85,7 @@ func completeApprovalRuleIDs(provider runtimeProvider, sessionID *string) cobra.
 }
 
 func listApprovalRules(cmd *cobra.Command, provider runtimeProvider, sessionID string, asJSON bool) error {
-	runtime, err := provider.Runtime(cmd)
+	runtime, err := provider.Open(cmd)
 	if err != nil {
 		return err
 	}

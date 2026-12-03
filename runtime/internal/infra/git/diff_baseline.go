@@ -4,35 +4,37 @@ import (
 	"bytes"
 	"context"
 	"strings"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 )
 
-func (w Workspace) diffBaseline(ctx context.Context, dir string, mode Mode) (Baseline, string, error) {
+func (w Workspace) diffBaseline(ctx context.Context, dir string, mode diff.Mode) (diff.Baseline, string, error) {
 	repository, err := w.IsRepo(ctx, dir)
 	if err != nil {
-		return Baseline{}, "", err
+		return diff.Baseline{}, "", err
 	}
 	if !repository {
-		return Baseline{}, "", ErrNotRepo
+		return diff.Baseline{}, "", ErrNotRepo
 	}
-	if mode == Base {
+	if mode == diff.Base {
 		base, err := w.mergeBase(ctx, dir)
 		if err != nil {
-			return Baseline{}, "", err
+			return diff.Baseline{}, "", err
 		}
-		return Baseline{Type: BaselineMergeBase, Commit: base}, base, nil
+		return diff.Baseline{Type: diff.BaselineMergeBase, Commit: base}, base, nil
 	}
 	head, err := w.runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", "HEAD")
 	if err != nil {
-		return Baseline{}, "", err
+		return diff.Baseline{}, "", err
 	}
 	if commit := strings.TrimSpace(string(head)); commit != "" {
-		return Baseline{Type: BaselineHead, Commit: commit}, commit, nil
+		return diff.Baseline{Type: diff.BaselineHead, Commit: commit}, commit, nil
 	}
 	empty, err := w.run(ctx, dir, "hash-object", "-t", "tree", "--stdin")
 	if err != nil {
-		return Baseline{}, "", err
+		return diff.Baseline{}, "", err
 	}
-	return Baseline{Type: BaselineEmptyTree}, strings.TrimSpace(string(empty)), nil
+	return diff.Baseline{Type: diff.BaselineEmptyTree}, strings.TrimSpace(string(empty)), nil
 }
 
 func (w Workspace) mergeBase(ctx context.Context, dir string) (string, error) {

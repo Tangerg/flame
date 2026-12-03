@@ -26,7 +26,7 @@ func TestWorktreeArchivesTheSameFrozenModuleAsItsPrimaryCheckout(t *testing.T) {
 	}
 	git("add", "go.mod")
 	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "frozen source")
-	commit := git("rev-parse", "HEAD")
+	tree := git("rev-parse", "HEAD^{tree}")
 	worktree := filepath.Join(t.TempDir(), "linked source")
 	git("worktree", "add", "--detach", worktree, "HEAD")
 	if err := os.WriteFile(filepath.Join(repository, "later.txt"), []byte("another checkout's later commit"), 0600); err != nil {
@@ -36,22 +36,23 @@ func TestWorktreeArchivesTheSameFrozenModuleAsItsPrimaryCheckout(t *testing.T) {
 	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "later source")
 	version := module.Version{Path: "example.com/owner", Version: "v0.1.0-test.1"}
 	var expected, actual bytes.Buffer
-	if err := modzip.CreateFromVCS(&expected, version, repository, commit, ""); err != nil {
+	if err := modzip.CreateFromVCS(&expected, version, repository, tree, ""); err != nil {
 		t.Fatal(err)
 	}
-	frozen, err := archiveModule(&actual, version, worktree, "HEAD", "")
-	if err != nil {
+	if err := archiveModule(&actual, version, worktree, tree); err != nil {
 		t.Fatal(err)
 	}
-	if frozen != commit {
-		t.Fatal("worktree archive changed its original source commit")
+	for _, invalid := range []string{"HEAD", git("rev-parse", "HEAD"), git("rev-parse", "HEAD:go.mod")} {
+		if err := archiveModule(io.Discard, version, worktree, invalid); err == nil {
+			t.Fatalf("accepted non-tree pin %q", invalid)
+		}
 	}
 	if !bytes.Equal(expected.Bytes(), actual.Bytes()) {
 		t.Fatal("worktree changed the frozen standard module archive")
 	}
 }
 
-func TestFrozenCommitRejectsDifferentCachedVersionMetadata(t *testing.T) {
+func TestFrozenTreeRejectsDifferentCachedVersionMetadata(t *testing.T) {
 	repository, git := newModuleRepository(t)
 	const subdir = "library"
 	const modulePath = "example.com/library"
@@ -63,17 +64,14 @@ func TestFrozenCommitRejectsDifferentCachedVersionMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	git("add", subdir)
-	t.Setenv("GIT_COMMITTER_DATE", "2026-10-20T00:00:00Z")
 	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "first source")
-	first := git("rev-parse", "HEAD")
+	const firstTime = "2026-10-20T00:00:00Z"
 	warm := t.TempDir()
-	pinned := publication{repository: repository, revision: first, modulePath: modulePath, subdir: subdir, version: version}
+	pinned := publication{repository: repository, tree: git("rev-parse", "HEAD:"+subdir), timestamp: firstTime, modulePath: modulePath, version: version}
 	if err := pinned.publishArtifacts(warm); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GIT_COMMITTER_DATE", "2026-10-21T00:00:00Z")
-	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "later source")
-	pinned.revision = git("rev-parse", "HEAD")
+	pinned.timestamp = "2026-10-21T00:00:00Z"
 	fresh := t.TempDir()
 	if err := pinned.publishArtifacts(fresh); err != nil {
 		t.Fatal(err)
@@ -84,13 +82,13 @@ func TestFrozenCommitRejectsDifferentCachedVersionMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(metadata, &info); err != nil || info.Time != git("show", "-s", "--format=%cI", pinned.revision) {
-		t.Fatalf("fresh metadata differs from the frozen commit: %s, %v", metadata, err)
+	if err := json.Unmarshal(metadata, &info); err != nil || info.Time != pinned.timestamp {
+		t.Fatalf("fresh metadata differs from the selected publication time: %s, %v", metadata, err)
 	}
 	if err := pinned.publishArtifacts(warm); err == nil {
 		t.Fatal("the cache supplied a different publication time for the same pin")
 	}
-	pinned.revision = first
+	pinned.timestamp = firstTime
 	if err := pinned.publishArtifacts(warm); err != nil {
 		t.Fatalf("the rejected pin affected the original artifact: %v", err)
 	}
@@ -123,19 +121,19 @@ func TestGoClientDiscoversTaggedVersionsFromTheFileProxy(t *testing.T) {
 	}
 	git("add", "go.mod")
 	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "frozen source")
-	frozen := git("rev-parse", "HEAD")
-	timestamp, err := time.Parse(time.RFC3339, git("show", "-s", "--format=%cI", frozen))
+	tree := git("rev-parse", "HEAD^{tree}")
+	timestamp, err := time.Parse(time.RFC3339, git("show", "-s", "--format=%cI", "HEAD"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	pseudo := module.PseudoVersion("v0", "", timestamp, frozen[:12])
+	pseudo := module.PseudoVersion("v0", "", timestamp, git("rev-parse", "HEAD")[:12])
 	proxy := t.TempDir()
 	directory := filepath.Join(proxy, filepath.FromSlash(modulePath), "@v")
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
 	for _, version := range []string{prerelease, release, pseudo} {
-		candidate := publication{repository: repository, revision: frozen, modulePath: modulePath, version: version}
+		candidate := publication{repository: repository, tree: tree, timestamp: timestamp.Format(time.RFC3339), modulePath: modulePath, version: version}
 		if err := candidate.publishArtifacts(directory); err != nil {
 			t.Fatal(err)
 		}
@@ -208,11 +206,11 @@ func TestVersionListKeepsTheSnapshotAnExistingReaderOpened(t *testing.T) {
 	}
 	git("add", "go.mod")
 	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "frozen source")
-	frozen := git("rev-parse", "HEAD")
+	tree := git("rev-parse", "HEAD^{tree}")
 	directory := t.TempDir()
 	publish := func(version string) {
 		t.Helper()
-		candidate := publication{repository: repository, revision: frozen, modulePath: modulePath, version: version}
+		candidate := publication{repository: repository, tree: tree, timestamp: "2026-10-20T00:00:00Z", modulePath: modulePath, version: version}
 		if err := candidate.publishArtifacts(directory); err != nil {
 			t.Fatal(err)
 		}
@@ -246,7 +244,7 @@ func TestConcurrentVersionListWritersKeepEveryCompletedVersion(t *testing.T) {
 	}
 	git("add", "go.mod")
 	git("-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "--quiet", "-m", "frozen source")
-	frozen := git("rev-parse", "HEAD")
+	tree := git("rev-parse", "HEAD^{tree}")
 	directory := t.TempDir()
 	var writers sync.WaitGroup
 	var want []string
@@ -254,7 +252,7 @@ func TestConcurrentVersionListWritersKeepEveryCompletedVersion(t *testing.T) {
 		version := fmt.Sprintf("v1.%d.0", minor)
 		want = append(want, version)
 		writers.Go(func() {
-			candidate := publication{repository: repository, revision: frozen, modulePath: modulePath, version: version}
+			candidate := publication{repository: repository, tree: tree, timestamp: "2026-10-20T00:00:00Z", modulePath: modulePath, version: version}
 			if err := candidate.publishArtifacts(directory); err != nil {
 				t.Errorf("publish %s: %v", version, err)
 				return

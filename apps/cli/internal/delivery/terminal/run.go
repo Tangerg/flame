@@ -11,8 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
@@ -24,47 +22,20 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-// Every Runtime service is required; the negotiated RuntimeProfile alone
-// decides which of them the Runtime supports.
 type Config struct {
-	Runtime          Runtime
-	RuntimeProfile   RuntimeProfile
-	Workspaces       Workspaces
-	Changes          changefeed.Source
-	Transfers        session.TransferService
-	Usage            Usage
-	ModelConfig      ModelConfiguration
-	Goals            Goals
-	Skills           Skills
-	MCP              MCPManagement
-	Plugins          Plugins
-	DiagnosticTools  DiagnosticTools
-	AuthoringContext AuthoringContext
-	Hooks            Hooks
-	Feedback         Feedback
-	ClientVersion    string
-	SessionID        string
-	Workspace        string
-	InitialPrompt    string
-	Settings         settings.Config
-	OpenWorkbench    func() (*workbench.Store, error)
-	LocalDirectory   string
+	Runtime        Runtime
+	ClientVersion  string
+	SessionID      string
+	Workspace      string
+	InitialPrompt  string
+	Settings       settings.Config
+	OpenWorkbench  func() (*workbench.Store, error)
+	LocalDirectory string
 }
 
 func (c Config) validate() error {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"Runtime", c.Runtime}, {"RuntimeProfile", c.RuntimeProfile}, {"Workspaces", c.Workspaces},
-		{"Changes", c.Changes}, {"Transfers", c.Transfers}, {"Usage", c.Usage}, {"ModelConfig", c.ModelConfig},
-		{"Goals", c.Goals}, {"Skills", c.Skills}, {"MCP", c.MCP}, {"Plugins", c.Plugins},
-		{"DiagnosticTools", c.DiagnosticTools}, {"AuthoringContext", c.AuthoringContext},
-		{"Hooks", c.Hooks}, {"Feedback", c.Feedback},
-	} {
-		if required.value == nil {
-			return fmt.Errorf("terminal: %s is required", required.name)
-		}
+	if c.Runtime == nil {
+		return errors.New("terminal: Runtime is required")
 	}
 	if c.OpenWorkbench == nil {
 		return errors.New("terminal: OpenWorkbench is required")
@@ -82,8 +53,8 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 	}
 	defer func() { runErr = errors.Join(runErr, prepared.workbench.Close()) }()
 
-	if prepared.runtimeProfile.Supports(protocol.FeaturePlugins) {
-		prepared.pluginViews, err = readPluginViewCatalog(ctx, cfg.Plugins)
+	if cfg.Runtime.SupportsFeature(protocol.FeaturePlugins) {
+		prepared.pluginViews, err = readPluginViewCatalog(ctx, cfg.Runtime)
 		if err != nil {
 			prepared.pluginViews.problems = []error{err}
 		}
@@ -139,13 +110,9 @@ func startApp(
 		return nil, fmt.Errorf("activate session authoring state: %w", err)
 	}
 	active, err := newApp(loop, appConfig{images: images,
-		context: ctx, runtime: cfg.Runtime, runtimeProfile: prepared.runtimeProfile, replayPolicy: prepared.replayPolicy,
-		workspaces: cfg.Workspaces, changes: cfg.Changes, transfers: cfg.Transfers,
-		usage: cfg.Usage, modelConfig: cfg.ModelConfig, goals: cfg.Goals, skills: cfg.Skills,
-		mcp: cfg.MCP, plugins: cfg.Plugins, pluginViews: prepared.pluginViews,
-		diagnosticTools: cfg.DiagnosticTools, authoringContext: cfg.AuthoringContext,
-		hooks: cfg.Hooks, feedback: cfg.Feedback,
-		snapshot: prepared.opened.snapshot, clientVersion: cfg.ClientVersion,
+		context: ctx, runtime: cfg.Runtime, replayPolicy: prepared.replayPolicy,
+		pluginViews: prepared.pluginViews,
+		snapshot:    prepared.opened.snapshot, clientVersion: cfg.ClientVersion,
 		pluginHost: extensionHost, pluginIssues: pluginIssues,
 		attachments: prepared.attachments,
 		settings:    prepared.settings,
@@ -189,13 +156,12 @@ func pendingInstalledCommandsNotice(store *workbench.Store) string {
 }
 
 type preparedSession struct {
-	opened         openedSession
-	runtimeProfile RuntimeProfile
-	replayPolicy   mutation.ReplayPolicy
-	attachments    *attachment.Resolver
-	keyBindings    keyBindings
-	settings       settings.Config
-	pluginViews    pluginViewCatalog
+	opened       openedSession
+	replayPolicy mutation.ReplayPolicy
+	attachments  *attachment.Resolver
+	keyBindings  keyBindings
+	settings     settings.Config
+	pluginViews  pluginViewCatalog
 
 	options   flameauthoring.RunOptions
 	workbench *workbench.Store
@@ -207,7 +173,7 @@ func prepareSession(ctx context.Context, cfg Config) (preparedSession, error) {
 	if err != nil {
 		return preparedSession{}, err
 	}
-	replayPolicy, err := mutation.NewReplayPolicy(cfg.RuntimeProfile.IdempotencyLimits(), time.Now)
+	replayPolicy, err := mutation.NewReplayPolicy(cfg.Runtime.IdempotencyLimits(), time.Now)
 	if err != nil {
 		return preparedSession{}, fmt.Errorf("session command replay policy: %w", err)
 	}
@@ -265,7 +231,7 @@ func openPreparedSession(
 		return preparedSession{}, err
 	}
 	return preparedSession{
-		opened: opened, runtimeProfile: cfg.RuntimeProfile, replayPolicy: replayPolicy, attachments: attachments, keyBindings: bindings,
+		opened: opened, replayPolicy: replayPolicy, attachments: attachments, keyBindings: bindings,
 		settings: configured, options: options,
 		workbench: authoring, editor: editor,
 	}, nil

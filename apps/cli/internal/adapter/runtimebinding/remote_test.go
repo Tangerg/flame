@@ -51,7 +51,7 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy, err := mutation.NewReplayPolicy(connection.Profile().IdempotencyLimits(), time.Now)
+	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

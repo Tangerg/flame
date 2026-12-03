@@ -37,8 +37,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 
 	references := make(chan mcp.AuthorizationReference, 2)
 	service := &lostMCPAuthorizationReply{Connection: connection, references: references}
-	config := sessionNavigationConfig(connection, connection, session)
-	config.MCP = service
+	config := sessionNavigationConfig(service, session)
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
 	command := func(text string) {

@@ -6,50 +6,48 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 )
 
-type parsedDiff struct {
-	files     []DiffFile
-	patch     string
-	truncated bool
-}
-
-func parseUnifiedDiff(summary comparisonSummary, maxRows int, retainRows bool) (parsedDiff, error) {
-	result := parsedDiff{truncated: summary.truncated}
+func parseUnifiedDiff(summary comparisonSummary, baseline diff.Baseline, format diff.Format, budget diff.Budget) (diff.Result, error) {
+	result := diff.Result{Format: format, Baseline: baseline, Budget: budget, Truncated: summary.truncated}
+	retainRows := format == diff.Rows
+	maxRows := budget.Rows
 	remaining := summary.patch
 	var preview strings.Builder
 	for _, change := range summary.files {
 		patch, next, err := nextFilePatch(remaining, change.typeChanged)
 		if err != nil {
-			return parsedDiff{}, err
+			return diff.Result{}, err
 		}
 		remaining = next
-		file := DiffFile{FileChange: change.FileChange}
+		file := diff.File{Change: change.Change}
 		if !utf8.Valid(patch) {
 			file.NonUTF8Patch = true
-			result.files = append(result.files, file)
+			result.Files = append(result.Files, file)
 			continue
 		}
 		parser := patchRowReader{limit: maxRows, retain: retainRows}
 		complete, err := parser.read(patch)
 		if err != nil {
-			return parsedDiff{}, err
+			return diff.Result{}, err
 		}
 		if !complete {
-			result.truncated = true
+			result.Truncated = true
 			break
 		}
 		file.Rows = parser.rows
-		result.files = append(result.files, file)
+		result.Files = append(result.Files, file)
 		maxRows -= parser.count
 		if !retainRows {
 			preview.Write(patch)
 		}
 	}
-	if len(remaining) > 0 && !result.truncated {
-		return parsedDiff{}, fmt.Errorf("git: patch contains an unreported file")
+	if len(remaining) > 0 && !result.Truncated {
+		return diff.Result{}, fmt.Errorf("git: patch contains an unreported file")
 	}
-	result.patch = preview.String()
+	result.Patch = preview.String()
 	return result, nil
 }
 
@@ -89,12 +87,12 @@ const (
 type patchRowReader struct {
 	limit   int
 	count   int
-	rows    []Row
+	rows    []diff.Row
 	retain  bool
 	left    hunkRange
 	right   hunkRange
-	lastRow *Row
-	scratch Row
+	lastRow *diff.Row
+	scratch diff.Row
 }
 
 func (parser *patchRowReader) read(patch []byte) (bool, error) {
@@ -132,7 +130,7 @@ func (parser *patchRowReader) markNoNewline() error {
 		return fmt.Errorf("git: newline marker without a code row")
 	}
 	row := parser.lastRow
-	if row.Type == RowHunk || row.NoNewline ||
+	if row.Type == diff.RowHunk || row.NoNewline ||
 		row.LeftLine > 0 && parser.left.remaining != 0 || row.RightLine > 0 && parser.right.remaining != 0 {
 		return fmt.Errorf("git: newline marker without a terminal code row")
 	}
@@ -150,7 +148,7 @@ func (parser *patchRowReader) appendHunk(line string) (bool, error) {
 	}
 	parser.left = left
 	parser.right = right
-	parser.recordRow(Row{Type: RowHunk, Text: line})
+	parser.recordRow(diff.Row{Type: diff.RowHunk, Text: line})
 	return false, nil
 }
 
@@ -165,7 +163,7 @@ func (parser *patchRowReader) appendRow(line []byte) (bool, error) {
 	if parser.count >= parser.limit {
 		return true, nil
 	}
-	row := Row{Type: rowType}
+	row := diff.Row{Type: rowType}
 	if parser.retain {
 		row.Code = string(line[1:])
 	}
@@ -179,20 +177,20 @@ func (parser *patchRowReader) appendRow(line []byte) (bool, error) {
 	return false, nil
 }
 
-func codeRowSides(marker byte) (rowType RowType, left, right bool) {
+func codeRowSides(marker byte) (rowType diff.RowType, left, right bool) {
 	switch marker {
 	case addedRowMarker:
-		return RowAdded, false, true
+		return diff.RowAdded, false, true
 	case deletedRowMarker:
-		return RowDeleted, true, false
+		return diff.RowDeleted, true, false
 	case contextRowMarker:
-		return RowContext, true, true
+		return diff.RowContext, true, true
 	default:
 		return "", false, false
 	}
 }
 
-func (parser *patchRowReader) recordRow(row Row) {
+func (parser *patchRowReader) recordRow(row diff.Row) {
 	parser.count++
 	if parser.retain {
 		parser.rows = append(parser.rows, row)

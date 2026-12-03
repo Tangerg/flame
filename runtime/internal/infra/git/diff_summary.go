@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 )
 
 const (
@@ -13,18 +15,8 @@ const (
 	numstatFields   = 3
 )
 
-type FileChange struct {
-	Path         string
-	Status       Status
-	PreviousPath string
-	Added        int
-	Removed      int
-	Binary       bool
-	NonUTF8Patch bool
-}
-
-func (w Workspace) ListChanges(ctx context.Context, dir string, maxChanges int) ([]FileChange, error) {
-	comparison, _, err := w.resolveComparison(ctx, dir, "", Worktree)
+func (w Workspace) Changes(ctx context.Context, dir string, maxChanges int) ([]diff.Change, error) {
+	comparison, _, err := w.resolveComparison(ctx, dir, "", diff.Worktree)
 	if err != nil {
 		return nil, err
 	}
@@ -39,9 +31,9 @@ func (w Workspace) ListChanges(ctx context.Context, dir string, maxChanges int) 
 	if summary.truncated {
 		return nil, fmt.Errorf("%w: more than %d workspace changes", ErrResultTooLarge, maxChanges)
 	}
-	files := make([]FileChange, 0, len(summary.files))
+	files := make([]diff.Change, 0, len(summary.files))
 	for _, file := range summary.files {
-		files = append(files, file.FileChange)
+		files = append(files, file.Change)
 	}
 	return files, nil
 }
@@ -49,7 +41,7 @@ func (w Workspace) ListChanges(ctx context.Context, dir string, maxChanges int) 
 func changeSummaryFlags() []string { return []string{"--raw", "--numstat", "-z"} }
 
 type comparisonFile struct {
-	FileChange
+	diff.Change
 	typeChanged bool
 }
 
@@ -86,7 +78,7 @@ func (output worktreeComparisonOutput) summarize(maxChanges int) (comparisonSumm
 	}
 	// Raw and numstat records have the same order because Git emits both from one diff queue.
 	for index := range summary.files {
-		if err := reader.lineCounts(&summary.files[index].FileChange); err != nil {
+		if err := reader.lineCounts(&summary.files[index].Change); err != nil {
 			return comparisonSummary{}, err
 		}
 	}
@@ -101,38 +93,38 @@ func (r *changeSummaryReader) change() (comparisonFile, error) {
 	if len(header) != rawChangeFields {
 		return comparisonFile{}, fmt.Errorf("git: malformed raw change header %q", header)
 	}
-	file := comparisonFile{FileChange: FileChange{Path: r.field()}}
+	file := comparisonFile{Change: diff.Change{Path: r.field()}}
 	status := header[rawChangeFields-1]
 	switch status[0] {
 	case 'A':
-		file.Status = StatusAdded
+		file.Status = diff.StatusAdded
 	case 'D':
-		file.Status = StatusDeleted
+		file.Status = diff.StatusDeleted
 	case 'M', 'U':
-		file.Status = StatusModified
+		file.Status = diff.StatusModified
 	case 'T':
-		file.Status = StatusModified
+		file.Status = diff.StatusModified
 		file.typeChanged = true
 	case 'R':
-		file.Status = StatusRenamed
+		file.Status = diff.StatusRenamed
 		file.PreviousPath, file.Path = file.Path, r.field()
 	default:
 		return comparisonFile{}, fmt.Errorf("git: unsupported raw change status %q", status)
 	}
-	if file.Path == "" || file.Status == StatusRenamed && file.PreviousPath == "" {
+	if file.Path == "" || file.Status == diff.StatusRenamed && file.PreviousPath == "" {
 		return comparisonFile{}, fmt.Errorf("git: raw change has a missing path")
 	}
 	return file, nil
 }
 
-func (r *changeSummaryReader) lineCounts(file *FileChange) error {
+func (r *changeSummaryReader) lineCounts(file *diff.Change) error {
 	record := r.field()
 	parts := strings.SplitN(record, "\t", numstatFields)
 	if len(parts) != numstatFields {
 		return fmt.Errorf("git: malformed numstat record %q for %q", record, file.Path)
 	}
 	path := parts[2]
-	if file.Status == StatusRenamed && path == "" {
+	if file.Status == diff.StatusRenamed && path == "" {
 		previous := r.field()
 		path = r.field()
 		if previous != file.PreviousPath {

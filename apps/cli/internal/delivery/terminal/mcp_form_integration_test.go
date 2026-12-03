@@ -12,7 +12,7 @@ import (
 
 func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	connection, session := openSessionNavigationRuntime(t)
-	host := openSessionNavigationTerminal(t, connection, connection, session)
+	host := openSessionNavigationTerminal(t, connection, session)
 	press := func(key input.Code) {
 		t.Helper()
 		if !host.Press(key) {
