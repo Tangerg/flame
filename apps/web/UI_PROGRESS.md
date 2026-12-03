@@ -6203,13 +6203,35 @@ resource checks, Web typecheck, 93 Web contract tests, 26 Web bundle
 tests, the five Lab documents, signed Desktop packaging and Desktop Go
 checks passed. Eight Linux-only plugin tests skipped on macOS.
 
-Next, recheck the first plain Right after Close find in the narrow
-Wails long-output scenario. The
-[earlier replay](#scroll-wide-lines-in-expanded-recorded-output-2026-11-20)
-recorded a vertical shift from rendered lines 31402–31438 to
-31425–31461 at zero horizontal offset. The current Dock and vertical
-navigation checks passed. An additional replay could not read the
-relaunched test window.
+The first Right after Close find was repaired in `672eca5de`.
+[Signed Wails evidence](#keep-fitted-output-at-the-current-reading-position-2026-11-20)
+records the original caret jump and the guard that holds the focused
+reader at its current vertical position. At `d6e154ed9`, Chromium
+replayed line 31415 in the Chinese dark 18 px long-output fixture.
+With the lines fitting the viewport, Right canceled its default and
+kept the offset at 5,023,118 px and the rendered range at 31392–31428.
+Page Down reached 5,023,478 px and rows 31417–31453. A signed Wails
+host loaded this Lab and remained running while its window was
+unavailable for fresh native observation.
+
+In Workspace `dock-light` with `agent-state=waves&long-result=1`,
+Chromium followed the Read result filtered to `observation 63`
+through its current file and then Workspace diff. Closing the
+background File preview and pressing Enter on Back to conversation
+restored Open the current file. The filter, matching evidence and
+exact unsent draft were still present. The canonical Lab build and
+production Web staging passed.
+
+Next, inspect the accessible name of the
+[Dock separator](src/features/shell/workbench/panel/ChatPanel.tsx).
+In Agent `tool-shells` with `locale=de&font-size=18`, show the right
+workspace and drag its boundary. The conversation grew from 440 to
+660 px and the right workspace narrowed from 565 to 345 px. The
+separator keeps the name `Rechten Arbeitsbereich anpassen` while
+`aria-controls` names the conversation and its value increases from
+43.781 to 65.671. The name and numeric value describe different panes.
+The splitter pattern associates both with its primary pane.
+[WAI-ARIA Window Splitter](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/)
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
