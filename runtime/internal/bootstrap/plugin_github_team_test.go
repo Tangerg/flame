@@ -161,7 +161,7 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	if goruntime.GOOS != "darwin" {
 		status = "blocked"
 	}
-	row := waitIssueDelivery(t, list, "41", status)
+	row := waitIssueDelivery(t, list, "41", status, "")
 	type membership struct{ ID, URL string }
 	grant := func(member, role string, projectAccess, machineAccess bool) membership {
 		t.Helper()
@@ -275,7 +275,7 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	if err := json.Unmarshal(mobile(signer, http.MethodGet, "/task", "", http.StatusOK), &taskAfterPublication); err != nil || taskAfterPublication.Status != "published" {
 		t.Fatalf("the team task did not show the published receipt: %+v, %v", taskAfterPublication, err)
 	}
-	durable := waitIssueDelivery(t, list, "41", "published")
+	durable := waitIssueDelivery(t, list, "41", "published", "")
 	if durable.Receipt == nil || durable.Receipt.Head != fixture.head || durable.ApprovedAt == nil {
 		t.Fatalf("the mobile approval did not settle the original Issue: %+v", durable)
 	}
@@ -294,10 +294,10 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 
 	fixture.reconcileSecond.Store(true)
 	fixture.webhook(t, port, "discover-second-team-issue", githubIssueFixtureSecret, http.StatusNoContent)
-	ready := waitIssueDelivery(t, list, "42", "ready")
+	ready := waitIssueDelivery(t, list, "42", "ready", "")
 	fixture.headChanged.Store(true)
 	fixture.webhook(t, port, "refresh-after-main-advanced", githubIssueFixtureSecret, http.StatusNoContent)
-	stale := waitIssueDelivery(t, list, "42", "blocked")
+	stale := waitIssueDelivery(t, list, "42", "blocked", "")
 	if stale.Reason == nil || !strings.Contains(*stale.Reason, "branch head changed") ||
 		stale.Head == nil || *stale.Head != fixture.head || stale.Ci == nil || stale.Ci.Status != "passed" ||
 		stale.Draft == nil || !reflect.DeepEqual(stale.Draft, ready.Draft) ||

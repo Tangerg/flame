@@ -1,11 +1,8 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	json "encoding/json/v2"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -60,8 +57,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		t.Fatal(err)
 	}
 	cfg.modelProviders = testChatResolver(client)
-	opening := make(chan protocol.StartRunResponse, 1)
-	fault := &lostOpeningFault{t: t, opening: opening}
+	fault := newLostOpeningFault()
 	r := poMCPOpenWithCallbackRPC(t, cfg, fault.wrap)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "filewatch"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
@@ -150,7 +146,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	}
 	var accepted protocol.StartRunResponse
 	select {
-	case accepted = <-opening:
+	case accepted = <-fault.opening:
 	case <-time.After(10 * time.Second):
 		t.Fatal("external file edit did not reach canonical Run admission")
 	}
@@ -253,38 +249,4 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	if calls.Load() != 2 {
 		t.Fatalf("rearmed observation executed %d total model calls, want 2", calls.Load())
 	}
-}
-
-// lostOpeningFault loses the response of the first runs.start that crosses the
-// callback RPC, and then withholds acceptance reads while the test needs it to.
-type lostOpeningFault struct {
-	t        *testing.T
-	opening  chan protocol.StartRunResponse
-	withheld atomic.Bool
-}
-
-func (f *lostOpeningFault) wrap(handler http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		body, err := io.ReadAll(request.Body)
-		if err != nil {
-			f.t.Error(err)
-			return
-		}
-		request.Body = io.NopCloser(bytes.NewReader(body))
-		var envelope struct {
-			Method string `json:"method"`
-		}
-		if err := json.Unmarshal(body, &envelope); err != nil {
-			f.t.Error(err)
-			return
-		}
-		switch {
-		case envelope.Method == "runs.getAcceptance" && f.withheld.Load():
-			http.Error(w, "fixture: acceptance observation withheld", http.StatusServiceUnavailable)
-		case envelope.Method == "runs.start" && f.withheld.CompareAndSwap(false, true):
-			handler.ServeHTTP(lostOpeningWriter{ResponseWriter: w, opening: f.opening}, request)
-		default:
-			handler.ServeHTTP(w, request)
-		}
-	})
 }
