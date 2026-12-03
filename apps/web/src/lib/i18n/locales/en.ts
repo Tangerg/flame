@@ -568,7 +568,7 @@ export const en = {
   "agent.runOutcome.canceled": "Canceled",
   "agent.steps_one": "{{count}} step",
   "agent.steps_other": "{{count}} steps",
-  "agent.runTree.action.cancel": "Cancel this run",
+  "agent.runTree.action.cancelNamed": "Cancel {{title}}",
   "agent.runTree.material.empty": "No messages",
   "notifications.title": "Notifications",
   "notifications.clearAll": "Clear all",

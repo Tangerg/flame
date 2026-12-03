@@ -1,5 +1,4 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useId } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { type AgentRunView } from "@/features/agent/public/sessionView";
 import { Icon } from "@/ui/index";
@@ -70,6 +69,7 @@ export function DelegatedRunLink({
   ordinal,
   siblingCount,
   taskLabel,
+  taskLabelInParent = false,
   onOpen,
   size = "md",
 }: {
@@ -77,15 +77,16 @@ export function DelegatedRunLink({
   ordinal: number;
   siblingCount: number;
   taskLabel?: string;
+  taskLabelInParent?: boolean;
   onOpen?: () => void;
   size?: "sm" | "md";
 }) {
   const workspaceAccess = useWorkspace();
 
   const t = useT();
-  const summaryId = useId();
   const current = useWorkspaceSubagentRunId() === run.id;
   const model = delegatedRunSummary(t, run, ordinal, siblingCount, taskLabel);
+  const title = taskLabelInParent ? model.identity : model.label;
   const firstLine = size === "sm" ? typeStep.uiSm : typeStep.uiMd;
   return (
     <div
@@ -103,11 +104,7 @@ export function DelegatedRunLink({
         <span {...stylex.props(styles.detail)}>
           <RecordSummary
             size={size}
-            title={
-              <span id={summaryId} title={model.label}>
-                {model.label}
-              </span>
-            }
+            title={<span title={title}>{title}</span>}
             status={
               <span {...stylex.props(vocab.line, vocab.hold, toneInk[model.ink])}>
                 <StatusDot tone={model.dotTone} />
@@ -136,7 +133,7 @@ export function DelegatedRunLink({
       </ButtonPrimitive>
       {model.cancelable && (
         <span {...stylex.props(styles.cancel, vocab.firstLine, firstLine)}>
-          <SubagentStopButton run={run} summaryId={summaryId} />
+          <SubagentStopButton run={run} runLabel={model.label} />
         </span>
       )}
     </div>

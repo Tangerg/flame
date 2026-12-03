@@ -517,7 +517,7 @@
   "agent.steps_one": "{{count}} paso",
   "agent.steps_many": "{{count}} pasos",
   "agent.steps_other": "{{count}} pasos",
-  "agent.runTree.action.cancel": "Cancelar esta ejecución",
+  "agent.runTree.action.cancelNamed": "Cancelar {{title}}",
   "agent.runTree.material.empty": "Sin mensajes",
   "notifications.title": "Notificaciones",
   "notifications.clearAll": "Borrar todo",

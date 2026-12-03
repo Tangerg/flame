@@ -84,6 +84,8 @@ function renderToolBlock(
             <DelegatedRunLink
               key={narrative.run.id}
               run={narrative.run}
+              taskLabel={tool.fn}
+              taskLabelInParent
               ordinal={index + 1}
               siblingCount={delegatedRuns.length}
               size="sm"

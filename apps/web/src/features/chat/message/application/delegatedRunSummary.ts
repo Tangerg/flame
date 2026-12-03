@@ -12,6 +12,7 @@ export interface DelegatedRunSummary {
   label: string;
   // The delegation names the run; sibling counts only tell runs of one delegation apart.
   title: string;
+  identity: string;
   sibling: string | null;
   statusLabel: string;
   dotTone: DotTone;
@@ -67,6 +68,7 @@ export function delegatedRunSummary(
   return {
     label: taskLabel ? (siblingCount === 1 ? taskLabel : `${taskLabel} · ${identity}`) : identity,
     title: taskLabel ?? identity,
+    identity,
     sibling: taskLabel && siblingCount > 1 ? identity : null,
     statusLabel: t(statusView.labelKey),
     dotTone: statusView.dotTone,

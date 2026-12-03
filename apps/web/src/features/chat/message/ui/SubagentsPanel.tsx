@@ -230,7 +230,7 @@ export function SubagentsPanel() {
   const sessionId = useActiveSessionId();
   const visible = useContentVisible();
   const fullWidth = useActiveWorkspaceViewId() !== null;
-  const summaryId = useId();
+  const statusId = useId();
   const rows = useActiveConversationRows();
   const entries = useMemo(() => subagentEntries(rows), [rows]);
   const selectedId = useWorkspaceSubagentRunId();
@@ -287,7 +287,7 @@ export function SubagentsPanel() {
             onClick={() => openWorkspaceSubagentRun(workspaceAccess, null)}
           />
           {summary && (
-            <div id={summaryId} {...stylex.props(styles.summary)}>
+            <div {...stylex.props(styles.summary)}>
               <ScrollArea
                 tabIndex={0}
                 role="group"
@@ -300,7 +300,7 @@ export function SubagentsPanel() {
               </ScrollArea>
               <span {...stylex.props(vocab.line, vocab.hold, typeStep.uiXs)}>
                 {summary.sibling && <span {...stylex.props(vocab.muted)}>{summary.sibling}</span>}
-                <span {...stylex.props(vocab.line, vocab.hold, toneInk[summary.ink])}>
+                <span id={statusId} {...stylex.props(vocab.line, vocab.hold, toneInk[summary.ink])}>
                   <StatusDot tone={summary.dotTone} />
                   {summary.statusLabel}
                 </span>
@@ -308,7 +308,11 @@ export function SubagentsPanel() {
             </div>
           )}
           {selected && summary?.cancelable && (
-            <SubagentStopButton run={selected.narrative.run} summaryId={summaryId} />
+            <SubagentStopButton
+              run={selected.narrative.run}
+              runLabel={summary.label}
+              descriptionId={statusId}
+            />
           )}
         </header>
       )}
@@ -385,13 +389,14 @@ function SubagentGroup({ title, entries }: { title: string; entries: SubagentEnt
 
   if (entries.length === 0) return null;
   const link = (
-    { narrative, ordinal, siblingCount }: SubagentEntry,
-    taskLabel: string | undefined,
+    { narrative, ordinal, siblingCount, taskLabel }: SubagentEntry,
+    taskLabelInParent = false,
   ) => (
     <DelegatedRunLink
       key={narrative.run.id}
       run={narrative.run}
       taskLabel={taskLabel}
+      taskLabelInParent={taskLabelInParent}
       ordinal={ordinal}
       siblingCount={siblingCount}
       onOpen={() => openWorkspaceSubagentRun(workspaceAccess, narrative.run.id)}
@@ -405,7 +410,7 @@ function SubagentGroup({ title, entries }: { title: string; entries: SubagentEnt
       {delegations(entries).map((members) => {
         const [first] = members;
         if (!first || first.siblingCount === 1 || !first.taskLabel)
-          return members.map((entry) => link(entry, entry.taskLabel));
+          return members.map((entry) => link(entry));
         return (
           <div
             key={first.narrative.run.id}
@@ -416,7 +421,7 @@ function SubagentGroup({ title, entries }: { title: string; entries: SubagentEnt
             <span aria-hidden {...stylex.props(styles.delegationTitle, vocab.muted, typeStep.uiSm)}>
               {first.taskLabel}
             </span>
-            {members.map((entry) => link(entry, undefined))}
+            {members.map((entry) => link(entry, true))}
           </div>
         );
       })}

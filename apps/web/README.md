@@ -1189,10 +1189,10 @@ line or block before the change and hands its position to Legend once the new
 layout is measured. A temporarily clamped viewport keeps the original point
 for the return. Local reading input adopts the user's current position, while
 an end-following reader continues to show the latest reply.
-Row and selected-header cancellation actions reference their existing visible
-identity as their accessible description. Target changes and keyed reordering
-retain that relationship without copying task text; cancellation admission and
-the exact Session/Run command target retain their existing owners.
+Cancellation buttons in the transcript, overview and selected header include the
+delegation's task name in their accessible name. Sibling runs also include their
+ordinal within the delegation. The selected header describes the run's current
+status. Runtime owns cancellation admission for the exact Session and Run.
 
 When completion moves the focused task into another group, the Subagents layout
 returns focus to that task's current entry. Retired header actions return to the

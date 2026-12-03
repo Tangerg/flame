@@ -6295,6 +6295,42 @@ The five Lab documents and production Web staging passed from the
 current mainline. This replay covers the recorded workspace and native
 keyboard resizing.
 
+#### Name the task in each cancellation button
+
+In Workspace `dock-subagents` at `d1352a65d`, Chromium and signed Wails
+exposed three buttons named `Cancel this run`. The Dock rows carried
+`Audit Agent Framework ownership` and `Verify package dependencies` in
+their descriptions. The transcript button's description said `Subagent`
+inside the Audit delegation. A list of button names gave all three the
+same action name.
+
+`DelegatedRunLink` and the selected header use the same delegated Run
+summary to name the cancellation button. It includes the task title and
+the ordinal for siblings of one delegation. The transcript and grouped
+Dock keep the task title in the parent and the short ordinal on each row.
+The selected header describes the current status separately. The localized
+message supplies the word order for all eight catalogs.
+[WAI-ARIA Button Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/)
+
+- Chromium found both active Dock controls by their distinct names. The
+  selected Verify header kept `Running` as the description. Back followed
+  by Tab and Return canceled only `run_nested`, exactly once. Focus moved
+  to the Verify row in Finished, Audit stayed active and the draft survived.
+- In the recorded unavailable mode, Audit kept its name, focus and
+  `aria-disabled=true`. Return and Space left its fixture command count at one.
+- In a temporary Lab snapshot with two active siblings, Simplified Chinese
+  dark at 18 px kept the short row titles. The cancellation buttons named
+  the full delegation and each sibling's ordinal. Clicking member 2 of 4
+  recorded one cancellation for `run_fan_err` and kept member 1 active.
+
+Web typecheck, 933 keys across eight Web locales, 30 plugin catalogs across
+eight locales, bootstrap, component resources, production module linkage,
+93 Web contracts, 26 bundle tests, five Lab documents and `make check-native`
+passed. The signed Wails baseline reproduced the repeated names at Actual
+Size. Candidate Wails keyboard and pointer replay is pending because the Mac
+locked and native window inspection could no longer attach. The fixture
+checks cover the recorded command outcome and focus path.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

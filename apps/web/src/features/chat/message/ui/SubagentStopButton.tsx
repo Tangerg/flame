@@ -11,10 +11,12 @@ export function isSubagentStopButton(element: Element): boolean {
 
 export function SubagentStopButton({
   run,
-  summaryId,
+  runLabel,
+  descriptionId,
 }: {
   run: Pick<AgentRunView, "id" | "sessionId">;
-  summaryId: string;
+  runLabel: string;
+  descriptionId?: string;
 }) {
   const agentAccess = useAgent();
 
@@ -29,8 +31,8 @@ export function SubagentStopButton({
       round
       focusableWhenDisabled
       disabled={!available}
-      aria-label={t("agent.runTree.action.cancel")}
-      aria-describedby={summaryId}
+      aria-label={t("agent.runTree.action.cancelNamed", { title: runLabel })}
+      aria-describedby={descriptionId}
       onClick={() => agentAccess.cancelSessionRun({ sessionId: run.sessionId, runId: run.id })}
     />
   );

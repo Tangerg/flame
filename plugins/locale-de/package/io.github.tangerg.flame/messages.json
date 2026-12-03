@@ -509,7 +509,7 @@
   "agent.runOutcome.canceled": "Abgebrochen",
   "agent.steps_one": "{{count}} Schritt",
   "agent.steps_other": "{{count}} Schritte",
-  "agent.runTree.action.cancel": "Diesen Lauf abbrechen",
+  "agent.runTree.action.cancelNamed": "{{title}} abbrechen",
   "agent.runTree.material.empty": "Keine Nachrichten",
   "notifications.title": "Benachrichtigungen",
   "notifications.clearAll": "Alle löschen",
