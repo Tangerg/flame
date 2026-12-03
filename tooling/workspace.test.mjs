@@ -145,7 +145,11 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
     await write("a/a.go", "package a\n");
     await write("b/go.mod", `module example.com/b\ngo ${tooling.Go}\n`);
     await write("b/b.go", 'package b\nconst Value = "first"\n');
-    await write("tooling/go.mod", await readFile(join(root, "tooling/go.mod")));
+    await write(
+      "tooling/go.mod",
+      (await readFile(join(root, "tooling/go.mod"), "utf8")) +
+        "\nrequire example.com/a v1.0.0\n",
+    );
     await cp(join(root, "tooling/go.sum"), join(repository, "tooling/go.sum"));
     await cp(
       join(root, "tooling/moduleproxy"),
@@ -159,13 +163,17 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
     );
     await write("b/b.go", 'package b\nconst Value = "second"\n');
     const second = commit("later working graph");
-    const tree = git("rev-parse", second + ":b");
-    const time = "2026-11-01T00:00:00Z";
+    const pin = (revision, directory) => ({
+      tree: git("rev-parse", revision + ":" + directory),
+      time: "2026-11-01T00:00:00Z",
+    });
+    const firstB = pin(first, "b");
+    const secondB = pin(second, "b");
     await write(
       "module-candidates.json",
       JSON.stringify({
-        "example.com/a": { "v1.0.0": first },
-        "example.com/b": { "v1.0.0": first, "v1.1.0": { tree, time } },
+        "example.com/a": { "v1.0.0": pin(first, "a") },
+        "example.com/b": { "v1.0.0": firstB, "v1.1.0": secondB },
       }),
     );
     const coordination = commit("freeze candidate coordination");
@@ -179,25 +187,18 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
       revision: coordination,
       output: join(repository, "proxy"),
       offline: true,
-      targets: [
-        { path: "example.com/a", version: "v1.0.0" },
-        { path: "example.com/b", version: "v1.1.0" },
-      ],
     });
     assert.deepEqual(Object.keys(artifacts.modules).sort(), [
       "example.com/a@v1.0.0",
       "example.com/b@v1.0.0",
       "example.com/b@v1.1.0",
     ]);
-    assert.equal(artifacts.modules["example.com/b@v1.0.0"].revision, first);
-    assert.equal(artifacts.modules["example.com/b@v1.1.0"].revision, tree);
+    assert.equal(artifacts.modules["example.com/b@v1.0.0"].tree, firstB.tree);
+    assert.equal(artifacts.modules["example.com/b@v1.1.0"].tree, secondB.tree);
     for (const version of ["v1.0.0", "v1.1.0"]) {
       const artifact = artifacts.modules[`example.com/b@${version}`];
-      const manifest = artifact.directory
-        ? `${artifact.directory}/go.mod`
-        : "go.mod";
       assert.match(
-        git("show", `${artifact.revision}:${manifest}`),
+        git("show", `${artifact.tree}:go.mod`),
         /module example.com\/b/,
       );
       const info = JSON.parse(
@@ -208,9 +209,7 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
       );
       assert.deepEqual(info, {
         Version: version,
-        Time: artifact.directory
-          ? git("show", "-s", "--format=%cI", artifact.revision)
-          : time,
+        Time: firstB.time,
       });
     }
     assert.match(

@@ -50,13 +50,12 @@ manifests. `tooling/moduleproxy` uses official `x/mod/zip` rules to publish immu
 files are not shipped inside the public SDK. Candidate versions cannot
 be reused for changed source, and any release tag must identify that frozen source.
 `make setup` populates the task-local file proxy from the checked-out commit.
-For a patch-distributed candidate, record the module directory’s Git tree ID and
-UTC publication time in `module-candidates.json`. A recipient who commits the
-patch obtains the same module tree without reproducing the publisher’s commit
-metadata. The Go archive is still built by x/mod from those exact Git objects.
-Each commit pin supplies its Git commit time. Each directory tree pin supplies
-its recorded publication time. The file proxy verifies that existing artifacts
-match the metadata and bytes derived from the frozen pin.
+For each first-party version required by a workspace or frozen dependency, record
+its module directory tree ID and UTC publication time in `module-candidates.json`.
+Obtain the ID with `git rev-parse <commit>:<module-directory>`. The file proxy
+builds from that exact tree and checks existing bytes and metadata on republication.
+Keep the pins reachable from this revision's manifests. To reproduce an earlier
+export, check out its coordination commit and use the tooling and pins from it.
 The discovery list exposes tagged versions in their original spelling. A pinned
 pseudo-version resolves through its exact artifact path.
 Each open discovery file retains the complete list published when it was opened.

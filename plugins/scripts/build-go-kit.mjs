@@ -9,8 +9,7 @@ const runtimePath = "github.com/Tangerg/flame/runtime";
 const pluginsPath = "github.com/Tangerg/flame/plugins";
 const toolingPath = "github.com/Tangerg/flame/tooling";
 const contractGenerator = `${sdkPath}/cmd/flame-sdk`;
-function readModuleFile(repository, revision, directory, filename) {
-  const path = posix.join(directory, filename);
+function readModuleFile(repository, revision, path) {
   return execFileSync("git", ["show", `${revision}:${path}`], {
     cwd: repository,
   });
@@ -78,7 +77,7 @@ export async function prepareDevelopmentTools({
       );
       await writeFile(
         join(build, "go.sum"),
-        readModuleFile(repository, module.revision, module.directory, "go.sum"),
+        readModuleFile(repository, module.tree, "go.sum"),
       );
       run(["mod", "download", module.path]);
       run(["install", "-mod=readonly", "-trimpath", command]);
@@ -107,8 +106,7 @@ export async function prepareGoKit({
       readModuleFile(
         repository,
         artifacts.revision,
-        member.directory,
-        filename,
+        posix.join(member.directory, filename),
       ),
     );
   const env = environment(repository, artifacts, offline);

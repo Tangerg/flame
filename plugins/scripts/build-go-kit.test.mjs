@@ -73,25 +73,26 @@ func main() {
   );
   const modules = {};
   const publish = (path, version, revision, directory) => {
+    const tree = git("rev-parse", revision + ":" + directory);
     execFileSync(
       proxyTool,
       [
         "--repository",
         repository,
-        "--revision",
-        revision,
+        "--tree",
+        tree,
+        "--time",
+        "2026-11-01T00:00:00Z",
         "--output",
         proxy,
         "--module",
         path,
         "--version",
         version,
-        "--subdir",
-        directory,
       ],
       { cwd: repository },
     );
-    modules[`${path}@${version}`] = { path, version, revision, directory, go };
+    modules[`${path}@${version}`] = { path, version, tree, go };
   };
   publish(sdkPath, runtimeSDK, original, "sdk");
   const download = (target, cwd, env) =>
