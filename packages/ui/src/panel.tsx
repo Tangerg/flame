@@ -268,59 +268,91 @@ export function PanelHost({
   return <PanelHostContext value={density}>{children}</PanelHostContext>;
 }
 
+type PanelBodyPosition = number | "end";
+
 interface PanelBodyLayoutProps {
   viewport: RefObject<HTMLDivElement | null> | undefined;
+  scrollKey: object | undefined;
   compact: boolean;
   visible: boolean;
   children: ReactNode;
 }
 
+interface PanelBodySnapshot {
+  body: HTMLDivElement;
+  position: PanelBodyPosition;
+  fromBookmark: boolean;
+}
+
+interface PanelBodyRestore {
+  body: HTMLDivElement;
+  cancel(): void;
+  bookmark?: { position: PanelBodyPosition; clampedTop: number };
+}
+
 class PanelBodyLayout extends Component<
   PanelBodyLayoutProps,
   unknown,
-  HTMLDivElement | null
+  PanelBodySnapshot | null
 > {
-  private pendingEnd?: { body: HTMLDivElement; observer: ResizeObserver };
+  private scrollRestore?: PanelBodyRestore;
 
-  // Measure the old end before density changes let the browser clamp the offset.
-  override getSnapshotBeforeUpdate(previous: PanelBodyLayoutProps) {
-    const { viewport, compact, visible } = this.props;
+  // Measure before the density changes let the browser clamp the offset.
+  override getSnapshotBeforeUpdate(
+    previous: PanelBodyLayoutProps,
+  ): PanelBodySnapshot | null {
+    const { viewport, scrollKey, compact, visible } = this.props;
     if (
       !visible ||
       !previous.visible ||
       previous.compact === compact ||
-      previous.viewport !== viewport
+      previous.viewport !== viewport ||
+      previous.scrollKey !== scrollKey
     )
       return null;
 
     const body = viewport?.current;
-    if (!body?.isConnected) return null;
+    if (!body?.isConnected || body.clientHeight <= 0) return null;
     const { clientHeight, scrollHeight, scrollTop } = body;
-    const end = scrollHeight - clientHeight;
-    return clientHeight > 0 && end > 0 && scrollTop > 0 && end - scrollTop <= 1
-      ? body
-      : null;
+    const limit = scrollHeight - clientHeight;
+    const bookmark =
+      this.scrollRestore?.body === body
+        ? this.scrollRestore.bookmark
+        : undefined;
+
+    // The clamped offset can look like a newly chosen endpoint.
+    if (bookmark && Math.abs(scrollTop - bookmark.clampedTop) <= 1)
+      return { body, position: bookmark.position, fromBookmark: true };
+
+    if (limit <= 0 || scrollTop <= 0) return null;
+    if (limit - scrollTop <= 1)
+      return { body, position: "end", fromBookmark: false };
+    return scrollKey === undefined
+      ? null
+      : { body, position: scrollTop, fromBookmark: false };
   }
 
   override componentDidUpdate(
     previous: PanelBodyLayoutProps,
     _state: unknown,
-    body: HTMLDivElement | null,
+    snapshot: PanelBodySnapshot | null,
   ) {
-    const { viewport, compact, visible } = this.props;
+    const { viewport, scrollKey, compact, visible } = this.props;
     if (
-      this.pendingEnd &&
-      (this.pendingEnd.body !== viewport?.current ||
+      this.scrollRestore &&
+      (this.scrollRestore.body !== viewport?.current ||
         previous.compact !== compact ||
-        previous.visible !== visible)
+        previous.visible !== visible ||
+        previous.scrollKey !== scrollKey)
     )
-      this.cancelEndRestore();
+      this.cancelScrollRestore();
 
-    if (!body?.isConnected || body !== viewport?.current) return;
+    const body = snapshot?.body;
+    if (!snapshot || !body?.isConnected || body !== viewport?.current) return;
     // The host can finish sizing its panes after this component's layout commit.
     const observer = new ResizeObserver(() => {
-      if (this.pendingEnd?.observer !== observer) return;
-      this.cancelEndRestore();
+      if (this.scrollRestore !== pending) return;
+      this.cancelScrollRestore();
       if (
         !this.props.visible ||
         body !== this.props.viewport?.current ||
@@ -329,22 +361,62 @@ class PanelBodyLayout extends Component<
       )
         return;
 
-      body.scrollTo({
-        top: body.scrollHeight - body.clientHeight,
-        behavior: "instant",
-      });
+      this.restoreAfterLayout(snapshot, scrollKey !== undefined);
     });
-    this.pendingEnd = { body, observer };
+    const pending = { body, cancel: () => observer.disconnect() };
+    this.scrollRestore = pending;
     observer.observe(body);
   }
 
-  override componentWillUnmount() {
-    this.cancelEndRestore();
+  private restoreAfterLayout(
+    { body, position, fromBookmark }: PanelBodySnapshot,
+    canBookmark: boolean,
+  ) {
+    const limit = body.scrollHeight - body.clientHeight;
+    if (limit <= 0) {
+      if (canBookmark) this.bookmarkClamp(body, position, 0);
+      return;
+    }
+
+    if (position === "end" || fromBookmark)
+      body.scrollTo({
+        top: position === "end" ? limit : Math.min(position, limit),
+        behavior: "instant",
+      });
+
+    const clampedTop = body.scrollTop;
+    if (
+      canBookmark &&
+      position !== "end" &&
+      position > limit &&
+      Math.abs(clampedTop - limit) <= 1
+    )
+      this.bookmarkClamp(body, position, clampedTop);
   }
 
-  private cancelEndRestore() {
-    this.pendingEnd?.observer.disconnect();
-    this.pendingEnd = undefined;
+  private bookmarkClamp(
+    body: HTMLDivElement,
+    position: PanelBodyPosition,
+    clampedTop: number,
+  ) {
+    const onScroll = () => {
+      if (Math.abs(body.scrollTop - clampedTop) > 1) this.cancelScrollRestore();
+    };
+    this.scrollRestore = {
+      body,
+      cancel: () => body.removeEventListener("scroll", onScroll),
+      bookmark: { position, clampedTop },
+    };
+    body.addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  override componentWillUnmount() {
+    this.cancelScrollRestore();
+  }
+
+  private cancelScrollRestore() {
+    this.scrollRestore?.cancel();
+    this.scrollRestore = undefined;
   }
 
   override render() {
@@ -359,6 +431,7 @@ export function Panel({
   controls,
   bodyViewportRef,
   bodyViewportLabelledBy,
+  bodyScrollKey,
   ref,
   className,
   ...props
@@ -369,6 +442,8 @@ export function Panel({
   controls?: ReactNode;
   bodyViewportRef?: Ref<HTMLDivElement>;
   bodyViewportLabelledBy?: string;
+  // A stable reading identity lets a clamped position survive a density change.
+  bodyScrollKey?: object;
 }) {
   const bounded = bodyViewportRef != null;
   const namedBody = bounded && bodyViewportLabelledBy != null;
@@ -421,6 +496,7 @@ export function Panel({
           )}
           <PanelBodyLayout
             viewport={bounded ? body : undefined}
+            scrollKey={bodyScrollKey}
             compact={compact}
             visible={visible}
           >

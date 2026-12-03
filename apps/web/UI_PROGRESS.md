@@ -5984,11 +5984,57 @@ projections, plugin resources and linkage, signed Desktop packaging and
 Go checks passed. Native VoiceOver speech and Pinyin composition remain
 unverified.
 
-At 13 px the same retained reader fits completely in main. Its position
-goes from 138/138 px in the Dock to 0/0 px in main and returns at 0/138 px.
-The next batch should follow that endpoint through the fitting viewport
-and verify the difference between entering full width from the start
-and from the end.
+#### Keep Diff position when the full-width reader cannot hold the offset
+
+At `45345d1d0`, filter the recorded 65-file overview with `module-0`,
+fail the Branch comparison, and open `module-019.ts`. At 13 px, opening
+full width leaves no vertical scroll range. Both 95 px and the 174 px
+endpoint in the Dock return at 0 px. At 14 px the full-width limit is
+8 px. The same 95 px becomes 8 px there and returns at the Dock's
+243 px endpoint. The prior endpoint handling reads the native clamp
+as the reader's chosen end.
+
+The bounded Panel carries the reading offset or logical endpoint when
+the first layout observation confirms that the new range cannot hold it.
+Once the user moves the native offset away from the clamp, that position
+wins on the next switch. Diff supplies the identity of the accepted
+result and the active file or filter, so normal navigation and replacement
+retire the old position. The body and its focus targets stay mounted.
+[CSSOM View scrolling](https://drafts.csswg.org/cssom-view/#dom-element-scrolltop)
+
+Signed Wails at Actual Size used a 1121 × 950 window and a 320 px Dock.
+The isolated Lab read supplied the same long branch failure for each
+run, with one failed request per Diff scene.
+
+- English light with motion off at 13 px returns 0, 95 and 174 px
+  after the fitting full-width view. Shift-Tab and Return close from
+  the endpoint. Choosing Next file in main opens `module-020.ts` at
+  the top of the Dock. Two Escapes from the failure popup return to
+  the trigger and then the exact file row. `module-0` survives, and
+  Command-L continues the original draft.
+- English at 14 px goes from 95/243 to 8/8 and back to 95/243 px.
+  Scrolling up in main returns at 0/243 px. Deliberately going back
+  down to the 8 px end returns at 243/243 px.
+- Chinese dark with Blue (`#3B82F6`) and full motion at 13 px goes
+  from 127/127 to 0/0 and back to 127/127 px. The final code and
+  `比较详情` are visible. Opening full width from the failure popup
+  focuses the main reader. Close focuses the Dock reader. The original
+  file row, filter and continued Chinese draft survive the return.
+- Skills at 18 px retained the final match and `runtime` through
+  2284/2284, 2316/2316 and 2284/2284 px. Opening the last document and
+  pressing Escape restored `runtime-review-079` and the catalog's end.
+
+The portable UI package, plugin checks, 276 Web tests including isolated
+Runtime, 26 bundle tests, five Lab documents, resource linkage and
+signed Desktop packaging and Go checks passed. The plugin suite's eight
+Linux-only sandbox cases were skipped on macOS.
+
+Next, resize the Dock with its focused separator without changing its
+presentation. In the same 14 px English reader, Home widens the body
+from 308 to 429 px, taking its position from 148/243 to 77/77 px. End
+returns to 308 px with the body at 77/243 px. The separator keeps focus
+while the content loses its original place.
+[Dock separator](src/ui/agent/context-dock.tsx)
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

@@ -132,6 +132,10 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
       : undefined;
   const overviewOutcome = hasFiles ? missingFile?.outcome : undefined;
   const filePath = file?.path;
+  const bodyScrollKey = useMemo(
+    () => (accepted ? { accepted, filePath, filter } : undefined),
+    [accepted, filePath, filter],
+  );
   const fileChanges = file ? t("file.changes", { path: file.path }) : undefined;
   const patchActions = {
     copy: t("patch.copy", { count: files.length }),
@@ -215,6 +219,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
   return (
     <Panel
       bodyViewportRef={bodyViewport}
+      bodyScrollKey={bodyScrollKey}
       label={t("panel.title")}
       onFocusCapture={(event) => {
         lastFocus.current = event.target;
