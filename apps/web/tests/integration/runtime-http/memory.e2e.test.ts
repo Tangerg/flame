@@ -20,7 +20,7 @@ describe("Memory commands over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("memory");
 
   it("recovers the original saved Memory after the authoring client closes", async () => {
-    const installation = fixture.managedOwners.get("memory")!;
+    const installation = fixture.initialManagedInstallation("memory");
     const component = installation.selected.components.find(({ id }) => id === "memory")!;
     const contribution = installation.selected.contributions.find(
       ({ id }) => id === component.contribution,

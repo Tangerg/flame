@@ -1511,8 +1511,10 @@ uses Node's native Fetch and streams, so a DOM emulator cannot replace the
 client's transport lifetime or cancellation behavior. Startup probes retry only
 connection refusal and the declared not-ready status within the original deadline.
 The Runtime test project prepares disposable binaries and packages before suite
-startup deadlines begin. Project setup owns those artifacts and their final
-removal; the suite joins every process before project teardown reclaims the files.
+startup deadlines begin. Each suite joins its processes before project teardown
+reclaims those files. The fixture reads the installed catalog at startup and
+waits for its required managed tools. A missing or disabled package providing
+one of those tools fails setup.
 Compaction cases use bounded long results and join their Run streams before the next
 case can claim a provider cutpoint. Their gates require a main-model Tool so auxiliary
 summary reduction cannot impersonate the post-commit model call.

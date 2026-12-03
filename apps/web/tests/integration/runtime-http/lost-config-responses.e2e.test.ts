@@ -38,7 +38,9 @@ import { MemoryMutationStorage } from "./mutationStorage";
 import { faultUnaryResponse } from "./transportFaults";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lost responses", () => {
-  const fixture = useRuntimeFixture("lost-config-responses");
+  const fixture = useRuntimeFixture("lost-config-responses", {
+    packages: ["mcp", "memory", "providers", "skills"],
+  });
 
   it("reconciles provider and model-role commits after their responses are lost", async () => {
     const requestMeta = (): RequestMeta => ({
@@ -298,7 +300,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
   it("preserves caller-chosen keys for commands with identical input", async () => {
     const namespace = fixture.negotiated?.limits.idempotency.namespace;
     if (!namespace) throw new Error("expected the Runtime's idempotency namespace");
-    const installation = await fixture.activateManagedOwner("memory");
+    const installation = fixture.initialManagedInstallation("memory");
     const cwd = join(fixture.root, "explicit-command-keys");
     await mkdir(cwd);
     const request: CallPluginRequest = {

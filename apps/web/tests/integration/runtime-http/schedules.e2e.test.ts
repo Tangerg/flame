@@ -38,7 +38,7 @@ describe("Schedules commands over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("schedules");
 
   const bindView = (runtime: FlameClient, signal: AbortSignal) => {
-    const installed = fixture.managedOwners.get("schedules")!;
+    const installed = fixture.initialManagedInstallation("schedules");
     const component = installed.selected.components.find(({ id }) => id === "schedules")!;
     const contribution = installed.selected.contributions.find(
       ({ id }) => id === component.contribution,

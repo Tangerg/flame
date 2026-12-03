@@ -29,6 +29,12 @@ const mcpFixtureSource = fileURLToPath(new URL("./mcp-ping.mjs", import.meta.url
 
 export const managedSkillName = "runtime-http-e2e";
 
+const managedPackageTools = [
+  ["memory", "search_memory"],
+  ["schedules", "list_schedules"],
+] as const;
+type ManagedPackage = (typeof managedPackageTools)[number][0];
+
 const runtimeFixtureStartupMilliseconds = 60_000;
 
 const runtimeListen = "127.0.0.1:0";
@@ -84,9 +90,9 @@ export function useRuntimeFixture(
   const runtimeExecutable = join(distribution, "flame-e2e");
   const worktreeWriterExecutable = join(distribution, worktreeWriterName);
   const cliExecutable = join(environmentRoot, "flame-cli-e2e");
-  const managedOwners = new Map<"memory" | "schedules", PluginInstallation>();
-  const managedPackages = (["memory", "schedules"] as const).filter(
-    (feature) => !packages || packages.includes(feature),
+  const initialManagedInstallations = new Map<ManagedPackage, PluginInstallation>();
+  const managedPackages = managedPackageTools.filter(
+    ([name]) => !packages || packages.includes(name),
   );
 
   const getInstallation = async (id: string) => {
@@ -96,44 +102,9 @@ export function useRuntimeFixture(
     return installation;
   };
 
-  const activateManagedOwner = async (feature: "memory" | "schedules", readyBefore?: number) => {
-    if (!client) throw new Error("runtime client was not initialized");
-    let installation = (await client.plugins.list()).data.find(
-      (item) => item.selected.name === `flame.${feature}`,
-    );
-    if (!installation) {
-      const receipt = await client.plugins.install({
-        source: join(shippedPluginsDirectory, feature),
-      });
-      installation = await getInstallation(receipt.installationId);
-      expect(installation.selected.digest).toBe(receipt.digest);
-    }
-    expect(installation.selected.diagnostics).toEqual([]);
-    if (!installation.enabled) {
-      const id = installation.id;
-      await client.plugins.setEnablement({ installationId: id, enabled: true });
-      installation = await getInstallation(id);
-      if (!installation.enabled) throw new Error("managed owner did not enable");
-    }
-    if (feature === "memory")
-      await client.plugins.selectProvider({
-        role: "memory",
-        installationId: installation.id,
-        contribution: "memory-provider",
-      });
-    managedOwners.set(feature, installation);
-    const server = {
-      origin: { type: "installation" as const, installationId: installation.id },
-      name: feature,
-    };
-    await awaitMCPTools(
-      server,
-      (tools) =>
-        tools.some(
-          (tool) => tool.name === (feature === "memory" ? "search_memory" : "list_schedules"),
-        ),
-      readyBefore,
-    );
+  const initialManagedInstallation = (feature: ManagedPackage) => {
+    const installation = initialManagedInstallations.get(feature);
+    if (!installation) throw new Error(`this fixture did not capture flame.${feature} at startup`);
     return installation;
   };
 
@@ -154,15 +125,13 @@ export function useRuntimeFixture(
     }
   };
 
-  const awaitManagedOwners = async () => {
-    if (!client) throw new Error("runtime client was not initialized");
-    for (const [feature, installation] of managedOwners) {
+  const awaitManagedTools = async (readyBefore?: number) => {
+    for (const [feature, toolName] of managedPackages) {
+      const installation = initialManagedInstallation(feature);
       await awaitMCPTools(
         { origin: { type: "installation", installationId: installation.id }, name: feature },
-        (tools) =>
-          tools.some(
-            (tool) => tool.name === (feature === "memory" ? "search_memory" : "list_schedules"),
-          ),
+        (tools) => tools.some(({ name }) => name === toolName),
+        readyBefore,
       );
     }
   };
@@ -457,15 +426,22 @@ export function useRuntimeFixture(
     await startRuntimeProcess({ readyBefore });
     client = createRuntimeClient();
     negotiated = (await client.runtime.discover()).capabilities;
-    for (const feature of managedPackages)
-      await activateManagedOwner(feature, readyBefore);
+    if (managedPackages.length) {
+      const { data } = await client.plugins.list();
+      for (const [feature] of managedPackages) {
+        const name = `flame.${feature}`;
+        const installation = data.find(({ selected }) => selected.name === name);
+        if (!installation?.enabled) throw new Error(`the distribution did not enable ${name}`);
+        expect(installation.selected.diagnostics).toEqual([]);
+        initialManagedInstallations.set(feature, installation);
+      }
+      await awaitManagedTools(readyBefore);
+    }
   }, runtimeFixtureStartupMilliseconds);
 
   beforeEach(async () => {
     if (client) negotiated = (await client.runtime.discover()).capabilities;
-    for (const feature of managedPackages)
-      if (!managedOwners.has(feature)) await activateManagedOwner(feature);
-    await awaitManagedOwners();
+    await awaitManagedTools();
   });
 
   afterAll(async () => {
@@ -495,7 +471,7 @@ export function useRuntimeFixture(
     root,
     runtimeHome,
     runtimeStore,
-    managedOwners,
+    initialManagedInstallation,
     get baseUrl() {
       return baseUrl;
     },
@@ -527,10 +503,9 @@ export function useRuntimeFixture(
     set providerGate(gate: ProviderGate | undefined) {
       providerGate = gate;
     },
-    activateManagedOwner,
     getInstallation,
     awaitMCPTools,
-    awaitManagedOwners,
+    awaitManagedTools,
     startRuntimeProcess,
     stopRuntimeProcess,
     killRuntimeProcess,

@@ -348,7 +348,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     await fixture.startRuntimeProcess();
     fixture.client = fixture.createRuntimeClient();
     fixture.negotiated = (await fixture.client.runtime.discover()).capabilities;
-    await fixture.awaitManagedOwners();
+    await fixture.awaitManagedTools();
 
     await Promise.all(
       [...capturedSources.values()].map(({ server, count }) =>
