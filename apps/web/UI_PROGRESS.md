@@ -6158,13 +6158,58 @@ passed. Earlier contract runs reached the five-second schema compilation
 limit. The focused baseline and final full run passed with the same
 configuration.
 
-Next, open the activity group in `tool-shells` and expand the recorded
-`Run the session suite` result. The result stays open through a Dock
-hide and show. Its Tool output preview goes from an offset of 70/70 px
-at a 429 px viewport to 0/0 px at 718 px and returns to 0/70 px. Focus
-stays on the Dock toggle. Inspect the
-[recorded output reader](../../plugins/tool-results/component/recorded-output.tsx)
-and exercise both preview and full output.
+#### Keep the reading column in recorded Shell output
+
+At `38d9cf118`, open the activity group in Workspace `dock-files`
+with `agent-state=tool-shells` and expand the captured `Run the session
+suite` result. In the tail preview or the full output, pan horizontally
+and hide and show the Dock. In Chromium the preview goes from 70/70
+to 0/0 to 0/70 px at widths of 429, 718 and 429 px. The full reader
+shows the same loss at widths of 425, 714 and 425 px. The disclosure
+stays open and focus stays on the Dock toggle.
+
+[RecordedOutput](../../plugins/tool-results/component/recorded-output.tsx)
+now tracks the horizontal reading position on the preview element
+and on the full reader's actual Legend viewport. Each view retires its
+position when its captured text or expansion mode changes. Find moves
+through the existing full viewport, and the virtual list still owns
+the vertical reading and tail position. The installed Tool results ESM
+was rebuilt through the publisher.
+[CSSOM View element scrolling](https://www.w3.org/TR/cssom-view/#scroll-an-element)
+
+- Signed Wails at Actual Size with the window tiled left, English light
+  at 14 px with motion off. The preview and full output both went from
+  132/132 to 0/0 to 132/132 px. The original returned to 0/132 px.
+  `Rollback` found three matches. Enter advanced to the second match,
+  and Escape returned focus to the same full reader at 132 px.
+  Collapse returned focus to its disclosure. Command-L continued the
+  exact unsent draft.
+- Signed Wails in Chinese dark at 18 px with Blue (`#3B82F6`) and full
+  motion. With `fixture=agent&state=tool-shells&long-output=1`, Find
+  located the ANSI-styled line 31415. The 714, 505 and 714 px viewport
+  widths retained the same rendered range and vertical offset through
+  the Dock round trip.
+  Closing Find returned focus to the output, Page Down read farther,
+  and Jump to latest reached line 49999. Collapse returned to the
+  nine-line preview and retained the Chinese draft.
+- Chromium returned through 70, 0 and 70 px in each view. Left in the
+  preview chose 27 px and the next Dock round trip restored 27 px.
+  Opening the captured Read's current file and returning from
+  `store.go` restored the exact opener and kept the full output at
+  its 70 px position.
+
+Plugin typecheck, 54 tooling tests and 27 source tests, catalog and
+resource checks, Web typecheck, 93 Web contract tests, 26 Web bundle
+tests, the five Lab documents, signed Desktop packaging and Desktop Go
+checks passed. Eight Linux-only plugin tests skipped on macOS.
+
+Next, recheck the first plain Right after Close find in the narrow
+Wails long-output scenario. The
+[earlier replay](#scroll-wide-lines-in-expanded-recorded-output-2026-11-20)
+recorded a vertical shift from rendered lines 31402–31438 to
+31425–31461 at zero horizontal offset. The current Dock and vertical
+navigation checks passed. An additional replay could not read the
+relaunched test window.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

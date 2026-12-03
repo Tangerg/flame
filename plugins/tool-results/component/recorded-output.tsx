@@ -25,6 +25,7 @@ import {
   readerSourceProps,
   scrollWithHorizontalArrow,
   selectAllInReader,
+  trackHorizontalScroll,
 } from "@flame/ui";
 import type { Translate } from "@flame/component-sdk";
 import { ansiLineStyles, ansiText, renderAnsi } from "./ansi";
@@ -190,6 +191,7 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
   const finding = view.mode === "finding";
   const query = finding ? view.query : "";
   const [atEnd, setAtEnd] = useState(true);
+  const preview = useRef<HTMLDivElement>(null);
   const reader = useRef<ReadingListHandle>(null);
   const search = useRef<HTMLInputElement>(null);
   const expansion = useRef<{ origin: HTMLElement; source: string } | null>(
@@ -219,6 +221,12 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
       return;
     expansion.current = null;
     reader.current?.getScrollableNode()?.focus({ preventScroll: true });
+  }, [expanded, text]);
+  useLayoutEffect(() => {
+    const viewport = expanded
+      ? reader.current?.getScrollableNode()
+      : preview.current;
+    if (viewport) return trackHorizontalScroll(viewport).disconnect;
   }, [expanded, text]);
   useLayoutEffect(() => {
     if (finding) enterFind(search.current);
@@ -295,6 +303,7 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
         />
       )}
       <div
+        ref={preview}
         role={expanded ? undefined : "region"}
         aria-label={expanded ? undefined : t("output.preview")}
         tabIndex={expanded ? undefined : 0}
