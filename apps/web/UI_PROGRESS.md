@@ -6342,6 +6342,39 @@ Size. The candidate Lab and production Web staging were rebuilt from
 `d6ac7c4a3` for the native replay. The fixture checks cover the recorded
 command outcome and focus path.
 
+#### Return focus to the nested task after cancellation
+
+At `7c779a908`, canceling Verify from inside Audit in Workspace
+`dock-subagents` left focus on the assistant message column in Chromium and
+signed Wails. The Dock layout still saw the focused button connected when it
+checked for retirement. The deferred transcript update then removed the
+button, and the message's existing focus recovery chose the column even
+though the same task opener survived.
+
+The transcript message records the focused delegated Run with its existing
+focus snapshot. When the focused control leaves and focus is on the document
+body, the message tries the visible opener for that Run in the same message.
+Approvals and the message column retain their fallback roles. The Dock
+layout restores focus for overview rows and the detail header.
+[WAI-ARIA APG keyboard focus](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#discernibleandpredictablekeyboardfocus)
+
+- Chromium canceled Verify once and focused its visible opener inside Audit.
+  A direct pointer cancellation in the conversation focused that Run's
+  opener in the conversation. Overview completion still focused the finished
+  row, and header completion still focused All subagents.
+- In a temporary Simplified Chinese dark 18 px Lab variant, the captured
+  cancellation settled after the Composer received focus. Focus stayed on
+  the Composer, Audit stayed selected and the draft could be continued.
+- Signed Wails at Actual Size reproduced the fallback to the message column
+  on the baseline. The candidate's Tab and Return sequence focused the
+  canceled Verify opener inside Audit, with the parent still active. Command-L
+  resumed the exact draft. A pointer cancellation from the main transcript
+  focused its own canceled row and kept the continued draft.
+
+Web typecheck, 93 contracts, 26 bundle tests, the five Lab documents and
+`git diff --check` passed. The recorded outcomes exercise the rendered
+focus paths through the fixture's cancellation entry.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:

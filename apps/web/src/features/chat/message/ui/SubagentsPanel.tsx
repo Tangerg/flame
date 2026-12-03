@@ -137,7 +137,6 @@ interface SubagentPanelLayoutProps {
 
 interface RetiredSubagentControl {
   source: HTMLElement;
-  container: HTMLElement;
   runId: string | null;
 }
 
@@ -167,13 +166,9 @@ class SubagentPanelLayout extends Component<
     )
       return null;
     const run = closestDelegatedRun(source);
-    if (run)
-      return {
-        source,
-        container: source.closest<HTMLElement>('[data-slot="subagent-transcript"]') ?? panel,
-        runId: run.runId,
-      };
-    return isSubagentStopButton(source) ? { source, container: panel, runId: null } : null;
+    // The selected reader's deferred message rows reclaim their own focus.
+    if (run) return this.props.selectedId === null ? { source, runId: run.runId } : null;
+    return isSubagentStopButton(source) ? { source, runId: null } : null;
   }
 
   override componentDidUpdate(
@@ -190,10 +185,8 @@ class SubagentPanelLayout extends Component<
       panel.ownerDocument.activeElement !== panel.ownerDocument.body
     )
       return;
-    if (retired.runId) {
-      const container = retired.container.isConnected ? retired.container : panel;
-      (delegatedRunOpener(container, retired.runId) ?? panel).focus();
-    } else this.props.back.current?.focus({ preventScroll: true });
+    if (retired.runId) (delegatedRunOpener(panel, retired.runId) ?? panel).focus();
+    else this.props.back.current?.focus({ preventScroll: true });
   }
 
   override render() {

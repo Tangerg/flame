@@ -1196,7 +1196,8 @@ status. Runtime owns cancellation admission for the exact Session and Run.
 
 When completion moves the focused task into another group, the Subagents layout
 returns focus to that task's current entry. Retired header actions return to the
-surviving task header; nested tasks stay inside their visible parent reader.
+surviving task header. A transcript message restores focus to a surviving task
+opener in the same message when its focused action retires.
 Later outside focus, hidden views and Session or selection changes remain with
 their existing owners. Unavailable cancellation actions stay focusable and refuse
 activation through the shared disabled-control contract.

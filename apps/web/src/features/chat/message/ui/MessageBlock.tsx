@@ -31,6 +31,10 @@ import { useT, type MessageKey } from "@/lib/i18n/index";
 import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
 import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMenu";
 import { renderBlock, renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
+import {
+  closestDelegatedRun,
+  delegatedRunOpener,
+} from "@/features/chat/message/ui/DelegatedRunLink";
 import { SETTLED_APPROVAL_SLOT } from "@/features/chat/message/ui/cards/ApprovalCard";
 import { type StandaloneToolResultFor } from "@/features/chat/public/tools/rendering";
 import {
@@ -131,7 +135,9 @@ function DraftReplacementDialog({
 // Reclaim only the focus the stream took: a child that had focus and is now
 // unmounted. One still in the DOM means the user blurred to body on purpose.
 function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
-  const lastFocused = useRef<{ element: Element; block: Element | null } | null>(null);
+  const lastFocused = useRef<{ element: Element; block: Element | null; runId?: string } | null>(
+    null,
+  );
   useEffect(() => {
     const node = column.current;
     const prior = lastFocused.current;
@@ -140,7 +146,8 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
     if (doc.activeElement !== doc.body) return;
     lastFocused.current = null;
     if (prior.element.isConnected) return;
-    if (prior.block && node.contains(prior.block))
+    if (prior.runId) delegatedRunOpener(node, prior.runId)?.focus({ preventScroll: true });
+    if (doc.activeElement === doc.body && prior.block && node.contains(prior.block))
       prior.block
         .querySelector<HTMLElement>(`[data-slot="${SETTLED_APPROVAL_SLOT}"]`)
         ?.focus({ preventScroll: true });
@@ -150,7 +157,11 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
     onFocusCapture: (event: FocusEvent<HTMLDivElement>) => {
       const element = event.target;
       const block = element.closest(`[${BLOCK_ANCHOR_ATTR}]`);
-      lastFocused.current = { element, block: event.currentTarget.contains(block) ? block : null };
+      lastFocused.current = {
+        element,
+        block: event.currentTarget.contains(block) ? block : null,
+        runId: closestDelegatedRun(element)?.runId,
+      };
     },
     onBlurCapture: (event: FocusEvent<HTMLDivElement>) => {
       if (event.relatedTarget) lastFocused.current = null;
