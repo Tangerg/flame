@@ -15,21 +15,12 @@ import (
 )
 
 type runAccountingRow struct {
-	Reported         *runUsageRow `json:"reported,omitzero"`
-	UnreportedModels []string     `json:"unreportedModels,omitempty"`
+	Total            *runTotalsRow           `json:"total,omitzero"`
+	ByModel          map[string]runTotalsRow `json:"byModel,omitempty"`
+	UnreportedModels []string                `json:"unreportedModels,omitempty"`
 }
 
-type runUsageRow struct {
-	InputTokens      int64                     `json:"inputTokens,omitzero"`
-	OutputTokens     int64                     `json:"outputTokens,omitzero"`
-	CacheReadTokens  int64                     `json:"cacheReadTokens,omitzero"`
-	CacheWriteTokens int64                     `json:"cacheWriteTokens,omitzero"`
-	ReasoningTokens  int64                     `json:"reasoningTokens,omitzero"`
-	CostNanoUSD      *int64                    `json:"costNanoUsd,omitzero"`
-	ByModel          map[string]runModelRowUse `json:"byModel,omitempty"`
-}
-
-type runModelRowUse struct {
+type runTotalsRow struct {
 	InputTokens      int64  `json:"inputTokens,omitzero"`
 	OutputTokens     int64  `json:"outputTokens,omitzero"`
 	CacheReadTokens  int64  `json:"cacheReadTokens,omitzero"`
@@ -101,12 +92,7 @@ type metricsValues struct {
 }
 
 func runMetricsRow(metrics rundomain.Metrics) (metricsValues, error) {
-	reported, ok := metrics.Usage()
-	var usage *accounting.Usage
-	if ok {
-		usage = &reported
-	}
-	encoded, err := encodeRunUsage(usage, metrics.UnreportedModels())
+	encoded, err := encodeRunUsage(metrics)
 	if err != nil {
 		return metricsValues{}, err
 	}
@@ -117,10 +103,22 @@ func runMetricsRow(metrics rundomain.Metrics) (metricsValues, error) {
 	}, nil
 }
 
-func encodeRunUsage(usage *accounting.Usage, models []string) (string, error) {
-	row := runAccountingRow{Reported: runUsageRowOf(usage), UnreportedModels: models}
-	if row.Reported == nil && len(models) == 0 {
-		return "", nil
+func encodeRunUsage(metrics rundomain.Metrics) (string, error) {
+	var row runAccountingRow
+	if usage, reported := metrics.Usage(); reported {
+		if parts := usage.ByModel(); parts != nil {
+			row.ByModel = make(map[string]runTotalsRow, len(parts))
+			for model, totals := range parts {
+				row.ByModel[model] = storedRunTotals(totals)
+			}
+		} else {
+			row.Total = new(storedRunTotals(usage.Total()))
+		}
+	} else {
+		row.UnreportedModels = metrics.UnreportedModels()
+		if len(row.UnreportedModels) == 0 {
+			return "", nil
+		}
 	}
 	encoded, err := encodeStoredJSON(row)
 	if err != nil {
@@ -129,33 +127,12 @@ func encodeRunUsage(usage *accounting.Usage, models []string) (string, error) {
 	return string(encoded), nil
 }
 
-func runUsageRowOf(usage *accounting.Usage) *runUsageRow {
-	if usage == nil {
-		return nil
+func storedRunTotals(t accounting.Totals) runTotalsRow {
+	return runTotalsRow{
+		InputTokens: t.InputTokens, OutputTokens: t.OutputTokens,
+		CacheReadTokens: t.CacheReadTokens, CacheWriteTokens: t.CacheWriteTokens,
+		ReasoningTokens: t.ReasoningTokens, CostNanoUSD: t.Cost.OptionalNanoUSD(),
 	}
-	total, byModel := usage.Total(), usage.ByModel()
-	row := &runUsageRow{
-		InputTokens:      total.InputTokens,
-		OutputTokens:     total.OutputTokens,
-		CacheReadTokens:  total.CacheReadTokens,
-		CacheWriteTokens: total.CacheWriteTokens,
-		ReasoningTokens:  total.ReasoningTokens,
-		CostNanoUSD:      total.Cost.OptionalNanoUSD(),
-	}
-	if len(byModel) > 0 {
-		row.ByModel = make(map[string]runModelRowUse, len(byModel))
-		for model, perModel := range byModel {
-			row.ByModel[model] = runModelRowUse{
-				InputTokens:      perModel.InputTokens,
-				OutputTokens:     perModel.OutputTokens,
-				CacheReadTokens:  perModel.CacheReadTokens,
-				CacheWriteTokens: perModel.CacheWriteTokens,
-				ReasoningTokens:  perModel.ReasoningTokens,
-				CostNanoUSD:      perModel.Cost.OptionalNanoUSD(),
-			}
-		}
-	}
-	return row
 }
 
 type runEndingDetailRow struct {
@@ -434,63 +411,52 @@ func decodeRunMetrics(encoded string, steps int, duration time.Duration) (rundom
 	if encoded == "" {
 		return rundomain.NewMetrics(nil, steps, duration)
 	}
-	var row *runAccountingRow
+	var row runAccountingRow
 	if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
 		return rundomain.Metrics{}, err
 	}
-	if row == nil || (row.Reported == nil) == (len(row.UnreportedModels) == 0) {
+	var usage accounting.Usage
+	var err error
+	switch {
+	case row.UnreportedModels != nil && row.Total == nil && row.ByModel == nil:
+		return rundomain.RestoreUnreportedMetrics(row.UnreportedModels, steps, duration)
+	case row.Total != nil && row.ByModel == nil && row.UnreportedModels == nil:
+		totals, decodeErr := row.Total.totals()
+		if decodeErr != nil {
+			return rundomain.Metrics{}, decodeErr
+		}
+		usage, err = accounting.NewUsage(totals, nil)
+	case row.ByModel != nil && row.Total == nil && row.UnreportedModels == nil:
+		parts := make(map[string]accounting.Totals, len(row.ByModel))
+		for model, value := range row.ByModel {
+			totals, err := value.totals()
+			if err != nil {
+				return rundomain.Metrics{}, fmt.Errorf("model %q: %w", model, err)
+			}
+			parts[model] = totals
+		}
+		usage, err = accounting.AttributedUsage(parts)
+	default:
 		return rundomain.Metrics{}, errors.New("sqlite: expected one Run accounting variant")
 	}
-	if row.Reported == nil {
-		return rundomain.RestoreUnreportedMetrics(row.UnreportedModels, steps, duration)
-	}
-	usage, err := row.Reported.usage()
 	if err != nil {
 		return rundomain.Metrics{}, err
 	}
-	return rundomain.NewMetrics(usage, steps, duration)
+	return rundomain.NewMetrics(&usage, steps, duration)
 }
 
-func (r runUsageRow) usage() (*accounting.Usage, error) {
+func (r runTotalsRow) totals() (accounting.Totals, error) {
 	cost, err := accounting.CostFromOptionalNanoUSD(r.CostNanoUSD)
 	if err != nil {
-		return nil, err
+		return accounting.Totals{}, err
 	}
-	total := accounting.Totals{
+	return accounting.Totals{
 		Tokens: accounting.Tokens{
-			InputTokens:      r.InputTokens,
-			OutputTokens:     r.OutputTokens,
-			CacheReadTokens:  r.CacheReadTokens,
-			CacheWriteTokens: r.CacheWriteTokens,
-			ReasoningTokens:  r.ReasoningTokens,
-		},
-		Cost: cost,
-	}
-	var byModel map[string]accounting.Totals
-	if len(r.ByModel) > 0 {
-		byModel = make(map[string]accounting.Totals, len(r.ByModel))
-		for model, perModel := range r.ByModel {
-			cost, err := accounting.CostFromOptionalNanoUSD(perModel.CostNanoUSD)
-			if err != nil {
-				return nil, fmt.Errorf("model %q: %w", model, err)
-			}
-			byModel[model] = accounting.Totals{
-				Tokens: accounting.Tokens{
-					InputTokens:      perModel.InputTokens,
-					OutputTokens:     perModel.OutputTokens,
-					CacheReadTokens:  perModel.CacheReadTokens,
-					CacheWriteTokens: perModel.CacheWriteTokens,
-					ReasoningTokens:  perModel.ReasoningTokens,
-				},
-				Cost: cost,
-			}
-		}
-	}
-	usage, err := accounting.NewUsage(total, byModel)
-	if err != nil {
-		return nil, err
-	}
-	return &usage, nil
+			InputTokens: r.InputTokens, OutputTokens: r.OutputTokens,
+			CacheReadTokens: r.CacheReadTokens, CacheWriteTokens: r.CacheWriteTokens,
+			ReasoningTokens: r.ReasoningTokens,
+		}, Cost: cost,
+	}, nil
 }
 
 func (row runProblemRow) failure() (rundomain.Failure, error) {
