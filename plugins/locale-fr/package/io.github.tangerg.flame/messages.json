@@ -150,7 +150,6 @@
   "dock.picker.placeholder": "Rechercher un panneau…",
   "dock.picker.empty": "Aucun panneau trouvé",
   "dock.action.hide": "Masquer l’espace de droite",
-  "dock.action.resize": "Redimensionner l’espace de droite",
   "dock.action.show": "Afficher l’espace de droite",
   "dock.tabs.label": "Panneaux de l’espace de droite",
   "dock.tabs.close": "Fermer {{title}}",

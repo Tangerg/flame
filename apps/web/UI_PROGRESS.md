@@ -6222,16 +6222,45 @@ restored Open the current file. The filter, matching evidence and
 exact unsent draft were still present. The canonical Lab build and
 production Web staging passed.
 
-Next, inspect the accessible name of the
-[Dock separator](src/features/shell/workbench/panel/ChatPanel.tsx).
-In Agent `tool-shells` with `locale=de&font-size=18`, show the right
-workspace and drag its boundary. The conversation grew from 440 to
-660 px and the right workspace narrowed from 565 to 345 px. The
-separator keeps the name `Rechten Arbeitsbereich anpassen` while
-`aria-controls` names the conversation and its value increases from
-43.781 to 65.671. The name and numeric value describe different panes.
-The splitter pattern associates both with its primary pane.
+#### Name the Dock separator for the conversation pane
+
+At `4ab060940`, Workspace `dock-files` with
+`agent-state=tool-shells&locale=de&font-size=18` exposes the separator
+as `Rechten Arbeitsbereich anpassen`. Its controlled pane and numeric
+value describe the conversation. In signed Wails, Home and End report
+37.768 and 72.532 as the conversation grows from 440 to 845 px and the
+Dock narrows from 725 to 320 px.
+
+[ChatPanel](src/features/shell/workbench/panel/ChatPanel.tsx) now gives
+the separator the existing localized Conversation name. The panel
+engine supplies the controlled pane, value and keyboard range. The
+eight catalogs retire the separate resize message.
 [WAI-ARIA Window Splitter](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/)
+
+- Signed Wails at Actual Size, German light at 18 px with motion off.
+  Tab focused `Unterhaltung` at 50. Home, Right and End reported 37.768,
+  42.768 and 72.532 on the same separator. Its focus outline followed
+  the boundary. Opening `reading-guide.md` with the pointer and
+  pressing Escape restored the file row. Command-L continued the exact
+  draft. The native drag attempt focused the separator at the same
+  value. The width change from pointer dragging is qualified in Chromium.
+- Chromium in the same German scene moved from 50 to 65.92 by dragging.
+  The conversation grew from 503 to 663 px. Hiding and showing the
+  Dock restored 65.92 and kept the draft. The Chinese dark 18 px scene
+  with Blue (`#3B82F6`) focused the `对话` separator and reached 440 px
+  with Home.
+- Chromium narrowed from 1280 to 1121 px with the separator focused
+  and, in a second run, with Browse panels open. Both returned focus
+  to Conversation and retained the draft after restoring 1280 px.
+  At a 320 px German Dock, ArrowRight brought the complete Diff tab
+  into view. Closing it selected and focused the adjacent
+  `Sitzungsverlauf` tab.
+
+Web typecheck, all 933 keys across eight locales, bootstrap and plugin
+resource checks, production module linkage, 93 Web contracts, 26 bundle
+tests, the five Lab documents, signed Desktop packaging and Desktop Go
+checks passed. A native pointer drag that resizes the pane would extend
+the input coverage for this separator.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 

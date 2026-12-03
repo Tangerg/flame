@@ -173,7 +173,6 @@ export const en = {
   "dock.picker.placeholder": "Find a panel…",
   "dock.picker.empty": "No panels found",
   "dock.action.hide": "Hide right workspace",
-  "dock.action.resize": "Resize right workspace",
   "dock.action.show": "Show right workspace",
   "dock.tabs.label": "Right workspace panels",
   "dock.tabs.close": "Close {{title}}",

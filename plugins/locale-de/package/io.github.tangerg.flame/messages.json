@@ -150,7 +150,6 @@
   "dock.picker.placeholder": "Panel suchen…",
   "dock.picker.empty": "Keine Panels gefunden",
   "dock.action.hide": "Rechten Arbeitsbereich ausblenden",
-  "dock.action.resize": "Rechten Arbeitsbereich anpassen",
   "dock.action.show": "Rechten Arbeitsbereich einblenden",
   "dock.tabs.label": "Panels im rechten Arbeitsbereich",
   "dock.tabs.close": "{{title}} schließen",

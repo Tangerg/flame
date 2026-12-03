@@ -150,7 +150,6 @@
   "dock.picker.placeholder": "패널 검색…",
   "dock.picker.empty": "패널을 찾을 수 없음",
   "dock.action.hide": "오른쪽 작업 영역 숨기기",
-  "dock.action.resize": "오른쪽 작업 영역 크기 조절",
   "dock.action.show": "오른쪽 작업 영역 표시",
   "dock.tabs.label": "오른쪽 작업 영역 패널",
   "dock.tabs.close": "{{title}} 닫기",

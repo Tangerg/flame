@@ -150,7 +150,6 @@
   "dock.picker.placeholder": "Buscar un panel…",
   "dock.picker.empty": "No se encontraron paneles",
   "dock.action.hide": "Ocultar espacio derecho",
-  "dock.action.resize": "Ajustar espacio derecho",
   "dock.action.show": "Mostrar espacio derecho",
   "dock.tabs.label": "Paneles del espacio derecho",
   "dock.tabs.close": "Cerrar {{title}}",
