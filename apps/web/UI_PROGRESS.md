@@ -6262,6 +6262,39 @@ tests, the five Lab documents, signed Desktop packaging and Desktop Go
 checks passed. A native pointer drag that resizes the pane would extend
 the input coverage for this separator.
 
+#### Recheck native drag input and reading continuity
+
+At `8387e0ded`, Workspace `dock-files` with
+`agent-state=delegated` focused the Conversation separator during a
+signed Wails drag replay. The passive observer recorded a trusted
+pointer-down and one move with `buttons=0` on both. The value stayed
+at 50. Chromium reported the primary button in all eight moves and
+changed the value from 50 to 43.781. The native width check still
+needs a drag that delivers a held-button move.
+[Earlier native input trace](#dock-seam-after-the-panel-engine-migration-2026-11-19)
+
+- In Chromium, open `README.md` in Files, enter Subagents through
+  Browse panels and close the background File preview. The first
+  finished task's `store.go:4` reference returns focus to that exact
+  reference through Back to task. Reopen the source and close the
+  background Subagents tab. Back to Files then focuses the original
+  `README.md` row. The task tab stays closed and the draft survives.
+- In `reading-guide.md`, Chromium narrowed the reading viewport
+  from 557 to 312 px and kept the same first visible paragraph.
+  Signed Wails at Actual Size returned through 717, 312 and 717 px.
+  The midpoint scroll offsets were 950, 1,273 and 950 px. The
+  heading `Where the boundary is enforced` stayed at about 448 px
+  below the viewport's upper edge. Back focused the exact Files row
+  and reselecting the retained preview kept its reading position.
+- In the same Wails session, the 360-line `line-window.txt` fixture
+  refused line 701. A correction to line 160 opened lines 160–360.
+  Command-L resumed the exact draft. The Composer held focus and
+  the continued draft when the accepted lines were visible.
+
+The five Lab documents and production Web staging passed from the
+current mainline. This replay covers the recorded workspace and native
+keyboard resizing.
+
 ## Error notes leave retrying to their buttons (2026-11-26)
 
 Five error notes ended by narrating the buttons beside them. The sidebar's folder error said `Check the Runtime connection, then retry.` above `Retry`. The shared data-view error said `… Check the connection and retry.`, and every caller offers Retry except provider selections, whose section has its own Refresh selections. The draft notices said `Keep this window open and retry, or copy drafts.` above `Retry` and `Copy draft text`. The startup failure said `Retry, or copy the diagnostics to report it.` above `Retry` and `Copy diagnostics`. Each now stops at what the buttons can't say:
