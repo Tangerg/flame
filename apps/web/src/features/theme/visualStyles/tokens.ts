@@ -61,6 +61,9 @@ type VisualStyleTokenName =
   | "composer-tray-edge-color"
   | "floating-backdrop"
   | "app-card-edge"
+  | "app-island-gap"
+  | "app-island-radius"
+  | "app-island-edge"
   | "app-pane-split"
   | "app-pane-split-end"
   | "app-header-edge"
@@ -129,7 +132,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "app-drawer-surface": "var(--color-drawer)",
   "app-content-surface": "var(--color-bg)",
   "app-header-surface": "transparent",
-  "app-dock-surface": "color-mix(in oklab, var(--color-bg) 25%, var(--color-surface))",
+  "app-dock-surface": "var(--color-dock)",
   "app-dock-tabstrip-surface":
     "color-mix(in oklab, var(--color-text) calc(var(--depth-step) * 0.75), var(--app-dock-surface))",
   "dock-tab-active-surface": "var(--app-dock-surface)",
@@ -146,6 +149,9 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "app-floating-surface": "var(--color-elevated)",
   "floating-backdrop": "blur(8px) saturate(1.4)",
   "app-card-edge": "inset 0.5px 0 0 0",
+  "app-island-gap": "calc(var(--spacing) * 1.5)",
+  "app-island-radius": "var(--shape-xl)",
+  "app-island-edge": "inset 0 0 0 0.5px",
   "app-pane-split": "inset 0.5px 0 0 0",
   "app-pane-split-end": "inset -0.5px 0 0 0",
   "app-header-edge": "inset 0 -0.5px 0 0",

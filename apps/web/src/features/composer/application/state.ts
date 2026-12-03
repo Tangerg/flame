@@ -52,7 +52,7 @@ export interface ComposerStatePort {
   checkpoint(content: DraftContent): void;
   useText(): string;
   startFileReference(): string;
-  startSlashCommand(): string;
+  startSlashCommand(command?: string): string;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   useDraftLoading(): boolean;
   usePersistenceState(): ComposerPersistenceState;

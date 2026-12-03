@@ -77,8 +77,8 @@ const styles = stylex.create({
     backgroundColor: {
       default: "transparent",
       ":hover": "transparent",
-      ":is([data-active])": surface.selected,
-      ":is([data-active]):hover": surface.selected,
+      ":is([data-active])": surface.navCurrent,
+      ":is([data-active]):hover": surface.navCurrent,
     },
     paddingInline: space.s2,
     textAlign: "start",

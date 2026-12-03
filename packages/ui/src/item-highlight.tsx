@@ -74,7 +74,7 @@ const highlight = stylex.create({
     inset: 0,
     zIndex: -1,
     borderRadius: radius.row,
-    backgroundColor: surface.hover,
+    backgroundColor: surface.navHover,
   },
   segment: {
     borderRadius: radius.segment,

@@ -2,13 +2,15 @@
 :root {
   --color-accent: #fb6e30;
   --color-text-on-accent: #000000;
-  --color-accent-line: #f2aa8e;
+  --color-accent-line: #f4ac90;
   --color-accent-text: #ae3f00;
   --color-accent-strong: #592108;
   --tone-accent: #fb6e30;
   --color-accent-wash: color-mix(in srgb, var(--tone-accent) 10%, transparent);
-  --color-bg: #f5f5f5;
-  --color-drawer: #f0f0f0;
+  --color-floor: #f5f5f5;
+  --color-bg: #fdfdfd;
+  --color-drawer: #f5f5f5;
+  --color-dock: var(--color-bg);
   --color-surface: #f0f0f0;
   --color-elevated: #fdfdfd;
   --color-thumb: #ffffff;
@@ -16,8 +18,11 @@
   --color-surface-2: #e6e6e6;
   --color-surface-3: #dddddd;
   --wash-hover: #eaeaea;
-  --wash-selected: color-mix(in srgb, var(--color-accent) 6.7%, var(--color-bg));
-  --wash-selected-hover: color-mix(in srgb, var(--color-accent) 10.05%, var(--color-bg));
+  --wash-selected: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+  --wash-selected-hover: color-mix(in srgb, var(--color-accent) 15%, var(--color-bg));
+  --wash-nav-hover: color-mix(in srgb, var(--wash-hover) 50%, transparent);
+  --wash-nav-current: var(--color-surface-2);
+  --wash-nav-current-hover: var(--color-surface-2);
   --color-text: #1b1b1b;
   --color-text-bright: #111111;
   --color-text-soft: color-mix(
@@ -36,7 +41,7 @@
     #696969
   );
   --color-focus-ring: #c75d30;
-  --color-control-edge: #7d7d7d;
+  --color-control-edge: #7c7c7c;
   --color-divider: #e5e5e5;
   --color-border: #dfdfdf;
   --color-border-strong: #cbcbcb;
@@ -103,7 +108,7 @@
   --app-drawer-surface: var(--color-drawer);
   --app-content-surface: var(--color-bg);
   --app-header-surface: transparent;
-  --app-dock-surface: color-mix(in oklab, var(--color-bg) 25%, var(--color-surface));
+  --app-dock-surface: var(--color-dock);
   --app-dock-tabstrip-surface: color-mix(
     in oklab,
     var(--color-text) calc(var(--depth-step) * 0.75),
@@ -129,6 +134,9 @@
   --app-floating-surface: var(--color-elevated);
   --floating-backdrop: blur(8px) saturate(1.4);
   --app-card-edge: inset 0.5px 0 0 0;
+  --app-island-gap: calc(var(--spacing) * 1.5);
+  --app-island-radius: var(--shape-xl);
+  --app-island-edge: inset 0 0 0 0.5px;
   --app-pane-split: inset 0.5px 0 0 0;
   --app-pane-split-end: inset -0.5px 0 0 0;
   --app-header-edge: inset 0 -0.5px 0 0;
@@ -209,13 +217,15 @@
 html.theme-dark {
   --color-accent: #fb6e30;
   --color-text-on-accent: #000000;
-  --color-accent-line: #8b3d1c;
+  --color-accent-line: #8e3f1e;
   --color-accent-text: #fb9871;
   --color-accent-strong: #ffd5c5;
   --tone-accent: #fb6e30;
   --color-accent-wash: color-mix(in srgb, var(--tone-accent) 10%, transparent);
-  --color-bg: #0f0f0f;
+  --color-floor: #0f0f0f;
+  --color-bg: #161616;
   --color-drawer: #0f0f0f;
+  --color-dock: var(--color-bg);
   --color-surface: #1e1e1e;
   --color-elevated: #1e1e1e;
   --color-thumb: #eeeeee;
@@ -223,8 +233,11 @@ html.theme-dark {
   --color-surface-2: #2c2c2c;
   --color-surface-3: #3a3a3a;
   --wash-hover: #242424;
-  --wash-selected: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
-  --wash-selected-hover: color-mix(in srgb, var(--color-accent) 15%, var(--color-bg));
+  --wash-selected: color-mix(in srgb, var(--color-accent) 7.7%, var(--color-bg));
+  --wash-selected-hover: color-mix(in srgb, var(--color-accent) 11.55%, var(--color-bg));
+  --wash-nav-hover: color-mix(in srgb, var(--wash-hover) 50%, transparent);
+  --wash-nav-current: var(--color-surface-2);
+  --wash-nav-current-hover: var(--color-surface-2);
   --color-text: #eeeeee;
   --color-text-bright: #f1f1f1;
   --color-text-soft: color-mix(

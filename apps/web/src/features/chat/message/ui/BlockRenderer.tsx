@@ -8,6 +8,7 @@ import { type MessageRenderUnit } from "@/features/agent/public/messagePresentat
 import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 import { ApprovalCard } from "@/features/chat/message/ui/cards/index";
+import { Citations } from "@/features/chat/message/ui/cards/index";
 import { CompactionBlock } from "@/features/chat/message/ui/cards/index";
 import { ImageBlock } from "@/features/chat/message/ui/cards/index";
 import { QuestionCard } from "@/features/chat/message/ui/cards/index";
@@ -109,13 +110,7 @@ export function renderBlock(
       return (
         <div key={key} data-slot="message-text">
           <MarkdownMessage text={block.text} streaming={block.status === "running"} />
-          {block.citations?.map(({ source, title, quote }, index) => (
-            <ReferenceBlock
-              key={index}
-              label={title || source.value}
-              text={quote ? source.value + "\n\n" + quote : source.value}
-            />
-          ))}
+          {block.citations && <Citations citations={block.citations} />}
         </div>
       );
 

@@ -144,12 +144,14 @@ export const composerVariants = [
   { id: "long", title: messages.variants.long, disabled: false, compact: false, longLabel: true },
 ] as const;
 
-type AttachmentVariantId = Exclude<ComposerImageAttachment["status"], "ready"> | "reference";
+type AttachmentVariantId =
+  Exclude<ComposerImageAttachment["status"], "ready"> | "reference" | "mixed";
 
 export const attachmentVariants = [
   { id: "pending", title: messages.variants.pending },
   { id: "failed", title: messages.variants.failure },
   { id: "reference", title: messages.variants.reference },
+  { id: "mixed", title: messages.variants.mixed },
 ] as const satisfies readonly (LabVariant & { id: AttachmentVariantId })[];
 
 export const catalogVariants = [

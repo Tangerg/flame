@@ -89,7 +89,7 @@ describe("Web history actions through Runtime", () => {
       expect(
         messageContextMenuModel({
           msg: steer,
-          copy: { canCopy: true, plain: "" },
+          copyText: "",
           canRestoreFilesBeforeRun: false,
           conversation: recent,
         }).user,
@@ -194,7 +194,7 @@ describe("Web history actions through Runtime", () => {
       const menu = (msg: typeof opening) =>
         messageContextMenuModel({
           msg,
-          copy: { canCopy: true, plain: "" },
+          copyText: "",
           canRestoreFilesBeforeRun: true,
           conversation: messages,
         }).user;

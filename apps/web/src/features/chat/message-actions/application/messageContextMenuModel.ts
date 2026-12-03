@@ -1,19 +1,12 @@
 import { type Message } from "@/features/agent/public/sessionView";
 import {
-  canCopyMessage,
   canEditMessage,
   canForkMessage,
   canRegenerateMessage,
   canRollbackMessage,
 } from "@/features/chat/message-actions/application/messageActionAvailability";
-interface MessageContextMenuCopyState {
-  canCopy: boolean;
-  plain: string;
-}
-
 interface MessageContextMenuModel {
-  copyMarkdown: boolean;
-  copyPlain: boolean;
+  copy: boolean;
   user: {
     visible: boolean;
     editInComposer: boolean;
@@ -33,12 +26,12 @@ interface MessageContextMenuModel {
 
 export function messageContextMenuModel({
   msg,
-  copy,
+  copyText,
   canRestoreFilesBeforeRun,
   conversation,
 }: {
   msg: Message;
-  copy: MessageContextMenuCopyState;
+  copyText: string;
   canRestoreFilesBeforeRun: boolean;
   conversation: readonly Message[];
 }): MessageContextMenuModel {
@@ -48,8 +41,7 @@ export function messageContextMenuModel({
   const canRegenerate = canRegenerateMessage(msg, conversation);
 
   return {
-    copyMarkdown: canCopyMessage(copy),
-    copyPlain: Boolean(copy.plain),
+    copy: copyText.length > 0,
     user: {
       visible: canEdit || canRollback || canFork,
       editInComposer: canEdit,

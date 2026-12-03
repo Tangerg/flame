@@ -6,8 +6,8 @@ import { canEditMessage } from "@/features/chat/message-actions/application/mess
 import { MessageActionButton } from "@/features/chat/message-actions/MessageActionButton";
 function EditButton() {
   const t = useT();
-  const { message: msg, editInComposer } = useMessageContext();
-  if (!canEditMessage(msg)) return null;
+  const { message: msg, runActive, editInComposer } = useMessageContext();
+  if (runActive || !canEditMessage(msg)) return null;
 
   return (
     <MessageActionButton

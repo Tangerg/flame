@@ -17,8 +17,12 @@ Wire types and field presence belong to the
 
 The whole system reduces to five decisions. Everything below elaborates them.
 
-1. **Tool windows around one reading plane.** Permanent regions separate by
-   material value and the visual style's [boundary roles](#boundary-roles).
+1. **Reading islands on one floor.** The drawer sits directly on the window
+   floor; the conversation, the Dock and full-pane views are rounded islands
+   lifted one plane above it, separated by gaps rather than seams, in both
+   schemes. The [boundary roles](#boundary-roles) own the island edge. The
+   Appearance setting **Layout** keeps a **Classic** alternative: the reading
+   plane sits flush on the floor and meets the drawer at a seam.
    Cards group independently readable
    content through fill; ordinary tool activity stays linear. Only floating
    menus and popovers receive an optical ring and elevation. The composer is
@@ -27,7 +31,7 @@ The whole system reduces to five decisions. Everything below elaborates them.
 2. **Theme-owned neutrals, one accent family, readable color in the content** — the
    neutral scale belongs to the theme and never moves with the accent, and the accent (**Flame Orange**
    `#FB6E30` by default, user-selectable) carries headings, links, list markers, quote rules,
-   inline code, the user's own messages, selection, focus and primary actions.
+   inline code, the user's own messages, chosen values, focus and primary actions.
    Every role is a step of one generated scale, so the page gains color without
    gaining hues. Primary action fill and label belong to the theme's CTA tokens.
 3. **Dual-theme parity, follows the OS** — light and dark are both first-class
@@ -132,13 +136,16 @@ their remembered background projection.
 
 ### Scales
 
-- **Neutral.** Steps mix the theme's ink into its canvas at fixed shares that
-  step finer near the canvas, scaled by the contrast preference for the plane and
-  hairline steps. Nothing else enters the scale: the accent never tints it, so
-  canvas, drawer, surfaces, wells, hairlines and neutral ink hold still when the
-  accent changes. Built-in themes are achromatic — light `#f5f5f5` canvas with
-  `#1b1b1b` ink, dark `#0f0f0f` with `#eeeeee` — and a theme that declares its own
-  canvas or ink keeps those exact endpoints. Steps 10
+- **Neutral.** Steps mix the theme's ink into its declared background at fixed
+  shares that step finer near it, scaled by the contrast preference for the plane
+  and hairline steps. Nothing else enters the scale: the accent never tints it, so
+  floor, reading plane, surfaces, wells, hairlines and neutral ink hold still when
+  the accent changes. The declared background is the window floor; with islands the
+  reading plane is lifted one plane toward the light — near-white in light, step 2
+  in dark. Classic reads on the floor itself and recedes the drawer to step 2 in light.
+  Built-in themes are achromatic — light `#f5f5f5` floor under `#fdfdfd` islands
+  with `#1b1b1b` ink, dark `#0f0f0f` under `#161616` with `#eeeeee` — and a theme
+  that declares its own background or ink keeps those exact endpoints. Steps 10
   and 11 are lifted until they read at 4.5:1 on the deepest plane text sits on.
 - **Accent and status.** Step 9 is the solid fill: the seed itself when white reads
   on it at 4.5:1, or when the seed is too light to carry white even as a 3:1 mark
@@ -154,8 +161,11 @@ their remembered background projection.
 
 | Role                                             | Step (light / dark)    | Use                                                                                                                                                               |
 | ------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--color-bg`                                     | neutral 1              | The reading plane.                                                                                                                                                |
-| `--color-surface`, `--color-drawer`              | neutral 2 / 3, 2 / 1   | Region chrome and the drawer.                                                                                                                                     |
+| `--color-floor`                                  | neutral 1              | The window floor: the native window and first paint.                                                                                                             |
+| `--color-bg`                                     | near-white / neutral 2 | The reading plane: every island. Classic: the floor.                                                                                                             |
+| `--color-drawer`                                 | neutral 1              | The drawer: the floor itself. Classic: neutral 2 / 1.                                                                                                            |
+| `--color-dock`                                   | `--color-bg`           | The Dock. Classic: `surface` with a quarter of the reading plane mixed in.                                                                                |
+| `--color-surface`                                | neutral 2 / 3          | Region chrome inside an island.                                                                                                                                   |
 | `--color-elevated`                               | near-white / neutral 3 | Cards, fields, menus.                                                                                                                                             |
 | `--color-sunken`                                 | neutral 3 / 4          | Wells: code bodies, terminals, tracks.                                                                                                                            |
 | `--color-thumb`                                  | white / neutral 12     | Switch and slider thumbs: a light physical part on any track, never the accent's on-fill ink.                                                                     |
@@ -178,13 +188,17 @@ reference it. The [visual style](src/features/theme/visualStyles/tokens.ts) owns
 token geometry, and shared rendering rules apply it. Feature call sites consume
 those roles rather than drawing their own region boundaries.
 
-- **Outer sidebar and Dock flanks** share one full-height soft inset wash,
-  `--app-pane-wash-end` with `--seam-wash`. They take no additional region stroke
-  and do not darken on hover or drag. Resize cursors and keyboard focus remain
-  available independently.
-- **Internal seams** use style-owned half-pixel shapes: `--app-card-edge` inside
-  the reading plane, `--app-pane-split` and its end variant on internal rails,
-  and `--app-header-edge` under a bar. Region separation takes `border-strong`;
+- **Islands** are separated by `--app-island-gap` of floor, never a seam. Each
+  takes `--app-island-radius` and one half-pixel `--app-island-edge` in
+  `--seam-line`, drawn above its content, and no drop shadow: the lift and the
+  gap already carry the depth in both schemes. The drawer has no edge of its own;
+  its inset is the gap to the first island. The sidebar and Dock rails take no
+  width and show a short grip in their gap only on hover, drag or keyboard focus.
+- **Classic** has no islands: the reading plane meets the drawer at one
+  `--app-card-edge` in `border-strong`, emphasised while the sidebar rail is
+  aimed at, and an attached Dock takes the end-side `--app-pane-wash` seam.
+- **Internal seams** use style-owned half-pixel shapes: `--app-pane-split` and
+  its end variant on internal rails, and `--app-header-edge` under a bar. Region separation takes `border-strong`;
   a bar inside a region takes `border`. At 2x, half a pixel is one device pixel.
 - **Controls** — text fields, chips and the composer — have a real border.
   Focus uses the shared focus treatment, not a second decorative edge.
@@ -278,24 +292,34 @@ in `globals.css`; `check:tokens` fails the build on a per-callsite pixel value.
 
 ### App shell
 
-Three opaque tool windows around one reading plane. No bottom status bar:
+A drawer on the window floor beside rounded reading islands. No bottom status bar:
 
 ```
- drawer (fixed, slides)      reading plane (z-15)                    dock
-┌─────────────┐┌──────────────────────────────────────────────┬─────────┐
-│ 46px header ││ 46px header: project / title · state · meta   │ 46px    │
-│ project     │├──────────────────────────────────────────────┤ tabs +  │
-│ ⌘N ⌘K …     ││ ·                                       In   │─────────│
-│ Projects    ││ ·      Message stream (--content-max)   this │         │
-│   session   ││ ·                                       answ │  views  │
-│   session   ││                                              │         │
-│             ││    ┌──────────────────────────────────────┐  │         │
-│ ⚙ settings  ││    │ Composer                             │  │         │
-└─────────────┘└────┴──────────────────────────────────────┴──┴─────────┘
-       ↑          ↑ turn rail (44)          outline rail (186) ↑ dock seam
-   --sidebar-width    internal reading-plane edge             outer flank
+ drawer on the floor          conversation island (z-15)             Dock island
+┌─────────────┐ ╭─────────────────────────────────────────────╮ ╭─────────╮
+│ 46px header │ │ 46px header: project / title · state · meta  │ │ tabs    │
+│ project     │ ├─────────────────────────────────────────────┤ ├─────────┤
+│ ⌘N ⌘K …     │ │ ·                                       In   │ │         │
+│ Projects    │ │ ·      Message stream (--content-max)   this │ │  views  │
+│   session   │ │ ·                                       answ │ │         │
+│   session   │ │    ┌──────────────────────────────────────┐  │ │         │
+│ ⚙ settings  │ │    │ Composer                             │  │ │         │
+└─────────────┘ ╰────┴──────────────────────────────────────┴──╯ ╰─────────╯
+       ↑          ↑ turn rail (44)          outline rail (186) ↑ island gap
+   --sidebar-width    island edge and gaps                  Dock rail
    (275, 240–520)     (see Boundary roles)                 (see Boundary roles)
 ```
+
+Islands keep `--app-island-gap` of floor to the window edges and to each other;
+beside an expanded drawer the drawer's own inset is that gap. Without an open
+Dock the conversation and any full-pane view share one island. An island that
+starts at the window's top inset lifts its top-row header by the gap, so the
+drawer header, island headers and the window controls share one centre line and
+one bottom edge. Settings is one island over the floor.
+
+The Classic layout keeps the same regions without gaps or corners: the content
+card fills the window beside the drawer, the Dock attaches at a seam, and Settings
+covers the window. `html[data-layout]` selects the shared shell rules for each layout.
 
 Both rails are container-query gated on the width of the reading column — not the
 window — because the drawer and the dock change it without the window changing at
@@ -304,7 +328,7 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 ### Sidebar
 
 - **Default state: expanded** (`--sidebar-width`, 275px, user-resizable by dragging
-  the seam rail; floor 240px, ceiling 520px). Both flanks clamp against one reading
+  the resize rail in its gap; floor 240px, ceiling 520px). Both flanks clamp against one reading
   floor, `CONVERSATION_READING_MIN_PX` (440px): the sidebar never widens past it,
   and a dock that cannot fit beside it opens its material full width instead.
 - **Pinned identity** above the scrolling index: the active session's workspace,
@@ -313,19 +337,19 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - **Single-line session rows**: title, then one trailing mark (pin, running or
   waiting state, or time). A "…" button on hover or focus opens the same actions as
   the context menu; a collapsed project reports how many of its sessions wait.
-- **Collapsed** (`⌘B`) slides the drawer fully off-canvas under the card — there is
-  no icon rail. The card then reaches the window edge, squares its seam corner, and
-  its header widens its leading inset to clear the macOS traffic lights.
+- **Collapsed** (`⌘B`) slides the drawer fully off-canvas under the islands — there
+  is no icon rail. The islands keep their gap to the window edge, and the top-row
+  header widens its leading inset to clear the macOS traffic lights.
 - **One visible collapse control.** Expanded, the toggle lives in the drawer's
   46px header after the traffic-light gutter; collapsed, ownership moves to the
   content header. Keyboard focus follows that handoff instead of falling onto the
   document.
-- The seam rail is a focusable vertical separator: pointer movement writes only
+- The resize rail is a focusable vertical separator: pointer movement writes only
   `--sidebar-width`, pointer release commits once, and Arrow/Home/End provide the
   same bounded resize path for keyboard users.
-- The drawer is opaque region chrome (`--app-drawer-surface`), never a translucent
-  sheet. The plane outranks it on z-index so it can slide underneath. Its outer
-  flank and the reading plane's internal edge follow [Boundary roles](#boundary-roles).
+- The drawer is the opaque window floor (`--app-drawer-surface`), never a
+  translucent sheet. The islands outrank it on z-index so it can slide underneath.
+  Their edge and gaps follow [Boundary roles](#boundary-roles).
 
 ### Chat measure
 
@@ -383,7 +407,7 @@ documents consume this same grammar. Activity disclosures keep their quiet
 chevron visible before hover, so the route from summary to evidence is clear.
 
 Shared panels grow with their content inside the host scroller, keeping their
-canvas and sticky-control boundary intact. The Dock's outer flank stays fixed
+canvas and sticky-control boundary intact. The Dock island's edge stays fixed
 above the scrolling content and follows [Boundary roles](#boundary-roles).
 
 Subagent detail keeps the selected task's identity, status, way back and stop
@@ -412,6 +436,27 @@ The overview retains its scroll position while detail is open. Each narrative
 owns its scroll following independently and shares the reading-focus guard and
 latest-content control. That control returns focus to its reading region before
 scrolling, so a hidden floating action never keeps keyboard focus.
+
+Copy stays on every settled message while a later turn runs, revealed by hover,
+focus or touch; edit and regenerate wait for the run to settle. Copy is one
+action: a message copies as its own source, Markdown for a reply and the typed
+text for a prompt. Code, table and diagram actions copy only their block, and a
+selection copies the rendered text.
+
+Authorship shows where it changes, not on every turn. A conversation's role
+headings stay for assistive technology only, so a short exchange stays compact.
+A delegation row names the task and each subagent with its status, and a
+subagent's detail keeps that identity pinned above a region named after it. A
+delegated Run carries no user input of its own: its instructions are the
+delegation's arguments, so every user bubble is something the person wrote.
+
+A new Session with a folder may offer up to two starters beneath the Composer:
+slash commands whose owners mark them usable with no prior conversation, such as
+`/goal` while a goal provider is selected and `/explain` from the coding prompts.
+A starter only begins the draft with its command and focuses the Composer; the
+person completes and sends it. Starters appear only while a message can be sent
+and the provider is set up, follow the installed plugins, and yield to a draft
+without giving up their room, so the centered Composer does not move under typing.
 
 ### Tabs
 
@@ -461,9 +506,14 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Only user resizing stores a ratio. When the window cannot hold the dock beside
   the reading floor, the dock toggle opens the current material full width;
   navigation retains its target and the dock returns when space does.
-- The composer prioritizes input, model and send. Reasoning effort lives on the
-  selected model's row inside the model picker. Normal approval labels yield on narrow containers; high-risk approval
+- The composer prioritizes input, model and send. Reasoning effort is its own
+  control beside the model and appears only when the model offers at least two
+  levels. With images in the draft, a model that cannot read them says so on its
+  picker row; its other capabilities stay in the row's hint. Each image's view and
+  remove actions name that image. Normal approval labels yield on narrow containers; high-risk approval
   remains explicit. Label length never controls a JavaScript layout mode.
+- While a run is going, the primary action reads **Steer**: it joins that run,
+  and Stop stays a separate control.
 
 ## 5. Elevation & Depth
 
@@ -476,23 +526,27 @@ need greater depth because they can land over any surface.
 | 0     | Region fill only                                       | The reading plane, prose, a message body                                       |
 | 1     | `bg-card`                                              | Message card, tool card, composer, plan card, table                            |
 | 2     | `bg-sunken`                                            | Code body, terminal, diff hunk, text field, progress track                     |
-| 3     | `surface-2` / `-3`                                     | Chips, badges, kbd, selected rows — on chrome, not on the plane                |
+| 3     | `surface-2` / `-3`                                     | Chips, badges, kbd, the current navigation row — on chrome, not on the plane   |
 | 4     | `--shadow-raised` / `-overlay` / `-popover` / `-modal` | Floating overlays only — one ladder, each rung `--shadow-ring` plus more depth |
 
 Each role owns exactly ONE edge mechanism. A border and a shadow ring on the same
 surface is a double edge; two 1px semi-transparent lines sharing a pixel double
 their alpha and read as a bright dot.
 
-**Row state is not on this ladder.** Hover and selection are `bg-hover` /
-`bg-selected` — an ink wash (`--color-hover` / `--color-selected`), so a row
-lights up the same over a card, a menu or the drawer, and selection stays legible
-while the pointer sits on its neighbour. A surface step as a hover paints a slab
-where there was none.
+**Row state.** Navigation (the drawer's rows and Settings' sections) marks where
+you are with `--wash-nav-current` and lights a hovered neighbour with
+`--wash-nav-hover`. With islands these are a neutral `surface-2` fill and half of
+the ordinary hover, so the current row stays legible while the pointer sits on its
+neighbour, on the floor and on an island alike; Classic keeps the accent selection
+and the ordinary hover.
+Menus, pickers and choice lists keep `--wash-hover` for the highlight and the
+accent `--wash-selected` for the chosen value, because there the highlight is
+the keyboard cursor and must not be confused with the choice.
 
 This holds identically in **both schemes**; the edge takes the scheme's
 `border-strong`, while elevation uses the scheme's `--shadow-cast`.
 Resource lists use one shared surface with separators. Forms and metric summaries
-use bounded cards with a quiet contact shadow; workbench regions retain their seam treatment.
+use bounded cards with a quiet contact shadow; workbench regions are islands on the floor.
 
 ## 6. Shapes
 
@@ -660,7 +714,30 @@ There is no dense bottom data row. Run telemetry (tokens / cost / rate) lives in
 The reasoning block is an activity line like a tool call: `Thought for 1.2s` in
 the body face at dim ink, a one-line glimpse while collapsed, and the reasoning
 text as quoted Markdown in a bounded reader when opened. No caps, no italics and
-no mono; an interrupted stream says so in plain text under the quote.
+no mono. A reasoning block that never completed reads `Interrupted` in the same
+place, so a folded history row never passes for a finished one.
+
+### Answer sources, receipts and waiting input
+
+An answer's citations gather once at the end of the text block they came with,
+because the protocol attributes them to the whole block. One source is a single
+row named by its title or target; several become one `N sources` row whose
+preview lists their names. Opened, each source shows its title, its target in mono
+and its excerpt. Targets stay text: the source kind is provider-defined and does
+not say what can be opened.
+
+A decided approval collapses into one activity line, `Approved · <request title>`
+or `Declined · <request title>`, with the command's first line as its detail, so
+adjacent decisions stay distinguishable in place and after a reopen. Opening it
+shows the original request.
+
+Steered input waits in the composer tray, one row per input with its receipt,
+until the Runtime reports that it entered model context; from then on it is a
+user message in the transcript. The goal row shares the same tray material.
+
+A question never takes the cursor when it arrives; the composer keeps focus and
+the dock offers to answer. On the last question, the footer counts the questions
+still unanswered before either submit action.
 
 ### Shortcuts pane — auto-derived
 
@@ -717,7 +794,9 @@ tool-call success (use `success`), input focus rings, or decorative fills.
 
 Light is full parity, not second-class — and the **default theme follows the OS**
 (`prefers-color-scheme`, live). It runs the same region algorithm mirrored: the
-canvas is off-white, cards, fields and resource groups are near-white with quiet semantic boundaries. Dark cards lift above a deep neutral canvas. Values are generated by `kit/palette.ts`.
+floor is off-white under near-white islands; cards, fields and resource groups on an
+island keep its near-white and separate by their quiet semantic boundaries. Dark
+islands lift above a deep neutral floor, and dark cards lift once more above the island. Values are generated by `kit/palette.ts`.
 
 Two places where light is not a mechanical inversion, both for the same reason —
 ink cannot be:

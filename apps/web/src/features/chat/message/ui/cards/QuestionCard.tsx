@@ -131,6 +131,7 @@ const qc = stylex.create({
   },
   freeField: { height: space.s5, padding: 0, lineHeight: leading.body },
   footerShrink: { flexShrink: 0 },
+  unanswered: { marginInlineEnd: "auto" },
 });
 
 interface Props {
@@ -219,6 +220,14 @@ export function QuestionCard({
     : false;
   const explicitFreeform = activeDraft.text.trim().length > 0;
   const isLastQuestion = activeIndex >= questions.length - 1;
+  const unansweredElsewhere = isLastQuestion
+    ? questions.filter(
+        (question, index) =>
+          index !== activeIndex &&
+          !questionDraftComplete([question], [draft[index] ?? { selected: [], text: "" }]),
+      ).length
+    : 0;
+  const unansweredId = `${questionCardId}-unanswered`;
 
   useLayoutEffect(() => {
     const intent = questionFocusIntent.current ??
@@ -457,13 +466,25 @@ export function QuestionCard({
         </div>
       </div>
       <div {...stylex.props(ms.cardActions, qc.footerShrink)}>
-        <Button variant="outline" size="sm" disabled={actionsBlocked} onClick={skipCurrent}>
+        {unansweredElsewhere > 0 && (
+          <span id={unansweredId} {...stylex.props(qc.unanswered, vocab.muted, typeStep.uiSm)}>
+            {t("question.unanswered", { count: unansweredElsewhere })}
+          </span>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={actionsBlocked}
+          aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
+          onClick={skipCurrent}
+        >
           {t(isLastQuestion ? "question.action.skipSubmit" : "question.action.skip")}
         </Button>
         <Button
           variant="primary"
           size="sm"
           disabled={actionsBlocked || !activeQuestionComplete}
+          aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
           onClick={confirmCurrent}
         >
           {t(isLastQuestion ? "question.action.submit" : "question.action.advance")}

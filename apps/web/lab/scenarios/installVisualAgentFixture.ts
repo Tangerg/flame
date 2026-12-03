@@ -22,6 +22,7 @@ import { type CommandResult, type ServerCapabilities } from "@flame/runtime-clie
 
 import { subagentsView } from "@/features/chat/message/subagents";
 import { registerApprovalPolicyDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
+import { contributeAgentSurfaces } from "@/features/agent/bootstrap/index";
 import { runtimeItem } from "@/features/agent/adapters/runtimeAgentFacts";
 import { reduceAgentEvent } from "@/features/agent/application/fold/reducer";
 import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
@@ -39,7 +40,7 @@ import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { type ApprovalModeResult } from "@/features/agent/public/approvalPolicy";
 import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
-import { composerSend } from "@/features/composer/index";
+import { composerSend, composerStarters } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
 import contextUsage from "@/features/chat/context-usage/index";
 import { messageCopy } from "@/features/chat/message-actions/index";
@@ -79,6 +80,8 @@ import {
   AGENT_SESSION_TAIL_EVENTS,
   evidenceTimeline,
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
+  streamedNarrationTimeline,
+  streamedReplyTimeline,
   VISUAL_GOALS,
   VISUAL_ROOT_RUN_ID,
   VISUAL_SESSION_ID,
@@ -123,7 +126,11 @@ const GoalEditor = Object.values(
   ),
 )[0]!.GoalEditor;
 
-function visualConversationExtensions(client: FlameClient, goalAuthor: WorkflowAuthor) {
+function visualConversationExtensions(
+  client: FlameClient,
+  goalAuthor: WorkflowAuthor,
+  withoutPlugins: ReadonlySet<string>,
+) {
   return definePlugin({
     name: "flame.visual.conversation-extensions",
     setup(ctx) {
@@ -131,6 +138,7 @@ function visualConversationExtensions(client: FlameClient, goalAuthor: WorkflowA
         ["coding-prompts", CodingPrompts],
         ["selection-quote", SelectionQuote],
       ] as const) {
+        if (withoutPlugins.has(id)) continue;
         const sources = visualComponentProps(client, ctx.contributions, id);
         contributeLayout(ctx.contributions, "app.overlay", {
           id,
@@ -322,7 +330,11 @@ function visualAgentRuntimeGateway(
         document.documentElement.dataset.visualSteeredRun = runId;
         document.documentElement.dataset.visualSteeredSegment = segmentId;
         document.documentElement.dataset.visualSentInput = JSON.stringify(input);
-        return { type: "accepted" as const, userItemId: "item_visual_steer" };
+        const steers = snapshot.unappliedSteerInputs ?? [];
+        const userItemId = `item_visual_steer_${steers.length + 1}`;
+        // The Runtime keeps an accepted steer in the snapshot until the model reads it.
+        snapshot.unappliedSteerInputs = [...steers, { runId, userItemId, input }];
+        return { type: "accepted" as const, userItemId };
       });
       return mutation;
     },
@@ -398,6 +410,7 @@ const visualAgentSessions = (
     name: "flame.visual.agent-session-ports",
     provides: { sessions: AGENT_SESSIONS },
     setup(ctx) {
+      contributeAgentSurfaces(ctx.contributions);
       registerApprovalPolicyDataProviders(ctx.contributions, runtimeClient);
       ctx.contributions.add(DATA_PROVIDER, {
         key: AGENT_SESSIONS_KEY,
@@ -486,7 +499,8 @@ export async function installVisualAgentFixture(
   snapshot: RuntimeAgentSessionSnapshot,
   capabilities: ServerCapabilities,
   fileListState?: VisualFileListState,
-  arrival?: "question" | "reply" | "search",
+  arrival?: "question" | "reply" | "search" | "stream",
+  withoutPlugins: ReadonlySet<string> = new Set(),
 ) {
   const waiting =
     arrival === "question"
@@ -496,9 +510,19 @@ export async function installVisualAgentFixture(
     arrival === "reply" || arrival === "search"
       ? evidenceTimeline(arrival === "search")
       : undefined;
+  const stream =
+    arrival !== "stream"
+      ? undefined
+      : state === "delegated"
+        ? streamedNarrationTimeline()
+        : streamedReplyTimeline();
   if (waiting) {
     snapshot.runs = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.running.runs);
     snapshot.pendingInterruptSets = [];
+  }
+  if (stream) {
+    snapshot.runs.push(...stream.before.runs);
+    snapshot.items.push(...stream.before.items);
   }
   seedCommandOutput(snapshot, commandOutput);
   const projectless = state === "empty" || state === "runtime-down";
@@ -511,7 +535,9 @@ export async function installVisualAgentFixture(
   };
   const goal = VISUAL_GOALS[state];
   visual.installedPlugins.access.workflows.publish(
-    state === "runtime-down" ? [] : [{ source: goalAuthor, roles: [GOAL_WORKFLOW] }],
+    state === "runtime-down" || withoutPlugins.has("goals")
+      ? []
+      : [{ source: goalAuthor, roles: [GOAL_WORKFLOW] }],
     [
       {
         role: GOAL_WORKFLOW,
@@ -556,7 +582,8 @@ export async function installVisualAgentFixture(
     composerToolbar,
     contextUsage,
     composerSend,
-    visualConversationExtensions(runtimeClient(), goalAuthor),
+    composerStarters,
+    visualConversationExtensions(runtimeClient(), goalAuthor, withoutPlugins),
     workbenchChat,
     workbenchSettings(visual.workspace.access),
     shortcutsSettings(visual.workspace.access),
@@ -698,6 +725,7 @@ export async function installVisualAgentFixture(
     delivery: waiting
       ? {
           label: "Deliver question in 3 seconds",
+          cadenceMs: 3000,
           updates: [
             () => {
               snapshot.runs = waiting.runs;
@@ -710,12 +738,29 @@ export async function installVisualAgentFixture(
             },
           ],
         }
-      : evidence && {
-          label: "Deliver evidence updates",
-          updates: evidence.updates.map((events) => () => {
-            if (!store.applyRunEvents(VISUAL_SESSION_ID, events))
-              throw new Error("Failed to deliver the recorded evidence update");
-          }),
-        },
+      : evidence
+        ? {
+            label: "Deliver evidence updates",
+            cadenceMs: 3000,
+            updates: evidence.updates.map((events) => () => {
+              if (!store.applyRunEvents(VISUAL_SESSION_ID, events))
+                throw new Error("Failed to deliver the recorded evidence update");
+            }),
+          }
+        : stream && {
+            label: "Stream a reply in 3 seconds",
+            cadenceMs: 80,
+            updates: stream.updates.map((events, index) => () => {
+              if (!store.applyRunEvents(VISUAL_SESSION_ID, events))
+                throw new Error("Failed to deliver the streamed reply");
+              // A later snapshot read must agree with what the stream delivered.
+              if (index === stream.updates.length - 1) {
+                snapshot.runs = snapshot.runs.map(
+                  (run) => stream.after.runs.find((settled) => settled.id === run.id) ?? run,
+                );
+                snapshot.items.push(...stream.after.items);
+              }
+            }),
+          },
   };
 }

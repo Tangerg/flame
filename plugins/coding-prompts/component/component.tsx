@@ -11,12 +11,19 @@ import { zhTW } from "./locales/zh-TW";
 
 const catalogs = { en, de, es, fr, ja, ko, zh, "zh-TW": zhTW };
 
+// The other prompts assume a change, a failure or a plan already exists.
+const STARTERS: ReadonlySet<string> = new Set(["/explain"]);
+
 export function CodingPrompts({ context, locale }: PluginComponentProps) {
   const { registerComposerSlashHint } = context;
   const t = useTranslator(catalogs, locale);
   useEffect(() => {
     const registrations = Object.keys(en).map((command) =>
-      registerComposerSlashHint({ command, description: t(command) }),
+      registerComposerSlashHint({
+        command,
+        description: t(command),
+        starter: STARTERS.has(command),
+      }),
     );
     return () => {
       for (const unregister of registrations) unregister();

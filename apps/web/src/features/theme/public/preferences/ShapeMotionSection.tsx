@@ -1,8 +1,13 @@
-import { UI_DENSITY_MODES } from "@/features/theme/public/appearance";
+import { APP_LAYOUTS, UI_DENSITY_MODES } from "@/features/theme/public/appearance";
 import { Segmented } from "@flame/ui";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { SettingRow } from "@/ui/settings/SettingRow";
+const LAYOUT_OPTIONS = APP_LAYOUTS.map((layout) => ({
+  value: layout,
+  label: `settings.layout.${layout}` as const,
+}));
+
 const DENSITY_OPTIONS = UI_DENSITY_MODES.map((mode) => ({
   value: mode,
   label: `settings.density.${mode}` as const,
@@ -23,13 +28,22 @@ const MOTION_OPTIONS: { value: number; label: MessageKey }[] = [
 
 export function ShapeMotionSection() {
   const t = useT();
+  const layout = useAppearance((s) => s.layout);
   const density = useAppearance((s) => s.density);
   const radiusScale = useAppearance((s) => s.radiusScale);
   const motionScale = useAppearance((s) => s.motionScale);
-  const { setDensity, setRadiusScale, setMotionScale } = useAppearanceEdit();
+  const { setLayout, setDensity, setRadiusScale, setMotionScale } = useAppearanceEdit();
 
   return (
     <>
+      <SettingRow label={t("settings.layout")}>
+        <Segmented
+          value={layout}
+          options={LAYOUT_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
+          onChange={setLayout}
+          ariaLabel={t("settings.layout")}
+        />
+      </SettingRow>
       <SettingRow label={t("settings.density")}>
         <Segmented
           value={density}

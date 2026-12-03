@@ -127,8 +127,8 @@ export function createComposer(
       presentDraft();
       return useComposerStore.getState().composer.draft.value;
     },
-    startSlashCommand: () => {
-      useComposerStore.getState().startSlashCommand();
+    startSlashCommand: (command) => {
+      useComposerStore.getState().startSlashCommand(command);
       presentDraft();
       return useComposerStore.getState().composer.draft.value;
     },

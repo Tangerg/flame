@@ -32,7 +32,7 @@ import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
 import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
-import { UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
+import { APP_LAYOUTS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
 import { VisualFoundationFixture } from "./VisualFoundationFixture";
 import {
   VISUAL_AGENT_STATES,
@@ -134,6 +134,7 @@ function fixtureAppearance(query: URLSearchParams) {
   const requestedFontSize = query.get("font-size");
   const fontSize = requestedFontSize === null ? undefined : Number(requestedFontSize);
   const density = UI_DENSITY_MODES.find((mode) => mode === query.get("density"));
+  const layout = APP_LAYOUTS.find((candidate) => candidate === query.get("layout"));
   const uiFont = query.get("ui-font");
   const smoothing = query.get("smoothing");
   const requestedRadius = query.get("radius");
@@ -143,6 +144,7 @@ function fixtureAppearance(query: URLSearchParams) {
     motionScale: fixtureMotionScale(query.get("motion")),
     ...(fontSize !== undefined && Number.isFinite(fontSize) ? { fontSize } : {}),
     ...(density ? { density } : {}),
+    ...(layout ? { layout } : {}),
     colors: fixtureColors(query),
     ...(uiFont ? { uiFont } : {}),
     ...(radiusScale !== undefined && Number.isFinite(radiusScale) ? { radiusScale } : {}),
@@ -463,6 +465,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         throw new Error(
           "Evidence arrival requires the answer-opening fixture and a reply or search",
         );
+      const streamArrival = query.has("stream-arrival");
+      if (streamArrival && state !== "long-content" && state !== "delegated")
+        throw new Error("Stream arrival requires the long-content or delegated fixture");
+      const withoutPlugins = new Set(query.get("without")?.split(",") ?? []);
+      for (const plugin of withoutPlugins)
+        if (plugin !== "coding-prompts" && plugin !== "goals")
+          throw new Error(`The Agent fixture cannot withdraw "${plugin}"`);
       extendRecordedSource(snapshot);
       const runtimeClient = await installVisualRuntimeClient(
         snapshot,
@@ -479,7 +488,8 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         snapshot,
         VISUAL_CAPABILITIES,
         fileListState,
-        questionArrival ? "question" : (evidenceArrival ?? undefined),
+        questionArrival ? "question" : streamArrival ? "stream" : (evidenceArrival ?? undefined),
+        withoutPlugins,
       );
       visualClient.workspace.layout.setState({
         sidebarCollapsed: !sidebarOpen,

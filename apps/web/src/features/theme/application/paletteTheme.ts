@@ -17,6 +17,7 @@ export function contributePaletteTheme(
       if (
         next.accent !== previous.accent ||
         next.contrast !== previous.contrast ||
+        next.layout !== previous.layout ||
         next.paperTexture !== previous.paperTexture ||
         next.paperTextureStrength !== previous.paperTextureStrength
       )

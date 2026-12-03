@@ -126,9 +126,9 @@ export class DraftContent {
     return this.isEmpty ? DraftContent.fromText("@") : this.trimEnd().concat(" @");
   }
 
-  startSlashCommand(): DraftContent {
+  startSlashCommand(command?: string): DraftContent {
     if (this.text.trim()) throw new Error("a slash command must start a blank draft");
-    return DraftContent.fromText("/");
+    return DraftContent.fromText(command ? `${command} ` : "/");
   }
 
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): DraftContent {

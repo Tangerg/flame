@@ -17,5 +17,9 @@ export interface SlashCommandContext {
 }
 
 export type SlashCommandHandler = (context: SlashCommandContext) => void | Promise<void>;
-export type SlashCommandSpec =
-  { description: Label; run?: never } | { description?: Label; run: SlashCommandHandler };
+export type SlashCommandSpec = (
+  { description: Label; run?: never } | { description?: Label; run: SlashCommandHandler }
+) & {
+  // Usable with no prior conversation; an empty Session may offer it as a start.
+  starter?: boolean;
+};

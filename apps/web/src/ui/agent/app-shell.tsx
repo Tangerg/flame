@@ -74,6 +74,7 @@ export function AgentAppShell({
       ref={setShell}
       className="agent-shell"
       data-sidebar={showSidebar ? (sidebarOpen ? "expanded" : "collapsed") : "absent"}
+      data-orientation={narrow ? "vertical" : "horizontal"}
     >
       <AgentShellContext.Provider value={shell}>
         {showSidebar && (

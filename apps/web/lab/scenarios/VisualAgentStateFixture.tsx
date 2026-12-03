@@ -14,6 +14,7 @@ import { Button } from "@flame/ui";
 const STATE_LABELS: Record<VisualAgentState, string> = {
   empty: "Empty",
   "runtime-down": "Runtime down",
+  "new-session": "New session",
   idle: "Idle",
   running: "Running",
   "answer-opening": "Answer opening",
@@ -51,6 +52,7 @@ const STATE_LABELS: Record<VisualAgentState, string> = {
 
 interface FixtureDelivery {
   label: string;
+  cadenceMs: number;
   updates: readonly (() => void)[];
 }
 
@@ -66,7 +68,7 @@ function StateSidebar({
   useEffect(() => {
     if (!queued || !delivery) return;
     const timers = delivery.updates.map((update, index) =>
-      window.setTimeout(update, 3000 * (index + 1)),
+      window.setTimeout(update, 3000 + delivery.cadenceMs * index),
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [queued, delivery]);

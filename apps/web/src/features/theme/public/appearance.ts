@@ -10,6 +10,7 @@ export function useAppearanceEdit(): AppearanceEdit {
   return useTheme().preference.edit();
 }
 export {
+  APP_LAYOUTS,
   DEFAULT_ACCENT,
   DEFAULT_CUSTOM_THEME,
   PAPER_TEXTURES,

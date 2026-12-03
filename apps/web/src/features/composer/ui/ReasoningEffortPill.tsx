@@ -55,7 +55,7 @@ export function ReasoningEffortPill() {
   const { model } = selection;
   const levels = model.reasoningLevels;
   const current = selection.reasoningEffort;
-  if (current === undefined || levels.length === 0) return null;
+  if (current === undefined || levels.length < 2) return null;
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger

@@ -1,6 +1,7 @@
 import { useComposer } from "@/features/composer/public/composer";
 import { iconGlyph } from "@/ui/icons/index";
-import { IconButton } from "@flame/ui";
+import { Button, IconButton } from "@flame/ui";
+import { Icon } from "@/ui/index";
 import { useIsCurrentRootRunning, useStopCurrentRootRun } from "@/features/agent/public/run";
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -45,7 +46,7 @@ function SendButton() {
     />
   );
 
-  const submitButton = (label: string, enabled: boolean) => (
+  const sendButton = (label: string, enabled: boolean) => (
     <IconButton
       icon={iconGlyph("arrow-up")}
       iconSize={16}
@@ -59,11 +60,28 @@ function SendButton() {
     />
   );
 
+  // While a run is going the arrow joins that run instead of starting one, so it says so.
+  const steerButton = (
+    <Button
+      variant="primary"
+      size="md"
+      round
+      focusableWhenDisabled
+      disabled={!canSend}
+      aria-busy={deliveryPending || readingImages}
+      aria-label={t("composer.action.steer")}
+      onClick={submit}
+    >
+      <Icon name="arrow-up" size="md" />
+      {t("composer.action.steerShort")}
+    </Button>
+  );
+
   return (
     <>
-      {layout.submit === "steer" && submitButton(t("composer.action.steer"), canSend)}
+      {layout.submit === "steer" && steerButton}
       {layout.submit === "send" &&
-        submitButton(
+        sendButton(
           activeSessionId ? t("composer.action.send") : t("composer.folder.required"),
           canSend && hasInput,
         )}

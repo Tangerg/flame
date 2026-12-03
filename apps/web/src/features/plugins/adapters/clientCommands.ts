@@ -88,13 +88,13 @@ export function createComposerSlashHintRegistration(
   lifetime: ContributionScope,
   signal: AbortSignal,
 ): ComponentContext["registerComposerSlashHint"] {
-  return ({ command, description }) => {
+  return ({ command, description, starter }) => {
     signal.throwIfAborted();
     if (!/^\/[a-z][a-z0-9-]*$/.test(command) || !description.trim())
       throw new Error("A composer hint requires a slash command and description.");
     const contribution = lifetime.add(
       SLASH_COMMAND,
-      { description: { text: description } },
+      { description: { text: description }, starter: starter === true },
       { key: command },
     );
     const stop = () => {

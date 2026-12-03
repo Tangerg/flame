@@ -17,11 +17,35 @@ import { LightboxDialog, ButtonPrimitive, ModalDialog, TextEditorDialog } from "
 
 import { reveal } from "@/ui/index";
 import { IconButton } from "@flame/ui";
-import { useT } from "@/lib/i18n/index";
+import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
+// Every image's actions name it: an unnamed image takes its place among the draft's images,
+// and a repeated name takes its occurrence, so two images never share an action label.
+export function draftImageNames(
+  parts: readonly ComposerAttachment[],
+  t: Translate,
+): ReadonlyMap<string, string> {
+  const images = parts.filter((part) => part.kind === "image");
+  const totals = new Map<string, number>();
+  for (const { name } of images) if (name) totals.set(name, (totals.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return new Map(
+    images.map((image, index) => {
+      if (!image.name) return [image.id, t("composer.image.numbered", { index: index + 1 })];
+      const occurrence = (seen.get(image.name) ?? 0) + 1;
+      seen.set(image.name, occurrence);
+      return [
+        image.id,
+        (totals.get(image.name) ?? 0) > 1 ? `${image.name} (${occurrence})` : image.name,
+      ];
+    }),
+  );
+}
+
 interface Props {
   parts: readonly ComposerAttachment[];
+  imageNames: ReadonlyMap<string, string>;
   onRemove: (id: string) => void;
   onEditText: (id: string, text: string) => boolean;
   onMoveTextToEditor: (id: string, text: string) => void;
@@ -30,12 +54,14 @@ interface Props {
 
 export function ComposerAttachments({
   parts,
+  imageNames,
   onRemove,
   onEditText,
   onMoveTextToEditor,
   composerInput,
 }: Props) {
   const t = useT();
+  const nameOf = (image: ComposerImageAttachment) => imageNames.get(image.id) ?? "";
   const imageStatus = (image: ComposerImageAttachment) =>
     t(
       image.status === "pending"
@@ -43,7 +69,7 @@ export function ComposerAttachments({
         : image.status === "failed"
           ? "composer.image.failed"
           : "composer.image.ready",
-      { name: image.name || t("composer.image.preview") },
+      { name: nameOf(image) },
     );
   const chip = (part: ComposerAttachment) => {
     const remove = () => {
@@ -64,14 +90,15 @@ export function ComposerAttachments({
           />
         );
       case "image":
-        if (part.status === "ready") return <ImageThumb image={part} onRemove={remove} />;
+        if (part.status === "ready")
+          return <ImageThumb image={part} name={nameOf(part)} onRemove={remove} />;
         return (
           <Chip
             icon="file-text"
             kind="attached"
             title={imageStatus(part)}
             onClose={remove}
-            closeLabel={t("composer.removeImage")}
+            closeLabel={t("composer.removeImage", { name: nameOf(part) })}
           >
             {imageStatus(part)}
           </Chip>
@@ -105,11 +132,18 @@ export function ComposerAttachments({
   );
 }
 
-function ImageThumb({ image, onRemove }: { image: ComposerImage; onRemove: () => void }) {
+function ImageThumb({
+  image,
+  name,
+  onRemove,
+}: {
+  image: ComposerImage;
+  name: string;
+  onRemove: () => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const src = `data:${image.mime};base64,${image.data}`;
-  const name = image.name ?? t("composer.image.preview");
   return (
     <div className={clsx("media-edge", stylex.props(reveal.host, composerStyles.thumb).className)}>
       <LightboxDialog
@@ -118,7 +152,7 @@ function ImageThumb({ image, onRemove }: { image: ComposerImage; onRemove: () =>
         title={name}
         trigger={
           <ButtonPrimitive
-            aria-label={t("composer.image.preview")}
+            aria-label={t("composer.image.preview", { name })}
             title={image.name}
             {...stylex.props(composerStyles.thumbOpen)}
           >
@@ -131,8 +165,8 @@ function ImageThumb({ image, onRemove }: { image: ComposerImage; onRemove: () =>
       <IconButton
         icon={iconGlyph("x")}
         size="xs"
-        title={t("composer.removeImage")}
-        aria-label={t("composer.removeImage")}
+        title={t("composer.removeImage", { name })}
+        aria-label={t("composer.removeImage", { name })}
         onClick={onRemove}
         data-reveal="hover"
         className={stylex.props(reveal.shown, composerStyles.thumbRemove).className}

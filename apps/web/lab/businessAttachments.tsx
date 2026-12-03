@@ -6,7 +6,11 @@ import type {
   ComposerDraftReference,
 } from "@/features/composer/public/attachments";
 import { formatFileReference } from "@/features/composer/domain/draft";
-import { ComposerAttachments } from "@/features/composer/ui/ComposerAttachments";
+import { ComposerAttachments, draftImageNames } from "@/features/composer/ui/ComposerAttachments";
+import {
+  COMPUTER_IMAGE_SAMPLES,
+  createComputerFixtureImage,
+} from "./scenarios/computerFixtureImages";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { AgentComposerSurface } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
@@ -32,6 +36,28 @@ const SLIDE_REFERENCE: ComposerDraftReference = {
 
 function ignoreText() {}
 
+function readyImage(id: string, name: string | undefined, sample: number): ComposerAttachment {
+  const data = createComputerFixtureImage(COMPUTER_IMAGE_SAMPLES[sample]!);
+  return { kind: "image", id, status: "ready", mime: "image/png", data, ...(name ? { name } : {}) };
+}
+
+function initialParts(
+  variant: (typeof attachmentVariants)[number]["id"],
+): readonly ComposerAttachment[] {
+  switch (variant) {
+    case "reference":
+      return [{ ...SLIDE_REFERENCE, kind: "reference" }];
+    case "mixed":
+      return [
+        readyImage("sample-named", "revenue-summary.png", 0),
+        readyImage("sample-pasted", undefined, 1),
+        { ...SLIDE_REFERENCE, kind: "reference" },
+      ];
+    default:
+      return [{ kind: "image", id: "sample-image", status: variant, name: LONG_IMAGE_NAME }];
+  }
+}
+
 export function AttachmentsExample({ variant, locale, observe }: LabExampleProps) {
   const scenario = businessVariant(attachmentVariants, variant);
   const t = useT();
@@ -40,11 +66,7 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
     const draft = localize(messages.samples.attachmentDraft, locale);
     return scenario.id === "reference" ? `${draft} ${formatFileReference(LONG_REFERENCE)}` : draft;
   });
-  const [parts, setParts] = useState<readonly ComposerAttachment[]>(() =>
-    scenario.id === "reference"
-      ? [{ ...SLIDE_REFERENCE, kind: "reference" }]
-      : [{ kind: "image", id: "sample-image", status: scenario.id, name: LONG_IMAGE_NAME }],
-  );
+  const [parts, setParts] = useState(() => initialParts(scenario.id));
   const changeValue = (next: string) => {
     setValue(next);
     observe("composer.draft.length", next.length);
@@ -54,6 +76,7 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
       <div {...stylex.props(composerStyles.editorInset)}>
         <ComposerAttachments
           parts={parts}
+          imageNames={draftImageNames(parts, t)}
           onRemove={(id) => {
             setParts((current) => current.filter((part) => part.id !== id));
             observe(

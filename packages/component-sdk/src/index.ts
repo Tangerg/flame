@@ -243,6 +243,8 @@ export interface ClientCommand {
 export interface ComposerSlashHint {
   readonly command: string;
   readonly description: string;
+  // Usable with no prior conversation; an empty Session may offer it as a start.
+  readonly starter?: boolean;
 }
 
 export interface TextSelectionInvocation {

@@ -31,6 +31,7 @@ const styles = stylex.create({
   captionedLine: { flexWrap: "wrap", rowGap: space.s0_5 },
   fitRowText: { maxInlineSize: "100%" },
   caption: { flexShrink: 0, color: color.fgFaint },
+  description: { display: "block", color: color.fgMuted },
   mark: { color: color.accentText },
 
   stackedPopup: {
@@ -150,7 +151,7 @@ interface CatalogPickerItem {
   id: string;
   label: string;
   leading?: ReactNode;
-  description?: ReactNode;
+  description?: string;
   keywords?: readonly string[];
   active?: boolean;
   caption?: string;
@@ -268,7 +269,9 @@ function CatalogRow(
             <span {...stylex.props(styles.caption, styles.fitRowText, type.uiXs)}>{caption}</span>
           )}
         </span>
-        {item.description}
+        {item.description && (
+          <span {...stylex.props(styles.description, type.uiXs)}>{item.description}</span>
+        )}
       </span>
       {mark === "check" &&
         (item.active ? <Icon name="check" size="xs" {...stylex.props(styles.mark)} /> : <span />)}

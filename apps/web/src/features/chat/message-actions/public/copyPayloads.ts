@@ -1,1 +1,1 @@
-export { messageCopyPayloads } from "@/features/chat/message-actions/presentation/copyPayloads";
+export { messageCopyText } from "@/features/chat/message-actions/presentation/copyPayloads";

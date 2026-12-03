@@ -15,6 +15,7 @@ import {
   type Ref,
 } from "react";
 import { flushSync } from "react-dom";
+import { clsx } from "clsx";
 import { ContentVisibility } from "@/ui/index";
 import {
   AgentContentCard,
@@ -92,6 +93,7 @@ const styles = stylex.create({
   // Cover the sidebar's retained slot while keeping Settings inside the workspace focus scope.
   settingsLayer: {
     position: "fixed",
+    inset: "var(--island-inset, 0px)",
     backgroundColor: "var(--app-content-surface)",
     backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
   },
@@ -388,10 +390,13 @@ export function ChatPanel({ ref }: Props) {
             ref={settingsLayerRef}
             inert={!settingsOpen}
             aria-hidden={!settingsOpen || undefined}
-            {...stylex.props(
-              sh.overlay,
-              styles.settingsLayer,
-              !settingsOpen && paneStyles.inactiveView,
+            className={clsx(
+              "agent-settings-layer",
+              stylex.props(
+                sh.overlay,
+                styles.settingsLayer,
+                !settingsOpen && paneStyles.inactiveView,
+              ).className,
             )}
           >
             <FullPaneHeader

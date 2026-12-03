@@ -3,7 +3,7 @@ import { type BlockStatus } from "@/features/agent/public/contentBlock";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 import { Loader } from "@/ui/index";
-import { ReadingList, vocab } from "@flame/ui";
+import { ReadingList } from "@flame/ui";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { fmtDuration } from "@/lib/format";
 import { useT } from "@/lib/i18n/index";
@@ -21,7 +21,6 @@ function currentThought(text: string): string | undefined {
 }
 
 const rb = stylex.create({
-  note: { marginTop: space.s1 },
   glimpse: {
     display: "flex",
     minWidth: 0,
@@ -67,9 +66,11 @@ export function ReasoningBlock({ text, status }: Props) {
 
   const label = streaming
     ? t("reasoning.thinking")
-    : thoughtMillis === null
-      ? t("reasoning.thought")
-      : t("reasoning.thoughtFor", { duration: fmtDuration(t, thoughtMillis) });
+    : status === "incomplete"
+      ? t("reasoning.interrupted")
+      : thoughtMillis === null
+        ? t("reasoning.thought")
+        : t("reasoning.thoughtFor", { duration: fmtDuration(t, thoughtMillis) });
 
   const glimpse = streaming && !isOpen ? currentThought(text) : undefined;
 
@@ -124,11 +125,6 @@ export function ReasoningBlock({ text, status }: Props) {
         renderItem={() => (
           <div className={stylex.props(ms.quote, typeStep.uiMd).className}>
             <MarkdownMessage text={text} streaming={streaming} />
-            {status === "incomplete" && (
-              <div {...stylex.props(rb.note, vocab.muted, typeStep.uiSm)}>
-                {t("reasoning.interrupted")}
-              </div>
-            )}
           </div>
         )}
       />

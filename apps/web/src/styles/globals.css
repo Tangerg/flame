@@ -406,10 +406,6 @@ body:has([data-slot="notification-toast"])
   background: var(--app-drawer-surface);
 }
 
-.agent-drawer-surface {
-  box-shadow: var(--app-pane-wash-end) var(--seam-wash);
-}
-
 .agent-seam-rail,
 .agent-pane-resizer {
   position: relative;
@@ -417,8 +413,9 @@ body:has([data-slot="notification-toast"])
   z-index: var(--layer-resizer);
 }
 
-.agent-seam-rail {
-  flex: 0 0 6px;
+.agent-pane-resizer {
+  /* The group expands this hit region without taking width from either pane. */
+  inline-size: 0;
 }
 
 @property --shell-boundary {
@@ -464,11 +461,6 @@ body:has([data-slot="notification-toast"])
   flex: 1;
   flex-direction: column;
   overflow: clip;
-  background: var(--app-content-surface);
-  border-radius: 0;
-  --shell-boundary: var(--color-border-strong);
-  box-shadow: var(--app-card-edge) var(--shell-boundary);
-  transition: box-shadow var(--dur-drawer) var(--ease-drawer);
 }
 
 [data-slot="realm-reload-notice"] {
@@ -481,16 +473,31 @@ body:has([data-slot="notification-toast"])
   display: none;
 }
 
-.agent-shell:has(.agent-seam-rail:is(:hover, :focus-visible, :active)) .agent-content-card {
+/* Classic: the content card meets the drawer at a seam that aiming at the rail emphasises. */
+:root[data-layout="classic"] .agent-drawer-surface {
+  box-shadow: var(--app-pane-wash-end) var(--seam-wash);
+}
+
+:root[data-layout="classic"] .agent-content-card {
+  background: var(--app-content-surface);
+  --shell-boundary: var(--color-border-strong);
+  box-shadow: var(--app-card-edge) var(--shell-boundary);
+  transition: box-shadow var(--dur-drawer) var(--ease-drawer);
+}
+
+:root[data-layout="classic"]
+  .agent-shell:has(.agent-seam-rail:is(:hover, :focus-visible, :active))
+  .agent-content-card {
   --shell-boundary: var(--boundary-emphasis);
 }
 
-.agent-pane-resizer {
-  /* The group expands this hit region without taking width from either pane. */
-  inline-size: 0;
+:root[data-layout="classic"]
+  .agent-shell:is([data-sidebar="collapsed"], [data-sidebar="absent"])
+  .agent-content-card {
+  --shell-boundary: transparent;
 }
 
-.agent-pane-resizer::before {
+:root[data-layout="classic"] .agent-pane-resizer::before {
   content: "";
   position: absolute;
   inset-block: 0;
@@ -502,18 +509,131 @@ body:has([data-slot="notification-toast"])
 }
 
 @media (hover: hover) {
-  .agent-pane-resizer[data-separator="hover"]::before {
+  :root[data-layout="classic"] .agent-pane-resizer[data-separator="hover"]::before {
     border-inline-end-color: var(--boundary-emphasis);
   }
 }
 
-.agent-pane-resizer[data-separator="active"]::before {
+:root[data-layout="classic"] .agent-pane-resizer[data-separator="active"]::before {
   border-inline-end: 1px solid var(--boundary-emphasis);
 }
 
-.agent-shell[data-sidebar="collapsed"] .agent-content-card,
-.agent-shell[data-sidebar="absent"] .agent-content-card {
-  --shell-boundary: transparent;
+/* Islands: reading surfaces sit inset on the floor. Shared rules read --island-inset, which no
+   other layout sets. */
+:root[data-layout="islands"] {
+  --island-inset: var(--app-island-gap);
+}
+
+/* The rails take no width: the sidebar's own inset and the Dock island's margin are the gaps,
+   so each rail draws a short grip centred in its gap only while it is being aimed at. */
+:root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer)::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--app-island-radius);
+  inline-size: 2px;
+  border-radius: 1px;
+  pointer-events: none;
+  transition: background-color var(--polish-fast);
+}
+
+:root[data-layout="islands"] .agent-seam-rail::before {
+  inset-inline-start: calc(-1 * var(--island-inset) / 2 - 1px);
+}
+
+:root[data-layout="islands"] .agent-pane-resizer::before {
+  inset-inline-start: calc(var(--island-inset) / 2 - 1px);
+}
+
+@media (hover: hover) {
+  :root[data-layout="islands"]
+    :is(.agent-seam-rail, .agent-pane-resizer)[data-separator="hover"]::before {
+    background-color: var(--boundary-emphasis);
+  }
+}
+
+:root[data-layout="islands"]
+  :is(.agent-seam-rail, .agent-pane-resizer):is([data-separator="active"], :focus-visible)::before {
+  background-color: var(--boundary-emphasis);
+}
+
+/* Beside the sidebar, the drawer's inset is the card's gap. */
+:root[data-layout="islands"] .agent-content-card {
+  margin-block: var(--island-inset);
+  margin-inline-end: var(--island-inset);
+  transition: margin-inline-start var(--dur-drawer) var(--ease-drawer);
+}
+
+:root[data-layout="islands"]
+  .agent-shell:is(
+    [data-sidebar="collapsed"],
+    [data-sidebar="absent"],
+    [data-orientation="vertical"]
+  )
+  .agent-content-card {
+  margin-inline-start: var(--island-inset);
+}
+
+/* An open Dock splits the card into a conversation island and a Dock island. */
+:root[data-layout="islands"]
+  :is(
+    .agent-content-card:not(:has(.agent-dock-row[data-presentation="dock"][data-dock="open"])),
+    .agent-dock-row[data-presentation="dock"][data-dock="open"]
+      :is(.agent-conversation-pane, .agent-context-dock),
+    .agent-settings-layer
+  ) {
+  border-radius: var(--app-island-radius);
+  background-color: var(--app-content-surface);
+  overflow: clip;
+}
+
+/* The edge is drawn over the island's content so no descendant fill or ancestor clip hides it. */
+:root[data-layout="islands"]
+  :is(
+    .agent-content-card:not(:has(.agent-dock-row[data-presentation="dock"][data-dock="open"])),
+    .agent-dock-row[data-presentation="dock"][data-dock="open"]
+      :is(.agent-conversation-pane, .agent-context-dock),
+    .agent-settings-layer
+  )::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-resizer);
+  border-radius: inherit;
+  box-shadow: var(--app-island-edge) var(--seam-line);
+  pointer-events: none;
+}
+
+:root[data-layout="islands"]
+  .agent-dock-row[data-presentation="dock"][data-dock="open"]
+  .agent-context-dock {
+  margin-inline-start: var(--island-inset);
+  inline-size: calc(100% - var(--island-inset));
+}
+
+/* Where an island starts at the window's top inset, its top-row content stays on the window
+   controls' centre line, so drawer and island headers share one row and one bottom edge. */
+:root[data-layout="islands"]
+  .agent-shell:is(
+    [data-orientation="horizontal"],
+    [data-sidebar="collapsed"],
+    [data-sidebar="absent"]
+  )
+  .agent-content-card,
+:root[data-layout="islands"] .agent-settings-layer {
+  --island-top-lift: var(--island-inset);
+}
+
+:root[data-layout="islands"] .agent-content-card .agent-surface-header[data-window-corner],
+:root[data-layout="islands"] .agent-settings-layer .agent-surface-header[data-window-corner],
+:root[data-layout="islands"]
+  .agent-dock-row[data-presentation="dock"]
+  .agent-context-dock
+  > .agent-surface-header:first-child {
+  margin-block-start: calc(-1 * var(--island-top-lift, 0px));
+}
+
+:root[data-layout="islands"] .agent-dock-row[data-presentation="dock"] > .agent-dock-control {
+  inset-block-start: calc(-1 * var(--island-top-lift, 0px));
 }
 
 .agent-surface-header {
@@ -534,14 +654,20 @@ body:has([data-slot="notification-toast"])
   --wails-draggable: no-drag;
 }
 .agent-shell[data-sidebar="absent"] .agent-surface-header[data-window-corner] {
-  padding-inline-start: max(var(--reading-gutter), var(--window-controls-gutter));
+  padding-inline-start: max(
+    var(--reading-gutter),
+    calc(var(--window-controls-gutter) - var(--island-inset, 0px))
+  );
 }
 @media (min-width: 640px) {
   .agent-surface-header {
     padding-inline: var(--reading-gutter-wide);
   }
   .agent-shell[data-sidebar="absent"] .agent-surface-header[data-window-corner] {
-    padding-inline-start: max(var(--reading-gutter-wide), var(--window-controls-gutter));
+    padding-inline-start: max(
+      var(--reading-gutter-wide),
+      calc(var(--window-controls-gutter) - var(--island-inset, 0px))
+    );
   }
 }
 /* The conversation header follows the transcript's own gutter (readingColumn), which widens
@@ -567,7 +693,9 @@ body:has([data-slot="notification-toast"])
     padding-inline-end var(--dur-drawer) var(--ease-drawer);
 }
 .agent-shell[data-sidebar="collapsed"] .agent-surface-header[data-window-corner] {
-  padding-inline-start: calc(var(--window-controls-gutter) + var(--window-sidebar-control-span));
+  padding-inline-start: calc(
+    var(--window-controls-gutter) + var(--window-sidebar-control-span) - var(--island-inset, 0px)
+  );
 }
 .pane-split {
   position: relative;
@@ -617,10 +745,15 @@ body:has([data-slot="notification-toast"])
   :is(
     .agent-shell,
     .agent-drawer-surface,
-    .agent-content-card,
     .agent-context-dock,
     .agent-workspace-view,
     .msg-scroll-viewport
+  ),
+:root[data-paper-texture][data-layout="classic"] .agent-content-card,
+:root[data-paper-texture][data-layout="islands"]
+  :is(
+    .agent-content-card:not(:has(.agent-dock-row[data-presentation="dock"][data-dock="open"])),
+    .agent-dock-row[data-presentation="dock"][data-dock="open"] .agent-conversation-pane
   ) {
   background-image: var(--surface-texture, none);
 }
@@ -638,7 +771,9 @@ body:has([data-slot="notification-toast"])
 /* Dock bodies reserve the inset focus edge, so tab labels add it to land on the body text edge. */
 .agent-context-dock > .agent-surface-header:first-child {
   gap: calc(var(--spacing) * 1);
-  padding-inline: calc(var(--layout-compact-gutter) + var(--focus-inset-edge) - var(--dock-tab-inset))
+  padding-inline: calc(
+      var(--layout-compact-gutter) + var(--focus-inset-edge) - var(--dock-tab-inset)
+    )
     var(--dock-control-span);
   background: var(--app-dock-tabstrip-surface);
 }

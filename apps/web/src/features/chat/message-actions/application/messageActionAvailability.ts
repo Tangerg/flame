@@ -1,9 +1,5 @@
 import { selectOpeningUserMessage, type Message } from "@/features/agent/public/sessionView";
 import { messageHasDraftContent } from "@/features/chat/message-actions/application/messageActionContent";
-export function canCopyMessage(copy: { canCopy: boolean }): boolean {
-  return copy.canCopy;
-}
-
 export function canEditMessage(message: Message): boolean {
   return message.role === "user" && messageHasDraftContent(message);
 }

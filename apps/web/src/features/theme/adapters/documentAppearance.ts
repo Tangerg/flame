@@ -1,6 +1,12 @@
 import { THEME_CLASS_PREFIX } from "@/features/theme/kit/documentTheme";
 import { type StoreApi } from "zustand";
-import { type AppearancePreference, type ColorThemeId, type VisualStyleId, SYSTEM_THEME } from "@/features/theme/kit/appearance";
+import {
+  type AppLayout,
+  type AppearancePreference,
+  type ColorThemeId,
+  type VisualStyleId,
+  SYSTEM_THEME,
+} from "@/features/theme/kit/appearance";
 import { type AppearancePublisher } from "@/lib/appearance";
 import { densityCssVariables } from "@/features/theme/kit/density";
 import { productIconScaleCssVariables } from "@/lib/productIconScale";
@@ -63,7 +69,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     });
 
     appearance.publishScheme(scheme);
-    const background = window.getComputedStyle(root).getPropertyValue("--color-bg").trim();
+    const background = window.getComputedStyle(root).getPropertyValue("--color-floor").trim();
     root.style.backgroundColor = background;
     if (spec && theme !== SYSTEM_THEME)
       rememberThemePaint(() => window.localStorage, theme, scheme, background);
@@ -78,6 +84,10 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     appliedStyleTokens = replaceTokens(appliedStyleTokens, { ...spec?.tokens, ...motionTokens });
     if (spec) appearance.publishVisualStyleMotion(spec.motion);
     root.dataset.visualStyle = spec?.id ?? "flame";
+  }
+
+  function applyLayout(layout: AppLayout): void {
+    document.documentElement.dataset.layout = layout;
   }
 
   function applyFonts(
@@ -153,6 +163,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
   const initial = store.getState();
   applyColorTheme(initial.theme, initial.contrast);
   applyVisualStyle(initial.visualStyle);
+  applyLayout(initial.layout);
   applyFonts(
     initial.uiFont,
     initial.codeFont,
@@ -172,6 +183,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     } else if (changed(["visualStyle"])) {
       applyVisualStyle(state.visualStyle);
     }
+    if (changed(["layout"])) applyLayout(state.layout);
     if (changed(PAPER_SETTINGS)) applyPaperTexture(state);
     if (changed(FONT_SETTINGS)) {
       applyFonts(

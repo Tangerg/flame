@@ -270,10 +270,11 @@ function MessageBlockInner({
     () => ({
       sessionId,
       message: msg,
+      runActive: isRunning,
       editInComposer,
       confirmHistoryEdit: confirmDraftReplacement,
     }),
-    [sessionId, msg, editInComposer, confirmDraftReplacement],
+    [sessionId, msg, isRunning, editInComposer, confirmDraftReplacement],
   );
 
   const visibleMaterialOwner = useMemo(
@@ -372,7 +373,6 @@ export const MessageBlock = memo(MessageBlockInner);
 const MESSAGE_QUOTE_SOURCE = quoteSourceProps({ kind: "message" });
 
 const ACTIONS_VISIBILITY = {
-  hidden: messageStyles.actionsHidden,
   hover: reveal.shown,
   pinned: messageStyles.actionsPinned,
 } as const satisfies Record<Exclude<MessageActionsVisibility, "absent">, unknown>;

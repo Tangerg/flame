@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { prettyJSON } from "@frame/sdk/json";
 import { toolFamilyId } from "@/features/agent/public/toolFamilies";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
@@ -8,24 +8,30 @@ import { type RememberScope } from "@/features/agent/public/hitl";
 import type { ToolCategory } from "@/foundation/protocolValues.generated";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
-import { TranscriptMark } from "@/ui/index";
 import { DropdownMenu } from "@/ui/index";
 import { Icon, type IconName } from "@/ui/index";
 import { Surface } from "@/ui/index";
 import { Well } from "@/ui/index";
+import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { Button, vocab } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
 import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArgsEditor";
 import { approvalHeadline } from "@/features/chat/message/ui/cards/approvalHeadline";
-import { HitlSettledRow } from "@/features/chat/message/ui/cards/HitlCard";
-import { type as typeStep } from "@flame/ui/tokens.stylex";
+import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
 export const SETTLED_APPROVAL_SLOT = "approval-settled";
 
 const ac = stylex.create({
   actionLabel: { display: "flex", alignItems: "center" },
-  settled: { inlineSize: "fit-content" },
+  settled: { minInlineSize: 0 },
+  request: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+    paddingTop: space.s1,
+    paddingBottom: space.s0_5,
+  },
 });
 
 interface Props {
@@ -65,6 +71,7 @@ export function ApprovalCard({
   const t = useT();
   const promptId = useId();
   const runtimeAvailable = useRuntimeCommandsAvailable();
+  const [requestOpen, setRequestOpen] = useState(false);
   const hasArgs = args !== undefined;
   const argsEditor = useApprovalArgsEditor({
     originalArgs: hasArgs ? prettyJSON(args) : "",
@@ -77,31 +84,60 @@ export function ApprovalCard({
     runtimeAvailable,
   });
 
+  const title = reason.trim() || approvalHeadline(t, toolName, category);
+
+  // The receipt keeps the request's own title, so adjacent decisions stay distinguishable
+  // after the card collapses and when the session is reopened.
   if (decision === "approve" || decision === "deny") {
-    const label = t(
+    const receipt = `${t(
       decision === "approve" ? "approval.settled.approved" : "approval.settled.declined",
-    );
+    )} · ${title}`;
+    const command = cmd.trim();
     return (
       <div
         role="status"
-        aria-label={label}
+        aria-label={receipt}
         tabIndex={-1}
         data-slot={SETTLED_APPROVAL_SLOT}
         data-focus-outset=""
         {...stylex.props(ac.settled)}
       >
-        {decision === "approve" ? (
-          <HitlSettledRow label={label} />
-        ) : (
-          <TranscriptMark icon={<Icon name="x" size="xs" />}>{label}</TranscriptMark>
-        )}
+        <AgentActivityDisclosure
+          icon={decision === "approve" ? "check" : "x"}
+          shell="line"
+          ink="dim"
+          label={receipt}
+          revealClippedLabel
+          detail={
+            command ? (
+              <span {...stylex.props(face.mono)}>{command.split("\n", 1)[0]}</span>
+            ) : undefined
+          }
+          open={requestOpen}
+          onOpenChange={setRequestOpen}
+          contentClassName={stylex.props(ac.request).className}
+        >
+          {command || hasArgs ? (
+            <>
+              {command && (
+                <Well as="code" ink="strong" cap="lg">
+                  {cmd}
+                </Well>
+              )}
+              {hasArgs && (
+                <Well as="code" cap="lg">
+                  {prettyJSON(args)}
+                </Well>
+              )}
+            </>
+          ) : undefined}
+        </AgentActivityDisclosure>
       </div>
     );
   }
   if (resumeRunId === undefined) return null;
 
   const identity = approvalIdentity(t, toolName);
-  const title = reason.trim() || approvalHeadline(t, toolName, category);
 
   return (
     <Surface

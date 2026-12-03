@@ -135,6 +135,7 @@ export const businessMessages = {
     unicode: { "zh-CN": "多语言路径", en: "Unicode path" },
     pending: { "zh-CN": "读取中", en: "Reading" },
     reference: { "zh-CN": "文件引用", en: "File reference" },
+    mixed: { "zh-CN": "两张图与引用", en: "Two images and a reference" },
   },
   samples: {
     status: {

@@ -28,7 +28,7 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   currentHint: { opacity: 1 },
-  current: { backgroundColor: { default: surface.selected, ":hover": surface.selectedHover } },
+  current: { backgroundColor: { default: surface.navCurrent, ":hover": surface.navCurrentHover } },
   link: {
     display: "flex",
     alignItems: "flex-start",
@@ -39,7 +39,7 @@ const styles = stylex.create({
     paddingBlock: space.s2,
     paddingInline: space.s2,
     borderRadius: radius.row,
-    backgroundColor: { default: null, ":hover": surface.hover },
+    backgroundColor: { default: null, ":hover": surface.navHover },
     transitionProperty: "background-color",
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,

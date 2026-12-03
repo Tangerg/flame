@@ -78,7 +78,9 @@ one installed command claims it.
 Client effects can register a `ComposerSlashHint` with the command text and
 its description. The hint contributes to Composer completion for the lifetime
 of the installation. The Composer inserts the selected text and owns the draft
-and its submission.
+and its submission. A hint marked `starter` needs no prior conversation; an
+empty Session may offer it beside the Composer, and choosing it starts the
+draft with the command.
 
 A `sharedClientEffect` runs once per package and local contribution in one
 workbench, even when that package is installed twice. When multiple admitted

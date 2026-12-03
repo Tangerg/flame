@@ -1,3 +1,4 @@
+import type { Citation } from "@flame/runtime-client/wire";
 import {
   type Item,
   type PendingInterruptSet,
@@ -123,6 +124,44 @@ function message(
   return type === "agentMessage"
     ? { type, phase, ...facts }
     : { type, inputOrigin: "opening", ...facts };
+}
+
+const NOTES_CITATIONS: Citation[] = [
+  {
+    source: { kind: "uri", value: "https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2" },
+    title: "RFC 9110 · Idempotent methods",
+    quote:
+      "A request method is considered idempotent if the intended effect on the server of multiple identical requests with that method is the same as the effect for a single such request.",
+  },
+  {
+    source: { kind: "file", value: "runtime/internal/domain/run/run.go" },
+    title: "Run aggregate",
+  },
+  {
+    source: {
+      kind: "uri",
+      value: "https://martinfowler.com/articles/patterns-of-distributed-systems/",
+    },
+    title: "Patterns of Distributed Systems",
+    quote: "Persist every state change as a log entry before acknowledging it.",
+  },
+  { source: { kind: "document", value: "Runtime recovery notes (draft)" } },
+  {
+    source: { kind: "file", value: "docs/architecture/transactions.md" },
+    title: "Transaction ownership",
+    quote: "Application owns the transaction boundary; the framework never opens one.",
+  },
+  { source: { kind: "uri", value: "https://sqlite.org/wal.html" }, title: "Write-Ahead Logging" },
+];
+
+function cited(item: Item, citations: Citation[]): Item {
+  if (item.type !== "agentMessage") return item;
+  return {
+    ...item,
+    content: item.content?.map((block) =>
+      block.type === "text" ? { ...block, citations } : block,
+    ),
+  };
 }
 
 const PROMPT = message(
@@ -984,6 +1023,170 @@ export function evidenceTimeline(searchArrivesLater: boolean) {
   };
 }
 
+const NEXT_RUN_ID = "run_next";
+
+const NEXT_SEGMENT_ID = "seg_next";
+
+const NEXT_CREATED_AT = "2026-07-31T08:01:00.000Z";
+
+const STREAMED_REPLY_MARKDOWN = [
+  "## Restart path",
+  "",
+  "The restart path replays accepted commands before it reopens the stream.[^replay] Each phase keeps its durable fact with the owner that advances it.",
+  "",
+  "| Phase | Owner | Evidence |",
+  "|---|---|---|",
+  "| Replay | Runtime | Accepted command log |",
+  "| Reconcile | Application | Run receipts |",
+  "| Publish | Delivery | Event cursor |",
+  "| Resume | Client | Session snapshot |",
+  "",
+  "```go",
+  "func (r *Recovery) Resume(ctx context.Context, session SessionID) error {",
+  "\tcommands, err := r.commands.Accepted(ctx, session)",
+  "\tif err != nil {",
+  '\t\treturn fmt.Errorf("read accepted commands for %s: %w", session, err)',
+  "\t}",
+  "\tfor _, command := range commands {",
+  "\t\tif err := r.replay(ctx, command); err != nil {",
+  '\t\t\treturn fmt.Errorf("replay %s: %w", command.ID, err)',
+  "\t\t}",
+  "\t}",
+  "\treceipts, err := r.runs.Reconcile(ctx, session)",
+  "\tif err != nil {",
+  '\t\treturn fmt.Errorf("reconcile runs: %w", err)',
+  "\t}",
+  "\tfor _, receipt := range receipts {",
+  "\t\tif receipt.Outcome == OutcomeLost {",
+  '\t\t\tr.log.Warn("run lost during restart", "run", receipt.RunID, "segment", receipt.SegmentID, "reason", receipt.Reason)',
+  "\t\t}",
+  "\t}",
+  "\tcursor, err := r.delivery.Publish(ctx, session, receipts)",
+  "\tif err != nil {",
+  '\t\treturn fmt.Errorf("publish receipts: %w", err)',
+  "\t}",
+  "\treturn r.clients.Resume(ctx, session, cursor)",
+  "}",
+  "```",
+  "",
+  "```mermaid",
+  "graph LR",
+  "  Replay --> Reconcile --> Publish --> Resume",
+  "```",
+  "",
+  "After the stream reopens, the client reads one snapshot and continues from its cursor.[^cursor] A lost Run keeps its receipt, so the conversation can say what stopped instead of guessing.",
+  "",
+  "[^replay]: Replay reads the accepted command log, not the event stream.",
+  "[^cursor]: The cursor belongs to the delivery endpoint that published it.",
+].join("\n");
+
+// A provider streams a long reply as small text deltas; the lab keeps that grain.
+function streamedMessage(
+  id: string,
+  runId: string,
+  segmentId: string,
+  phase: "commentary" | "finalAnswer",
+  createdAt: string,
+) {
+  const started = {
+    type: "agentMessage",
+    id,
+    runId,
+    phase,
+    status: "running",
+    createdAt,
+    content: [],
+  } satisfies Item;
+  const completed: Item = {
+    ...started,
+    status: "completed",
+    content: [{ type: "text", text: STREAMED_REPLY_MARKDOWN }],
+  };
+  const event = (index: number, streamed: StreamEvent): RunEvent => ({
+    event: streamed,
+    eventId: `event_stream_${index}`,
+    runId,
+    segmentId,
+    timestamp: createdAt,
+  });
+  const chunks = STREAMED_REPLY_MARKDOWN.match(/[\s\S]{1,24}/g) ?? [];
+  return {
+    completed,
+    event,
+    updates: [
+      [event(0, { type: "item.started", item: started })],
+      ...chunks.map((text, index) => [
+        event(index + 1, { type: "item.delta", itemId: id, delta: { type: "content", text } }),
+      ]),
+      [event(chunks.length + 1, { type: "item.completed", item: completed })],
+    ],
+  };
+}
+
+export interface StreamedTimeline {
+  before: { runs: RunRef[]; items: Item[] };
+  updates: RunEvent[][];
+  after: { runs: RunRef[]; items: Item[] };
+}
+
+// The next turn answers in full while the previous answer stays readable above it.
+export function streamedReplyTimeline(): StreamedTimeline {
+  const stream = streamedMessage(
+    "item_next_reply",
+    NEXT_RUN_ID,
+    NEXT_SEGMENT_ID,
+    "finalAnswer",
+    NEXT_CREATED_AT,
+  );
+  const finished = run("finished", {
+    id: NEXT_RUN_ID,
+    createdAt: NEXT_CREATED_AT,
+    finishedAt: "2026-07-31T08:01:20.000Z",
+    outcome: { type: "completed" },
+  });
+  const last = stream.updates.at(-1) ?? [];
+  return {
+    before: {
+      runs: [
+        run("running", {
+          id: NEXT_RUN_ID,
+          createdAt: NEXT_CREATED_AT,
+          activeSegmentId: NEXT_SEGMENT_ID,
+        }),
+      ],
+      items: [
+        message(
+          "userMessage",
+          "item_next_prompt",
+          "Now sketch the restart path, with the code and the order of owners.",
+          NEXT_RUN_ID,
+        ),
+      ],
+    },
+    updates: [
+      ...stream.updates.slice(0, -1),
+      [...last, stream.event(stream.updates.length, { type: "segment.finished", run: finished })],
+    ],
+    after: { runs: [finished], items: [stream.completed] },
+  };
+}
+
+// The root narrates while its delegated tasks keep running beside it.
+export function streamedNarrationTimeline(): StreamedTimeline {
+  const stream = streamedMessage(
+    "item_root_narration",
+    ROOT_RUN_ID,
+    "seg_root",
+    "commentary",
+    "2026-07-31T08:00:30.000Z",
+  );
+  return {
+    before: { runs: [], items: [] },
+    updates: stream.updates,
+    after: { runs: [], items: [stream.completed] },
+  };
+}
+
 export const LONG_RESPONSE_MARKDOWN = [
   "## Architecture review",
   "",
@@ -1491,6 +1694,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
 > = {
   empty: BASE,
   "runtime-down": BASE,
+  "new-session": BASE,
   idle: {
     runs: [
       run("finished", {
@@ -1698,7 +1902,12 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         outcome: { type: "canceled", detail: "Stopped after the requested review." },
       }),
     ],
-    items: [PROMPT, COMMENTARY_RESPONSE, CANCELED_QUESTION],
+    items: [
+      PROMPT,
+      { ...RUNNING_REASONING, id: "item_canceled_reasoning", status: "incomplete" },
+      COMMENTARY_RESPONSE,
+      CANCELED_QUESTION,
+    ],
     pendingInterruptSets: [],
   },
   error: {
@@ -1828,12 +2037,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         "commentary",
       ),
       FANOUT_DELEGATE,
-      message(
-        "userMessage",
-        "item_fan_ok_input",
-        "Inspect the complete module graph and explain where persistence belongs.\n\nKeep the Runtime boundary explicit, show the evidence from source, and compare the public application contracts.\n\nInclude nested findings, source examples, tables, and mixed-language observations so the review remains readable in a narrow workspace.",
-        "run_fan_ok",
-      ),
       message("agentMessage", "item_fan_ok_answer", LONG_RESPONSE_MARKDOWN, "run_fan_ok"),
       {
         type: "toolCall",
@@ -1954,11 +2157,14 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ],
     items: [
       PROMPT,
-      message("agentMessage", "item_notes_1", REFERENCE_NOTES_MARKDOWN),
-      message(
-        "agentMessage",
-        "item_notes_2",
-        REFERENCE_NOTES_MARKDOWN.replace("A clear answer", "Another answer"),
+      cited(message("agentMessage", "item_notes_1", REFERENCE_NOTES_MARKDOWN), NOTES_CITATIONS),
+      cited(
+        message(
+          "agentMessage",
+          "item_notes_2",
+          REFERENCE_NOTES_MARKDOWN.replace("A clear answer", "Another answer"),
+        ),
+        NOTES_CITATIONS.slice(0, 1),
       ),
     ],
     pendingInterruptSets: [],
@@ -2319,6 +2525,7 @@ export function projectRuntimeAgentSnapshot({
 const RUNTIME_AGENT_SESSION_TAIL_EVENTS: Readonly<Record<VisualAgentState, TailFrame[]>> = {
   empty: [],
   "runtime-down": [],
+  "new-session": [],
   idle: [],
   running: [
     tail(1, { type: "item.started", item: RUNNING_REASONING }),

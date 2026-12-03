@@ -22,11 +22,11 @@ const rowStyles = stylex.create({
     },
     backgroundColor: {
       default: "transparent",
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.hover,
-      ":focus-visible": surface.hover,
-      ":is([data-active])": surface.selected,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.navHover,
+      ":focus-visible": surface.navHover,
+      ":is([data-active])": surface.navCurrent,
       ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
-        surface.selectedHover,
+        surface.navCurrentHover,
     },
     transitionProperty: "background-color, color",
     transitionDuration: motion.color,
@@ -36,10 +36,10 @@ const rowStyles = stylex.create({
     backgroundColor: {
       default: "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": "transparent",
-      ":focus-visible": surface.hover,
-      ":is([data-active])": surface.selected,
+      ":focus-visible": surface.navHover,
+      ":is([data-active])": surface.navCurrent,
       ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
-        surface.selected,
+        surface.navCurrent,
     },
     position: "relative",
     isolation: "isolate",
@@ -88,7 +88,7 @@ const rowStyles = stylex.create({
   search: {
     backgroundColor: {
       default: surface.hover,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.selected,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.navCurrent,
     },
   },
 });

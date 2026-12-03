@@ -1,6 +1,6 @@
 export type MessageActionMaterialization = "active" | "settled";
 
-export type MessageActionsVisibility = "absent" | "hidden" | "hover" | "pinned";
+export type MessageActionsVisibility = "absent" | "hover" | "pinned";
 
 interface MessageActionsVisibilityInput {
   materialization: MessageActionMaterialization;
@@ -14,7 +14,6 @@ export function messageActionsVisibility({
   isLast,
 }: MessageActionsVisibilityInput): MessageActionsVisibility {
   if (materialization === "active") return "absent";
-  if (isRunning) return "hidden";
-  if (isLast) return "pinned";
+  if (isLast && !isRunning) return "pinned";
   return "hover";
 }

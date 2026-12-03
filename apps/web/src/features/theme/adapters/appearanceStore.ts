@@ -4,6 +4,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { rehydrateOrDefault } from "@/lib/persistedStore";
 import { type Paired } from "@/lib/persistedStore";
 import {
+  APP_LAYOUTS,
+  DEFAULT_APP_LAYOUT,
   defaultAppearance,
   PAPER_TEXTURES,
   UI_DENSITY_MODES,
@@ -19,6 +21,8 @@ const themeColors = z.object({ bg: HEX_COLOUR, fg: HEX_COLOUR });
 const appearancePersistSchema = z.object({
   theme: z.string(),
   visualStyle: z.string(),
+  // Preferences stored before the layout choice existed keep the rest of their settings.
+  layout: z.enum(APP_LAYOUTS).default(DEFAULT_APP_LAYOUT),
   accent: HEX_COLOUR,
   customTheme: themeColors,
   contrast: z.number(),
@@ -46,6 +50,7 @@ export function createAppearanceStore(storage: () => Storage) {
 
         setTheme: (theme) => set({ theme }),
         setVisualStyle: (visualStyle) => set({ visualStyle }),
+        setLayout: (layout) => set({ layout }),
         setAccent: (accent) => set({ accent }),
         setCustomTheme: (requested) => {
           const colors = themeColors.parse(requested);

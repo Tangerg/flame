@@ -11,8 +11,8 @@ import { useCallback, useRef, useState } from "react";
 import { Icon } from "@/ui/index";
 import { Slot } from "@/extensions/host/Slot";
 import { Button, Disclosure, IconButton, ModalDialog, ScrollRegion, vocab } from "@flame/ui";
-import { AgentComposerTopTraySurface } from "@/ui/agent/index";
-import { color, edge, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { AgentComposerTray } from "@/ui/agent/index";
+import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { durationText } from "@/lib/format";
 import { useElapsedMillis } from "@/lib/useElapsedMillis";
@@ -39,25 +39,6 @@ import {
   runtimeCommandsAvailable,
   useRuntimeCommandsAvailable,
 } from "@/features/connection/public/serviceStatus";
-const goalTray = stylex.create({
-  material: {
-    alignSelf: "stretch",
-    marginInline: space.s3,
-    marginBottom: `calc(-1 * ${space.s3})`,
-    paddingBottom: space.s3,
-    borderTopWidth: edge.control,
-    borderLeftWidth: edge.control,
-    borderRightWidth: edge.control,
-    borderBottomWidth: 0,
-    borderStyle: "solid",
-    borderColor: "var(--composer-tray-edge-color)",
-    backgroundColor: "var(--app-composer-tray-surface)",
-    color: color.fg,
-    WebkitBackdropFilter: "var(--composer-tray-backdrop)",
-    backdropFilter: "var(--composer-tray-backdrop)",
-  },
-});
-
 const gs = stylex.create({
   bar: {
     display: "flex",
@@ -119,12 +100,9 @@ export function GoalStatusSurface() {
   if (!goal) return null;
   const writable = authorAvailable && capability;
   return (
-    <AgentComposerTopTraySurface
-      key={tupleKey(goal.sessionId, material.generation.toString())}
-      className={stylex.props(goalTray.material).className}
-    >
+    <AgentComposerTray key={tupleKey(goal.sessionId, material.generation.toString())}>
       <GoalRow key={writable ? "writable" : "read-only"} goal={goal} writable={writable} />
-    </AgentComposerTopTraySurface>
+    </AgentComposerTray>
   );
 }
 

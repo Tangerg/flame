@@ -37,7 +37,7 @@ interface ComposerActions {
   checkpoint(content: DraftContent): void;
   addReference(reference: ComposerReference): void;
   startFileReference(): void;
-  startSlashCommand(): void;
+  startSlashCommand(command?: string): void;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   setModel(preference: ComposerModelPreference): void;
   clear(): void;
@@ -283,8 +283,8 @@ export function createComposerStore() {
         edit((draft) => draft.addReference({ ...reference, id: newAttachmentId() })),
       startFileReference: () =>
         edit((draft) => draft.withContent(draft.content.startFileReference())),
-      startSlashCommand: () =>
-        edit((draft) => draft.withContent(draft.content.startSlashCommand())),
+      startSlashCommand: (command) =>
+        edit((draft) => draft.withContent(draft.content.startSlashCommand(command))),
       editLeadingSlashCommand: (command, action) => {
         const previous = get().composer.draft.content;
         const content = previous.editLeadingSlashCommand(command, action);

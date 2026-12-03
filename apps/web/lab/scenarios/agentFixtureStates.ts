@@ -1,6 +1,7 @@
 export const VISUAL_AGENT_STATES = [
   "empty",
   "runtime-down",
+  "new-session",
   "idle",
   "running",
   "answer-opening",

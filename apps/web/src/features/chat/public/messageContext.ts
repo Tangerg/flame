@@ -5,6 +5,8 @@ import { createContext, use } from "react";
 interface MessageContextValue {
   sessionId: string;
   message: Message;
+  // History-changing actions wait for the transcript's run to settle; reading ones do not.
+  runActive: boolean;
   editInComposer(origin?: HTMLElement): void;
   confirmHistoryEdit(scope: HistoryEditScope, apply: () => boolean): void;
 }

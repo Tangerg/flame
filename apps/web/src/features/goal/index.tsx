@@ -111,7 +111,7 @@ export function createGoalPlugin(
         // Saved Goal drafts still resolve this command while its provider is unavailable.
         const slash = ctx.contributions.add(
           SLASH_COMMAND,
-          { description: available ? "slash.goal" : undefined, run },
+          { description: available ? "slash.goal" : undefined, run, starter: available },
           { key: GOAL_SLASH_COMMAND },
         );
         unregister = () => slash[disposeSymbol]();

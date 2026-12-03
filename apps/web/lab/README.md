@@ -172,6 +172,8 @@ navigation implementation.
 The attachment example mounts the production `ComposerAttachments` in its normal
 Composer surface with a local draft. Fixed pending, failed and file-reference
 props make narrow rendering and removal inspectable without racing a file read.
+The `mixed` variant drafts a named image, a pasted image and a reference, so each
+image's view and remove actions can be told apart.
 They never advance or retry an image read. The existing Composer image-intake
 scenario checks delayed real FileReader completion, removal and draft retention.
 The existing Workspace Composer also qualifies first paste into an empty input,
@@ -504,8 +506,10 @@ interaction. The fixture transport owns controlled Schedule removal and sends
 Direct fixture links are `/lab/fixture.html?fixture=workspace&state=dock-review`
 and the other catalog-projected targets. Additional query parameters support
 existing behavior probes, such as `review-files=200`, `sidebar=collapsed`, custom
-accent colors and recorded long results. Motion defaults to `off`; only `off` and
-`full` are accepted. Add visual scenarios to this catalog for manual inspection.
+accent colors and recorded long results. `layout=classic` or `layout=islands`
+selects the shell layout; without it the stored Appearance choice applies. Motion
+defaults to `off`; only `off` and `full` are accepted. Add visual scenarios to
+this catalog for manual inspection.
 
 Agent reading scenes also honor `sidebar=collapsed`, leaving their full reading
 frame available while viewport changes preserve local drafts. The query only
@@ -543,7 +547,30 @@ queue a question three seconds ahead. Focus the Composer and start a draft or
 marked text before it arrives. Open the question with the keyboard, page to
 the text answer, close it with Escape, and reopen it. Check both drafts and
 the captured question receipt after submitting. The same scene uses the
-production Composer, question card, and conversation projection.
+production Composer, question card, and conversation projection. Skip the first
+question and check that the last one counts it as unanswered.
+
+Open `/lab/fixture.html?fixture=agent&state=long-content&stream-arrival` and
+choose **Stream a reply in 3 seconds**. The next turn streams a reply with a
+table, Go code, a diagram and footnotes in small deltas. Select a cell in the
+earlier reply's table before it starts, copy that reply from the keyboard while
+the new one streams, then use the latest-content control. In Agent `delegated`
+with `stream-arrival`, open a finished task, scroll its detail and select text;
+the root narration streams into the conversation without moving the detail.
+
+In Agent `steer`, choose **Steer**, then type and steer a second, longer input.
+Both wait in the composer tray with their receipts above the goal row; the
+fixture Runtime keeps them unapplied the way a live Runtime does until the
+model reads them.
+
+Compare Agent `idle`, `delegated` and `empty` for authorship and starting points.
+In `delegated`, open a finished task: its detail begins with the subagent's own
+narrative under the task header, never a user bubble. Agent `new-session` is a
+Session in a folder with no turns yet; it offers the `/goal` and `/explain`
+starters beneath the Composer. Choose one, then type: the draft begins with the
+command, focus stays in the Composer and the Composer does not move. Add
+`without=coding-prompts`, `without=goals` or both to withdraw those owners; the
+projectless `empty` scene offers no starter because no message can be sent yet.
 
 Open `/lab/fixture.html?fixture=agent&state=answer-opening&evidence-arrival=search`,
 enter Read, and choose **Deliver evidence updates**. Select `package session`

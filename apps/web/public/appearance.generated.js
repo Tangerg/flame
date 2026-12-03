@@ -26,6 +26,9 @@
   const documentRoot = document.documentElement;
   documentRoot.dataset.visualStyle =
     typeof state?.visualStyle === "string" && state.visualStyle ? state.visualStyle : "flame";
+  documentRoot.dataset.layout = ["islands", "classic"].includes(state?.layout)
+    ? state.layout
+    : "islands";
   documentRoot.classList.add("theme-" + scheme);
   documentRoot.style.backgroundColor =
     paint?.background ?? (scheme === "light" ? "#f5f5f5" : "#0f0f0f");

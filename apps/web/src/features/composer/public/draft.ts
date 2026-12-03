@@ -13,6 +13,9 @@ export function startComposerFileReference(composerAccess: ComposerAccess): stri
   return composerAccess.startFileReference();
 }
 
-export function startComposerSlashCommand(composerAccess: ComposerAccess): string {
-  return composerAccess.startSlashCommand();
+export function startComposerSlashCommand(
+  composerAccess: ComposerAccess,
+  command?: string,
+): string {
+  return composerAccess.startSlashCommand(command);
 }

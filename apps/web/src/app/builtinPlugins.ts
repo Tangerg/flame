@@ -16,7 +16,7 @@ import approvalsPane from "@/features/approvals/index";
 import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
 import { composerRunOptions } from "@/features/composer/index";
-import { composerSend } from "@/features/composer/index";
+import { composerSend, composerStarters } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
 import connectionSettings from "@/features/connection/settings/index";
 import { createAgentBootstrapPlugin } from "@/features/agent/bootstrap/index";
@@ -118,6 +118,7 @@ export function createBuiltinPlugins(
     composerRunOptions(composerAccess),
     composerKeymap(agentAccess, composerAccess, runtimeAccess),
     composerSend,
+    composerStarters,
   ];
 
   const panes: AnyPlugin[] = [

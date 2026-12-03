@@ -30,6 +30,17 @@ export function useSlashCommandSuggestions() {
   );
 }
 
+export function useSlashCommandStarters() {
+  const entries = useExtensionEntries(SLASH_COMMAND);
+  return useMemo(
+    () =>
+      entries.flatMap(({ key, item: { description, starter } }) =>
+        description && starter ? [{ command: key, description }] : [],
+      ),
+    [entries],
+  );
+}
+
 export function lookupSlashCommandOwner(cmd: string): string | undefined {
   return lookupExtensionOwner(SLASH_COMMAND, cmd);
 }

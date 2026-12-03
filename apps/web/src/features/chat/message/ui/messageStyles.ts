@@ -85,7 +85,6 @@ export const messageStyles = stylex.create({
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },
-  actionsHidden: { visibility: "hidden", opacity: 0 },
   actionsPinned: { opacity: 1 },
   actionsOutdentStart: { marginLeft: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)" },
   actionsOutdentEnd: { marginRight: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)" },

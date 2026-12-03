@@ -26,6 +26,7 @@ export default definePlugin({
         "settings.paperTexture",
         "settings.paperTexture.strength",
         "settings.customColors",
+        "settings.layout",
         "settings.density",
         "settings.font.ui",
         "settings.font.code",

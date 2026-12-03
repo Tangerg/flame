@@ -8,6 +8,102 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Islands or Classic as an Appearance choice (2026-12-03)
+
+At the user's request the island shell and the previous seam shell are both kept,
+chosen under Appearance → Interaction → **Layout** (Islands by default). The
+choice is a closed `layout` preference (`islands` | `classic`); stored preferences
+from before it default to Islands instead of being discarded. Three owners
+follow it: the palette assigns the reading, drawer, Dock and floor planes and the
+navigation washes (`--wash-nav-*`, so Classic keeps the accent current row);
+`html[data-layout]`, set by the bootstrap script and the document painter,
+selects the shell rules in `globals.css`; and shared header and Settings insets
+read `--island-inset`, which only Islands sets. The window floor is now its own
+token, `--color-floor` (neutral 1 in both layouts), so the native window,
+first paint and remembered theme paint no longer depend on which plane the
+drawer uses.
+
+Classic reproduces HEAD before the islands: `#f5f5f5` reading plane on a
+`#f0f0f0` drawer in light, `#0f0f0f` for both in dark, the `--app-card-edge`
+seam, the `color-mix(bg 25%, surface)` Dock and the accent selection at 6.7%.
+The old `.agent-seam-rail { flex: 0 0 6px }` was dead (the resizable group writes
+an inline `flex: 0 0 auto`, so the rail was always 0 wide) and is not carried
+over.
+
+Verified in the Lab (`layout=classic|islands`, light and dark, idle and the
+`dock-light` workspace at 1440 px) by computed planes, margins, radius and edges,
+and by switching live in Settings, which repaints at once and persists. Not
+covered: the native Wails pass for either layout, and Paper texture under
+Classic.
+
+## Authorship and empty-session starters (2026-12-03)
+
+Checklist item 7 compared a two-party exchange (`idle`), the main/delegated
+handoff (`delegated`) and an empty project (`empty`, plus the new `new-session`).
+
+- **No visible author rows.** Every identity change is already named where it
+  happens: delegation rows carry the task and `Subagent n / N · status`, and the
+  subagent detail pins that identity above a region named after it. Role
+  headings stay assistive-only so a short exchange keeps its rhythm. The one
+  misattribution was a fixture artifact: the fan-out task's detail opened with
+  the parent's instructions as a pink user bubble. The Runtime never records a
+  user message for a delegated Run (`reducer.open` only emits the root's
+  opening or resume input; child reducers have none), so the item is removed.
+- **Starters.** Slash commands gain an owner-declared `starter` flag
+  (`SlashCommandSpec`, and `ComposerSlashHint` in `@flame/component-sdk`). Goal
+  marks `/goal` while a goal provider is selected; coding-prompts marks
+  `/explain`, the one prompt that needs only the project. `composerStarters`
+  contributes at most two to `chat.empty`, shown only when the agent can accept
+  input, Runtime commands are available and providers are set up. Choosing one
+  starts the blank draft as `<command> ` through `startSlashCommand(command)` and
+  focuses the Composer. A draft (text or attachments) hides them with
+  `visibility: hidden` and `inert`; unmounting moved the centered Composer 24px
+  under the first keystroke.
+
+Verified in the Chromium lab: `new-session` offers both starters with their
+labels on the Composer text edge (402.5px both); `/goal ` turns on Goal mode,
+`/explain ` sends as `/explain runtime/session/store.go`; caret ends after the
+command; the Composer top holds at 427px through choosing, typing and clearing,
+and the starters return on a blank draft. `without=coding-prompts`,
+`without=goals` and both leave one, the other and none; `empty`, `idle` and
+`runtime-down` show none. At 420px in English and Chinese dark they wrap one per
+line on the same edge. The delegated fan-out detail now starts with the
+subagent's answer (no user bubble; region named for the task).
+
+Not covered: native Wails, a live Runtime with real plugin toggling in the
+Plugins pane, and screen-reader passes over the starters group.
+
+## Reading and copying while a reply streams (2026-12-03)
+
+While a later turn ran, every earlier message's action row was `visibility: hidden`,
+so keyboard and touch could not copy a previous answer; only the pointer context
+menu could. Settled messages now keep their row at hover, focus or touch reveal
+during a run, and edit and regenerate step out until the transcript's run settles
+(`runActive` in the message context, from the same `isRunning` the row uses).
+
+The Copy menu offered `Copy Markdown` and `Copy plain text`, but every message
+that exposes Copy carries only its own text blocks, so both items wrote the same
+bytes: an answer's "plain text" kept its `##`, table pipes and fences. Copy is now
+one action that writes the message's source through the shared `useCopy` receipt,
+in the row and the context menu. Rendered plain text comes from selecting it,
+which the Markdown copy owner already converts. The four copy-format keys are
+removed from the eight catalogs.
+
+The Lab's `long-content` and `delegated` states accept `stream-arrival`: a rich
+reply (table, Go code, Mermaid, footnotes) or root narration arrives in 24-character
+deltas every 80 ms. Chromium, through the whole stream: a selected table cell in
+the previous answer and its scroll position stayed put; keyboard Copy on that
+answer wrote its 3,206-character Markdown and kept focus on Copy; Copy code wrote
+the 25 code lines without fence or language; the latest-content control landed at
+the end with focus on the Conversation region. With a finished task's detail open
+at scrollTop 1200 and a selected word, root narration grew the conversation from
+1,194 to 1,474 px while it followed its own end; the detail kept its offset and
+selection. Rendering the reply in view while typing in the Composer produced no
+long tasks and a 17 ms worst frame; input event durations matched the idle
+baseline (p50 40 ms, p95 64 ms under synthetic bursts), so no rendering change was
+made. Not covered: a delegated task streaming while the main conversation is read
+from above, and native Wails.
+
 ## Read validation where it occurs and return during loading (2026-12-03)
 
 The checklist was replayed from the conversation through recorded evidence,

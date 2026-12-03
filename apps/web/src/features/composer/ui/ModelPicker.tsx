@@ -16,6 +16,7 @@ import { useRecentModelsStore, type RecentModel } from "@/features/composer/adap
 import { AgentComposerChip } from "@/ui/agent/index";
 import { useSetComposerModelPreference } from "@/features/composer/public/modelPreference";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
+import { useComposer } from "@/features/composer/public/composer";
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
 
 function modelItemId(model: SelectableModel): string {
@@ -28,6 +29,7 @@ function modelGroups(
   models: readonly SelectableModel[],
   selection: Selection | undefined,
   recent: readonly RecentModel[],
+  carriesImages: boolean,
   t: Translate,
 ): CatalogPickerGroup[] {
   const byProvider = new Map<string, SelectableModel[]>();
@@ -43,6 +45,11 @@ function modelGroups(
     label: model.label,
     caption: showProvider ? providerDisplayName(model.provider) : undefined,
     title: modelCapabilities(model, t) || undefined,
+    // Only the capability the draft depends on is spelled out; the rest stays in the hint.
+    description:
+      carriesImages && !model.acceptsInput("image")
+        ? t("composer.attachImage.unsupported")
+        : undefined,
     leading: <ProviderIcon provider={model.provider} size="md" />,
     keywords: [model.provider, model.id],
     active: model.provider === selection?.provider && model.id === selection.modelId,
@@ -121,9 +128,13 @@ export function ModelPicker() {
   const selected = selection?.model;
   const recent = useRecentModelsStore((state) => state.recent);
   const remember = useRecentModelsStore((state) => state.remember);
+  const composer = useComposer();
+  const leading = composer.useAttachments("beforeEditor");
+  const trailing = composer.useAttachments("afterEditor");
+  const carriesImages = [...leading, ...trailing].some((part) => part.kind === "image");
   const groups = useMemo(
-    () => modelGroups(models ?? [], selection, recent, t),
-    [models, recent, selection, t],
+    () => modelGroups(models ?? [], selection, recent, carriesImages, t),
+    [models, recent, selection, carriesImages, t],
   );
   const modelsByItemId = useMemo(
     () => new Map((models ?? []).map((model) => [modelItemId(model), model])),

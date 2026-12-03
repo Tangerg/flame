@@ -1,6 +1,7 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
+import { clsx } from "clsx";
 import { ContentVisibility } from "@/ui/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import { sessionDisplayTitle, useActiveSession } from "@/features/agent/public/session";
@@ -73,7 +74,11 @@ export function ConversationPane({
       role="region"
       aria-label={t("shell.region.conversation")}
       data-focus-inset=""
-      {...stylex.props(sh.paneNarrow, paneStyles.conversation, hidden && paneStyles.inactiveView)}
+      className={clsx(
+        "agent-conversation-pane",
+        stylex.props(sh.paneNarrow, paneStyles.conversation, hidden && paneStyles.inactiveView)
+          .className,
+      )}
     >
       <ContentVisibility visible={!hidden} fallbackFocus={fallbackFocus}>
         <ConversationContent ready={ready} sessionId={sessionId} />

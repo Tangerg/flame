@@ -13,7 +13,7 @@ import { type Message } from "@/features/agent/public/sessionView";
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { ContextMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { useCopy, vocab } from "@flame/ui";
 import {
   editAndRerunMessage,
   forkFromMessage,
@@ -21,9 +21,8 @@ import {
   restoreCheckpoint,
 } from "@/features/chat/message-actions/public/messageActions";
 import { useMessageContext } from "@/features/chat/public/messageContext";
-import { messageCopyPayloads } from "@/features/chat/message-actions/public/copyPayloads";
+import { messageCopyText } from "@/features/chat/message-actions/public/copyPayloads";
 import { messageContextMenuModel } from "@/features/chat/message-actions/public/contextMenu";
-import { writeToClipboard } from "@/lib/clipboard";
 import { useT } from "@/lib/i18n/index";
 import { runtimeCapability } from "@/features/connection/public/capabilities";
 import {
@@ -118,11 +117,12 @@ export function MessageContextMenu({ msg, label, children }: Props) {
   const afterClose = useRef<{ run: (() => void) | undefined } | null>(null);
   const selectionActions = useTextSelectionActions();
   const [selection, setSelection] = useState<TextSelectionInvocation | null>(null);
-  const copy = messageCopyPayloads(msg);
+  const copyText = messageCopyText(msg);
+  const copy = useCopy(copyText, t("msgActions.copy"));
   const canRestoreFilesBeforeRun =
     useHasPrecedingRootRun(msg.runId) && runtimeCapability(runtimeAccess, "checkpoints");
   const conversation = useActiveConversationMessages();
-  const menu = messageContextMenuModel({ msg, copy, canRestoreFilesBeforeRun, conversation });
+  const menu = messageContextMenuModel({ msg, copyText, canRestoreFilesBeforeRun, conversation });
 
   return (
     <ContextMenu.Root
@@ -159,28 +159,9 @@ export function MessageContextMenu({ msg, label, children }: Props) {
               {action.label}
             </ContextMenu.IconItem>
           ))}
-        {menu.copyMarkdown && (
-          <ContextMenu.IconItem
-            glyph={iconGlyph("copy")}
-            onSelect={() =>
-              void writeToClipboard(messages.show, copy.markdown || copy.plain, {
-                successLabel: t("msgActions.copiedMarkdown"),
-              })
-            }
-          >
-            {t("msgActions.copyMarkdown")}
-          </ContextMenu.IconItem>
-        )}
-        {menu.copyPlain && (
-          <ContextMenu.IconItem
-            glyph={iconGlyph("copy")}
-            onSelect={() =>
-              void writeToClipboard(messages.show, copy.plain, {
-                successLabel: t("msgActions.copiedPlain"),
-              })
-            }
-          >
-            {t("msgActions.copyPlain")}
+        {menu.copy && (
+          <ContextMenu.IconItem glyph={iconGlyph("copy")} onSelect={() => void copy()}>
+            {t("msgActions.copy")}
           </ContextMenu.IconItem>
         )}
         {menu.user.visible && (

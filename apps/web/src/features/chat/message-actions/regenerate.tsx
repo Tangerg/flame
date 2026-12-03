@@ -4,7 +4,7 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
-import { useCurrentMessage } from "@/features/chat/public/messageContext";
+import { useMessageContext } from "@/features/chat/public/messageContext";
 import { canRegenerateMessage } from "@/features/chat/message-actions/application/messageActionAvailability";
 import { regenerateMessage } from "@/features/chat/message-actions/public/messageActions";
 import { MessageActionButton } from "@/features/chat/message-actions/MessageActionButton";
@@ -15,9 +15,9 @@ function RegenerateButton() {
   const composerAccess = useComposer();
 
   const t = useT();
-  const msg = useCurrentMessage();
+  const { message: msg, runActive } = useMessageContext();
   const messages = useActiveConversationMessages();
-  if (!canRegenerateMessage(msg, messages)) return null;
+  if (runActive || !canRegenerateMessage(msg, messages)) return null;
 
   return (
     <MessageActionButton

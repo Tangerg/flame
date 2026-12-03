@@ -9,6 +9,13 @@ export type UiDensity = (typeof UI_DENSITY_MODES)[number];
 
 export const DEFAULT_UI_DENSITY: UiDensity = "comfortable";
 
+// Islands inset the reading surfaces from a darker window floor; classic joins them at a seam.
+export const APP_LAYOUTS = ["islands", "classic"] as const;
+
+export type AppLayout = (typeof APP_LAYOUTS)[number];
+
+export const DEFAULT_APP_LAYOUT: AppLayout = "islands";
+
 export const DEFAULT_CONTRAST = 25;
 
 export const DEFAULT_ACCENT = FLAME_ORANGE;
@@ -29,6 +36,7 @@ interface CustomTheme {
 export interface AppearancePreference {
   theme: ColorThemeId;
   visualStyle: VisualStyleId;
+  layout: AppLayout;
   accent: string;
   customTheme: CustomTheme;
   contrast: number;
@@ -47,6 +55,7 @@ export interface AppearancePreference {
 export interface AppearanceEdit {
   setTheme: (theme: ColorThemeId) => void;
   setVisualStyle: (visualStyle: VisualStyleId) => void;
+  setLayout: (layout: AppLayout) => void;
   setAccent: (accent: string) => void;
   setCustomTheme: (colors: Readonly<CustomTheme>) => boolean;
   setContrast: (contrast: number) => void;
@@ -69,6 +78,7 @@ export function defaultAppearance(): AppearancePreference {
   return {
     theme: SYSTEM_THEME,
     visualStyle: "flame",
+    layout: DEFAULT_APP_LAYOUT,
     accent: DEFAULT_ACCENT,
     customTheme: { ...DEFAULT_CUSTOM_THEME },
     contrast: DEFAULT_CONTRAST,
