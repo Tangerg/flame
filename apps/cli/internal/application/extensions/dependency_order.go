@@ -13,7 +13,7 @@ type ResolutionIssue struct {
 
 type dependencyResolution struct {
 	plugins []Plugin
-	order   []Plugin
+	order   []string
 	issues  []ResolutionIssue
 }
 
@@ -32,7 +32,6 @@ func resolve(plugins []Plugin) dependencyResolution {
 type dependencyResolver struct {
 	counts     map[string]int
 	index      map[string]int
-	byID       map[string]Plugin
 	skipped    map[string]error
 	resolution dependencyResolution
 }
@@ -40,31 +39,28 @@ type dependencyResolver struct {
 func newDependencyResolver(plugins []Plugin) *dependencyResolver {
 	resolver := &dependencyResolver{
 		counts: make(map[string]int, len(plugins)), index: make(map[string]int, len(plugins)),
-		byID: make(map[string]Plugin, len(plugins)), skipped: make(map[string]error),
+		skipped: make(map[string]error),
 	}
 	for i, plugin := range plugins {
 		resolver.counts[plugin.ID]++
 		if _, exists := resolver.index[plugin.ID]; !exists {
 			resolver.index[plugin.ID] = i
-			resolver.byID[plugin.ID] = clonePlugin(plugin)
 		}
 	}
 	return resolver
 }
 
 func (d *dependencyResolver) collectCandidates(plugins []Plugin) {
-	included := make(map[string]struct{}, len(plugins))
-	for _, plugin := range plugins {
-		if _, exists := included[plugin.ID]; exists {
+	for i, plugin := range plugins {
+		if d.index[plugin.ID] != i {
 			continue
 		}
-		included[plugin.ID] = struct{}{}
 		d.resolution.plugins = append(d.resolution.plugins, clonePlugin(plugin))
 		if d.counts[plugin.ID] > 1 {
 			d.skipped[plugin.ID] = fmt.Errorf("extensions: plugin id %q is declared %d times", plugin.ID, d.counts[plugin.ID])
 			continue
 		}
-		if err := ValidateManifest(plugin); err != nil {
+		if err := validateManifest(plugin); err != nil {
 			d.skipped[plugin.ID] = err
 		}
 	}
@@ -133,7 +129,7 @@ func (d *dependencyResolver) resolveOrder(degree map[string]int, dependents map[
 		slices.SortStableFunc(ready, func(a, b string) int { return d.index[a] - d.index[b] })
 		id := ready[0]
 		ready = ready[1:]
-		d.resolution.order = append(d.resolution.order, clonePlugin(d.byID[id]))
+		d.resolution.order = append(d.resolution.order, id)
 		for _, dependent := range dependents[id] {
 			degree[dependent]--
 			if degree[dependent] == 0 {

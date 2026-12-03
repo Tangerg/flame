@@ -21,22 +21,13 @@ type localExtensions struct {
 	commandsChanged func()
 }
 
-func (e *localExtensions) registerCommands(add func(owner string, descriptor extensions.CommandDescriptor, run func(string, func()), available func() extensions.CommandAvailability) error) {
+func (e *localExtensions) registerCommands(catalog *commandCatalog) {
 	for _, contributed := range e.host.Commands() {
-		command := contributed.Command
-		pluginID := contributed.PluginID
-		var available func() extensions.CommandAvailability
-		if command.Available != nil {
-			available = func() extensions.CommandAvailability {
-				return command.Available(extensions.CommandRequest{
-					Workspace: e.session.current.Workspace.Path, SessionID: e.session.current.ID,
-					LocalDirectory: authoringDirectory(e.localDirectory, e.session.current.Workspace.Path),
-				})
-			}
-		}
-		if err := add(pluginID, command.Descriptor,
-			func(argument string, accept func()) { e.executeCommand(pluginID, command, argument, accept) },
-			available,
+		if err := catalog.add(contributed.PluginID, contributed.Command.Descriptor,
+			func(argument string, accept func()) {
+				e.executeCommand(contributed.PluginID, contributed.Command, argument, accept)
+			},
+			nil,
 		); err != nil {
 			e.notify(err.Error())
 		}

@@ -3,17 +3,25 @@ package extensions
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 )
 
-func ValidateManifest(plugin Plugin) error {
+const HostNamespace = "terminal"
+
+type Plugin struct {
+	ID       string
+	Version  string
+	Source   string
+	Requires []string
+	Commands []SlashCommand
+}
+
+func validateManifest(plugin Plugin) error {
 	id := plugin.ID
-	if !packagefile.ValidName(id) || ReservedPluginID(id) {
+	if !packagefile.ValidName(id) || id == HostNamespace || strings.HasPrefix(id, HostNamespace+".") {
 		return fmt.Errorf("extensions: invalid local package name %q", id)
-	}
-	if plugin.Setup == nil {
-		return fmt.Errorf("extensions: plugin %q has no setup", id)
 	}
 	return validateDependencies(id, plugin.Requires)
 }
@@ -37,5 +45,9 @@ func validateDependencies(pluginID string, dependencies []string) error {
 
 func clonePlugin(plugin Plugin) Plugin {
 	plugin.Requires = slices.Clone(plugin.Requires)
+	plugin.Commands = slices.Clone(plugin.Commands)
+	for i := range plugin.Commands {
+		plugin.Commands[i].Descriptor.Aliases = slices.Clone(plugin.Commands[i].Descriptor.Aliases)
+	}
 	return plugin
 }

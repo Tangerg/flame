@@ -133,13 +133,7 @@ func (a *app) registerCommands() {
 			a.message(err.Error())
 		}
 	}
-	a.extensions.registerCommands(func(owner string, descriptor extensions.CommandDescriptor, run func(string, func()), available func() extensions.CommandAvailability) error {
-		var evaluate func(*app) extensions.CommandAvailability
-		if available != nil {
-			evaluate = func(*app) extensions.CommandAvailability { return available() }
-		}
-		return a.commands.add(owner, descriptor, run, evaluate)
-	})
+	a.extensions.registerCommands(&a.commands)
 	a.screens.plugins.registerViewCommands(a)
 }
 

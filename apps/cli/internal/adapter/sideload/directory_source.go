@@ -317,19 +317,8 @@ func compilePlugin(directory, manifestPath string, manifest packagefile.Manifest
 	}
 	return extensions.Plugin{
 		ID: manifest.Name, Version: manifest.Version, Source: manifestPath,
-		Requires: declared.Requires, Setup: contributeCommands(commands),
+		Requires: declared.Requires, Commands: commands,
 	}, nil
-}
-
-func contributeCommands(commands []extensions.SlashCommand) func(*extensions.Scope) error {
-	return func(scope *extensions.Scope) error {
-		for _, command := range commands {
-			if err := scope.ContributeCommand(command); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
 }
 
 func resolveEntry(directory, entry string) (executableSource, string, error) {

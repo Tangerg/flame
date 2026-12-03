@@ -89,16 +89,11 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 		}
 	}
 
-	extensionHost := extensions.NewHost()
-	defer func() { runErr = errors.Join(runErr, extensionHost.Close()) }()
 	discovered, err := extensions.Discover(ctx, cfg.PluginSources...)
 	if err != nil {
 		return err
 	}
-	results, err := extensionHost.Activate(discovered.Plugins)
-	if err != nil {
-		return err
-	}
+	extensionHost, results := extensions.NewHost(discovered.Plugins)
 
 	images, _ := host.(program.ImageHost)
 	var active *app

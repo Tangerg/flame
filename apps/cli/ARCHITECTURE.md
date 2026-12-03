@@ -190,11 +190,11 @@ executable and slash commands. Its command request carries the Runtime workspace
 reference and the local authoring directory separately.
 
 `application/extensions` owns local command identity, argument cardinality,
-availability, request snapshots, results, dependency ordering and lifetime.
-Each Host creates its private command registry. The Host retains command and
-alias ownership, preserves registration order, and releases registrations
-during rollback, unload, reload, and final close. Terminal cancels
-provider-owned executions before changing that provider's lifecycle.
+request snapshots, results and dependency ordering. The Host publishes a
+package's declared commands together after checking its dependencies, names
+and aliases. Unloading removes the package and its dependents. Reload appends
+their commands in dependency order after packages that stayed active.
+Terminal cancels provider-owned executions before changing that provider's lifecycle.
 
 `adapter/sideload` reads trusted local packages and translates bounded process
 I/O into this command contract without importing terminal delivery. Built-in

@@ -8,10 +8,7 @@ import (
 	"sync"
 )
 
-var (
-	ErrPluginNotFound = errors.New("extensions: plugin not found")
-	errHostClosed     = errors.New("extensions: host is closed")
-)
+var ErrPluginNotFound = errors.New("extensions: plugin not found")
 
 type LifecyclePhase string
 
@@ -38,115 +35,84 @@ type Status struct {
 }
 
 type Host struct {
-	lifecycleMu sync.Mutex
-	stateMu     sync.RWMutex
-	registry    *commandRegistry
-	plugins     map[string]Plugin
-	loaded      map[string]*loadedPlugin
-	states      map[string]LifecycleResult
-	order       []string
-	phase       hostPhase
-	closeErr    error
+	plugins map[string]Plugin
+	order   []string // Dependency order is fixed at discovery.
+
+	mu     sync.RWMutex
+	loaded []string // Reloaded packages follow those that stayed active.
+	issues map[string]LifecycleResult
 }
 
-type hostPhase uint8
-
-const (
-	hostIdle hostPhase = iota
-	hostActive
-	hostClosed
-)
-
-func NewHost() *Host {
-	return &Host{
-		registry: new(commandRegistry),
-		plugins:  make(map[string]Plugin),
-		loaded:   make(map[string]*loadedPlugin),
-		states:   make(map[string]LifecycleResult),
-	}
-}
-
-func (h *Host) Commands() []OwnedCommand { return h.registry.commands() }
-
-func (h *Host) Activate(plugins []Plugin) ([]LifecycleResult, error) {
-	h.lifecycleMu.Lock()
-	defer h.lifecycleMu.Unlock()
-	h.stateMu.Lock()
-	if h.phase == hostClosed {
-		h.stateMu.Unlock()
-		return nil, errHostClosed
-	}
-	if h.phase == hostActive {
-		h.stateMu.Unlock()
-		return nil, errors.New("extensions: host is already activated")
-	}
-	h.phase = hostActive
-
+func NewHost(plugins []Plugin) (*Host, []LifecycleResult) {
 	resolved := resolve(plugins)
+	h := &Host{
+		plugins: make(map[string]Plugin, len(resolved.plugins)),
+		order:   resolved.order,
+		issues:  make(map[string]LifecycleResult),
+	}
 	for _, plugin := range resolved.plugins {
-		h.plugins[plugin.ID] = clonePlugin(plugin)
-		h.states[plugin.ID] = LifecycleResult{PluginID: plugin.ID, Phase: PluginAvailable}
+		h.plugins[plugin.ID] = plugin
 	}
+	results := make([]LifecycleResult, 0, len(resolved.plugins))
 	for _, issue := range resolved.issues {
-		h.states[issue.PluginID] = LifecycleResult{PluginID: issue.PluginID, Phase: PluginSkipped, Err: issue.Err}
+		results = append(results, h.recordIssue(issue.PluginID, PluginSkipped, issue.Err))
 	}
-	for _, plugin := range resolved.order {
-		h.order = append(h.order, plugin.ID)
-	}
-	order := slices.Clone(h.order)
-	h.stateMu.Unlock()
-
-	results := make([]LifecycleResult, 0, len(plugins))
-	for _, issue := range resolved.issues {
-		results = append(results, LifecycleResult{PluginID: issue.PluginID, Phase: PluginSkipped, Err: issue.Err})
-	}
-	for _, id := range order {
+	for _, id := range h.order {
 		results = append(results, h.load(id))
 	}
-	return results, nil
+	return h, results
+}
+
+func (h *Host) Commands() []OwnedCommand {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	var result []OwnedCommand
+	for _, id := range h.loaded {
+		for _, command := range h.plugins[id].Commands {
+			command.Descriptor.Aliases = slices.Clone(command.Descriptor.Aliases)
+			result = append(result, OwnedCommand{PluginID: id, Command: command})
+		}
+	}
+	return result
 }
 
 func (h *Host) Statuses() []Status {
-	h.stateMu.RLock()
-	defer h.stateMu.RUnlock()
+	h.mu.RLock()
+	defer h.mu.RUnlock()
 	statuses := make([]Status, 0, len(h.plugins))
-	seen := make(map[string]struct{}, len(h.plugins))
+	seen := make(map[string]bool, len(h.order))
 	for _, id := range h.order {
-		statuses = append(statuses, h.statusLocked(id))
-		seen[id] = struct{}{}
+		statuses = append(statuses, h.status(id))
+		seen[id] = true
 	}
 	for id := range h.plugins {
-		if _, exists := seen[id]; !exists {
-			statuses = append(statuses, h.statusLocked(id))
+		if !seen[id] {
+			statuses = append(statuses, h.status(id))
 		}
 	}
-	slices.SortStableFunc(statuses[len(h.order):], func(a, b Status) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(statuses[len(h.order):], func(a, b Status) int { return strings.Compare(a.ID, b.ID) })
 	return statuses
 }
 
-func (h *Host) statusLocked(id string) Status {
+func (h *Host) status(id string) Status {
 	plugin := h.plugins[id]
-	state := h.states[id]
-	detail := ""
-	if state.Err != nil {
-		detail = state.Err.Error()
+	status := Status{
+		ID: id, Version: plugin.Version, Requires: slices.Clone(plugin.Requires), Source: plugin.Source,
+		Phase: PluginAvailable,
 	}
-	return Status{
-		ID: plugin.ID, Version: plugin.Version, Requires: slices.Clone(plugin.Requires), Source: plugin.Source,
-		Phase: state.Phase, Detail: detail,
+	if issue, found := h.issues[id]; found {
+		status.Phase, status.Detail = issue.Phase, issue.Err.Error()
+	} else if slices.Contains(h.loaded, id) {
+		status.Phase = PluginLoaded
 	}
+	return status
 }
 
 func (h *Host) Affected(id string) ([]string, error) {
-	h.stateMu.RLock()
-	defer h.stateMu.RUnlock()
-	if h.phase == hostClosed {
-		return nil, errHostClosed
+	closure, err := h.dependentClosure(id)
+	if err != nil {
+		return nil, err
 	}
-	if _, exists := h.plugins[id]; !exists {
-		return nil, fmt.Errorf("%w: %s", ErrPluginNotFound, id)
-	}
-	closure := h.dependentClosureLocked(id)
 	affected := make([]string, 0, len(closure))
 	for _, candidate := range h.order {
 		if closure[candidate] {
@@ -154,68 +120,49 @@ func (h *Host) Affected(id string) ([]string, error) {
 			delete(closure, candidate)
 		}
 	}
-	remaining := make([]string, 0, len(closure))
+	unresolved := len(affected)
 	for candidate := range closure {
-		remaining = append(remaining, candidate)
+		affected = append(affected, candidate)
 	}
-	slices.Sort(remaining)
-	return append(affected, remaining...), nil
+	slices.Sort(affected[unresolved:])
+	return affected, nil
 }
 
 func (h *Host) Reload(id string) ([]LifecycleResult, error) {
-	h.lifecycleMu.Lock()
-	defer h.lifecycleMu.Unlock()
-	h.stateMu.Lock()
-	if h.phase == hostClosed {
-		h.stateMu.Unlock()
-		return nil, errHostClosed
+	closure, err := h.dependentClosure(id)
+	if err != nil {
+		return nil, err
 	}
-	if _, exists := h.plugins[id]; !exists {
-		h.stateMu.Unlock()
-		return nil, fmt.Errorf("%w: %s", ErrPluginNotFound, id)
-	}
-	closure := h.dependentClosureLocked(id)
-	order := slices.Clone(h.order)
-	h.stateMu.Unlock()
-	if err := h.unloadSet(closure); err != nil {
-		return nil, fmt.Errorf("reload plugin %q: %w", id, err)
-	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.unload(closure)
 	results := make([]LifecycleResult, 0, len(closure))
-	for _, candidate := range order {
+	for _, candidate := range h.order {
 		if closure[candidate] {
 			results = append(results, h.load(candidate))
 		}
 	}
 	if len(results) == 0 {
-		h.stateMu.RLock()
-		state := h.states[id]
-		h.stateMu.RUnlock()
-		if state.Err == nil {
-			state.Err = errors.New("extensions: plugin is not in the resolved dependency graph")
-		}
-		return []LifecycleResult{state}, nil
+		return []LifecycleResult{h.issues[id]}, nil
 	}
 	return results, nil
 }
 
 func (h *Host) Unload(id string) error {
-	h.lifecycleMu.Lock()
-	defer h.lifecycleMu.Unlock()
-	h.stateMu.Lock()
-	if h.phase == hostClosed {
-		h.stateMu.Unlock()
-		return errHostClosed
+	closure, err := h.dependentClosure(id)
+	if err != nil {
+		return err
 	}
-	if _, exists := h.plugins[id]; !exists {
-		h.stateMu.Unlock()
-		return fmt.Errorf("%w: %s", ErrPluginNotFound, id)
-	}
-	closure := h.dependentClosureLocked(id)
-	h.stateMu.Unlock()
-	return h.unloadSet(closure)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.unload(closure)
+	return nil
 }
 
-func (h *Host) dependentClosureLocked(id string) map[string]bool {
+func (h *Host) dependentClosure(id string) (map[string]bool, error) {
+	if _, found := h.plugins[id]; !found {
+		return nil, fmt.Errorf("%w: %s", ErrPluginNotFound, id)
+	}
 	closure := map[string]bool{id: true}
 	for changed := true; changed; {
 		changed = false
@@ -229,101 +176,58 @@ func (h *Host) dependentClosureLocked(id string) map[string]bool {
 			}
 		}
 	}
-	return closure
+	return closure, nil
 }
 
-type pluginDisposal struct {
-	id     string
-	loaded *loadedPlugin
-}
-
-func (h *Host) unloadSet(ids map[string]bool) error {
-	h.stateMu.Lock()
-	var disposables []pluginDisposal
-	for _, id := range slices.Backward(h.order) {
-		if !ids[id] {
-			continue
-		}
-		if loaded := h.loaded[id]; loaded != nil {
-			disposables = append(disposables, pluginDisposal{id: id, loaded: loaded})
-			delete(h.loaded, id)
-		}
-		h.states[id] = LifecycleResult{PluginID: id, Phase: PluginAvailable}
-	}
-	h.stateMu.Unlock()
-	var failures []error
-	for _, disposable := range disposables {
-		if err := disposable.loaded.dispose(); err != nil {
-			failure := fmt.Errorf("unload plugin %q: %w", disposable.id, err)
-			failures = append(failures, failure)
-			h.stateMu.Lock()
-			h.states[disposable.id] = LifecycleResult{PluginID: disposable.id, Phase: PluginFailed, Err: failure}
-			h.stateMu.Unlock()
+func (h *Host) unload(ids map[string]bool) {
+	h.loaded = slices.DeleteFunc(h.loaded, func(id string) bool { return ids[id] })
+	// Discovery failures stay visible even when the package cannot be activated.
+	for _, id := range h.order {
+		if ids[id] {
+			delete(h.issues, id)
 		}
 	}
-	return errors.Join(failures...)
 }
 
 func (h *Host) load(id string) LifecycleResult {
-	h.stateMu.Lock()
-	plugin, exists := h.plugins[id]
-	if !exists {
-		h.stateMu.Unlock()
-		return LifecycleResult{PluginID: id, Phase: PluginFailed, Err: fmt.Errorf("%w: %s", ErrPluginNotFound, id)}
-	}
-	if loaded := h.loaded[id]; loaded != nil {
-		result := LifecycleResult{PluginID: id, Phase: PluginLoaded}
-		h.states[id] = result
-		h.stateMu.Unlock()
-		return result
-	}
+	plugin := h.plugins[id]
 	for _, dependency := range plugin.Requires {
-		if h.loaded[dependency] == nil {
-			result := LifecycleResult{
-				PluginID: id, Phase: PluginSkipped,
-				Err: fmt.Errorf("extensions: plugin %q requires inactive plugin %q", id, dependency),
-			}
-			h.states[id] = result
-			h.stateMu.Unlock()
-			return result
+		if !slices.Contains(h.loaded, dependency) {
+			return h.recordIssue(id, PluginSkipped, fmt.Errorf("extensions: plugin %q requires inactive plugin %q", id, dependency))
 		}
 	}
-	h.stateMu.Unlock()
-	loaded, err := load(h.registry, plugin)
-	h.stateMu.Lock()
-	defer h.stateMu.Unlock()
-	if err != nil {
-		result := LifecycleResult{PluginID: id, Phase: PluginFailed, Err: err}
-		h.states[id] = result
-		return result
+	if err := h.checkCommands(plugin); err != nil {
+		return h.recordIssue(id, PluginFailed, fmt.Errorf("load plugin %q: %w", id, err))
 	}
-	h.loaded[id] = loaded
-	result := LifecycleResult{PluginID: id, Phase: PluginLoaded}
-	h.states[id] = result
-	return result
+	h.loaded = append(h.loaded, id)
+	return LifecycleResult{PluginID: id, Phase: PluginLoaded}
 }
 
-func (h *Host) Close() error {
-	if h == nil {
-		return nil
+func (h *Host) checkCommands(plugin Plugin) error {
+	owners := make(map[string]string)
+	for _, id := range h.loaded {
+		for _, command := range h.plugins[id].Commands {
+			for _, identity := range command.Descriptor.Identities() {
+				owners[identity] = id
+			}
+		}
 	}
-	h.lifecycleMu.Lock()
-	defer h.lifecycleMu.Unlock()
-	h.stateMu.Lock()
-	if h.phase == hostClosed {
-		err := h.closeErr
-		h.stateMu.Unlock()
-		return err
+	for _, command := range plugin.Commands {
+		if err := command.validate(); err != nil {
+			return err
+		}
+		for _, identity := range command.Descriptor.Identities() {
+			if owner, taken := owners[identity]; taken {
+				return fmt.Errorf("extensions: plugin %q cannot contribute command identity %q; owned by %q", plugin.ID, identity, owner)
+			}
+			owners[identity] = plugin.ID
+		}
 	}
-	all := make(map[string]bool, len(h.plugins))
-	for id := range h.plugins {
-		all[id] = true
-	}
-	h.phase = hostClosed
-	h.stateMu.Unlock()
-	err := h.unloadSet(all)
-	h.stateMu.Lock()
-	h.closeErr = err
-	h.stateMu.Unlock()
-	return err
+	return nil
+}
+
+func (h *Host) recordIssue(id string, phase LifecyclePhase, err error) LifecycleResult {
+	result := LifecycleResult{PluginID: id, Phase: phase, Err: err}
+	h.issues[id] = result
+	return result
 }
