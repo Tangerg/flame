@@ -1,7 +1,7 @@
 package conversation
 
 import (
-	"errors"
+	"cmp"
 	"fmt"
 )
 
@@ -10,46 +10,16 @@ const (
 	MaximumPageRows = 100
 )
 
-var errInvalidPageSize = errors.New("catalog page size is invalid")
-
-type pageSizeKind uint8
-
-const (
-	defaultPageSize pageSizeKind = iota + 1
-	explicitPageSize
-)
-
-type PageSize struct {
-	kind pageSizeKind
-	rows int
-}
-
-func DefaultPageSize() PageSize { return PageSize{kind: defaultPageSize} }
+// The zero value requests the default catalog page. Explicit limits are checked at input.
+type PageSize struct{ rows int }
 
 func NewPageSize(rows int) (PageSize, error) {
-	if rows <= 0 || rows > MaximumPageRows {
-		return PageSize{}, fmt.Errorf("%w: rows must be between 1 and %d", errInvalidPageSize, MaximumPageRows)
+	if rows < 1 || rows > MaximumPageRows {
+		return PageSize{}, fmt.Errorf("catalog page size is invalid: rows must be between 1 and %d", MaximumPageRows)
 	}
-	return PageSize{kind: explicitPageSize, rows: rows}, nil
+	return PageSize{rows: rows}, nil
 }
 
-func MaximumPageSize() PageSize {
-	return PageSize{kind: explicitPageSize, rows: MaximumPageRows}
-}
+func MaximumPageSize() PageSize { return PageSize{rows: MaximumPageRows} }
 
-func (p PageSize) Rows() (int, error) {
-	switch p.kind {
-	case defaultPageSize:
-		if p.rows != 0 {
-			return 0, fmt.Errorf("%w: default carries rows", errInvalidPageSize)
-		}
-		return DefaultPageRows, nil
-	case explicitPageSize:
-		if p.rows <= 0 || p.rows > MaximumPageRows {
-			return 0, fmt.Errorf("%w: explicit rows must be between 1 and %d", errInvalidPageSize, MaximumPageRows)
-		}
-		return p.rows, nil
-	default:
-		return 0, fmt.Errorf("%w: kind is unknown", errInvalidPageSize)
-	}
-}
+func (p PageSize) Rows() int { return cmp.Or(p.rows, DefaultPageRows) }

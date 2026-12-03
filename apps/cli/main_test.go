@@ -99,6 +99,15 @@ func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 	if len(sessions.Items) != 0 {
 		t.Fatalf("fresh remote Runtime sessions = %d, want 0", len(sessions.Items))
 	}
+	for _, catalog := range []string{"sessions", "runs"} {
+		command := exec.CommandContext(t.Context(), linked, catalog, "ls", "--limit=0", "--json")
+		command.Env = environment
+		output, err := command.CombinedOutput()
+		exit, ok := errors.AsType[*exec.ExitError](err)
+		if !ok || exit.ExitCode() != 1 || !bytes.Contains(output, []byte("rows must be between 1 and 100")) {
+			t.Fatalf("%s accepted or misreported an explicit zero limit: %v\n%s", catalog, err, output)
+		}
+	}
 	entries, err := os.ReadDir(ambientHome)
 	if err != nil || len(entries) != 0 {
 		t.Fatalf("child process changed the ambient product home: %v, %v", entries, err)

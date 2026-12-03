@@ -507,7 +507,7 @@ func observePTYRuntime(t *testing.T, endpoint string) *runtimebinding.Connection
 func readPTYSession(t *testing.T, connection *runtimebinding.Connection) conversation.SessionSnapshot {
 	t.Helper()
 	ctx := t.Context()
-	page, err := connection.ListSessions(ctx, conversation.SessionQuery{PageSize: conversation.DefaultPageSize()})
+	page, err := connection.ListSessions(ctx, conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 1 {
 		t.Fatalf("session catalog = %+v, %v", page, err)
 	}

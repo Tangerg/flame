@@ -92,9 +92,6 @@ type SessionQuery struct {
 }
 
 func (s SessionQuery) Normalize() (SessionQuery, error) {
-	if _, err := s.PageSize.Rows(); err != nil {
-		return SessionQuery{}, fmt.Errorf("session query: %w", err)
-	}
 	if !utf8.ValidString(s.Search) {
 		return SessionQuery{}, errors.New("session query: search is not valid UTF-8")
 	}

@@ -22,7 +22,7 @@ func (a *agent) newSession(ctx context.Context, _ *acp.AgentConn, request *acp.N
 
 func (a *agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp.ListSessionsRequest) (*acp.ListSessionsResponse, error) {
 	cursor, _ := request.Cursor.Get()
-	query := conversation.SessionQuery{Cursor: cursor, PageSize: conversation.DefaultPageSize()}
+	query := conversation.SessionQuery{Cursor: cursor}
 	if cwd, exists := request.Cwd.Get(); exists {
 		resolved, err := a.runtime.Resolve(ctx, cwd)
 		if err != nil {

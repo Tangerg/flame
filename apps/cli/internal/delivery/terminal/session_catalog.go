@@ -132,7 +132,7 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 func (b *sessionBrowser) readSessionCatalog(ctx context.Context, catalog sessionCatalog, depth int) (sessionCatalog, error) {
 	for range depth {
 		page, err := b.runtime.ListSessions(ctx, conversation.SessionQuery{
-			PageSize: conversation.DefaultPageSize(), Cursor: catalog.nextCursor,
+			Cursor: catalog.nextCursor,
 		})
 		if err != nil {
 			return sessionCatalog{}, err

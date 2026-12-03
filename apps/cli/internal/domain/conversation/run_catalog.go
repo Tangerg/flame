@@ -28,9 +28,6 @@ func (r RunQuery) Validate() error {
 	if err := protocol.ValidateWireTree(protocol.ListRunsRequest{Statuses: statuses}); err != nil {
 		return fmt.Errorf("run query statuses %q: %w", r.Statuses, err)
 	}
-	if _, err := r.PageSize.Rows(); err != nil {
-		return fmt.Errorf("run query: %w", err)
-	}
 	return nil
 }
 
