@@ -6322,14 +6322,25 @@ message supplies the word order for all eight catalogs.
   dark at 18 px kept the short row titles. The cancellation buttons named
   the full delegation and each sibling's ordinal. Clicking member 2 of 4
   recorded one cancellation for `run_fan_err` and kept member 1 active.
+- Signed Wails at Actual Size exposed the distinct names in English. After
+  opening Verify, Back and Tab reached its cancellation button. Return
+  moved Verify into Finished and focused its row while Audit stayed active.
+  A pointer click canceled Audit from its detail header and returned focus
+  to All subagents. Back focused the finished Audit row, and Command-L
+  resumed the exact draft. The dark 18 px Chinese scene exposed both
+  localized cancellation names in the native accessibility tree.
+- Canceling Verify inside Audit in Chromium canceled the captured child
+  once and kept Audit open and the draft intact. Focus landed on the
+  message column in both `d1352a65d` and the named-button build. The nested
+  row remains available in the parent reader for the follow-up focus check.
 
 Web typecheck, 933 keys across eight Web locales, 30 plugin catalogs across
 eight locales, bootstrap, component resources, production module linkage,
 93 Web contracts, 26 bundle tests, five Lab documents and `make check-native`
 passed. The signed Wails baseline reproduced the repeated names at Actual
-Size. Candidate Wails keyboard and pointer replay is pending because the Mac
-locked and native window inspection could no longer attach. The fixture
-checks cover the recorded command outcome and focus path.
+Size. The candidate Lab and production Web staging were rebuilt from
+`d6ac7c4a3` for the native replay. The fixture checks cover the recorded
+command outcome and focus path.
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
