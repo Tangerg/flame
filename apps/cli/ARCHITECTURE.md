@@ -314,4 +314,4 @@ Do not create packages for individual actions, interfaces, or DTOs. Merge a sing
 
 ## Verification
 
-Use fresh-root in-memory tests for command syntax and streams, Application tests for workflow ordering, deterministic terminal state/render tests for interaction behavior, and a real PTY only for terminal mode, input decoding, resize, focus, or restoration. Architecture checks enforce dependency direction and framework isolation without freezing private fields, filenames, or package inventories.
+Process tests launch the CLI binary against a packaged Runtime with private data and workspace roots. A loopback model provider supplies responses and controls when the external request completes. Runtime creates the Session, records tool decisions and determines each Run outcome. PTY tests cover terminal modes, input decoding, resize and review interactions. They can read committed results through the Runtime binding. Architecture checks enforce dependency direction and framework isolation.

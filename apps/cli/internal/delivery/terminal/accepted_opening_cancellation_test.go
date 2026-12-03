@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -56,30 +55,8 @@ func TestTerminalCancelsAnAcceptedOpeningBeforeItsFirstEvent(t *testing.T) {
 }
 
 func TestTerminalDistinguishesAnUnconfirmedModelCallFromCancellation(t *testing.T) {
-	dispatched := make(chan struct{}, 1)
-	testDone := t.Context().Done()
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		var payload struct {
-			Tools []struct{} `json:"tools"`
-		}
-		if err := json.UnmarshalRead(request.Body, &payload); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		if len(payload.Tools) != 0 {
-			select {
-			case dispatched <- struct{}{}:
-			case <-request.Context().Done():
-				return
-			}
-		}
-		select {
-		case <-request.Context().Done():
-		case <-testDone:
-		}
-	}))
-	t.Cleanup(provider.Close)
-	connection, session := openTerminalIntegrationRuntime(t, provider.URL)
+	provider, dispatched := runtimefixture.HoldModelCall(t)
+	connection, session := openTerminalIntegrationRuntime(t, provider)
 	releaseSnapshot := make(chan struct{})
 	host, runID := startUnobservedTerminalRun(t, connection, session, "cancel the in-flight model call", releaseSnapshot)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

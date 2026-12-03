@@ -1,10 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"errors"
+	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,11 +15,8 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/terminal"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
-	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
@@ -35,7 +33,8 @@ func TestInteractiveBinaryReturnsTheTerminalIntact(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	binary := buildTestBinary(t)
+	binary := buildProductionBinary(t)
+	endpoint := startTestRuntime(t, "http://127.0.0.1:1")
 
 	for _, test := range []terminalModeCase{
 		{
@@ -58,22 +57,13 @@ func TestInteractiveBinaryReturnsTheTerminalIntact(t *testing.T) {
 			mouse: true, keyboardMode: false,
 		},
 	} {
-		t.Run(test.name, func(t *testing.T) { requireTerminalModeLifecycle(t, binary, test) })
+		t.Run(test.name, func(t *testing.T) { requireTerminalModeLifecycle(t, binary, endpoint, test) })
 	}
 }
 
-func requireTerminalModeLifecycle(t *testing.T, binary string, test terminalModeCase) {
+func requireTerminalModeLifecycle(t *testing.T, binary, endpoint string, test terminalModeCase) {
 	t.Helper()
-	session, err := ptytest.Start(t.Context(), ptytest.Config{
-		Size: ptytest.Size{Cols: 80, Rows: 24}, Env: terminalTestEnvironment(t, test.environment),
-	}, binary, testProcessArguments(test.args...)...)
-	if errors.Is(err, ptytest.ErrUnsupported) {
-		t.Skip("no pty on this platform")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
+	session := startTerminalPTY(t, binary, endpoint, ptytest.Size{Cols: 80, Rows: 24}, test.environment, test.args...)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	if _, err := io.WriteString(session, "\x11"); err != nil {
 		t.Fatal(err)
@@ -109,7 +99,8 @@ func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	binary := buildTestBinary(t)
+	binary := buildProductionBinary(t)
+	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
 	size := ptytest.Size{Cols: 100, Rows: 30}
 
 	for _, test := range []submittedInputCase{
@@ -159,7 +150,7 @@ func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
 			want:  []string{"paste-body末"},
 		},
 	} {
-		t.Run(test.name, func(t *testing.T) { requireSubmittedInputSequence(t, binary, size, test) })
+		t.Run(test.name, func(t *testing.T) { requireSubmittedInputSequence(t, binary, endpoint, size, test) })
 	}
 }
 
@@ -261,26 +252,14 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 	}
 }
 
-func requireSubmittedInputSequence(t *testing.T, binary string, size ptytest.Size, test submittedInputCase) {
+func requireSubmittedInputSequence(t *testing.T, binary, endpoint string, size ptytest.Size, test submittedInputCase) {
 	t.Helper()
-	session, err := ptytest.Start(t.Context(), ptytest.Config{
-		Size: size,
-		Env: terminalTestEnvironment(t, map[string]string{
-			"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8",
-		}),
-	}, binary, testProcessArguments("--mouse=false", "--notifications=false")...)
-	if errors.Is(err, ptytest.ErrUnsupported) {
-		t.Skip("no pty on this platform")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
+	session := startTerminalPTY(t, binary, endpoint, size, nil, "--mouse=false", "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	if written, writeStringErr := io.WriteString(session, test.input); writeStringErr != nil || written != len(test.input) {
 		t.Fatalf("write input = (%d, %v), want %d bytes", written, writeStringErr, len(test.input))
 	}
-	waitForVisibleTerminalText(t, session, "Reproduce the flake")
+	waitForVisibleTerminalText(t, session, "input received")
 	quitInteractiveSession(t, session)
 	screen, err := session.Transcript().Screen()
 	if err != nil {
@@ -298,23 +277,12 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	binary := buildTestBinary(t)
-	session, err := ptytest.Start(t.Context(), ptytest.Config{
-		Size: ptytest.Size{Cols: 96, Rows: 24},
-		Env: terminalTestEnvironment(t, map[string]string{
-			"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8",
-		}),
-	}, binary, testProcessArguments("--mouse=false", "--notifications=false")...)
-	if errors.Is(err, ptytest.ErrUnsupported) {
-		t.Skip("no pty on this platform")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
+	binary := buildProductionBinary(t)
+	endpoint := startModelRuntime(t, runtimefixture.ServeDelegatedApproval)
+	session := startTerminalPTY(t, binary, endpoint, ptytest.Size{Cols: 96, Rows: 24}, nil, "--mouse=false", "--notifications=false")
 
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	if _, err := io.WriteString(session, "resize-hitl-contract\r"); err != nil {
+	if _, err := io.WriteString(session, runtimefixture.ChildApprovalProbe+"\r"); err != nil {
 		t.Fatal(err)
 	}
 	waitForVisibleTerminalText(t, session, "Tool approval")
@@ -338,50 +306,26 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if _, err := io.WriteString(session, "\r"); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "Ran the test 50 times", "$0.0412", "complete")
+	waitForVisibleTerminalText(t, session, "child complete", "enter send", "↑800", "↓400")
+	snapshot := readPTYSession(t, observePTYRuntime(t, endpoint))
+	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Usage.CostUSD == nil || *snapshot.Runs[0].Usage.CostUSD <= 0 {
+		t.Fatalf("missing Run cost in %v", snapshot.Runs)
+	}
+	waitForVisibleTerminalText(t, session, fmt.Sprintf("$%.4f", *snapshot.Runs[0].Usage.CostUSD))
 	quitInteractiveSession(t, session)
 }
-
-const (
-	mixedInterruptPTYScenario = "mixed-interrupt-contract"
-	cancelReentryPTYScenario  = "cancel-reentry-contract"
-)
 
 func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
 	size := ptytest.Size{Cols: 96, Rows: 28}
-	session, err := ptytest.Start(t.Context(), ptytest.Config{
-		Size: size,
-		Env: terminalTestEnvironment(t, map[string]string{
-			"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8",
-			"FLAME_PTY_TEST_SCENARIO": mixedInterruptPTYScenario,
-		}),
-	}, os.Args[0], "-test.run=^TestMixedInterruptPTYRuntime$")
-	if errors.Is(err, ptytest.ErrUnsupported) {
-		t.Skip("no pty on this platform")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
+	binary := buildProductionBinary(t)
+	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, binary, endpoint, size, nil)
 
-	waitForVisibleTerminalText(t, session, "Ask flame")
-	writeTerminalInput(t, session, "exercise mixed interrupts\r")
-	waitForVisibleTerminalText(t, session, "Run contract checks", "Allow once")
-	writeTerminalInput(t, session, strings.Repeat("\x1b[B", 8)+"\r")
-	waitForVisibleTerminalText(t, session, "Edit tool arguments", `"command": "go test ./..."`)
-	writeTerminalInput(t, session, "\x1ba"+`{"command":"go test ./...","count":2}`+"\x13")
-	waitForVisibleTerminalText(t, session, "Edited arguments · one-shot", `"count": 2`)
-	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "Describe intent")
-	writeTerminalInput(t, session, "ship safely\r")
-	waitForVisibleTerminalText(t, session, "Choose platform", "Linux")
-	writeTerminalInput(t, session, "\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration")
-	writeTerminalInput(t, session, " \r")
-	waitForVisibleTerminalText(t, session, "Review interrupts")
+	connection := observePTYRuntime(t, endpoint)
+	pending := stagePTYReview(t, session, connection, "exercise interrupt review", true)
 
 	minimal := ptytest.Size{Cols: 1, Rows: 1}
 	if err := session.Resize(minimal); err != nil {
@@ -391,34 +335,55 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if err := session.Resize(restored); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "Review interrupts", "Submit all decisions")
+	waitForVisibleTerminalText(t, session, "╭─Review interrupts", "Submit all decisions")
 	writeTerminalInput(t, session, "\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration")
-	writeTerminalInput(t, session, "\x1b[B \r")
-	waitForVisibleTerminalText(t, session, "Review interrupts")
+	_, lastIsQuestion := pending[len(pending)-1].(conversation.Question)
+	if !lastIsQuestion {
+		waitForVisibleTerminalText(t, session, "╭─Tool approval", "Approve shell")
+		writeTerminalInput(t, session, "\x1b")
+	}
+	waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "Describe intent", "ship safely")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "PTY HITL contract accepted", "complete")
+	waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "Darwin")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "╭─Question · 3/3", "Choose checks", "Unit", "Integration")
+	writeTerminalInput(t, session, "\x1b[B \r")
+	if !lastIsQuestion {
+		waitForVisibleTerminalText(t, session, "╭─Tool approval", "Approve shell")
+		writeTerminalInput(t, session, "\r")
+	}
+	waitForVisibleTerminalText(t, session, "╭─Review interrupts")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "review completed", "enter send")
+	snapshot := readPTYSession(t, connection)
+	root, ok := snapshot.LatestRun()
+	if !ok || root.Outcome.Status != protocol.OutcomeCompleted {
+		t.Fatalf("reviewed root = %+v", root)
+	}
+	edited, answered := false, false
+	for _, interrupt := range pending {
+		blocks, err := connection.ReadRunTranscript(t.Context(), conversation.InterruptRunID(interrupt))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, block := range blocks {
+			if q := block.Question; q != nil && len(q.Answers) == 3 {
+				answered = slices.Equal(q.Answers[0], []string{"ship safely"}) && slices.Equal(q.Answers[1], []string{"Darwin"}) && slices.Equal(q.Answers[2], []string{"Unit", "Integration"})
+			}
+			if tool := block.Tool; tool != nil && tool.Name == "shell" {
+				edited = tool.Command == "printf edited" && strings.Contains(tool.Output, "edited")
+			}
+		}
+	}
+	if !edited || !answered {
+		t.Fatalf("persisted edited shell = %v, reviewed question answers = %v", edited, answered)
+	}
+	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": endpoint})
+	rules := decodeCommandJSON[protocol.ListApprovalRulesResult](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", snapshot.Session.ID, "--json"), "approval rules")
+	if len(rules.Rules) != 1 || rules.Rules[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Rules[0].Subject.Value != "printf edited" {
+		t.Fatalf("remembered shell scope and subject = %+v", rules.Rules)
+	}
 	quitInteractiveSession(t, session)
-}
-
-func TestMixedInterruptPTYRuntime(t *testing.T) {
-	if os.Getenv("FLAME_PTY_TEST_SCENARIO") != mixedInterruptPTYScenario {
-		return
-	}
-	backend := runtimefixture.New()
-	backend.Instant = true
-	backend.Script = func(string) runtimefixture.Script { return mixedInterruptPTYScript() }
-	profile, err := runtimebinding.NewProfile(runtimefixture.CompleteDiscovery())
-	if err != nil {
-		t.Fatal(err)
-	}
-	directory := t.TempDir()
-	if err := runFixtureTerminal(t.Context(), fixtureTerminalConfig(backend, profile, terminal.Config{
-		OpenWorkbench: func() (*workbench.Store, error) { return openWorkbenchDirectory(directory) },
-		Workspace:     t.TempDir(), Settings: settings.Default(),
-	})); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *testing.T) {
@@ -426,155 +391,131 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 		t.Skip("no pty on this platform")
 	}
 	size := ptytest.Size{Cols: 96, Rows: 28}
-	session, err := ptytest.Start(t.Context(), ptytest.Config{
-		Size: size,
-		Env: terminalTestEnvironment(t, map[string]string{
-			"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8",
-			"FLAME_PTY_TEST_SCENARIO": cancelReentryPTYScenario,
-		}),
-	}, os.Args[0], "-test.run=^TestCancelReentryPTYRuntime$")
-	if errors.Is(err, ptytest.ErrUnsupported) {
-		t.Skip("no pty on this platform")
-	}
+	binary := buildProductionBinary(t)
+	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, binary, endpoint, size, nil)
+
+	connection := observePTYRuntime(t, endpoint)
+	pending := stagePTYReview(t, session, connection, "cancel interrupt review", false)
+	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "canceled", "enter send")
+
+	writeTerminalInput(t, session, "run after cancellation\r")
+	waitForVisibleTerminalText(t, session, "input received", "enter send")
+	snapshot := readPTYSession(t, connection)
+	runs, err := connection.ReadSessionRuns(t.Context(), snapshot.Session.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = session.Close() })
-
-	waitForVisibleTerminalText(t, session, "Ask flame")
-	writeTerminalInput(t, session, "cancel interrupt review\r")
-	waitForVisibleTerminalText(t, session, "Run contract checks", "Allow once")
-	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Describe intent")
-	writeTerminalInput(t, session, "cancel safely\r")
-	waitForVisibleTerminalText(t, session, "Choose platform", "Linux")
-	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Choose checks", "Unit")
-	writeTerminalInput(t, session, " \r")
-	waitForVisibleTerminalText(t, session, "Review interrupts")
-	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "canceled", "Ask flame")
-
-	writeTerminalInput(t, session, "run after cancellation\r")
-	waitForVisibleTerminalText(t, session, "PTY cancellation reentry accepted", "complete")
-	if bytes.Contains(session.Transcript().Bytes(), []byte("PTY cancellation contract violated")) {
-		t.Fatal("canceling the interrupt review resumed the rejected decisions")
+	var outcomes []protocol.RunOutcomeType
+	for _, run := range runs {
+		if run.Lineage.IsRoot() {
+			outcomes = append(outcomes, run.Outcome.Status)
+		}
+	}
+	slices.Sort(outcomes)
+	if !slices.Equal(outcomes, []protocol.RunOutcomeType{protocol.OutcomeCanceled, protocol.OutcomeCompleted}) {
+		t.Fatalf("root outcomes after reentry = %v", outcomes)
+	}
+	for _, interrupt := range pending {
+		blocks, err := connection.ReadRunTranscript(t.Context(), conversation.InterruptRunID(interrupt))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, block := range blocks {
+			if block.Question != nil && len(block.Question.Answers) > 0 || block.Tool != nil && block.Tool.Name == "shell" && strings.Contains(block.Tool.Output, "original") {
+				t.Fatalf("canceled review committed a decision: %+v", block)
+			}
+		}
 	}
 	quitInteractiveSession(t, session)
 }
 
-func TestCancelReentryPTYRuntime(t *testing.T) {
-	if os.Getenv("FLAME_PTY_TEST_SCENARIO") != cancelReentryPTYScenario {
-		return
+func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimebinding.Connection, prompt string, edit bool) []conversation.Interrupt {
+	t.Helper()
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, prompt+"\r")
+	waitForVisibleTerminalText(t, session, "enter submit", "esc cancel")
+	pending := readPTYSession(t, connection).Interrupts
+	if len(pending) != 2 {
+		t.Fatalf("root did not park on both review decisions: %+v", pending)
 	}
-	backend := runtimefixture.New()
-	backend.Instant = true
-	runs := 0
-	backend.Script = func(string) runtimefixture.Script {
-		runs++
-		if runs == 1 {
-			return cancelReentryPTYScript()
+	for _, interrupt := range pending {
+		switch interrupt.(type) {
+		case conversation.Approval:
+			waitForVisibleTerminalText(t, session, "╭─Tool approval", "Approve shell", "Allow once")
+			if edit {
+				writeTerminalInput(t, session, strings.Repeat("\x1b[B", 8)+"\r")
+				waitForVisibleTerminalText(t, session, "Edit tool arguments", `"command": "printf original"`)
+				writeTerminalInput(t, session, "\x1ba"+`{"command":"printf edited","description":"Check edited arguments"}`+"\x13")
+				waitForVisibleTerminalText(t, session, "Edited arguments · one-shot", `"command": "printf edited"`)
+				writeTerminalInput(t, session, "\x1b[B\x1b[B")
+			}
+			writeTerminalInput(t, session, "\r")
+		case conversation.Question:
+			waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "Describe intent")
+			writeTerminalInput(t, session, "ship safely\r")
+			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "Linux")
+			writeTerminalInput(t, session, "\x1b[B\r")
+			waitForVisibleTerminalText(t, session, "╭─Question · 3/3", "Choose checks", "Unit", "Integration")
+			writeTerminalInput(t, session, " \r")
+		default:
+			t.Fatalf("unexpected interrupt %T", interrupt)
 		}
-		return runtimefixture.Script{Prelude: []runtimefixture.Step{
-			{Event: conversation.BlockCompleted{Block: conversation.Block{
-				ID: "reentry", Kind: conversation.BlockNotice, Text: "PTY cancellation reentry accepted",
-			}}},
-			{Finish: &runtimefixture.Finish{Outcome: conversation.Outcome{Status: protocol.OutcomeCompleted}}},
-		}}
 	}
-	profile, err := runtimebinding.NewProfile(runtimefixture.CompleteDiscovery())
+	waitForVisibleTerminalText(t, session, "╭─Review interrupts", "Submit all decisions")
+	return pending
+}
+
+func startModelRuntime(t *testing.T, handler http.HandlerFunc) string {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	return startTestRuntime(t, server.URL)
+}
+
+func startTerminalPTY(t *testing.T, binary, endpoint string, size ptytest.Size, environment map[string]string, flags ...string) *ptytest.Session {
+	t.Helper()
+	if environment == nil {
+		environment = map[string]string{"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8"}
+	}
+	env := append(terminalTestEnvironment(t, environment), "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	session, err := ptytest.Start(t.Context(), ptytest.Config{Size: size, Env: env}, binary, append([]string{"--workspace", t.TempDir()}, flags...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	directory := t.TempDir()
-	if err := runFixtureTerminal(t.Context(), fixtureTerminalConfig(backend, profile, terminal.Config{
-		OpenWorkbench: func() (*workbench.Store, error) { return openWorkbenchDirectory(directory) },
-		Workspace:     t.TempDir(), Settings: settings.Default(),
-	})); err != nil {
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+func observePTYRuntime(t *testing.T, endpoint string) *runtimebinding.Connection {
+	t.Helper()
+	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
+	t.Cleanup(func() {
+		if err := owner.Shutdown(context.WithoutCancel(t.Context())); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx := t.Context()
+	connection, err := owner.Connection(ctx, settings.Runtime{Endpoint: endpoint})
+	if err != nil {
 		t.Fatal(err)
 	}
+	return connection
 }
 
-func cancelReentryPTYScript() runtimefixture.Script {
-	return runtimefixture.Script{
-		Interrupts: mixedInterruptPTYInterrupts(),
-		Continue: func([]conversation.InterruptAnswer) []runtimefixture.Step {
-			return []runtimefixture.Step{
-				{Event: conversation.BlockCompleted{Block: conversation.Block{
-					ID: "violation", Kind: conversation.BlockError, Text: "PTY cancellation contract violated",
-				}}},
-				{Finish: &runtimefixture.Finish{Outcome: conversation.Outcome{Status: protocol.OutcomeFailed}}},
-			}
-		},
+func readPTYSession(t *testing.T, connection *runtimebinding.Connection) conversation.SessionSnapshot {
+	t.Helper()
+	ctx := t.Context()
+	page, err := connection.ListSessions(ctx, conversation.SessionQuery{PageSize: conversation.DefaultPageSize()})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("session catalog = %+v, %v", page, err)
 	}
-}
-
-func mixedInterruptPTYScript() runtimefixture.Script {
-	return runtimefixture.Script{
-		Interrupts: mixedInterruptPTYInterrupts(),
-		Continue: func(provided []conversation.InterruptAnswer) []runtimefixture.Step {
-			result := "PTY HITL contract rejected"
-			if mixedInterruptPTYAnswersMatch(provided) {
-				result = "PTY HITL contract accepted"
-			}
-			return []runtimefixture.Step{
-				{Event: conversation.BlockCompleted{Block: conversation.Block{ID: "result", Kind: conversation.BlockNotice, Text: result}}},
-				{Finish: &runtimefixture.Finish{Outcome: conversation.Outcome{Status: protocol.OutcomeCompleted}}},
-			}
-		},
+	snapshot, err := connection.GetSession(ctx, page.Items[0].ID)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func mixedInterruptPTYInterrupts() []conversation.Interrupt {
-	return []conversation.Interrupt{
-		conversation.Approval{
-			ItemID: "approval", Title: "Run contract checks", Rememberable: true,
-			Tool: &conversation.ToolCall{
-				Kind: builtin.CategoryShell, Name: "shell", Command: "go test ./...", Status: conversation.ToolRunning,
-				ArgumentsJSON: []byte(`{"command":"go test ./...","count":1}`),
-			},
-		},
-		conversation.Question{
-			ItemID: "intent", Title: "Describe intent",
-			Fields: []conversation.QuestionField{{Prompt: "Intent", Kind: conversation.QuestionText}},
-		},
-		conversation.Question{
-			ItemID: "platform", Title: "Choose platform",
-			Fields: []conversation.QuestionField{{
-				Prompt: "Platform", Kind: conversation.QuestionSingle,
-				Options: []protocol.QuestionOption{{Label: "Linux"}, {Label: "Darwin"}},
-			}},
-		},
-		conversation.Question{
-			ItemID: "checks", Title: "Choose checks",
-			Fields: []conversation.QuestionField{{
-				Prompt: "Checks", Kind: conversation.QuestionMulti,
-				Options: []protocol.QuestionOption{{Label: "Unit"}, {Label: "Integration"}},
-			}},
-		},
-	}
-}
-
-func mixedInterruptPTYAnswersMatch(provided []conversation.InterruptAnswer) bool {
-	if len(provided) != 4 {
-		return false
-	}
-	approval, ok := provided[0].Answer.(conversation.ApprovalAnswer)
-	if !ok || approval.Decision != protocol.ApprovalApprove || approval.Remember != protocol.RememberWorkspace ||
-		approval.ArgumentOverride == nil ||
-		string(approval.ArgumentOverride.JSON()) != `{"command":"go test ./...","count":2}` {
-		return false
-	}
-	intent, ok := provided[1].Answer.(conversation.QuestionAnswer)
-	if !ok || len(intent.Values) != 1 || !slices.Equal(intent.Values[0], []string{"ship safely"}) {
-		return false
-	}
-	platform, ok := provided[2].Answer.(conversation.QuestionAnswer)
-	if !ok || len(platform.Values) != 1 || !slices.Equal(platform.Values[0], []string{"Darwin"}) {
-		return false
-	}
-	checks, ok := provided[3].Answer.(conversation.QuestionAnswer)
-	return ok && len(checks.Values) == 1 && slices.Equal(checks.Values[0], []string{"Unit", "Integration"})
+	return snapshot
 }
 
 func writeTerminalInput(t *testing.T, session *ptytest.Session, value string) {

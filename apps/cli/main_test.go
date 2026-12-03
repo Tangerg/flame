@@ -2,12 +2,9 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
-	"flag"
-	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -19,70 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/cmd"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/terminal"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
-
-func buildTestBinary(t *testing.T) string {
-	t.Helper()
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatalf("resolve test executable: %v", err)
-	}
-	return executable
-}
-
-func TestFlameProcess(t *testing.T) {
-	if os.Getenv("FLAME_TEST_PROCESS") != "1" {
-		return
-	}
-	flameHome, err := localruntime.ProductRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.Args = append([]string{os.Args[0]}, flag.Args()...)
-	runtime := runtimefixture.New()
-	profile, err := runtimebinding.NewProfile(runtimefixture.CompleteDiscovery())
-	if err != nil {
-		t.Fatal(err)
-	}
-	announced := false
-	announce := func() {
-		if announced {
-			return
-		}
-		_, _ = fmt.Fprintln(os.Stderr, testRuntimeReadyMarker)
-		announced = true
-	}
-	stateDirectory := filepath.Join(flameHome, "cli")
-	openWorkbench := workbenchFactory(stateDirectory)
-	dependencies := cmd.Dependencies{
-		OpenRuntime: func(context.Context, settings.Runtime) (cmd.Runtime, cmd.RuntimeProfile, error) {
-			announce()
-			return runtime, profile, nil
-		},
-		StartTerminal: func(ctx context.Context, request cmd.TerminalRequest) error {
-			announce()
-			configured := request.Settings.Clone()
-			return runFixtureTerminal(ctx, fixtureTerminalConfig(runtime, profile, terminal.Config{
-				SessionID: request.SessionID, Workspace: request.Workspace,
-				InitialPrompt: request.InitialPrompt, Settings: configured,
-				OpenWorkbench: func() (*workbench.Store, error) {
-					return openWorkbench(configured.Runtime, profile.IdempotencyLimits().Namespace)
-				},
-			}))
-		},
-		OpenWorkbench: openWorkbench,
-	}
-	os.Exit(runWithDependencies(dependencies, fixtureRuntimeOwner{}))
-}
 
 func TestMain(tests *testing.M) {
 	os.Exit(disttest.Run(tests, runtimefixture.BuildRuntimeCompanions))
@@ -99,10 +38,6 @@ func buildProductionBinary(t *testing.T) string {
 		t.Fatalf("build flame: %v\n%s", err, output)
 	}
 	return binary
-}
-
-func testProcessArguments(arguments ...string) []string {
-	return append([]string{"-test.run=^TestFlameProcess$", "--"}, arguments...)
 }
 
 func TestShippedExampleIsValidCLIConfiguration(t *testing.T) {
@@ -213,7 +148,7 @@ func TestHeadlessBinaryReportsEachSignalOnceWithItsExitStatus(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows does not expose Unix signal exit semantics")
 	}
-	binary := buildTestBinary(t)
+	binary := buildProductionBinary(t)
 	for _, test := range []struct {
 		name   string
 		signal os.Signal
@@ -230,12 +165,13 @@ func TestHeadlessBinaryReportsEachSignalOnceWithItsExitStatus(t *testing.T) {
 
 func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, status int, diagnostic string) {
 	t.Helper()
-	ready := make(chan struct{})
-	diagnostics := &runtimeDiagnostics{ready: ready}
-	command := exec.CommandContext(t.Context(), binary, testProcessArguments("run", "--json", "--approve-all", "wait for signal")...)
-	command.Env = terminalTestEnvironment(t, nil)
+	provider, ready := runtimefixture.HoldModelCall(t)
+	endpoint := startTestRuntime(t, provider)
+	var diagnostics bytes.Buffer
+	command := exec.CommandContext(t.Context(), binary, "--workspace", t.TempDir(), "run", "--json", "--approve-all", "wait for signal")
+	command.Env = terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": endpoint})
 	command.Stdout = io.Discard
-	command.Stderr = diagnostics
+	command.Stderr = &diagnostics
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +188,7 @@ func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, st
 	case <-ready:
 	case err := <-waited:
 		waiting = false
-		t.Fatalf("process exited before opening the test runtime: %v\nstderr:\n%s", err, diagnostics.String())
+		t.Fatalf("process exited before the model call: %v\nstderr:\n%s", err, diagnostics.String())
 	case <-time.After(10 * time.Second):
 		t.Fatal("timed out waiting for headless run to start")
 	}
@@ -274,36 +210,12 @@ func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, st
 	}
 }
 
-// Cmd owns the only writer and joins its copy loop before Wait returns, so the
-// readiness observer cannot race process reclamation for an exposed pipe.
-type runtimeDiagnostics struct {
-	text  bytes.Buffer
-	ready chan struct{}
-}
-
-func (d *runtimeDiagnostics) Write(data []byte) (int, error) {
-	n, err := d.text.Write(data)
-	if d.ready != nil && bytes.Contains(d.text.Bytes(), []byte(testRuntimeReadyMarker)) {
-		close(d.ready)
-		d.ready = nil
-	}
-	return n, err
-}
-
-func (d *runtimeDiagnostics) String() string { return d.text.String() }
-
-const testRuntimeReadyMarker = "flame: test runtime ready"
-
-type fixtureRuntimeOwner struct{}
-
-func (fixtureRuntimeOwner) Shutdown(context.Context) error { return nil }
-
 func terminalTestEnvironment(t *testing.T, overrides map[string]string) []string {
 	t.Helper()
 	values := map[string]string{
 		"COLORTERM": "", "LANG": "", "LC_ALL": "", "TERM_PROGRAM": "",
 		"VSCODE_INJECTION": "", "WSL_INTEROP": "", "WSL_DISTRO_NAME": "",
-		"FLAME_RUNTIME_CONFIG_DIR": "", "FLAME_TEST_PROCESS": "1",
+		"FLAME_RUNTIME_CONFIG_DIR": "", "XDG_CONFIG_HOME": "",
 		"FLAME_HOME": runtimefixture.TempDirectory(t),
 	}
 	maps.Copy(values, overrides)
@@ -321,18 +233,10 @@ func terminalTestEnvironment(t *testing.T, overrides map[string]string) []string
 	return environment
 }
 
-// The fixture refuses every Runtime service beyond Sessions and Runs.
-func fixtureTerminalConfig(runtime *runtimefixture.Runtime, profile terminal.RuntimeProfile, config terminal.Config) terminal.Config {
-	config.Runtime, config.RuntimeProfile = runtime, profile
-	config.Workspaces, config.Changes, config.Transfers = runtime, runtime, runtime
-	config.Usage, config.ModelConfig, config.Goals, config.Skills = runtime, runtime, runtime, runtime
-	config.MCP, config.Plugins, config.DiagnosticTools = runtime, runtime, runtimefixture.UnsupportedDiagnostics{}
-	config.AuthoringContext, config.Hooks, config.Feedback = runtime, runtime, runtime
-	return config
-}
-
-func runFixtureTerminal(ctx context.Context, config terminal.Config) error {
-	return terminal.RunOnTerminal(ctx, config.Settings.UI.Mouse, func(context.Context) (terminal.Config, error) {
-		return config, nil
-	})
+func startTestRuntime(t *testing.T, providerURL string) string {
+	t.Helper()
+	return runtimefixture.StartService(t, t.TempDir(), terminalTestEnvironment(t, map[string]string{
+		"FLAME_PROVIDER": "deepseek", "FLAME_MODEL": "deepseek-flash",
+		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": providerURL,
+	}))
 }
