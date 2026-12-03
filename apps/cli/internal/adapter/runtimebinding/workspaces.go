@@ -168,7 +168,7 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 		page, err := r.client.ListWorkspaceFiles(ctx, protocol.ListFilesRequest{
 			Workspace: protocol.WorkspaceRef{Path: request.Workspace}, Path: request.Path, Glob: request.Glob,
 			Recursive: request.Recursive, IncludeIgnored: request.IncludeIgnored,
-			PageQuery: protocol.PageQuery{Limit: protocolPositiveInt(workspaceFilePageLimit), Cursor: cursor},
+			PageQuery: protocol.PageQuery{Limit: new(workspaceFilePageLimit), Cursor: cursor},
 		}, r.callOptions())
 		if err != nil {
 			return workspace.FileListing{}, classifyError(err)

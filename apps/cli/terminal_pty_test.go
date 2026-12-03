@@ -311,7 +311,18 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Usage.CostUSD == nil || *snapshot.Runs[0].Usage.CostUSD <= 0 {
 		t.Fatalf("missing Run cost in %v", snapshot.Runs)
 	}
-	waitForVisibleTerminalText(t, session, fmt.Sprintf("$%.4f", *snapshot.Runs[0].Usage.CostUSD))
+	cost := fmt.Sprintf("$%.4f", *snapshot.Runs[0].Usage.CostUSD)
+	waitForVisibleTerminalText(t, session, cost)
+	for _, test := range []struct{ command, window string }{
+		{"/usage 7", "last 7 days"}, {"/usage all", "all time"}, {"/usage", "all time"},
+	} {
+		writeTerminalInput(t, session, test.command+"\r")
+		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", cost)
+		writeTerminalInput(t, session, "\x1b")
+		waitForVisibleTerminalText(t, session, "enter send", "Ask flame")
+	}
+	writeTerminalInput(t, session, "/usage 0\r")
+	waitForVisibleTerminalText(t, session, "usage: /usage [positive-days|all]")
 	quitInteractiveSession(t, session)
 }
 

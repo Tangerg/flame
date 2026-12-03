@@ -138,16 +138,9 @@ func validateContinuationCursor(operation, request, next string) error {
 	return nil
 }
 
-func protocolPositiveInt(value int) *int {
-	if value <= 0 {
-		panic("runtimebinding: protocol positive integer must be greater than zero")
-	}
-	return &value
-}
-
 func protocolOptionalPositiveInt(value int) *int {
 	if value == 0 {
 		return nil
 	}
-	return protocolPositiveInt(value)
+	return &value
 }
