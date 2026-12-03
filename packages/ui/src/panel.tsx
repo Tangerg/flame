@@ -284,10 +284,100 @@ interface PanelBodySnapshot {
   fromBookmark: boolean;
 }
 
-interface PanelBodyRestore {
+interface PanelBodyFrame {
+  width: number;
+  height: number;
+  limit: number;
+  top: number;
+}
+
+interface PanelBodyReading extends PanelBodyFrame {
+  position: PanelBodyPosition;
+}
+
+interface PanelBodyTracking {
   body: HTMLDivElement;
-  cancel(): void;
-  bookmark?: { position: PanelBodyPosition; clampedTop: number };
+  scrollKey: object | undefined;
+  settled?: PanelBodyReading;
+  stop(): void;
+}
+
+const SCROLL_EDGE_TOLERANCE = 1;
+
+function panelBodyFrame(body: HTMLDivElement): PanelBodyFrame {
+  const {
+    clientWidth: width,
+    clientHeight: height,
+    scrollHeight,
+    scrollTop: top,
+  } = body;
+  return { width, height, limit: Math.max(0, scrollHeight - height), top };
+}
+
+function nativePanelPosition({
+  limit,
+  top,
+}: PanelBodyFrame): PanelBodyPosition {
+  if (limit === 0 || top <= 0) return 0;
+  return limit - top <= SCROLL_EDGE_TOLERANCE ? "end" : top;
+}
+
+function samePanelBodySize(left: PanelBodyFrame, right: PanelBodyFrame) {
+  return left.width === right.width && left.height === right.height;
+}
+
+function movedPanelBody(left: PanelBodyFrame, right: PanelBodyFrame) {
+  return Math.abs(left.top - right.top) > SCROLL_EDGE_TOLERANCE;
+}
+
+function positionPanelBody(
+  body: HTMLDivElement,
+  frame: PanelBodyFrame,
+  position: PanelBodyPosition,
+) {
+  const top =
+    position === "end" ? frame.limit : Math.min(position, frame.limit);
+  if (Math.abs(frame.top - top) > SCROLL_EDGE_TOLERANCE)
+    body.scrollTo({ top, behavior: "instant" });
+}
+
+function heldPanelPosition(position: PanelBodyPosition, frame: PanelBodyFrame) {
+  return position === "end"
+    ? frame.limit === 0
+    : position > frame.limit || position - frame.top > SCROLL_EDGE_TOLERANCE;
+}
+
+function panelPositionAtSameWidth(
+  settled: PanelBodyReading,
+  frame: PanelBodyFrame,
+): PanelBodyPosition {
+  // A content change can move the end while the native offset stays put.
+  return heldPanelPosition(settled.position, settled) &&
+    !movedPanelBody(settled, frame)
+    ? settled.position
+    : nativePanelPosition(frame);
+}
+
+function panelPositionAfterReflow(
+  body: HTMLDivElement,
+  frame: PanelBodyFrame,
+  position: PanelBodyPosition,
+  fromBookmark: boolean,
+): PanelBodyPosition {
+  if (
+    position === "end" ||
+    position === 0 ||
+    (fromBookmark && position <= frame.limit)
+  ) {
+    positionPanelBody(body, frame, position);
+    return position;
+  }
+  if (fromBookmark || frame.limit === 0) return position;
+  // An interior native offset may represent the browser's reading anchor.
+  return position > frame.limit &&
+    Math.abs(frame.top - frame.limit) <= SCROLL_EDGE_TOLERANCE
+    ? position
+    : nativePanelPosition(frame);
 }
 
 class PanelBodyLayout extends Component<
@@ -295,9 +385,13 @@ class PanelBodyLayout extends Component<
   unknown,
   PanelBodySnapshot | null
 > {
-  private scrollRestore?: PanelBodyRestore;
+  private tracking?: PanelBodyTracking;
 
-  // Measure before the density changes let the browser clamp the offset.
+  override componentDidMount() {
+    this.observeBody(null);
+  }
+
+  // Explicit presentation can clamp the old offset in the mutation phase.
   override getSnapshotBeforeUpdate(
     previous: PanelBodyLayoutProps,
   ): PanelBodySnapshot | null {
@@ -312,24 +406,23 @@ class PanelBodyLayout extends Component<
       return null;
 
     const body = viewport?.current;
-    if (!body?.isConnected || body.clientHeight <= 0) return null;
-    const { clientHeight, scrollHeight, scrollTop } = body;
-    const limit = scrollHeight - clientHeight;
-    const bookmark =
-      this.scrollRestore?.body === body
-        ? this.scrollRestore.bookmark
-        : undefined;
-
-    // The clamped offset can look like a newly chosen endpoint.
-    if (bookmark && Math.abs(scrollTop - bookmark.clampedTop) <= 1)
-      return { body, position: bookmark.position, fromBookmark: true };
-
-    if (limit <= 0 || scrollTop <= 0) return null;
-    if (limit - scrollTop <= 1)
-      return { body, position: "end", fromBookmark: false };
-    return scrollKey === undefined
-      ? null
-      : { body, position: scrollTop, fromBookmark: false };
+    if (!body?.isConnected) return null;
+    const frame = panelBodyFrame(body);
+    if (frame.width <= 0 || frame.height <= 0) return null;
+    const settled =
+      this.tracking?.body === body ? this.tracking.settled : undefined;
+    const position = settled
+      ? samePanelBodySize(settled, frame)
+        ? panelPositionAtSameWidth(settled, frame)
+        : settled.position
+      : nativePanelPosition(frame);
+    if (position === 0 || (scrollKey === undefined && position !== "end"))
+      return null;
+    return {
+      body,
+      position,
+      fromBookmark: heldPanelPosition(position, frame),
+    };
   }
 
   override componentDidUpdate(
@@ -339,84 +432,90 @@ class PanelBodyLayout extends Component<
   ) {
     const { viewport, scrollKey, compact, visible } = this.props;
     if (
-      this.scrollRestore &&
-      (this.scrollRestore.body !== viewport?.current ||
-        previous.compact !== compact ||
-        previous.visible !== visible ||
-        previous.scrollKey !== scrollKey)
+      this.tracking &&
+      (!visible ||
+        this.tracking.body !== viewport?.current ||
+        this.tracking.scrollKey !== scrollKey ||
+        previous.compact !== compact)
     )
-      this.cancelScrollRestore();
+      this.stopTracking();
+    this.observeBody(snapshot);
+  }
 
-    const body = snapshot?.body;
-    if (!snapshot || !body?.isConnected || body !== viewport?.current) return;
-    // The host can finish sizing its panes after this component's layout commit.
+  private observeBody(snapshot: PanelBodySnapshot | null) {
+    if (this.tracking || !this.props.visible) return;
+    const { viewport, scrollKey } = this.props;
+    const body = viewport?.current;
+    if (
+      !body?.isConnected ||
+      (scrollKey === undefined && snapshot?.body !== body)
+    )
+      return;
+
+    // A new observer for an explicit density change runs after host pane sizing.
+    let densityMove = snapshot?.body === body ? snapshot : null;
     const observer = new ResizeObserver(() => {
-      if (this.scrollRestore !== pending) return;
-      this.cancelScrollRestore();
-      if (
-        !this.props.visible ||
-        body !== this.props.viewport?.current ||
-        !body.isConnected ||
-        body.clientHeight <= 0
-      )
-        return;
-
-      this.restoreAfterLayout(snapshot, scrollKey !== undefined);
+      if (this.tracking !== tracking || !body.isConnected) return;
+      const frame = panelBodyFrame(body);
+      if (frame.width <= 0 || frame.height <= 0) return;
+      const settled = tracking.settled;
+      let position = nativePanelPosition(frame);
+      if (densityMove) {
+        position = panelPositionAfterReflow(
+          body,
+          frame,
+          densityMove.position,
+          densityMove.fromBookmark,
+        );
+        densityMove = null;
+      } else if (settled && settled.width !== frame.width) {
+        position = panelPositionAfterReflow(
+          body,
+          frame,
+          settled.position,
+          heldPanelPosition(settled.position, settled),
+        );
+      } else if (settled) {
+        position = panelPositionAtSameWidth(settled, frame);
+      }
+      tracking.settled = { ...frame, top: body.scrollTop, position };
+      if (scrollKey === undefined) this.stopTracking();
     });
-    const pending = { body, cancel: () => observer.disconnect() };
-    this.scrollRestore = pending;
+
+    const onScroll = () => {
+      const settled = tracking.settled;
+      if (!settled) return;
+      const frame = panelBodyFrame(body);
+      // The browser can report a clamp before ResizeObserver sees the new width.
+      if (!samePanelBodySize(settled, frame)) return;
+      tracking.settled = {
+        ...frame,
+        position: panelPositionAtSameWidth(settled, frame),
+      };
+    };
+
+    const tracking: PanelBodyTracking = {
+      body,
+      scrollKey,
+      stop() {
+        observer.disconnect();
+        if (scrollKey !== undefined)
+          body.removeEventListener("scroll", onScroll);
+      },
+    };
+    this.tracking = tracking;
+    if (scrollKey !== undefined)
+      body.addEventListener("scroll", onScroll, { passive: true });
     observer.observe(body);
   }
 
-  private restoreAfterLayout(
-    { body, position, fromBookmark }: PanelBodySnapshot,
-    canBookmark: boolean,
-  ) {
-    const limit = body.scrollHeight - body.clientHeight;
-    if (limit <= 0) {
-      if (canBookmark) this.bookmarkClamp(body, position, 0);
-      return;
-    }
-
-    if (position === "end" || fromBookmark)
-      body.scrollTo({
-        top: position === "end" ? limit : Math.min(position, limit),
-        behavior: "instant",
-      });
-
-    const clampedTop = body.scrollTop;
-    if (
-      canBookmark &&
-      position !== "end" &&
-      position > limit &&
-      Math.abs(clampedTop - limit) <= 1
-    )
-      this.bookmarkClamp(body, position, clampedTop);
-  }
-
-  private bookmarkClamp(
-    body: HTMLDivElement,
-    position: PanelBodyPosition,
-    clampedTop: number,
-  ) {
-    const onScroll = () => {
-      if (Math.abs(body.scrollTop - clampedTop) > 1) this.cancelScrollRestore();
-    };
-    this.scrollRestore = {
-      body,
-      cancel: () => body.removeEventListener("scroll", onScroll),
-      bookmark: { position, clampedTop },
-    };
-    body.addEventListener("scroll", onScroll, { passive: true });
-  }
-
   override componentWillUnmount() {
-    this.cancelScrollRestore();
+    this.stopTracking();
   }
 
-  private cancelScrollRestore() {
-    this.scrollRestore?.cancel();
-    this.scrollRestore = undefined;
+  private stopTracking() {
+    this.tracking?.stop();
+    this.tracking = undefined;
   }
 
   override render() {
@@ -442,7 +541,7 @@ export function Panel({
   controls?: ReactNode;
   bodyViewportRef?: Ref<HTMLDivElement>;
   bodyViewportLabelledBy?: string;
-  // A stable reading identity lets a clamped position survive a density change.
+  // A stable reading identity allows the body to follow its position through width changes.
   bodyScrollKey?: object;
 }) {
   const bounded = bodyViewportRef != null;

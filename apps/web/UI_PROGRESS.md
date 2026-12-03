@@ -6029,12 +6029,61 @@ Runtime, 26 bundle tests, five Lab documents, resource linkage and
 signed Desktop packaging and Go checks passed. The plugin suite's eight
 Linux-only sandbox cases were skipped on macOS.
 
-Next, resize the Dock with its focused separator without changing its
-presentation. In the same 14 px English reader, Home widens the body
-from 308 to 429 px, taking its position from 148/243 to 77/77 px. End
-returns to 308 px with the body at 77/243 px. The separator keeps focus
-while the content loses its original place.
-[Dock separator](src/ui/agent/context-dock.tsx)
+#### Keep Diff reading position while resizing the Dock
+
+At `bd31c3a82`, the same 14 px reader loses its place when the focused
+separator widens the body from 308 to 429 px and narrows it again. Home
+clamps both 148/243 and 243/243 to 77/77 px. End leaves each at 77/243 px.
+The separator keeps focus throughout.
+
+[Panel](../../packages/ui/src/panel.tsx) now tracks the settled scroll
+range for the reading identity supplied by
+[Diff](../../plugins/diff/component/component.tsx). It carries an offset
+through a clamped range, follows the new end when the reader was already
+at the end, and keeps the browser's interior anchor when reflow leaves
+one. Scrolling within the new range updates the reading position. A new
+file or accepted comparison clears the previous identity. Explicit
+presentation continues to take its measurement before layout changes
+and settle after host sizing. Bounded bodies without a reading identity
+keep their one-shot endpoint handling on presentation changes.
+
+- Signed Wails at Actual Size, 1121 × 950, English light at 14 px with
+  motion off. Home and End with focus on the separator returned the
+  middle from 191/243 through 77/77 to 191/243 px and the end from
+  243/243 through 77/77 to 243/243 px. A Page Up at the wider endpoint
+  returned at 0/243 px. Changing to `module-020.ts` while widened also
+  returned at 0/243 px. Full-width presentation returned from 8/8 to
+  191/243 px. Two Escapes restored the failure trigger and the exact
+  file row. The `module-0` filter and exact unsent draft survived.
+- Chinese dark with Blue (`#3B82F6`) and full motion at 13 px.
+  Both direct resize and full-width presentation returned from 0/0 to
+  127/127 px. Closing full width focused the Dock reader and kept
+  `module-019.ts` and the Chinese draft.
+- Skills at 18 px retained `runtime` and the endpoint through
+  2284/2284, 2316/2316 and 2284/2284 px. Opening the last skill then
+  pressing Escape restored `runtime-review-079` and 2284/2284 px.
+- In Chromium, dragging the live separator from 350 to 455 px and back
+  kept the interior anchor at 351.5, 271 and 351.5 px. A near-end offset
+  of 402 px returned to 402 px after the 307.5 px clamp. The endpoint
+  followed 423.5, 307.5 and 423.5 px. The native automation drag
+  supplied no pressed-button bit in Wails. The Wails resize
+  measurements above use its keyboard separator.
+
+Portable UI packaging, Web typecheck, all eight locales, bootstrap,
+plugin resources, 26 bundle tests, module linkage, the five-document Lab,
+and signed Desktop packaging and Go checks passed. The full Web test run
+passed 271 of 276 tests. Five Runtime tests hit the 5-second deadline and
+one of their suites reported a shutdown failure. Two recovered on the
+first focused rerun. The two files with remaining timeouts then passed
+all seven tests on both the untouched baseline and the candidate at the
+original deadlines.
+
+In the recorded `dock-file` scene, three Right presses with the source
+focused reveal the end of line 6 in `DockResizer.tsx`. After Open full
+width and Close, the same file and highlighted line return with the
+initial columns visible, clipping the line ending again. Use that
+horizontal reading position as the next file-preview check.
+[File reader input](src/features/workspace/ui/files/FileReader.tsx)
 
 ## Error notes leave retrying to their buttons (2026-11-26)
 
