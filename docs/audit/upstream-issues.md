@@ -13,6 +13,12 @@ An entry identifies a reproducible problem in a framework contract or implementa
 
 Framework changes use framework-native types and standalone fixtures. Flame translates those contracts into its product model and verifies the integration against released modules.
 
+## Oolong frame completion on Unix terminals (UI v0.32.0)
+
+The Linux CLI dropped Enter in two of eight mixed approval and question reviews after a PTY had received the complete prompt. A separate macOS PTY received frame 130 while the writer still reported frame 129. The scene therefore discarded a key intended for the visible prompt.
+
+Oolong UI v0.32.1 publishes the frame receipt with the final successful nonblocking write. Waiting for terminal capacity leaves the previous completed frame available to input readers. The mixed review completed sixteen consecutive times with the fix. [Oolong change and PTY regression](https://github.com/Tangerg/oolong/commit/566174e81b7f706be3d1fa2184323c67e904ee8a)
+
 ## Oolong terminal completion and PTY resize (UI v0.30.0)
 
 Oolong UI v0.30.1 resolves both defects. [Fix commit](https://github.com/Tangerg/oolong/commit/82655f8490f389abfc660f3054de3718e736e2ff)
