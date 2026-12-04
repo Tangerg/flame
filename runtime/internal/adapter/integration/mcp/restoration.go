@@ -52,7 +52,8 @@ func restorationRefused(cause error) bool {
 		errors.Is(cause, frame.ErrUnconfirmedRelease):
 		return false
 	default:
-		return errors.Is(cause, pluginmcp.ErrBackendContractMismatch) || errors.Is(cause, sdk.ErrConnectionClosed) ||
+		return errors.Is(cause, frame.ErrProcessUnavailable) || errors.Is(cause, sdk.ErrConnectionClosed) ||
+			errors.Is(cause, pluginmcp.ErrBackendContractMismatch) ||
 			errors.Is(cause, plugin.ErrUnavailable) || errors.Is(cause, plugin.ErrStale)
 	}
 }
