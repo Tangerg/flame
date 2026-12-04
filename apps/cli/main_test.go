@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -18,33 +20,54 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
 func TestMain(tests *testing.M) {
-	os.Exit(disttest.Run(tests, runtimefixture.BuildRuntimeCompanions))
+	os.Exit(disttest.Run(tests, prepareCLI))
 }
 
-func buildProductionBinary(t *testing.T) string {
-	t.Helper()
-	binary := filepath.Join(t.TempDir(), "flame")
-	if os.PathSeparator == '\\' {
-		binary += ".exe"
+func prepareCLI(ctx context.Context, deployment localruntime.Distribution) error {
+	if err := runtimefixture.BuildRuntimeCompanions(ctx, deployment); err != nil {
+		return err
 	}
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, ".")
+	binary := standalonePath(deployment)
+	if err := os.Mkdir(filepath.Dir(binary), filesystem.PrivateDirectoryMode); err != nil {
+		return err
+	}
+	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", binary, ".")
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build flame: %v\n%s", err, output)
+		return fmt.Errorf("build standalone CLI: %w\n%s", err, output)
 	}
-	return binary
+	return nil
+}
+
+// A standalone installation must not discover the test Runtime beside its executable.
+func standalonePath(deployment localruntime.Distribution) string {
+	name := "flame"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	return filepath.Join(deployment.Directory(), "standalone", name)
+}
+
+func standaloneBinary(t *testing.T) string {
+	t.Helper()
+	deployment, _, err := localruntime.CurrentDistribution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return standalonePath(deployment)
 }
 
 func TestShippedExampleIsValidCLIConfiguration(t *testing.T) {
 	environment := terminalTestEnvironment(t, map[string]string{
 		"FLAME_CLI_PROVIDER": "", "FLAME_CLI_MODEL": "",
 	})
-	output := runTestBinary(t, buildProductionBinary(t), environment,
+	output := runTestBinary(t, standaloneBinary(t), environment,
 		"--config", filepath.Join("config", "config.example.yaml"), "config", "show")
 	config := decodeCommandJSON[settings.Config](t, output, "shipped CLI example")
 	if config.Provider != "" || config.Model != "" {
@@ -53,7 +76,7 @@ func TestShippedExampleIsValidCLIConfiguration(t *testing.T) {
 }
 
 func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	ambientHome := t.TempDir()
 	t.Setenv("FLAME_HOME", ambientHome)
 	environment := terminalTestEnvironment(t, map[string]string{
@@ -157,7 +180,7 @@ func TestHeadlessBinaryReportsEachSignalOnceWithItsExitStatus(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows does not expose Unix signal exit semantics")
 	}
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	for _, test := range []struct {
 		name   string
 		signal os.Signal

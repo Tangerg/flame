@@ -22,7 +22,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		t.Skip("no pty on this platform")
 	}
 	const provider, model = "anthropic", "claude-opus-5"
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	environment := terminalTestEnvironment(t, map[string]string{
 		"TERM": "xterm-256color", "FLAME_PROVIDER": provider, "FLAME_MODEL": model,
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1", "OTEL_SDK_DISABLED": "true",

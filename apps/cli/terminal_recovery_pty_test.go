@@ -18,7 +18,7 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	environment := terminalTestEnvironment(t, map[string]string{
 		"TERM": "xterm-256color", "FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1", "OTEL_SDK_DISABLED": "true",

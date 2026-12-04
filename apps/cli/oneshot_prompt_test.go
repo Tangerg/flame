@@ -29,7 +29,7 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 	})
 	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
 	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	const argument = "  Review this block.  "
 	const piped = "    first()\n    second()\n\n"
 	command := exec.CommandContext(t.Context(), binary, "run", "--json", argument)

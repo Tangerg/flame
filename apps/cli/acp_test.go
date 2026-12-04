@@ -28,7 +28,7 @@ import (
 )
 
 func TestProductionACPAgent(t *testing.T) {
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	fixture := t.Context()
 	const cancelPrompt = "ACP streaming cancellation probe"
 	const fragment = "visible before cancellation"
@@ -322,7 +322,7 @@ func TestProductionACPAgent(t *testing.T) {
 }
 
 func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	continueReply := make(chan struct{})

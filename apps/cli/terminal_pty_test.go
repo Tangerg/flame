@@ -34,7 +34,7 @@ func TestInteractiveBinaryReturnsTheTerminalIntact(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	endpoint := startTestRuntime(t, "http://127.0.0.1:1")
 
 	for _, test := range []terminalModeCase{
@@ -100,7 +100,7 @@ func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
 	size := ptytest.Size{Cols: 100, Rows: 30}
 
@@ -172,7 +172,7 @@ func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testin
 	const original = "  First paragraph.\n\n"
 	session, err := ptytest.Start(t.Context(), ptytest.Config{
 		Size: ptytest.Size{Cols: 96, Rows: 28}, Env: append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint),
-	}, buildProductionBinary(t), "--workspace", workspace, "--mouse=false", "--notifications=false", original)
+	}, standaloneBinary(t), "--workspace", workspace, "--mouse=false", "--notifications=false", original)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	capture := filepath.Join(t.TempDir(), "editor-input.md")
 	environment := terminalTestEnvironment(t, map[string]string{
 		"TERM": "xterm-256color", "XDG_CONFIG_HOME": t.TempDir(),
@@ -278,7 +278,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	endpoint := startModelRuntime(t, runtimefixture.ServeDelegatedApproval)
 	session := startTerminalPTY(t, binary, endpoint, ptytest.Size{Cols: 96, Rows: 24}, nil, "--mouse=false", "--notifications=false")
 
@@ -332,7 +332,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 		t.Skip("no pty on this platform")
 	}
 	size := ptytest.Size{Cols: 96, Rows: 28}
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, binary, endpoint, size, nil)
 
@@ -403,7 +403,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 		t.Skip("no pty on this platform")
 	}
 	size := ptytest.Size{Cols: 96, Rows: 28}
-	binary := buildProductionBinary(t)
+	binary := standaloneBinary(t)
 	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, binary, endpoint, size, nil)
 
