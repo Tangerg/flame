@@ -189,12 +189,12 @@ func exitStatus(cmd *exec.Cmd, err error) (string, int) {
 	return err.Error(), NoExitStatus
 }
 
-func (s *Shells) Launch(ctx context.Context, sessionID, cwd, command string, timeout Timeout, isolated bool) (string, error) {
+func (s *Shells) Launch(ctx context.Context, sessionID, cwd, command string, timeout time.Duration, isolated bool) (string, error) {
 	if cause := context.Cause(ctx); cause != nil {
 		return "", cause
 	}
-	if err := timeout.Validate(); err != nil {
-		return "", err
+	if timeout < 0 {
+		return "", errors.New("exec: negative execution timeout")
 	}
 	treeIdentity := ""
 	if cwd != "" {
@@ -209,8 +209,8 @@ func (s *Shells) Launch(ctx context.Context, sessionID, cwd, command string, tim
 		runCtx context.Context
 		cancel context.CancelFunc
 	)
-	if duration, enabled := timeout.Duration(); enabled {
-		runCtx, cancel = context.WithTimeout(base, duration)
+	if timeout > 0 {
+		runCtx, cancel = context.WithTimeout(base, timeout)
 	} else {
 		runCtx, cancel = context.WithCancel(base)
 	}

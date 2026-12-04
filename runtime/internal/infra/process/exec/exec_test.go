@@ -24,10 +24,10 @@ func TestLaunchIsolatedWithoutConfinerFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = shells.KillAll() })
-	if _, err := shells.Launch(t.Context(), "", t.TempDir(), "true", Timeout{}, true); !errors.Is(err, cause) {
+	if _, err := shells.Launch(t.Context(), "", t.TempDir(), "true", 0, true); !errors.Is(err, cause) {
 		t.Fatalf("isolated launch error = %v, want the confiner's cause", err)
 	}
-	if _, err := shells.Launch(t.Context(), "", t.TempDir(), "true", Timeout{}, false); err != nil {
+	if _, err := shells.Launch(t.Context(), "", t.TempDir(), "true", 0, false); err != nil {
 		t.Fatalf("non-isolated launch should succeed: %v", err)
 	}
 }
@@ -48,13 +48,4 @@ func mustShell(t *testing.T, shells *Shells, sessionID, id string) *Shell {
 		t.Fatalf("shell %s not found", id)
 	}
 	return sh
-}
-
-func testTimeout(t *testing.T, duration time.Duration) Timeout {
-	t.Helper()
-	timeout, err := NewTimeout(duration)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return timeout
 }

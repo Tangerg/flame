@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
+
 	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 
@@ -19,7 +21,7 @@ var entriesSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS entries(
  name TEXT PRIMARY KEY, revision TEXT NOT NULL, grant TEXT NOT NULL,
  enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), description TEXT NOT NULL,
  handshake_seconds INTEGER NOT NULL CHECK(handshake_seconds BETWEEN 0 AND %d)
-)`, wire.MaximumHandshakeSeconds)
+)`, duration.MaxSeconds)
 
 const attemptsSchema = `CREATE TABLE IF NOT EXISTS attempts(
  id TEXT PRIMARY KEY, name TEXT NOT NULL, epoch TEXT NOT NULL,

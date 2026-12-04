@@ -1,6 +1,7 @@
 package dispatch
 
 import (
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 )
@@ -39,7 +40,7 @@ func registerRuntimeValues(s *Shapes) {
 		GoType: typeOf[protocol.MCPAuthorizationAttemptLimits](),
 		Constraints: []FieldConstraint{
 			{Field: "retentionSeconds", Kind: ConstraintPositive},
-			{Field: "retentionSeconds", Kind: ConstraintMaximum, Limit: protocol.MaximumDurationSeconds},
+			{Field: "retentionSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
 		},
 	})
 
@@ -102,7 +103,7 @@ func registerRuntimeValues(s *Shapes) {
 		GoType: typeOf[protocol.ProblemData](),
 		Constraints: []FieldConstraint{
 			{Field: "retryAfterSeconds", Kind: ConstraintPositive},
-			{Field: "retryAfterSeconds", Kind: ConstraintMaximum, Limit: protocol.MaximumDurationSeconds},
+			{Field: "retryAfterSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
 			{Field: "requiredCapabilities", Kind: ConstraintNonEmptyItems},
 			{Field: "requiredCapabilities", Kind: ConstraintUniqueItems},
 		},
@@ -118,7 +119,7 @@ func registerRuntimeValues(s *Shapes) {
 		GoType: typeOf[protocol.IdempotencyLimits](),
 		Constraints: []FieldConstraint{
 			{Field: "retentionSeconds", Kind: ConstraintPositive},
-			{Field: "retentionSeconds", Kind: ConstraintMaximum, Limit: protocol.MaximumDurationSeconds},
+			{Field: "retentionSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
 			{Field: "namespace", Kind: ConstraintPattern, Value: operation.ReplayNamespacePattern()},
 		},
 	})

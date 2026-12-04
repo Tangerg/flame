@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
+
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
@@ -280,7 +282,7 @@ func registerRunValues(s *Shapes) {
 		GoType: typeOf[protocol.Item](),
 		Constraints: append(append(requiredResourceIdentity("id"), requiredResourceIdentity("runId")...),
 			FieldConstraint{Field: "durationMillis", Kind: ConstraintNonNegative},
-			FieldConstraint{Field: "durationMillis", Kind: ConstraintMaximum, Limit: protocol.MaximumDurationMilliseconds},
+			FieldConstraint{Field: "durationMillis", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds},
 			FieldConstraint{Field: "droppedMessages", Kind: ConstraintNonNegative},
 		),
 	})
@@ -300,7 +302,7 @@ func registerRunValues(s *Shapes) {
 		Constraints: []FieldConstraint{
 			{Field: "steps", Kind: ConstraintNonNegative},
 			{Field: "activeDurationMillis", Kind: ConstraintNonNegative},
-			{Field: "activeDurationMillis", Kind: ConstraintMaximum, Limit: protocol.MaximumDurationMilliseconds},
+			{Field: "activeDurationMillis", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds},
 		},
 	})
 	nonNegative[protocol.ModelUsage](s,

@@ -28,7 +28,7 @@ func TestShellKillReclaimsDescendants(t *testing.T) {
 echo $! > "$SCOPE_EXEC_DESCENDANT_PID_FILE.tmp"
 mv "$SCOPE_EXEC_DESCENDANT_PID_FILE.tmp" "$SCOPE_EXEC_DESCENDANT_PID_FILE"
 wait`,
-		Timeout{},
+		0,
 		false,
 	)
 	if err != nil {

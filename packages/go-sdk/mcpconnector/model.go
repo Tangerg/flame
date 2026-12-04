@@ -1,8 +1,9 @@
 package mcpconnector
 
 import (
-	"math"
 	"time"
+
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/scope/jsonschema"
@@ -34,17 +35,15 @@ const (
 )
 const AttemptRetentionSeconds = 600
 
-const MaximumHandshakeSeconds = math.MaxInt64 / int64(time.Second)
-
 // Zero leaves the handshake bounded only by its caller.
 type HandshakeSeconds int64
 
-func (s HandshakeSeconds) Valid() bool { return s >= 0 && int64(s) <= MaximumHandshakeSeconds }
+func (s HandshakeSeconds) Valid() bool { return s >= 0 && int64(s) <= duration.MaxSeconds }
 
 func (s HandshakeSeconds) Duration() time.Duration { return time.Duration(s) * time.Second }
 
 func (HandshakeSeconds) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Minimum: new(0.0), Maximum: new(float64(MaximumHandshakeSeconds))}
+	return jsonschema.Constraints{Minimum: new(0.0), Maximum: new(float64(duration.MaxSeconds))}
 }
 
 type Entry struct {

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
+
 	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 
@@ -27,7 +29,7 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 	}
 	c := open()
 	name := "files"
-	entry := wire.Settings{LaunchGrant: "permitted-by-host", Enabled: true, HandshakeSeconds: wire.HandshakeSeconds(wire.MaximumHandshakeSeconds)}
+	entry := wire.Settings{LaunchGrant: "permitted-by-host", Enabled: true, HandshakeSeconds: wire.HandshakeSeconds(duration.MaxSeconds)}
 	change := func(expect string, replacement *wire.Settings, want wire.Decision) {
 		t.Helper()
 		result, err := invokeCatalogCommand(t, c, c.prepareChange, wire.Change{Name: name, Expected: expect, Replacement: replacement})
@@ -44,7 +46,7 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 		return values.Entries[0]
 	}
 	tooLong := entry
-	tooLong.HandshakeSeconds = wire.HandshakeSeconds(wire.MaximumHandshakeSeconds + 1)
+	tooLong.HandshakeSeconds = wire.HandshakeSeconds(duration.MaxSeconds + 1)
 	change("", &tooLong, wire.Conflict)
 	begin := func(id, epoch string) wire.StartDecision {
 		t.Helper()

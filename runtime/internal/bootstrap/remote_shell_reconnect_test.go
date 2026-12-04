@@ -173,6 +173,15 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		!strings.Contains(active.Data[0].Command, "origin.txt") {
 		t.Fatalf("reconnection did not find the live original command: %+v %v", active, err)
 	}
+	var waiting struct {
+		ShellID string `json:"shell_id"`
+		Status  string `json:"status"`
+	}
+	observation := call(second, "bounded-observation", "read_shell_output",
+		`{"shell_id":"`+launched.ShellID+`","wait":true,"timeout_millis":1}`)
+	if err := json.Unmarshal([]byte(observation), &waiting); err != nil || waiting.ShellID != ref.ShellID || waiting.Status != "still running" {
+		t.Fatalf("bounded read of a live command = %s, %v", observation, err)
+	}
 	info, err := second.ReadWorkspaceFile(ctx, protocol.ReadFileRequest{
 		Workspace: protocol.WorkspaceRef{Path: active.Data[0].Directory}, Path: "origin.txt",
 	}, protocol.CallOptions{})
@@ -231,4 +240,14 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if _, err := second.ReadSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref}, protocol.CallOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
 		t.Fatalf("the released log remained attached: %v", err)
 	}
+	execution := call(second, "bounded-execution", "shell",
+		`{"command":"exec sleep 300","description":"Observe the execution deadline","timeout_millis":100}`)
+	var finished struct {
+		Killed   bool `json:"killed"`
+		ExitCode *int `json:"exit_code"`
+	}
+	if err := json.Unmarshal([]byte(execution), &finished); err != nil || !finished.Killed || finished.ExitCode == nil || *finished.ExitCode == 0 {
+		t.Fatalf("hard execution deadline did not terminate the process: %s, %v", execution, err)
+	}
+
 }

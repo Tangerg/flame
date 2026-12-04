@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
+
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
@@ -189,7 +191,7 @@ func registerArtifactValues(s *Shapes) {
 		Constraints: append(append(requiredResourceIdentity("id"), requiredResourceIdentity("runId")...),
 			FieldConstraint{Field: "droppedMessages", Kind: ConstraintNonNegative},
 			FieldConstraint{Field: "durationMillis", Kind: ConstraintNonNegative},
-			FieldConstraint{Field: "durationMillis", Kind: ConstraintMaximum, Limit: protocol.MaximumDurationMilliseconds},
+			FieldConstraint{Field: "durationMillis", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds},
 		),
 	})
 	s.valueConstraint(FieldConstraintSpec{
@@ -210,7 +212,7 @@ func registerArtifactValues(s *Shapes) {
 		GoType: typeOf[protocol.ArtifactProblem](),
 		Constraints: []FieldConstraint{
 			{Field: "retryAfterSeconds", Kind: ConstraintPositive},
-			{Field: "retryAfterSeconds", Kind: ConstraintMaximum, Limit: protocol.MaximumDurationSeconds},
+			{Field: "retryAfterSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
 		},
 	})
 }

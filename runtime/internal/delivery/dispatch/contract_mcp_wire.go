@@ -1,8 +1,8 @@
 package dispatch
 
 import (
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -114,7 +114,7 @@ func mcpRevisionRules(origin, revision string) []ConditionalRule {
 func registerMCPValues(s *Shapes) {
 	handshake := []FieldConstraint{
 		{Field: "handshakeSeconds", Kind: ConstraintNonNegative},
-		{Field: "handshakeSeconds", Kind: ConstraintMaximum, Limit: mcpconnector.MaximumHandshakeSeconds},
+		{Field: "handshakeSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
 	}
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServer](), Constraints: append(requiredResourceIdentity("revision"), handshake...)})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateMCPServerRequest](), Constraints: handshake})

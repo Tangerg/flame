@@ -5,10 +5,10 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/process/exec"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/content"
 )
@@ -37,22 +37,11 @@ func validateShellArguments(s builtincontract.ShellArguments) error {
 	return nil
 }
 
-func shellAutoBackgroundAfter(seconds *int) (time.Duration, error) {
-	after := builtincontract.ShellAutoBackgroundSeconds
-	if seconds != nil {
-		after = *seconds
-	}
-	if int64(after) > math.MaxInt64/int64(time.Second) {
-		return 0, fmt.Errorf("%s: auto_background_after_seconds exceeds duration range", builtincontract.Shell)
-	}
-	return time.Duration(after) * time.Second, nil
-}
-
 type shellOutputArgs struct {
-	ShellID       string `json:"shell_id" jsonschema:"required" jsonschema_description:"Original shell id returned by shell."`
-	Offset        int64  `json:"offset,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset in the original output. Start at zero and use the returned next_offset for subsequent pages."`
-	Wait          bool   `json:"wait,omitzero" jsonschema_description:"Wait for the shell to exit before returning new output. Use this instead of sleep polling; avoid waiting indefinitely on a server or watcher."`
-	TimeoutMillis *int   `json:"timeout_millis,omitzero" jsonschema:"minimum=1" jsonschema_description:"When wait=true, maximum milliseconds to wait before returning current output. Omit to wait until exit. Do not pass when wait=false."`
+	ShellID       string                         `json:"shell_id" jsonschema:"required" jsonschema_description:"Original shell id returned by shell."`
+	Offset        int64                          `json:"offset,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset in the original output. Start at zero and use the returned next_offset for subsequent pages."`
+	Wait          bool                           `json:"wait,omitzero" jsonschema_description:"Wait for the shell to exit before returning new output. Use this instead of sleep polling; avoid waiting indefinitely on a server or watcher."`
+	TimeoutMillis *duration.PositiveMilliseconds `json:"timeout_millis,omitzero" jsonschema_description:"When wait=true, maximum milliseconds to wait before returning current output. Omit to wait until exit. Do not pass when wait=false."`
 }
 
 func (s shellOutputArgs) validate() error {
@@ -94,7 +83,7 @@ func BuildShell(shells *exec.Shells) ([]toolcontract.Tool, error) {
 				"Avoid `find`, `grep`, `cat`, `head`, `tail`, `sed`, `awk` here — use the dedicated `glob`, `grep`, and `read` tools instead; use `apply_patch` for file changes. Reserve `shell` for operations that genuinely need a shell (build commands, git, package managers, etc.). " +
 				"Each invocation starts a fresh shell — `cd`, exported variables, and shell options do not persist between calls. " +
 				"Output is read from the beginning in 256 KiB pages. If has_more_output is true, continue with read_shell_output using shell_id and next_offset even after exit. Logs are limited to 8 MiB per command and 64 MiB across retained commands. Exceeding capacity stops the command and reports the retained prefix. " +
-				"A command still running after auto_background_after_seconds is moved to the background; continue with read_shell_output or stop_shell. Set run_in_background to background it immediately.",
+				fmt.Sprintf("A command still running after auto_background_after_seconds (default %d seconds) is moved to the background; continue with read_shell_output or stop_shell. Set run_in_background to background it immediately.", builtincontract.ShellAutoBackgroundSeconds),
 		},
 		t.run,
 	)
@@ -135,20 +124,11 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if err := validateShellArguments(a); err != nil {
 		return "", pluginsdk.DefiniteToolFailure(err)
 	}
-	timeout, err := shellTimeout(a.TimeoutMillis)
-	if err != nil {
-		return "", pluginsdk.DefiniteToolFailure(err)
-	}
-	autoBackgroundAfter, err := shellAutoBackgroundAfter(a.AutoBackgroundAfterSeconds)
-	if err != nil {
-		return "", pluginsdk.DefiniteToolFailure(err)
-	}
-
 	cwd, attached := executionctx.CWD(ctx)
 	if !attached {
 		return "", fmt.Errorf("%s: no attached Run workspace", builtincontract.Shell)
 	}
-	id, err := c.shells.Launch(ctx, executionctx.SessionID(ctx).String(), cwd, a.Command, timeout, executionctx.Isolated(ctx))
+	id, err := c.shells.Launch(ctx, executionctx.SessionID(ctx).String(), cwd, a.Command, a.TimeoutMillis.Duration(), executionctx.Isolated(ctx))
 	if err != nil {
 		return "", err
 	}
@@ -159,7 +139,11 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if a.RunInBackground {
 		return backgroundedJSON(id)
 	}
-	timer := time.NewTimer(autoBackgroundAfter)
+	after := builtincontract.ShellAutoBackgroundSeconds
+	if a.AutoBackgroundAfterSeconds != nil {
+		after = *a.AutoBackgroundAfterSeconds
+	}
+	timer := time.NewTimer(after.Duration())
 	defer timer.Stop()
 	select {
 	case <-sh.Done():
@@ -219,11 +203,7 @@ func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, e
 		if !ok {
 			return "", pluginsdk.DefiniteToolFailure(session.ErrShellNotFound)
 		}
-		timeout, err := shellTimeout(a.TimeoutMillis)
-		if err != nil {
-			return "", pluginsdk.DefiniteToolFailure(err)
-		}
-		waitErr = waitForShell(ctx, sh, timeout)
+		waitErr = waitForShell(ctx, sh, a.TimeoutMillis.Duration())
 	}
 	output, readErr := c.shells.Read(sessionID, a.ShellID, a.Offset)
 	if errors.Is(readErr, session.ErrShellNotFound) || errors.Is(readErr, session.ErrShellOffset) {
@@ -317,40 +297,16 @@ func backgroundedJSON(id string) (string, error) {
 	return string(b), nil
 }
 
-func waitForShell(ctx context.Context, sh *exec.Shell, timeout exec.Timeout) error {
-	duration, enabled := timeout.Duration()
-	if !enabled {
-		select {
-		case <-sh.Done():
-		case <-ctx.Done():
-			return frame.ContextError(ctx)
-		}
-		return nil
+func waitForShell(ctx context.Context, sh *exec.Shell, timeout time.Duration) error {
+	var deadline <-chan time.Time
+	if timeout > 0 {
+		deadline = time.After(timeout)
 	}
-	timer := time.NewTimer(duration)
-	defer timer.Stop()
 	select {
 	case <-sh.Done():
-	case <-timer.C:
+	case <-deadline:
 	case <-ctx.Done():
 		return frame.ContextError(ctx)
 	}
 	return nil
-}
-
-func shellTimeout(millis *int) (exec.Timeout, error) {
-	if millis == nil {
-		return exec.Timeout{}, nil
-	}
-	if *millis <= 0 {
-		return exec.Timeout{}, fmt.Errorf("%s: timeout_millis must be positive", builtincontract.Shell)
-	}
-	if int64(*millis) > math.MaxInt64/int64(time.Millisecond) {
-		return exec.Timeout{}, fmt.Errorf("%s: timeout_millis exceeds duration range", builtincontract.Shell)
-	}
-	timeout, err := exec.NewTimeout(time.Duration(*millis) * time.Millisecond)
-	if err != nil {
-		return exec.Timeout{}, fmt.Errorf("%s: timeout_millis: %w", builtincontract.Shell, err)
-	}
-	return timeout, nil
 }

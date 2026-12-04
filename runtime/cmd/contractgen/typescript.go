@@ -8,10 +8,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
+
 	"github.com/Tangerg/flame/packages/go-sdk/wiregen"
 
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
-	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
@@ -251,7 +252,7 @@ func (t *tsEmitter) protocolVersion() {
 	t.line("// The maximum length of one opaque pagination cursor on the public wire.")
 	t.line("export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = %d;", protocol.MaximumPaginationCursorCharacters)
 	t.line("")
-	t.line("export const MAXIMUM_MCP_HANDSHAKE_SECONDS = %d;", mcpconnector.MaximumHandshakeSeconds)
+	t.line("export const MAXIMUM_MCP_HANDSHAKE_SECONDS = %d;", duration.MaxSeconds)
 	t.line("")
 	t.line("// Public Unicode code-point ceilings for model-selection identities.")
 	t.line("export const MAXIMUM_PROVIDER_IDENTITY_CHARACTERS = %d;", model.MaximumProviderIdentityCharacters)

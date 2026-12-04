@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/packages/go-sdk/duration"
+
 	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
@@ -234,7 +236,7 @@ func parseMCPTimeout(value string) (mcpconnector.HandshakeSeconds, error) {
 	raw, err := strconv.ParseInt(value, 10, 64)
 	seconds := mcpconnector.HandshakeSeconds(raw)
 	if err != nil || seconds <= 0 || !seconds.Valid() {
-		return 0, fmt.Errorf("handshake timeout must be between 1 and %d seconds", mcpconnector.MaximumHandshakeSeconds)
+		return 0, fmt.Errorf("handshake timeout must be between 1 and %d seconds", duration.MaxSeconds)
 	}
 	return seconds, nil
 }
