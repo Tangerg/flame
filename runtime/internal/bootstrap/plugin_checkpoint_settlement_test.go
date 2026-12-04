@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	framehost "github.com/Tangerg/frame/host"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
 func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/samber/lo"
 )
 

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 type ManualRun struct {

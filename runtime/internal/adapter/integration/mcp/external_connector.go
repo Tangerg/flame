@@ -21,9 +21,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/samber/lo"
 )
 

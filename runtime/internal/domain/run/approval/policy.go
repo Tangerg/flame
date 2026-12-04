@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 var (

@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	framehost "github.com/Tangerg/frame/host"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
 type value struct {

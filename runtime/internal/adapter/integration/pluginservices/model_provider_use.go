@@ -7,7 +7,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
 )
 

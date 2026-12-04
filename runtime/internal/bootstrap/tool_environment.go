@@ -21,7 +21,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
-	framehost "github.com/Tangerg/frame/host"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 

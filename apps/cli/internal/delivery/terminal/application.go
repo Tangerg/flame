@@ -219,9 +219,9 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		}
 	})
 	a.transcript.images = newTerminalImagePresenter(cfg.images)
-	diagramTheme := "dark"
+	diagramTheme := "flexoki-dark"
 	if loop.Environment().Ground().Light() {
-		diagramTheme = "default"
+		diagramTheme = "flexoki"
 	}
 	a.prepareDiagram = prepareMermaid(diagramTheme)
 	a.extensions = &localExtensions{
@@ -273,7 +273,7 @@ func (a *app) stopWithError(err error) {
 }
 
 func (a *app) after(delay time.Duration, apply func()) func() {
-	timer, err := a.loop.After(a.scope, delay, apply)
+	timer, err := a.scope.After(delay, apply)
 	if err != nil {
 		if !a.clockCanceled(err) {
 			a.stopWithError(fmt.Errorf("terminal delayed action: %w", err))
@@ -284,7 +284,7 @@ func (a *app) after(delay time.Duration, apply func()) func() {
 }
 
 func (a *app) every(interval time.Duration, apply func()) func() {
-	timer, err := a.loop.Every(a.scope, interval, apply)
+	timer, err := a.scope.Every(interval, apply)
 	if err != nil {
 		if !a.clockCanceled(err) {
 			a.stopWithError(fmt.Errorf("terminal animation: %w", err))
@@ -313,7 +313,7 @@ func (a *app) configureComposer(appearance terminalAppearance, keys *keymap.Map,
 			Keys:        keys,
 			Clipboard:   a.loop.Clipboard(),
 		},
-		Theme:  appearance.theme,
+		Scope:  appearance.theme.Scope(),
 		Glyphs: appearance.glyphs,
 		Prompt: appearance.glyphs.Marker + " ",
 	})

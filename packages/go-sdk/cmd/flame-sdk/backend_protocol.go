@@ -14,8 +14,8 @@ import (
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 
-	framevalue "github.com/Tangerg/frame/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	"github.com/Tangerg/frame/sdk/go/process"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type backendProtocolConstants struct {
@@ -62,7 +62,7 @@ func generateBackendProtocol(nodeReleasePath, output string) error {
 		return fmt.Errorf("node distribution version is required")
 	}
 	constants := backendProtocolConstants{
-		MaximumFrameBytes:   sdk.DefaultMaxLineLength,
+		MaximumFrameBytes:   process.MaxFrameBytes(),
 		DeclarationPattern:  identity.DeclarationIDPattern,
 		InstallationPattern: identity.InstallationIDPattern(),
 		NodeTarget:          "node" + strings.Split(node.Version, ".")[0],

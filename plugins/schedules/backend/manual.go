@@ -15,9 +15,9 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 
-	framecall "github.com/Tangerg/frame/call"
-	framesqlite "github.com/Tangerg/frame/sqlite"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func runNow(ctx context.Context, db framesqlite.Database, store store, command pluginmcp.Command[wire.ItemInput]) (scheduling.RunReference, error) {

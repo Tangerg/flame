@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 
-	framehost "github.com/Tangerg/frame/host"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
 func (e *Effects) CommitExecutionTree(ctx context.Context, tree runs.ExecutionTreeCommit) error {

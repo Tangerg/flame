@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func nonEmptyText(field, value string) FieldError {

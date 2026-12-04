@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	framesqlite "github.com/Tangerg/frame/sqlite"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 var ErrStoredSnapshot = errors.New("managed plugin: invalid stored snapshot")

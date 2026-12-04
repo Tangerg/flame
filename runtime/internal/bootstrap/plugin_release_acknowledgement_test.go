@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func releaseChoiceSource(t *testing.T, contents string) (string, framevalue.Digest) {

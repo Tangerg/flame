@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	corechat "github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/samber/lo"

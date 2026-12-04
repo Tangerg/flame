@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin"
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestFeatureDescriptorCannotBecomeAnArtifact(t *testing.T) {

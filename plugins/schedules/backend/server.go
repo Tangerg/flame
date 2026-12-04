@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 
-	framesqlite "github.com/Tangerg/frame/sqlite"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/google/uuid"
 )

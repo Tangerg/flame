@@ -15,8 +15,8 @@ import (
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
 
-	"github.com/Tangerg/frame"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
 )

@@ -17,7 +17,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	storage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/frame/sqlite"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 const reviewWorkSchema = `CREATE TABLE IF NOT EXISTS review_work (scope TEXT PRIMARY KEY, snapshot TEXT NOT NULL CHECK(json_valid(snapshot)))`

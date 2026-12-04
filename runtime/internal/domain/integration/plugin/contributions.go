@@ -10,7 +10,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type ContributionID string

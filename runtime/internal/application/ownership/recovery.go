@@ -11,7 +11,7 @@ import (
 	"github.com/samber/lo"
 
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 const recoveryInterval = time.Second

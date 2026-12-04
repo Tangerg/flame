@@ -15,11 +15,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame"
-	framecall "github.com/Tangerg/frame/call"
-	framehost "github.com/Tangerg/frame/host"
+	"github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/samber/lo"
 )

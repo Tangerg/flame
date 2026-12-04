@@ -21,8 +21,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )

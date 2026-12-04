@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/instant"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/content"
 	"github.com/Tangerg/scope/core/tool"

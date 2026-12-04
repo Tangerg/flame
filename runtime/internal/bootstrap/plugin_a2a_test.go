@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {

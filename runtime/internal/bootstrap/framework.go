@@ -19,12 +19,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 
-	"github.com/Tangerg/frame"
-	framebrowser "github.com/Tangerg/frame/browser"
-	"github.com/Tangerg/frame/distribution"
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/process"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	"github.com/Tangerg/frame/sdk/go"
+	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
+	"github.com/Tangerg/frame/sdk/go/distribution"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/managed"
+	"github.com/Tangerg/frame/sdk/go/process"
 )
 
 const (
@@ -92,7 +92,7 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 	if err != nil {
 		return nil, nil, err
 	}
-	bridge, err := framebrowser.NewBridge(ctx, framebrowser.BridgeConfig{Host: host, Store: stores.Frame, Source: source, PublicConfiguration: source.Configuration, MaxRealms: browserRealmCapacity, MaxPending: browserPendingCapacity, MaxMessageBytes: browserMessageBytes})
+	bridge, err := framebrowser.NewBridge(ctx, framebrowser.BridgeConfig{Host: host, Source: source, PublicConfiguration: source.Configuration, MaxRealms: browserRealmCapacity, MaxPending: browserPendingCapacity, MaxMessageBytes: browserMessageBytes})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -106,9 +106,9 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 	return bridge, browser, nil
 }
 
-func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime, permission *mcpadapter.CatalogPermission, profile *process.Driver) (*frameworkComposition, error) {
+func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime, permission *mcpadapter.CatalogPermission) (*frameworkComposition, error) {
 	lifetime.frameworkCauses = owner.ObserveCloseCauses()
-	host, err := framehost.New(ctx, framehost.Config{ReadAcceptedBinding: permission.Read, Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: maxInstallations}, Drivers: []framehost.Driver{profile}})
+	host, err := framehost.New(ctx, framehost.Config{ReadAcceptedBinding: permission.Read, Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: maxInstallations}})
 	if err != nil {
 		return nil, err
 	}
@@ -145,17 +145,22 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		return nil, err
 	}
 	owner := frame.NewLifetime(context.WithoutCancel(lifetime.context))
-	programs := process.Source(source)
+	programs := managed.Source(source)
 	var runnerPrograms *runnerProgramSource
 	if cfg.closeProcessRunner != nil {
 		runnerPrograms = &runnerProgramSource{source: source, owner: owner}
 		programs = runnerPrograms
 	}
-	profile, err := process.New(process.Config{Runner: cfg.processRunner, Store: cfg.stores.Frame, Source: programs, CloseTimeout: pluginProcessCloseTimeout, Protocol: source, MaxFrameBytes: sdk.DefaultMaxLineLength})
+	permission, err := mcpadapter.NewCatalogPermission(cfg.stores.Admission, cfg.stores)
 	if err != nil {
 		return nil, err
 	}
-	permission, err := mcpadapter.NewCatalogPermission(cfg.stores.Admission, cfg.stores)
+	framework, err := startFrameworkHost(ctx, cfg.stores, lifetime, owner, permission)
+	if err != nil {
+		return nil, err
+	}
+	host := framework.host
+	profile, err := managed.New(managed.Config{Supervisor: cfg.processRunner, Host: host, Source: programs, CloseTimeout: pluginProcessCloseTimeout, Protocol: source, MaxFrameBytes: process.MaxFrameBytes()})
 	if err != nil {
 		return nil, err
 	}
@@ -165,11 +170,9 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 			return nil, err
 		}
 	}
-	framework, err := startFrameworkHost(ctx, cfg.stores, lifetime, owner, permission, profile)
-	if err != nil {
+	if err := host.RegisterDriver(profile); err != nil {
 		return nil, err
 	}
-	host := framework.host
 	registry, err := plugins.NewRegistry(host, cfg.stores.Installations, packages, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions)
 	if err != nil {
 		return nil, err
@@ -228,7 +231,7 @@ func restoreFramework(ctx context.Context, stores *persistence.Bundle, definitio
 type frameworkRecovery struct {
 	mu      sync.Mutex
 	stores  *persistence.Bundle
-	process *process.Driver
+	process *managed.Driver
 	owner   frame.Lifetime
 	pending bool
 	ready   chan struct{}
@@ -254,7 +257,7 @@ func (r *frameworkRecovery) restore(ctx context.Context) error {
 	// Realms resume with cleanup-only credentials and cannot admit work, and a
 	// reloaded or closed window never sends their original proofs. Their execution
 	// protection still retains the release content they were planned from.
-	err = r.stores.Admission.Recover(ctx, func() error {
+	err = r.stores.Admission.Recover(ctx, func(ctx context.Context) error {
 		pending, err := r.stores.PluginUses.Pending(ctx)
 		if err != nil {
 			return err

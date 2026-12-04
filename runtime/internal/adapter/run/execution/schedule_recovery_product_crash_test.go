@@ -34,8 +34,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"

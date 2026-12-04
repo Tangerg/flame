@@ -8,7 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/bootstrap"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 var (

@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	"golang.org/x/sys/unix"
 )
 

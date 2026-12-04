@@ -2,7 +2,6 @@ package releasecatalog
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -10,8 +9,8 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/Tangerg/frame/distribution"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -85,7 +84,7 @@ func (c Client) Download(ctx context.Context, source string, expected value.Dige
 	}
 	defer body.Close()
 	limit := distribution.DefaultLimits().MaxArchiveBytes
-	hash := sha256.New()
+	hash := value.NewDigester()
 	size, err := io.Copy(io.MultiWriter(destination, hash), io.LimitReader(body, limit+1))
 	if err != nil {
 		return fmt.Errorf("read plugin archive: %w", err)
@@ -93,7 +92,7 @@ func (c Client) Download(ctx context.Context, source string, expected value.Dige
 	if size > limit {
 		return fmt.Errorf("plugin archive exceeds %d bytes", limit)
 	}
-	if value.DigestOf([sha256.Size]byte(hash.Sum(nil))) != expected {
+	if hash.Digest() != expected {
 		return errors.New("archive sha256 does not match the expected checksum")
 	}
 	return ctx.Err()

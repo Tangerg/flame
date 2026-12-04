@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"

@@ -13,8 +13,8 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 
-	framecall "github.com/Tangerg/frame/call"
-	framesqlite "github.com/Tangerg/frame/sqlite"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 const (

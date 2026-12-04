@@ -19,7 +19,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance"
 	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 )

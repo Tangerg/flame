@@ -187,10 +187,10 @@ export function registerPackageContributions(
     ),
   );
   const fetcher = async (_params?: unknown, signal?: AbortSignal) =>
-    (await scope.lifetime.run((owned) => client.plugins.list(owned), signal)).value.data;
+    (await scope.lifetime.run((owned) => client.plugins.list(owned), signal)).data;
   scope.add(DATA_PROVIDER, { key: PACKAGES_KEY, fetcher });
   const fetchProviders = async (_params?: unknown, signal?: AbortSignal) =>
-    (await scope.lifetime.run((owned) => client.plugins.listProviders(owned), signal)).value.data;
+    (await scope.lifetime.run((owned) => client.plugins.listProviders(owned), signal)).data;
   scope.add(DATA_PROVIDER, { key: PROVIDERS_KEY, fetcher: fetchProviders });
 
   let settlement: PackageRealizationSettlement | null = null;

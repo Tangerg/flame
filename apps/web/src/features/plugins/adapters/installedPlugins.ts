@@ -1,7 +1,7 @@
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { type ThemeAccess } from "@/features/theme/public/theme";
 import { asyncDisposeSymbol, disposeSymbol } from "dougong";
-import { observe, type AsyncDisposable } from "@dougongjs/reactive";
+import { observe } from "@dougongjs/reactive";
 import { type FlameClient } from "@flame/runtime-client";
 import { type ComponentContext } from "@flame/component-sdk";
 import { type PluginContext } from "@/extensions/definePlugin";

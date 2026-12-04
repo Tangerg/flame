@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"slices"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -20,7 +21,7 @@ func snapshotToolBlock(block *toolBlock) *toolBlock {
 	return &copied
 }
 
-func snapshotTranscriptBlock(block base.Block) base.Block {
+func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
 	switch value := block.(type) {
 	case *toolBlock:
 		return snapshotToolBlock(value)
@@ -36,7 +37,6 @@ func snapshotTranscriptBlock(block base.Block) base.Block {
 		return newQuestionBlock(value.theme, value.glyphs, value.question)
 	case *markdownBlock:
 		copied := *value
-		copied.doc.SetBlocks(value.doc.Blocks())
 		copied.cancel, copied.images = nil, nil
 		return &copied
 	case *terminalImageBlock:
@@ -52,7 +52,7 @@ func (t *transcriptView) resetWindow() {
 		t.content.Close()
 	}
 	view := kit.NewTranscript(kit.TranscriptConfig{
-		Behavior: base.TranscriptConfig{Key: "conversation-window", MaxItems: t.retain}, Theme: t.theme, Glyphs: t.glyphs,
+		Behavior: base.TranscriptConfig{Key: "conversation-window", MaxItems: t.retain}, Scope: t.theme.Scope(), Glyphs: t.glyphs,
 	})
 	t.surface, t.content = view, view.Controller()
 	t.scroll, t.selection = t.content.Scroll(), t.content.Selection()

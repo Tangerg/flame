@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 
-	"github.com/Tangerg/frame/sqlite"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 type store struct{ db sqlite.Database }

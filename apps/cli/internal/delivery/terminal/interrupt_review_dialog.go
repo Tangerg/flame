@@ -63,7 +63,7 @@ func (p *interruptPrompts) openInterruptSummary() {
 			Fields: []base.Field{choice},
 			Submit: summary.submit,
 		},
-		Theme:  p.theme,
+		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -78,7 +78,7 @@ func (p *interruptPrompts) openInterruptSummary() {
 			Title:   "Review interrupts",
 			Content: formNavigation(pane.Element(), summary.leave),
 		},
-		Theme:  p.theme,
+		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: interruptReviewDialogHeight},
 	})

@@ -32,7 +32,7 @@ export class StdioTransport implements Transport {
       while (offset < bytes.length) {
         const end = bytes.indexOf(10, offset);
         const last = end < 0 ? bytes.length : end;
-        if (this.#buffer.length + last - offset > this.#maximumFrameBytes)
+        if (this.#buffer.length + last - offset >= this.#maximumFrameBytes)
           throw new Error("plugin: MCP frame capacity exceeded");
         const piece = bytes.subarray(offset, last);
         const frame = this.#buffer.length
@@ -74,10 +74,9 @@ export class StdioTransport implements Transport {
   }
   async send(message: JSONRPCMessage): Promise<void> {
     if (this.#closing) throw new Error("plugin: transport is closed");
-    const encoded = stringifyJSON(message);
-    if (Buffer.byteLength(encoded) > this.#maximumFrameBytes)
+    const frame = stringifyJSON(message) + "\n";
+    if (Buffer.byteLength(frame) > this.#maximumFrameBytes)
       throw new Error("plugin: MCP frame capacity exceeded");
-    const frame = encoded + "\n";
     const write = this.#writing.then(async () => {
       if (this.#closing) throw new Error("plugin: transport is closed");
       await new Promise<void>((resolve, reject) => {

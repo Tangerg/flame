@@ -106,7 +106,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 		Behavior: base.FormConfig{
 			Fields: []base.Field{field},
 		},
-		Theme:  theme,
+		Scope:  theme.Scope(),
 		Glyphs: glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -126,7 +126,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 			Title:   "Search",
 			Content: formNavigation(dressed.Element(), func() { p.dialog.Dismiss() }),
 		},
-		Theme:  theme,
+		Scope:  theme.Scope(),
 		Glyphs: glyphs,
 		Where:  layout.Placement{Width: compactDialogWidth, Height: findDialogHeight},
 	})

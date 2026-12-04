@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 func (s *Handler) watchFiles(watches []protocol.WatchSpec, subscription *runtimeSubscription, report func(error)) (io.Closer, error) {

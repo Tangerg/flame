@@ -8,8 +8,8 @@ import (
 	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 var ErrAuthorizationStartRetired = errors.New("mcp: sign-in did not start before the connection ended")

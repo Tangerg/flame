@@ -14,9 +14,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame"
-	framehost "github.com/Tangerg/frame/host"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const (
@@ -219,8 +219,9 @@ func (p frameworkProjection) pointValuesUnit(contributions []plugin.PointValue) 
 		if err != nil {
 			return framehost.Unit{}, err
 		}
-		unit.Exports = append(unit.Exports, framehost.ExportDeclaration{Name: contribution.ID.String(), Contract: point.Ref()})
-		values = append(values, framehost.Contribute(contribution.ID.String(), point, contribution.Value, contribution.Value))
+		offer := framehost.Offer(contribution.ID.String(), point)
+		unit.Exports = append(unit.Exports, framehost.Exports(offer)...)
+		values = append(values, offer.Value(contribution.Value, contribution.Value))
 	}
 	return framehost.Unit{Declaration: unit, Setup: func(context.Context, framehost.Setup) ([]framehost.ExportValue, error) {
 		return slices.Clone(values), nil

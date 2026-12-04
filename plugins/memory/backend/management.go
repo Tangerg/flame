@@ -9,7 +9,7 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 
-	framesqlite "github.com/Tangerg/frame/sqlite"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

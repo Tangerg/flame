@@ -13,10 +13,10 @@ This guide uses the following package names:
 | ---------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `plugin`         | `github.com/Tangerg/flame/packages/go-sdk/plugin`          | Flame model, Tool and product receipt contracts                           |
 | `pluginmcp`      | `github.com/Tangerg/flame/packages/go-sdk/plugin/mcp`      | Typed methods, MCP backend/setup, callbacks, streams and generic receipts |
-| `frame`          | `github.com/Tangerg/frame`                                 | Neutral immutable method/schema contracts                                 |
+| `frame`          | `github.com/Tangerg/frame/sdk/go`                          | Neutral immutable method/schema contracts                                 |
 | `plugincontract` | `github.com/Tangerg/flame/packages/go-sdk/plugin/contract` | Flame capability composition, scope and value points                      |
-| `framecall`      | `github.com/Tangerg/frame/call`                            | Pure invocation, origin, target and identity-conflict values              |
-| `framemcp`       | `github.com/Tangerg/frame/process/mcp`                     | Managed transport, callbacks and refusal wire translation                 |
+| `framecall`      | `github.com/Tangerg/frame/sdk/go/call`                     | Pure invocation, origin, target and identity-conflict values              |
+| `framemcp`       | `github.com/Tangerg/frame/sdk/go/mcp`                      | Frame-bounded transport for a managed MCP peer                            |
 | `extension`      | `github.com/Tangerg/flame/packages/go-sdk/extension`       | Flame invocation origins and call/installation scope policy               |
 
 Use the ordinary MCP SDK server and transport. Frame's process driver and runner
@@ -128,7 +128,7 @@ protocols are refused without negotiation or a fallback. Flame's package metadat
 uses Flame's `plugincontract.Protocol`. Keep old data separately and
 complete old waiting work with its original binary.
 
-`github.com/Tangerg/frame` owns immutable callable contracts
+`github.com/Tangerg/frame/sdk/go` owns immutable callable contracts
 independently of transport. `portable.AdmitMethod` admits local method metadata;
 typed methods, live bindings, callbacks and generation consume that owner. It
 provides exact schemas, validation and canonical identity. Descriptors are
@@ -263,7 +263,7 @@ return the owner's original outcome according to that operation's contract;
 different input with the same identity must be refused. Retention, capacity and
 transaction boundaries belong to the business owner.
 
-`github.com/Tangerg/frame/value` owns the immutable admitted JSON.
+`github.com/Tangerg/frame/sdk/go/value` owns the immutable admitted JSON.
 Its standard-library parser normalizes object ordering, whitespace and string
 spelling while preserving numeric lexemes and array order. Structs, maps and raw
 objects agree when they encode the same request. A raw `1.0` remains distinct
@@ -895,7 +895,7 @@ keep their formats. The Core wire epoch is unchanged.
 Independent authors can use [`plugin/sqlite`](sqlite/README.md) for original input
 admission, nullable unknown settlement and atomic mutation/receipt handling. The
 same implementation serves the bundled backends. Strict schema admission and
-per-database transaction lifetime live in [`frame/sqlite`](https://github.com/Tangerg/frame/blob/v0.8.1/sqlite/README.md).
+per-database transaction lifetime live in [`frame/sqlite`](https://github.com/Tangerg/frame/blob/v0.9.0/sdk/go/sqlite/README.md).
 No private Runtime store or host business schema is part of the author API.
 `framecall.ErrConflict` classifies changed original method/input under
 one invocation identity. Host replay retention and execution lifecycle remain

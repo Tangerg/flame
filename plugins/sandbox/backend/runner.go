@@ -14,8 +14,8 @@ import (
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
 
-	"github.com/Tangerg/frame/sqlite"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 

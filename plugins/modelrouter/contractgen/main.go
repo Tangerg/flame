@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/routing"
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/wire"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }

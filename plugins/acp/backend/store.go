@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
-	"github.com/Tangerg/frame/sqlite"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 const sessionSchema = `CREATE TABLE IF NOT EXISTS native_sessions (

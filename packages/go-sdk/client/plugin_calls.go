@@ -11,10 +11,10 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 
-	"github.com/Tangerg/frame"
-	framecall "github.com/Tangerg/frame/call"
+	"github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )
 

@@ -62,7 +62,7 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 				return scene.Applied, nil
 			},
 		},
-		Theme:  c.theme,
+		Scope:  c.theme.Scope(),
 		Glyphs: c.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	})
@@ -80,7 +80,7 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 			Title:   title,
 			Content: formNavigation(body, dismiss),
 		},
-		Theme:  c.theme,
+		Scope:  c.theme.Scope(),
 		Glyphs: c.glyphs,
 		Where:  placement,
 	})

@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
 	"github.com/Tangerg/flame/plugins/filewatch/internal/wire"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }

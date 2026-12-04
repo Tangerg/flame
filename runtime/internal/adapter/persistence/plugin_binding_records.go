@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/sqlite"
-	framevalue "github.com/Tangerg/frame/value"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func recordPluginBinding(ctx context.Context, db sqlite.Executor, activation plugin.Activation) (framevalue.Digest, error) {

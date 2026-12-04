@@ -721,7 +721,7 @@
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp",
         "github.com/Tangerg/flame/packages/go-sdk/protocol",
-        "github.com/Tangerg/frame/call",
+        "github.com/Tangerg/frame/sdk/go/call",
         "iter"
       ],
       "variables": [
@@ -1484,8 +1484,8 @@
     {
       "path": "github.com/Tangerg/flame/packages/go-sdk/extension",
       "imports": [
-        "github.com/Tangerg/frame/call",
-        "github.com/Tangerg/frame/value"
+        "github.com/Tangerg/frame/sdk/go/call",
+        "github.com/Tangerg/frame/sdk/go/value"
       ],
       "constants": [
         {
@@ -2768,8 +2768,8 @@
       "path": "github.com/Tangerg/flame/packages/go-sdk/identity",
       "imports": [
         "database/sql/driver",
-        "github.com/Tangerg/frame/host",
-        "github.com/Tangerg/frame/value"
+        "github.com/Tangerg/frame/sdk/go/host",
+        "github.com/Tangerg/frame/sdk/go/value"
       ],
       "constants": [
         {
@@ -3956,7 +3956,7 @@
       "path": "github.com/Tangerg/flame/packages/go-sdk/planworkflow",
       "imports": [
         "github.com/Tangerg/flame/packages/go-sdk/extension",
-        "github.com/Tangerg/frame/value"
+        "github.com/Tangerg/frame/sdk/go/value"
       ],
       "constants": [
         {
@@ -4105,7 +4105,7 @@
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp",
         "github.com/Tangerg/flame/packages/go-sdk/scopewire",
-        "github.com/Tangerg/frame/value",
+        "github.com/Tangerg/frame/sdk/go/value",
         "github.com/Tangerg/go-sdk/mcp",
         "github.com/Tangerg/scope/core/chat",
         "github.com/Tangerg/scope/core/content",
@@ -4880,7 +4880,7 @@
       "imports": [
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp",
-        "github.com/Tangerg/frame/value"
+        "github.com/Tangerg/frame/sdk/go/value"
       ],
       "constants": [
         {
@@ -5235,9 +5235,9 @@
       "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
       "imports": [
         "encoding/json/jsontext",
-        "github.com/Tangerg/frame",
-        "github.com/Tangerg/frame/call",
-        "github.com/Tangerg/frame/value",
+        "github.com/Tangerg/frame/sdk/go",
+        "github.com/Tangerg/frame/sdk/go/call",
+        "github.com/Tangerg/frame/sdk/go/value",
         "io"
       ],
       "constants": [
@@ -5789,10 +5789,10 @@
         "context",
         "encoding/json/jsontext",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
-        "github.com/Tangerg/frame",
-        "github.com/Tangerg/frame/call",
-        "github.com/Tangerg/frame/host",
-        "github.com/Tangerg/frame/value",
+        "github.com/Tangerg/frame/sdk/go",
+        "github.com/Tangerg/frame/sdk/go/call",
+        "github.com/Tangerg/frame/sdk/go/host",
+        "github.com/Tangerg/frame/sdk/go/value",
         "github.com/Tangerg/go-sdk/mcp",
         "github.com/Tangerg/scope/jsonschema",
         "io",
@@ -6707,7 +6707,7 @@
     {
       "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/memory",
       "imports": [
-        "github.com/Tangerg/frame/value"
+        "github.com/Tangerg/frame/sdk/go/value"
       ],
       "constants": [
         {
@@ -7574,7 +7574,7 @@
         "github.com/Tangerg/flame/packages/go-sdk/plugin/contract",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp",
         "github.com/Tangerg/flame/packages/go-sdk/scopewire",
-        "github.com/Tangerg/frame/value",
+        "github.com/Tangerg/frame/sdk/go/value",
         "github.com/Tangerg/scope/core/chat",
         "github.com/Tangerg/scope/core/embedding",
         "github.com/Tangerg/scope/core/invocation",
@@ -8290,7 +8290,7 @@
       "path": "github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog",
       "imports": [
         "context",
-        "github.com/Tangerg/frame/value",
+        "github.com/Tangerg/frame/sdk/go/value",
         "io",
         "net/http"
       ],
@@ -8921,8 +8921,8 @@
       "imports": [
         "context",
         "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp",
-        "github.com/Tangerg/frame/sqlite",
-        "github.com/Tangerg/frame/value",
+        "github.com/Tangerg/frame/sdk/go/sqlite",
+        "github.com/Tangerg/frame/sdk/go/value",
         "github.com/Tangerg/go-sdk/mcp"
       ],
       "constants": [
@@ -9070,7 +9070,7 @@
         "github.com/Tangerg/flame/packages/go-sdk/hook",
         "github.com/Tangerg/flame/packages/go-sdk/model",
         "github.com/Tangerg/flame/packages/go-sdk/runevent",
-        "github.com/Tangerg/frame/call",
+        "github.com/Tangerg/frame/sdk/go/call",
         "github.com/Tangerg/go-sdk/jsonrpc",
         "github.com/Tangerg/scope/core/content",
         "iter",
@@ -10861,7 +10861,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-02.3\""
+          "value": "\"2026-12-05\""
         },
         {
           "name": "WorkspaceAvailable",

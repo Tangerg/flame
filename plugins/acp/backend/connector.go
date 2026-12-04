@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/acp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
-	framesqlite "github.com/Tangerg/frame/sqlite"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 type connector struct {

@@ -9,8 +9,8 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 
-	"github.com/Tangerg/frame"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const SessionMarkdownReference = "flame.session-markdown.v1"

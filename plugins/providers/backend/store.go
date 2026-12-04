@@ -12,8 +12,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 
-	framecall "github.com/Tangerg/frame/call"
-	"github.com/Tangerg/frame/sqlite"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	"github.com/Tangerg/scope/models/catalog"

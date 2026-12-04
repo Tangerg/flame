@@ -4,7 +4,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/markdown"
-	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -15,5 +15,5 @@ type blockPresentation struct {
 	Syntax  highlight.Renderer
 	Tools   []toolPresenter
 	Speaker string
-	Image   func(conversation.InlineImage) base.Block
+	Image   func(conversation.InlineImage) grid.Drawable
 }

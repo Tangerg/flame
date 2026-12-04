@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/sse"
 	"golang.org/x/text/encoding"
 )

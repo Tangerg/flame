@@ -15,8 +15,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/packages/go-sdk/pagination"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	"github.com/samber/lo"
 )
 

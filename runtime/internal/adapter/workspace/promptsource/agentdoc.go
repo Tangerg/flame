@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 const agentDocName = "AGENTS.md"

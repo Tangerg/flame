@@ -13,10 +13,10 @@ import (
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 
-	"github.com/Tangerg/frame"
-	framecall "github.com/Tangerg/frame/call"
-	"github.com/Tangerg/frame/sqlite"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/a2aproject/a2a-go/v2/a2a"
 )
 

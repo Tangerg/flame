@@ -9,9 +9,9 @@ import (
 	"reflect"
 	"unicode/utf8"
 
-	"github.com/Tangerg/frame"
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/jsonschema"
 	"github.com/google/uuid"

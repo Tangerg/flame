@@ -61,9 +61,7 @@ export class ContributionScope {
           });
     const key = domainKey(point, item, captured);
     const publish = (value: T): Contribution<T> => ({ key, plugin: this.plugin, item: value });
-    const contribution = this.operations.add(point.token, key, publish(item), {
-      lifetime: this.lifetime,
-    });
+    const contribution = this.operations.add(point.token, key, publish(item), this.lifetime);
     return {
       update: (value) => {
         if (point.keying === "single" && domainKey(point, value, captured) !== key)

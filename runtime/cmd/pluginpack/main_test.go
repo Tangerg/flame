@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
-	"github.com/Tangerg/frame/distribution"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/distribution"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func authorSource(t *testing.T) string {

@@ -69,7 +69,7 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 	images, _ := host.(program.ImageHost)
 	var active *app
 	prompts := prepared.workbench.Queue()
-	screen, err := program.NewScreen(program.ScreenConfig{
+	screen := program.ScreenConfig{
 		Build: func(loop *program.Runtime) (scene.Element, error) {
 			started, err := startApp(ctx, loop, images, cfg, prepared, extensionHost, discovered.Issues, results, prompts)
 			if err != nil {
@@ -79,9 +79,6 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 			return active.Element(), nil
 		},
 		Config: program.Config{Host: host},
-	})
-	if err != nil {
-		return err
 	}
 	err = screen.Run(ctx)
 	if active != nil {

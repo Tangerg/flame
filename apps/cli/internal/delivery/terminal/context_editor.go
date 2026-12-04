@@ -89,7 +89,7 @@ func newContextEditor(theme kit.Theme, clipboard base.Clipboard, content, placeh
 			Behavior: base.EditorConfig{
 				MaxRows: 1_000,
 			},
-			Theme: theme,
+			Scope: theme.Scope(),
 		}),
 	}
 	editor.composer.Controller().SetKeys(keys)
@@ -220,7 +220,7 @@ func (e *contextEditing) open(request contextEditorRequest) *contextEditorSessio
 			Content:     editor.Element(),
 			Keys:        editor.keys,
 		},
-		Theme:  e.theme,
+		Scope:  e.theme.Scope(),
 		Glyphs: e.glyphs,
 		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 	})

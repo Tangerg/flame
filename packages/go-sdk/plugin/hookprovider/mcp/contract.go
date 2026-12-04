@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 func DiscoverMethod() (*pluginmcp.Method[hookprovider.Discovery, []hook.Hook], error) {

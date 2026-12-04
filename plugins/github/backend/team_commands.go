@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

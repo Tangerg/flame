@@ -7,7 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 	"github.com/samber/lo"
@@ -26,7 +26,7 @@ type runtimeReadExecutor struct {
 	next fs.Reader
 }
 
-func newRuntimeReadTool(reader fs.Reader) (*fs.ReadTool, error) {
+func newRuntimeReadTool(reader fs.Reader) (toolcontract.Tool, error) {
 	if lo.IsNil(reader) {
 		return nil, errors.New("toolset: read executor is required")
 	}

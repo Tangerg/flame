@@ -14,8 +14,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/hook"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider"
 
-	"github.com/Tangerg/frame"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func discover(ctx context.Context, input hookprovider.Discovery) ([]hook.Hook, error) {

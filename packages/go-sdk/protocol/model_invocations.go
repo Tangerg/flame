@@ -3,7 +3,7 @@ package protocol
 import (
 	"time"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 type ListModelEndpointsRequest struct {

@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func (r *Connection) ListDiagnosticTools(ctx context.Context) ([]workspace.DiagnosticToolDescriptor, error) {

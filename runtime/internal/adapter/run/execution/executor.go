@@ -19,8 +19,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
-	framehost "github.com/Tangerg/frame/host"
-	framevalue "github.com/Tangerg/frame/value"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"

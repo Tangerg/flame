@@ -5,9 +5,9 @@ import (
 	json "encoding/json/v2"
 	"errors"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	coremetadata "github.com/Tangerg/scope/core/metadata"
 )

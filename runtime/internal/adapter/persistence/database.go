@@ -6,9 +6,9 @@ import (
 	"errors"
 	"sync/atomic"
 
-	"github.com/Tangerg/frame"
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/sqlite"
+	"github.com/Tangerg/frame/sdk/go"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 type databaseBoundary interface {

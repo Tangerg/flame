@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/frame/process"
+	"github.com/Tangerg/frame/sdk/go/managed"
 	"github.com/samber/lo"
 )
 
@@ -33,7 +33,7 @@ type modelProviderAdapters interface {
 
 type assemblyConfig struct {
 	stores             *persistence.Bundle
-	processRunner      process.Runner
+	processRunner      *managed.Supervisor
 	closeProcessRunner func(context.Context) error
 	deployment         localruntime.Distribution
 
@@ -77,7 +77,7 @@ func validateAssemblyConfig(c assemblyConfig) error {
 	if c.stores == nil {
 		return errors.New("runtime: Stores is required")
 	}
-	if lo.IsNil(c.processRunner) {
+	if c.processRunner == nil {
 		return errors.New("runtime: process runner is required")
 	}
 	if err := c.validatePaths(); err != nil {

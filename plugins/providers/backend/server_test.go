@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	pluginprocess "github.com/Tangerg/flame/packages/go-sdk/plugin/process"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"

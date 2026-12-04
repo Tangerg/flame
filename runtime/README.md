@@ -5,7 +5,7 @@ selected in [the Runtime manifest](go.mod). A release contains one `manifest.jso
 and its artifacts. Binding identities use Frame's canonical document, and Scope
 logs derive Effect intents from their Steps. Finish accepted work with its original executable and preserve
 the old data directory; start the upgraded application with a fresh development
-directory. There is no automatic state migration or old-protocol adapter. Host
+directory. Frame 0.9 rejects the 0.8.1 SQLite schema. Drain the original sessions, settle outstanding receipts, and rebuild and approve plugin archives with the matching Host, runner and SDK before reopening. There is no automatic state migration or old-protocol adapter. Host
 restoration reads its original Authority under maintenance admission and confirms
 its own projection, while Flame supplies exact retained plugin definitions and
 restores its own business bindings.
@@ -21,6 +21,10 @@ subscriber falls behind the retained authoritative events, its stream reports
 The shared Go `runevent.Kind` catalogue supplies Run event reliability. The
 Runtime journal, replay cursor projection, preview suppression and generated
 client bindings all consume that classification.
+
+Core `2026-12-05` serves browser Realms through the Frame 0.9 control protocol.
+Rebuild Web clients and component archives against the matching SDK.
+Managed backend MCP frames admit up to 1 MiB including the newline terminator.
 
 Core `2026-11-29.2` accepts Run replay cursors on `runs.subscribe`.
 Core `2026-12-02` returns the original acknowledgement of a keyed `runs.start`
@@ -951,7 +955,7 @@ Independently configured ordinary MCP connections retain their own transports.
 The package adapter reserves `PLUGIN_ROOT` and `PLUGIN_DATA`, validates declared
 inputs and projects launch paths onto the original leased content.
 
-`frame/process` persists the original start attempt and binding before asking
+`frame/sdk/go/managed` persists the original start attempt and binding before asking
 `frame-runner` to create a process. The original runner owns process creation,
 fencing and wait evidence. The content lease survives handshake failure,
 retirement and lost communication until that original execution is proved to
@@ -1593,7 +1597,7 @@ Read [`../AGENTS.md`](../AGENTS.md), [`../DEVELOPMENT.md`](../DEVELOPMENT.md), a
 
 - Runtime is a product backend. Scope owns Process, program, tree, provider, and effect execution contracts; Runtime adapts them to Flame product semantics.
 - The module root owns the public in-process `Runtime` lifecycle and typed operation methods. `protocol` owns public request, response, event, error, version, and validation values. Do not define synonymous public models or a forwarding binding package.
-- [`Frame MCP`](https://github.com/Tangerg/frame/blob/v0.8.1/process/mcp/README.md) owns typed backend transport and setup; `frame` owns immutable callable contracts. [`plugin`](../packages/go-sdk/plugin/README.md) supplies Flame model roles, logical Tool metadata and product receipt contracts. Memory, Schedules and independent Reviews consume those same public owners. Each backend retains its private business mutations and durable receipts; transport never turns an unrecognized failure into a definite business refusal.
+- [Frame MCP](https://github.com/Tangerg/frame/blob/v0.9.0/sdk/go/mcp/README.md) bounds the managed transport. Flame's MCP SDK owns backend setup, callbacks and receipts. Frame owns immutable callable contracts. [`plugin`](../packages/go-sdk/plugin/README.md) supplies Flame model roles, logical Tool metadata and product receipt contracts. Memory, Schedules and independent Reviews consume those same public owners. Each backend retains its private business mutations and durable receipts; transport never turns an unrecognized failure into a definite business refusal.
 - The Go binding and HTTP/JSON-RPC binding must enter the same delivery endpoint before capability admission, idempotency, invocation lifetime, Application use cases, and event or error projection.
 - Domain packages own behavior-rich aggregates, value objects, invariants, and pure transitions. Aggregates validate construction, hide mutation, and expose legal domain operations; protocol, storage, configuration, provider, and projection values remain strict data. Application packages own cohesive use-case families and cross-aggregate ordering. Neither depends on protocol, storage, provider SDKs, or delivery types.
 - Keep a Domain or Application package only when it protects a real aggregate vocabulary, invariant, or workflow lifecycle. Merge helper, identity, reference, and one-concept packages into their proven owner; do not replace them with one god package.
@@ -2503,7 +2507,7 @@ only inside that owner's transaction scope; independent reads use `Database.Read
 `RunReadSnapshot`. Nested work for one database joins its transaction; an independent
 transaction for that same active database is refused before connection acquisition.
 Separate owners do not become a distributed transaction.
-See [SQLite ownership](https://github.com/Tangerg/frame/blob/v0.8.1/sqlite/README.md) and
+See [SQLite ownership](https://github.com/Tangerg/frame/blob/v0.9.0/sdk/go/sqlite/README.md) and
 [private receipt ownership](../packages/go-sdk/plugin/sqlite/README.md).
 
 The SQLite transaction boundary owns connection admission, commit and joined

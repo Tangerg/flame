@@ -3,7 +3,7 @@ package extension
 import (
 	"errors"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 const (

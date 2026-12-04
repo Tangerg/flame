@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/term"
 )
 
@@ -24,7 +23,7 @@ func RunOnTerminal(ctx context.Context, mouse bool, bind func(context.Context) (
 	if err != nil {
 		return err
 	}
-	return runScreen(ctx, configured, program.TerminalHost(host))
+	return runScreen(ctx, configured, host)
 }
 
 type terminalUnavailableError struct{ cause error }

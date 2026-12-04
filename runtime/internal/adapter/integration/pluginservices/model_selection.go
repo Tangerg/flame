@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
 )
 
@@ -80,7 +80,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 func (o *CallComposition) selectedModelRoute(ctx context.Context, contract *plugincontract.Capability) (plugins.ContributionBinding, bool, error) {
 	var binding plugins.ContributionBinding
 	chosen := false
-	err := o.admission.Under(ctx, func() error {
+	err := o.admission.Admit(ctx, func(ctx context.Context) error {
 		_, found, err := o.calls.selections.Get(ctx, contract.Descriptor().Reference)
 		if err != nil || !found {
 			return err

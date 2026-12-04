@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -18,7 +17,7 @@ type questionBlock struct {
 }
 
 var (
-	_ base.Block     = (*questionBlock)(nil)
+	_ grid.Drawable  = (*questionBlock)(nil)
 	_ text.Projector = (*questionBlock)(nil)
 )
 

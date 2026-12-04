@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 var ErrTokenTooLarge = errors.New("opaque token exceeds maximum encoded size")

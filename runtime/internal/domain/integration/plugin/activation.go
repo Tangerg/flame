@@ -6,8 +6,8 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	framehost "github.com/Tangerg/frame/host"
-	framevalue "github.com/Tangerg/frame/value"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 // Activation keeps the original Frame graph immutable across checkpoint and

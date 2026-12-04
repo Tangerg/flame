@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/value"
 	"golang.org/x/mod/semver"
 )
 

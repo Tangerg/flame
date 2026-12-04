@@ -8,9 +8,9 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/sqlite"
-	framevalue "github.com/Tangerg/frame/value"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const flameOwner = "flame"
@@ -38,7 +38,7 @@ func openFrameworkDatabase(ctx context.Context, path string) (sqlite.Store, fram
 	owner.installations = newInstallationStore(newReleaseStore(owner.db))
 	useOwner, err := store.Owner(flameOwner)
 	if err == nil {
-		err = admission.RegisterUseOwner(useOwner)
+		err = admission.RegisterUseOwner(useOwner.UseOwner())
 	}
 	if err != nil {
 		return sqlite.Store{}, framehost.Admission{}, nil, errors.Join(err, store.Close())

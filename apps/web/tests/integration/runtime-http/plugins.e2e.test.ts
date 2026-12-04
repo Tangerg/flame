@@ -8,8 +8,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { componentExport, hostModuleProfile } from "@flame/component-sdk/runtime-profile";
-import { defineUnit, FrameError, Lifetime, Service } from "@frame/sdk";
-import { ControlPump, HTTPControl, Runtime } from "@frame/sdk/browser";
+import { defineUnit, FrameError, Service } from "@frame/sdk";
+import { connectRealm } from "@frame/sdk/browser";
 import { RpcError } from "@flame/runtime-client";
 import { useRuntimeFixture } from "./fixture";
 
@@ -116,11 +116,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     };
     const messages = JSON.parse(
       await readFile(
-        join(
-          fixture.shippedPluginsDirectory,
-          "locale-ja",
-          "io.github.tangerg.flame/messages.json",
-        ),
+        join(fixture.shippedPluginsDirectory, "locale-ja", "io.github.tangerg.flame/messages.json"),
         "utf8",
       ),
     );
@@ -158,23 +154,33 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       operationId: crypto.randomUUID(),
       resumeToken: crypto.randomUUID() + crypto.randomUUID(),
     });
-    const windowLifetime = new Lifetime("vanished-window");
+    const window = new AbortController();
     const contract = new Service(session.componentContract);
     const configurations: unknown[] = [];
-    const realm = new Runtime({
+    const realm = connectRealm({
       authority: session.authority,
       realm: session.realm,
       proofCapacity: session.proofCapacity,
-      control: new HTTPControl({
+      transport: {
         endpoint: new URL(session.controlEndpoint, fixture.baseUrl).href,
         credential: session.credential,
         maximumMessageBytes: session.maximumMessageBytes,
-        lifetime: windowLifetime.branch("control"),
-      }),
-      load: (unit) => {
+        fetch: (input, init) =>
+          fetch(input, {
+            ...init,
+            signal: init?.signal ? AbortSignal.any([window.signal, init.signal]) : window.signal,
+          }),
+      },
+      modules: { maximumBytes: session.maximumMessageBytes },
+      intervalMilliseconds: session.pollIntervalMilliseconds,
+      preparationCapacity: session.preparationCapacity,
+      onError: (error) => {
+        if (!window.signal.aborted) throw error;
+      },
+      load: ({ unit }) => {
         configurations.push(JSON.parse(unit.configurationJson));
         return defineUnit({
-          id: unit.instance.source.unitId,
+          id: unit.source.unitId,
           imports: {},
           exports: { [componentExport]: contract },
           setup: () => ({ [componentExport]: () => null }),
@@ -184,15 +190,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         throw new FrameError("contract_mismatch", "components declare no portable imports");
       },
     });
-    const pumping = new AbortController();
-    onTestFinished(() => pumping.abort());
-    void new ControlPump(realm, {
-      intervalMilliseconds: session.pollIntervalMilliseconds,
-      preparationCapacity: session.preparationCapacity,
-      onError: () => {},
-    })
-      .run(pumping.signal)
-      .catch(() => {});
+    onTestFinished(async () => {
+      if (!window.signal.aborted) await realm.close();
+    });
     const grant = await fixture.client.plugins.acquireComponent({
       installationId: installation.id,
       digest: installation.selected.digest,
@@ -219,7 +219,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       expect.arrayContaining(obligations),
     );
     // A closed or reloaded window sends no exit proof for the component it held.
-    windowLifetime.beginClose();
+    window.abort();
+    realm.disconnect();
+    await expect(realm.close()).rejects.toThrow();
 
     await fixture.client.close();
     fixture.client = undefined;
@@ -259,9 +261,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       expect(component.scope).toBe("client");
       expect(
         Buffer.from((await fixture.client.plugins.readResource(resourceRequest)).body, "base64"),
-      ).toEqual(
-        await readFile(join(fixture.shippedPluginsDirectory, "memory", component.entry)),
-      );
+      ).toEqual(await readFile(join(fixture.shippedPluginsDirectory, "memory", component.entry)));
       await fixture.client.plugins.setEnablement({
         installationId: installation.id,
         enabled: false,

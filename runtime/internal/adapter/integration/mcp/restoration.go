@@ -9,15 +9,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame"
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/process/runner"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 func (s *Installed) restoreRetained(ctx context.Context, original framevalue.Digest, grant framehost.ScopeGrant) error {
-	use, err := s.host.AcquireRecord(ctx, original.String(), framehost.UseConfig{Owner: s.owner, Scope: grant})
+	use, err := s.host.AcquireRecord(ctx, "", original.String(), framehost.UseConfig{Owner: s.owner, Scope: grant})
 	if errors.Is(err, errBindingNotAccepted) {
 		return nil
 	}
@@ -50,7 +49,7 @@ func (e *restorationFailure) Unwrap() error { return e.cause }
 func restorationRefused(cause error) bool {
 	switch {
 	case errors.Is(cause, framehost.ErrFenced), errors.Is(cause, framehost.ErrRecoveryRequired),
-		errors.Is(cause, runner.ErrUnknown), errors.Is(cause, frame.ErrUnconfirmedRelease):
+		errors.Is(cause, frame.ErrUnconfirmedRelease):
 		return false
 	default:
 		return errors.Is(cause, pluginmcp.ErrBackendContractMismatch) || errors.Is(cause, sdk.ErrConnectionClosed) ||

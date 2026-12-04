@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/tools/web"
 )
 

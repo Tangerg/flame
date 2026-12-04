@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 var (

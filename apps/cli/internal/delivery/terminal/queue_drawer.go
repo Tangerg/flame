@@ -81,7 +81,7 @@ func newQueueDrawer(theme kit.Theme, glyphs kit.Glyphs, keys *keymap.Map, clipbo
 		Behavior: base.EditorConfig{
 			MaxRows: queueEditorMaxRows,
 		},
-		Theme:  theme,
+		Scope:  theme.Scope(),
 		Glyphs: glyphs,
 		Prompt: glyphs.Marker + " ",
 	})

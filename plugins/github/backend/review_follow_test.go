@@ -16,8 +16,8 @@ import (
 
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

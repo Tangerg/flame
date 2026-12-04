@@ -17,7 +17,7 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	flameruntime "github.com/Tangerg/flame/runtime"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {

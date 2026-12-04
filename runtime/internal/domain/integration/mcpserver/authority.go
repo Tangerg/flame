@@ -2,7 +2,7 @@ package mcpserver
 
 import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 // Credentials and lifecycle settings are excluded so a token rotation does not

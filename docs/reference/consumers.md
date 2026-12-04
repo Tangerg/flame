@@ -2,7 +2,7 @@
 
 | Consumer                   | Entry                                                                |
 | -------------------------- | -------------------------------------------------------------------- |
-| Generic Go plugin host     | `github.com/Tangerg/frame`                                           |
+| Generic Go plugin host     | `github.com/Tangerg/frame/sdk/go`                                    |
 | Flame Go MCP author        | `github.com/Tangerg/flame/packages/go-sdk/plugin/mcp`                |
 | Flame TypeScript backend   | `@flame/backend-sdk/mcp`                                             |
 | Generic browser host       | `@frame/sdk/browser`, `@frame/sdk/react`                             |
@@ -17,7 +17,7 @@
 | Installed React component  | `@flame/component-sdk`                                               |
 | Shared controls and glyphs | `@flame/ui`, `@flame/icons/react`                                    |
 
-Runtime Protocol `2026-12-02.3` returns recent Items in `sessions.snapshot`.
+Runtime Protocol `2026-12-05` uses the Frame 0.9 browser control protocol and returns recent Items in `sessions.snapshot`.
 Pass a returned `beforeItems` cursor to `items.list` with the same Session scope
 and descending order to read earlier Items. Both reads accept `itemByteLimit`.
 Item pages include the full Run references they need. Browse the complete Run

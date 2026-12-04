@@ -1,20 +1,20 @@
 {
-  "version": "0.2.3",
+  "version": "0.2.4",
   "coreVersion": "26.8.0.3",
   "executable": "bin/dsoffice",
   "programDirectory": "program/LibreOfficeDev.app/Contents/Resources",
   "targets": {
     "arm64": {
-      "url": "https://registry.npmjs.org/@deepseek-ai/libreoffice-kit-darwin-arm64/-/libreoffice-kit-darwin-arm64-0.2.3.tgz",
-      "integrity": "sha512-0dfiEQR6SqAQjh9hxyY8x77Sj3r+AGC+Xn2A/zF+bag9g40leYPL/c2UirSqYR6xUwE9a/5YgWFIHjw1eOh+3A==",
-      "manifestSha256": "69777cd49035f6bfe5d480685aca14a24a48c6201b426f1432fa36a91781ea48",
-      "executableSha256": "5175f55ac5ded8c76959ad5ca14105c25854f2a77ba10d5451e0b783e98f9cc1"
+      "url": "https://registry.npmjs.org/@deepseek-ai/libreoffice-kit-darwin-arm64/-/libreoffice-kit-darwin-arm64-0.2.4.tgz",
+      "integrity": "sha512-j7ubpGbUrLvQailTkV4c4mwuMweStBsqW//BkIfD65ytW2rLrfRGhzHIO2wcg9Vq4kB+xv2VgQATc+mOVO0DjQ==",
+      "manifestSha256": "c424c3e78b15131dc39466429d2970e5d4387a0937cab4ce81b1337b40401a38",
+      "executableSha256": "bb41073dd48e5821ef6007d57104481f3756d36926ca1454dd2bf1f386d90d99"
     },
     "x64": {
-      "url": "https://registry.npmjs.org/@deepseek-ai/libreoffice-kit-darwin-x64/-/libreoffice-kit-darwin-x64-0.2.3.tgz",
-      "integrity": "sha512-vq0Fp7MTlZwV/yxLpmvQmx1uiiozLTjjODmgrOa9WC5WhrSQYZ+M1OiQKI0qbPAjpMZVBzcZvxlAGnDiTrG4jA==",
-      "manifestSha256": "a42e035cc73170ba180d55f630c789b6ce5eebf439b5a264527ec4491a61d9b4",
-      "executableSha256": "42fd829d2b4ea8e389f7c6ea283fab24692f3218582e0095c2a2f842966df1db"
+      "url": "https://registry.npmjs.org/@deepseek-ai/libreoffice-kit-darwin-x64/-/libreoffice-kit-darwin-x64-0.2.4.tgz",
+      "integrity": "sha512-MR82Kj/1Pb8C98kDRM8CX+5aHvdo07ocupQV1rWlNA/b7UdO97nEy03wc267dCnLoH2G4lNmw5O6hRzphQ7kzw==",
+      "manifestSha256": "f672a05d1ddbc3cea1c3dd76258b41c1216d21105aef2d70e5b04b7bd40a84b6",
+      "executableSha256": "739c8b535e6b5424e622c5c760b5749dab090be6cac89d8ee32a33ece7a2e706"
     }
   }
 }

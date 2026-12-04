@@ -25,7 +25,7 @@ const (
 type transcriptEntry struct {
 	theme      kit.Theme
 	glyphs     kit.Glyphs
-	content    base.Block
+	content    grid.Drawable
 	rail       selectionRail
 	settled    bool
 	projection *transcriptEntry
@@ -34,11 +34,11 @@ type transcriptEntry struct {
 }
 
 var (
-	_ base.Block     = (*transcriptEntry)(nil)
+	_ grid.Drawable  = (*transcriptEntry)(nil)
 	_ text.Projector = (*transcriptEntry)(nil)
 )
 
-func newTranscriptEntry(theme kit.Theme, glyphs kit.Glyphs, content base.Block) *transcriptEntry {
+func newTranscriptEntry(theme kit.Theme, glyphs kit.Glyphs, content grid.Drawable) *transcriptEntry {
 	return &transcriptEntry{theme: theme, glyphs: glyphs, content: content}
 }
 

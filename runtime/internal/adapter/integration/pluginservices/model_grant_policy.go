@@ -5,8 +5,8 @@ import (
 	"sync"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
 

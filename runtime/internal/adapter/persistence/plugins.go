@@ -8,8 +8,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	framesqlite "github.com/Tangerg/frame/sqlite"
-	framevalue "github.com/Tangerg/frame/value"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type InstallationStore struct {

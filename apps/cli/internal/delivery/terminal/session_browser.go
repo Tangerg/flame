@@ -69,7 +69,7 @@ func newSessionBrowser(cfg sessionBrowserConfig) *sessionBrowser {
 			Title:   "Sessions · Center",
 			Content: b.pane.Element(),
 		},
-		Theme:  b.theme,
+		Scope:  b.theme.Scope(),
 		Glyphs: b.glyphs,
 		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 	})
@@ -104,7 +104,7 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 		Behavior: base.FormConfig{
 			Fields: []base.Field{field},
 		},
-		Theme:  b.theme,
+		Scope:  b.theme.Scope(),
 		Glyphs: b.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -156,7 +156,7 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 			Title:   "Rename session",
 			Content: formNavigation(dressed.Element(), leave),
 		},
-		Theme:  b.theme,
+		Scope:  b.theme.Scope(),
 		Glyphs: b.glyphs,
 		Where:  layout.Placement{Width: compactDialogWidth, Height: renameSessionDialogHeight},
 	})
@@ -176,7 +176,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		Behavior: base.FormConfig{
 			Fields: []base.Field{choice},
 		},
-		Theme:  b.theme,
+		Scope:  b.theme.Scope(),
 		Glyphs: b.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -205,7 +205,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 			Title:   "Delete session",
 			Content: formNavigation(dressed.Element(), leave),
 		},
-		Theme:  b.theme,
+		Scope:  b.theme.Scope(),
 		Glyphs: b.glyphs,
 		Where:  layout.Placement{Width: compactDialogWidth, Height: deleteSessionDialogHeight},
 	})

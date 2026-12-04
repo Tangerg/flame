@@ -100,7 +100,7 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 		Behavior: base.FormConfig{
 			Fields: []base.Field{baseChoice, baseField, keyChoice, keyField},
 		},
-		Theme:  m.theme,
+		Scope:  m.theme.Scope(),
 		Glyphs: m.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -143,7 +143,7 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 			Title:   "Configure provider · " + provider.ID(),
 			Content: formNavigation(dressed.Element(), dismiss),
 		},
-		Theme:  m.theme,
+		Scope:  m.theme.Scope(),
 		Glyphs: m.glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		Fit:    true,

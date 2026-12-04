@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 
 	"github.com/Tangerg/oolong/extensions/highlight"
-	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -23,7 +22,7 @@ const (
 )
 
 type toolDisclosure interface {
-	base.Block
+	grid.Drawable
 	SetExpanded(bool)
 	Expandable() bool
 	Expanded() bool
@@ -44,12 +43,12 @@ type toolBlock struct {
 	call         conversation.ToolCall
 	presentation toolPresentation
 	expanded     bool
-	body         []base.Block
+	body         []grid.Drawable
 	observers    readerDocumentObservers
 }
 
 var (
-	_ base.Block       = (*toolBlock)(nil)
+	_ grid.Drawable    = (*toolBlock)(nil)
 	_ text.Projector   = (*toolBlock)(nil)
 	_ mutableToolBlock = (*toolBlock)(nil)
 )
@@ -245,8 +244,8 @@ const (
 	inlineToolDetail
 )
 
-func renderToolSections(p blockPresentation, sections []toolSection, detail toolDetail) []base.Block {
-	blocks := make([]base.Block, 0, len(sections))
+func renderToolSections(p blockPresentation, sections []toolSection, detail toolDetail) []grid.Drawable {
+	blocks := make([]grid.Drawable, 0, len(sections))
 	for _, section := range sections {
 		if section.Style == toolSectionDiffRows {
 			blocks = append(blocks, renderDiffRows(p.Theme, section.Rows))

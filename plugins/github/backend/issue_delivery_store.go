@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/frame/sqlite"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 const issueDeliveriesSchema = `CREATE TABLE IF NOT EXISTS issue_deliveries (

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"

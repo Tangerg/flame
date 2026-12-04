@@ -20,10 +20,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framehost "github.com/Tangerg/frame/host"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/google/uuid"
 	"github.com/samber/lo"
@@ -56,15 +56,13 @@ func NewModelProviders(config ModelProvidersConfig) (*ModelProviders, error) {
 		return nil, err
 	}
 	owner := &ModelProviders{config: config, contract: contract, uses: make(map[*providerUse]struct{})}
-	if err := config.Admission.RegisterUseOwner(owner); err != nil {
+	if err := config.Admission.RegisterUseOwner(framehost.UseOwner{ID: "flame.model-provider-captures", Held: owner.heldReleases}); err != nil {
 		return nil, err
 	}
 	return owner, nil
 }
 
-func (*ModelProviders) ID() string { return "flame.model-provider-captures" }
-
-func (p *ModelProviders) Held(_ context.Context, installation framehost.InstallationID) ([]framevalue.Digest, error) {
+func (p *ModelProviders) heldReleases(_ context.Context, installation framehost.InstallationID) ([]framevalue.Digest, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var releases []framevalue.Digest

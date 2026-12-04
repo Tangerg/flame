@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/Tangerg/scope/httpguard"
 	"github.com/Tangerg/scope/tools/web"

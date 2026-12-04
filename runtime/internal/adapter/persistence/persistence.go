@@ -11,8 +11,8 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/sqlite"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 type Bundle struct {

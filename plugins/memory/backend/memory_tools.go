@@ -16,8 +16,8 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 
-	framecall "github.com/Tangerg/frame/call"
-	framesqlite "github.com/Tangerg/frame/sqlite"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 )

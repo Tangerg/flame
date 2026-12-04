@@ -9,8 +9,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.FeedbackDraft) (extension.AnnotationSource, framevalue.JSON, error) {

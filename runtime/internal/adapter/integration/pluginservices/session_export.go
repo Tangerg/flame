@@ -16,8 +16,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func (c *CommandCalls) RenderSessionMarkdown(ctx context.Context, sessionID identity.SessionID, document []byte) (_ string, returned error) {

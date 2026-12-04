@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/analysis/internal/wire"
-	"github.com/Tangerg/frame/sqlite"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 type store struct{ db sqlite.Database }

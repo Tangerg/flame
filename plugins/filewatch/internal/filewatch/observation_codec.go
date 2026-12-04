@@ -5,8 +5,8 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/instant"
 
-	framecall "github.com/Tangerg/frame/call"
-	"github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	"github.com/Tangerg/frame/sdk/go/value"
 )
 
 type captureProjection struct {

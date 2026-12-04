@@ -17,8 +17,8 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
-	"github.com/Tangerg/frame/distribution"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/sdk/go/value"
 )
 
 const archiveTestCA = "FLAME_TEST_PLUGIN_ARCHIVE_CA"

@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/plugins/guardrails/internal/guardrail"
 	"github.com/Tangerg/flame/plugins/guardrails/internal/wire"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 func main() { plugincontract.Publish(define) }

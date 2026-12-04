@@ -16,11 +16,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/process"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/managed"
+	"github.com/Tangerg/frame/sdk/go/process"
 
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/samber/lo"
 )
@@ -80,7 +81,7 @@ func (s *ProcessSource) snapshot(ctx context.Context, binding framehost.UnitBind
 	return snapshot, server, nil
 }
 
-func (s *ProcessSource) Program(ctx context.Context, binding framehost.UnitBinding) (program process.Program, err error) {
+func (s *ProcessSource) Program(ctx context.Context, binding framehost.UnitBinding) (program managed.Program, err error) {
 	snapshot, server, err := s.snapshot(ctx, binding)
 	if err != nil {
 		return program, err

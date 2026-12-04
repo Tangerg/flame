@@ -14,7 +14,7 @@ import (
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	skillspec "github.com/Tangerg/scope/skills"
 	"github.com/samber/lo"
 )

@@ -5,8 +5,8 @@ import (
 	"flag"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	"github.com/Tangerg/frame/contractgen"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/contractgen"
+	"github.com/Tangerg/frame/sdk/go/value"
 )
 
 func runFeature(args []string) error {

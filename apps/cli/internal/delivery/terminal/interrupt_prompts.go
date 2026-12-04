@@ -71,7 +71,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 			Title:   "Tool approval",
 			Content: p.approvalPane.Element(),
 		},
-		Theme:  cfg.theme,
+		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
 	})

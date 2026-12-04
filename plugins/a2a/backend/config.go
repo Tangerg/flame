@@ -14,7 +14,7 @@ import (
 	scopea2a "github.com/Tangerg/scope/a2a"
 	"github.com/Tangerg/scope/httpguard"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type agentSpec struct {

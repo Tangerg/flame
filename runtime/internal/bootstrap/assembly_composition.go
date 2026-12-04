@@ -285,7 +285,7 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Interaction executor: %w", err)
 	}
-	if err := cfg.stores.Admission.RegisterUseOwner(interactionExecutor); err != nil {
+	if err := cfg.stores.Admission.RegisterUseOwner(interactionExecutor.UseOwner()); err != nil {
 		return executionComposition{}, err
 	}
 	lifetime.executor = interactionExecutor

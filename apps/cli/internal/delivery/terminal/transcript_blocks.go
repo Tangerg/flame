@@ -2,9 +2,9 @@ package terminal
 
 import (
 	"fmt"
+	"github.com/Tangerg/oolong/ui/core/grid"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/oolong/ui/base"
 )
 
 func (t *transcriptView) mutateTrackedTool(tracked trackedTool, mutate func(mutableToolBlock)) bool {
@@ -94,7 +94,7 @@ func (t *transcriptView) beginTool(block conversation.Block) error {
 	return nil
 }
 
-func groupedTool(rendered []base.Block) (*toolBlock, bool) {
+func groupedTool(rendered []grid.Drawable) (*toolBlock, bool) {
 	if len(rendered) != 1 {
 		return nil, false
 	}
@@ -139,7 +139,7 @@ func (t *transcriptView) finishToolGroupIfReady(group *trackedToolGroup) {
 
 func (t *transcriptView) SealToolGroups() { t.sealToolGroup() }
 
-func (t *transcriptView) present(block conversation.Block) ([]base.Block, error) {
+func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, error) {
 	presentation := t.blockPresentation()
 	presentation.Speaker = t.history.Speaker(block)
 	presentation.Image = t.presentImage
@@ -153,8 +153,8 @@ func (t *transcriptView) blockPresentation() blockPresentation {
 	}
 }
 
-func (p blockPresentation) present(block conversation.Block) ([]base.Block, error) {
-	var present func(blockPresentation, conversation.Block) []base.Block
+func (p blockPresentation) present(block conversation.Block) ([]grid.Drawable, error) {
+	var present func(blockPresentation, conversation.Block) []grid.Drawable
 	switch block.Kind {
 	case conversation.BlockUser:
 		present = presentUser
@@ -176,14 +176,14 @@ func (p blockPresentation) present(block conversation.Block) ([]base.Block, erro
 	return presentSafely(present, p, block)
 }
 
-func (t *transcriptView) presentImage(image conversation.InlineImage) base.Block {
+func (t *transcriptView) presentImage(image conversation.InlineImage) grid.Drawable {
 	if t.images != nil {
 		return t.images.Present(t.theme, image)
 	}
 	return fallbackInlineImage(t.theme, image)
 }
 
-func presentSafely(presenter func(blockPresentation, conversation.Block) []base.Block, presentation blockPresentation, block conversation.Block) (rendered []base.Block, err error) {
+func presentSafely(presenter func(blockPresentation, conversation.Block) []grid.Drawable, presentation blockPresentation, block conversation.Block) (rendered []grid.Drawable, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("terminal transcript: presenter for %q panicked: %v", block.Kind, recovered)

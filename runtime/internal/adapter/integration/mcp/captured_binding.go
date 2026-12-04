@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framehost "github.com/Tangerg/frame/host"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
 func (p *Pool) ValidateCapturedBindingUnder(ctx context.Context, activation plugin.Activation) error {

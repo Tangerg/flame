@@ -19,8 +19,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame"
-	"github.com/Tangerg/frame/distribution"
+	"github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/frame/sdk/go/distribution"
 )
 
 func (r *Releases) Prepare(ctx context.Context, installation plugin.Installation, release plugin.Release) error {
@@ -163,7 +163,7 @@ func (r *Releases) Realize(ctx context.Context, installation plugin.Installation
 	lease, err := r.content.Acquire(ctx, release.Digest())
 	switch {
 	case err == nil:
-	case errors.Is(err, distribution.ErrIntegrity), errors.Is(err, distribution.ErrInvalid), errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, distribution.ErrIntegrity), errors.Is(err, frame.ErrInvalid), errors.Is(err, fs.ErrNotExist):
 		return plugins.Realization{Release: plugins.ReleaseUnavailable}, nil
 	default:
 		return plugins.Realization{}, fmt.Errorf("pluginpackage: acquire release %s: %w", release.Digest(), err)

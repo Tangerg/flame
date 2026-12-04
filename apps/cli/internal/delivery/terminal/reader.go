@@ -158,7 +158,7 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 		r.title = "Transcript entry"
 	}
 	r.detail = strings.TrimSpace(document.Detail)
-	var blocks []base.Block
+	var blocks []grid.Drawable
 	presentation := blockPresentation{Theme: r.theme, Glyphs: r.glyphs, Syntax: r.syntax}
 	for _, section := range document.Sections {
 		rendered := renderToolSections(presentation, []toolSection{section}, fullToolDetail)
@@ -174,7 +174,7 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 
 }
 
-func (r *readerPane) resetContent(blocks []base.Block, placement readerPlacement) {
+func (r *readerPane) resetContent(blocks []grid.Drawable, placement readerPlacement) {
 	offset := 0
 	if r.content != nil {
 		r.interruptSelectionGesture()
@@ -183,7 +183,7 @@ func (r *readerPane) resetContent(blocks []base.Block, placement readerPlacement
 		}
 		r.content.Close()
 	}
-	view := kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys}, Theme: r.theme, Glyphs: r.glyphs})
+	view := kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys}, Scope: r.theme.Scope(), Glyphs: r.glyphs})
 	r.surface, r.content = view, view.Controller()
 	r.scroll, r.selection = r.content.Scroll(), r.content.Selection()
 	r.scroll.SetWheel(r.wheel)
@@ -422,12 +422,12 @@ func (r *readerPane) Shutdown() {
 type readerSectionBlock struct {
 	theme   kit.Theme
 	title   string
-	content base.Block
+	content grid.Drawable
 }
 
 var _ text.Projector = (*readerSectionBlock)(nil)
 
-func newReaderSectionBlock(theme kit.Theme, title string, content base.Block) *readerSectionBlock {
+func newReaderSectionBlock(theme kit.Theme, title string, content grid.Drawable) *readerSectionBlock {
 	return &readerSectionBlock{theme: theme, title: strings.TrimSpace(title), content: content}
 }
 

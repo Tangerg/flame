@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
-	framesqlite "github.com/Tangerg/frame/sqlite"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 const RuntimeTargetSchema = `CREATE TABLE IF NOT EXISTS runtime_target (id INTEGER PRIMARY KEY CHECK(id=1), namespace TEXT NOT NULL)`

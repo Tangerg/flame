@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	json "encoding/json/v2"
 	"errors"
 	"flag"
@@ -14,8 +13,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/frame/distribution"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/sdk/go/value"
 )
 
 func run(args []string, output io.Writer) (err error) {
@@ -39,7 +38,7 @@ func run(args []string, output io.Writer) (err error) {
 		return err
 	}
 	writer := io.Discard
-	hash := sha256.New()
+	hash := value.NewDigester()
 	var out *stagedArchive
 	if *archive != "" {
 		out, err = stageArchive(physicalSource, *archive)
@@ -57,7 +56,7 @@ func run(args []string, output io.Writer) (err error) {
 	if *archiveURL != "" {
 		osName, arch := releasePlatform(release.Manifest)
 		entry := releasecatalog.Entry{Package: release.Manifest.Package, Version: release.Manifest.Version,
-			Digest: release.Digest, ArchiveURL: *archiveURL, ArchiveSHA256: value.DigestOf([sha256.Size]byte(hash.Sum(nil))),
+			Digest: release.Digest, ArchiveURL: *archiveURL, ArchiveSHA256: hash.Digest(),
 			OS: osName, Arch: arch}
 		if err := entry.Validate(); err != nil {
 			return fmt.Errorf("pluginpack: catalog entry: %w", err)

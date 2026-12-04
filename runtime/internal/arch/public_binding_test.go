@@ -40,13 +40,13 @@ flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
-sqlitebase "github.com/Tangerg/frame/sqlite"
+sqlitebase "github.com/Tangerg/frame/sdk/go/sqlite"
 "github.com/Tangerg/flame/packages/go-sdk/protocol"
-"github.com/Tangerg/frame"
-framevalue "github.com/Tangerg/frame/value"
+"github.com/Tangerg/frame/sdk/go"
+framevalue "github.com/Tangerg/frame/sdk/go/value"
 plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -177,7 +177,7 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
 	writeConsumerFile(t, filepath.Join(directory, "go.work"), workspace)
 	dependencies := exec.CommandContext(t.Context(), "go", "list", "-deps", runtimeModulePath)
 	dependencies.Dir = directory
-	dependencies.Env = append(os.Environ(), "GOWORK="+filepath.Join(directory, "go.work"), "GOPROXY=off", "GONOPROXY=none", "GONOSUMDB=github.com/Tangerg/flame,github.com/Tangerg/frame", "GOTOOLCHAIN=auto")
+	dependencies.Env = append(os.Environ(), "GOWORK="+filepath.Join(directory, "go.work"), "GOPROXY=off", "GONOPROXY=none", "GONOSUMDB=github.com/Tangerg/flame", "GOTOOLCHAIN=auto")
 	output, err := dependencies.CombinedOutput()
 	if err != nil {
 		t.Fatalf("load external Runtime build closure: %v\n%s", err, output)
@@ -189,7 +189,7 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
 	}
 	command := exec.CommandContext(t.Context(), "go", "test", "./...")
 	command.Dir = directory
-	command.Env = append(os.Environ(), "GOWORK="+filepath.Join(directory, "go.work"), "GOPROXY=off", "GONOPROXY=none", "GONOSUMDB=github.com/Tangerg/flame,github.com/Tangerg/frame", "GOTOOLCHAIN=auto")
+	command.Env = append(os.Environ(), "GOWORK="+filepath.Join(directory, "go.work"), "GOPROXY=off", "GONOPROXY=none", "GONOSUMDB=github.com/Tangerg/flame", "GOTOOLCHAIN=auto")
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("compile external Runtime consumer: %v\n%s", err, output)
 	}

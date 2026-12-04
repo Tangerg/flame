@@ -17,8 +17,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/process/runner"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/managed"
 )
 
 type InstanceConfig struct {
@@ -85,7 +85,7 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
-	processRunner, err := runner.NewDaemon(runner.DaemonConfig{Executable: deployment.RunnerExecutable(), Directory: filepath.Join(cfg.DataDirectory, "runner"), StartTimeout: runnerStartTimeout})
+	processRunner, err := managed.NewDaemon(deployment.RunnerExecutable(), filepath.Join(cfg.DataDirectory, "runner"), runnerStartTimeout)
 	if err != nil {
 		return nil, config.Settings{}, err
 	}

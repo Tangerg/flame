@@ -11,9 +11,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame"
-	framehost "github.com/Tangerg/frame/host"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -203,7 +203,7 @@ func (s *Installed) acquireRecord(ctx context.Context, id mcpserver.ID, recordID
 	if err != nil {
 		return nil, err
 	}
-	use, err := s.host.AcquireRecord(ctx, recordID, framehost.UseConfig{Owner: s.owner, Scope: grant})
+	use, err := s.host.AcquireRecord(ctx, "", recordID, framehost.UseConfig{Owner: s.owner, Scope: grant})
 	if err != nil {
 		return nil, plugins.FrameworkError(err)
 	}

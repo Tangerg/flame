@@ -3,8 +3,8 @@ package sqlite
 import (
 	"context"
 
-	framesqlite "github.com/Tangerg/frame/sqlite"
-	framevalue "github.com/Tangerg/frame/value"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 // storedCommand is the durable admission recorded under one command id; a nil

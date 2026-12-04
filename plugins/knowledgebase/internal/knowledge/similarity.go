@@ -4,7 +4,7 @@ import (
 	json "encoding/json/v2"
 	"strconv"
 
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/value"
 )
 
 type similarity float64

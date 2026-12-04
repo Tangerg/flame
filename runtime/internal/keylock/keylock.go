@@ -5,7 +5,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 type Set struct {

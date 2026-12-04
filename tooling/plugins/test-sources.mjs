@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { stageNode } from "../node-companion.mjs";
+import { stageDevelopmentNode } from "../node-companion.mjs";
 
 export async function sourceTests(directory) {
   const tests = [];
@@ -39,10 +39,9 @@ if (
   const directory = fileURLToPath(new URL("../../plugins/", import.meta.url));
   const tests = await sourceTests(directory);
   if (tests.length === 0) throw new Error("no plugin source tests found");
-  const node = await stageNode({
+  const node = await stageDevelopmentNode({
     os: process.platform,
     arch: process.arch === "x64" ? "amd64" : process.arch,
-    output: fileURLToPath(new URL("../../out/toolchains", import.meta.url)),
     offline: true,
   });
   execFileSync(

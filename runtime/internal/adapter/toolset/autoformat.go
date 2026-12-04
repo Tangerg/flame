@@ -8,7 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/codeintel"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/tools/fs"
 )
 

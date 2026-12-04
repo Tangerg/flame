@@ -1,4 +1,3 @@
-import { type Disposable } from "@/extensions/types/lifetime";
 import { safeCall } from "@/extensions/errors";
 import { disposeSymbol, service } from "dougong";
 

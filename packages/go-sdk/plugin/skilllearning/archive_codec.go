@@ -4,7 +4,7 @@ import (
 	json "encoding/json/v2"
 
 	"github.com/Tangerg/flame/packages/go-sdk/instant"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/value"
 )
 
 type archiveRequestProjection struct {

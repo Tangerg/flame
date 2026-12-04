@@ -2,7 +2,6 @@ import { useSyncExternalStore } from "react";
 import {
   disposeSymbol,
   retainContributions,
-  type Disposable,
   type Host,
   type HostSnapshot,
   type RetainedContributions,
@@ -103,7 +102,7 @@ function installedSnapshot(): ReadonlyArray<string> {
   const source = host?.diagnostics.get();
   if (!source) return EMPTY_NAMES;
   if (installations?.source !== source) {
-    const names = [...new Set(source.installations.map((entry) => entry.pluginName))].sort();
+    const names = [...new Set(source.installations.map((entry) => entry.plugin.name))].sort();
     const prior = installations?.names;
     installations = {
       source,

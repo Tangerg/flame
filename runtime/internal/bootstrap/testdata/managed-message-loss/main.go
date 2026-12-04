@@ -20,8 +20,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
-	framecall "github.com/Tangerg/frame/call"
-	sdk "github.com/Tangerg/go-sdk/mcp"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	"github.com/Tangerg/frame/sdk/go/process"
 	"github.com/google/uuid"
 )
 
@@ -169,7 +169,7 @@ func (p *probe) matches(r request) bool {
 
 func (p *probe) forwardRequests(backend io.WriteCloser) error {
 	scanner := bufio.NewScanner(os.Stdin)
-	scanner.Buffer(nil, sdk.DefaultMaxLineLength)
+	scanner.Buffer(nil, process.MaxFrameBytes())
 	for scanner.Scan() {
 		if err := p.forward(backend, append([]byte(nil), scanner.Bytes()...)); err != nil {
 			return err
@@ -211,7 +211,7 @@ func (p *probe) forward(backend io.Writer, line []byte) error {
 
 func (p *probe) relayResponses(ctx context.Context, backend io.Reader) error {
 	responses := bufio.NewScanner(backend)
-	responses.Buffer(nil, sdk.DefaultMaxLineLength)
+	responses.Buffer(nil, process.MaxFrameBytes())
 	for responses.Scan() {
 		line, err := p.relay(ctx, responses.Bytes())
 		if err != nil {

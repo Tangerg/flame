@@ -13,11 +13,9 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
-
-const jsonNull = "null"
 
 const MCPSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 

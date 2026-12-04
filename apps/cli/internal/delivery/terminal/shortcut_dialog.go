@@ -67,7 +67,7 @@ func newShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs,
 			Content: viewport.Element(),
 			Keys:    guideKeys,
 		},
-		Theme:  theme,
+		Scope:  theme.Scope(),
 		Glyphs: glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
 	})}

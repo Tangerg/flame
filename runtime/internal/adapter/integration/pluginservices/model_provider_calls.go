@@ -18,8 +18,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 
-	framecall "github.com/Tangerg/frame/call"
-	framevalue "github.com/Tangerg/frame/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	"github.com/Tangerg/frame/sdk/go/process"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
@@ -394,5 +395,5 @@ func (u *providerUse) admitRequest(ctx context.Context, request *chat.Request) e
 
 func (u *providerUse) frameFits(ctx context.Context, name, id string, input framevalue.JSON) (bool, error) {
 	size, err := pluginmcp.ProcessRequestFrameBytes(ctx, u.owner.contract, u.binding.Export, name, pluginmcp.CommandID(id), input, sdk.ParamsBase{})
-	return size <= sdk.DefaultMaxLineLength, err
+	return size <= process.MaxFrameBytes(), err
 }

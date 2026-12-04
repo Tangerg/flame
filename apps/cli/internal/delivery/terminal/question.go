@@ -344,7 +344,7 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 				p.review.SubmissionFailure(),
 			}), format.Separator),
 		},
-		Theme:  p.theme,
+		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -391,7 +391,7 @@ func (p *interruptPrompts) showQuestionDialog(review *questionnaire, fields ques
 			Title:   title,
 			Content: formNavigation(dressed.Element(), leave),
 		},
-		Theme:  p.theme,
+		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		Fit:    true,

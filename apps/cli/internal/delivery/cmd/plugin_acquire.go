@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/pluginarchive"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/value"
 	"github.com/spf13/cobra"
 )
 

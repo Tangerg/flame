@@ -1,13 +1,13 @@
 package terminal
 
 import (
+	"context"
 	"errors"
 	"strings"
 
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/latex"
 	"github.com/Tangerg/oolong/extensions/markdown"
-	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -22,7 +22,7 @@ type userMessageBlock struct {
 }
 
 var (
-	_ base.Block     = (*userMessageBlock)(nil)
+	_ grid.Drawable  = (*userMessageBlock)(nil)
 	_ text.Projector = (*userMessageBlock)(nil)
 )
 
@@ -80,7 +80,7 @@ func (u *userMessageBlock) geometry(width int) (innerWidth, inset int) {
 type markdownBlock struct {
 	theme      kit.Theme
 	speaker    string
-	doc        markdown.Doc
+	doc        *markdown.Snapshot
 	source     string
 	look       markdown.Look
 	diagnostic *text.Block
@@ -88,13 +88,13 @@ type markdownBlock struct {
 	images     []*terminalImageBlock
 }
 
-func (m *markdownBlock) setSource(source string, look markdown.Look) {
+func (m *markdownBlock) setSource(ctx context.Context, source string, look markdown.Look) {
 	m.source, m.look = source, look
-	m.setBlocks(markdown.Render(source, look))
+	m.setSnapshot(markdown.Render(ctx, source, look))
 }
 
-func (m *markdownBlock) setBlocks(blocks []markdown.Block, err error) {
-	m.doc.SetBlocks(blocks)
+func (m *markdownBlock) setSnapshot(snapshot *markdown.Snapshot, err error) {
+	m.doc = snapshot
 	m.diagnostic = nil
 	if err != nil {
 		var lines []text.Line
@@ -110,7 +110,7 @@ func (m *markdownBlock) Close() error {
 		m.cancel()
 		m.cancel = nil
 	}
-	m.doc.SetBlocks(nil)
+	m.doc = nil
 	var err error
 	for _, image := range m.images {
 		err = errors.Join(err, image.Close())
@@ -163,15 +163,15 @@ func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) mar
 		Marker: theme.Accent, Rule: theme.Divider,
 		Glyphs: markdown.GlyphsFor(locale),
 	}
-	look.SetRenderer(markdown.FencedCode, markdownFences(syntax, nil))
-	look.SetRenderer(markdown.DisplayMath, func(_ string, source string) (grid.Drawable, error) {
+	look.RenderCode = markdownFences(syntax, nil)
+	look.RenderMath = func(_ context.Context, source string) (grid.Drawable, error) {
 		formula := latex.Render(source, latex.Look{Text: theme.Text, Rule: theme.Subtle, Error: theme.Danger, Glyphs: latex.GlyphsFor(locale)})
 		return formula, formula.Err()
-	})
+	}
 	return look
 }
 
-func presentError(theme kit.Theme, message string) base.Block {
+func presentError(theme kit.Theme, message string) grid.Drawable {
 	danger := theme
 	danger.Text = theme.Danger
 	return &kit.Entry{Theme: danger, Label: "runtime", Body: kit.NewParagraph(message, danger.Text)}

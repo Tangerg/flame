@@ -2,9 +2,9 @@ package terminal
 
 import (
 	"context"
+	"github.com/Tangerg/oolong/ui/core/grid"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -28,7 +28,7 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 	history := newTranscriptHistory()
 	history.Observe(run)
 	theme := presentation.Theme
-	presentation.Image = func(image conversation.InlineImage) base.Block {
+	presentation.Image = func(image conversation.InlineImage) grid.Drawable {
 		return &kit.Entry{Theme: theme, Body: kit.NewParagraph(inlineImageLabel(image), theme.Text)}
 	}
 	for _, block := range blocks {

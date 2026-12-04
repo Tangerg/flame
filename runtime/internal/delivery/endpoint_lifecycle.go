@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/completion"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 func (e *Endpoint) AcceptsInvocations() bool { return e.invocations.lifetime.Err() == nil }

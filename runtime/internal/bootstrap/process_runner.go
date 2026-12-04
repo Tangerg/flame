@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/frame"
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/process"
+	"github.com/Tangerg/frame/sdk/go"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/managed"
 )
 
-func ownProcessRunner(owner frame.Lifetime, driver *process.Driver, closeRunner func(context.Context) error) (frame.ResourceHandle, error) {
+func ownProcessRunner(owner frame.Lifetime, driver *managed.Driver, closeRunner func(context.Context) error) (frame.ResourceHandle, error) {
 	return owner.Own(frame.Resource{
 		Name: "managed process runner",
 		Close: func(ctx context.Context) (frame.ReleaseState, error) {
@@ -25,18 +25,18 @@ func ownProcessRunner(owner frame.Lifetime, driver *process.Driver, closeRunner 
 }
 
 type runnerProgramSource struct {
-	source process.Source
+	source managed.Source
 	owner  frame.Lifetime
 	runner frame.ResourceHandle
 }
 
-func (s *runnerProgramSource) Program(ctx context.Context, binding framehost.UnitBinding) (process.Program, error) {
+func (s *runnerProgramSource) Program(ctx context.Context, binding framehost.UnitBinding) (managed.Program, error) {
 	lease, err := s.owner.Own(frame.Resource{
 		Name:  "process runner use",
 		Close: func(context.Context) (frame.ReleaseState, error) { return frame.ResourceUnconfirmed, nil },
 	}, s.runner)
 	if err != nil {
-		return process.Program{}, err
+		return managed.Program{}, err
 	}
 	program, err := s.source.Program(ctx, binding)
 	releaseContent := program.ReleaseContent

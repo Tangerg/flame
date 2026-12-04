@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/frame/distribution"
+	"github.com/Tangerg/frame/sdk/go/distribution"
 )
 
 func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testing.T) {

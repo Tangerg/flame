@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const pendingCheckpointCondition = `EXISTS (

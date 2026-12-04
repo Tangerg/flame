@@ -15,7 +15,7 @@ export async function loadPluginsForTest(...plugins: AnyPlugin[]): Promise<Host>
 async function addPluginsForTest(host: Host, plugins: ReadonlyArray<AnyPlugin>): Promise<void> {
   if (!plugins.length) return;
   const change = host.change();
-  for (const plugin of plugins) change.install(plugin, { id: crypto.randomUUID() });
+  for (const plugin of plugins) change.install(crypto.randomUUID(), { plugin });
   await host.apply(await host.plan(change));
 }
 

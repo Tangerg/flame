@@ -64,7 +64,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 			Title:   "Reader",
 			Content: r.pane.Element(),
 		},
-		Theme:  cfg.theme,
+		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
 		Where:  layout.Placement{},
 	})
@@ -83,7 +83,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		Behavior: base.FormConfig{
 			Fields: []base.Field{field},
 		},
-		Theme:  cfg.theme,
+		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -103,7 +103,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 			Title:   "Search reader",
 			Content: formNavigation(dressed.Element(), func() { r.searchDialog.Dismiss() }),
 		},
-		Theme:  cfg.theme,
+		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
 		Where:  layout.Placement{Width: compactDialogWidth, Height: findDialogHeight},
 	})

@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 func testMethod[P, R any](t *testing.T, name string, kind frame.MethodKind) *Method[P, R] {

@@ -1,9 +1,9 @@
 package terminal
 
 import (
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"strings"
 
-	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -304,7 +304,7 @@ func (t *transcriptView) readerWidth() int {
 	return max(t.content.Layout().Width()-transcriptEntryInset, minimumCopyWidth)
 }
 
-func readerTargetForBlock(block base.Block, width int) (readerTarget, bool) {
+func readerTargetForBlock(block grid.Drawable, width int) (readerTarget, bool) {
 	switch tool := block.(type) {
 	case *toolBlock:
 		return readerTarget{document: tool.readerDocument(), source: tool}, true

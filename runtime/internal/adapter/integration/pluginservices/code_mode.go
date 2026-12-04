@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	framecall "github.com/Tangerg/frame/call"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.ContributionSource, activations []plugin.Activation) (toolset.ScriptTool, error) {

@@ -4,7 +4,7 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 

@@ -19,9 +19,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame/distribution"
-	framehost "github.com/Tangerg/frame/host"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/distribution"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type BuildTarget struct {
@@ -128,12 +128,26 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 	if manifest.Version == "" {
 		return manifest, fmt.Errorf("%w: a release version is required", plugin.ErrInvalid)
 	}
-	for _, contract := range projection.Contracts {
-		manifest.Contracts = append(manifest.Contracts, contract.Ref())
+	referenced := make(map[framehost.ContractRef]bool)
+	metadata := make(map[string]framevalue.JSON, len(declaration.PointValues))
+	for _, point := range declaration.PointValues {
+		metadata[point.ID.String()] = point.Value
 	}
 	for _, projected := range projection.Units {
 		declared := projected.Declaration
-		unit := distribution.Unit{ID: declared.ID, Profile: declared.Profile, Exports: slices.Clone(declared.Exports), Imports: slices.Clone(declared.Imports)}
+		unit := distribution.Unit{ID: declared.ID, Profile: declared.Profile}
+		for _, imported := range declared.Imports {
+			unit.Imports = append(unit.Imports, imported.ImportRequirement)
+			referenced[imported.Contract] = true
+		}
+		for _, exported := range declared.Exports {
+			value := distribution.Export{ExportDeclaration: exported}
+			if unit.ID == plugins.PointValuesUnit {
+				value.Metadata = metadata[exported.Name]
+			}
+			unit.Exports = append(unit.Exports, value)
+			referenced[exported.Contract] = true
+		}
 		switch unit.Profile {
 		case pluginmcp.ProcessProfile:
 			variants, err := processVariants(declaration, unit.ID, target)
@@ -156,7 +170,11 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 			return manifest, fmt.Errorf("%w: unsupported Flame profile %s", plugin.ErrInvalid, unit.Profile)
 		}
 		manifest.Units = append(manifest.Units, unit)
-		manifest.Contributions = append(manifest.Contributions, pointContributions(declaration, unit)...)
+	}
+	for _, contract := range projection.Contracts {
+		if ref := contract.Ref(); !referenced[ref] {
+			manifest.AdditionalContracts = append(manifest.AdditionalContracts, ref)
+		}
 	}
 	return manifest, nil
 }
@@ -198,26 +216,6 @@ func processVariants(declaration plugin.Declaration, unitID framehost.UnitID, ta
 		})
 	}
 	return variants, nil
-}
-
-func pointContributions(declaration plugin.Declaration, unit distribution.Unit) []distribution.Contribution {
-	var contributions []distribution.Contribution
-	for _, exported := range unit.Exports {
-		if exported.Contract.Kind != framehost.PointKind {
-			continue
-		}
-		metadata := []byte(jsonNull)
-		if unit.ID == plugins.PointValuesUnit {
-			for _, value := range declaration.PointValues {
-				if value.ID.String() == exported.Name {
-					metadata = value.Value.Bytes()
-					break
-				}
-			}
-		}
-		contributions = append(contributions, distribution.Contribution{Unit: unit.ID, Export: exported.Name, Point: exported.Contract, Key: exported.Name, Metadata: metadata})
-	}
-	return contributions
 }
 
 func validateProjection(release plugin.Release, manifest distribution.Manifest) error {

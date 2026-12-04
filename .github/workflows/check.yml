@@ -3,8 +3,8 @@ on:
   push:
   pull_request:
 env:
-  NODE_VERSION: 24.22.1
-  NPM_VERSION: 11.21.1
+  NODE_VERSION: 26.14.0
+  NPM_VERSION: 12.2.3
 jobs:
   workspace:
     strategy:
@@ -16,11 +16,11 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v7.0.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.work
           cache-dependency-path: "**/go.sum"
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -56,7 +56,7 @@ jobs:
           sudo installer -pkg "$RUNNER_TEMP/MacPorts.pkg" -target /
           ports=/opt/local/var/macports/sources/flame-ports
           sudo git init --quiet "$ports"
-          sudo git -C "$ports" fetch --quiet --depth=1 https://github.com/macports/macports-ports.git 5fcc5a568c4d783ec73a8bf27b5f7c66673aac9a
+          sudo git -C "$ports" fetch --quiet --depth=1 https://github.com/macports/macports-ports.git 0ca9c3bff22c99c531d49c137ed0630319d9b2b8
           sudo git -C "$ports" checkout --quiet --detach FETCH_HEAD
           (cd "$ports" && sudo /opt/local/bin/portindex)
           echo "file://$ports [default]" | sudo tee /opt/local/etc/macports/sources.conf
@@ -82,11 +82,11 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v7.0.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.work
           cache-dependency-path: "**/go.sum"
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm

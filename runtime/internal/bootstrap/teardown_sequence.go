@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/completion"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 type shutdownSequence struct {

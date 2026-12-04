@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/analysis/internal/wire"
-	"github.com/Tangerg/frame/sqlite"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 const maxCSVBytes = 64 * 1024

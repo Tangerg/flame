@@ -16,10 +16,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame"
-	"github.com/Tangerg/frame/distribution"
-	framehost "github.com/Tangerg/frame/host"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/frame/sdk/go/distribution"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )
 
@@ -193,7 +193,7 @@ func (r *Releases) readResource(ctx context.Context, installation plugin.Install
 		}
 	}
 	content, err := lease.Read(ctx, name)
-	if errors.Is(err, distribution.ErrCapacity) {
+	if errors.Is(err, frame.ErrCapacity) {
 		return nil, errors.Join(errResourceLimit, err)
 	}
 	return content, err
@@ -208,7 +208,7 @@ func (r *Releases) ReadResource(ctx context.Context, installation plugin.Install
 }
 
 func packageInputError(err error) error {
-	if errors.Is(err, distribution.ErrInvalid) || errors.Is(err, distribution.ErrIntegrity) || errors.Is(err, distribution.ErrCapacity) || errors.Is(err, filesystem.ErrFileTooLarge) || errors.Is(err, filesystem.ErrNotRegular) || errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, frame.ErrInvalid) || errors.Is(err, distribution.ErrIntegrity) || errors.Is(err, frame.ErrCapacity) || errors.Is(err, filesystem.ErrFileTooLarge) || errors.Is(err, filesystem.ErrNotRegular) || errors.Is(err, os.ErrNotExist) {
 		return errors.Join(plugin.ErrInvalid, err)
 	}
 	return err

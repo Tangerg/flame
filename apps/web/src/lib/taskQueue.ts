@@ -59,7 +59,7 @@ export class RetirableTaskCohort {
       const queue = this.#queues.get(identity)?.queue ?? new SerialQueue();
       const registration = { queue };
       this.#queues.set(identity, registration);
-      const result = queue.run(() => this.run(operation)).then(({ value }) => value);
+      const result = queue.run(() => this.run(operation));
       void queue.settled().then(() => {
         if (this.#queues.get(identity) === registration) this.#queues.delete(identity);
       });

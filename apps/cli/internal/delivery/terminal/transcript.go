@@ -373,12 +373,12 @@ func (t *transcriptView) finishMarkdown(id transcriptEntryID, block *markdownBlo
 	t.settleEntry(id)
 }
 
-func (t *transcriptView) Append(block base.Block) {
+func (t *transcriptView) Append(block grid.Drawable) {
 	t.sealToolGroup()
 	t.append(block)
 }
 
-func (t *transcriptView) append(block base.Block) transcriptEntryID {
+func (t *transcriptView) append(block grid.Drawable) transcriptEntryID {
 	id := t.place(block, settledEntry)
 	return id
 }
@@ -390,7 +390,7 @@ const (
 	settledEntry
 )
 
-func (t *transcriptView) place(block base.Block, state transcriptEntryState) transcriptEntryID {
+func (t *transcriptView) place(block grid.Drawable, state transcriptEntryState) transcriptEntryID {
 	t.entrance = nil
 	if t.nextEntry == ^transcriptEntryID(0) {
 		panic("terminal: transcript entry identity exhausted")

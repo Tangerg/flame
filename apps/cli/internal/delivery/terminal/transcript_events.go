@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
 
@@ -62,7 +61,7 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	}
 	t.sealToolGroup()
 	speaker := t.history.Speaker(block)
-	document, err := content.NewStreamDocument(content.StreamConfig{Format: markdown.Format})
+	document, err := content.NewStreamDocument(content.StreamConfig{})
 	if err != nil {
 		return err
 	}
@@ -98,9 +97,9 @@ func (t *transcriptView) delta(key string, delta conversation.BlockDelta) error 
 
 func (t *transcriptView) prepareLiveText(live *liveText) error {
 	var next *markdownBlock
-	prepared := live.document.Snapshot().Prepare(context.Background(), func(_ context.Context, source string) (grid.Drawable, error) {
+	prepared := live.document.Snapshot().Prepare(context.Background(), func(ctx context.Context, source string) (grid.Drawable, error) {
 		block := &markdownBlock{theme: t.theme, speaker: live.block.speaker}
-		block.setSource(source, t.lookFor(live.kind))
+		block.setSource(ctx, source, t.lookFor(live.kind))
 		next = block
 		return newTranscriptEntry(t.theme, t.glyphs, block), nil
 	})
@@ -158,7 +157,7 @@ func (t *transcriptView) completeStream(block conversation.Block) error {
 		return err
 	}
 	final := &markdownBlock{theme: t.theme, speaker: live.block.speaker}
-	final.setSource(block.Text, t.lookFor(block.Kind))
+	final.setSource(context.Background(), block.Text, t.lookFor(block.Kind))
 	t.finishMarkdown(live.id, final)
 	delete(t.textStreams, key)
 	for _, image := range block.Images {
@@ -205,7 +204,7 @@ func (t *transcriptView) rejectLivePresentation() {
 			panic(err)
 		}
 		final := &markdownBlock{theme: t.theme, speaker: live.block.speaker}
-		final.setSource(live.document.Snapshot().Text(), t.lookFor(live.kind))
+		final.setSource(context.Background(), live.document.Snapshot().Text(), t.lookFor(live.kind))
 		t.finishMarkdown(live.id, final)
 		delete(t.textStreams, id)
 	}

@@ -12,8 +12,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/frame/distribution"
-	framevalue "github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go/distribution"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {

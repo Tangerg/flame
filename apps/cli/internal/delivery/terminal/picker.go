@@ -45,7 +45,7 @@ func newPicker[T any](theme kit.Theme, glyphs kit.Glyphs, config pickerConfig[T]
 		Behavior: base.EditorConfig{
 			MaxRows: 1,
 		},
-		Theme:  theme,
+		Scope:  theme.Scope(),
 		Glyphs: glyphs,
 		Prompt: glyphs.Marker + " ",
 	})

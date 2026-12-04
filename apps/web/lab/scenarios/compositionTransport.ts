@@ -76,30 +76,22 @@ export async function createCompositionTransport(
     execution: { id: "composition", generation: "1" },
     scopeId: "composition",
     scopeGeneration: "1",
-    units: [
-      {
-        instance: {
-          id: "composition-frame",
-          generation: "1",
+    unit: {
           source: {
             installationId: installation.id,
             release: installation.selected.digest,
             unitId: "component/frame",
           },
-          configuration: "c".repeat(64),
-        },
         configurationJson: JSON.stringify({
           export: entry.export,
           componentId: entry.id,
           moduleProfile: moduleGraph.runtimeProfile,
           sharedModules: moduleGraph.sharedSpecifiers,
         }),
-        profile: "browser-js",
         module: { path: entry.entry, digest },
         imports: [],
         exports: [{ name: componentExport, contract: session.componentContract }],
-      },
-    ],
+    },
   };
   const prepared = Promise.withResolvers<ReadyReport>();
   const grants = new Map<string, UseGrant>();
@@ -131,7 +123,7 @@ export async function createCompositionTransport(
             execution: plan.execution,
             scopeId: plan.scopeId,
             scopeGeneration: plan.scopeGeneration,
-            objects: report.objects,
+            objects: report.objects.map(({ object }) => object),
           };
           grants.set(grant.id, grant);
           return { ...structuredClone(grant), objects: [...grant.objects] };
@@ -206,7 +198,6 @@ export async function createCompositionTransport(
         result = {
           authority: session.authority,
           closeId: proof.closeId,
-          proofId: proof.proofId,
           recorded: true,
         };
         break;

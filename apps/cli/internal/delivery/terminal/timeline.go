@@ -159,7 +159,7 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 				t.pane.SetRuns(nil)
 			},
 		},
-		Theme:  theme,
+		Scope:  theme.Scope(),
 		Glyphs: glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: timelineDialogHeight},
 	})

@@ -20,10 +20,8 @@ import (
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/frame"
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/process/runner"
-	"github.com/Tangerg/frame/sqlite"
+	"github.com/Tangerg/frame/sdk/go"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
 func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
@@ -51,7 +49,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	use, err := framework.AcquireUnit(t.Context(), instances[0].Source, framehost.UseConfig{Owner: frame.NewLifetime(t.Context()), Scope: scope})
+	use, err := framework.AcquireUnit(t.Context(), "", instances[0].Source, framehost.UseConfig{Owner: frame.NewLifetime(t.Context()), Scope: scope})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +83,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 		t.Fatalf("shutdown observer while original runner was unreachable: %v", err)
 	}
 	pending, err := cfg.stores.Frame.Attempt(ctx, instances[0].ID)
-	if err != nil || pending.State != sqlite.AttemptApproved {
+	if err != nil || pending.State() != framehost.AttemptApproved {
 		t.Fatalf("unproved exit lost original protection: %+v, %v", pending, err)
 	}
 	if err := restore(); err != nil {
@@ -99,10 +97,10 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 		t.Fatalf("retire original plugin backend: %v", err)
 	}
 	records, err := cfg.stores.Frame.Attempts(ctx)
-	if err != nil || len(records) != 1 || records[0].Attempt.ID != pending.Attempt.ID || records[0].State != sqlite.AttemptReleased || !records[0].ExitProven() {
+	if err != nil || len(records) != 1 || records[0].Attempt.ID != pending.Attempt.ID || records[0].State() != framehost.AttemptReleased || !records[0].ExitProven() {
 		t.Fatalf("expected the original backend and its exact exit proof: %+v, %v", records, err)
 	}
-	if err := runtime.host.Shutdown(ctx); !errors.Is(err, runner.ErrUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
+	if err := runtime.host.Shutdown(ctx); !errors.Is(err, frame.ErrProcessUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
 		t.Fatalf("settled shutdown must preserve its original runner diagnostic: %v", err)
 	}
 }

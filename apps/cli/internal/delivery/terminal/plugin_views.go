@@ -470,7 +470,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 		Behavior: base.FormConfig{
 			Fields: controls,
 		},
-		Theme:  p.theme,
+		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -505,7 +505,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 			Title:   title,
 			Content: formNavigation(body.Element(), dismiss),
 		},
-		Theme:  p.theme,
+		Scope:  p.theme.Scope(),
 		Glyphs: p.glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
 		Fit:    true,

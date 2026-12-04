@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 
-	framesqlite "github.com/Tangerg/frame/sqlite"
+	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 func scanDatabase(ctx context.Context, db framesqlite.Database, query string, args []any, values ...any) error {

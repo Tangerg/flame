@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"golang.org/x/text/language"
 )
 

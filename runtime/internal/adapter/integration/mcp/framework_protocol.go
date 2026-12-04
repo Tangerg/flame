@@ -8,10 +8,11 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 
-	"github.com/Tangerg/frame"
-	framehost "github.com/Tangerg/frame/host"
-	"github.com/Tangerg/frame/process"
-	"github.com/Tangerg/frame/value"
+	"github.com/Tangerg/frame/sdk/go"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framemcp "github.com/Tangerg/frame/sdk/go/mcp"
+	"github.com/Tangerg/frame/sdk/go/process"
+	"github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -28,17 +29,6 @@ type processConnection struct {
 	contracts map[string]*plugincontract.Capability
 	required  []pluginmcp.CapabilityExport
 	session   *sdk.ClientSession
-}
-
-type frameWriter struct{ io.WriteCloser }
-
-func (w frameWriter) Write(data []byte) (int, error) {
-	n, err := w.WriteCloser.Write(data)
-	if errors.Is(err, frame.ErrClosed) {
-		// A channel can close before the MCP reader observes EOF.
-		err = errors.Join(sdk.ErrConnectionClosed, err)
-	}
-	return n, err
 }
 
 func (s *ProcessSource) Profile() framehost.Profile { return pluginmcp.ProcessProfile }
@@ -88,7 +78,11 @@ func (c *processConnection) Connect(ctx context.Context, channel io.ReadWriteClo
 	if err != nil {
 		return nil, err
 	}
-	session, err := client.Connect(ctx, &sdk.IOTransport{Reader: channel, Writer: frameWriter{channel}, MaxLineLength: c.maximum}, nil)
+	transport, err := framemcp.NewTransport(channel, c.maximum)
+	if err != nil {
+		return nil, err
+	}
+	session, err := client.Connect(ctx, transport, nil)
 	c.session = session
 	if err != nil {
 		return nil, err

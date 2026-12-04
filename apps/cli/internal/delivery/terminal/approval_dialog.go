@@ -3,6 +3,7 @@ package terminal
 import (
 	"errors"
 	"fmt"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"image"
 	"slices"
 	"strings"
@@ -101,11 +102,11 @@ func (a *approvalPane) compose() {
 	}
 }
 
-func (a *approvalPane) replacePreview(blocks []base.Block, wheel input.Wheel) {
+func (a *approvalPane) replacePreview(blocks []grid.Drawable, wheel input.Wheel) {
 	if a.preview != nil {
 		a.preview.Close()
 	}
-	view := kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "approval-preview", MaxItems: max(len(blocks), 1)}, Theme: a.theme, Glyphs: a.glyphs})
+	view := kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "approval-preview", MaxItems: max(len(blocks), 1)}, Scope: a.theme.Scope(), Glyphs: a.glyphs})
 	a.view, a.preview = view, view.Controller()
 	view.Element().SetFocusable(func() bool { return false })
 	a.scroll = a.preview.Scroll()
@@ -160,7 +161,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction) {
 				return scene.Applied, nil
 			},
 		},
-		Theme:  p.approvalPane.theme,
+		Scope:  p.approvalPane.theme.Scope(),
 		Glyphs: p.approvalPane.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	})
@@ -209,7 +210,7 @@ func (p *interruptPrompts) openApproval(approval conversation.Approval) {
 
 func (p *interruptPrompts) setApprovalPreview(sections []toolSection) {
 	presentation := blockPresentation{Theme: p.approvalPane.theme, Glyphs: p.approvalPane.glyphs, Syntax: p.syntax}
-	var blocks []base.Block
+	var blocks []grid.Drawable
 	for _, section := range sections {
 		for _, block := range renderToolSections(presentation, []toolSection{section}, fullToolDetail) {
 			blocks = append(blocks, newReaderSectionBlock(p.approvalPane.theme, section.Title, block))

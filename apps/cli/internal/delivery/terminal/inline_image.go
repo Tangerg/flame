@@ -10,7 +10,6 @@ import (
 	"image/png"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/graphics"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/program"
@@ -28,7 +27,7 @@ func newTerminalImagePresenter(transport program.ImageHost) *terminalImagePresen
 	return &terminalImagePresenter{transport: transport}
 }
 
-func (t *terminalImagePresenter) Present(theme kit.Theme, image conversation.InlineImage) base.Block {
+func (t *terminalImagePresenter) Present(theme kit.Theme, image conversation.InlineImage) grid.Drawable {
 	fallback := fallbackInlineImage(theme, image)
 	if t == nil || !t.transport.Graphics().Supports(graphics.Live) {
 		return fallback
@@ -48,18 +47,11 @@ func (t *terminalImagePresenter) transmit(ctx context.Context, theme kit.Theme, 
 	if err := context.Cause(ctx); err != nil {
 		return nil, err
 	}
-	results, err := t.transport.Transmit(ctx, data)
+	resource, err := t.transport.Transmit(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("transmit %s: %w", alt, err)
 	}
-	result, ok := <-results
-	if !ok {
-		return nil, fmt.Errorf("transmit %s: upload ended without a result", alt)
-	}
-	if result.Err != nil {
-		return nil, fmt.Errorf("transmit %s: %w", alt, result.Err)
-	}
-	return &terminalImageBlock{transport: t.transport, handle: result.Resource, alt: alt, theme: theme}, nil
+	return &terminalImageBlock{transport: t.transport, handle: resource, alt: alt, theme: theme}, nil
 }
 
 func (t *transcriptView) prepareImage(id transcriptEntryID, pending *terminalImageBlock) {
@@ -139,7 +131,7 @@ func (t *terminalImageBlock) view() kit.Image {
 	return kit.Image{Of: t.handle, Cell: cell, Alt: t.alt, Theme: t.theme}
 }
 
-func fallbackInlineImage(theme kit.Theme, image conversation.InlineImage) base.Block {
+func fallbackInlineImage(theme kit.Theme, image conversation.InlineImage) grid.Drawable {
 	return &kit.Image{Alt: inlineImageLabel(image), Theme: theme}
 }
 

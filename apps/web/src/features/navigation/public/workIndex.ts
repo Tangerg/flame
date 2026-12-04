@@ -14,7 +14,6 @@ export function useWorkIndexItems(): WorkIndexItemSpec[] {
   return useExtensionPoint(WORK_INDEX_ITEM);
 }
 import { type Contributor } from "@/extensions/definePlugin";
-import { type Disposable } from "@/extensions/types/lifetime";
 export {
   createNewSession,
   useWorkIndexActions,

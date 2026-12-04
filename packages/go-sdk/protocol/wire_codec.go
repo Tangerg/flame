@@ -10,7 +10,7 @@ import (
 	"reflect"
 	"slices"
 
-	framevalue "github.com/Tangerg/frame/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func DecodeWire(encoded []byte, target any) error {

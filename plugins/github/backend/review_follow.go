@@ -12,8 +12,8 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	framecall "github.com/Tangerg/frame/call"
-	"github.com/Tangerg/frame/sqlite"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 const reviewPollInterval = 2 * time.Minute

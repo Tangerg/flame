@@ -1,7 +1,6 @@
 import {
   disposeSymbol,
   isRestoredCancellation,
-  createResourceAuthority,
   createHost,
   type AnyPlugin,
   type Host,
@@ -10,26 +9,20 @@ import { reportPluginError } from "@/extensions/errors";
 import { logKernelRecord } from "@/extensions/hostLog";
 import { publishKernel, retainPoint, retractKernel } from "@/extensions/kernel";
 import { READY_HANDLER } from "@/extensions/lifecycle";
-const resourceAuthority = createResourceAuthority();
-
-function createKernel(plugins: ReadonlyArray<AnyPlugin>): Host {
-  const host = createHost({
-    resourceAuthority,
-    name: "flame",
-    log: logKernelRecord,
-    onError: (error) => reportPluginError("kernel", "setup", error),
-    installations: plugins.map((plugin) => ({ id: plugin.name, plugin })),
-  });
-  return host;
-}
-
 export async function startKernel(
   plugins: ReadonlyArray<AnyPlugin>,
   signal?: AbortSignal,
 ): Promise<Host> {
-  const host = createKernel(plugins);
+  const host = createHost({
+    name: "flame",
+    log: logKernelRecord,
+    onError: (error) => reportPluginError("kernel", "setup", error),
+  });
   try {
     signal?.throwIfAborted();
+    const change = host.change();
+    for (const plugin of plugins) change.install(plugin.name, { plugin });
+    await host.apply(await host.plan(change, signal), signal);
     await host.start(signal);
     signal?.throwIfAborted();
     publishKernel(host);

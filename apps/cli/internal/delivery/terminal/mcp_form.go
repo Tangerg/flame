@@ -41,7 +41,7 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 		Behavior: base.FormConfig{
 			Fields: fields,
 		},
-		Theme:  m.theme,
+		Scope:  m.theme.Scope(),
 		Glyphs: m.glyphs,
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	}
@@ -81,7 +81,7 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 			Title:   flow.title(),
 			Content: formNavigation(body.Element(), leave),
 		},
-		Theme:  m.theme,
+		Scope:  m.theme.Scope(),
 		Glyphs: m.glyphs,
 		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		Fit:    true,
@@ -166,7 +166,7 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 
 func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 	flow.dialog.Dismiss()
-	form := kit.FormConfig{Theme: m.theme, Glyphs: m.glyphs}
+	form := kit.FormConfig{Scope: m.theme.Scope(), Glyphs: m.glyphs}
 	form.Behavior.Keys = base.DefaultFormKeys()
 	var dialog *presentationDialog
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
@@ -198,7 +198,7 @@ func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 			Description: message,
 			Content:     formNavigation(body.Element(), leave),
 		},
-		Theme:  m.theme,
+		Scope:  m.theme.Scope(),
 		Glyphs: m.glyphs,
 		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		Fit:    true,

@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
-	"github.com/Tangerg/frame"
+	"github.com/Tangerg/frame/sdk/go"
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"

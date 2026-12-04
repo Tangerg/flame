@@ -6,13 +6,15 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framehost "github.com/Tangerg/frame/host"
-	framevalue "github.com/Tangerg/frame/value"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func (i *InteractionExecutor) ID() string { return "flame.executions" }
+func (i *InteractionExecutor) UseOwner() framehost.UseOwner {
+	return framehost.UseOwner{ID: "flame.executions", Held: i.heldReleases}
+}
 
-func (i *InteractionExecutor) Held(ctx context.Context, id framehost.InstallationID) ([]framevalue.Digest, error) {
+func (i *InteractionExecutor) heldReleases(ctx context.Context, id framehost.InstallationID) ([]framevalue.Digest, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

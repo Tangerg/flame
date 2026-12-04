@@ -126,7 +126,7 @@ the drawer resizes. Queue action hit regions are projections of that layout, not
 separately calculated viewport.
 
 Oolong also owns Markdown parsing and streaming, syntax highlighting, LaTeX layout,
-and Mermaid's bounded browser execution. Flame supplies appearance and message
+and native Mermaid diagram rendering. Flame supplies appearance and message
 lifetime: completed Markdown schedules diagram preparation, the terminal owner
 accepts neutral PNG results, and immutable content snapshots receive distinct image
 handles. A message becomes finished only after its images or diagnostics settle.
