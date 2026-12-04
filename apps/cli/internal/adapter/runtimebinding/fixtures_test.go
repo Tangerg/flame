@@ -22,7 +22,11 @@ func configureIntegrationRuntime(t *testing.T) {
 
 func openIntegrationRuntime(t *testing.T, workspace string) *Connection {
 	t.Helper()
-	endpoint := runtimefixture.StartService(t, workspace, os.Environ())
+	return connectTestRuntime(t, runtimefixture.StartService(t, workspace, os.Environ()))
+}
+
+func connectTestRuntime(t *testing.T, endpoint string) *Connection {
+	t.Helper()
 	owner := NewOwner(Config{ClientVersion: "test"})
 	runtime, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: endpoint})
 	if err != nil {

@@ -70,8 +70,9 @@ func (r *Connection) RecentAssistantReplies(ctx context.Context, sessionID strin
 func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.ListItemsResponse, error] {
 	return func(yield func(*protocol.ListItemsResponse, error) bool) {
 		request := first
+		history := cursorHistory{}
 		for {
-			page, err := r.readItemPage(ctx, request)
+			page, err := r.readItemPage(ctx, request, history)
 			if !yield(page, err) || err != nil || page.NextCursor == "" {
 				return
 			}
@@ -80,7 +81,7 @@ func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequ
 	}
 }
 
-func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest) (*protocol.ListItemsResponse, error) {
+func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, history cursorHistory) (*protocol.ListItemsResponse, error) {
 	page, err := r.client.ListItems(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
@@ -88,7 +89,7 @@ func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItem
 	if page == nil {
 		return nil, runtimeContractViolation("list items returned a nil page")
 	}
-	if err := validateContinuationCursor("list items", request.Cursor, page.NextCursor); err != nil {
+	if err := history.checkNext("list items", request.Cursor, page.NextCursor); err != nil {
 		return nil, err
 	}
 	return page, nil

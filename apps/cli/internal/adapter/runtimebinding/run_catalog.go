@@ -31,6 +31,10 @@ func (r *Connection) GetRun(ctx context.Context, runID string) (conversation.Run
 }
 
 func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) (conversation.RunPage, error) {
+	return r.listRuns(ctx, query, nil)
+}
+
+func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, history cursorHistory) (conversation.RunPage, error) {
 	if err := query.Validate(); err != nil {
 		return conversation.RunPage{}, err
 	}
@@ -40,9 +44,6 @@ func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) 
 		}
 	}
 	limit := query.PageSize.Rows()
-	if err := validateRequestCursor("list runs", query.Cursor); err != nil {
-		return conversation.RunPage{}, err
-	}
 	statuses := slices.Clone(query.Statuses)
 	if len(statuses) == 0 {
 		statuses = nil
@@ -54,7 +55,7 @@ func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) 
 	if err != nil {
 		return conversation.RunPage{}, classifyError(err)
 	}
-	return projectRunPage(page, query, limit)
+	return projectRunPage(page, query, limit, history)
 }
 
 func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]conversation.Run, error) {
@@ -64,8 +65,9 @@ func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]c
 		PageSize:           conversation.MaximumPageSize(),
 	}
 	var result []conversation.Run
+	history := cursorHistory{}
 	for {
-		page, err := r.ListRuns(ctx, query)
+		page, err := r.listRuns(ctx, query, history)
 		if err != nil {
 			return nil, err
 		}
@@ -78,14 +80,14 @@ func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]c
 	}
 }
 
-func projectRunPage(page *protocol.Page[protocol.RunRef], query conversation.RunQuery, limit int) (conversation.RunPage, error) {
+func projectRunPage(page *protocol.Page[protocol.RunRef], query conversation.RunQuery, limit int, history cursorHistory) (conversation.RunPage, error) {
 	if page == nil {
 		return conversation.RunPage{}, runtimeContractViolation("list runs returned a nil page")
 	}
 	if len(page.Data) > limit {
 		return conversation.RunPage{}, runtimeContractViolation("list runs returned %d rows for limit %d", len(page.Data), limit)
 	}
-	if err := validateContinuationCursor("list runs", query.Cursor, page.NextCursor); err != nil {
+	if err := history.checkNext("list runs", query.Cursor, page.NextCursor); err != nil {
 		return conversation.RunPage{}, err
 	}
 	projected := conversation.RunPage{Items: make([]conversation.Run, 0, len(page.Data)), NextCursor: page.NextCursor}

@@ -1,6 +1,8 @@
 package runtimebinding
 
 import (
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -13,9 +15,9 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
 func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
@@ -37,16 +39,7 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	}
 	server := httptest.NewServer(proxy)
 	t.Cleanup(server.Close)
-	owner := NewOwner(Config{ClientVersion: "test"})
-	t.Cleanup(func() {
-		if err := owner.Shutdown(t.Context()); err != nil {
-			t.Error(err)
-		}
-	})
-	connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: server.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
+	connection := connectTestRuntime(t, server.URL)
 	created, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)
@@ -68,5 +61,67 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	}
 	if _, err := connection.GetSession(t.Context(), created.ID); !errors.Is(err, conversation.ErrSessionNotFound) {
 		t.Fatalf("session after deletion = %v", err)
+	}
+}
+
+func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
+	configureIntegrationRuntime(t)
+	workspace := t.TempDir()
+	target, err := url.Parse(runtimefixture.StartService(t, workspace, os.Environ()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method := r.Header.Get("X-Method")
+		if method != "runs.list" && method != "items.list" {
+			proxy.ServeHTTP(w, r)
+			return
+		}
+		var call struct {
+			ID jsontext.Value `json:"id"`
+		}
+		if err := json.UnmarshalRead(r.Body, &call); err != nil {
+			t.Error(err)
+			return
+		}
+		var cursor string
+		switch requests.Add(1) {
+		case 1, 3:
+			cursor = "page-A"
+		case 2:
+			cursor = "page-B"
+		}
+		var result any = protocol.NewPageWithCursor([]protocol.RunRef{}, cursor)
+		if method == "items.list" {
+			result = protocol.ListItemsResponse{Page: *protocol.NewPageWithCursor([]protocol.Item{}, cursor), Runs: []protocol.RunRef{}}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.MarshalWrite(w, struct {
+			Version string         `json:"jsonrpc"`
+			ID      jsontext.Value `json:"id"`
+			Result  any            `json:"result"`
+		}{"2.0", call.ID, result}); err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(server.Close)
+	connection := connectTestRuntime(t, server.URL)
+	created, err := connection.CreateSession(t.Context(), workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = connection.ReadSessionRuns(t.Context(), created.ID)
+	if !errors.Is(err, conversation.ErrIncompatibleRuntime) || requests.Load() != 3 {
+		t.Errorf("run history after %d pages: %v", requests.Load(), err)
+	}
+	requests.Store(0)
+	var readErr error
+	for _, err := range connection.RecentAssistantReplies(t.Context(), created.ID) {
+		readErr = err
+	}
+	if !errors.Is(readErr, conversation.ErrIncompatibleRuntime) || requests.Load() != 3 {
+		t.Errorf("item history after %d pages: %v", requests.Load(), readErr)
 	}
 }

@@ -14,9 +14,6 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 		return conversation.SessionPage{}, err
 	}
 	limit := query.PageSize.Rows()
-	if err := validateRequestCursor("list sessions", query.Cursor); err != nil {
-		return conversation.SessionPage{}, err
-	}
 	request := protocol.ListSessionsRequest{
 		PageQuery: protocol.PageQuery{Limit: &limit, Cursor: query.Cursor},
 		Search:    query.Search,
@@ -37,7 +34,7 @@ func projectSessionPage(page *protocol.Page[protocol.Session], query conversatio
 	if len(page.Data) > limit {
 		return conversation.SessionPage{}, runtimeContractViolation("list sessions returned %d rows for limit %d", len(page.Data), limit)
 	}
-	if err := validateContinuationCursor("list sessions", query.Cursor, page.NextCursor); err != nil {
+	if err := cursorHistory(nil).checkNext("list sessions", query.Cursor, page.NextCursor); err != nil {
 		return conversation.SessionPage{}, err
 	}
 	result := conversation.SessionPage{Items: make([]conversation.Session, 0, len(page.Data)), NextCursor: page.NextCursor}

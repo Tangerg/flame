@@ -156,15 +156,12 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 		return workspace.FileListing{}, err
 	}
 	result := workspace.FileListing{}
-	cursors, err := newCursorTraversal("list workspace files", "", maximumWorkspaceFilePageRequests)
-	if err != nil {
-		return workspace.FileListing{}, err
-	}
-	for {
+	history := cursorHistory{}
+	var cursor string
+	for pageNumber := 1; ; pageNumber++ {
 		if err := context.Cause(ctx); err != nil {
 			return workspace.FileListing{}, err
 		}
-		cursor := cursors.cursor()
 		page, err := r.client.ListWorkspaceFiles(ctx, protocol.ListFilesRequest{
 			Workspace: protocol.WorkspaceRef{Path: request.Workspace}, Path: request.Path, Glob: request.Glob,
 			Recursive: request.Recursive, IncludeIgnored: request.IncludeIgnored,
@@ -181,13 +178,16 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 				Path: entry.Path, Type: entry.Type, SizeBytes: entry.SizeBytes, ModifiedAt: entry.ModifiedAt,
 			})
 		}
-		more, err := cursors.advance(page.NextCursor)
-		if err != nil {
-			return workspace.FileListing{}, err
-		}
-		if !more {
+		if page.NextCursor == "" {
 			break
 		}
+		if err := history.checkNext("list workspace files", cursor, page.NextCursor); err != nil {
+			return workspace.FileListing{}, err
+		}
+		if pageNumber >= maximumWorkspaceFilePageRequests {
+			return workspace.FileListing{}, runtimeContractViolation("list workspace files exceeded its %d-page traversal capacity", maximumWorkspaceFilePageRequests)
+		}
+		cursor = page.NextCursor
 	}
 	if err := result.Validate(); err != nil {
 		return workspace.FileListing{}, runtimeContractViolation("list workspace files returned an invalid projection: %v", err)

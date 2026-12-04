@@ -3958,20 +3958,12 @@
           "signature": "func(token string, maximumCharacters int, target any) error"
         },
         {
-          "name": "DefaultLimit",
-          "signature": "func() RequestedLimit"
-        },
-        {
           "name": "Encode",
           "signature": "func(namespace string, filters []string, key []string) (string, error)"
         },
         {
           "name": "EncodeToken",
           "signature": "func(value any, maximumCharacters int) (string, error)"
-        },
-        {
-          "name": "NewLimit",
-          "signature": "func(value int) (RequestedLimit, error)"
         },
         {
           "name": "PageOf",

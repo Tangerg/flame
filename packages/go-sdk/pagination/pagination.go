@@ -105,52 +105,27 @@ func rawMaterialFits(namespace string, groups ...[]string) bool {
 	return true
 }
 
-type RequestedLimit struct {
-	mode  requestedLimitMode
-	value int
-}
-
-type requestedLimitMode uint8
-
-const (
-	requestedLimitDefault requestedLimitMode = iota
-	requestedLimitExplicit
-)
-
-func DefaultLimit() RequestedLimit { return RequestedLimit{mode: requestedLimitDefault} }
-
-func NewLimit(value int) (RequestedLimit, error) {
-	if value <= 0 {
-		return RequestedLimit{}, fmt.Errorf("%w: must be greater than zero", ErrInvalidLimit)
-	}
-	return RequestedLimit{mode: requestedLimitExplicit, value: value}, nil
-}
+// The zero value leaves the page size to its owner.
+type RequestedLimit struct{ value int }
 
 func ParseLimit(value *int) (RequestedLimit, error) {
 	if value == nil {
-		return DefaultLimit(), nil
+		return RequestedLimit{}, nil
 	}
-	return NewLimit(*value)
+	if *value <= 0 {
+		return RequestedLimit{}, fmt.Errorf("%w: must be greater than zero", ErrInvalidLimit)
+	}
+	return RequestedLimit{value: *value}, nil
 }
 
 func (l RequestedLimit) Resolve(ceiling int) (int, error) {
 	if ceiling <= 0 {
 		return 0, fmt.Errorf("%w: ceiling must be greater than zero", ErrInvalidLimit)
 	}
-	switch l.mode {
-	case requestedLimitDefault:
-		if l.value != 0 {
-			return 0, fmt.Errorf("%w: default request carries a value", ErrInvalidLimit)
-		}
+	if l.value == 0 {
 		return ceiling, nil
-	case requestedLimitExplicit:
-		if l.value <= 0 {
-			return 0, fmt.Errorf("%w: explicit request must be greater than zero", ErrInvalidLimit)
-		}
-		return min(l.value, ceiling), nil
-	default:
-		return 0, fmt.Errorf("%w: request mode is unknown", ErrInvalidLimit)
 	}
+	return min(l.value, ceiling), nil
 }
 
 func PageOf[T any](rows []T, limit int, namespace string, filters []string, nextKey func(T) []string) (Page[T], error) {
