@@ -26,7 +26,11 @@ document, publishes the revision and settles the command in one transaction.
 The backend SDK owns transaction admission and fences the original connection
 after an unconfirmed rollback. Reads and receipt lookup resume only after reopening.
 A cancellation observed before publication can be confirmed in its original
-receipt. When a process takes exclusive ownership of the archive, any remaining
+receipt. When a confined worker has exited and cleanup succeeds, an Office or
+PDF deadline settles as `engine_timeout`. Owner shutdown settles active and
+waiting work as `engine_closed` or `formats_closed`. These receipts are
+available before and after restart. When a process takes exclusive ownership of
+the archive, any remaining
 pending admission has no committed archive change. Startup records an
 `interrupted` receipt for each such command. A retry uses a new command identity.
 Runtime continues to own runs, model work,

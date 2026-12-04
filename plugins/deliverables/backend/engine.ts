@@ -47,8 +47,8 @@ import { refusal } from "./refusal";
 export class Engine {
   readonly #configuration: Configuration;
   readonly #data: string;
-  #active?: { controller: AbortController; done: Promise<unknown> };
-  #closed = false;
+  readonly #lifetime = new AbortController();
+  #active?: Promise<unknown>;
   #cleanupFailure?: unknown;
 
   constructor(environment: NodeJS.ProcessEnv, privateData: string) {
@@ -284,12 +284,10 @@ export class Engine {
   }
 
   async close(): Promise<void> {
-    this.#closed = true;
-    const active = this.#active;
-    active?.controller.abort(
-      new DOMException("The rendering owner is closing.", "AbortError"),
+    this.#lifetime.abort(
+      refusal("engine_closed", "the rendering engine is closed"),
     );
-    await active?.done.catch(() => {});
+    await this.#active?.catch(() => {});
     if (this.#cleanupFailure) throw this.#cleanupFailure;
   }
 
@@ -312,10 +310,11 @@ export class Engine {
     ) => Promise<T>,
   ): Promise<T> {
     signal.throwIfAborted();
-    if (this.#closed || this.#cleanupFailure)
+    this.#lifetime.signal.throwIfAborted();
+    if (this.#cleanupFailure)
       throw refusal(
         "engine_closed",
-        "The rendering owner is closed or its cleanup remains unconfirmed.",
+        "rendering is unavailable after unconfirmed cleanup",
       );
     if (this.#active)
       throw refusal(
@@ -342,22 +341,27 @@ export class Engine {
         "Native rendering confinement is unsupported on this platform.",
       );
     const input = new Uint8Array(bytes);
-    const controller = new AbortController();
-    const deadline = setTimeout(
+    const deadline = new AbortController();
+    const timer = setTimeout(
       () =>
-        controller.abort(
-          new DOMException("The rendering deadline expired.", "TimeoutError"),
+        deadline.abort(
+          refusal(
+            "engine_timeout",
+            "the native office or PDF operation exceeded its deadline",
+          ),
         ),
       LIMITS.processMs,
     );
-    const owned = AbortSignal.any([signal, controller.signal]);
-    const active = { controller, done: Promise.resolve() as Promise<unknown> };
-    this.#active = active;
+    const owned = AbortSignal.any([
+      signal,
+      this.#lifetime.signal,
+      deadline.signal,
+    ]);
     const done = this.#invoke(input, owned, operation).finally(() => {
-      clearTimeout(deadline);
-      if (this.#active === active) this.#active = undefined;
+      clearTimeout(timer);
+      this.#active = undefined;
     });
-    active.done = done;
+    this.#active = done;
     return done;
   }
 

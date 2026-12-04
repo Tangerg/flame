@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { LIMITS } from "../contracts/limits";
-import { confinedPlan } from "./confinement";
+import { confinedPlan, type PrivateDirectory } from "./confinement";
 import { runProcess, UnconfirmedProcessExit } from "./process";
 
 const native = it.runIf(
@@ -80,6 +80,26 @@ function expectedRefusals(nodePermissions: boolean) {
   };
 }
 
+async function createInvocation(parent: string): Promise<PrivateDirectory> {
+  const root = join(parent, "invocation");
+  const directory = {
+    root,
+    input: join(root, "input"),
+    output: join(root, "output"),
+    home: join(root, "home"),
+    temporary: join(root, "tmp"),
+  };
+  await mkdir(root, { mode: 0o700 });
+  for (const path of [
+    directory.input,
+    directory.output,
+    directory.home,
+    directory.temporary,
+  ])
+    await mkdir(path, { mode: 0o700 });
+  return directory;
+}
+
 // The OS-only case prevents Node's filesystem checks from disguising a broken
 // mount policy. Both cases still enter the production OS confinement owner.
 native.each([false, true])(
@@ -88,18 +108,10 @@ native.each([false, true])(
     const root = await mkdtemp(
       join(await realpath(tmpdir()), "flame-process-native-"),
     );
-    const directory = {
-      root: join(root, "invocation"),
-      input: join(root, "invocation", "input"),
-      output: join(root, "invocation", "output"),
-      home: join(root, "invocation", "home"),
-      temporary: join(root, "invocation", "tmp"),
-    };
     const bundle = join(root, "bundle");
     const privateFile = join(root, "host-private.txt");
     const publicFile = join(bundle, "readable.txt");
     const script = join(bundle, "probe.mjs");
-    const target = join(directory.output, "retained.txt");
     let connections = 0;
     let retain = false;
     const server = createServer((socket) => {
@@ -107,15 +119,9 @@ native.each([false, true])(
       socket.destroy();
     });
     try {
-      await mkdir(directory.root, { mode: 0o700 });
-      for (const path of [
-        directory.input,
-        directory.output,
-        directory.home,
-        directory.temporary,
-        bundle,
-      ])
-        await mkdir(path, { mode: 0o700 });
+      const directory = await createInvocation(root);
+      const target = join(directory.output, "retained.txt");
+      await mkdir(bundle, { mode: 0o700 });
       await writeFile(script, probe, { mode: 0o600 });
       await writeFile(publicFile, "readable", { mode: 0o600 });
       await writeFile(privateFile, "private fixture", { mode: 0o600 });
@@ -202,6 +208,46 @@ native.each([false, true])(
   20_000,
 );
 
+it.runIf(
+  process.platform === "linux" &&
+    process.env.FLAME_DELIVERABLES_NATIVE_TESTS === "1",
+)(
+  "joins a confined process whose child still holds stdout when the parent exits",
+  async () => {
+    const root = await mkdtemp(
+      join(await realpath(tmpdir()), "flame-process-group-"),
+    );
+    let retain = false;
+    try {
+      const directory = await createInvocation(root);
+      const plan = confinedPlan(
+        "linux",
+        directory,
+        [],
+        "/bin/sh",
+        ["-c", "sleep 60 & printf 'parent finished'"],
+        {
+          memoryBytes: LIMITS.formatMemoryBytes,
+          cpuSeconds: LIMITS.formatCpuSeconds,
+          maximumFileBytes: 0,
+          writable: false,
+        },
+      );
+      const result = await runProcess(plan, AbortSignal.timeout(10_000));
+      expect(result).toEqual({
+        stdout: "parent finished",
+        stderr: "",
+      });
+    } catch (cause) {
+      retain = cause instanceof UnconfirmedProcessExit;
+      throw cause;
+    } finally {
+      if (!retain) await rm(root, { recursive: true, force: true });
+    }
+  },
+  20_000,
+);
+
 it.runIf(process.platform === "darwin")(
   "refuses an incompatible inherited profile without executing an unrestricted command",
   async () => {
@@ -210,20 +256,7 @@ it.runIf(process.platform === "darwin")(
     );
     let retain = false;
     try {
-      const directory = {
-        root,
-        input: join(root, "input"),
-        output: join(root, "output"),
-        home: join(root, "home"),
-        temporary: join(root, "tmp"),
-      };
-      for (const path of [
-        directory.input,
-        directory.output,
-        directory.home,
-        directory.temporary,
-      ])
-        await mkdir(path, { mode: 0o700 });
+      const directory = await createInvocation(root);
       const executable = await realpath(process.execPath);
       const plan = confinedPlan(
         "darwin",
@@ -274,20 +307,7 @@ it.runIf(process.platform === "darwin")(
     );
     let retain = false;
     try {
-      const directory = {
-        root,
-        input: join(root, "input"),
-        output: join(root, "output"),
-        home: join(root, "home"),
-        temporary: join(root, "tmp"),
-      };
-      for (const path of [
-        directory.input,
-        directory.output,
-        directory.home,
-        directory.temporary,
-      ])
-        await mkdir(path, { mode: 0o700 });
+      const directory = await createInvocation(root);
       const executable = await realpath(process.execPath);
       const plan = confinedPlan(
         "darwin",

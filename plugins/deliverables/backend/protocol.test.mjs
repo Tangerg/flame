@@ -4,7 +4,7 @@ import { rolldown } from "rolldown";
 import { buildBackend } from "@flame/backend-sdk/build";
 import { createTranslator } from "@flame/component-sdk";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, realpath, rm, watch } from "node:fs/promises";
+import { mkdtemp, realpath, rm, watch, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -83,7 +83,7 @@ const provenance = {
   units: "USD",
   reproduction: "Authored from the retained create command.",
 };
-async function connect(dataDirectory, temporaryDirectory) {
+async function connect(dataDirectory, temporaryDirectory, environment = {}) {
   if (dataDirectory === undefined) {
     dataDirectory = await mkdtemp(
       join(await realpath(tmpdir()), "flame-deliverables-protocol-"),
@@ -104,6 +104,7 @@ async function connect(dataDirectory, temporaryDirectory) {
     command: process.execPath,
     args: [join(compiled, "start.mjs")],
     env: {
+      ...environment,
       PLUGIN_DATA: dataDirectory,
       PLUGIN_ROOT: compiled,
       ...(temporaryDirectory ? { TMPDIR: temporaryDirectory } : {}),
@@ -182,7 +183,12 @@ async function connect(dataDirectory, temporaryDirectory) {
       },
     },
   });
-  async function invoke(name, input, id = randomUUID()) {
+  async function invoke(
+    name,
+    input,
+    id = randomUUID(),
+    timeout = requestTimeoutMilliseconds,
+  ) {
     const method = methods.get(name);
     const member =
       descriptor.methods.some((entry) => entry.name === name) ||
@@ -207,7 +213,7 @@ async function connect(dataDirectory, temporaryDirectory) {
           },
         },
         response,
-        { timeout: requestTimeoutMilliseconds },
+        { timeout },
       ),
     );
   }
@@ -243,6 +249,89 @@ async function connect(dataDirectory, temporaryDirectory) {
 beforeEach(async (context) => {
   context.backend = await connect();
 });
+it.runIf(process.env.FLAME_DELIVERABLES_NATIVE_TESTS === "1")(
+  "native renderer failures settle the original command before and after restart",
+  async ({ backend: first }) => {
+    const document = await first.invoke(METHODS.create, {
+      title: "Renderer receipt",
+      format: "docx",
+      contentJSON: JSON.stringify({
+        title: "Renderer receipt",
+        blocks: [{ type: "paragraph", runs: [{ text: "Receipt fixture" }] }],
+      }),
+      provenance,
+    });
+    const input = { id: document.documentId, revision: document.id };
+    await first.close();
+    const tools = await mkdtemp(
+      join(await realpath(tmpdir()), "flame-renderer-tools-"),
+    );
+    cleanup.push(() => rm(tools, { recursive: true, force: true }));
+    const worker = join(tools, "pdfinfo");
+    await writeFile(worker, "#!/bin/bash\nexit 7\n", { mode: 0o700 });
+    const current = await connect(first.dataDirectory, undefined, {
+      FLAME_DELIVERABLES_OFFICE: process.env.FLAME_DELIVERABLES_OFFICE,
+      FLAME_DELIVERABLES_PDFINFO: worker,
+      FLAME_DELIVERABLES_PDFTOPPM: worker,
+      FLAME_DELIVERABLES_TOOL_ROOTS: JSON.stringify([
+        ...JSON.parse(process.env.FLAME_DELIVERABLES_TOOL_ROOTS ?? "[]"),
+        tools,
+      ]),
+    });
+    const request = (id) => ({
+      id,
+      method: METHODS.render,
+      inputDigest: digestJSON(input),
+    });
+    await expect(
+      current.invoke(METHODS.render, input, "failed-render"),
+    ).rejects.toMatchObject({
+      code: "process_failed",
+      message: expect.stringContaining("status 7"),
+    });
+    await writeFile(worker, '#!/bin/bash\nkill -TERM "$$"\n');
+    await expect(
+      current.invoke(METHODS.render, input, "signaled-render"),
+    ).rejects.toMatchObject({
+      code: "process_failed",
+      message: expect.stringMatching(/SIGTERM|status 143$/u),
+    });
+    // A stopped worker uses no CPU and stays alive until the production deadline retires it.
+    await writeFile(worker, '#!/bin/bash\nkill -STOP "$$"\n');
+    await expect(
+      current.invoke(
+        METHODS.render,
+        input,
+        "timed-render",
+        LIMITS.processMs + 30_000,
+      ),
+    ).rejects.toMatchObject({ code: "engine_timeout" });
+    const receipt = await current.invoke(
+      mcpProtocol.constants.receiptMethod,
+      request("timed-render"),
+    );
+    expect(receipt).toMatchObject({
+      found: true,
+      reply: { failure: { code: "engine_timeout" } },
+    });
+    await current.close();
+    const reopened = await connect(first.dataDirectory);
+    expect(
+      await reopened.invoke(
+        mcpProtocol.constants.receiptMethod,
+        request("timed-render"),
+      ),
+    ).toEqual(receipt);
+    await expect(
+      reopened.invoke(METHODS.render, input, "timed-render"),
+    ).rejects.toMatchObject(receipt.reply.failure);
+    expect(
+      (await reopened.invoke(METHODS.read, { id: document.documentId }))
+        .assessments,
+    ).toEqual([]);
+  },
+  LIMITS.processMs + scenarioTimeoutMilliseconds,
+);
 it(
   "packaged creation, native edit, transfer and original receipt survive restart without content duplication",
   async ({ backend: first }) => {

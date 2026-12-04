@@ -198,12 +198,11 @@ function turnOf(turn: Promise<void>, signal: AbortSignal): Promise<void> {
 
 export class Formats {
   readonly #entry: string;
-  #active?: { cancel: () => void; done: Promise<unknown> };
+  readonly #lifetime = new AbortController();
   // Operations run one confined process at a time in arrival order, so
   // concurrent readers and edits wait instead of refusing each other.
   #line: Promise<void> = Promise.resolve();
   #admitted = 0;
-  #closed = false;
   #cleanupFailure?: unknown;
 
   constructor(entry: string) {
@@ -213,9 +212,8 @@ export class Formats {
   }
 
   async #call(input: Request, signal: AbortSignal): Promise<Response> {
-    signal.throwIfAborted();
-    if (this.#closed)
-      throw refusal("formats_closed", "format processing is closed");
+    const owned = AbortSignal.any([signal, this.#lifetime.signal]);
+    owned.throwIfAborted();
     const data = Buffer.from(JSON.stringify(input));
     if (data.byteLength > packetBytes)
       throw refusal(
@@ -229,31 +227,21 @@ export class Formats {
       );
     this.#admitted++;
     const turn = this.#line;
-    let leave!: () => void;
-    const left = new Promise<void>((resolve) => (leave = resolve));
-    this.#line = turn.then(() => left);
+    const left = Promise.withResolvers<void>();
+    this.#line = turn.then(() => left.promise);
     try {
-      await turnOf(turn, signal);
-      if (this.#closed)
-        throw refusal("formats_closed", "format processing is closed");
-      return await this.#run(data, signal);
+      await turnOf(turn, owned);
+      owned.throwIfAborted();
+      return await this.#run(data, owned);
     } finally {
       this.#admitted--;
-      leave();
+      left.resolve();
     }
   }
 
   #run(data: Uint8Array, signal: AbortSignal): Promise<Response> {
     const controller = new AbortController();
     const owned = AbortSignal.any([signal, controller.signal]);
-    const active = {
-      cancel: () =>
-        controller.abort(
-          new Error("deliverables: format processing is closing"),
-        ),
-      done: Promise.resolve() as Promise<unknown>,
-    };
-    this.#active = active;
     const timeout = setTimeout(
       () =>
         controller.abort(
@@ -264,12 +252,9 @@ export class Formats {
         ),
       LIMITS.formatMs,
     );
-    const done = this.#invoke(data, owned).finally(() => {
+    return this.#invoke(data, owned).finally(() => {
       clearTimeout(timeout);
-      this.#active = undefined;
     });
-    active.done = done;
-    return done;
   }
 
   async #invoke(data: Uint8Array, signal: AbortSignal): Promise<Response> {
@@ -336,7 +321,6 @@ export class Formats {
     } catch (cause) {
       if (cause instanceof UnconfirmedProcessExit) {
         this.#cleanupFailure = cause;
-        this.#closed = true;
       }
       failure = { cause };
     }
@@ -345,7 +329,6 @@ export class Formats {
         await rm(root, { recursive: true, force: true });
       } catch (cause) {
         this.#cleanupFailure = cause;
-        this.#closed = true;
         failure = {
           cause: failure
             ? new AggregateError(
@@ -356,6 +339,7 @@ export class Formats {
         };
       }
     }
+    if (this.#cleanupFailure) this.#stopAdmission();
     if (failure) throw failure.cause;
     signal.throwIfAborted();
     return response;
@@ -471,17 +455,15 @@ export class Formats {
     return unpack(result.bytes);
   }
 
+  #stopAdmission(): void {
+    this.#lifetime.abort(
+      refusal("formats_closed", "format processing is closed"),
+    );
+  }
+
   async close(): Promise<void> {
-    this.#closed = true;
-    const active = this.#active;
-    if (active) {
-      active.cancel();
-      try {
-        await active.done;
-      } catch {
-        /* The original caller retains a confirmed operation failure. */
-      }
-    }
+    this.#stopAdmission();
+    await this.#line;
     if (this.#cleanupFailure) throw this.#cleanupFailure;
   }
 

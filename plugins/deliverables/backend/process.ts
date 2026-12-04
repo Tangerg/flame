@@ -228,7 +228,7 @@ export async function runProcess(
       );
       stop();
     });
-  const closed = new Promise<number | null>((resolve) => {
+  const closed = new Promise<Refusal | undefined>((resolve) => {
     child.once("error", (cause) => {
       failure ??= refusal(
         "process_unavailable",
@@ -243,9 +243,17 @@ export async function runProcess(
       monitoring.abort();
       if (plan.containment.kind === "namespace") stop();
     });
-    child.once("close", (status) => {
+    child.once("close", (status, terminationSignal) => {
       monitoring.abort();
-      resolve(status);
+      if (status === 0) return resolve(undefined);
+      resolve(
+        refusal(
+          "process_failed",
+          terminationSignal
+            ? `the confined process terminated with ${terminationSignal}`
+            : `the confined process exited with status ${status}`,
+        ),
+      );
     });
   });
   const abort = () => stop();
@@ -283,7 +291,7 @@ export async function runProcess(
     child.stdin!.end(input);
   }
   try {
-    const status = await Promise.race([closed, unconfirmed.promise]);
+    const exitFailure = await Promise.race([closed, unconfirmed.promise]);
     clearTimeout(exitTimer);
     if (child.pid && plan.containment.kind === "namespace")
       await awaitGroupGone(child.pid);
@@ -294,11 +302,7 @@ export async function runProcess(
         "process_input_failed",
         "The confined process closed before its complete input was written.",
       );
-    if (status !== 0)
-      throw refusal(
-        "process_failed",
-        `The confined process failed (exit ${status ?? "signal"}).`,
-      );
+    if (exitFailure) throw exitFailure;
     return {
       stdout: Buffer.concat(stdout).toString("utf8"),
       stderr: Buffer.concat(stderr).toString("utf8"),

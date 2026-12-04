@@ -28,6 +28,7 @@ export type RefusalCode =
   | "engine_preview_limit"
   | "engine_private_directory"
   | "engine_text_invalid"
+  | "engine_timeout"
   | "engine_unavailable"
   | "engine_version"
   | "format_capacity"
