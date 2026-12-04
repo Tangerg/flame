@@ -31,7 +31,7 @@ public contract comes from their pinned, vendored Go SDK module. Running their
 `go generate` only reprojects that contract; it cannot republish a different role
 under the host's existing identity. To define different callable behavior, author
 and publish a distinct contract with `pluginmcp.NewMethod` and
-`portable.NewCapability`.
+`plugincontract.NewCapability`.
 
 Item operations use `v3` and maintenance uses `v2`. Fields are camelCase. Items
 project the backend-owned positive exact `revision` without the private embedding;

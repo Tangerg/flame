@@ -129,7 +129,7 @@ uses Flame's `plugincontract.Protocol`. Keep old data separately and
 complete old waiting work with its original binary.
 
 `github.com/Tangerg/frame/sdk/go` owns immutable callable contracts
-independently of transport. `portable.AdmitMethod` admits local method metadata;
+independently of transport. `frame.AdmitMethod` admits local method metadata;
 typed methods, live bindings, callbacks and generation consume that owner. It
 provides exact schemas, validation and canonical identity. Descriptors are
 detached discovery/build projections. Flame's `plugin/contract` adds only the
@@ -209,7 +209,7 @@ Go and TypeScript bindings preserve this distinction.
 handlers and checks its complete required set before publication. Several exports
 may share a handler; there is still one semantic method and business receipt
 namespace. Export identity describes routing, not another mutable business fact.
-`portable.ParseCapability` admits generated local metadata without executing code or fetching
+`plugincontract.ParseCapability` admits generated local metadata without executing code or fetching
 schemas. `pluginmcp.ResolveCapability` validates a concrete export and all its methods against
 the consumer's exact contract. Missing, duplicate or mismatched exports are unavailable.
 `pluginmcp.Method.Bind` returns a typed `pluginmcp.BoundMethod` over that concrete binding. It uses the
@@ -439,7 +439,7 @@ credentials. Closing the callback observation leaves independently accepted Runs
 their canonical Runtime owner. Rebuild backends and callers against the same
 compiled `frame.CapabilityProtocol` and exact published contracts.
 
-Known business refusals use `portable.Refusal`; classifiers and `errors.AsType`
+Known business refusals use `framecall.Refusal`; classifiers and `errors.AsType`
 consume that contract directly. JSON refusal fields are `code` and `message`.
 `pluginmcp.SetupDependency.Bindings` uses `pluginmcp.SetupBinding`, a setup transport
 projection validated by the existing identity owners. It contains no Flame

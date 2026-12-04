@@ -36,7 +36,6 @@ runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 
 "github.com/Tangerg/flame/packages/local-runtime"
 flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-"github.com/Tangerg/flame/packages/go-sdk/model/catalog"
 pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
