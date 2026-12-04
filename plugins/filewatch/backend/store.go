@@ -47,7 +47,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
 			BEGIN SELECT RAISE(ABORT,'admitted Run is immutable'); END`,
 	})
 	if err != nil {
-		return nil, errors.Join(err, db.Close())
+		return nil, err
 	}
 	settings, err := pluginstorage.OpenSnapshot(ctx, db, configurationTable, filewatch.Initial().Snapshot())
 	if err != nil {

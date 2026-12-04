@@ -23,7 +23,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
 		pluginstorage.SnapshotSchema(policyTable),
 	})
 	if err != nil {
-		return nil, errors.Join(err, db.Close())
+		return nil, err
 	}
 	policy, err := pluginstorage.OpenSnapshot(ctx, db, policyTable, routing.NewPolicy().Snapshot())
 	if err != nil {

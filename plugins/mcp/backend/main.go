@@ -19,7 +19,7 @@ import (
 func run(ctx context.Context, data string) (returned error) {
 	db, err := sqlite.OpenSchema(ctx, filepath.Join(data, "external-servers.db"), []string{entriesSchema, attemptsSchema, pluginstorage.CommandsSchema})
 	if err != nil {
-		return errors.Join(err, db.Close())
+		return err
 	}
 	defer func() { returned = errors.Join(returned, db.Close()) }()
 	server := sdk.NewServer(&sdk.Implementation{Name: "flame.mcp", Version: "2.0.0"}, nil)

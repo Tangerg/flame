@@ -35,7 +35,7 @@ type learner struct {
 func openLearner(ctx context.Context, path string) (*learner, error) {
 	db, err := sqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, reviewsSchema})
 	if err != nil {
-		return nil, errors.Join(err, db.Close())
+		return nil, err
 	}
 	return &learner{db: db, complexRuns: make(map[string]*miningSession)}, nil
 }

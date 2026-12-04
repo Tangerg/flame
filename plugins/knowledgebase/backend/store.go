@@ -29,7 +29,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
 		`CREATE TABLE IF NOT EXISTS retired_documents (id TEXT PRIMARY KEY)`,
 	})
 	if err != nil {
-		return nil, errors.Join(err, db.Close())
+		return nil, err
 	}
 	return &store{db: db}, nil
 }
