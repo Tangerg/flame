@@ -1,10 +1,5 @@
 package protocol
 
-import (
-	"maps"
-	"slices"
-)
-
 // RequestMetaMember carries RequestMeta inside every request's params object.
 const RequestMetaMember = "_meta"
 
@@ -21,12 +16,6 @@ func (m RequestMeta) Clone() RequestMeta {
 	if m.ClientInfo != nil {
 		m.ClientInfo = new(*m.ClientInfo)
 	}
-	if m.ClientCapabilities != nil {
-		capabilities := *m.ClientCapabilities
-		capabilities.Features = maps.Clone(capabilities.Features)
-		capabilities.InterruptTypes = slices.Clone(capabilities.InterruptTypes)
-		capabilities.ExcludedEphemeralEvents = slices.Clone(capabilities.ExcludedEphemeralEvents)
-		m.ClientCapabilities = &capabilities
-	}
+	m.ClientCapabilities = m.ClientCapabilities.Clone()
 	return m
 }

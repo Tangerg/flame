@@ -2,7 +2,6 @@ package conversation
 
 import (
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -65,7 +64,7 @@ func (r RunLineage) RootRunID() string { return r.rootRunID }
 func (r Run) Clone() Run {
 	r.Outcome = r.Outcome.Clone()
 	r.Usage = r.Usage.Clone()
-	r.Capabilities = cloneRunCapabilities(r.Capabilities)
+	r.Capabilities = r.Capabilities.Clone()
 	return r
 }
 
@@ -76,25 +75,7 @@ func (r Run) Equal(other Run) bool {
 		r.CreatedAt.Equal(other.CreatedAt) && r.FinishedAt.Equal(other.FinishedAt) &&
 		r.ContextTokens == other.ContextTokens &&
 		r.Outcome.Equal(other.Outcome) && r.Usage.Equal(other.Usage) &&
-		equalRunCapabilitiess(r.Capabilities, other.Capabilities)
-}
-
-func cloneRunCapabilities(profile *protocol.RunCapabilities) *protocol.RunCapabilities {
-	if profile == nil {
-		return nil
-	}
-	cloned := *profile
-	cloned.RequiredFeatures = slices.Clone(profile.RequiredFeatures)
-	cloned.InterruptTypes = slices.Clone(profile.InterruptTypes)
-	return &cloned
-}
-
-func equalRunCapabilitiess(left, right *protocol.RunCapabilities) bool {
-	if (left == nil) != (right == nil) {
-		return false
-	}
-	return left == nil || slices.Equal(left.RequiredFeatures, right.RequiredFeatures) &&
-		slices.Equal(left.InterruptTypes, right.InterruptTypes)
+		r.Capabilities.Equal(other.Capabilities)
 }
 
 var ErrSteerReceiptUnavailable = errors.New("steer acceptance receipt is unavailable")

@@ -1,6 +1,11 @@
 package protocol
 
-import "github.com/Tangerg/flame/packages/go-sdk/runevent"
+import (
+	"maps"
+	"slices"
+
+	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+)
 
 // There is deliberately no list of renderable event types: a client that cannot
 // follow the authoritative stream cannot be served a shortened one.
@@ -8,6 +13,17 @@ type ClientCapabilities struct {
 	Features                map[string]FeaturePreference `json:"features,omitempty"`
 	InterruptTypes          []InterruptType              `json:"interruptTypes,omitempty"`
 	ExcludedEphemeralEvents []SuppressibleRunEventType   `json:"excludedEphemeralEvents,omitempty"`
+}
+
+func (c *ClientCapabilities) Clone() *ClientCapabilities {
+	if c == nil {
+		return nil
+	}
+	cloned := *c
+	cloned.Features = maps.Clone(c.Features)
+	cloned.InterruptTypes = slices.Clone(c.InterruptTypes)
+	cloned.ExcludedEphemeralEvents = slices.Clone(c.ExcludedEphemeralEvents)
+	return &cloned
 }
 
 type SuppressibleRunEventType string

@@ -10,7 +10,7 @@ import (
 func (r *Connection) Discovery() protocol.DiscoverResponse { return cloneDiscovery(r.discovery) }
 
 func (r *Connection) ClientCapabilities() *protocol.ClientCapabilities {
-	return cloneClientCapabilities(r.meta.ClientCapabilities)
+	return r.meta.ClientCapabilities.Clone()
 }
 
 func (r *Connection) IdempotencyLimits() protocol.IdempotencyLimits {
@@ -42,15 +42,4 @@ func cloneDiscovery(discovery protocol.DiscoverResponse) protocol.DiscoverRespon
 		capabilities.Limits.MaxConcurrentRuns = new(*maximum)
 	}
 	return discovery
-}
-
-func cloneClientCapabilities(client *protocol.ClientCapabilities) *protocol.ClientCapabilities {
-	if client == nil {
-		return nil
-	}
-	cloned := *client
-	cloned.Features = maps.Clone(client.Features)
-	cloned.InterruptTypes = slices.Clone(client.InterruptTypes)
-	cloned.ExcludedEphemeralEvents = slices.Clone(client.ExcludedEphemeralEvents)
-	return &cloned
 }

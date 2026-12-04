@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
@@ -58,6 +59,23 @@ func (RunCapabilityFeature) wireEnumValues() []string {
 type RunCapabilities struct {
 	RequiredFeatures []RunCapabilityFeature `json:"requiredFeatures"`
 	InterruptTypes   []InterruptType        `json:"interruptTypes"`
+}
+
+func (c *RunCapabilities) Clone() *RunCapabilities {
+	if c == nil {
+		return nil
+	}
+	cloned := *c
+	cloned.RequiredFeatures = slices.Clone(c.RequiredFeatures)
+	cloned.InterruptTypes = slices.Clone(c.InterruptTypes)
+	return &cloned
+}
+
+func (c *RunCapabilities) Equal(other *RunCapabilities) bool {
+	if c == nil || other == nil {
+		return c == other
+	}
+	return slices.Equal(c.RequiredFeatures, other.RequiredFeatures) && slices.Equal(c.InterruptTypes, other.InterruptTypes)
 }
 
 type RunMetrics struct {

@@ -23,7 +23,7 @@ func projectRun(value protocol.RunRef) (conversation.Run, error) {
 		Status:  value.Status, ActiveSegmentID: value.ActiveSegmentID,
 		CreatedAt: value.CreatedAt, FinishedAt: value.FinishedAt,
 		ContextTokens: value.ContextTokens,
-		Usage:         projectUsage(value.Metrics), Capabilities: projectRunCapabilities(value.Capabilities),
+		Usage:         projectUsage(value.Metrics), Capabilities: value.Capabilities.Clone(),
 	}
 	if value.Outcome != nil {
 		projected.Outcome = projectRunOutcome(*value.Outcome)
@@ -36,16 +36,6 @@ func projectRunLineage(value protocol.RunRef) (conversation.RunLineage, error) {
 		return conversation.RootRunLineage(), nil
 	}
 	return conversation.NewChildRunLineage(value.ID, value.SpawnedByItemID, value.ParentRunID, value.RootRunID)
-}
-
-func projectRunCapabilities(profile *protocol.RunCapabilities) *protocol.RunCapabilities {
-	if profile == nil {
-		return nil
-	}
-	projected := *profile
-	projected.RequiredFeatures = slices.Clone(profile.RequiredFeatures)
-	projected.InterruptTypes = slices.Clone(profile.InterruptTypes)
-	return &projected
 }
 
 func projectUsage(metrics protocol.RunMetrics) conversation.Usage {

@@ -12078,6 +12078,12 @@
               "type": "[]SuppressibleRunEventType",
               "tag": "json:\"excludedEphemeralEvents,omitempty\""
             }
+          ],
+          "methods": [
+            {
+              "name": "Clone",
+              "signature": "func() *ClientCapabilities"
+            }
           ]
         },
         {
@@ -17395,6 +17401,16 @@
               "name": "InterruptTypes",
               "type": "[]InterruptType",
               "tag": "json:\"interruptTypes\""
+            }
+          ],
+          "methods": [
+            {
+              "name": "Clone",
+              "signature": "func() *RunCapabilities"
+            },
+            {
+              "name": "Equal",
+              "signature": "func(other *RunCapabilities) bool"
             }
           ]
         },
