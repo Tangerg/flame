@@ -58,7 +58,7 @@ export const de: Record<string, string> = {
   "mcp.form.timeout": "Handshake-Timeout (Sekunden)",
   "mcp.form.timeout.none": "Kein Limit",
   "mcp.form.timeout.invalid":
-    "Gib eine positive ganze Zahl an Sekunden ein oder lass das Feld leer für kein Zeitlimit.",
+    "Gib eine ganze Zahl von 1 bis {{maximum}} Sekunden ein. Lass das Feld leer, wenn es kein Zeitlimit geben soll.",
   "mcp.form.description.aria": "Beschreibung",
   "mcp.import": "Aus JSON importieren",
   "mcp.import.confirm": "Importieren",
@@ -78,7 +78,7 @@ export const de: Record<string, string> = {
     "Füge für den Server „{{server}}“ einen Befehl hinzu.",
   "mcp.import.missingUrl": "Füge für den Server „{{server}}“ eine URL hinzu.",
   "mcp.import.invalidTimeout":
-    "Lege für den Server „{{server}}“ ein Handshake-Timeout in positiven ganzen Sekunden fest oder lass es weg.",
+    "Gib für den Server „{{server}}“ eine ganze Zahl von 1 bis {{maximum}} Sekunden an oder lass das Handshake-Zeitlimit weg.",
   "mcp.import.empty": "Füge unter „mcpServers“ mindestens einen Server hinzu.",
   "mcp.tools.enabled": "Aktiviert",
   "mcp.tools.autoApprove": "Automatisch genehmigen",

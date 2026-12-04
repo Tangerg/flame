@@ -50,7 +50,8 @@ export const zh: Record<string, string> = {
     "端点来源已改变，请输入新的请求头或明确移除已保存的值。",
   "mcp.form.timeout": "握手超时（秒）",
   "mcp.form.timeout.none": "不限时",
-  "mcp.form.timeout.invalid": "请输入正整数秒数，或留空表示不限时。",
+  "mcp.form.timeout.invalid":
+    "请输入 1 到 {{maximum}} 之间的整数秒数，或留空表示不限时。",
   "mcp.form.description.aria": "描述",
   "mcp.import": "从 JSON 导入",
   "mcp.import.config": "JSON 配置",
@@ -67,7 +68,7 @@ export const zh: Record<string, string> = {
   "mcp.import.missingCommand": "请为服务器“{{server}}”添加命令。",
   "mcp.import.missingUrl": "请为服务器“{{server}}”添加 URL。",
   "mcp.import.invalidTimeout":
-    "请为服务器“{{server}}”设置以正整数秒为单位的握手超时，或省略此项表示不限时。",
+    "请为服务器“{{server}}”输入 1 到 {{maximum}} 之间的整数秒数，或省略握手超时。",
   "mcp.import.empty": "请在“mcpServers”下至少添加一个服务器。",
   "mcp.tools.enabled": "启用",
   "mcp.tools.autoApprove": "自动批准",

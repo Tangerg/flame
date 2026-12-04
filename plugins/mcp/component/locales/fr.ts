@@ -58,7 +58,7 @@ export const fr: Record<string, string> = {
   "mcp.form.timeout": "Délai de négociation (secondes)",
   "mcp.form.timeout.none": "Aucune limite",
   "mcp.form.timeout.invalid":
-    "Saisissez un nombre entier positif de secondes, ou laissez vide pour ne fixer aucune limite de temps.",
+    "Saisissez un nombre entier de secondes entre 1 et {{maximum}}, ou laissez ce champ vide pour une durée illimitée.",
   "mcp.form.description.aria": "Description",
   "mcp.import": "Importer depuis JSON",
   "mcp.import.confirm": "Importer",
@@ -80,7 +80,7 @@ export const fr: Record<string, string> = {
     "Ajoutez une commande pour le serveur « {{server}} ».",
   "mcp.import.missingUrl": "Ajoutez une URL pour le serveur « {{server}} ».",
   "mcp.import.invalidTimeout":
-    "Définissez un délai de négociation en secondes entières positives pour le serveur « {{server}} », ou omettez-le.",
+    "Pour le serveur « {{server}} », indiquez un nombre entier de secondes entre 1 et {{maximum}} ou omettez le délai de négociation.",
   "mcp.import.empty": "Ajoutez au moins un serveur sous « mcpServers ».",
   "mcp.tools.enabled": "Activé",
   "mcp.tools.autoApprove": "Approbation automatique",

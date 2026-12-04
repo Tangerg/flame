@@ -55,7 +55,7 @@ export const ko: Record<string, string> = {
   "mcp.form.timeout": "핸드셰이크 타임아웃(초)",
   "mcp.form.timeout.none": "제한 없음",
   "mcp.form.timeout.invalid":
-    "초 단위의 양의 정수를 입력하거나, 시간 제한을 두지 않으려면 비워 두세요.",
+    "1~{{maximum}} 사이의 정수로 초 단위를 입력하세요. 시간 제한을 두지 않으려면 비워 두세요.",
   "mcp.form.description.aria": "설명",
   "mcp.import": "JSON에서 가져오기",
   "mcp.import.confirm": "가져오기",
@@ -117,5 +117,5 @@ export const ko: Record<string, string> = {
   "mcp.import.missingCommand": "서버 “{{server}}”에 명령을 추가하세요.",
   "mcp.import.missingUrl": "서버 “{{server}}”에 URL을 추가하세요.",
   "mcp.import.invalidTimeout":
-    "서버 “{{server}}”의 핸드셰이크 타임아웃을 양의 정수 초로 지정하거나 생략하세요.",
+    "서버 “{{server}}”의 핸드셰이크 제한 시간은 1~{{maximum}} 사이의 정수로 초 단위를 입력하거나 생략하세요.",
 };

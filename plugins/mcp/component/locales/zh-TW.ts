@@ -52,7 +52,8 @@ export const zhTW: Record<string, string> = {
     "端點來源已變更，請輸入新的標頭或移除已儲存的值。",
   "mcp.form.timeout": "交握逾時（秒）",
   "mcp.form.timeout.none": "不限時",
-  "mcp.form.timeout.invalid": "請輸入正整數秒數，或留空表示不限時。",
+  "mcp.form.timeout.invalid":
+    "請輸入 1 到 {{maximum}} 之間的整數秒數，或留白表示不限時。",
   "mcp.form.description.aria": "說明",
   "mcp.import": "從 JSON 匯入",
   "mcp.import.confirm": "匯入",
@@ -68,7 +69,7 @@ export const zhTW: Record<string, string> = {
   "mcp.import.missingCommand": "請為伺服器「{{server}}」新增命令。",
   "mcp.import.missingUrl": "請為伺服器「{{server}}」新增 URL。",
   "mcp.import.invalidTimeout":
-    "請為伺服器「{{server}}」設定以正整數秒為單位的交握逾時，或省略此項表示不限時。",
+    "請為伺服器「{{server}}」輸入 1 到 {{maximum}} 之間的整數秒數，或省略交握逾時。",
   "mcp.import.empty": "請在「mcpServers」下至少新增一個伺服器。",
   "mcp.tools.enabled": "已啟用",
   "mcp.tools.autoApprove": "自動核准",

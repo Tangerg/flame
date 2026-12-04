@@ -54,7 +54,7 @@ export const en: Record<string, string> = {
   "mcp.form.timeout": "Handshake timeout (seconds)",
   "mcp.form.timeout.none": "No limit",
   "mcp.form.timeout.invalid":
-    "Enter positive whole seconds, or leave blank for no time limit.",
+    "Enter a whole number from 1 to {{maximum}} seconds, or leave blank for no time limit.",
   "mcp.form.description.aria": "Description",
   "mcp.import": "Import from JSON",
   "mcp.import.config": "JSON configuration",
@@ -118,5 +118,5 @@ export const en: Record<string, string> = {
   "mcp.import.missingCommand": "Add a command for server “{{server}}”.",
   "mcp.import.missingUrl": "Add a URL for server “{{server}}”.",
   "mcp.import.invalidTimeout":
-    "Set a handshake timeout in positive whole seconds for server “{{server}}”, or omit the timeout.",
+    "For server “{{server}}”, enter a whole number from 1 to {{maximum}} seconds or omit the handshake timeout.",
 };

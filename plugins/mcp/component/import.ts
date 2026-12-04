@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseJSON } from "@frame/sdk/json";
 import { validateWire } from "@flame/runtime-client/validation";
-import type { MCPTransport } from "@flame/runtime-client/wire";
+import { MAXIMUM_MCP_HANDSHAKE_SECONDS, type MCPTransport } from "@flame/runtime-client/wire";
 import { type MCPServerInput } from "./input";
 import { positiveHandshakeSeconds } from "./timeout";
 const envSchema = z
@@ -73,7 +73,7 @@ export type McpImportIssue =
   | { readonly kind: "transport"; readonly server: string }
   | { readonly kind: "command"; readonly server: string }
   | { readonly kind: "url"; readonly server: string }
-  | { readonly kind: "timeout"; readonly server: string }
+  | { readonly kind: "timeout"; readonly server: string; readonly maximum: number }
   | { readonly kind: "empty" };
 
 export class McpImportError extends Error {
@@ -127,7 +127,13 @@ export function parseMcpImport(text: string): MCPServerInput[] {
     }
     const type = transportOf(name, s);
     const handshakeSeconds = s.timeout === undefined ? 0 : positiveHandshakeSeconds(s.timeout);
-    if (handshakeSeconds === undefined) throw new McpImportError({ kind: "timeout", server: name });
+    if (handshakeSeconds === undefined) {
+      throw new McpImportError({
+        kind: "timeout",
+        server: name,
+        maximum: MAXIMUM_MCP_HANDSHAKE_SECONDS,
+      });
+    }
     if (type === "stdio") {
       if (s.command === undefined || s.command === "") {
         throw new McpImportError({ kind: "command", server: name });

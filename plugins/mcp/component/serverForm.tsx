@@ -5,7 +5,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { MCPDirectoryTarget, MCPTransport } from "@flame/runtime-client/wire";
+import {
+  MAXIMUM_MCP_HANDSHAKE_SECONDS,
+  type MCPDirectoryTarget,
+  type MCPTransport,
+} from "@flame/runtime-client/wire";
 import type { ComponentContext, Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -210,7 +214,7 @@ export function ServerForm({
             type="number"
             min={1}
             step={1}
-            max={Number.MAX_SAFE_INTEGER}
+            max={MAXIMUM_MCP_HANDSHAKE_SECONDS}
             inputMode="numeric"
             invalid={timeoutInvalid}
             aria-describedby={timeoutInvalid ? timeoutErrorId : undefined}
@@ -223,7 +227,7 @@ export function ServerForm({
           <FieldIssue
             id={timeoutErrorId}
             shown={timeoutInvalid}
-            message={t("mcp.form.timeout.invalid")}
+            message={t("mcp.form.timeout.invalid", { maximum: MAXIMUM_MCP_HANDSHAKE_SECONDS })}
           />
         </FormField>
 

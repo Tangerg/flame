@@ -55,7 +55,7 @@ export const ja: Record<string, string> = {
   "mcp.form.timeout": "ハンドシェイクのタイムアウト（秒）",
   "mcp.form.timeout.none": "無制限",
   "mcp.form.timeout.invalid":
-    "正の整数で秒数を入力するか、時間制限なしにする場合は空欄のままにしてください。",
+    "1～{{maximum}} の整数で秒数を入力してください。時間制限を設けない場合は空欄にします。",
   "mcp.form.description.aria": "説明",
   "mcp.import": "JSON からインポート",
   "mcp.import.confirm": "インポート",
@@ -74,7 +74,7 @@ export const ja: Record<string, string> = {
     "サーバー「{{server}}」にコマンドを追加してください。",
   "mcp.import.missingUrl": "サーバー「{{server}}」に URL を追加してください。",
   "mcp.import.invalidTimeout":
-    "サーバー「{{server}}」のハンドシェイクのタイムアウトを正の整数秒で指定するか、省略してください。",
+    "サーバー「{{server}}」のハンドシェイクのタイムアウトは、1～{{maximum}} の整数秒で指定するか、省略してください。",
   "mcp.import.empty":
     "「mcpServers」の下にサーバーを 1 つ以上追加してください。",
   "mcp.tools.enabled": "有効",
