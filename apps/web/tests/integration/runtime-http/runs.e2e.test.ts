@@ -14,6 +14,7 @@ import {
   HTTP_HEADERS,
   PROTOCOL_VERSION,
   RPC_HTTP,
+  runEventIsReplayable,
   type RunEvent,
 } from "@flame/runtime-client/wire";
 import { createProviderGate } from "./fakeProvider";
@@ -242,6 +243,50 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         }),
       ],
     });
+  }, 30_000);
+
+  it("retains the last committed SSE cursor while delivering Run previews", async () => {
+    const session = await fixture.client.sessions.create();
+    const transport = createHttpTransport({
+      baseUrl: fixture.baseUrl,
+      localToken: fixture.localToken,
+    });
+    try {
+      await transport.send(
+        {
+          jsonrpc: "2.0",
+          id: "preview-cursor",
+          method: "runs.start",
+          params: {
+            sessionId: session.id,
+            input: [{ type: "text", text: "E2E_RUN publish live previews." }],
+          },
+        },
+        undefined,
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      let committed: string | undefined;
+      let previews = 0;
+      for await (const frame of transport.recv()) {
+        if (frame.type === "streamEnd") {
+          if (frame.error) throw frame.error;
+          break;
+        }
+        if ("error" in frame.message) throw new Error(frame.message.error.message);
+        if (!("method" in frame.message)) continue;
+        const event = frame.message.params as RunEvent;
+        if (runEventIsReplayable(event.event.type)) committed = event.eventId;
+        else {
+          expect(committed).toBeTruthy();
+          expect(frame.metadata?.eventStream?.cursor).toBe(committed);
+          previews++;
+        }
+      }
+      expect(previews).toBeGreaterThan(0);
+    } finally {
+      await transport.close();
+      await fixture.client.sessions.delete(asSessionId(session.id));
+    }
   }, 30_000);
 
   it("retains unread Run events after the terminal frame closes the response", async () => {
