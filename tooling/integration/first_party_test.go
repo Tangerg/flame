@@ -1,8 +1,11 @@
 package integration
 
 import (
+	"context"
 	json "encoding/json/v2"
 	"errors"
+	"iter"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -288,34 +291,45 @@ func checkUsageReportsList(t *testing.T, current *flameruntime.Runtime, reports 
 
 func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, expected map[protocol.MCPServerID]protocol.MCPServerStateType) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	// Subscribe before the first snapshot so a backend settling during the read still wakes the test.
+	_, changes, err := current.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
+		Topics: []protocol.RuntimeTopic{protocol.TopicMCPChanged},
+	}, protocol.SubscriptionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, stop := iter.Pull2(changes)
+	defer stop()
 	for {
-		servers, err := current.ListMCPServers(t.Context(), protocol.CallOptions{})
+		servers, err := current.ListMCPServers(ctx, protocol.CallOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		ready := 0
+		missing := maps.Clone(expected)
+		var waiting []protocol.MCPServerID
 		for _, server := range servers.Data {
-			want, found := expected[server.ID]
+			want, found := missing[server.ID]
 			if !found {
-				t.Fatalf("unexpected default backend: %+v", server)
+				t.Fatalf("unexpected or duplicate default backend %v", server.ID)
 			}
+			delete(missing, server.ID)
 			if server.Status.Type == protocol.MCPServerFailed || server.Status.Type == protocol.MCPServerNeedsAuth {
-				t.Fatalf("default backend failed: %+v", server)
+				t.Fatalf("default backend %v failed: %+v", server.ID, server.Status)
 			}
 			if want == protocol.MCPServerDisconnected && server.Status.Type != want {
-				t.Fatalf("default backend activated before use: %+v", server)
+				t.Fatalf("default backend %v activated before use: %s", server.ID, server.Status.Type)
 			}
-			if server.Status.Type == want {
-				ready++
+			if server.Status.Type != want {
+				waiting = append(waiting, server.ID)
 			}
 		}
-		if ready == len(expected) {
+		if len(waiting) == 0 && len(missing) == 0 {
 			return
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("default backends did not reach their expected states: %+v", servers)
+		if _, cause, ok := next(); cause != nil || !ok {
+			t.Fatalf("default backend subscription ended: waiting for %v, missing %v: %v", waiting, missing, errors.Join(cause, context.Cause(ctx)))
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 }
