@@ -12,20 +12,20 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
   try {
     const archive = async (url) => {
       const directory = fileURLToPath(url);
+      const manifest = JSON.parse(
+        await readFile(path.join(directory, "package.json")),
+      );
       const packed = JSON.parse(
         execFileSync(
           "npm",
           ["pack", "--ignore-scripts", "--json", "--pack-destination", dir],
           { cwd: directory, encoding: "utf8" },
         ),
-      );
-      const manifest = JSON.parse(
-        await readFile(path.join(directory, "package.json")),
-      );
+      )[manifest.name];
       return {
         manifest,
-        resolved: `file:${path.join(dir, packed[0].filename)}`,
-        integrity: packed[0].integrity,
+        resolved: `file:${path.join(dir, packed.filename)}`,
+        integrity: packed.integrity,
       };
     };
     const icons = await archive(new URL("../../icons", import.meta.url));
