@@ -71,9 +71,11 @@ function expectedRefusals(nodePermissions: boolean) {
   return {
     privateRead: nodeOr(darwin ? "EPERM" : "ENOENT"),
     write: nodeOr(darwin ? "EPERM" : "EROFS"),
-    network: darwin
-      ? ["EPERM", "EACCES"]
-      : ["ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"],
+    network: nodePermissions
+      ? ["ERR_ACCESS_DENIED"]
+      : darwin
+        ? ["EPERM", "EACCES"]
+        : ["ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"],
     child: nodePermissions || darwin ? nodeOr("EPERM") : undefined,
   };
 }

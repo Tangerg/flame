@@ -203,7 +203,7 @@ try {
     } of packages) {
       if (manifest.scripts?.build)
         run("npm", ["run", "build"], packageDirectory, process.env, true);
-      const [packed] = JSON.parse(
+      const packed = JSON.parse(
         run(
           "npm",
           [
@@ -217,7 +217,7 @@ try {
           process.env,
           true,
         ),
-      );
+      )[manifest.name];
       if (packed.files.some((file) => /\.test\.[cm]?[jt]sx?$/.test(file.path)))
         throw new Error(`${packed.name} ships ordinary test source`);
       const resolved = `file:./artifacts/npm/${packed.filename}`;
