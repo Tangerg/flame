@@ -5,31 +5,22 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createConsumerLock } from "../../../tooling/npm-consumer-lock.mjs";
+import {
+  createConsumerLock,
+  packConsumerDependency,
+} from "../../../tooling/npm-consumer.mjs";
 
 test("packed UI and icons work without the host or a StyleX compiler", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "flame-ui-consumer-"));
   try {
-    const archive = async (url) => {
-      const directory = fileURLToPath(url);
-      const manifest = JSON.parse(
-        await readFile(path.join(directory, "package.json")),
-      );
-      const packed = JSON.parse(
-        execFileSync(
-          "npm",
-          ["pack", "--ignore-scripts", "--json", "--pack-destination", dir],
-          { cwd: directory, encoding: "utf8" },
-        ),
-      )[manifest.name];
-      return {
-        manifest,
-        resolved: `file:${path.join(dir, packed.filename)}`,
-        integrity: packed.integrity,
-      };
-    };
-    const icons = await archive(new URL("../../icons", import.meta.url));
-    const ui = await archive(new URL("../", import.meta.url));
+    const icons = await packConsumerDependency(
+      fileURLToPath(new URL("../../icons", import.meta.url)),
+      dir,
+    );
+    const ui = await packConsumerDependency(
+      fileURLToPath(new URL("../", import.meta.url)),
+      dir,
+    );
     const consumer = {
       private: true,
       type: "module",

@@ -9,7 +9,10 @@ import {
 } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { createConsumerLock } from "../npm-consumer-lock.mjs";
+import {
+  createConsumerLock,
+  packConsumerDependency,
+} from "../npm-consumer.mjs";
 import { moduleArtifacts } from "../go-modules.mjs";
 import { root, run } from "../repository.mjs";
 import { linkDependencies } from "../npm-workspaces.mjs";
@@ -147,8 +150,6 @@ try {
         : []),
       ...(managed ? ["packages/backend-sdk"] : []),
     ];
-    const npmArtifacts = join(output, "artifacts/npm");
-    await mkdir(npmArtifacts, { recursive: true });
     // Ignored build residue is invisible to the Git comparison. Packing in the
     // frozen tree keeps it outside the SDK artifacts.
     const frozenTree = join(output, ".frozen");
@@ -203,30 +204,10 @@ try {
     } of packages) {
       if (manifest.scripts?.build)
         run("npm", ["run", "build"], packageDirectory, process.env, true);
-      const packed = JSON.parse(
-        run(
-          "npm",
-          [
-            "pack",
-            "--ignore-scripts",
-            "--json",
-            "--pack-destination",
-            npmArtifacts,
-          ],
-          packageDirectory,
-          process.env,
-          true,
-        ),
-      )[manifest.name];
-      if (packed.files.some((file) => /\.test\.[cm]?[jt]sx?$/.test(file.path)))
-        throw new Error(`${packed.name} ships ordinary test source`);
-      const resolved = `file:./artifacts/npm/${packed.filename}`;
-      (development ? devDependencies : dependencies)[packed.name] = resolved;
-      packedDependencies.push({
-        manifest,
-        resolved,
-        integrity: packed.integrity,
-      });
+      const artifact = await packConsumerDependency(packageDirectory, output);
+      (development ? devDependencies : dependencies)[manifest.name] =
+        artifact.resolved;
+      packedDependencies.push(artifact);
     }
     const version = (name) => {
       const entry = lock.packages[`node_modules/${name}`];
