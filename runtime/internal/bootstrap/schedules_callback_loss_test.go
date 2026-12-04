@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/sse"
 )
 
 // Wait for the first committed opening so a refused start under a paused
@@ -56,21 +58,26 @@ type lostOpeningWriter struct {
 func (w lostOpeningWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w lostOpeningWriter) Write(body []byte) (int, error) {
-	payload, stream := bytes.CutPrefix(body, []byte("data:"))
-	if !stream {
+	mediaType, _, _ := strings.Cut(w.Header().Get("Content-Type"), ";")
+	if mediaType != protocol.RPCStreamMediaType {
 		return w.ResponseWriter.Write(body)
 	}
-	var response struct {
-		Result *protocol.StartRunResponse `json:"result"`
+	for message, err := range sse.NewReader(bytes.NewReader(body)).Messages() {
+		if err != nil {
+			return 0, err
+		}
+		var response struct {
+			Result *protocol.StartRunResponse `json:"result"`
+		}
+		if err := json.Unmarshal(message.Data, &response); err != nil {
+			return 0, err
+		}
+		if response.Result != nil && w.fault.dropped.CompareAndSwap(false, true) {
+			w.fault.opening <- *response.Result
+			return 0, io.ErrClosedPipe
+		}
 	}
-	if err := json.Unmarshal(bytes.TrimSpace(payload), &response); err != nil {
-		return 0, err
-	}
-	if response.Result == nil || !w.fault.dropped.CompareAndSwap(false, true) {
-		return w.ResponseWriter.Write(body)
-	}
-	w.fault.opening <- *response.Result
-	return 0, io.ErrClosedPipe
+	return w.ResponseWriter.Write(body)
 }
 
 func poMCPOpenWithCallbackRPC(t *testing.T, cfg assemblyConfig, decorate func(http.Handler) http.Handler) *poMCPRuntime {
