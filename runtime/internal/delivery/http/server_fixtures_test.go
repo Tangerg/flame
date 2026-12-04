@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -34,7 +35,7 @@ func (f *fakeRuntime) Discover(context.Context) (*protocol.DiscoverResponse, err
 
 func (f *fakeRuntime) CancelRun(_ context.Context, in protocol.CancelRunRequest) (*protocol.CancelRunResponse, error) {
 	f.canceledRuns = append(f.canceledRuns, in.RunID)
-	outcome := protocol.RunOutcome{Type: protocol.OutcomeCanceled}
+	outcome := protocol.RunOutcome{Type: runoutcome.Canceled}
 	finishedAt := time.Date(2026, 7, 30, 1, 0, 0, 0, time.UTC)
 	return &protocol.CancelRunResponse{
 		Type: protocol.CancelRunRoot,

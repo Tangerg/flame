@@ -19,13 +19,14 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -422,7 +423,7 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	accepted := invoke(delivery.RunsResume, request, "approved")
 	drain(accepted)
 	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeLost || len(finished.Outcome.UnresolvedEffects) != 1 {
+	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Lost || len(finished.Outcome.UnresolvedEffects) != 1 {
 		t.Fatalf("lost backend response became a known outcome: %+v", finished)
 	}
 	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)

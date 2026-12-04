@@ -17,6 +17,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -152,7 +153,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 		}
 	}
 	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted || calls.Load() != 2 || replacementCalls.Load() != 0 {
+	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || calls.Load() != 2 || replacementCalls.Load() != 0 {
 		t.Fatalf("original provider was replaced or repeated: %+v original=%d replacement=%d", finished, calls.Load(), replacementCalls.Load())
 	}
 }
@@ -189,7 +190,7 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "Run with the utility provider withdrawn")
 	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run using the available provider = %+v, %v", finished, err)
 	}
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: memory.ID}, "remove-memory-after-run")
@@ -252,7 +253,7 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 			if err != nil || settled.Status != protocol.RunStatusFinished || settled.Outcome == nil {
 				t.Fatalf("Run did not settle: %+v, %v", settled, err)
 			}
-			if !wantDispatch && settled.Outcome.Type != protocol.OutcomeFailed {
+			if !wantDispatch && settled.Outcome.Type != runoutcome.Failed {
 				t.Fatalf("preparation refusal outcome = %+v, want failed", settled.Outcome)
 			}
 			if settled.Metrics.Steps != test.wantSteps || (len(settled.Outcome.UnresolvedEffects) != 0) != wantDispatch {
@@ -358,7 +359,7 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "inconsistent provider stream to settle")
 	settled, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || settled.Status != protocol.RunStatusFinished || settled.Outcome == nil || settled.Outcome.Type != protocol.OutcomeFailed {
+	if err != nil || settled.Status != protocol.RunStatusFinished || settled.Outcome == nil || settled.Outcome.Type != runoutcome.Failed {
 		t.Fatalf("Run accepted an inconsistent receipt: %+v, %v", settled, err)
 	}
 	if dispatched.Load() != 1 || settled.Metrics.Steps != 1 || len(settled.Outcome.UnresolvedEffects) != 1 {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -127,7 +128,7 @@ func TestActiveRootCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	}
 	original := reply.Value
 	if original == nil || original.Type != protocol.CancelRunRoot || original.Run.Outcome == nil ||
-		original.Run.Outcome.Type != protocol.OutcomeCanceled || original.Run.Outcome.Detail != activeRootCancelReason {
+		original.Run.Outcome.Type != runoutcome.Canceled || original.Run.Outcome.Detail != activeRootCancelReason {
 		t.Fatalf("the original live Run was not confirmed canceled: %s", data)
 	}
 	history := readWaitingChildScopeLog(t, home)
@@ -146,7 +147,7 @@ func TestActiveRootCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	})
 	ctx := protocolLifecycleContext(t.Context())
 	terminal, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: original.Run.ID})
-	if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != protocol.OutcomeCanceled ||
+	if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != runoutcome.Canceled ||
 		terminal.Outcome.Detail != activeRootCancelReason {
 		t.Fatalf("the canceled outcome didn't survive restart: %+v, %v", terminal, err)
 	}
@@ -268,7 +269,7 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 		}
 		original := reply.Value.(*protocol.CancelRunResponse)
 		if original.Run.ID != request.RunID || original.Run.Outcome == nil ||
-			original.Run.Outcome.Type != protocol.OutcomeCanceled || original.Run.Outcome.Detail != request.Reason {
+			original.Run.Outcome.Type != runoutcome.Canceled || original.Run.Outcome.Detail != request.Reason {
 			t.Fatalf("the original Run lost its cancellation after retry: %+v", original)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):

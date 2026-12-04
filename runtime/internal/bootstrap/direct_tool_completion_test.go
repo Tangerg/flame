@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -77,7 +78,7 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 			}
 			waitForRunEvents(t, collectRunEvents(events), "direct completion")
 			finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-			if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+			if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 				if err != nil {
 					t.Fatal(err)
 				}

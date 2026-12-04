@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
@@ -56,7 +57,7 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 		}
 		waitForRunEvents(t, collectRunEvents(events), "installed maintenance")
 		finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("Run did not complete: %+v, %v", finished, err)
 		}
 		return started.RunID

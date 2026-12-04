@@ -18,6 +18,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -158,7 +159,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 		}
 		started := run.Value.(*protocol.StartRunResponse)
 		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("knowledge Run did not complete: %+v", finished.Outcome)
 		}
 		return session

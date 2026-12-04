@@ -7,6 +7,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -38,11 +39,11 @@ func registerRunUnions(s *Shapes) {
 
 func runOutcomeVariants() []VariantSpec {
 	variants := []VariantSpec{
-		{Tag: string(protocol.OutcomeCompleted)},
-		{Tag: string(protocol.OutcomeTimedOut), Required: []string{"error"}},
-		{Tag: string(protocol.OutcomeFailed), Required: []string{"error"}},
-		{Tag: string(protocol.OutcomeCanceled), Optional: []string{"detail"}},
-		{Tag: string(protocol.OutcomeLost), Required: []string{"loss"}},
+		{Tag: string(runoutcome.Completed)},
+		{Tag: string(runoutcome.TimedOut), Required: []string{"error"}},
+		{Tag: string(runoutcome.Failed), Required: []string{"error"}},
+		{Tag: string(runoutcome.Canceled), Optional: []string{"detail"}},
+		{Tag: string(runoutcome.Lost), Required: []string{"loss"}},
 	}
 	for index := range variants {
 		variants[index].Optional = append(variants[index].Optional, "unresolvedEffects")

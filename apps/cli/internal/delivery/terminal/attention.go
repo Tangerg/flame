@@ -7,7 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -124,10 +124,10 @@ func outcomeAttention(outcome conversation.Outcome) attentionSignal {
 	}
 	priority, marker := attentionInformational, "run complete"
 	switch outcome.Status {
-	case protocol.OutcomeFailed, protocol.OutcomeLost:
+	case runoutcome.Failed, runoutcome.Lost:
 		priority, marker = attentionFailure, "run failed"
-	case protocol.OutcomeCompleted:
-	case protocol.OutcomeCanceled:
+	case runoutcome.Completed:
+	case runoutcome.Canceled:
 		marker = "run canceled"
 	default:
 		marker = "run stopped"

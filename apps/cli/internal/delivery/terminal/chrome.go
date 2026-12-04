@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -363,11 +364,11 @@ func (s *statusView) Draw(view grid.View) {
 	switch {
 	case s.phase == statusFailed:
 		style = s.theme.Danger
-	case s.outcome.Status == protocol.OutcomeCompleted:
+	case s.outcome.Status == runoutcome.Completed:
 		style = s.theme.Success
-	case s.outcome.Status == protocol.OutcomeCanceled || s.outcome.Status == protocol.OutcomeTimedOut:
+	case s.outcome.Status == runoutcome.Canceled || s.outcome.Status == runoutcome.TimedOut:
 		style = s.theme.Warning
-	case s.outcome.Status == protocol.OutcomeFailed || s.outcome.Status == protocol.OutcomeLost:
+	case s.outcome.Status == runoutcome.Failed || s.outcome.Status == runoutcome.Lost:
 		style = s.theme.Danger
 	}
 	left := statusLineText(s.doing)
@@ -450,15 +451,15 @@ func (s *statusView) settled(run conversation.Run) {
 	s.phase = statusIdle
 	s.runningDescendants = 0
 	switch run.Outcome.Status {
-	case protocol.OutcomeCompleted:
+	case runoutcome.Completed:
 		s.doing = "complete"
-	case protocol.OutcomeCanceled:
+	case runoutcome.Canceled:
 		s.doing = canceledActivity
-	case protocol.OutcomeTimedOut:
+	case runoutcome.TimedOut:
 		s.doing = "timed out"
-	case protocol.OutcomeFailed:
+	case runoutcome.Failed:
 		s.doing = "failed: " + run.Outcome.Explanation()
-	case protocol.OutcomeLost:
+	case runoutcome.Lost:
 		s.doing = "lost: " + run.Outcome.Explanation()
 	default:
 		s.doing = idleActivity

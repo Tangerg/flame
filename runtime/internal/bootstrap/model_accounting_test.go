@@ -8,6 +8,7 @@ import (
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -62,7 +63,7 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	if model.calls != 2 || len(sources) != 2 || usage.Coverage.Calls != 2 || usage.Coverage.ReportedCalls != 1 || usage.Total.CostUSD != nil {
 		t.Fatalf("expected one reported and one unknown physical call: calls=%d sources=%+v usage=%+v", model.calls, sources, usage)
 	}
-	if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeFailed {
+	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Failed {
 		t.Fatalf("unknown provider outcome became success: %+v", finished.Outcome)
 	}
 	if finished.Metrics.Usage == nil || finished.Metrics.Usage.InputTokens != 7 || finished.Metrics.Usage.OutputTokens != 2 || finished.Metrics.Usage.CostUSD != nil || finished.Metrics.Steps != 2 {

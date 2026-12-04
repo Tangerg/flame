@@ -13,6 +13,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -92,7 +93,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
 	preference := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: session.ID}, "").(*protocol.Session)
 	_, called := physicalCalls.Load(selected)
-	if run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted || run.Provider != selected.Provider() || run.Model != selected.Model() || !called {
+	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || run.Provider != selected.Provider() || run.Model != selected.Model() || !called {
 		t.Fatalf("selected identity did not reach the provider and accepted Run: %+v called=%t", run, called)
 	}
 	if preference.Provider != session.Provider || preference.Model != session.Model {

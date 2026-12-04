@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
@@ -242,7 +243,7 @@ func (d *Driver) resolveGoalRunStartError(
 	span.SetStatus(codes.Error, "start run")
 	slog.ErrorContext(ctx, "goal: run start failed",
 		telemetry.SessionID(g.SessionID()), telemetry.GoalIncarnationID(g.IncarnationID().String()), telemetry.Error(startErr))
-	settlement, err := d.pauseOwned(ctx, g, goal.ReasonRunStartFailed)
+	settlement, err := d.pauseOwned(ctx, g, goalworkflow.GoalReasonRunStartFailed)
 	if err != nil && ctx.Err() != nil {
 		return runSettlement{}, driveFailure(ctx, errors.Join(startErr, err))
 	}
@@ -310,7 +311,7 @@ func (d *Driver) resolveTerminalRun(
 	if finished == nil {
 		// Absence of a root boundary cannot prove HITL, so it is a contract failure rather
 		// than an invented waiting Run.
-		settlement, err := d.pauseOwned(ctx, g, goal.ReasonTerminalOutcomeMissing)
+		settlement, err := d.pauseOwned(ctx, g, goalworkflow.GoalReasonTerminalOutcomeMissing)
 		if err != nil {
 			return runSettlement{}, driveFailure(ctx, errors.Join(errTerminalOutcomeMissing, err))
 		}
@@ -326,7 +327,7 @@ func (d *Driver) resolveTerminalRun(
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "malformed terminal run")
-		settlement, pauseErr := d.pauseOwned(ctx, g, goal.ReasonTerminalOutcomeMissing)
+		settlement, pauseErr := d.pauseOwned(ctx, g, goalworkflow.GoalReasonTerminalOutcomeMissing)
 		if pauseErr != nil {
 			return runSettlement{}, driveFailure(ctx, errors.Join(err, pauseErr))
 		}
@@ -368,7 +369,7 @@ func drainRootBoundary(events iter.Seq2[runs.Event, error], rootRunID identity.R
 	return finished, nil
 }
 
-func outcomeOf(run *run.Run) (run.Outcome, error) {
+func outcomeOf(run *run.Run) (runoutcome.Kind, error) {
 	outcome, terminal := run.Outcome()
 	if !terminal {
 		return "", errTerminalOutcomeMissing
@@ -389,11 +390,11 @@ func runSteps(run *run.Run) int { return run.Metrics().Steps() }
 func (d *Driver) pauseOwned(
 	ctx context.Context,
 	current *goal.Goal,
-	code goal.ReasonCode,
+	code goalworkflow.GoalReasonCode,
 ) (runSettlement, error) {
 	for current.Status() == goal.StatusActive {
 		expected := current.Version()
-		candidate, transitionErr := transition(ctx, d.workflow, *current, goalworkflow.Request{Signal: goalworkflow.Pause, Reason: goalworkflow.GoalReasonCode(code)}, current.IncarnationID(), d.now())
+		candidate, transitionErr := transition(ctx, d.workflow, *current, goalworkflow.Request{Signal: goalworkflow.Pause, Reason: code}, current.IncarnationID(), d.now())
 		if transitionErr != nil {
 			return runSettlement{}, transitionErr
 		}

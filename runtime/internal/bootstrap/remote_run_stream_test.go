@@ -15,6 +15,7 @@ import (
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
@@ -100,7 +101,7 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 	}
 	assertReceiptOnly("Resume", replayedResume)
 	finished, err := client.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID}, callOptions)
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted || model.calls.Load() != 2 {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || model.calls.Load() != 2 {
 		t.Fatalf("Run after redelivery = %+v, model calls = %d, error = %v", finished, model.calls.Load(), err)
 	}
 }
@@ -161,7 +162,7 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 		t.Fatalf("child completion = %t, observation error = %v", childFinished, observationErr)
 	}
 	run, err := client.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID}, options)
-	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("durable root Run = %+v, error = %v", run, err)
 	}
 }
@@ -224,7 +225,7 @@ func TestRemoteRunStreamDropsBufferedEventsWhenObservationStops(t *testing.T) {
 				t.Fatalf("stopped observer returned %v, want %v and %v", observationErr, test.kind, test.cause)
 			}
 			run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-			if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+			if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 				t.Fatalf("durable root Run = %+v, error = %v", run, err)
 			}
 		})

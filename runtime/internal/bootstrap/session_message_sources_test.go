@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/content"
 	"github.com/Tangerg/scope/core/media"
@@ -67,7 +68,7 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 		}
 	}()
 	run, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("reopened run outcome = %+v, %v", run.Outcome, err)
 	}
 	snapshot, err := reader.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})

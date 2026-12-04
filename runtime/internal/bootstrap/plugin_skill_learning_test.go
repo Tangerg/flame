@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/scope/core/chat"
@@ -75,7 +76,7 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 			}
 		}
 		completed := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.Value.(*protocol.StartRunResponse).RunID}, "").(*protocol.RunRef)
-		if completed.Outcome == nil || completed.Outcome.Type != protocol.OutcomeCompleted {
+		if completed.Outcome == nil || completed.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("run did not complete: %+v", completed)
 		}
 	}

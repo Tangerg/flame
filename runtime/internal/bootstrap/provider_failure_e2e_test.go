@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
@@ -43,7 +44,7 @@ func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	if ended.Status != protocol.RunStatusFinished || ended.Outcome == nil ||
-		ended.Outcome.Type != protocol.OutcomeFailed || ended.Outcome.Error == nil ||
+		ended.Outcome.Type != runoutcome.Failed || ended.Outcome.Error == nil ||
 		ended.Outcome.Error.Type != protocol.ProblemProviderRejected {
 		t.Fatalf("Run = %+v, want Scope's definite response rejection", ended)
 	}
@@ -120,7 +121,7 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	if failedRun.Status != protocol.RunStatusFinished || failedRun.Outcome == nil ||
-		failedRun.Outcome.Type != protocol.OutcomeFailed || failedRun.Outcome.Error == nil ||
+		failedRun.Outcome.Type != runoutcome.Failed || failedRun.Outcome.Error == nil ||
 		failedRun.Outcome.Error.Type != protocol.ProblemRateLimited ||
 		failedRun.Outcome.Error.RetryAfterSeconds != 1 {
 		t.Fatalf("provider-failed Run = %+v, want rate_limited with 1s minimum retry", failedRun)
@@ -139,7 +140,7 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	if completed.Status != protocol.RunStatusFinished || completed.Outcome == nil ||
-		completed.Outcome.Type != protocol.OutcomeCompleted {
+		completed.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("post-failure Run = %+v, want completed", completed)
 	}
 	for runID, state := range map[string]protocol.ModelInvocationState{failed.RunID: protocol.ModelInvocationFailed, followUp.RunID: protocol.ModelInvocationCompleted} {

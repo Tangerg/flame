@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -55,7 +56,7 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 	if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: started.RunID, Reason: reason}); !errors.Is(err, protocol.ErrInternalError) {
 		t.Fatalf("cancellation should reach its settlement deadline while the reservation reply is withheld: %v", err)
 	}
-	waitForRunOutcomeAfter(t, ctx, api, started.RunID, protocol.OutcomeCanceled, releaseReservation)
+	waitForRunOutcomeAfter(t, ctx, api, started.RunID, runoutcome.Canceled, releaseReservation)
 	waitForRunEvents(t, collected, "the canceled root stream")
 	root, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
 	if err != nil {
@@ -86,7 +87,7 @@ func TestListedChildAcceptsCancellationBeforeItsStartReply(t *testing.T) {
 	if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: child.ID, Reason: reason}); !errors.Is(err, protocol.ErrInternalError) {
 		t.Fatalf("cancel during the withheld acknowledgement: %v", err)
 	}
-	waitForRunOutcomeAfter(t, ctx, api, child.ID, protocol.OutcomeCanceled, release)
+	waitForRunOutcomeAfter(t, ctx, api, child.ID, runoutcome.Canceled, release)
 	result, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: child.ID})
 	if err != nil || result.Outcome == nil || result.Outcome.Detail != reason {
 		t.Fatalf("original command did not settle the listed child: %+v, %v", result, err)

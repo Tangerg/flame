@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -103,7 +104,7 @@ func waitForRetirementPause(t *testing.T, ctx context.Context, runtime *poMCPRun
 			if err != nil || current == nil {
 				t.Fatalf("read Goal after failed admission: %+v, %v", current, err)
 			}
-			if current.Status == protocol.GoalPaused && current.Reason != nil && current.Reason.Code == protocol.GoalReasonRunStartFailed {
+			if current.Status == protocol.GoalPaused && current.Reason != nil && current.Reason.Code == goalworkflow.GoalReasonRunStartFailed {
 				return
 			}
 		}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -212,7 +213,7 @@ func (r *RunStore) CompletedRunWork(ctx context.Context, sessionID identity.Sess
 		), root.finished_at
 		FROM runs AS root
 		WHERE root.session_id = ? AND root.run_id = ? AND root.root_run_id = '' AND root.state = ? AND root.outcome = ?`,
-			string(runs.ToolInvocationCompleted), string(transcript.Compaction), sessionID, rootRunID, string(rundomain.Finished), string(rundomain.OutcomeCompleted),
+			string(runs.ToolInvocationCompleted), string(transcript.Compaction), sessionID, rootRunID, string(rundomain.Finished), string(runoutcome.Completed),
 		).Scan(&work.ToolCalls, &work.Compacted, &finished)
 		if err != nil {
 			return rundomain.CompletedWork{}, fmt.Errorf("sqlite: %s %q: %w", operation, rootRunID, err)

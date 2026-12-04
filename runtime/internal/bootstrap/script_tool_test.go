@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/codemode"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 
@@ -283,7 +284,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	started, events := begin()
 	heldRunHook{ctx: ctx, watcher: watcher}.waitForHookFile(t, filepath.Join(workspace, "read-started"))
 	canceled, err := r.api.CancelRun(ctx, protocol.CancelRunRequest{RunID: started.RunID, Reason: "Cancel the original read"})
-	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != protocol.OutcomeCanceled {
+	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != runoutcome.Canceled {
 		current, _ := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
 		items, _ := r.api.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID}})
 		t.Fatalf("cancel script = %+v, %v; Run = %s; items = %s", canceled, err, generatedJSON(t, current), generatedJSON(t, items))
@@ -298,7 +299,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	next, stream := begin()
 	waitForRunEvents(t, stream, "ordinary Run after disabling Code Mode")
 	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: next.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run without Code Mode = %+v, %v", finished, err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -107,7 +108,7 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 		}
 	}
 	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.Value.(*protocol.StartRunResponse).RunID}, "").(*protocol.RunRef)
-	if run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted || !observed.Load() {
+	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || !observed.Load() {
 		t.Fatalf("core did not own the completed Tool Run: outcome=%+v observed=%v result=%s", run.Outcome, observed.Load(), toolResult.Load())
 	}
 	r = reopenPluginRuntime(t, r, &cfg)

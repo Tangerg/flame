@@ -73,16 +73,6 @@ func (ApprovalSubjectType) wireEnumValues() []string {
 	}
 }
 
-func (ArtifactOutcomeType) wireEnumValues() []string {
-	return []string{
-		string(ArtifactOutcomeCompleted),
-		string(ArtifactOutcomeTimedOut),
-		string(ArtifactOutcomeFailed),
-		string(ArtifactOutcomeCanceled),
-		string(ArtifactOutcomeLost),
-	}
-}
-
 func (ArtifactProblemType) wireEnumValues() []string {
 	return []string{
 		string(ArtifactProblemInternalError),
@@ -177,18 +167,6 @@ func (FileStatus) wireEnumValues() []string {
 		string(FileStatusDeleted),
 		string(FileStatusRenamed),
 		string(FileStatusUntracked),
-	}
-}
-
-func (GoalReasonCode) wireEnumValues() []string {
-	return []string{
-		string(GoalReasonStoppedByUser),
-		string(GoalReasonRuntimeRestarted),
-		string(GoalReasonRunStartFailed),
-		string(GoalReasonAwaitingInput),
-		string(GoalReasonTerminalOutcomeMissing),
-		string(GoalReasonRunNotCompleted),
-		string(GoalReasonBlockedByModel),
 	}
 }
 
@@ -554,16 +532,6 @@ func (RunCommandOperation) wireEnumValues() []string {
 		string(RunCommandStart),
 		string(RunCommandResume),
 		string(RunCommandSteer),
-	}
-}
-
-func (RunOutcomeType) wireEnumValues() []string {
-	return []string{
-		string(OutcomeCompleted),
-		string(OutcomeTimedOut),
-		string(OutcomeFailed),
-		string(OutcomeCanceled),
-		string(OutcomeLost),
 	}
 }
 

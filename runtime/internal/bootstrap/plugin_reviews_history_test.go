@@ -17,6 +17,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 
@@ -249,7 +250,7 @@ func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, expected strin
 	waitForRunEvents(t, collectRunEvents(events), "review history")
 	runID := started.Value.(*protocol.StartRunResponse).RunID
 	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("known history refusal became uncertain execution: %+v", finished)
 	}
 	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)

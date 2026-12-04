@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chat"
@@ -222,7 +223,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 			}
 		}
 		verified := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-		if verified.Outcome == nil || verified.Outcome.Type != protocol.OutcomeCompleted {
+		if verified.Outcome == nil || verified.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("the original verification did not complete: %+v", verified)
 		}
 	}

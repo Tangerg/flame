@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -87,14 +88,14 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 		if streamed[value.ID] != value.Outcome.Type {
 			t.Fatalf("Run %s stream outcome %s differs from durable %s", value.ID, streamed[value.ID], value.Outcome.Type)
 		}
-		if value.ID != rootRunID && value.Outcome.Type == protocol.OutcomeCompleted {
+		if value.ID != rootRunID && value.Outcome.Type == runoutcome.Completed {
 			if value.Metrics.Steps != 1 {
 				t.Fatalf("completed child used %d calls, want 1", value.Metrics.Steps)
 			}
 			completedChildren++
 			continue
 		}
-		if value.Outcome.Type != protocol.OutcomeCompleted {
+		if value.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("Run %s ended as %s, want completed", value.ID, value.Outcome.Type)
 		}
 	}
@@ -153,9 +154,9 @@ func completedWithUsage(text string) *chat.Response {
 // streamedDelegateOutcomes drains the tree's stream, requiring each Run to emit
 // exactly one assistant answer before its terminal, and returns every Run's
 // streamed outcome and answer count.
-func streamedDelegateOutcomes(t *testing.T, events iter.Seq2[any, error]) (map[string]protocol.RunOutcomeType, map[string]int) {
+func streamedDelegateOutcomes(t *testing.T, events iter.Seq2[any, error]) (map[string]runoutcome.Kind, map[string]int) {
 	t.Helper()
-	streamed := make(map[string]protocol.RunOutcomeType)
+	streamed := make(map[string]runoutcome.Kind)
 	answers := make(map[string]int)
 	for value, err := range events {
 		if err != nil {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -111,7 +112,7 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the original cancellation receipt did not survive restart: %v", err)
 	}
-	if reply.Run.ID != started.RunID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != protocol.OutcomeCanceled ||
+	if reply.Run.ID != started.RunID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
 		reply.Run.Outcome.Detail != request.Reason {
 		t.Fatalf("the original request replayed a different terminal Run: %+v", reply.Run)
 	}
@@ -169,7 +170,7 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 		t.Fatal("the cancellation did not stop waiting for the original interrupt")
 	}
 
-	waitForRunOutcomeAfter(t, ctx, api, request.RunID, protocol.OutcomeCanceled, releasePark)
+	waitForRunOutcomeAfter(t, ctx, api, request.RunID, runoutcome.Canceled, releasePark)
 	assertCompetingCancellationRefused(t, ctx, host.Endpoint(), request, key)
 	releaseCompeting()
 	waitForCompetingCancellationRefusal(t, competitor)
@@ -177,7 +178,7 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the live request lost its parked cancellation receipt: %v", err)
 	}
-	if reply.Run.ID != request.RunID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != protocol.OutcomeCanceled ||
+	if reply.Run.ID != request.RunID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
 		reply.Run.Outcome.Detail != request.Reason {
 		t.Fatalf("the live request did not cancel its original parked Run: %+v", reply.Run)
 	}
@@ -244,7 +245,7 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the parked cancellation could not settle: %v", err)
 	}
-	if canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != protocol.OutcomeCanceled ||
+	if canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != runoutcome.Canceled ||
 		canceled.Run.Outcome.Detail != winner.Reason {
 		t.Fatalf("the parked cancellation did not own the terminal Run: %+v", canceled.Run)
 	}

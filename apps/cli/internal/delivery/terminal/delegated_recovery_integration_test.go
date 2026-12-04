@@ -19,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -154,7 +155,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				t.Fatal(err)
 			}
 			if len(finished.Runs) != 2 || !slices.ContainsFunc(finished.Runs, func(run conversation.Run) bool {
-				return run.ID == root.ID && run.Status == protocol.RunStatusFinished && run.Outcome.Status == protocol.OutcomeCompleted
+				return run.ID == root.ID && run.Status == protocol.RunStatusFinished && run.Outcome.Status == runoutcome.Completed
 			}) {
 				t.Fatalf("resumed tree = %+v", finished.Runs)
 			}

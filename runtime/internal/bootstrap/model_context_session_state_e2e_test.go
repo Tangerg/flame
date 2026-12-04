@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -52,7 +53,7 @@ func TestRuntimeCompactionKeepsOnlyTheCurrentSessionPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil ||
-		finished.Outcome.Type != protocol.OutcomeCompleted {
+		finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run = %+v, want completed", finished)
 	}
 	mainCalls, summaryCalls, staleSeen, currentSeen := model.Snapshot()

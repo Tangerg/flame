@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/invocation"
@@ -82,10 +83,10 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 		t.Fatal(err)
 	}
 	if confirmed {
-		if root.Outcome == nil || root.Outcome.Type != protocol.OutcomeCanceled || root.Outcome.Detail != request.Reason {
+		if root.Outcome == nil || root.Outcome.Type != runoutcome.Canceled || root.Outcome.Detail != request.Reason {
 			t.Fatalf("the root did not retain its confirmed cancellation: %+v", root.Outcome)
 		}
-	} else if root.Outcome == nil || root.Outcome.Type != protocol.OutcomeLost || root.Outcome.Loss == nil || root.Outcome.Loss.Reason != protocol.LossUnresolvedEffects {
+	} else if root.Outcome == nil || root.Outcome.Type != runoutcome.Lost || root.Outcome.Loss == nil || root.Outcome.Loss.Reason != protocol.LossUnresolvedEffects {
 		t.Fatalf("root cancellation lost its original uncertainty: %+v", root.Outcome)
 	}
 
@@ -104,11 +105,11 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 			t.Fatal(childErr)
 		}
 		if confirmed {
-			if child.Outcome == nil || child.Outcome.Type != protocol.OutcomeCanceled || child.Outcome.Detail != request.Reason ||
+			if child.Outcome == nil || child.Outcome.Type != runoutcome.Canceled || child.Outcome.Detail != request.Reason ||
 				child.FinishedAt.After(root.FinishedAt) {
 				t.Fatalf("child %s did not finish its cancellation before the root: %+v", childRunID, child.Outcome)
 			}
-		} else if child.Outcome == nil || child.Outcome.Type != protocol.OutcomeLost || len(child.Outcome.UnresolvedEffects) != 1 {
+		} else if child.Outcome == nil || child.Outcome.Type != runoutcome.Lost || len(child.Outcome.UnresolvedEffects) != 1 {
 			t.Fatalf("child %s cancellation lost its original uncertainty: %+v", childRunID, child.Outcome)
 		}
 	}

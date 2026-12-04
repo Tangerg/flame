@@ -804,7 +804,7 @@
           "$ref": "#/$defs/RunLoss"
         },
         "type": {
-          "$ref": "#/$defs/ArtifactOutcomeType"
+          "$ref": "#/$defs/RunOutcomeType"
         },
         "unresolvedEffects": {
           "type": "array",
@@ -903,16 +903,6 @@
             "type"
           ]
         }
-      ]
-    },
-    "ArtifactOutcomeType": {
-      "type": "string",
-      "enum": [
-        "completed",
-        "timedOut",
-        "failed",
-        "canceled",
-        "lost"
       ]
     },
     "ArtifactProblem": {

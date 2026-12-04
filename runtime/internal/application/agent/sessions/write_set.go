@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -151,7 +152,7 @@ func validateTerminalRunReplacement(replacement rundomain.Replacement) error {
 	state := replacement.State()
 	outcome, _ := state.Outcome()
 	switch outcome {
-	case rundomain.OutcomeCanceled, rundomain.OutcomeLost:
+	case runoutcome.Canceled, runoutcome.Lost:
 		return nil
 	default:
 		return fmt.Errorf("terminal Run replacement has unsupported outcome %q", outcome)

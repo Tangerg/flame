@@ -1,11 +1,17 @@
 package goalworkflow
 
 import (
+	"slices"
+
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
-const Reference = "flame.goal-workflow.v1"
+const (
+	Namespace = "flame.goal-workflow"
+	Version   = "v2"
+	Reference = Namespace + "." + Version
+)
 
 type Signal string
 
@@ -78,3 +84,17 @@ const (
 
 	GoalReasonBlockedByModel GoalReasonCode = "blockedByModel"
 )
+
+func PauseReasonsWithoutOutcome() []string {
+	return []string{string(GoalReasonStoppedByUser), string(GoalReasonRuntimeRestarted),
+		string(GoalReasonRunStartFailed), string(GoalReasonAwaitingInput), string(GoalReasonTerminalOutcomeMissing)}
+}
+
+func (r GoalReasonCode) PausesWithoutOutcome() bool {
+	return slices.Contains(PauseReasonsWithoutOutcome(), string(r))
+}
+
+func (GoalReasonCode) Values() []string {
+	return append(PauseReasonsWithoutOutcome(), string(GoalReasonRunNotCompleted), string(GoalReasonBlockedByModel))
+}
+func (r GoalReasonCode) JSONSchemaEnum() []string { return r.Values() }

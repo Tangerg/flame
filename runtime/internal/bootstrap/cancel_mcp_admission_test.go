@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -69,12 +70,12 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 		t.Fatalf("the pre-admission failure category was %v, want plugin unavailable", firstFailure)
 	}
 	canceled := result.Value.(*protocol.CancelRunResponse)
-	if canceled.Type != protocol.CancelRunChild || canceled.Run.ID != interruption.RunID || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != protocol.OutcomeCanceled {
+	if canceled.Type != protocol.CancelRunChild || canceled.Run.ID != interruption.RunID || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != runoutcome.Canceled {
 		t.Fatalf("retry did not cancel the original child: %+v", canceled)
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, opening.RunID)
 	parent, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: opening.RunID})
-	if err != nil || parent.Outcome == nil || parent.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("parent did not continue after its child's cancellation: %+v, %v", parent, err)
 	}
 }

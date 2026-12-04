@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 	"go.opentelemetry.io/otel"
@@ -73,7 +74,7 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 		t.Error("the completed Run stream stayed open while its telemetry reader was held")
 	}
 	completed, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || completed.Outcome == nil || completed.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || completed.Outcome == nil || completed.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("the Run did not commit its completion: %+v, %v", completed, err)
 	}
 	resumeObserver()

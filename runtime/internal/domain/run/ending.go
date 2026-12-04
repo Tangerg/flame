@@ -3,10 +3,12 @@ package run
 import (
 	"errors"
 	"strings"
+
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 type Ending interface {
-	Outcome() Outcome
+	Outcome() runoutcome.Kind
 	validate() error
 }
 
@@ -20,11 +22,11 @@ type TimedOut struct{ Detail string }
 
 type Lost struct{ Loss Loss }
 
-func (Completed) Outcome() Outcome { return OutcomeCompleted }
-func (Canceled) Outcome() Outcome  { return OutcomeCanceled }
-func (Failed) Outcome() Outcome    { return OutcomeFailed }
-func (TimedOut) Outcome() Outcome  { return OutcomeTimedOut }
-func (Lost) Outcome() Outcome      { return OutcomeLost }
+func (Completed) Outcome() runoutcome.Kind { return runoutcome.Completed }
+func (Canceled) Outcome() runoutcome.Kind  { return runoutcome.Canceled }
+func (Failed) Outcome() runoutcome.Kind    { return runoutcome.Failed }
+func (TimedOut) Outcome() runoutcome.Kind  { return runoutcome.TimedOut }
+func (Lost) Outcome() runoutcome.Kind      { return runoutcome.Lost }
 
 func (Completed) validate() error { return nil }
 

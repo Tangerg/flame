@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
@@ -55,7 +56,7 @@ type Finish struct {
 
 func (f Finish) Parked() bool { return f.ending == nil }
 
-func (f Finish) Outcome() (run.Outcome, bool) {
+func (f Finish) Outcome() (runoutcome.Kind, bool) {
 	if f.Parked() {
 		return "", false
 	}

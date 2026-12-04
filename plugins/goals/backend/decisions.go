@@ -50,6 +50,9 @@ func decide(request goalworkflow.Request) goalworkflow.Decision {
 func activeDecision(current goalworkflow.Value, request goalworkflow.Request) goalworkflow.Decision {
 	next := goalworkflow.Value{Objective: current.Objective}
 	if request.Signal == goalworkflow.TerminalRun {
+		if !request.Outcome.Valid() {
+			return goalworkflow.Decision{Refusal: goalworkflow.Invalid}
+		}
 		if current.Status != goalworkflow.GoalActive || request.Outcome == runoutcome.Completed {
 			return goalworkflow.Decision{}
 		}
@@ -61,6 +64,9 @@ func activeDecision(current goalworkflow.Value, request goalworkflow.Request) go
 	}
 	switch request.Signal {
 	case goalworkflow.Pause:
+		if !request.Reason.PausesWithoutOutcome() {
+			return goalworkflow.Decision{Refusal: goalworkflow.Invalid}
+		}
 		next.Status, next.Reason = goalworkflow.GoalPaused, request.Reason
 	case goalworkflow.Complete:
 		next.Status = goalworkflow.GoalCompleting

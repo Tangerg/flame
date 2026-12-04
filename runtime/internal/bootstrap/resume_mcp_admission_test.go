@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -97,7 +98,7 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 		}
 	}
 	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: run.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("the original Run did not complete: %+v, %v", finished, err)
 	}
 	effect, err := os.ReadFile(filepath.Join(home, "effect.txt"))

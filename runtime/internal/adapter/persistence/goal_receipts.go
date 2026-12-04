@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
@@ -61,8 +62,8 @@ func (g *GoalStore) PendingGoalRun(ctx context.Context, sessionID identity.Sessi
 			r.Boundary = goal.RunPark{SegmentID: parkedSegmentID}
 			return r, true, nil
 		}
-		ending, valid := run.ParseOutcome(outcome)
-		if !valid {
+		ending := runoutcome.Kind(outcome)
+		if !ending.Valid() {
 			return goal.RunReceipt{}, false, fmt.Errorf("sqlite: Goal Run %q receipt has invalid outcome %q", r.RunID, outcome)
 		}
 		r.Boundary = goal.RunEnd{Outcome: ending}

@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 type Runtime interface {
@@ -132,9 +133,9 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 	}
 	if outcome, ok := errors.AsType[*runworkflow.OutcomeError](err); ok {
 		switch outcome.Outcome.Status {
-		case protocol.OutcomeCanceled:
+		case runoutcome.Canceled:
 			return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
-		case protocol.OutcomeLost:
+		case runoutcome.Lost:
 			if turn.Err() != nil {
 				_, _ = fmt.Fprintln(a.diagnostics, "acp: run lost after cancelling session", id, "-", outcome.Outcome.Explanation())
 			}

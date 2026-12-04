@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 var (
@@ -267,7 +268,7 @@ func (t ToolCall) validatePayloads() error {
 }
 
 type Outcome struct {
-	Status  protocol.RunOutcomeType
+	Status  runoutcome.Kind
 	Problem *protocol.ProblemData
 	Detail  string
 	Loss    *protocol.RunLoss

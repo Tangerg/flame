@@ -11,6 +11,7 @@ import (
 
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
@@ -30,7 +31,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		params       *protocol.GenerationParams
 		refusedPhase string
 		lostResponse bool
-		outcome      protocol.RunOutcomeType
+		outcome      runoutcome.Kind
 		endpoint     protocol.ModelInvocationState
 	}
 	var active atomic.Pointer[scenario]
@@ -113,11 +114,11 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	}, "observe-model-call")
 
 	for _, test := range []scenario{
-		{name: "provider refused before dispatch", params: &protocol.GenerationParams{Stop: []string{"end"}}, outcome: protocol.OutcomeFailed},
-		{name: "observer refused before continuation", refusedPhase: beforeCall, outcome: protocol.OutcomeFailed},
-		{name: "generation observed", endpoint: protocol.ModelInvocationCompleted, outcome: protocol.OutcomeCompleted},
-		{name: "completion acknowledgement failed", refusedPhase: afterCall, endpoint: protocol.ModelInvocationCompleted, outcome: protocol.OutcomeFailed},
-		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, endpoint: protocol.ModelInvocationUnknown, outcome: protocol.OutcomeFailed},
+		{name: "provider refused before dispatch", params: &protocol.GenerationParams{Stop: []string{"end"}}, outcome: runoutcome.Failed},
+		{name: "observer refused before continuation", refusedPhase: beforeCall, outcome: runoutcome.Failed},
+		{name: "generation observed", endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Completed},
+		{name: "completion acknowledgement failed", refusedPhase: afterCall, endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Failed},
+		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, endpoint: protocol.ModelInvocationUnknown, outcome: runoutcome.Failed},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			active.Store(&test)

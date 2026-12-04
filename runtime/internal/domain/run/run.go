@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/instant"
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 )
@@ -371,7 +372,7 @@ func (r Run) termination() Termination {
 	return terminal
 }
 
-func (r Run) Outcome() (Outcome, bool) {
+func (r Run) Outcome() (runoutcome.Kind, bool) {
 	ending, ok := r.Ending()
 	if !ok {
 		return "", false

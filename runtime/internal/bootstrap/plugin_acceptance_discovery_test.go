@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -133,7 +134,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 		}
 		waitForRunEvents(t, collectRunEvents(events), label)
 		finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("%s outcome = %+v, %v", label, finished, err)
 		}
 	}
@@ -451,7 +452,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "approval after restart")
 	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("restored Run = %+v, %v", finished, err)
 	}
 

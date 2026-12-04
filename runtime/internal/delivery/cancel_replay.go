@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -114,7 +115,7 @@ func decodeCancellationSettlement(method *Method, runID string, data []byte) (ca
 	}
 	result, ok := reply.Value.(*protocol.CancelRunResponse)
 	if !ok || pending.ExecutorID == "" || result.Run.ID != runID ||
-		result.Run.Outcome == nil || result.Run.Outcome.Type != protocol.OutcomeCanceled {
+		result.Run.Outcome == nil || result.Run.Outcome.Type != runoutcome.Canceled {
 		return pending, nil, errors.New("idempotency: invalid cancellation settlement")
 	}
 	return pending, result, nil

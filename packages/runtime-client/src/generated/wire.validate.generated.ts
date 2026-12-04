@@ -38,7 +38,6 @@ export type WireTypeName =
   | "ApprovalSubjectType"
   | "ArtifactItem"
   | "ArtifactOutcome"
-  | "ArtifactOutcomeType"
   | "ArtifactProblem"
   | "ArtifactProblemType"
   | "ArtifactRun"
@@ -768,7 +767,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       detail: text(),
       error: ref(() => CHECKS.ArtifactProblem),
       loss: ref(() => CHECKS.RunLoss),
-      type: ref(() => CHECKS.ArtifactOutcomeType),
+      type: ref(() => CHECKS.RunOutcomeType),
       unresolvedEffects: array(ref(() => CHECKS.UnresolvedEffect)),
     }, []),
     oneOf([
@@ -806,7 +805,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["loss", "type"]),
     ]),
   ]),
-  ArtifactOutcomeType: enumOf(["completed", "timedOut", "failed", "canceled", "lost"]),
   ArtifactProblem: allOf([
     object({
       detail: text(),

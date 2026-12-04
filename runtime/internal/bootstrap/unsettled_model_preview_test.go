@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 )
@@ -62,7 +63,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 				previews[item.Type] = item.ID
 			}
 		case runevent.SegmentFinished:
-			lost = event.Event.Run.Outcome != nil && event.Event.Run.Outcome.Type == protocol.OutcomeLost
+			lost = event.Event.Run.Outcome != nil && event.Event.Run.Outcome.Type == runoutcome.Lost
 		}
 	}
 	if !lost || len(previews) != 2 {
@@ -79,7 +80,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 		}
 	})
 	finished, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeLost {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Lost {
 		t.Fatalf("run got %+v, error %v, want Lost with the refused model settlement", finished, err)
 	}
 	calls, err := reader.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -95,11 +96,11 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	})
 	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	parent, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: marker.RootID})
-	if err != nil || parent.Outcome == nil || parent.Outcome.Type != protocol.OutcomeLost {
+	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Lost {
 		t.Fatalf("parent without its original deployment: %+v, %v", parent, err)
 	}
 	canceled, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: marker.ChildID})
-	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != protocol.OutcomeCanceled || canceled.Outcome.Detail != waitingChildRecoveryReason {
+	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != runoutcome.Canceled || canceled.Outcome.Detail != waitingChildRecoveryReason {
 		t.Fatalf("the committed child cancellation changed: %+v, %v", canceled, err)
 	}
 	request := protocol.CancelRunRequest{RunID: marker.ChildID, Reason: waitingChildRecoveryReason}
@@ -107,7 +108,7 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	replayed, err := host.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, options)
 	if err != nil || replayed.Type != protocol.CancelRunChild || replayed.RootRun == nil || replayed.RootRun.ID != marker.RootID ||
 		replayed.RootRun.ActiveSegmentID != marker.SegmentID || replayed.RootRun.Status != protocol.RunStatusRunning ||
-		replayed.Run.ID != marker.ChildID || replayed.Run.Outcome == nil || replayed.Run.Outcome.Type != protocol.OutcomeCanceled {
+		replayed.Run.ID != marker.ChildID || replayed.Run.Outcome == nil || replayed.Run.Outcome.Type != runoutcome.Canceled {
 		t.Fatalf("cancellation replay changed the original acknowledgement: %+v, %v", replayed, err)
 	}
 }

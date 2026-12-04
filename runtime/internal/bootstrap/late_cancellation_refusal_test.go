@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -160,7 +161,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	}
 	waitForRunEvents(t, terminal, "the original natural Run completion")
 	run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("the original Run's natural completion was replaced: %+v, %v", run, err)
 	}
 	history := readWaitingChildScopeLog(t, home)

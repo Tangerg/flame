@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -333,7 +334,7 @@ func (i *interactionSession) await() {
 	if err == nil {
 		ending := i.endingForProcess(result.ProcessID(), result.Termination())
 		i.modelFailures.forget(result.ProcessID())
-		if ending.Outcome() == run.OutcomeCompleted {
+		if ending.Outcome() == runoutcome.Completed {
 			i.maintainCompletedRoot()
 		}
 	} else {

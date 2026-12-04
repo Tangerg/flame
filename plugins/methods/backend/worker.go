@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/plugins/methods/internal/contract"
 	"github.com/Tangerg/flame/plugins/methods/internal/wire"
 )
@@ -253,7 +254,7 @@ func methodRunCompleted(current *protocol.RunRef) (bool, error) {
 	if current.Status != protocol.RunStatusFinished {
 		return false, nil
 	}
-	if current.Outcome == nil || current.Outcome.Type != protocol.OutcomeCompleted {
+	if current.Outcome == nil || current.Outcome.Type != runoutcome.Completed {
 		return false, refuse("the original method Run did not complete")
 	}
 	return true, nil

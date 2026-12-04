@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -51,7 +52,7 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 		t.Fatal("the installed Run did not reach a reserved binding checkpoint")
 	}
 	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("cancellation interrupted an already reserved checkpoint: %+v", finished.Outcome)
 	}
 	r.close()

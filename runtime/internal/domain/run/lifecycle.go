@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 type State string
@@ -46,32 +45,4 @@ func (Termination) state() State   { return Finished }
 func (t Termination) equal(other Termination) bool {
 	return t.Ending == other.Ending && t.FinishedAt.Equal(other.FinishedAt) &&
 		t.MessageMark == other.MessageMark && slices.Equal(t.UnresolvedEffects, other.UnresolvedEffects)
-}
-
-type Outcome string
-
-const (
-	OutcomeCompleted Outcome = Outcome(runoutcome.Completed)
-	OutcomeCanceled  Outcome = Outcome(runoutcome.Canceled)
-	OutcomeTimedOut  Outcome = Outcome(runoutcome.TimedOut)
-	OutcomeFailed    Outcome = Outcome(runoutcome.Failed)
-	OutcomeLost      Outcome = Outcome(runoutcome.Lost)
-)
-
-func (o Outcome) valid() bool {
-	switch o {
-	case OutcomeCompleted, OutcomeCanceled, OutcomeTimedOut, OutcomeFailed,
-		OutcomeLost:
-		return true
-	default:
-		return false
-	}
-}
-
-func ParseOutcome(s string) (Outcome, bool) {
-	outcome := Outcome(s)
-	if !outcome.valid() {
-		return "", false
-	}
-	return outcome, true
 }

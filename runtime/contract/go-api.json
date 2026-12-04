@@ -2239,6 +2239,11 @@
           "value": "\"invalid\""
         },
         {
+          "name": "Namespace",
+          "type": "untyped string",
+          "value": "\"flame.goal-workflow\""
+        },
+        {
           "name": "NextRun",
           "type": "Signal",
           "value": "\"nextRun\""
@@ -2256,7 +2261,7 @@
         {
           "name": "Reference",
           "type": "untyped string",
-          "value": "\"flame.goal-workflow.v1\""
+          "value": "\"flame.goal-workflow.v2\""
         },
         {
           "name": "Resume",
@@ -2282,6 +2287,17 @@
           "name": "TerminalRun",
           "type": "Signal",
           "value": "\"terminalRun\""
+        },
+        {
+          "name": "Version",
+          "type": "untyped string",
+          "value": "\"v2\""
+        }
+      ],
+      "functions": [
+        {
+          "name": "PauseReasonsWithoutOutcome",
+          "signature": "func() []string"
         }
       ],
       "types": [
@@ -2323,7 +2339,21 @@
         {
           "name": "GoalReasonCode",
           "kind": "defined",
-          "underlying": "string"
+          "underlying": "string",
+          "methods": [
+            {
+              "name": "JSONSchemaEnum",
+              "signature": "func() []string"
+            },
+            {
+              "name": "PausesWithoutOutcome",
+              "signature": "func() bool"
+            },
+            {
+              "name": "Values",
+              "signature": "func() []string"
+            }
+          ]
         },
         {
           "name": "GoalStatus",
@@ -9116,10 +9146,12 @@
         "github.com/Tangerg/flame/packages/go-sdk/background",
         "github.com/Tangerg/flame/packages/go-sdk/builtin",
         "github.com/Tangerg/flame/packages/go-sdk/extension",
+        "github.com/Tangerg/flame/packages/go-sdk/goalworkflow",
         "github.com/Tangerg/flame/packages/go-sdk/hook",
         "github.com/Tangerg/flame/packages/go-sdk/mcpconnector",
         "github.com/Tangerg/flame/packages/go-sdk/model",
         "github.com/Tangerg/flame/packages/go-sdk/runevent",
+        "github.com/Tangerg/flame/packages/go-sdk/runoutcome",
         "github.com/Tangerg/frame/sdk/go/call",
         "github.com/Tangerg/go-sdk/jsonrpc",
         "github.com/Tangerg/scope/core/content",
@@ -9257,31 +9289,6 @@
           "name": "ApprovalSubjectGlob",
           "type": "ApprovalSubjectType",
           "value": "\"glob\""
-        },
-        {
-          "name": "ArtifactOutcomeCanceled",
-          "type": "ArtifactOutcomeType",
-          "value": "\"canceled\""
-        },
-        {
-          "name": "ArtifactOutcomeCompleted",
-          "type": "ArtifactOutcomeType",
-          "value": "\"completed\""
-        },
-        {
-          "name": "ArtifactOutcomeFailed",
-          "type": "ArtifactOutcomeType",
-          "value": "\"failed\""
-        },
-        {
-          "name": "ArtifactOutcomeLost",
-          "type": "ArtifactOutcomeType",
-          "value": "\"lost\""
-        },
-        {
-          "name": "ArtifactOutcomeTimedOut",
-          "type": "ArtifactOutcomeType",
-          "value": "\"timedOut\""
         },
         {
           "name": "ArtifactProblemAgentStuck",
@@ -9592,41 +9599,6 @@
           "name": "GoalPaused",
           "type": "GoalStatus",
           "value": "\"paused\""
-        },
-        {
-          "name": "GoalReasonAwaitingInput",
-          "type": "GoalReasonCode",
-          "value": "\"awaitingInput\""
-        },
-        {
-          "name": "GoalReasonBlockedByModel",
-          "type": "GoalReasonCode",
-          "value": "\"blockedByModel\""
-        },
-        {
-          "name": "GoalReasonRunNotCompleted",
-          "type": "GoalReasonCode",
-          "value": "\"runNotCompleted\""
-        },
-        {
-          "name": "GoalReasonRunStartFailed",
-          "type": "GoalReasonCode",
-          "value": "\"runStartFailed\""
-        },
-        {
-          "name": "GoalReasonRuntimeRestarted",
-          "type": "GoalReasonCode",
-          "value": "\"runtimeRestarted\""
-        },
-        {
-          "name": "GoalReasonStoppedByUser",
-          "type": "GoalReasonCode",
-          "value": "\"stoppedByUser\""
-        },
-        {
-          "name": "GoalReasonTerminalOutcomeMissing",
-          "type": "GoalReasonCode",
-          "value": "\"terminalOutcomeMissing\""
         },
         {
           "name": "HTTPProblemMediaType",
@@ -10067,31 +10039,6 @@
           "name": "ModelInvocationUnknown",
           "type": "ModelInvocationState",
           "value": "\"unknown\""
-        },
-        {
-          "name": "OutcomeCanceled",
-          "type": "RunOutcomeType",
-          "value": "\"canceled\""
-        },
-        {
-          "name": "OutcomeCompleted",
-          "type": "RunOutcomeType",
-          "value": "\"completed\""
-        },
-        {
-          "name": "OutcomeFailed",
-          "type": "RunOutcomeType",
-          "value": "\"failed\""
-        },
-        {
-          "name": "OutcomeLost",
-          "type": "RunOutcomeType",
-          "value": "\"lost\""
-        },
-        {
-          "name": "OutcomeTimedOut",
-          "type": "RunOutcomeType",
-          "value": "\"timedOut\""
         },
         {
           "name": "PlanStatusCompleted",
@@ -11647,7 +11594,7 @@
           "fields": [
             {
               "name": "Type",
-              "type": "ArtifactOutcomeType",
+              "type": "runoutcome.Kind",
               "tag": "json:\"type\""
             },
             {
@@ -11671,11 +11618,6 @@
               "tag": "json:\"unresolvedEffects,omitempty\""
             }
           ]
-        },
-        {
-          "name": "ArtifactOutcomeType",
-          "kind": "defined",
-          "underlying": "string"
         },
         {
           "name": "ArtifactProblem",
@@ -13134,12 +13076,12 @@
           "fields": [
             {
               "name": "Code",
-              "type": "GoalReasonCode",
+              "type": "goalworkflow.GoalReasonCode",
               "tag": "json:\"code\""
             },
             {
               "name": "RunOutcome",
-              "type": "RunOutcomeType",
+              "type": "runoutcome.Kind",
               "tag": "json:\"runOutcome,omitempty\""
             },
             {
@@ -13148,11 +13090,6 @@
               "tag": "json:\"explanation,omitempty\""
             }
           ]
-        },
-        {
-          "name": "GoalReasonCode",
-          "kind": "defined",
-          "underlying": "string"
         },
         {
           "name": "GoalStatus",
@@ -17513,7 +17450,7 @@
             },
             {
               "name": "Type",
-              "type": "RunOutcomeType",
+              "type": "runoutcome.Kind",
               "tag": "json:\"type\""
             },
             {
@@ -17532,11 +17469,6 @@
               "tag": "json:\"loss,omitzero\""
             }
           ]
-        },
-        {
-          "name": "RunOutcomeType",
-          "kind": "defined",
-          "underlying": "string"
         },
         {
           "name": "RunProgress",
@@ -20231,11 +20163,35 @@
           "value": "\"timedOut\""
         }
       ],
+      "functions": [
+        {
+          "name": "UnsuccessfulValues",
+          "signature": "func() []string"
+        }
+      ],
       "types": [
         {
           "name": "Kind",
           "kind": "defined",
-          "underlying": "string"
+          "underlying": "string",
+          "methods": [
+            {
+              "name": "JSONSchemaEnum",
+              "signature": "func() []string"
+            },
+            {
+              "name": "Unsuccessful",
+              "signature": "func() bool"
+            },
+            {
+              "name": "Valid",
+              "signature": "func() bool"
+            },
+            {
+              "name": "Values",
+              "signature": "func() []string"
+            }
+          ]
         }
       ]
     },

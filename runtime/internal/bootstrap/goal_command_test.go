@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -121,7 +122,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 		t.Helper()
 		current, err := api.GetGoal(ctx, request)
 		if err != nil || current == nil || current.Status != protocol.GoalPaused || current.Objective != edited ||
-			current.Reason == nil || current.Reason.Code != protocol.GoalReasonStoppedByUser || current.Used.Runs != 1 {
+			current.Reason == nil || current.Reason.Code != goalworkflow.GoalReasonStoppedByUser || current.Used.Runs != 1 {
 			t.Fatalf("settled Goal = %+v, %v, want paused replacement with exactly one Run", current, err)
 		}
 	}

@@ -107,14 +107,6 @@ func allowedMCPStatusProblems(kinds ...protocol.MCPStatusProblemType) []AllowedV
 	return []AllowedValueSet{{Field: "error.type", Values: values}}
 }
 
-func allowedGoalReasonCodes(codes ...protocol.GoalReasonCode) []AllowedValueSet {
-	values := make([]string, len(codes))
-	for index, code := range codes {
-		values[index] = string(code)
-	}
-	return []AllowedValueSet{{Field: "reason.code", Values: values}}
-}
-
 func registerObjectConstraints(s *Shapes) {
 	registerRequiredAnyConstraints(s)
 	registerRunConditions(s)

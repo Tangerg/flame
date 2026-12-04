@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -387,7 +388,7 @@ func (p *protocolLifecycleFixture) resumeAndCancelWith(
 		canceled.Run.ID != p.started.RunID ||
 		canceled.Run.Status != protocol.RunStatusFinished ||
 		canceled.Run.Outcome == nil ||
-		canceled.Run.Outcome.Type != protocol.OutcomeCanceled {
+		canceled.Run.Outcome.Type != runoutcome.Canceled {
 		p.t.Fatalf("runs.cancel result = %+v, want finished(canceled) root", canceled)
 	}
 	waitForRunEvents(p.t, resumeEventsDone, "canceled segment")
@@ -411,7 +412,7 @@ func (p *protocolLifecycleFixture) assertColdState() {
 	}
 	if recovered.Status != protocol.RunStatusFinished ||
 		recovered.Outcome == nil ||
-		recovered.Outcome.Type != protocol.OutcomeCanceled ||
+		recovered.Outcome.Type != runoutcome.Canceled ||
 		recovered.ActiveSegmentID != "" {
 		p.t.Fatalf("cold run = %+v, want finished(canceled) without active segment", recovered)
 	}

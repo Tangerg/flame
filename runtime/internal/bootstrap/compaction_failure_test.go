@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -74,7 +75,7 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 	}
 	outcome := finished.Value.(*protocol.RunRef).Outcome
 	completionFailure := (&chatclient.OutputCompletionError{FinishReason: chat.FinishReasonLength}).Error()
-	if outcome == nil || outcome.Type != protocol.OutcomeFailed || outcome.Error == nil ||
+	if outcome == nil || outcome.Type != runoutcome.Failed || outcome.Error == nil ||
 		!strings.Contains(outcome.Error.Detail, completionFailure) {
 		t.Fatalf("Run outcome = %+v, want incomplete summary failure", outcome)
 	}

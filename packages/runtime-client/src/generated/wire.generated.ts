@@ -14,7 +14,7 @@ export const PROTOCOL_VERSION = "2026-12-05.1";
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 34;
 
-export const GOAL_WORKFLOW = "flame.goal-workflow.v1";
+export const GOAL_WORKFLOW = "flame.goal-workflow.v2";
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
 
@@ -347,8 +347,6 @@ export type ArtifactOutcome =
   | { type: "failed"; error: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" | "model_call_limit" }; unresolvedEffects?: UnresolvedEffect[] }
   | { type: "canceled"; detail?: string; unresolvedEffects?: UnresolvedEffect[] }
   | { type: "lost"; loss: RunLoss; unresolvedEffects?: UnresolvedEffect[] };
-
-export type ArtifactOutcomeType = "completed" | "timedOut" | "failed" | "canceled" | "lost";
 
 export interface ArtifactProblem {
   detail?: string;
@@ -2849,7 +2847,6 @@ export const WIRE_ENUMS = {
   ApprovalRuleDecision: ["allow", "deny"],
   ApprovalRuleScope: ["session", "workspace", "global"],
   ApprovalSubjectType: ["all", "exact", "glob"],
-  ArtifactOutcomeType: ["completed", "timedOut", "failed", "canceled", "lost"],
   ArtifactProblemType: ["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"],
   CancelRunResponseType: ["root", "child"],
   CapabilityRequirementType: ["feature", "interruptType", "runtimeTopic"],

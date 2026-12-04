@@ -15,6 +15,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	flameruntime "github.com/Tangerg/flame/runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
@@ -258,7 +259,7 @@ func (f liveDeepSeekFixture) getCompletedRun(t *testing.T, runID string) *protoc
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != protocol.RunStatusFinished || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+	if run.Status != protocol.RunStatusFinished || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run %s = %+v, want completed", runID, run)
 	}
 	return run

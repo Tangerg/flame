@@ -12,6 +12,7 @@ import (
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 )
 
@@ -94,7 +95,7 @@ func (c *connector) advanceIssue(ctx context.Context, client *runtimeclient.Clie
 		if current.Status != protocol.RunStatusFinished {
 			return false, nil
 		}
-		if current.Outcome == nil || current.Outcome.Type != protocol.OutcomeCompleted {
+		if current.Outcome == nil || current.Outcome.Type != runoutcome.Completed {
 			work.Status, work.Reason = issueBlocked, "The original Run did not complete."
 			return true, nil
 		}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -231,7 +232,7 @@ func TestAcceptedContinuationDoesNotRepeatAnUnacknowledgedTool(t *testing.T) {
 	runID := bindings[0].RootRunID()
 	waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, runID.String())
 	result, err := api.GetRun(t.Context(), protocol.GetRunRequest{RunID: runID.String()})
-	if err != nil || result.Outcome == nil || result.Outcome.Type != protocol.OutcomeLost {
+	if err != nil || result.Outcome == nil || result.Outcome.Type != runoutcome.Lost {
 		t.Fatalf("unacknowledged attempt must conclude as lost: %+v, %v", result, err)
 	}
 	assertExecutedOnce()
@@ -295,7 +296,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 		t.Fatalf("changed Resume accepted=%v", failure)
 	}
 	value, err := api.GetRun(t.Context(), protocol.GetRunRequest{RunID: accepted.RootRunID().String()})
-	if err != nil || value.Outcome == nil || value.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || value.Outcome == nil || value.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("revived run=%+v, outcome=%+v, %v", value, value.Outcome, err)
 	}
 

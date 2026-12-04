@@ -2,50 +2,50 @@
 // Numeric and cross-field constraints remain in schema.json and the business owner.
 import type { JSONNumber } from "@frame/sdk/json";
 
-export type DecideV1Input = Request;
+export type DecideV2Input = Request;
 
-export interface DecideV1InputGoalworkflowValue {
+export interface DecideV2InputGoalworkflowValue {
   explanation?: string;
   objective: string;
-  outcome?: string;
-  reason?: string;
+  outcome?: "completed" | "timedOut" | "failed" | "canceled" | "lost";
+  reason?: "stoppedByUser" | "runtimeRestarted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
   status: string;
 }
 
-export type DecideV1Output = Decision;
+export type DecideV2Output = Decision;
 
-export interface DecideV1OutputGoalworkflowValue {
+export interface DecideV2OutputGoalworkflowValue {
   explanation?: string;
   objective: string;
-  outcome?: string;
-  reason?: string;
+  outcome?: "completed" | "timedOut" | "failed" | "canceled" | "lost";
+  reason?: "stoppedByUser" | "runtimeRestarted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
   status: string;
 }
 
 export interface Decision {
   instructions?: string;
-  next?: DecideV1OutputGoalworkflowValue;
+  next?: DecideV2OutputGoalworkflowValue;
   refusal?: string;
 }
 
 export interface Request {
-  current?: DecideV1InputGoalworkflowValue;
+  current?: DecideV2InputGoalworkflowValue;
   explanation?: string;
   objective?: string;
   ordinal?: JSONNumber;
-  outcome?: string;
-  reason?: string;
+  outcome?: "completed" | "timedOut" | "failed" | "canceled" | "lost";
+  reason?: "stoppedByUser" | "runtimeRestarted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
   signal: string;
 }
 
 export interface MethodInputs {
-  "flame.goal-workflow/decide.v1": DecideV1Input;
+  "flame.goal-workflow/decide.v2": DecideV2Input;
 }
 export interface MethodOutputs {
-  "flame.goal-workflow/decide.v1": DecideV1Output;
+  "flame.goal-workflow/decide.v2": DecideV2Output;
 }
 export const METHODS = {
-  ["flame.goal-workflow/decide.v1"]: { kind: "query", target: "installation" },
+  ["flame.goal-workflow/decide.v2"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.goal-workflow.v1", ["scope"]: "installation", contract: "11de8d5905b984aff6a1e24f200078102f975f5df7835420455bd8aba50889e5" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.UmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"current\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"ordinal\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"outcome\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"signal\":{\"type\":\"string\"}},\"required\":[\"signal\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\":{\"additionalProperties\":false,\"properties\":{\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"outcome\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"objective\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"current\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"ordinal\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"outcome\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"signal\":{\"type\":\"string\"}},\"required\":[\"signal\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.goal-workflow/decide.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.RGVjaXNpb24\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"type\":\"string\"},\"next\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\":{\"additionalProperties\":false,\"properties\":{\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"outcome\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"objective\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"instructions\":{\"type\":\"string\"},\"next\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.goal-workflow.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.goal-workflow.v2", ["scope"]: "installation", contract: "ae2b775e49ae9348dbecee4723fc6a875ba6c6c880397541f93671f8e9dd69a7" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.UmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"current\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"ordinal\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"outcome\":{\"allOf\":[{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"]}],\"type\":\"string\"},\"reason\":{\"allOf\":[{\"enum\":[\"stoppedByUser\",\"runtimeRestarted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"]}],\"type\":\"string\"},\"signal\":{\"type\":\"string\"}},\"required\":[\"signal\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\":{\"additionalProperties\":false,\"properties\":{\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"outcome\":{\"allOf\":[{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"]}],\"type\":\"string\"},\"reason\":{\"allOf\":[{\"enum\":[\"stoppedByUser\",\"runtimeRestarted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"]}],\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"objective\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"current\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"ordinal\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"outcome\":{\"allOf\":[{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"]}],\"type\":\"string\"},\"reason\":{\"allOf\":[{\"enum\":[\"stoppedByUser\",\"runtimeRestarted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"]}],\"type\":\"string\"},\"signal\":{\"type\":\"string\"}},\"required\":[\"signal\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.goal-workflow/decide.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.RGVjaXNpb24\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"type\":\"string\"},\"next\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\":{\"additionalProperties\":false,\"properties\":{\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"outcome\":{\"allOf\":[{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"]}],\"type\":\"string\"},\"reason\":{\"allOf\":[{\"enum\":[\"stoppedByUser\",\"runtimeRestarted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"]}],\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"objective\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"instructions\":{\"type\":\"string\"},\"next\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.goal-workflow.v2\",\"scope\":\"installation\"}";

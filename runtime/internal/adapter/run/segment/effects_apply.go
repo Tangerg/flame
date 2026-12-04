@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
@@ -175,7 +176,7 @@ func (e *Effects) applyState(ctx context.Context, commit runs.EventCommit) error
 		if finished.Lineage().IsChild() {
 			return nil
 		}
-		if ending, ok := finished.Ending(); ok && ending.Outcome() == run.OutcomeCompleted {
+		if ending, ok := finished.Ending(); ok && ending.Outcome() == runoutcome.Completed {
 			if err := e.captureMaintenance(ctx, finished.SessionID(), finished.ID()); err != nil {
 				return fmt.Errorf("segment: capture completed Run maintenance: %w", err)
 			}

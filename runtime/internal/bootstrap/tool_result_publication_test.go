@@ -17,6 +17,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -117,7 +118,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "offloaded Tool result")
 	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run did not complete: %+v, %v", finished, err)
 	}
 	published, err := stores.ToolResults.List(ctx, testsupport.MustSessionID(session.ID))

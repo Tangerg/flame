@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
@@ -59,7 +60,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		closedAt := openedAt.Add(time.Second)
 		artifact.Runs = append(artifact.Runs, protocol.ArtifactRun{
 			ID: id, SessionID: sessionID, Provider: provider, Model: model,
-			Outcome: protocol.ArtifactOutcome{Type: protocol.ArtifactOutcomeCompleted},
+			Outcome: protocol.ArtifactOutcome{Type: runoutcome.Completed},
 			Capabilities: &protocol.RunCapabilities{
 				RequiredFeatures: []protocol.RunCapabilityFeature{}, InterruptTypes: []protocol.InterruptType{},
 			},
@@ -114,7 +115,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	artifact.Runs = append(artifact.Runs, protocol.ArtifactRun{
 		ID: childID, SessionID: sessionID, Provider: provider, Model: model,
 		SpawnedByItemID: spawnItem, ParentRunID: artifact.Runs[0].ID, RootRunID: artifact.Runs[0].ID,
-		Outcome:   protocol.ArtifactOutcome{Type: protocol.ArtifactOutcomeCompleted},
+		Outcome:   protocol.ArtifactOutcome{Type: runoutcome.Completed},
 		CreatedAt: boundary, UpdatedAt: boundary, FinishedAt: boundary,
 	})
 	discovery, err := client.Discover(t.Context(), protocol.CallOptions{})

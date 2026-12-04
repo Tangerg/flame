@@ -15,6 +15,7 @@ import (
 
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/scope/core/chat"
@@ -125,7 +126,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 			}
 		}
 		run, err := client.GetRun(ctx, protocol.GetRunRequest{RunID: ack.RunID}, protocol.CallOptions{})
-		if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+		if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("%s ended without an observed tool result: %+v %v", key, run, err)
 		}
 		select {

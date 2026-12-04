@@ -166,7 +166,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 			t.Fatal(err)
 		}
 		paused, found := head.Goal()
-		if !found || paused.IncarnationID() != original.IncarnationID() || paused.Revision() != 2 || paused.Status() != goal.StatusPaused || paused.Reason().Code() != goal.ReasonRunNotCompleted || paused.Used().Runs != 1 {
+		if !found || paused.IncarnationID() != original.IncarnationID() || paused.Revision() != 2 || paused.Status() != goal.StatusPaused || paused.Reason().Code() != goalworkflow.GoalReasonRunNotCompleted || paused.Used().Runs != 1 {
 			t.Fatalf("the original author did not consume its own terminal evidence: %+v", paused.Snapshot())
 		}
 		if err := cfg.stores.Runs.Terminalize(ctx, finished, ""); err == nil {
@@ -179,6 +179,15 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		settled, err := calls.DecideGoal(ctx, issued.Source, terminal)
 		if err != nil || settled.Source != issued.Source || settled.Next == nil || settled.Next.Reason != goalworkflow.GoalReasonRunNotCompleted {
 			t.Fatalf("original author did not resume its receipt: %+v %v", settled, err)
+		}
+		for _, invalid := range []goalworkflow.Request{
+			{Signal: goalworkflow.TerminalRun, Current: issued.Next},
+			{Signal: goalworkflow.Pause, Current: issued.Next, Reason: goalworkflow.GoalReasonRunNotCompleted},
+		} {
+			d, err := calls.DecideGoal(ctx, issued.Source, invalid)
+			if err != nil || d.Refusal != goalworkflow.Invalid || d.Next != nil {
+				t.Errorf("%s without supporting evidence produced %+v (%v)", invalid.Signal, d.Decision, err)
+			}
 		}
 
 	})

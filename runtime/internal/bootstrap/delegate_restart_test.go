@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
@@ -105,7 +106,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bBefore.Status != protocol.RunStatusFinished || bBefore.Outcome == nil || bBefore.Outcome.Type != protocol.OutcomeCompleted {
+	if bBefore.Status != protocol.RunStatusFinished || bBefore.Outcome == nil || bBefore.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("sibling B before restart = %+v", bBefore)
 	}
 	if err := first.Close(); err != nil {
@@ -158,9 +159,9 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 		t.Fatalf("restored tree has %d Runs, want 3", len(finished.Data))
 	}
 	for _, value := range finished.Data {
-		wantOutcome := protocol.OutcomeCompleted
+		wantOutcome := runoutcome.Completed
 		if value.ID == canceledRunID {
-			wantOutcome = protocol.OutcomeCanceled
+			wantOutcome = runoutcome.Canceled
 		}
 		if value.Status != protocol.RunStatusFinished || value.Outcome == nil || value.Outcome.Type != wantOutcome {
 			diagnostic, _ := json.Marshal(value)
@@ -289,7 +290,7 @@ func reportCompletedChildren(events iter.Seq2[protocol.RunEvent, error], root st
 
 func completedChild(event protocol.RunEvent, root string) bool {
 	return event.RunID != root && event.Event.Type == runevent.SegmentFinished &&
-		event.Event.Run.Outcome != nil && event.Event.Run.Outcome.Type == protocol.OutcomeCompleted
+		event.Event.Run.Outcome != nil && event.Event.Run.Outcome.Type == runoutcome.Completed
 }
 
 type delegateRestartModel struct{ chat.Model }
@@ -427,9 +428,9 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 		t.Fatalf("waiting sibling tree has %d Runs, want 3", len(finished.Data))
 	}
 	for _, value := range finished.Data {
-		want := protocol.OutcomeCompleted
+		want := runoutcome.Completed
 		if value.ID == canceledRunID {
-			want = protocol.OutcomeCanceled
+			want = runoutcome.Canceled
 		}
 		if value.Status != protocol.RunStatusFinished || value.Outcome == nil || value.Outcome.Type != want {
 			diagnostic, _ := json.Marshal(value)

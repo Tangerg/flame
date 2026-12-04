@@ -19,6 +19,7 @@
 
 Runtime Protocol `2026-12-05.1` uses the Frame 0.9 browser control protocol and returns recent Items in `sessions.snapshot`.
 MCP server requests and responses carry `handshakeSeconds` as a whole number. Zero clears the handshake deadline. Omit the field on update to preserve the current timeout.
+Go consumers use `runoutcome.Kind` for terminal Run records, portable artifacts and Goal evidence. The `flame.goal-workflow.v2` capability publishes the same outcome vocabulary and the pause reasons defined by `goalworkflow`.
 Pass a returned `beforeItems` cursor to `items.list` with the same Session scope
 and descending order to read earlier Items. Both reads accept `itemByteLimit`.
 Item pages include the full Run references they need. Browse the complete Run

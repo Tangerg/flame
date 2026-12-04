@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 )
@@ -33,7 +34,7 @@ func TestRunReadRefusesMismatchedEndingEvidence(t *testing.T) {
 	waitForRunEvents(t, collectRunEvents(stream), "terminal Run")
 	query := protocol.GetRunRequest{RunID: started.RunID}
 	before, err := api.GetRun(ctx, query)
-	if err != nil || before.Outcome == nil || before.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || before.Outcome == nil || before.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("original Run = %+v, %v", before, err)
 	}
 
@@ -42,7 +43,7 @@ func TestRunReadRefusesMismatchedEndingEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = db.ExecContext(ctx, "UPDATE runs SET outcome = ?, ending = ? WHERE run_id = ?",
-		protocol.OutcomeCanceled, `{"detail":"canceled","loss":{"reason":"restart"}}`, started.RunID)
+		runoutcome.Canceled, `{"detail":"canceled","loss":{"reason":"restart"}}`, started.RunID)
 	if err := errors.Join(err, db.Close()); err != nil {
 		t.Fatal(err)
 	}

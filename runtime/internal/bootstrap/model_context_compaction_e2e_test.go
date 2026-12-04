@@ -15,6 +15,7 @@ import (
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -86,7 +87,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		t.Fatal(err)
 	}
 	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil ||
-		finished.Outcome.Type != protocol.OutcomeCompleted {
+		finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run = %+v, want completed", finished)
 	}
 	if summary, found := compactionSummaryFromEvents(events); !found || summary != longContextCompactionSummary {
@@ -108,7 +109,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		t.Fatal(err)
 	}
 	if secondFinished.Status != protocol.RunStatusFinished || secondFinished.Outcome == nil ||
-		secondFinished.Outcome.Type != protocol.OutcomeCompleted {
+		secondFinished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("fresh Run after compaction = %+v, want completed", secondFinished)
 	}
 	mainCalls, summaryCalls, compactedMainCalls, summaryAtMainCalls := model.Snapshot()

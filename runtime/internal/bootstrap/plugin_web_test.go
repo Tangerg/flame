@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -111,7 +112,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 		}
 	}
 	run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.Value.(*protocol.StartRunResponse).RunID}, "").(*protocol.RunRef)
-	if run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted || failureText.Load().(string) != typed.Failure.Message {
+	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || failureText.Load().(string) != typed.Failure.Message {
 		t.Fatalf("installed refusal parity: %+v typed=%+v model=%s", run, typed.Failure, failureText.Load())
 	}
 }

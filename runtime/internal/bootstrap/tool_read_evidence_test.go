@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
@@ -49,7 +50,7 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	}
 	waitForRunEvents(t, collectRunEvents(events), "mutation read evidence")
 	ended, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || ended.Outcome == nil || ended.Outcome.Type != protocol.OutcomeCompleted || len(script.results) != len(script.steps) {
+	if err != nil || ended.Outcome == nil || ended.Outcome.Type != runoutcome.Completed || len(script.results) != len(script.steps) {
 		t.Fatalf("Run=%+v error=%v results=%+v", ended, err, script.results)
 	}
 	if content, err := os.ReadFile(path); err != nil || string(content) != "finished\n" {

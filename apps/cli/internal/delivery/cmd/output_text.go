@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 const maxToolOutputLines = 12
@@ -424,7 +425,7 @@ func (t *textRenderer) segmentFinished(runID string, event conversation.SegmentF
 
 func (t *textRenderer) finished(run conversation.Run) {
 	t.blank()
-	if run.Outcome.Status != protocol.OutcomeCompleted {
+	if run.Outcome.Status != runoutcome.Completed {
 		msg := string(run.Outcome.Status)
 		if detail := run.Outcome.Explanation(); detail != "" {
 			msg += ": " + detail

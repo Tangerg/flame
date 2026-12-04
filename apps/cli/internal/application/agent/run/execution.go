@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 // ErrViewDetached ends observation while leaving the Runtime-owned Run available to other clients.
@@ -398,7 +399,7 @@ func (o *OutcomeError) Error() string {
 }
 
 func errorForOutcome(outcome conversation.Outcome) error {
-	if outcome.Status == protocol.OutcomeCompleted {
+	if outcome.Status == runoutcome.Completed {
 		return nil
 	}
 	return &OutcomeError{Outcome: outcome}

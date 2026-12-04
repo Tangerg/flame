@@ -9,6 +9,7 @@ import (
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
@@ -56,7 +57,7 @@ func testRunModelLeaseRelease(t *testing.T, stopDuringCall bool) {
 	} else {
 		waitForRunEvents(t, collectRunEvents(events), "the completed Run's observation")
 		finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("Run did not complete: %+v", finished)
 		}
 	}

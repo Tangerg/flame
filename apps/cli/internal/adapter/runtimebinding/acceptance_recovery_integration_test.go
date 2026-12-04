@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 type lostOpeningAcknowledgements struct {
@@ -105,7 +106,7 @@ func TestOneShotQueriesAcceptedStartAndResumeAfterDeliveryExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, found := snapshot.LatestRun()
-	if !found || root.ID != startReceipt.RunID || root.Status != protocol.RunStatusFinished || root.Outcome.Status != protocol.OutcomeCompleted || len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 {
+	if !found || root.ID != startReceipt.RunID || root.Status != protocol.RunStatusFinished || root.Outcome.Status != runoutcome.Completed || len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 {
 		t.Fatalf("cold recovery did not complete the original tree: %+v", snapshot)
 	}
 }

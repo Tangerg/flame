@@ -18,6 +18,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -180,7 +181,7 @@ func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "corrected denial")
 	finished, err := client.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID}, callOptions)
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run after corrected denial = %+v, %v", finished, err)
 	}
 }
@@ -296,7 +297,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(snapshot.Runs) != 1 || snapshot.Runs[0].Status != protocol.RunStatusFinished || snapshot.Runs[0].Outcome == nil || snapshot.Runs[0].Outcome.Type != protocol.OutcomeCompleted || script.calls.Load() != 2 {
+			if len(snapshot.Runs) != 1 || snapshot.Runs[0].Status != protocol.RunStatusFinished || snapshot.Runs[0].Outcome == nil || snapshot.Runs[0].Outcome.Type != runoutcome.Completed || script.calls.Load() != 2 {
 				t.Fatalf("edited approval run did not settle: %+v, model calls=%d", snapshot.Runs, script.calls.Load())
 			}
 			var settled protocol.Item

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
@@ -156,7 +157,7 @@ func encodeRunEnding(ending rundomain.Ending) (outcome, encoded string, err erro
 	var row any
 	switch ending := ending.(type) {
 	case rundomain.Completed:
-		return string(rundomain.OutcomeCompleted), "", nil
+		return string(runoutcome.Completed), "", nil
 	case rundomain.Canceled:
 		row = runEndingDetailRow{Detail: ending.Detail}
 	case rundomain.TimedOut:
@@ -178,14 +179,14 @@ func encodeRunEnding(ending rundomain.Ending) (outcome, encoded string, err erro
 	return string(ending.Outcome()), string(data), nil
 }
 
-func decodeRunEnding(outcome rundomain.Outcome, encoded string) (rundomain.Ending, error) {
+func decodeRunEnding(outcome runoutcome.Kind, encoded string) (rundomain.Ending, error) {
 	switch outcome {
-	case rundomain.OutcomeCompleted:
+	case runoutcome.Completed:
 		if encoded != "" {
 			return nil, errors.New("a completed Run stores ending facts")
 		}
 		return rundomain.Completed{}, nil
-	case rundomain.OutcomeCanceled, rundomain.OutcomeTimedOut:
+	case runoutcome.Canceled, runoutcome.TimedOut:
 		var row *runEndingDetailRow
 		if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
 			return nil, err
@@ -193,11 +194,11 @@ func decodeRunEnding(outcome rundomain.Outcome, encoded string) (rundomain.Endin
 		if row == nil {
 			return nil, errors.New("Run ending detail must be an object")
 		}
-		if outcome == rundomain.OutcomeCanceled {
+		if outcome == runoutcome.Canceled {
 			return rundomain.Canceled{Detail: row.Detail}, nil
 		}
 		return rundomain.TimedOut{Detail: row.Detail}, nil
-	case rundomain.OutcomeFailed:
+	case runoutcome.Failed:
 		var row runFailureRow
 		if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
 			return nil, err
@@ -210,7 +211,7 @@ func decodeRunEnding(outcome rundomain.Outcome, encoded string) (rundomain.Endin
 			return nil, err
 		}
 		return rundomain.Failed{Failure: failure}, nil
-	case rundomain.OutcomeLost:
+	case runoutcome.Lost:
 		var row runLossRow
 		if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
 			return nil, err
@@ -376,7 +377,7 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 		if !r.ActiveSegmentID.IsZero() {
 			return nil, errors.New("a terminal Run stores an active Segment")
 		}
-		ending, err := decodeRunEnding(rundomain.Outcome(r.Outcome), r.Ending)
+		ending, err := decodeRunEnding(runoutcome.Kind(r.Outcome), r.Ending)
 		if err != nil {
 			return nil, fmt.Errorf("decode ending: %w", err)
 		}

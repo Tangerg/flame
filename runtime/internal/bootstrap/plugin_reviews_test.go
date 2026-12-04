@@ -18,6 +18,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 
@@ -338,7 +339,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 		t.Fatalf("known revision refusal lost its Tool failure classification: %+v", item.Error)
 	}
 	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: stale}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("known revision refusal became uncertain execution: %+v", finished)
 	}
 	assertReviewCLIEntrances(t, r, installed, session.ID, read, toolResult(read, "reviews_list_reviews").Tool.Result, item.Tool.Result)

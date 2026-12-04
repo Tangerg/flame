@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
@@ -71,7 +72,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		waitForRunEvents(t, collectRunEvents(events), "Plan boundary")
 		waitForProtocolRunTerminal(t, ctx, api, result.RunID)
 		finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: result.RunID})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("Plan Run did not complete: %+v, %v", finished, err)
 		}
 		if step != "" && nextPlan.Load() != nil {

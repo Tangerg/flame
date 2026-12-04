@@ -24,6 +24,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -320,7 +321,7 @@ func waitForIssueRun(t *testing.T, r *poMCPRuntime, id string) {
 	for {
 		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
 		if run.Status == protocol.RunStatusFinished {
-			if run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+			if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 				t.Fatalf("the original accepted Run did not complete: %+v", run.Outcome)
 			}
 			return

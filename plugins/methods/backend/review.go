@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/plugins/methods/internal/wire"
 )
 
@@ -172,7 +173,7 @@ func readReviewEvidence(ctx context.Context, host *runtimeclient.Client, slot re
 		return evidence, nil
 	}
 	evidence.Status = reviewFailed
-	if run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+	if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 		return evidence, nil
 	}
 	items, err := runItems(ctx, host, run.ID, options)

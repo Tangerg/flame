@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "DecideV1Input": {
+    "DecideV2Input": {
       "$ref": "#/$defs/Request"
     },
-    "DecideV1InputGoalworkflowValue": {
+    "DecideV2InputGoalworkflowValue": {
       "additionalProperties": false,
       "properties": {
         "explanation": {
@@ -14,9 +14,33 @@
           "type": "string"
         },
         "outcome": {
+          "allOf": [
+            {
+              "enum": [
+                "completed",
+                "timedOut",
+                "failed",
+                "canceled",
+                "lost"
+              ]
+            }
+          ],
           "type": "string"
         },
         "reason": {
+          "allOf": [
+            {
+              "enum": [
+                "stoppedByUser",
+                "runtimeRestarted",
+                "runStartFailed",
+                "awaitingInput",
+                "terminalOutcomeMissing",
+                "runNotCompleted",
+                "blockedByModel"
+              ]
+            }
+          ],
           "type": "string"
         },
         "status": {
@@ -29,10 +53,10 @@
       ],
       "type": "object"
     },
-    "DecideV1Output": {
+    "DecideV2Output": {
       "$ref": "#/$defs/Decision"
     },
-    "DecideV1OutputGoalworkflowValue": {
+    "DecideV2OutputGoalworkflowValue": {
       "additionalProperties": false,
       "properties": {
         "explanation": {
@@ -42,9 +66,33 @@
           "type": "string"
         },
         "outcome": {
+          "allOf": [
+            {
+              "enum": [
+                "completed",
+                "timedOut",
+                "failed",
+                "canceled",
+                "lost"
+              ]
+            }
+          ],
           "type": "string"
         },
         "reason": {
+          "allOf": [
+            {
+              "enum": [
+                "stoppedByUser",
+                "runtimeRestarted",
+                "runStartFailed",
+                "awaitingInput",
+                "terminalOutcomeMissing",
+                "runNotCompleted",
+                "blockedByModel"
+              ]
+            }
+          ],
           "type": "string"
         },
         "status": {
@@ -64,7 +112,7 @@
           "type": "string"
         },
         "next": {
-          "$ref": "#/$defs/DecideV1OutputGoalworkflowValue"
+          "$ref": "#/$defs/DecideV2OutputGoalworkflowValue"
         },
         "refusal": {
           "type": "string"
@@ -76,7 +124,7 @@
       "additionalProperties": false,
       "properties": {
         "current": {
-          "$ref": "#/$defs/DecideV1InputGoalworkflowValue"
+          "$ref": "#/$defs/DecideV2InputGoalworkflowValue"
         },
         "explanation": {
           "type": "string"
@@ -94,9 +142,33 @@
           "type": "integer"
         },
         "outcome": {
+          "allOf": [
+            {
+              "enum": [
+                "completed",
+                "timedOut",
+                "failed",
+                "canceled",
+                "lost"
+              ]
+            }
+          ],
           "type": "string"
         },
         "reason": {
+          "allOf": [
+            {
+              "enum": [
+                "stoppedByUser",
+                "runtimeRestarted",
+                "runStartFailed",
+                "awaitingInput",
+                "terminalOutcomeMissing",
+                "runNotCompleted",
+                "blockedByModel"
+              ]
+            }
+          ],
           "type": "string"
         },
         "signal": {

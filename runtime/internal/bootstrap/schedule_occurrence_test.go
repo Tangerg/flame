@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -115,7 +116,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, accepted)
 	run, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: accepted})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("repaired occurrence did not run: %+v, %v", run, err)
 	}
 }
@@ -198,7 +199,7 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, runID)
 	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("captured scheduled Run did not complete: %+v, %v", finished, err)
 	}
 	page := readSchedulePage(r, protocol.PageQuery{})

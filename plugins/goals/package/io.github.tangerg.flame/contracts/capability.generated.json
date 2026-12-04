@@ -27,9 +27,33 @@
                 "type": "integer"
               },
               "outcome": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "completed",
+                      "timedOut",
+                      "failed",
+                      "canceled",
+                      "lost"
+                    ]
+                  }
+                ],
                 "type": "string"
               },
               "reason": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "stoppedByUser",
+                      "runtimeRestarted",
+                      "runStartFailed",
+                      "awaitingInput",
+                      "terminalOutcomeMissing",
+                      "runNotCompleted",
+                      "blockedByModel"
+                    ]
+                  }
+                ],
                 "type": "string"
               },
               "signal": {
@@ -51,9 +75,33 @@
                 "type": "string"
               },
               "outcome": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "completed",
+                      "timedOut",
+                      "failed",
+                      "canceled",
+                      "lost"
+                    ]
+                  }
+                ],
                 "type": "string"
               },
               "reason": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "stoppedByUser",
+                      "runtimeRestarted",
+                      "runStartFailed",
+                      "awaitingInput",
+                      "terminalOutcomeMissing",
+                      "runNotCompleted",
+                      "blockedByModel"
+                    ]
+                  }
+                ],
                 "type": "string"
               },
               "status": {
@@ -89,9 +137,33 @@
             "type": "integer"
           },
           "outcome": {
+            "allOf": [
+              {
+                "enum": [
+                  "completed",
+                  "timedOut",
+                  "failed",
+                  "canceled",
+                  "lost"
+                ]
+              }
+            ],
             "type": "string"
           },
           "reason": {
+            "allOf": [
+              {
+                "enum": [
+                  "stoppedByUser",
+                  "runtimeRestarted",
+                  "runStartFailed",
+                  "awaitingInput",
+                  "terminalOutcomeMissing",
+                  "runNotCompleted",
+                  "blockedByModel"
+                ]
+              }
+            ],
             "type": "string"
           },
           "signal": {
@@ -104,7 +176,7 @@
         "type": "object"
       },
       "kind": "query",
-      "name": "flame.goal-workflow/decide.v1",
+      "name": "flame.goal-workflow/decide.v2",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9nb2Fsd29ya2Zsb3c.RGVjaXNpb24": {
@@ -132,9 +204,33 @@
                 "type": "string"
               },
               "outcome": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "completed",
+                      "timedOut",
+                      "failed",
+                      "canceled",
+                      "lost"
+                    ]
+                  }
+                ],
                 "type": "string"
               },
               "reason": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "stoppedByUser",
+                      "runtimeRestarted",
+                      "runStartFailed",
+                      "awaitingInput",
+                      "terminalOutcomeMissing",
+                      "runNotCompleted",
+                      "blockedByModel"
+                    ]
+                  }
+                ],
                 "type": "string"
               },
               "status": {
@@ -167,6 +263,6 @@
     }
   ],
   "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.goal-workflow.v1",
+  "reference": "flame.goal-workflow.v2",
   "scope": "installation"
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
@@ -13,21 +14,16 @@ import (
 )
 
 func registerArtifactUnions(s *Shapes) {
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.ArtifactOutcome](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.ArtifactOutcomeCompleted), Optional: []string{"unresolvedEffects"}},
-			{
-				Tag: string(protocol.ArtifactOutcomeTimedOut), Required: []string{"error"}, Optional: []string{"unresolvedEffects"},
-				AllowedValues: allowedArtifactProblemTypes(protocol.ArtifactProblemTimeout),
-			}, {
-				Tag: string(protocol.ArtifactOutcomeFailed), Required: []string{"error"}, Optional: []string{"unresolvedEffects"},
-				AllowedValues: allowedArtifactProblemTypes(protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemRateLimited, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemTimeout, protocol.ArtifactProblemProviderUnavailable, protocol.ArtifactProblemProviderRejected, protocol.ArtifactProblemModelCallLimit),
-			},
-			{Tag: string(protocol.ArtifactOutcomeCanceled), Optional: []string{"detail", "unresolvedEffects"}},
-			{Tag: string(protocol.ArtifactOutcomeLost), Required: []string{"loss"}, Optional: []string{"unresolvedEffects"}},
-		},
-	})
+	variants := runOutcomeVariants()
+	for i, variant := range variants {
+		switch runoutcome.Kind(variant.Tag) {
+		case runoutcome.TimedOut:
+			variants[i].AllowedValues = allowedArtifactProblemTypes(protocol.ArtifactProblemTimeout)
+		case runoutcome.Failed:
+			variants[i].AllowedValues = allowedArtifactProblemTypes(protocol.ArtifactProblemInternalError, protocol.ArtifactProblemAgentStuck, protocol.ArtifactProblemRateLimited, protocol.ArtifactProblemInvalidCredentials, protocol.ArtifactProblemTimeout, protocol.ArtifactProblemProviderUnavailable, protocol.ArtifactProblemProviderRejected, protocol.ArtifactProblemModelCallLimit)
+		}
+	}
+	s.union(UnionSpec{GoType: typeOf[protocol.ArtifactOutcome](), Variants: variants})
 
 	itemIdentityFields := []string{"id", "runId", "status"}
 	createdItemFields := slices.Concat(itemIdentityFields, []string{"createdAt"})

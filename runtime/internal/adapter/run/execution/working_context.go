@@ -10,10 +10,10 @@ import (
 
 	hookdata "github.com/Tangerg/flame/packages/go-sdk/hook"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
@@ -250,7 +250,7 @@ func (w *WorkingContextComposer) NotifyWaiting(
 func (w *WorkingContextComposer) NotifyStopped(
 	ctx context.Context,
 	sessionID identity.SessionID, cwd string,
-	outcome run.Outcome,
+	outcome runoutcome.Kind,
 ) error {
 	ctx, cancel := context.WithTimeout(ctx, auxiliaryOperationTimeout)
 	defer cancel()

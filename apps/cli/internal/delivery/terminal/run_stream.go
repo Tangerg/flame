@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/term"
 )
 
@@ -333,13 +334,13 @@ func (r *runs) settleObservedRun() {
 
 func outcomeNotification(outcome conversation.Outcome) string {
 	switch outcome.Status {
-	case protocol.OutcomeCompleted:
+	case runoutcome.Completed:
 		return "flame run completed"
-	case protocol.OutcomeCanceled:
+	case runoutcome.Canceled:
 		return "flame run canceled"
-	case protocol.OutcomeTimedOut:
+	case runoutcome.TimedOut:
 		return "flame run stopped: " + string(outcome.Status)
-	case protocol.OutcomeFailed, protocol.OutcomeLost:
+	case runoutcome.Failed, runoutcome.Lost:
 		return "flame run failed"
 	default:
 		return ""

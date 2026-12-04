@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
@@ -274,16 +275,16 @@ func portableCapabilitiesFromArtifact(path string, wire *protocol.RunCapabilitie
 
 func portableEndingFromArtifact(path string, outcome protocol.ArtifactOutcome) (run.Ending, error) {
 	switch outcome.Type {
-	case protocol.ArtifactOutcomeCompleted:
+	case runoutcome.Completed:
 		return run.Completed{}, nil
-	case protocol.ArtifactOutcomeCanceled:
+	case runoutcome.Canceled:
 		return run.Canceled{Detail: outcome.Detail}, nil
-	case protocol.ArtifactOutcomeTimedOut:
+	case runoutcome.TimedOut:
 		if outcome.Error == nil {
 			return nil, invalidArtifact(path+".error", "is required")
 		}
 		return run.TimedOut{Detail: outcome.Error.Detail}, nil
-	case protocol.ArtifactOutcomeFailed:
+	case runoutcome.Failed:
 		failure, err := portableRunFailureFromArtifact(path+".error", outcome.Error)
 		if err != nil {
 			return nil, err
@@ -292,7 +293,7 @@ func portableEndingFromArtifact(path string, outcome protocol.ArtifactOutcome) (
 			return nil, invalidArtifact(path+".error", "is required")
 		}
 		return run.Failed{Failure: *failure}, nil
-	case protocol.ArtifactOutcomeLost:
+	case runoutcome.Lost:
 		if outcome.Loss == nil {
 			return nil, invalidArtifact(path+".loss", "is required")
 		}

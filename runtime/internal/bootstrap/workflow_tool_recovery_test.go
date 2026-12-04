@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -96,7 +97,7 @@ func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 	requireCompletion := func(id string) {
 		t.Helper()
 		finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: id})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("Run %s did not complete: %+v, %v", id, finished, err)
 		}
 	}

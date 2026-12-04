@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
@@ -63,7 +64,7 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 		}
 		waitForRunEvents(t, collectRunEvents(events), "plan author")
 		terminal, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: start.RunID})
-		if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != protocol.OutcomeCompleted {
+		if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("run=%+v, %v", terminal, err)
 		}
 	}
@@ -117,7 +118,7 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "tool preparation failures")
 	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted || script.calls.Load() != 3 {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || script.calls.Load() != 3 {
 		diagnostic, _ := json.Marshal(finished)
 		t.Fatalf("preparation failure stopped continuation: calls=%d, run=%s, error=%v", script.calls.Load(), diagnostic, err)
 	}

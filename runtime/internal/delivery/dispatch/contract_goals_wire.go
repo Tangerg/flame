@@ -1,7 +1,9 @@
 package dispatch
 
 import (
+	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 )
 
@@ -21,30 +23,28 @@ func registerGoalConditions(s *Shapes) {
 		}, {
 			When:          whenEquals("status", string(protocol.GoalPaused)),
 			Required:      []string{"reason"},
-			AllowedValues: allowedGoalReasonCodes(protocol.GoalReasonStoppedByUser, protocol.GoalReasonRuntimeRestarted, protocol.GoalReasonRunStartFailed, protocol.GoalReasonAwaitingInput, protocol.GoalReasonTerminalOutcomeMissing, protocol.GoalReasonRunNotCompleted),
+			AllowedValues: []AllowedValueSet{{Field: "reason.code", Values: append(goalworkflow.PauseReasonsWithoutOutcome(), string(goalworkflow.GoalReasonRunNotCompleted))}},
 		}, {
 			When:          whenEquals("status", string(protocol.GoalBlocked)),
 			Required:      []string{"reason"},
-			AllowedValues: allowedGoalReasonCodes(protocol.GoalReasonBlockedByModel),
+			AllowedValues: []AllowedValueSet{{Field: "reason.code", Values: []string{string(goalworkflow.GoalReasonBlockedByModel)}}},
 		}},
 	})
 	goalReasonRules := []ConditionalRule{
 		{
-			When:      whenEquals("code", string(protocol.GoalReasonRunNotCompleted)),
-			Required:  []string{"runOutcome"},
-			Forbidden: []string{"explanation"},
-			AllowedValues: []AllowedValueSet{{Field: "runOutcome", Values: []string{
-				string(protocol.OutcomeTimedOut), string(protocol.OutcomeFailed), string(protocol.OutcomeCanceled), string(protocol.OutcomeLost),
-			}}},
+			When:          whenEquals("code", string(goalworkflow.GoalReasonRunNotCompleted)),
+			Required:      []string{"runOutcome"},
+			Forbidden:     []string{"explanation"},
+			AllowedValues: []AllowedValueSet{{Field: "runOutcome", Values: runoutcome.UnsuccessfulValues()}},
 		}, {
-			When:      whenEquals("code", string(protocol.GoalReasonBlockedByModel)),
+			When:      whenEquals("code", string(goalworkflow.GoalReasonBlockedByModel)),
 			Required:  []string{"explanation"},
 			Forbidden: []string{"runOutcome"},
 		},
 	}
-	for _, code := range []protocol.GoalReasonCode{protocol.GoalReasonStoppedByUser, protocol.GoalReasonRuntimeRestarted, protocol.GoalReasonRunStartFailed, protocol.GoalReasonAwaitingInput, protocol.GoalReasonTerminalOutcomeMissing} {
+	for _, code := range goalworkflow.PauseReasonsWithoutOutcome() {
 		goalReasonRules = append(goalReasonRules, ConditionalRule{
-			When:      whenEquals("code", string(code)),
+			When:      whenEquals("code", code),
 			Forbidden: []string{"runOutcome", "explanation"},
 		})
 	}

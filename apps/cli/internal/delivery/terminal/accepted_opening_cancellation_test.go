@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
 )
@@ -45,7 +46,7 @@ func TestTerminalCancelsAnAcceptedOpeningBeforeItsFirstEvent(t *testing.T) {
 			}
 			host.Shows(t, "canceled")
 			finished, err := connection.GetRun(ctx, runID)
-			if err != nil || finished.Outcome.Status != protocol.OutcomeCanceled {
+			if err != nil || finished.Outcome.Status != runoutcome.Canceled {
 				t.Fatalf("acknowledged Run after cancellation = %+v, %v", finished.Outcome, err)
 			}
 			return
@@ -71,7 +72,7 @@ func TestTerminalDistinguishesAnUnconfirmedModelCallFromCancellation(t *testing.
 	}
 	host.Shows(t, "run already finished")
 	run, err := connection.GetRun(ctx, runID)
-	if err != nil || run.Outcome.Status != protocol.OutcomeLost || run.Outcome.Loss == nil || run.Outcome.Loss.Reason != protocol.LossUnresolvedEffects {
+	if err != nil || run.Outcome.Status != runoutcome.Lost || run.Outcome.Loss == nil || run.Outcome.Loss.Reason != protocol.LossUnresolvedEffects {
 		t.Fatalf("dispatched Run after cancellation = %+v, %v", run.Outcome, err)
 	}
 	close(releaseSnapshot)

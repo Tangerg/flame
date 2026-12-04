@@ -16,6 +16,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -86,7 +87,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 		}
 		waitForRunEvents(t, collectRunEvents(events), expected)
 		finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("discovery Run = %+v, %v", finished, err)
 		}
 		if _, found := seen.Load(expected); !found {
@@ -202,7 +203,7 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 			releaseModel()
 			waitForRunEvents(t, completed, "the captured Tool call to settle")
 			finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-			if calls.Load() != scenario.wantCalls || err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+			if calls.Load() != scenario.wantCalls || err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 				t.Fatalf("Run = %+v, %v; actual MCP calls = %d, want %d", finished, err, calls.Load(), scenario.wantCalls)
 			}
 		})

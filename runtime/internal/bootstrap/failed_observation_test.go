@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -60,7 +61,7 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 		}
 	}()
 	current, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || current.Outcome == nil || current.Outcome.Type != protocol.OutcomeFailed {
+	if err != nil || current.Outcome == nil || current.Outcome.Type != runoutcome.Failed {
 		t.Fatalf("reopened run=%+v error=%v", current, err)
 	}
 	items, err := reader.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}})

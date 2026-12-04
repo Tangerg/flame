@@ -7,7 +7,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	rpcclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +18,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	rpcclient "github.com/Tangerg/flame/packages/go-sdk/client"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
@@ -116,13 +118,13 @@ func TestProductionACPAgent(t *testing.T) {
 		}
 		return session
 	}
-	checkRun := func(t *testing.T, session *acp.ClientSession, status protocol.RunStatus, outcome protocol.RunOutcomeType) {
+	checkRun := func(t *testing.T, session *acp.ClientSession, status protocol.RunStatus, outcome runoutcome.Kind) {
 		t.Helper()
 		runs := decodeCommandJSON[struct {
 			Items []struct {
 				Status  protocol.RunStatus `json:"status"`
 				Outcome struct {
-					Status protocol.RunOutcomeType `json:"status"`
+					Status runoutcome.Kind `json:"status"`
 				} `json:"outcome"`
 			} `json:"items"`
 		}](t, runTestBinary(t, binary, environment, "runs", "ls", "--session", string(session.ID()), "--json"), "ACP run")
@@ -275,7 +277,7 @@ func TestProductionACPAgent(t *testing.T) {
 		})
 		receiveACP(t, ctx, providerStopped)
 
-		checkRun(t, streaming, protocol.RunStatusFinished, protocol.OutcomeLost)
+		checkRun(t, streaming, protocol.RunStatusFinished, runoutcome.Lost)
 	})
 	holdPermission.Store(true)
 	scenario("cancel a parked permission", func(t *testing.T, ctx context.Context) {
@@ -286,7 +288,7 @@ func TestProductionACPAgent(t *testing.T) {
 				t.Fatalf("permission session = %s, want %s", request.SessionID, waiting.ID())
 			}
 		})
-		checkRun(t, waiting, protocol.RunStatusFinished, protocol.OutcomeCanceled)
+		checkRun(t, waiting, protocol.RunStatusFinished, runoutcome.Canceled)
 	})
 	scenario("disconnect while permission is pending", func(t *testing.T, ctx context.Context) {
 		conn := connect(t, ctx)

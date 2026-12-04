@@ -209,24 +209,12 @@ type ArtifactRun struct {
 }
 
 type ArtifactOutcome struct {
-	Type              ArtifactOutcomeType `json:"type"`
-	Error             *ArtifactProblem    `json:"error,omitzero"`
-	Detail            string              `json:"detail,omitempty"`
-	Loss              *RunLoss            `json:"loss,omitzero"`
-	UnresolvedEffects []UnresolvedEffect  `json:"unresolvedEffects,omitempty"`
+	Type              runoutcome.Kind    `json:"type"`
+	Error             *ArtifactProblem   `json:"error,omitzero"`
+	Detail            string             `json:"detail,omitempty"`
+	Loss              *RunLoss           `json:"loss,omitzero"`
+	UnresolvedEffects []UnresolvedEffect `json:"unresolvedEffects,omitempty"`
 }
-
-//flame:enum
-type ArtifactOutcomeType string
-
-const (
-	ArtifactOutcomeCompleted = ArtifactOutcomeType(runoutcome.Completed)
-	ArtifactOutcomeTimedOut  = ArtifactOutcomeType(runoutcome.TimedOut)
-	ArtifactOutcomeFailed    = ArtifactOutcomeType(runoutcome.Failed)
-
-	ArtifactOutcomeCanceled = ArtifactOutcomeType(runoutcome.Canceled)
-	ArtifactOutcomeLost     = ArtifactOutcomeType(runoutcome.Lost)
-)
 
 type ArtifactItem struct {
 	ID             string     `json:"id"`

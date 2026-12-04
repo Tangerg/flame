@@ -6,7 +6,7 @@ captures the author with each Goal and commits transitions, Run links and
 consumption against the current Session state.
 
 Install and enable the package, then select its `goal-workflow` contribution
-under `flame.goal-workflow.v1`. Starting a Goal requires an available selected
+under `flame.goal-workflow.v2`. Starting a Goal requires an available selected
 provider. Existing Goals and their history remain readable. Decisions for an
 existing Goal use its captured author, while a new Goal uses the current
 selection.

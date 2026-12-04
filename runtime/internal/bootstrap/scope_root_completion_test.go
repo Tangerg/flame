@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -227,10 +228,10 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			if err := json.Unmarshal(raw, &original); err != nil {
 				t.Fatal(err)
 			}
-			want := protocol.OutcomeCompleted
+			want := runoutcome.Completed
 			if cut == rootCompletionTx {
 				questionCrashDatabase(t, home, "DROP TRIGGER crash_root_completion")
-				want = protocol.OutcomeLost
+				want = runoutcome.Lost
 			}
 			originalCall := assertRootCompletionAtCrash(t, home, original, cut)
 			var dispatched atomic.Int32

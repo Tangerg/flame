@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	modernsqlite "modernc.org/sqlite"
@@ -35,7 +36,7 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 	}
 	t.Run("waiting", func(t *testing.T) {
 		before, after := recoverUnsettledGoal(t, attempted, false)
-		if after.Goal.Reason.Code != protocol.GoalReasonAwaitingInput || after.Goal.Used.Runs != 0 {
+		if after.Goal.Reason.Code != goalworkflow.GoalReasonAwaitingInput || after.Goal.Used.Runs != 0 {
 			t.Fatalf("Goal after restart = %s, usage %+v; want awaiting input without charging a Run", after.Goal.Reason.Code, after.Goal.Used)
 		}
 		if after.Runs[0].Status != protocol.RunStatusWaiting ||
@@ -46,11 +47,11 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 	})
 	t.Run("canceled", func(t *testing.T) {
 		_, after := recoverUnsettledGoal(t, attempted, true)
-		if after.Goal.Reason.Code != protocol.GoalReasonRunNotCompleted ||
-			after.Goal.Reason.RunOutcome != protocol.OutcomeCanceled || after.Goal.Used.Runs != 1 {
+		if after.Goal.Reason.Code != goalworkflow.GoalReasonRunNotCompleted ||
+			after.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Goal.Used.Runs != 1 {
 			t.Fatalf("Goal after restart = %+v, usage %+v; want the canceled Run charged once", after.Goal.Reason, after.Goal.Used)
 		}
-		if after.Runs[0].Outcome == nil || after.Runs[0].Outcome.Type != protocol.OutcomeCanceled || len(after.Interrupts) != 0 {
+		if after.Runs[0].Outcome == nil || after.Runs[0].Outcome.Type != runoutcome.Canceled || len(after.Interrupts) != 0 {
 			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the canceled Run and no open question", after.Runs[0], after.Interrupts)
 		}
 	})
@@ -189,7 +190,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 		t.Fatalf("Goal usage after recovery = %+v, want the lost Run charged once", recovered.Used())
 	}
 	if recovered.Status() != goal.StatusPaused ||
-		recovered.Reason().Code() != goal.ReasonRunNotCompleted ||
+		recovered.Reason().Code() != goalworkflow.GoalReasonRunNotCompleted ||
 		!lostRunReason(recovered.Reason()) {
 		t.Fatalf("Goal after recovery = %s/%+v, want paused/runNotCompleted naming the lost outcome",
 			recovered.Status(), recovered.Reason())
@@ -229,7 +230,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 		t.Fatalf("Goal usage after second boot = %+v, want the same single charge", rebooted.Used())
 	}
 	if rebooted.Status() != goal.StatusPaused ||
-		rebooted.Reason().Code() != goal.ReasonRunNotCompleted {
+		rebooted.Reason().Code() != goalworkflow.GoalReasonRunNotCompleted {
 		t.Fatalf("Goal after second boot = %s/%s, want the paused Goal left alone",
 			rebooted.Status(), rebooted.Reason().Code())
 	}
@@ -297,7 +298,7 @@ func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
 		t.Fatalf("Goal usage after restart = %+v, want nothing charged", recovered.Used())
 	}
 	if recovered.Status() != goal.StatusPaused ||
-		recovered.Reason().Code() != goal.ReasonRuntimeRestarted {
+		recovered.Reason().Code() != goalworkflow.GoalReasonRuntimeRestarted {
 		t.Fatalf("Goal after restart = %s/%s, want paused/runtimeRestarted",
 			recovered.Status(), recovered.Reason().Code())
 	}
@@ -305,5 +306,5 @@ func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
 
 func lostRunReason(reason goal.Reason) bool {
 	outcome, ok := reason.RunOutcome()
-	return ok && outcome == run.OutcomeLost
+	return ok && outcome == runoutcome.Lost
 }

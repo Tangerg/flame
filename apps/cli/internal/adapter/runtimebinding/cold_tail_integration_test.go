@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 const (
@@ -106,7 +107,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 			previewContinued = true
 		}
 	}
-	if !nestedStarted || !previewContinued || projection.Outcome().Status != protocol.OutcomeCompleted {
+	if !nestedStarted || !previewContinued || projection.Outcome().Status != runoutcome.Completed {
 		t.Fatalf("nestedStarted=%t, previewContinued=%t, root=%+v", nestedStarted, previewContinued, projection.Outcome())
 	}
 	if !slices.ContainsFunc(projection.Blocks(), func(block conversation.Block) bool {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/scope/core/chat"
@@ -71,7 +72,7 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 			}
 		}
 		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.Value.(*protocol.StartRunResponse).RunID}, "").(*protocol.RunRef)
-		if run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted {
+		if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("edit outcome: %+v", run)
 		}
 		content, err := os.ReadFile(path)

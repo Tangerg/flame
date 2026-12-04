@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -113,7 +114,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 	waitForRunEvents(t, collectRunEvents(events), "resumed research")
 	for _, id := range []string{original, start(newPrompt)} {
 		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("Run %s failed to use its admitted workspace tools: %+v", id, finished)
 		}
 	}
@@ -136,7 +137,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 	}
 	id := start("Review using the configured file tools.")
 	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Run failed with the optional backends absent: %+v", finished)
 	}
 }

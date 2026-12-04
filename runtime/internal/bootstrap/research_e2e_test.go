@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -181,7 +182,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		}
 		started := run.Value.(*protocol.StartRunResponse)
 		finished := study.runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("read research work did not complete: %+v", finished.Outcome)
 		}
 		study.provider.mu.Lock()

@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
@@ -159,7 +160,7 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 		t.Fatalf("recovery changed the original Run set: %+v, %v", recovered, err)
 	}
 	root := recovered.Data[0]
-	if root.ID != runID || root.Outcome == nil || root.Outcome.Type != protocol.OutcomeLost {
+	if root.ID != runID || root.Outcome == nil || root.Outcome.Type != runoutcome.Lost {
 		t.Fatalf("abandoned Run was not recovered as Lost: %+v", root)
 	}
 	calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: runID})
@@ -197,7 +198,7 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 	}
 	waitForRunEvents(t, collectRunEvents(events), "a new Run after model-attempt recovery")
 	final, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: opened.RunID})
-	if err != nil || final.Outcome == nil || final.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || final.Outcome == nil || final.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("new Run after recovery: %+v, %v", final, err)
 	}
 	if issued := modelCalls.Load(); issued != 1 {
@@ -232,7 +233,7 @@ func TestModelAttemptRecoversCapturedResponseAndUsageOnce(t *testing.T) {
 			t.Fatalf("recovered logical call lost its captured response or usage: %+v, %v", call, err)
 		}
 		recovered, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: attempt.RunID.String()})
-		if err != nil || recovered.Outcome == nil || recovered.Outcome.Type != protocol.OutcomeLost ||
+		if err != nil || recovered.Outcome == nil || recovered.Outcome.Type != runoutcome.Lost ||
 			recovered.Metrics.Steps != 1 || recovered.Metrics.Usage == nil || recovered.Metrics.Usage.InputTokens != 7 || recovered.Metrics.Usage.OutputTokens != 2 {
 			t.Fatalf("recovered Run accounting = %+v, %v", recovered, err)
 		}

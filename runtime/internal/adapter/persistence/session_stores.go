@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -522,7 +523,7 @@ func (s *SessionStores) terminalizeParkedRuns(ctx context.Context, runs []rundom
 			return fmt.Errorf("persistence: terminal Run %q outcome is required", run.ID())
 		}
 		switch outcome {
-		case rundomain.OutcomeCanceled:
+		case runoutcome.Canceled:
 			key := ""
 			if run.ID() == rootRunID {
 				key = winningCancellationKey
@@ -530,7 +531,7 @@ func (s *SessionStores) terminalizeParkedRuns(ctx context.Context, runs []rundom
 			if err := s.runs.Terminalize(ctx, replacement, key); err != nil {
 				return err
 			}
-		case rundomain.OutcomeLost:
+		case runoutcome.Lost:
 			if err := s.runs.RecoverLost(ctx, replacement); err != nil {
 				return err
 			}

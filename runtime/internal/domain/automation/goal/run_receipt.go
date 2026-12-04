@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 type RunBoundary interface {
@@ -23,11 +22,11 @@ func (RunPark) goalRequest(current Goal) (goalworkflow.Request, bool) {
 }
 
 type RunEnd struct {
-	Outcome run.Outcome
+	Outcome runoutcome.Kind
 }
 
 func (e RunEnd) goalRequest(Goal) (goalworkflow.Request, bool) {
-	return goalworkflow.Request{Signal: goalworkflow.TerminalRun, Outcome: runoutcome.Kind(e.Outcome)}, true
+	return goalworkflow.Request{Signal: goalworkflow.TerminalRun, Outcome: e.Outcome}, true
 }
 
 type RunReceipt struct {

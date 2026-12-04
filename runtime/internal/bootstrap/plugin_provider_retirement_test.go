@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -76,7 +77,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 		t.Fatalf("lost provider release acknowledgement = %v, want unconfirmed cancellation", first.Failure)
 	}
 	committed := runtime.must(delivery.RunsGet, get, "").(*protocol.RunRef)
-	if committed.Outcome == nil || committed.Outcome.Type != protocol.OutcomeCanceled {
+	if committed.Outcome == nil || committed.Outcome.Type != runoutcome.Canceled {
 		t.Fatalf("lost release acknowledgement erased the committed outcome: %+v", committed)
 	}
 	readCommand := func(suffix string) string {
@@ -93,7 +94,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 	}
 	settled, err := runtime.endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, options)
 	if err != nil || settled.Run.ID != request.RunID || settled.Run.Outcome == nil ||
-		settled.Run.Outcome.Type != protocol.OutcomeCanceled || settled.Run.Outcome.Detail != request.Reason {
+		settled.Run.Outcome.Type != runoutcome.Canceled || settled.Run.Outcome.Detail != request.Reason {
 		t.Fatalf("original cancellation retry = %+v, %v", settled, err)
 	}
 	if recovered := readCommand(".recovered"); recovered != original || calls.Load() != 1 {

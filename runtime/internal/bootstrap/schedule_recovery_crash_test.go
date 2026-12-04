@@ -14,6 +14,7 @@ import (
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -110,9 +111,9 @@ func TestScheduleRecoveryCrashHelper(t *testing.T) {
 		}
 	}
 	value, err := api.GetRun(acceptedCrashContext(t), protocol.GetRunRequest{RunID: acceptance.RunID.String()})
-	want := protocol.OutcomeCompleted
+	want := runoutcome.Completed
 	if phase.Inconclusive() {
-		want = protocol.OutcomeLost
+		want = runoutcome.Lost
 	}
 	if err != nil || value.Outcome == nil || value.Outcome.Type != want {
 		lookup, _ := os.ReadFile(os.Getenv("FLAME_TEST_SCHEDULE_EVIDENCE") + "." + string(testsupport.ScheduleCrashFinish))

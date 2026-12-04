@@ -67,18 +67,6 @@ type RunMetrics struct {
 }
 
 //flame:enum
-type RunOutcomeType string
-
-const (
-	OutcomeCompleted RunOutcomeType = RunOutcomeType(runoutcome.Completed)
-	OutcomeTimedOut  RunOutcomeType = RunOutcomeType(runoutcome.TimedOut)
-	OutcomeFailed    RunOutcomeType = RunOutcomeType(runoutcome.Failed)
-
-	OutcomeCanceled RunOutcomeType = RunOutcomeType(runoutcome.Canceled)
-	OutcomeLost     RunOutcomeType = RunOutcomeType(runoutcome.Lost)
-)
-
-//flame:enum
 type UnresolvedEffectCause string
 
 const (
@@ -97,7 +85,7 @@ type UnresolvedEffect struct {
 
 type RunOutcome struct {
 	UnresolvedEffects []UnresolvedEffect `json:"unresolvedEffects,omitempty"`
-	Type              RunOutcomeType     `json:"type"`
+	Type              runoutcome.Kind    `json:"type"`
 	Error             *ProblemData       `json:"error,omitzero"`
 	Detail            string             `json:"detail,omitempty"`
 	Loss              *RunLoss           `json:"loss,omitzero"`

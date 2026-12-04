@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -152,7 +153,7 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 		}
 	}
 	if current.Status != protocol.RunStatusFinished || current.Outcome == nil ||
-		current.Outcome.Type != protocol.OutcomeCanceled || current.Outcome.Detail != cancelReceiptReason {
+		current.Outcome.Type != runoutcome.Canceled || current.Outcome.Detail != cancelReceiptReason {
 		t.Fatalf("history did not contain the exact canceled Run: %+v", current)
 	}
 	waiting, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: request.RunID})
@@ -217,7 +218,7 @@ func TestParkedCancellationAcknowledgementSurvivesSQLiteRefusal(t *testing.T) {
 			}
 			questionCrashDatabase(t, fixture.home, "DROP TRIGGER cancel_ack_refusal")
 			reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](fixture.ctx, delivery.RunsCancel, request, meta)
-			if err != nil || reply == nil || reply.Run.Outcome == nil || reply.Run.Outcome.Type != protocol.OutcomeCanceled ||
+			if err != nil || reply == nil || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
 				reply.Run.Outcome.Detail != cancelReceiptReason {
 				t.Fatalf("same key lost the original cancellation after a SQLite refusal: %+v, %v", reply, err)
 			}

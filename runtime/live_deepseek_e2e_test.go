@@ -17,6 +17,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	flameruntime "github.com/Tangerg/flame/runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
@@ -76,7 +77,7 @@ func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 		switch current.Status {
 		case protocol.RunStatusRunning:
 		case protocol.RunStatusFinished:
-			if current.Outcome == nil || current.Outcome.Type != protocol.OutcomeCompleted {
+			if current.Outcome == nil || current.Outcome.Type != runoutcome.Completed {
 				t.Fatalf("manual Schedule Run = %+v, want completed", current)
 			}
 			completed = current
@@ -215,7 +216,7 @@ func TestLiveDeepSeekGoalAndPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(runs.Data) != 1 || runs.Data[0].Status != protocol.RunStatusFinished ||
-		runs.Data[0].Outcome == nil || runs.Data[0].Outcome.Type != protocol.OutcomeCompleted {
+		runs.Data[0].Outcome == nil || runs.Data[0].Outcome.Type != runoutcome.Completed {
 		t.Fatalf("Goal Runs = %+v, want one completed Run", runs.Data)
 	}
 	assertDeepSeekRun(t, &runs.Data[0])
@@ -423,7 +424,7 @@ func TestLiveDeepSeekRecoversKilledLongRunningTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if recovered.Status != protocol.RunStatusFinished || recovered.Outcome == nil || recovered.Outcome.Type != protocol.OutcomeLost {
+	if recovered.Status != protocol.RunStatusFinished || recovered.Outcome == nil || recovered.Outcome.Type != runoutcome.Lost {
 		t.Fatalf("recovered Run = %+v, want finished(lost)", recovered)
 	}
 	assertDeepSeekRun(t, recovered)

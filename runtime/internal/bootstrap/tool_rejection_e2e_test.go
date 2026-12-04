@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -61,7 +62,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 				if err != nil {
 					t.Fatal(err)
 				}
-				if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+				if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 					t.Fatalf("Run failed after rejection: %+v", finished.Outcome)
 				}
 			}

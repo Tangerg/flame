@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
@@ -203,14 +205,14 @@ func scanGoal(row scanRow) (goal.Snapshot, error) {
 	if err != nil {
 		return goal.Snapshot{}, fmt.Errorf("sqlite: decode goal incarnation: %w", err)
 	}
-	snapshot := goal.Snapshot{SessionID: sessionID, Objective: objective, Status: goal.Status(status), ReasonCode: goal.ReasonCode(reasonCode), ModelSelection: selection, Capabilities: capabilities, IncarnationID: incarnation, Revision: revision, CreatedAt: time.Unix(0, createdAt).UTC(), UpdatedAt: time.Unix(0, updatedAt).UTC()}
+	snapshot := goal.Snapshot{SessionID: sessionID, Objective: objective, Status: goal.Status(status), ReasonCode: goalworkflow.GoalReasonCode(reasonCode), ModelSelection: selection, Capabilities: capabilities, IncarnationID: incarnation, Revision: revision, CreatedAt: time.Unix(0, createdAt).UTC(), UpdatedAt: time.Unix(0, updatedAt).UTC()}
 	if err := decodeStoredJSON([]byte(authorJSON), &snapshot.Author); err != nil {
 		return goal.Snapshot{}, err
 	}
 	switch snapshot.ReasonCode {
-	case goal.ReasonRunNotCompleted:
-		snapshot.ReasonRunOutcome = run.Outcome(reasonDetail)
-	case goal.ReasonBlockedByModel:
+	case goalworkflow.GoalReasonRunNotCompleted:
+		snapshot.ReasonRunOutcome = runoutcome.Kind(reasonDetail)
+	case goalworkflow.GoalReasonBlockedByModel:
 		snapshot.ReasonExplanation = reasonDetail
 	default:
 		if reasonDetail != "" {

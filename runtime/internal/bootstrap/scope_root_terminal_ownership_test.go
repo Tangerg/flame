@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -123,7 +124,7 @@ func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T
 	defer host.Close()
 	ctx := protocolLifecycleContext(t.Context())
 	value, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: request.RunID})
-	if err != nil || value.Outcome == nil || value.Outcome.Type != protocol.OutcomeLost {
+	if err != nil || value.Outcome == nil || value.Outcome.Type != runoutcome.Lost {
 		t.Fatalf("the Run had no confirmed terminal result after its writer died: %+v, %v", value, err)
 	}
 	key := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}

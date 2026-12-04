@@ -7,9 +7,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/exactint"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 func (state Snapshot) WorkflowValue() goalworkflow.Value {
@@ -17,7 +15,7 @@ func (state Snapshot) WorkflowValue() goalworkflow.Value {
 	if state.Status == StatusComplete {
 		status = goalworkflow.GoalCompleting
 	}
-	return goalworkflow.Value{Objective: state.Objective, Status: status, Reason: goalworkflow.GoalReasonCode(state.ReasonCode), Outcome: runoutcome.Kind(state.ReasonRunOutcome), Explanation: state.ReasonExplanation}
+	return goalworkflow.Value{Objective: state.Objective, Status: status, Reason: state.ReasonCode, Outcome: state.ReasonRunOutcome, Explanation: state.ReasonExplanation}
 }
 
 func (state Snapshot) Publish(value goalworkflow.Value, author extension.ContributionSource, incarnation goalref.IncarnationID, now time.Time) (Goal, error) {
@@ -33,11 +31,11 @@ func (state Snapshot) Publish(value goalworkflow.Value, author extension.Contrib
 	}
 	state.UpdatedAt = now
 
-	state.Objective, state.Status, state.ReasonCode = value.Objective, Status(value.Status), ReasonCode(value.Reason)
+	state.Objective, state.Status, state.ReasonCode = value.Objective, Status(value.Status), value.Reason
 	if value.Status == goalworkflow.GoalCompleting {
 		state.Status = StatusComplete
 	}
-	state.ReasonRunOutcome, state.ReasonExplanation = run.Outcome(value.Outcome), value.Explanation
+	state.ReasonRunOutcome, state.ReasonExplanation = value.Outcome, value.Explanation
 	if state.Revision == 0 || incarnation != state.IncarnationID {
 		state.IncarnationID, state.Revision, state.Used = incarnation, exactint.First().Value(), Usage{}
 	} else {

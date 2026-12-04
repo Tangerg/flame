@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -105,24 +106,24 @@ func presentArtifactCapabilities(capabilities *run.Capabilities) *protocol.RunCa
 func artifactOutcomeFromEnding(ending run.Ending) (protocol.ArtifactOutcome, error) {
 	switch ending := ending.(type) {
 	case run.Completed:
-		return protocol.ArtifactOutcome{Type: protocol.ArtifactOutcomeCompleted}, nil
+		return protocol.ArtifactOutcome{Type: runoutcome.Completed}, nil
 	case run.Canceled:
-		return protocol.ArtifactOutcome{Type: protocol.ArtifactOutcomeCanceled, Detail: ending.Detail}, nil
+		return protocol.ArtifactOutcome{Type: runoutcome.Canceled, Detail: ending.Detail}, nil
 	case run.TimedOut:
 		return protocol.ArtifactOutcome{
-			Type:  protocol.ArtifactOutcomeTimedOut,
+			Type:  runoutcome.TimedOut,
 			Error: &protocol.ArtifactProblem{Type: protocol.ArtifactProblemTimeout, Detail: ending.Detail},
 		}, nil
 	case run.Failed:
 		if err := ending.Failure.Validate(); err != nil {
 			return protocol.ArtifactOutcome{}, err
 		}
-		return protocol.ArtifactOutcome{Type: protocol.ArtifactOutcomeFailed, Error: &protocol.ArtifactProblem{
+		return protocol.ArtifactOutcome{Type: runoutcome.Failed, Error: &protocol.ArtifactProblem{
 			Type: runFailureKinds.mustWire(ending.Failure.Kind), Detail: ending.Failure.Detail, DocURL: ending.Failure.DocURL,
 			RetryAfterSeconds: ending.Failure.RetryAfterSeconds(),
 		}}, nil
 	case run.Lost:
-		return protocol.ArtifactOutcome{Type: protocol.ArtifactOutcomeLost, Loss: presentLoss(ending.Loss)}, nil
+		return protocol.ArtifactOutcome{Type: runoutcome.Lost, Loss: presentLoss(ending.Loss)}, nil
 	default:
 		return protocol.ArtifactOutcome{}, fmt.Errorf("unknown ending %T", ending)
 	}

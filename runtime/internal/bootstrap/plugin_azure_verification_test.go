@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
@@ -96,7 +97,7 @@ func TestAzureProviderVerifiesTheResourceAndRunsTheSelectedDeployment(t *testing
 	}
 	waitForRunEvents(t, collectRunEvents(events), "Azure deployment reply")
 	run, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != protocol.OutcomeCompleted || generations.Load() != 1 {
+	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed || generations.Load() != 1 {
 		t.Fatalf("Azure deployment Run = %+v, %v, generations = %d", run, err, generations.Load())
 	}
 

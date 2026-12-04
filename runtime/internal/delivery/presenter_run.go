@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
@@ -92,16 +93,16 @@ func presentOutcome(run rundomain.Run) protocol.RunOutcome {
 	outcome := protocol.RunOutcome{UnresolvedEffects: presentUnresolvedEffects(run.UnresolvedEffects())}
 	switch ending := ending.(type) {
 	case rundomain.Completed:
-		outcome.Type = protocol.OutcomeCompleted
+		outcome.Type = runoutcome.Completed
 	case rundomain.Canceled:
-		outcome.Type, outcome.Detail = protocol.OutcomeCanceled, ending.Detail
+		outcome.Type, outcome.Detail = runoutcome.Canceled, ending.Detail
 	case rundomain.TimedOut:
-		outcome.Type = protocol.OutcomeTimedOut
+		outcome.Type = runoutcome.TimedOut
 		outcome.Error = &protocol.ProblemData{Type: protocol.ProblemTimeout, Detail: ending.Detail}
 	case rundomain.Failed:
-		outcome.Type, outcome.Error = protocol.OutcomeFailed, presentRunFailure(&ending.Failure)
+		outcome.Type, outcome.Error = runoutcome.Failed, presentRunFailure(&ending.Failure)
 	case rundomain.Lost:
-		outcome.Type, outcome.Loss = protocol.OutcomeLost, presentLoss(ending.Loss)
+		outcome.Type, outcome.Loss = runoutcome.Lost, presentLoss(ending.Loss)
 	default:
 		panic("delivery: unknown run ending")
 	}

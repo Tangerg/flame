@@ -13,6 +13,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
@@ -87,9 +88,9 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 		}
 		runID := started.Value.(*protocol.StartRunResponse).RunID
 		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-		want := protocol.OutcomeCompleted
+		want := runoutcome.Completed
 		if text == protected {
-			want = protocol.OutcomeFailed
+			want = runoutcome.Failed
 		}
 		if run.Outcome == nil || run.Outcome.Type != want {
 			t.Fatalf("guarded outcome: %+v", run)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
@@ -77,7 +78,7 @@ func TestActiveChildCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	case <-time.After(lifecycleWaitBudget(t)):
 		t.Fatal("the competing request did not reach the child cancellation boundary")
 	}
-	waitForRunOutcomeAfter(t, ctx, api, child.RootRunID, protocol.OutcomeCompleted, releaseModel)
+	waitForRunOutcomeAfter(t, ctx, api, child.RootRunID, runoutcome.Completed, releaseModel)
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestActiveChildCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	reply, err := restarted.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, originalKey)
 	if err != nil {
 		t.Errorf("the original child receipt did not survive restart: %v", err)
-	} else if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != protocol.OutcomeCanceled ||
+	} else if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
 		reply.Run.Outcome.Detail != request.Reason || reply.RootRun == nil ||
 		reply.RootRun.ID != child.RootRunID || reply.RootRun.Status != protocol.RunStatusRunning {
 		t.Errorf("the original request replayed different child or root snapshots: %+v", reply)
@@ -178,7 +179,7 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 		t.Fatal("the original request did not stop waiting for the park transaction")
 	}
 
-	waitForRunOutcomeAfter(t, ctx, api, child.RootRunID, protocol.OutcomeCompleted, releasePark)
+	waitForRunOutcomeAfter(t, ctx, api, child.RootRunID, runoutcome.Completed, releasePark)
 	assertCompetingCancellationRefused(t, ctx, host.Endpoint(), request, key)
 	releaseCompeting()
 	waitForCompetingCancellationRefusal(t, competitor)
@@ -186,7 +187,7 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the original live request lost its parked child receipt: %v", err)
 	}
-	if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != protocol.OutcomeCanceled ||
+	if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
 		reply.Run.Outcome.Detail != request.Reason || reply.RootRun == nil || reply.RootRun.ID != child.RootRunID {
 		t.Fatalf("the live request did not cancel its original parked child: %+v", reply)
 	}
@@ -195,7 +196,7 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 	}
 }
 
-func waitForRunOutcomeAfter(t *testing.T, ctx context.Context, api *delivery.Handler, runID string, outcome protocol.RunOutcomeType, release func()) {
+func waitForRunOutcomeAfter(t *testing.T, ctx context.Context, api *delivery.Handler, runID string, outcome runoutcome.Kind, release func()) {
 	t.Helper()
 	watching, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer cancel()

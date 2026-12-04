@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -88,9 +89,9 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 			case <-time.After(lifecycleWaitBudget(t)):
 				t.Fatal("cancel did not settle")
 			}
-			outcome := protocol.OutcomeLost
+			outcome := runoutcome.Lost
 			if naturalWins {
-				outcome = protocol.OutcomeCompleted
+				outcome = runoutcome.Completed
 				if cancellation.response != nil || !errors.Is(cancellation.err, protocol.ErrRunFinished) {
 					t.Fatalf("natural winner became cancellation: %+v,%v", cancellation.response, cancellation.err)
 				}

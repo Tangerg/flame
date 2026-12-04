@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
@@ -247,22 +248,22 @@ func viewOf(g goal.Goal) goalView {
 
 func reasonText(reason goal.Reason) string {
 	switch reason.Code() {
-	case goal.ReasonNone:
+	case "":
 		return ""
-	case goal.ReasonStoppedByUser:
+	case goalworkflow.GoalReasonStoppedByUser:
 		return "stopped by the user"
-	case goal.ReasonRuntimeRestarted:
+	case goalworkflow.GoalReasonRuntimeRestarted:
 		return "the service restarted; resume to continue"
-	case goal.ReasonRunStartFailed:
+	case goalworkflow.GoalReasonRunStartFailed:
 		return "could not start the next Run"
-	case goal.ReasonAwaitingInput:
+	case goalworkflow.GoalReasonAwaitingInput:
 		return "the Run is waiting for user input"
-	case goal.ReasonTerminalOutcomeMissing:
+	case goalworkflow.GoalReasonTerminalOutcomeMissing:
 		return "the Run ended without a terminal outcome"
-	case goal.ReasonRunNotCompleted:
+	case goalworkflow.GoalReasonRunNotCompleted:
 		outcome, _ := reason.RunOutcome()
 		return "the Run ended: " + string(outcome)
-	case goal.ReasonBlockedByModel:
+	case goalworkflow.GoalReasonBlockedByModel:
 		explanation, _ := reason.Explanation()
 		return explanation
 	default:

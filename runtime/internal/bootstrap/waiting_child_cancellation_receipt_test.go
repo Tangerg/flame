@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -174,7 +175,7 @@ func TestWaitingChildCancellationRecoversOriginalAcknowledgement(t *testing.T) {
 	}
 	want := original.Value
 	if want == nil || want.RootRun == nil || want.Type != protocol.CancelRunChild || want.Run.Outcome == nil ||
-		want.Run.Outcome.Type != protocol.OutcomeCanceled || want.Run.Outcome.Detail != waitingChildReceiptReason {
+		want.Run.Outcome.Type != runoutcome.Canceled || want.Run.Outcome.Detail != waitingChildReceiptReason {
 		t.Fatalf("the original operation did not produce child cancellation: %s", data)
 	}
 
@@ -188,7 +189,7 @@ func TestWaitingChildCancellationRecoversOriginalAcknowledgement(t *testing.T) {
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	answerWaitingSibling(t, ctx, api, want.RootRun.ID, cut)
 	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: want.RootRun.ID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted ||
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed ||
 		finished.Status == want.RootRun.Status {
 		t.Fatalf("the parent did not move beyond the original result: %+v, %v; original %+v", finished, err, want.RootRun)
 	}

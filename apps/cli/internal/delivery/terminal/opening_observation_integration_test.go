@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -124,7 +125,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		t.Fatal(err)
 	}
 	root, found := snapshot.LatestRun()
-	if !found || root.ID != accepted.RunID || root.Outcome.Status != protocol.OutcomeCompleted {
+	if !found || root.ID != accepted.RunID || root.Outcome.Status != runoutcome.Completed {
 		t.Fatalf("accepted root Run = %+v, receipt = %+v", root, accepted)
 	}
 }
@@ -150,7 +151,7 @@ func waitForApprovedOpeningRun(t *testing.T, connection *runtimebinding.Connecti
 			t.Fatal(err)
 		}
 		if run.Status == protocol.RunStatusFinished {
-			if run.Outcome.Status != protocol.OutcomeCompleted {
+			if run.Outcome.Status != runoutcome.Completed {
 				t.Fatalf("accepted Run did not complete: %+v", run)
 			}
 			return

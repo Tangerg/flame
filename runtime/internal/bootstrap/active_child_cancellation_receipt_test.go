@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -167,7 +168,7 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	}
 	want := reply.Value
 	if want == nil || want.RootRun == nil || want.Type != protocol.CancelRunChild ||
-		want.Run.Outcome == nil || want.Run.Outcome.Type != protocol.OutcomeCanceled ||
+		want.Run.Outcome == nil || want.Run.Outcome.Type != runoutcome.Canceled ||
 		want.Run.Outcome.Detail != activeChildCancelReason {
 		t.Fatalf("the original result was not a confirmed child cancellation: %s", data)
 	}
@@ -183,7 +184,7 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	terminal, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: want.Run.ID})
-	if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != protocol.OutcomeCanceled {
+	if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != runoutcome.Canceled {
 		t.Fatalf("the canceled child did not survive restart: %+v, %v", terminal, err)
 	}
 	root, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: want.RootRun.ID})
@@ -278,7 +279,7 @@ func TestActiveChildCancellationKeepsReceiptWithItsSpawningItem(t *testing.T) {
 		result := endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
 		if result.Failure == nil {
 			reply := result.Value.(*protocol.CancelRunResponse)
-			if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != protocol.OutcomeCanceled ||
+			if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
 				reply.RootRun == nil || reply.RootRun.ID != child.RootRunID || reply.RootRun.Status != protocol.RunStatusRunning {
 				t.Fatalf("unexpected original child or parent snapshot after retry: %+v", reply)
 			}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 )
 
 type Goal struct {
@@ -32,24 +33,10 @@ const (
 )
 
 type GoalReason struct {
-	Code        GoalReasonCode `json:"code"`
-	RunOutcome  RunOutcomeType `json:"runOutcome,omitempty"`
-	Explanation string         `json:"explanation,omitempty"`
+	Code        goalworkflow.GoalReasonCode `json:"code"`
+	RunOutcome  runoutcome.Kind             `json:"runOutcome,omitempty"`
+	Explanation string                      `json:"explanation,omitempty"`
 }
-
-//flame:enum
-type GoalReasonCode string
-
-const (
-	GoalReasonStoppedByUser          GoalReasonCode = GoalReasonCode(goalworkflow.GoalReasonStoppedByUser)
-	GoalReasonRuntimeRestarted       GoalReasonCode = GoalReasonCode(goalworkflow.GoalReasonRuntimeRestarted)
-	GoalReasonRunStartFailed         GoalReasonCode = GoalReasonCode(goalworkflow.GoalReasonRunStartFailed)
-	GoalReasonAwaitingInput          GoalReasonCode = GoalReasonCode(goalworkflow.GoalReasonAwaitingInput)
-	GoalReasonTerminalOutcomeMissing GoalReasonCode = GoalReasonCode(goalworkflow.GoalReasonTerminalOutcomeMissing)
-	GoalReasonRunNotCompleted        GoalReasonCode = GoalReasonCode(goalworkflow.GoalReasonRunNotCompleted)
-
-	GoalReasonBlockedByModel GoalReasonCode = GoalReasonCode(goalworkflow.GoalReasonBlockedByModel)
-)
 
 type GoalUsage struct {
 	Runs    int      `json:"runs"`

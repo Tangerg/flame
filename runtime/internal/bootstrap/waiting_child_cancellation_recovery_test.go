@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -237,11 +238,11 @@ func testReleasedChildCancellation(t *testing.T, cut string) {
 	})
 	runtimeCtx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
 	parent, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.RootID})
-	if err != nil || parent.Outcome == nil || parent.Outcome.Type != protocol.OutcomeLost {
+	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Lost {
 		t.Fatalf("ordinary Run recovery did not retain the unconfirmed parent result: %+v, %v", parent, err)
 	}
 	canceled, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.ChildID})
-	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != protocol.OutcomeCanceled {
+	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != runoutcome.Canceled {
 		t.Fatalf("parent recovery changed its child's confirmed cancellation: %+v, %v", canceled, err)
 	}
 	accepted, err := stores.AcceptedContinuations.SubtreeCancellations(runtimeCtx, testsupport.MustRunID(marker.RootID))
@@ -295,7 +296,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 		t.Fatalf("recovery changed the committed parent Segment: %+v, %v; want %s", parent, err, marker.SegmentID)
 	}
 	canceled, err := api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.ChildID})
-	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != protocol.OutcomeCanceled {
+	if err != nil || canceled.Outcome == nil || canceled.Outcome.Type != runoutcome.Canceled {
 		t.Fatalf("the original child cancellation did not survive: %+v, %v", canceled, err)
 	}
 	if controls := waitingChildHostControls(readWaitingChildScopeLog(t, home), marker.ChildMember); controls != 1 {
@@ -304,7 +305,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	close(finish)
 	waitForProtocolRunTerminal(t, runtimeCtx, api, marker.RootID)
 	parent, err = api.GetRun(runtimeCtx, protocol.GetRunRequest{RunID: marker.RootID})
-	if err != nil || parent.Outcome == nil || parent.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || parent.Outcome == nil || parent.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("the surviving parent did not complete: %+v, %v", parent, err)
 	}
 }

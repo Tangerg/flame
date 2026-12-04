@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -192,7 +193,7 @@ func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testin
 				t.Fatalf("recovered tree has %d Runs, want 3", len(snapshot.Runs))
 			}
 			for _, value := range snapshot.Runs {
-				if value.Outcome == nil || value.Outcome.Type != protocol.OutcomeCompleted {
+				if value.Outcome == nil || value.Outcome.Type != runoutcome.Completed {
 					t.Errorf("recovered Run %s outcome = %+v", value.ID, value.Outcome)
 				}
 			}

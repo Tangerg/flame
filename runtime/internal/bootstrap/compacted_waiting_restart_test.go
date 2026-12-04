@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -135,7 +136,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "original Run after the answer")
 	finished, err := restored.GetRun(ctx, readRun)
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted ||
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed ||
 		finished.Metrics.Steps != wantCalls+1 || callsAfterRestart.Load() != 1 {
 		t.Fatalf("after answer: Run = %+v, new model requests = %d, error = %v", finished, callsAfterRestart.Load(), err)
 	}

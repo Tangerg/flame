@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
@@ -201,7 +202,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		if run.SessionID != original.SessionId {
 			t.Fatal("canonical Run belongs to another captured Session")
 		}
-		return run.Outcome != nil && run.Outcome.Type == protocol.OutcomeCompleted
+		return run.Outcome != nil && run.Outcome.Type == runoutcome.Completed
 	})
 	if calls.Load() != 1 || !strings.Contains(input.Load().(string), draft.Instructions) || !strings.Contains(input.Load().(string), watchedName) {
 		t.Fatal("core execution did not consume the original captured input")
@@ -244,7 +245,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 			return false
 		}
 		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: values[0].RunId}, "").(*protocol.RunRef)
-		return run.Outcome != nil && run.Outcome.Type == protocol.OutcomeCompleted
+		return run.Outcome != nil && run.Outcome.Type == runoutcome.Completed
 	})
 	if calls.Load() != 2 {
 		t.Fatalf("rearmed observation executed %d total model calls, want 2", calls.Load())

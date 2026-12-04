@@ -19,6 +19,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -216,7 +217,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				}
 				if test.loss != keptContributor {
 					lost := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-					if lost.Status != protocol.RunStatusFinished || lost.Outcome == nil || lost.Outcome.Type != protocol.OutcomeLost {
+					if lost.Status != protocol.RunStatusFinished || lost.Outcome == nil || lost.Outcome.Type != runoutcome.Lost {
 						t.Fatalf("unavailable captured contributor blocked or silently changed waiting recovery: %+v", lost)
 					}
 				} else {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/packages/go-sdk/wiregen"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -433,8 +434,11 @@ func (s *schemaSet) conditional(t reflect.Type, rule dispatch.ConditionalRule) *
 const runEventKindSchemaName = "RunEventKind"
 
 func defName(t reflect.Type) string {
-	if t == reflect.TypeFor[runevent.Kind]() {
+	switch t {
+	case reflect.TypeFor[runevent.Kind]():
 		return runEventKindSchemaName
+	case reflect.TypeFor[runoutcome.Kind]():
+		return "RunOutcomeType"
 	}
 	genericName, arguments, generic := strings.Cut(t.Name(), "[")
 	if !generic {

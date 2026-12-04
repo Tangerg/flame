@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/hook"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -179,7 +180,7 @@ func TestInstalledWaitingHookSurvivesCancelingTheParkedRun(t *testing.T) {
 	canceled, err := f.runtime.api.CancelRun(f.ctx, protocol.CancelRunRequest{
 		RunID: f.started.RunID, Reason: "Cancel the parked Run during its notification",
 	})
-	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != protocol.OutcomeCanceled {
+	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Type != runoutcome.Canceled {
 		t.Fatalf("the running notification blocked cancellation: %+v, %v", canceled, err)
 	}
 	f.releaseHook()
@@ -194,14 +195,14 @@ func TestInstalledStopHookDoesNotDelayCancellation(t *testing.T) {
 	go func() { replies <- f.runtime.endpoint.Invoke(f.ctx, delivery.RunsCancel, request, key) }()
 	f.waitForHookFile(t, f.hookStarted)
 	stopped, err := f.runtime.api.GetRun(f.ctx, protocol.GetRunRequest{RunID: f.started.RunID})
-	if err != nil || stopped.Outcome == nil || stopped.Outcome.Type != protocol.OutcomeCanceled {
+	if err != nil || stopped.Outcome == nil || stopped.Outcome.Type != runoutcome.Canceled {
 		t.Errorf("the stop hook has no committed cancellation: %+v, %v", stopped, err)
 	}
 	select {
 	case reply := <-replies:
 		response, ok := reply.Value.(*protocol.CancelRunResponse)
 		if reply.Failure != nil || !ok || response.Run.Outcome == nil ||
-			response.Run.Outcome.Type != protocol.OutcomeCanceled || response.Run.Outcome.Detail != request.Reason {
+			response.Run.Outcome.Type != runoutcome.Canceled || response.Run.Outcome.Detail != request.Reason {
 			t.Errorf("the public cancellation could not return while the stop hook was running: %+v", reply)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -215,7 +216,7 @@ func TestInstalledStopHookDoesNotDelayCancellation(t *testing.T) {
 	}
 	var input hook.Input
 	if err := json.Unmarshal(body, &input); err != nil ||
-		input.Event != hook.Stop || input.Reason != string(protocol.OutcomeCanceled) {
+		input.Event != hook.Stop || input.Reason != string(runoutcome.Canceled) {
 		t.Fatalf("the installed stop hook did not receive the committed outcome: %+v, %v", input, err)
 	}
 }

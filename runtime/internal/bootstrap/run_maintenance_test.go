@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -77,7 +78,7 @@ Use the current test command.
 				}
 				waitForRunEvents(t, collectRunEvents(events), "learn from the committed Run")
 				finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-				if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+				if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 					t.Fatalf("Run did not complete: %+v, %v", finished, err)
 				}
 			}

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
@@ -70,7 +70,7 @@ func (c ExecutionTreeCommit) durability() boundaryDurability {
 
 func endingDurability(fact ExecutionFact) boundaryDurability {
 	end, ended := fact.(SegmentEnded)
-	if ended && (len(end.unresolvedEffects) > 0 || end.Ending.Outcome() == run.OutcomeLost) {
+	if ended && (len(end.unresolvedEffects) > 0 || end.Ending.Outcome() == runoutcome.Lost) {
 		return retryUntilCommitted
 	}
 	return abortOnFailure

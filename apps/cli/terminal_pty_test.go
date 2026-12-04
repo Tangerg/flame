@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
@@ -368,7 +369,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	waitForVisibleTerminalText(t, session, "review completed", "enter send")
 	snapshot := readPTYSession(t, connection)
 	root, ok := snapshot.LatestRun()
-	if !ok || root.Outcome.Status != protocol.OutcomeCompleted {
+	if !ok || root.Outcome.Status != runoutcome.Completed {
 		t.Fatalf("reviewed root = %+v", root)
 	}
 	edited, answered := false, false
@@ -418,14 +419,14 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	var outcomes []protocol.RunOutcomeType
+	var outcomes []runoutcome.Kind
 	for _, run := range runs {
 		if run.Lineage.IsRoot() {
 			outcomes = append(outcomes, run.Outcome.Status)
 		}
 	}
 	slices.Sort(outcomes)
-	if !slices.Equal(outcomes, []protocol.RunOutcomeType{protocol.OutcomeCanceled, protocol.OutcomeCompleted}) {
+	if !slices.Equal(outcomes, []runoutcome.Kind{runoutcome.Canceled, runoutcome.Completed}) {
 		t.Fatalf("root outcomes after reentry = %v", outcomes)
 	}
 	for _, interrupt := range pending {

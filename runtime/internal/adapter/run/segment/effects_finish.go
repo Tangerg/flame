@@ -8,11 +8,11 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"
@@ -42,7 +42,7 @@ type taskLauncher interface {
 
 type lifecycleNotifier interface {
 	NotifyWaiting(ctx context.Context, sessionID identity.SessionID, cwd string) error
-	NotifyStopped(ctx context.Context, sessionID identity.SessionID, cwd string, outcome run.Outcome) error
+	NotifyStopped(ctx context.Context, sessionID identity.SessionID, cwd string, outcome runoutcome.Kind) error
 }
 
 type TitleMaintenance struct {

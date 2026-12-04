@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -93,14 +94,14 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeFailed || finished.Outcome.Error == nil {
+	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Failed || finished.Outcome.Error == nil {
 		t.Fatalf("root did not stop with a definite failure: %+v", finished.Outcome)
 	}
 	if finished.Outcome.Error.Type != protocol.ProblemModelCallLimit || finished.MaxModelCalls != limit || finished.Metrics.Steps != 1 {
 		t.Fatalf("root limit = %d, steps = %d, failure = %+v", finished.MaxModelCalls, finished.Metrics.Steps, finished.Outcome.Error)
 	}
 	childRun, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: question.RunID})
-	if err != nil || childRun.Outcome == nil || childRun.Outcome.Type != protocol.OutcomeCompleted || childRun.Metrics.Steps != 2 {
+	if err != nil || childRun.Outcome == nil || childRun.Outcome.Type != runoutcome.Completed || childRun.Metrics.Steps != 2 {
 		t.Fatalf("child could not use the remaining original budget: %+v, %v", childRun, err)
 	}
 	if got := calls.Load(); got != limit {

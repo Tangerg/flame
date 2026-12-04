@@ -6,11 +6,11 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func DecideMethod() (*pluginmcp.Method[goalworkflow.Request, goalworkflow.Decision], error) {
-	return pluginmcp.NewMethod[goalworkflow.Request, goalworkflow.Decision](frame.MethodConfig{Name: "flame.goal-workflow/decide.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Decide a lifecycle transition for the captured objective or retain its current state."})
+	return pluginmcp.NewMethod[goalworkflow.Request, goalworkflow.Decision](frame.MethodConfig{Name: goalworkflow.Namespace + "/decide." + goalworkflow.Version, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Decide a lifecycle transition for the captured objective or retain its current state."})
 }
 
 func Contract() (*plugincontract.Capability, error) {

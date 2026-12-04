@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -117,7 +118,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	}
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != protocol.OutcomeCompleted {
+	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		var outcome []byte
 		if finished != nil {
 			outcome, _ = json.Marshal(finished.Outcome)

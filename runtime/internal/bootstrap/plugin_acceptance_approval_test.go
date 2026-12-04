@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
@@ -155,7 +156,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	finished := func(phase, runID string) {
 		t.Helper()
 		ref, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
-		if err != nil || ref.Outcome == nil || ref.Outcome.Type != protocol.OutcomeCompleted {
+		if err != nil || ref.Outcome == nil || ref.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("%s outcome = %+v, %v", phase, ref, err)
 		}
 	}

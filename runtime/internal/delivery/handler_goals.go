@@ -195,16 +195,12 @@ func presentGoal(g goal.Goal) (*protocol.Goal, error) {
 	if !ok {
 		return nil, fmt.Errorf("goals: unsupported status %q", g.Status())
 	}
-	reason, err := presentGoalReason(g.Reason())
-	if err != nil {
-		return nil, err
-	}
 	selection, used := g.ModelSelection(), g.Used()
 	w := protocol.Goal{
 		GoalTarget:      protocol.GoalTarget{SessionID: g.SessionID().String(), IncarnationID: g.IncarnationID().String()},
 		Objective:       g.Objective(),
 		Status:          status,
-		Reason:          reason,
+		Reason:          presentGoalReason(g.Reason()),
 		Provider:        selection.Provider(),
 		Model:           selection.Model(),
 		ReasoningEffort: selection.ReasoningEffort(),
@@ -233,34 +229,16 @@ func presentGoalStatus(status goal.Status) (protocol.GoalStatus, bool) {
 	}
 }
 
-func presentGoalReason(reason goal.Reason) (*protocol.GoalReason, error) {
-	var code protocol.GoalReasonCode
-	switch reason.Code() {
-	case goal.ReasonNone:
-		return nil, nil
-	case goal.ReasonStoppedByUser:
-		code = protocol.GoalReasonStoppedByUser
-	case goal.ReasonRuntimeRestarted:
-		code = protocol.GoalReasonRuntimeRestarted
-	case goal.ReasonRunStartFailed:
-		code = protocol.GoalReasonRunStartFailed
-	case goal.ReasonAwaitingInput:
-		code = protocol.GoalReasonAwaitingInput
-	case goal.ReasonTerminalOutcomeMissing:
-		code = protocol.GoalReasonTerminalOutcomeMissing
-	case goal.ReasonRunNotCompleted:
-		code = protocol.GoalReasonRunNotCompleted
-	case goal.ReasonBlockedByModel:
-		code = protocol.GoalReasonBlockedByModel
-	default:
-		return nil, fmt.Errorf("goals: unsupported reason code %q", reason.Code())
+func presentGoalReason(reason goal.Reason) *protocol.GoalReason {
+	if reason.IsNone() {
+		return nil
 	}
-	presented := &protocol.GoalReason{Code: code}
+	presented := &protocol.GoalReason{Code: reason.Code()}
 	if outcome, ok := reason.RunOutcome(); ok {
-		presented.RunOutcome = protocol.RunOutcomeType(outcome)
+		presented.RunOutcome = outcome
 	}
 	if explanation, ok := reason.Explanation(); ok {
 		presented.Explanation = explanation
 	}
-	return presented, nil
+	return presented
 }
