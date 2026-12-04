@@ -6,11 +6,11 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	skillspec "github.com/Tangerg/scope/skills"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 func renderDocument(header skillspec.Frontmatter, instructions string) ([]byte, error) {
-	frontmatter, err := yaml.Marshal(header)
+	frontmatter, err := yaml.Dump(header)
 	if err != nil {
 		return nil, fmt.Errorf("skillauthoring: render frontmatter: %w", err)
 	}
