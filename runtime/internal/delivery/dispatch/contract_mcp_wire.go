@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -13,13 +14,6 @@ func registerMCPUnions(s *Shapes) {
 		{Tag: string(protocol.MCPOriginUser)},
 		{Tag: string(protocol.MCPOriginInstallation), Required: []string{"installationId"}},
 	}})
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.MCPHandshakeTimeout](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.MCPHandshakeUnbounded)},
-			{Tag: string(protocol.MCPHandshakeBounded), Required: []string{"seconds"}},
-		},
-	})
 	s.union(UnionSpec{
 		GoType: typeOf[protocol.MCPConnection](),
 		Variants: []VariantSpec{
@@ -118,7 +112,12 @@ func mcpRevisionRules(origin, revision string) []ConditionalRule {
 }
 
 func registerMCPValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServer](), Constraints: requiredResourceIdentity("revision")})
+	handshake := []FieldConstraint{
+		{Field: "handshakeSeconds", Kind: ConstraintNonNegative},
+		{Field: "handshakeSeconds", Kind: ConstraintMaximum, Limit: mcpconnector.MaximumHandshakeSeconds},
+	}
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServer](), Constraints: append(requiredResourceIdentity("revision"), handshake...)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateMCPServerRequest](), Constraints: handshake})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPDirectoryTarget](), Constraints: requiredResourceIdentity("expectedRevision")})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.MCPOrigin](),
@@ -155,13 +154,6 @@ func registerMCPValues(s *Shapes) {
 	nonEmpty[protocol.MCPConnectionInput](s, "url", "command")
 	nonEmpty[protocol.MCPAuthorizationChange](s, "value")
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.MCPHandshakeTimeout](),
-		Constraints: []FieldConstraint{
-			{Field: "seconds", Kind: ConstraintPositive},
-			{Field: "seconds", Kind: ConstraintMaximum, Limit: protocol.MaximumDurationSeconds},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.MCPHeadersChange](),
 		Constraints: []FieldConstraint{
 			{Field: "value", Kind: ConstraintNonEmptyProperties},
@@ -175,12 +167,12 @@ func registerMCPValues(s *Shapes) {
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.MCPServerCandidate](),
-		Constraints: mcpServerName("name"),
+		Constraints: append(mcpServerName("name"), handshake...),
 	})
 }
 
 func mcpServerName(field string) []FieldConstraint {
-	return []FieldConstraint{{Field: field, Kind: ConstraintPattern, Value: mcpserver.ServerNamePattern()}}
+	return []FieldConstraint{{Field: field, Kind: ConstraintPattern, Value: identity.MCPServerNamePattern()}}
 }
 
 func mcpRemoteToolIdentity() []FieldConstraint {

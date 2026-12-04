@@ -11,10 +11,7 @@
     },
     "dir": "/Users/dev/project"
   },
-  "handshakeTimeout": {
-    "type": "bounded",
-    "seconds": 30
-  },
+  "handshakeSeconds": 30,
   "status": {
     "type": "connected",
     "toolCount": 8

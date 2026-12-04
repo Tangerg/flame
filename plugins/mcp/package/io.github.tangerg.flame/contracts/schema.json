@@ -37,16 +37,16 @@
       },
       "type": "object"
     },
-    "AttemptV2Input": {
+    "AttemptV3Input": {
       "$ref": "#/$defs/Request"
     },
-    "AttemptV2Output": {
+    "AttemptV3Output": {
       "$ref": "#/$defs/AttemptResult"
     },
-    "AuthorizeV2Input": {
-      "$ref": "#/$defs/AuthorizeV2InputMcpconnectorStart"
+    "AuthorizeV3Input": {
+      "$ref": "#/$defs/AuthorizeV3InputMcpconnectorStart"
     },
-    "AuthorizeV2InputMcpconnectorStart": {
+    "AuthorizeV3InputMcpconnectorStart": {
       "additionalProperties": false,
       "properties": {
         "attemptId": {
@@ -70,7 +70,7 @@
       ],
       "type": "object"
     },
-    "AuthorizeV2Output": {
+    "AuthorizeV3Output": {
       "type": "string"
     },
     "Change": {
@@ -83,7 +83,7 @@
           "type": "string"
         },
         "replacement": {
-          "$ref": "#/$defs/ChangeV2InputMcpconnectorEntry"
+          "$ref": "#/$defs/Settings"
         }
       },
       "required": [
@@ -91,47 +91,10 @@
       ],
       "type": "object"
     },
-    "ChangeV2Input": {
+    "ChangeV3Input": {
       "$ref": "#/$defs/Change"
     },
-    "ChangeV2InputMcpconnectorEntry": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "enabled": {
-          "type": "boolean"
-        },
-        "handshakeSeconds": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "launchGrant": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "revision": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "launchGrant",
-        "enabled",
-        "description",
-        "handshakeSeconds"
-      ],
-      "type": "object"
-    },
-    "ChangeV2Output": {
+    "ChangeV3Output": {
       "type": "string"
     },
     "Completion": {
@@ -159,7 +122,7 @@
       "properties": {
         "entries": {
           "items": {
-            "$ref": "#/$defs/ListV2OutputMcpconnectorEntry"
+            "$ref": "#/$defs/Entry"
           },
           "type": "array"
         }
@@ -169,13 +132,7 @@
       ],
       "type": "object"
     },
-    "ListV2Input": {
-      "$ref": "#/$defs/Selector"
-    },
-    "ListV2Output": {
-      "$ref": "#/$defs/Directory"
-    },
-    "ListV2OutputMcpconnectorEntry": {
+    "Entry": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -189,6 +146,10 @@
             {
               "maximum": 9223372036854775807,
               "minimum": -9223372036854775808
+            },
+            {
+              "maximum": 9.223372036e+09,
+              "minimum": 0
             }
           ],
           "type": "integer"
@@ -205,6 +166,7 @@
       },
       "required": [
         "name",
+        "revision",
         "launchGrant",
         "enabled",
         "description",
@@ -212,10 +174,16 @@
       ],
       "type": "object"
     },
-    "RecoverV2Input": {
+    "ListV3Input": {
+      "$ref": "#/$defs/Selector"
+    },
+    "ListV3Output": {
+      "$ref": "#/$defs/Directory"
+    },
+    "RecoverV3Input": {
       "$ref": "#/$defs/Recovery"
     },
-    "RecoverV2Output": {
+    "RecoverV3Output": {
       "type": "string"
     },
     "Recovery": {
@@ -246,10 +214,10 @@
       ],
       "type": "object"
     },
-    "RetireAuthorizationStartV2Input": {
-      "$ref": "#/$defs/RetireAuthorizationStartV2InputMcpconnectorStart"
+    "RetireAuthorizationStartV3Input": {
+      "$ref": "#/$defs/RetireAuthorizationStartV3InputMcpconnectorStart"
     },
-    "RetireAuthorizationStartV2InputMcpconnectorStart": {
+    "RetireAuthorizationStartV3InputMcpconnectorStart": {
       "additionalProperties": false,
       "properties": {
         "attemptId": {
@@ -273,7 +241,7 @@
       ],
       "type": "object"
     },
-    "RetireAuthorizationStartV2Output": {
+    "RetireAuthorizationStartV3Output": {
       "type": "string"
     },
     "Selector": {
@@ -285,10 +253,44 @@
       },
       "type": "object"
     },
-    "SettleV2Input": {
+    "Settings": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "handshakeSeconds": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            },
+            {
+              "maximum": 9.223372036e+09,
+              "minimum": 0
+            }
+          ],
+          "type": "integer"
+        },
+        "launchGrant": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "launchGrant",
+        "enabled",
+        "description",
+        "handshakeSeconds"
+      ],
+      "type": "object"
+    },
+    "SettleV3Input": {
       "$ref": "#/$defs/Completion"
     },
-    "SettleV2Output": {
+    "SettleV3Output": {
       "type": "string"
     }
   }

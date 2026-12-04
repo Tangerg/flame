@@ -22,7 +22,7 @@ The shared Go `runevent.Kind` catalogue supplies Run event reliability. The
 Runtime journal, replay cursor projection, preview suppression and generated
 client bindings all consume that classification.
 
-Core `2026-12-05` serves browser Realms through the Frame 0.9 control protocol.
+Core `2026-12-05.1` serves browser Realms through the Frame 0.9 control protocol.
 Rebuild Web clients and component archives against the matching SDK.
 Managed backend MCP frames admit up to 1 MiB including the newline terminator.
 

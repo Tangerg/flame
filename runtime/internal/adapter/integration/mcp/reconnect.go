@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/frame/sdk/go"
@@ -43,7 +44,7 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 		c.mu.Unlock()
 		cfg.oauth = oauth
 	}
-	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeTimeout, nil)
+	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeSeconds.Duration(), nil)
 }
 
 func reusableOAuth(current, candidate mcpserver.Server, handler oauthAuthorization) oauthAuthorization {
@@ -89,10 +90,10 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)
 		return err
 	}
-	return c.dialAndSwap(ctx, attempt, prepared, mcpserver.HandshakeTimeout{}, handler)
+	return c.dialAndSwap(ctx, attempt, prepared, 0, handler)
 }
 
-func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, handshake mcpserver.HandshakeTimeout) (*sdk.ClientSession, *ownedSession, uint64, error) {
+func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, handshake time.Duration) (*sdk.ClientSession, *ownedSession, uint64, error) {
 	var session *sdk.ClientSession
 	var cleanupSession sessionCleanup
 	var observation *installedObservation
@@ -119,7 +120,7 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, 
 	return session, owned, catalogVersion, err
 }
 
-func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, handshake mcpserver.HandshakeTimeout, signIn *authorizationAttemptHandler) error {
+func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, handshake time.Duration, signIn *authorizationAttemptHandler) error {
 	if signIn != nil {
 		prepared.config.oauth = signIn
 	}
@@ -199,12 +200,12 @@ func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession
 	c.retireSessionLocked(previous)
 }
 
-func (c *connections) proveSession(ctx context.Context, cfg ServerConfig, session *sdk.ClientSession, admit func(context.Context, *sdk.ClientSession) error, handshake mcpserver.HandshakeTimeout) ([]Executable, mcpserver.ConnectionFailure, error) {
+func (c *connections) proveSession(ctx context.Context, cfg ServerConfig, session *sdk.ClientSession, admit func(context.Context, *sdk.ClientSession) error, handshake time.Duration) ([]Executable, mcpserver.ConnectionFailure, error) {
 	if admit != nil {
 		admissionCtx := ctx
-		if duration, bounded := handshake.Duration(); bounded {
+		if handshake > 0 {
 			var cancel context.CancelFunc
-			admissionCtx, cancel = context.WithTimeout(ctx, duration)
+			admissionCtx, cancel = context.WithTimeout(ctx, handshake)
 			defer cancel()
 		}
 		if err := admitSession(admissionCtx, session, admit); err != nil {

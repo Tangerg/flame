@@ -179,8 +179,6 @@ export type WireTypeName =
   | "MCPConnectionInput"
   | "MCPDirectoryTarget"
   | "MCPEnvironmentChange"
-  | "MCPHandshakeTimeout"
-  | "MCPHandshakeTimeoutType"
   | "MCPHeadersChange"
   | "MCPListToolsRequest"
   | "MCPOrigin"
@@ -2336,22 +2334,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["type"]),
     ]),
   ]),
-  MCPHandshakeTimeout: allOf([
-    object({
-      seconds: allOf([integer(), minimum("1"), maximum("9223372036")]),
-      type: ref(() => CHECKS.MCPHandshakeTimeoutType),
-    }, []),
-    oneOf([
-      fields({
-        seconds: absent(),
-        type: literal("unbounded"),
-      }, ["type"]),
-      fields({
-        type: literal("bounded"),
-      }, ["seconds", "type"]),
-    ]),
-  ]),
-  MCPHandshakeTimeoutType: enumOf(["unbounded", "bounded"]),
   MCPHeadersChange: allOf([
     object({
       type: ref(() => CHECKS.MCPSecretChangeType),
@@ -2391,11 +2373,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       connection: ref(() => CHECKS.MCPConnection),
       description: text(),
-      handshakeTimeout: ref(() => CHECKS.MCPHandshakeTimeout),
+      handshakeSeconds: allOf([integer(), minimum("0"), maximum("9223372036")]),
       id: ref(() => CHECKS.MCPServerID),
       revision: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       status: ref(() => CHECKS.MCPServerState),
-    }, ["connection", "handshakeTimeout", "id", "status"]),
+    }, ["connection", "handshakeSeconds", "id", "status"]),
     ifThen(
       fields({
         id: fields({
@@ -2423,9 +2405,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     connection: ref(() => CHECKS.MCPConnectionInput),
     description: text(),
     enabled: flag(),
-    handshakeTimeout: ref(() => CHECKS.MCPHandshakeTimeout),
+    handshakeSeconds: allOf([integer(), minimum("0"), maximum("9223372036")]),
     name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-  }, ["connection", "enabled", "handshakeTimeout", "name"]),
+  }, ["connection", "enabled", "handshakeSeconds", "name"]),
   MCPServerID: object({
     name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
     origin: ref(() => CHECKS.MCPOrigin),
@@ -5197,7 +5179,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     description: text(),
     enabled: flag(),
     expectedRevision: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    handshakeTimeout: ref(() => CHECKS.MCPHandshakeTimeout),
+    handshakeSeconds: allOf([integer(), minimum("0"), maximum("9223372036")]),
     server: ref(() => CHECKS.MCPServerID),
   }, ["server"]),
   UpdateProjectRequest: object({

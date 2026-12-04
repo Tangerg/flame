@@ -21,7 +21,7 @@ func TestMCPAuthorizationDeliversRecordedOutcomeBeforeRetiringItsEpoch(t *testin
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "durable-authorization-finish", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-durable-finish-server")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 

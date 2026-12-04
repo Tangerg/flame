@@ -112,7 +112,7 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "selection-receipt-server", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-selection-receipt-server")
 	ready := func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" }
 	r.poMCPTools(&server, ready)

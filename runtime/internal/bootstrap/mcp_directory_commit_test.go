@@ -33,7 +33,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 	serverID := runtime.createUserServer(protocol.MCPServerCandidate{
 		Name: "disable-after-commit", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-before-disable")
 	runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER pause_mcp_directory_acknowledgement

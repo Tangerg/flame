@@ -33,7 +33,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 	candidate := protocol.MCPServerCandidate{
 		Name: "exposure.commit", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}
 	serverID := host.createUserServer(candidate, "create-exposure-server")
 	candidate.Name = "exposure_commit"

@@ -14,39 +14,30 @@ export interface AttemptResult {
   attempt?: Attempt;
 }
 
-export type AttemptV2Input = Request;
+export type AttemptV3Input = Request;
 
-export type AttemptV2Output = AttemptResult;
+export type AttemptV3Output = AttemptResult;
 
-export type AuthorizeV2Input = AuthorizeV2InputMcpconnectorStart;
+export type AuthorizeV3Input = AuthorizeV3InputMcpconnectorStart;
 
-export interface AuthorizeV2InputMcpconnectorStart {
+export interface AuthorizeV3InputMcpconnectorStart {
   attemptId: string;
   epoch: string;
   grant: string;
   name: string;
 }
 
-export type AuthorizeV2Output = string;
+export type AuthorizeV3Output = string;
 
 export interface Change {
   expected?: string;
   name: string;
-  replacement?: ChangeV2InputMcpconnectorEntry;
+  replacement?: Settings;
 }
 
-export type ChangeV2Input = Change;
+export type ChangeV3Input = Change;
 
-export interface ChangeV2InputMcpconnectorEntry {
-  description: string;
-  enabled: boolean;
-  handshakeSeconds: JSONNumber;
-  launchGrant: string;
-  name: string;
-  revision?: string;
-}
-
-export type ChangeV2Output = string;
+export type ChangeV3Output = string;
 
 export interface Completion {
   epoch: string;
@@ -55,25 +46,25 @@ export interface Completion {
 }
 
 export interface Directory {
-  entries: Array<ListV2OutputMcpconnectorEntry>;
+  entries: Array<Entry>;
 }
 
-export type ListV2Input = Selector;
-
-export type ListV2Output = Directory;
-
-export interface ListV2OutputMcpconnectorEntry {
+export interface Entry {
   description: string;
   enabled: boolean;
   handshakeSeconds: JSONNumber;
   launchGrant: string;
   name: string;
-  revision?: string;
+  revision: string;
 }
 
-export type RecoverV2Input = Recovery;
+export type ListV3Input = Selector;
 
-export type RecoverV2Output = string;
+export type ListV3Output = Directory;
+
+export type RecoverV3Input = Recovery;
+
+export type RecoverV3Output = string;
 
 export interface Recovery {
   epoch: string;
@@ -84,51 +75,58 @@ export interface Request {
   id: string;
 }
 
-export type RetireAuthorizationStartV2Input = RetireAuthorizationStartV2InputMcpconnectorStart;
+export type RetireAuthorizationStartV3Input = RetireAuthorizationStartV3InputMcpconnectorStart;
 
-export interface RetireAuthorizationStartV2InputMcpconnectorStart {
+export interface RetireAuthorizationStartV3InputMcpconnectorStart {
   attemptId: string;
   epoch: string;
   grant: string;
   name: string;
 }
 
-export type RetireAuthorizationStartV2Output = string;
+export type RetireAuthorizationStartV3Output = string;
 
 export interface Selector {
   name?: string;
 }
 
-export type SettleV2Input = Completion;
+export interface Settings {
+  description: string;
+  enabled: boolean;
+  handshakeSeconds: JSONNumber;
+  launchGrant: string;
+}
 
-export type SettleV2Output = string;
+export type SettleV3Input = Completion;
+
+export type SettleV3Output = string;
 
 export interface MethodInputs {
-  "flame.external-mcp/attempt.v2": AttemptV2Input;
-  "flame.external-mcp/authorize.v2": AuthorizeV2Input;
-  "flame.external-mcp/change.v2": ChangeV2Input;
-  "flame.external-mcp/list.v2": ListV2Input;
-  "flame.external-mcp/recover.v2": RecoverV2Input;
-  "flame.external-mcp/retire-authorization-start.v2": RetireAuthorizationStartV2Input;
-  "flame.external-mcp/settle.v2": SettleV2Input;
+  "flame.external-mcp/attempt.v3": AttemptV3Input;
+  "flame.external-mcp/authorize.v3": AuthorizeV3Input;
+  "flame.external-mcp/change.v3": ChangeV3Input;
+  "flame.external-mcp/list.v3": ListV3Input;
+  "flame.external-mcp/recover.v3": RecoverV3Input;
+  "flame.external-mcp/retire-authorization-start.v3": RetireAuthorizationStartV3Input;
+  "flame.external-mcp/settle.v3": SettleV3Input;
 }
 export interface MethodOutputs {
-  "flame.external-mcp/attempt.v2": AttemptV2Output;
-  "flame.external-mcp/authorize.v2": AuthorizeV2Output;
-  "flame.external-mcp/change.v2": ChangeV2Output;
-  "flame.external-mcp/list.v2": ListV2Output;
-  "flame.external-mcp/recover.v2": RecoverV2Output;
-  "flame.external-mcp/retire-authorization-start.v2": RetireAuthorizationStartV2Output;
-  "flame.external-mcp/settle.v2": SettleV2Output;
+  "flame.external-mcp/attempt.v3": AttemptV3Output;
+  "flame.external-mcp/authorize.v3": AuthorizeV3Output;
+  "flame.external-mcp/change.v3": ChangeV3Output;
+  "flame.external-mcp/list.v3": ListV3Output;
+  "flame.external-mcp/recover.v3": RecoverV3Output;
+  "flame.external-mcp/retire-authorization-start.v3": RetireAuthorizationStartV3Output;
+  "flame.external-mcp/settle.v3": SettleV3Output;
 }
 export const METHODS = {
-  ["flame.external-mcp/attempt.v2"]: { kind: "query", target: "installation" },
-  ["flame.external-mcp/authorize.v2"]: { kind: "command", target: "installation" },
-  ["flame.external-mcp/change.v2"]: { kind: "command", target: "installation" },
-  ["flame.external-mcp/list.v2"]: { kind: "query", target: "installation" },
-  ["flame.external-mcp/recover.v2"]: { kind: "command", target: "installation" },
-  ["flame.external-mcp/retire-authorization-start.v2"]: { kind: "command", target: "installation" },
-  ["flame.external-mcp/settle.v2"]: { kind: "command", target: "installation" },
+  ["flame.external-mcp/attempt.v3"]: { kind: "query", target: "installation" },
+  ["flame.external-mcp/authorize.v3"]: { kind: "command", target: "installation" },
+  ["flame.external-mcp/change.v3"]: { kind: "command", target: "installation" },
+  ["flame.external-mcp/list.v3"]: { kind: "query", target: "installation" },
+  ["flame.external-mcp/recover.v3"]: { kind: "command", target: "installation" },
+  ["flame.external-mcp/retire-authorization-start.v3"]: { kind: "command", target: "installation" },
+  ["flame.external-mcp/settle.v3"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.external-mcp.v2", ["scope"]: "installation", contract: "c251bd2c21fb435b4c26f6669d02de631a1fdaa1dbae5b1df3667b8e6d76ab1b" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.UmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"epoch\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"epoch\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.external-mcp/attempt.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA\":{\"additionalProperties\":false,\"properties\":{\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"startedAt\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"status\",\"startedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdFJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"attempt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"attempt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U3RhcnQ\":{\"additionalProperties\":false,\"properties\":{\"attemptId\":{\"type\":\"string\"},\"epoch\":{\"type\":\"string\"},\"grant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"grant\",\"epoch\",\"attemptId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"attemptId\":{\"type\":\"string\"},\"epoch\":{\"type\":\"string\"},\"grant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"grant\",\"epoch\",\"attemptId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/authorize.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.Q2hhbmdl\":{\"additionalProperties\":false,\"properties\":{\"expected\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"replacement\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\"}},\"required\":[\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"handshakeSeconds\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"launchGrant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"name\",\"launchGrant\",\"enabled\",\"description\",\"handshakeSeconds\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expected\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"replacement\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\"}},\"required\":[\"name\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/change.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2VsZWN0b3I\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.external-mcp/list.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RGlyZWN0b3J5\":{\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"handshakeSeconds\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"launchGrant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"name\",\"launchGrant\",\"enabled\",\"description\",\"handshakeSeconds\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.UmVjb3Zlcnk\":{\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"}},\"required\":[\"epoch\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"}},\"required\":[\"epoch\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/recover.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U3RhcnQ\":{\"additionalProperties\":false,\"properties\":{\"attemptId\":{\"type\":\"string\"},\"epoch\":{\"type\":\"string\"},\"grant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"grant\",\"epoch\",\"attemptId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"attemptId\":{\"type\":\"string\"},\"epoch\":{\"type\":\"string\"},\"grant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"grant\",\"epoch\",\"attemptId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/retire-authorization-start.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.Q29tcGxldGlvbg\":{\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"id\",\"epoch\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"id\",\"epoch\",\"status\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/settle.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.external-mcp.v2\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.external-mcp.v3", ["scope"]: "installation", contract: "72410a420b483f6edb5786ee276464e221e96d466022b8ac98bf8f16ece660de" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.UmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"epoch\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"epoch\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.external-mcp/attempt.v3\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA\":{\"additionalProperties\":false,\"properties\":{\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"startedAt\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"status\",\"startedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdFJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"attempt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"attempt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U3RhcnQ\":{\"additionalProperties\":false,\"properties\":{\"attemptId\":{\"type\":\"string\"},\"epoch\":{\"type\":\"string\"},\"grant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"grant\",\"epoch\",\"attemptId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"attemptId\":{\"type\":\"string\"},\"epoch\":{\"type\":\"string\"},\"grant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"grant\",\"epoch\",\"attemptId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/authorize.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.Q2hhbmdl\":{\"additionalProperties\":false,\"properties\":{\"expected\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"replacement\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M\"}},\"required\":[\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"handshakeSeconds\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808},{\"maximum\":9.223372036e+09,\"minimum\":0}],\"type\":\"integer\"},\"launchGrant\":{\"type\":\"string\"}},\"required\":[\"launchGrant\",\"enabled\",\"description\",\"handshakeSeconds\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expected\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"replacement\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M\"}},\"required\":[\"name\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/change.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2VsZWN0b3I\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.external-mcp/list.v3\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RGlyZWN0b3J5\":{\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"handshakeSeconds\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808},{\"maximum\":9.223372036e+09,\"minimum\":0}],\"type\":\"integer\"},\"launchGrant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"name\",\"revision\",\"launchGrant\",\"enabled\",\"description\",\"handshakeSeconds\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.UmVjb3Zlcnk\":{\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"}},\"required\":[\"epoch\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"}},\"required\":[\"epoch\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/recover.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U3RhcnQ\":{\"additionalProperties\":false,\"properties\":{\"attemptId\":{\"type\":\"string\"},\"epoch\":{\"type\":\"string\"},\"grant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"grant\",\"epoch\",\"attemptId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"attemptId\":{\"type\":\"string\"},\"epoch\":{\"type\":\"string\"},\"grant\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"grant\",\"epoch\",\"attemptId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/retire-authorization-start.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.Q29tcGxldGlvbg\":{\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"id\",\"epoch\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"epoch\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"id\",\"epoch\",\"status\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.external-mcp/settle.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.external-mcp.v3\",\"scope\":\"installation\"}";

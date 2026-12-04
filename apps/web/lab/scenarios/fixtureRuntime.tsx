@@ -280,7 +280,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
                         authorizationMasked: "synthetic-mask",
                       }
                     : { type: "stdio", command: "npx", args: [] },
-                handshakeTimeout: { type: "bounded", seconds: 30 },
+                handshakeSeconds: 30,
                 status: query.has("long-mcp")
                   ? { type: "failed", error: { type: "mcp_configuration_failed" } }
                   : { type: "connected", toolCount: 1 },

@@ -29,7 +29,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	candidate := protocol.MCPServerCandidate{
 		Name: server.Name, Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote.URL},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}
 	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate); err != nil {
 		t.Fatal(err)

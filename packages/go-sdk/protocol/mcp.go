@@ -41,25 +41,12 @@ type MCPListToolsRequest struct {
 }
 
 type MCPServer struct {
-	Revision         string              `json:"revision,omitempty"`
-	ID               MCPServerID         `json:"id"`
-	Description      string              `json:"description,omitempty"`
-	Connection       MCPConnection       `json:"connection"`
-	HandshakeTimeout MCPHandshakeTimeout `json:"handshakeTimeout"`
-	Status           MCPServerState      `json:"status"`
-}
-
-//flame:enum
-type MCPHandshakeTimeoutType string
-
-const (
-	MCPHandshakeUnbounded MCPHandshakeTimeoutType = "unbounded"
-	MCPHandshakeBounded   MCPHandshakeTimeoutType = "bounded"
-)
-
-type MCPHandshakeTimeout struct {
-	Type    MCPHandshakeTimeoutType `json:"type"`
-	Seconds *int                    `json:"seconds,omitzero"`
+	Revision         string                        `json:"revision,omitempty"`
+	ID               MCPServerID                   `json:"id"`
+	Description      string                        `json:"description,omitempty"`
+	Connection       MCPConnection                 `json:"connection"`
+	HandshakeSeconds mcpconnector.HandshakeSeconds `json:"handshakeSeconds"`
+	Status           MCPServerState                `json:"status"`
 }
 
 //flame:enum
@@ -151,11 +138,11 @@ type MCPConnectionInput struct {
 }
 
 type MCPServerCandidate struct {
-	Name             string              `json:"name"`
-	Enabled          bool                `json:"enabled"`
-	Description      string              `json:"description,omitempty"`
-	Connection       MCPConnectionInput  `json:"connection"`
-	HandshakeTimeout MCPHandshakeTimeout `json:"handshakeTimeout"`
+	Name             string                        `json:"name"`
+	Enabled          bool                          `json:"enabled"`
+	Description      string                        `json:"description,omitempty"`
+	Connection       MCPConnectionInput            `json:"connection"`
+	HandshakeSeconds mcpconnector.HandshakeSeconds `json:"handshakeSeconds"`
 }
 
 type MCPDirectoryTarget struct {
@@ -165,10 +152,10 @@ type MCPDirectoryTarget struct {
 
 type UpdateMCPServerRequest struct {
 	MCPDirectoryTarget
-	Enabled          *bool                `json:"enabled,omitzero"`
-	Description      *string              `json:"description,omitzero"`
-	Connection       *MCPConnectionInput  `json:"connection,omitzero"`
-	HandshakeTimeout *MCPHandshakeTimeout `json:"handshakeTimeout,omitzero"`
+	Enabled          *bool                          `json:"enabled,omitzero"`
+	Description      *string                        `json:"description,omitzero"`
+	Connection       *MCPConnectionInput            `json:"connection,omitzero"`
+	HandshakeSeconds *mcpconnector.HandshakeSeconds `json:"handshakeSeconds,omitzero"`
 }
 
 type MCPTool struct {

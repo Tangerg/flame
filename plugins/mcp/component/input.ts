@@ -1,5 +1,4 @@
 import type { MCPTransport } from "@flame/runtime-client/wire";
-import { type MCPHandshakeTimeout } from "./timeout";
 export interface MCPConnectionInput {
   transport: MCPTransport;
   command?: string;
@@ -15,11 +14,11 @@ export interface MCPServerInput extends MCPConnectionInput {
   name: string;
   enabled: boolean;
   description?: string;
-  handshakeTimeout: MCPHandshakeTimeout;
+  handshakeSeconds: number;
 }
 
 export interface MCPServerUpdateInput {
   connection?: MCPConnectionInput;
   description?: string;
-  handshakeTimeout?: MCPHandshakeTimeout;
+  handshakeSeconds?: number;
 }

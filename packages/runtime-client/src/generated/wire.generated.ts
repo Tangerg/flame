@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-05";
+export const PROTOCOL_VERSION = "2026-12-05.1";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 34;
@@ -17,6 +17,8 @@ export const SESSION_ARTIFACT_VERSION = 34;
 export const GOAL_WORKFLOW = "flame.goal-workflow.v1";
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
+
+export const MAXIMUM_MCP_HANDSHAKE_SECONDS = 9223372036;
 
 // Public Unicode code-point ceilings for model-selection identities.
 export const MAXIMUM_PROVIDER_IDENTITY_CHARACTERS = 64;
@@ -1087,12 +1089,6 @@ export type MCPEnvironmentChange =
   | { type: "set"; value: Record<string, string> }
   | { type: "clear" };
 
-export type MCPHandshakeTimeout =
-  | { type: "unbounded" }
-  | { type: "bounded"; seconds: number };
-
-export type MCPHandshakeTimeoutType = "unbounded" | "bounded";
-
 export type MCPHeadersChange =
   | { type: "set"; value: Record<string, string> }
   | { type: "clear" };
@@ -1112,7 +1108,7 @@ export type MCPSecretChangeType = "set" | "clear";
 export interface MCPServer {
   connection: MCPConnection;
   description?: string;
-  handshakeTimeout: MCPHandshakeTimeout;
+  handshakeSeconds: number;
   id: MCPServerID;
   revision?: string;
   status: MCPServerState;
@@ -1122,7 +1118,7 @@ export interface MCPServerCandidate {
   connection: MCPConnectionInput;
   description?: string;
   enabled: boolean;
-  handshakeTimeout: MCPHandshakeTimeout;
+  handshakeSeconds: number;
   name: string;
 }
 
@@ -2698,7 +2694,7 @@ export interface UpdateMCPServerRequest {
   description?: string;
   enabled?: boolean;
   expectedRevision?: string;
-  handshakeTimeout?: MCPHandshakeTimeout;
+  handshakeSeconds?: number;
   server: MCPServerID;
 }
 
@@ -2884,7 +2880,6 @@ export const WIRE_ENUMS = {
   LivenessState: ["ok"],
   LossReason: ["restart", "isolatedWorkspace", "workspaceUnavailable", "otherBuild", "waitingStateUnavailable", "configurationChanged", "unresolvedEffects", "unresolvedModelCall"],
   MCPAuthorizationAttemptStatusType: ["unconfirmed", "pending", "succeeded", "failed", "canceled"],
-  MCPHandshakeTimeoutType: ["unbounded", "bounded"],
   MCPOriginType: ["user", "installation"],
   MCPSecretChangeType: ["set", "clear"],
   MCPServerStateType: ["disabled", "disconnected", "connecting", "connected", "failed", "needsAuth"],

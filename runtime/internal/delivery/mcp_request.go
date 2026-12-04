@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -19,16 +18,12 @@ func mcpServerInputFromCandidate(in protocol.MCPServerCandidate) (mcpapp.ServerI
 	if err != nil {
 		return mcpapp.ServerInput{}, err
 	}
-	timeout, err := mcpHandshakeTimeoutFromWire(in.HandshakeTimeout)
-	if err != nil {
-		return mcpapp.ServerInput{}, err
-	}
 	return mcpapp.ServerInput{
 		Name:             name,
 		Enabled:          in.Enabled,
 		Description:      in.Description,
 		Connection:       connection,
-		HandshakeTimeout: timeout,
+		HandshakeSeconds: in.HandshakeSeconds,
 	}, nil
 }
 
@@ -80,8 +75,9 @@ func mcpDirectoryTargetFromWire(in protocol.MCPDirectoryTarget) (mcpapp.Director
 
 func mcpServerPatchFromRequest(in protocol.UpdateMCPServerRequest) (mcpapp.ServerPatch, error) {
 	patch := mcpapp.ServerPatch{
-		Enabled:     in.Enabled,
-		Description: in.Description,
+		Enabled:          in.Enabled,
+		Description:      in.Description,
+		HandshakeSeconds: in.HandshakeSeconds,
 	}
 	if in.Connection != nil {
 		connection, err := mcpConnectionInputFromWire(*in.Connection)
@@ -90,35 +86,7 @@ func mcpServerPatchFromRequest(in protocol.UpdateMCPServerRequest) (mcpapp.Serve
 		}
 		patch.Connection = &connection
 	}
-	if in.HandshakeTimeout != nil {
-		timeout, err := mcpHandshakeTimeoutFromWire(*in.HandshakeTimeout)
-		if err != nil {
-			return mcpapp.ServerPatch{}, err
-		}
-		patch.HandshakeTimeout = &timeout
-	}
 	return patch, nil
-}
-
-func mcpHandshakeTimeoutFromWire(in protocol.MCPHandshakeTimeout) (mcpserver.HandshakeTimeout, error) {
-	switch in.Type {
-	case protocol.MCPHandshakeUnbounded:
-		return mcpserver.HandshakeTimeout{}, nil
-	case protocol.MCPHandshakeBounded:
-		if in.Seconds == nil {
-			return mcpserver.HandshakeTimeout{}, protocol.NewFailure(protocol.ErrInvalidParams, "bounded MCP handshake timeout requires seconds")
-		}
-		if int64(*in.Seconds) > protocol.MaximumDurationSeconds {
-			return mcpserver.HandshakeTimeout{}, protocol.NewFailure(protocol.ErrInvalidParams, "MCP handshake timeout exceeds time.Duration")
-		}
-		timeout, err := mcpserver.NewHandshakeTimeout(time.Duration(*in.Seconds) * time.Second)
-		if err != nil {
-			return mcpserver.HandshakeTimeout{}, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-		}
-		return timeout, nil
-	default:
-		return mcpserver.HandshakeTimeout{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown MCP handshake timeout %q", in.Type))
-	}
 }
 
 func mcpConnectionInputFromWire(in protocol.MCPConnectionInput) (mcpapp.ConnectionInput, error) {

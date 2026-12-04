@@ -7,7 +7,6 @@ import type {
   UpdateMCPServerRequest,
   MCPServerCandidate,
 } from "@flame/runtime-client/wire";
-import type { MCPHandshakeTimeout } from "./timeout";
 import type { MCPServerInput, MCPServerUpdateInput } from "./input";
 export interface MCPServerSettings {
   id: MCPServerID;
@@ -24,7 +23,7 @@ export interface MCPServerSettings {
   args?: string[];
   envMasked?: Record<string, string>;
   dir?: string;
-  handshakeTimeout: MCPHandshakeTimeout;
+  handshakeSeconds: number;
   toolCount?: number;
 }
 export function directoryTarget(
@@ -72,7 +71,7 @@ export function serverSettings(server: MCPServer): MCPServerSettings {
           authorizationMasked: connection.authorizationMasked,
           headersMasked: connection.headersMasked,
         }),
-    handshakeTimeout: server.handshakeTimeout,
+    handshakeSeconds: server.handshakeSeconds,
     toolCount: status.type === "connected" ? status.toolCount : undefined,
   };
 }
@@ -90,7 +89,7 @@ export function candidate(input: MCPServerInput): MCPServerCandidate {
     name: input.name,
     enabled: input.enabled,
     description: input.description,
-    handshakeTimeout: input.handshakeTimeout,
+    handshakeSeconds: input.handshakeSeconds,
     connection:
       input.transport === "stdio"
         ? {
@@ -116,7 +115,7 @@ export function updateRequest(
   return {
     ...target,
     description: input.description,
-    handshakeTimeout: input.handshakeTimeout,
+    handshakeSeconds: input.handshakeSeconds,
     connection:
       connection === undefined
         ? undefined

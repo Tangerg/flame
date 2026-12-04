@@ -97,6 +97,6 @@ func directoryCrashCandidate(url string) protocol.MCPServerCandidate {
 	return protocol.MCPServerCandidate{
 		Name: directoryCrashServer, Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}
 }

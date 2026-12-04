@@ -4,7 +4,6 @@ import (
 	"context"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -101,7 +100,7 @@ func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler oauthA
 		Connection: mcpserver.HTTPConnection{URL: target.URL},
 	}, oauth: handler}
 	client := sdk.NewClient(clientImplementation(), nil)
-	session, cleanup, err := dial(t.Context(), t.Context(), client, &launch{config: cfg}, cfg.HandshakeTimeout)
+	session, cleanup, err := dial(t.Context(), t.Context(), client, &launch{config: cfg}, cfg.HandshakeSeconds.Duration())
 	if err == nil {
 		t.Cleanup(func() {
 			_ = session.Close()
@@ -109,13 +108,4 @@ func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler oauthA
 		})
 	}
 	return session, err
-}
-
-func mustHandshakeTimeout(t *testing.T, value time.Duration) mcpserver.HandshakeTimeout {
-	t.Helper()
-	policy, err := mcpserver.NewHandshakeTimeout(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return policy
 }

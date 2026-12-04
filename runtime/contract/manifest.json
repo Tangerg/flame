@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-05",
+  "protocolVersion": "2026-12-05.1",
   "features": [
     "reasoning",
     "multimodal",
@@ -4703,21 +4703,6 @@
           "tag": "installation",
           "required": [
             "installationId"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "MCPHandshakeTimeout",
-      "discriminator": "type",
-      "variants": [
-        {
-          "tag": "unbounded"
-        },
-        {
-          "tag": "bounded",
-          "required": [
-            "seconds"
           ]
         }
       ]
@@ -10365,6 +10350,27 @@
         {
           "field": "revision",
           "constraint": "maxLength(256)"
+        },
+        {
+          "field": "handshakeSeconds",
+          "constraint": "nonNegative"
+        },
+        {
+          "field": "handshakeSeconds",
+          "constraint": "maximum(9223372036)"
+        }
+      ]
+    },
+    {
+      "type": "UpdateMCPServerRequest",
+      "rules": [
+        {
+          "field": "handshakeSeconds",
+          "constraint": "nonNegative"
+        },
+        {
+          "field": "handshakeSeconds",
+          "constraint": "maximum(9223372036)"
         }
       ]
     },
@@ -10509,19 +10515,6 @@
       ]
     },
     {
-      "type": "MCPHandshakeTimeout",
-      "rules": [
-        {
-          "field": "seconds",
-          "constraint": "positive"
-        },
-        {
-          "field": "seconds",
-          "constraint": "maximum(9223372036)"
-        }
-      ]
-    },
-    {
       "type": "MCPHeadersChange",
       "rules": [
         {
@@ -10545,6 +10538,14 @@
         {
           "field": "name",
           "constraint": "pattern(\"^[a-z0-9][a-z0-9._-]{0,31}$\")"
+        },
+        {
+          "field": "handshakeSeconds",
+          "constraint": "nonNegative"
+        },
+        {
+          "field": "handshakeSeconds",
+          "constraint": "maximum(9223372036)"
         }
       ]
     },

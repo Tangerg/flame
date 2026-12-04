@@ -27,15 +27,8 @@ func (i DirectoryIntent) Validate() error {
 	if i.Invocation.Target != (framecall.Target{Scope: extension.ScopeInstallation, Reference: i.Source.InstallationID}) {
 		return errors.New("mcp: directory invocation target differs from its connector")
 	}
-	if _, err := mcpserver.ParseServerName(i.Change.Name); err != nil {
-		return err
-	}
-	if entry := i.Change.Replacement; entry != nil {
-		if entry.Name != i.Change.Name || entry.Revision != "" || entry.LaunchGrant == "" || entry.HandshakeSeconds < 0 {
-			return errors.New("mcp: invalid directory replacement")
-		}
-	} else if i.Change.Expected == "" {
-		return errors.New("mcp: directory removal requires a revision")
+	if !i.Change.Valid() {
+		return errors.New("mcp: invalid directory change")
 	}
 	return nil
 }

@@ -103,8 +103,7 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	press(input.Enter)
 	host.Shows(t, "Handshake timeout (s)  "+strconv.Itoa(timeoutSeconds))
 	updated := readConfigured()
-	if updated.Revision == created.Revision || updated.HandshakeTimeout.Type != protocol.MCPHandshakeBounded ||
-		*updated.HandshakeTimeout.Seconds != timeoutSeconds ||
+	if updated.Revision == created.Revision || updated.HandshakeSeconds != timeoutSeconds ||
 		!slices.Equal(updated.Connection.Args, created.Connection.Args) ||
 		!maps.Equal(updated.Connection.EnvMasked, created.Connection.EnvMasked) {
 		t.Fatalf("timeout edit changed the original connection or failed to commit: %+v", updated)

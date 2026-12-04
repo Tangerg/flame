@@ -102,7 +102,7 @@ func serverCandidate(input ServerInput, current *mcpserver.Server) (mcpserver.Se
 		Enabled:          input.Enabled,
 		Description:      input.Description,
 		Connection:       connection,
-		HandshakeTimeout: input.HandshakeTimeout,
+		HandshakeSeconds: input.HandshakeSeconds,
 	}
 	if err := srv.Validate(); err != nil {
 		return mcpserver.Server{}, fmt.Errorf("%w: %w", ErrInvalidServerConfiguration, err)
@@ -125,8 +125,8 @@ func applyServerPatch(current mcpserver.Server, patch ServerPatch) (mcpserver.Se
 		}
 		updated.Connection = connection
 	}
-	if patch.HandshakeTimeout != nil {
-		updated.HandshakeTimeout = *patch.HandshakeTimeout
+	if patch.HandshakeSeconds != nil {
+		updated.HandshakeSeconds = *patch.HandshakeSeconds
 	}
 	if err := updated.Validate(); err != nil {
 		return mcpserver.Server{}, fmt.Errorf("%w: %w", ErrInvalidServerConfiguration, err)

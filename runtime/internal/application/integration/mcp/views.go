@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/secrets"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 )
@@ -36,18 +37,18 @@ type ServerInput struct {
 	Enabled          bool
 	Description      string
 	Connection       ConnectionInput
-	HandshakeTimeout mcpserver.HandshakeTimeout
+	HandshakeSeconds mcpconnector.HandshakeSeconds
 }
 
 type ServerPatch struct {
 	Enabled          *bool
 	Description      *string
 	Connection       *ConnectionInput
-	HandshakeTimeout *mcpserver.HandshakeTimeout
+	HandshakeSeconds *mcpconnector.HandshakeSeconds
 }
 
 func (s ServerPatch) Empty() bool {
-	return s.Enabled == nil && s.Description == nil && s.Connection == nil && s.HandshakeTimeout == nil
+	return s.Enabled == nil && s.Description == nil && s.Connection == nil && s.HandshakeSeconds == nil
 }
 
 type Connection struct {
@@ -66,7 +67,7 @@ type Server struct {
 	ID               mcpserver.ID
 	Description      string
 	Connection       Connection
-	HandshakeTimeout mcpserver.HandshakeTimeout
+	HandshakeSeconds mcpconnector.HandshakeSeconds
 	State            ServerState
 }
 
@@ -129,7 +130,7 @@ func serverView(server mcpserver.Server, status *mcpserver.ConnectionStatus) (Se
 		ID:               server.ID(),
 		Description:      server.Description,
 		Connection:       connectionView(server),
-		HandshakeTimeout: server.HandshakeTimeout,
+		HandshakeSeconds: server.HandshakeSeconds,
 		State:            ServerState{Type: ServerDisconnected},
 	}
 	if !server.Enabled {

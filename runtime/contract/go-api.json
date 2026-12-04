@@ -2803,6 +2803,11 @@
           "value": "65540"
         },
         {
+          "name": "MaximumMCPServerNameCharacters",
+          "type": "untyped int",
+          "value": "32"
+        },
+        {
           "name": "MaximumResourceCharacters",
           "type": "untyped int",
           "value": "256"
@@ -2825,6 +2830,10 @@
         },
         {
           "name": "InstallationIDPattern",
+          "signature": "func() string"
+        },
+        {
+          "name": "MCPServerNamePattern",
           "signature": "func() string"
         },
         {
@@ -2898,6 +2907,10 @@
         {
           "name": "ValidDeclarationID",
           "signature": "func(value string) bool"
+        },
+        {
+          "name": "ValidMCPServerName",
+          "signature": "func(name string) bool"
         },
         {
           "name": "ValidateEventIdentity",
@@ -3236,6 +3249,10 @@
     },
     {
       "path": "github.com/Tangerg/flame/packages/go-sdk/mcpconnector",
+      "imports": [
+        "github.com/Tangerg/scope/jsonschema",
+        "time"
+      ],
       "constants": [
         {
           "name": "Applied",
@@ -3268,6 +3285,11 @@
           "value": "\"failed\""
         },
         {
+          "name": "MaximumHandshakeSeconds",
+          "type": "int64",
+          "value": "9223372036"
+        },
+        {
           "name": "Namespace",
           "type": "untyped string",
           "value": "\"flame.external-mcp\""
@@ -3280,7 +3302,7 @@
         {
           "name": "Reference",
           "type": "untyped string",
-          "value": "\"flame.external-mcp.v2\""
+          "value": "\"flame.external-mcp.v3\""
         },
         {
           "name": "StartAccepted",
@@ -3315,7 +3337,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"v2\""
+          "value": "\"v3\""
         }
       ],
       "types": [
@@ -3377,8 +3399,14 @@
             },
             {
               "name": "Replacement",
-              "type": "*Entry",
+              "type": "*Settings",
               "tag": "json:\"replacement,omitempty\""
+            }
+          ],
+          "methods": [
+            {
+              "name": "Valid",
+              "signature": "func() bool"
             }
           ]
         },
@@ -3424,34 +3452,37 @@
           "kind": "struct",
           "fields": [
             {
-              "name": "Revision",
-              "type": "string",
-              "tag": "json:\"revision,omitempty\""
-            },
-            {
               "name": "Name",
               "type": "string",
               "tag": "json:\"name\""
             },
             {
-              "name": "LaunchGrant",
+              "name": "Revision",
               "type": "string",
-              "tag": "json:\"launchGrant\""
+              "tag": "json:\"revision\""
             },
             {
-              "name": "Enabled",
-              "type": "bool",
-              "tag": "json:\"enabled\""
+              "name": "Settings",
+              "type": "Settings"
+            }
+          ]
+        },
+        {
+          "name": "HandshakeSeconds",
+          "kind": "defined",
+          "underlying": "int64",
+          "methods": [
+            {
+              "name": "Duration",
+              "signature": "func() time.Duration"
             },
             {
-              "name": "Description",
-              "type": "string",
-              "tag": "json:\"description\""
+              "name": "JSONSchemaConstraints",
+              "signature": "func() jsonschema.Constraints"
             },
             {
-              "name": "HandshakeSeconds",
-              "type": "int64",
-              "tag": "json:\"handshakeSeconds\""
+              "name": "Valid",
+              "signature": "func() bool"
             }
           ]
         },
@@ -3495,6 +3526,32 @@
               "name": "Name",
               "type": "string",
               "tag": "json:\"name,omitempty\""
+            }
+          ]
+        },
+        {
+          "name": "Settings",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "LaunchGrant",
+              "type": "string",
+              "tag": "json:\"launchGrant\""
+            },
+            {
+              "name": "Enabled",
+              "type": "bool",
+              "tag": "json:\"enabled\""
+            },
+            {
+              "name": "Description",
+              "type": "string",
+              "tag": "json:\"description\""
+            },
+            {
+              "name": "HandshakeSeconds",
+              "type": "HandshakeSeconds",
+              "tag": "json:\"handshakeSeconds\""
             }
           ]
         },
@@ -9068,6 +9125,7 @@
         "github.com/Tangerg/flame/packages/go-sdk/builtin",
         "github.com/Tangerg/flame/packages/go-sdk/extension",
         "github.com/Tangerg/flame/packages/go-sdk/hook",
+        "github.com/Tangerg/flame/packages/go-sdk/mcpconnector",
         "github.com/Tangerg/flame/packages/go-sdk/model",
         "github.com/Tangerg/flame/packages/go-sdk/runevent",
         "github.com/Tangerg/frame/sdk/go/call",
@@ -9787,16 +9845,6 @@
           "name": "MCPAuthorizationAttemptUnconfirmed",
           "type": "MCPAuthorizationAttemptStatusType",
           "value": "\"unconfirmed\""
-        },
-        {
-          "name": "MCPHandshakeBounded",
-          "type": "MCPHandshakeTimeoutType",
-          "value": "\"bounded\""
-        },
-        {
-          "name": "MCPHandshakeUnbounded",
-          "type": "MCPHandshakeTimeoutType",
-          "value": "\"unbounded\""
         },
         {
           "name": "MCPOriginInstallation",
@@ -10861,7 +10909,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-05\""
+          "value": "\"2026-12-05.1\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -14234,27 +14282,6 @@
           ]
         },
         {
-          "name": "MCPHandshakeTimeout",
-          "kind": "struct",
-          "fields": [
-            {
-              "name": "Type",
-              "type": "MCPHandshakeTimeoutType",
-              "tag": "json:\"type\""
-            },
-            {
-              "name": "Seconds",
-              "type": "*int",
-              "tag": "json:\"seconds,omitzero\""
-            }
-          ]
-        },
-        {
-          "name": "MCPHandshakeTimeoutType",
-          "kind": "defined",
-          "underlying": "string"
-        },
-        {
           "name": "MCPHeadersChange",
           "kind": "struct",
           "fields": [
@@ -14332,9 +14359,9 @@
               "tag": "json:\"connection\""
             },
             {
-              "name": "HandshakeTimeout",
-              "type": "MCPHandshakeTimeout",
-              "tag": "json:\"handshakeTimeout\""
+              "name": "HandshakeSeconds",
+              "type": "mcpconnector.HandshakeSeconds",
+              "tag": "json:\"handshakeSeconds\""
             },
             {
               "name": "Status",
@@ -14368,9 +14395,9 @@
               "tag": "json:\"connection\""
             },
             {
-              "name": "HandshakeTimeout",
-              "type": "MCPHandshakeTimeout",
-              "tag": "json:\"handshakeTimeout\""
+              "name": "HandshakeSeconds",
+              "type": "mcpconnector.HandshakeSeconds",
+              "tag": "json:\"handshakeSeconds\""
             }
           ]
         },
@@ -19452,9 +19479,9 @@
               "tag": "json:\"connection,omitzero\""
             },
             {
-              "name": "HandshakeTimeout",
-              "type": "*MCPHandshakeTimeout",
-              "tag": "json:\"handshakeTimeout,omitzero\""
+              "name": "HandshakeSeconds",
+              "type": "*mcpconnector.HandshakeSeconds",
+              "tag": "json:\"handshakeSeconds,omitzero\""
             }
           ]
         },

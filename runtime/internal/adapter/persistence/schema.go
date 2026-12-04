@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/exactint"
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -676,7 +677,7 @@ func installationIDCheck(column string) string {
 }
 
 func serverNameCheck() string {
-	return fmt.Sprintf("length(name) BETWEEN 1 AND %d AND name NOT GLOB '*[^a-z0-9._-]*' AND substr(name, 1, 1) GLOB '[a-z0-9]'", mcpserver.MaximumServerNameCharacters)
+	return fmt.Sprintf("length(name) BETWEEN 1 AND %d AND name NOT GLOB '*[^a-z0-9._-]*' AND substr(name, 1, 1) GLOB '[a-z0-9]'", identity.MaximumMCPServerNameCharacters)
 }
 
 func pluginReleasesSchema() string {

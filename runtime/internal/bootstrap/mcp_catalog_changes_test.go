@@ -68,7 +68,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
 	serverID := runtime.createUserServer(protocol.MCPServerCandidate{
-		Name: "catalog", Enabled: true, HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		Name: "catalog", Enabled: true, HandshakeSeconds: 0,
 		Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: transport.URL},
 	}, "create-catalog")
 	ready := func(name string) {
@@ -174,7 +174,7 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 			runtime := poMCPOpen(t, cfg)
 			installExternalConnector(runtime)
 			server := runtime.createUserServer(protocol.MCPServerCandidate{
-				Name: sourceName, Enabled: true, HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+				Name: sourceName, Enabled: true, HandshakeSeconds: 0,
 				Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: transport.URL},
 			}, "register-live-catalog")
 			runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool {

@@ -95,7 +95,6 @@ export type {
   MCPDirectoryTarget,
   MCPServerID,
   MCPOrigin,
-  MCPHandshakeTimeout,
   MCPAuthorizationAttempt,
   MCPConnectionInput,
   MCPAuthorizationChange,

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
@@ -14,7 +15,12 @@ import (
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-const entriesSchema = `CREATE TABLE IF NOT EXISTS entries(name TEXT PRIMARY KEY, revision TEXT NOT NULL, grant TEXT NOT NULL, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), description TEXT NOT NULL, handshake_seconds INTEGER NOT NULL CHECK(handshake_seconds>=0))`
+var entriesSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS entries(
+ name TEXT PRIMARY KEY, revision TEXT NOT NULL, grant TEXT NOT NULL,
+ enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), description TEXT NOT NULL,
+ handshake_seconds INTEGER NOT NULL CHECK(handshake_seconds BETWEEN 0 AND %d)
+)`, wire.MaximumHandshakeSeconds)
+
 const attemptsSchema = `CREATE TABLE IF NOT EXISTS attempts(
  id TEXT PRIMARY KEY, name TEXT NOT NULL, epoch TEXT NOT NULL,
  status TEXT NOT NULL, started INTEGER NOT NULL, finished INTEGER,
@@ -49,7 +55,7 @@ func (c catalog) list(ctx context.Context, selector wire.Selector) (wire.Directo
 }
 
 func (c catalog) prepareChange(ctx context.Context, _ *sdk.ServerSession, change wire.Change) (pluginstorage.CommandPlan[wire.Decision], error) {
-	if change.Name == "" {
+	if !change.Valid() {
 		return pluginstorage.NewCommandPlan(wire.Conflict, nil)
 	}
 	var revision, grant string
@@ -61,9 +67,6 @@ func (c catalog) prepareChange(ctx context.Context, _ *sdk.ServerSession, change
 		return pluginstorage.NewCommandPlan(wire.Conflict, nil)
 	}
 	if change.Replacement == nil {
-		if grant == "" {
-			return pluginstorage.NewCommandPlan(wire.Conflict, nil)
-		}
 		return pluginstorage.NewCommandPlan(wire.Applied, func(ctx context.Context) error {
 			if _, err := c.db.Executor(ctx).ExecContext(ctx, `DELETE FROM entries WHERE name=?`, change.Name); err != nil {
 				return err
@@ -71,16 +74,13 @@ func (c catalog) prepareChange(ctx context.Context, _ *sdk.ServerSession, change
 			return c.cancelPending(ctx, change.Name, c.now())
 		})
 	}
-	entry := *change.Replacement
-	if entry.Revision != "" || entry.Name != change.Name || entry.LaunchGrant == "" || entry.HandshakeSeconds < 0 {
-		return pluginstorage.NewCommandPlan(wire.Conflict, nil)
-	}
-	entry.Revision = rand.Text()
+	settings := *change.Replacement
+	revision = rand.Text()
 	return pluginstorage.NewCommandPlan(wire.Applied, func(ctx context.Context) error {
-		if _, err := c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO entries VALUES(?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET revision=excluded.revision,grant=excluded.grant, enabled=excluded.enabled, description=excluded.description, handshake_seconds=excluded.handshake_seconds`, entry.Name, entry.Revision, entry.LaunchGrant, entry.Enabled, entry.Description, entry.HandshakeSeconds); err != nil {
+		if _, err := c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO entries VALUES(?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET revision=excluded.revision,grant=excluded.grant, enabled=excluded.enabled, description=excluded.description, handshake_seconds=excluded.handshake_seconds`, change.Name, revision, settings.LaunchGrant, settings.Enabled, settings.Description, settings.HandshakeSeconds); err != nil {
 			return err
 		}
-		if !entry.Enabled || grant != entry.LaunchGrant {
+		if !settings.Enabled || grant != settings.LaunchGrant {
 			return c.cancelPending(ctx, change.Name, c.now())
 		}
 		return nil

@@ -3,11 +3,7 @@ import { parseJSON } from "@frame/sdk/json";
 import { validateWire } from "@flame/runtime-client/validation";
 import type { MCPTransport } from "@flame/runtime-client/wire";
 import { type MCPServerInput } from "./input";
-import {
-  MCPHandshakeTimeoutError,
-  mcpHandshakeTimeoutFromOptionalSeconds,
-  type MCPHandshakeTimeout,
-} from "./timeout";
+import { positiveHandshakeSeconds } from "./timeout";
 const envSchema = z
   .union([z.record(z.string(), z.string()), z.array(z.string())])
   .optional()
@@ -87,20 +83,6 @@ export class McpImportError extends Error {
   }
 }
 
-function handshakeTimeoutOf(
-  server: string,
-  seconds: unknown,
-): MCPHandshakeTimeout {
-  try {
-    return mcpHandshakeTimeoutFromOptionalSeconds(seconds);
-  } catch (error) {
-    if (error instanceof MCPHandshakeTimeoutError) {
-      throw new McpImportError({ kind: "timeout", server });
-    }
-    throw error;
-  }
-}
-
 function transportOf(server: string, source: ParsedServer): MCPTransport {
   if (
     source.type !== undefined &&
@@ -144,6 +126,8 @@ export function parseMcpImport(text: string): MCPServerInput[] {
       throw new McpImportError({ kind: "name", server: name });
     }
     const type = transportOf(name, s);
+    const handshakeSeconds = s.timeout === undefined ? 0 : positiveHandshakeSeconds(s.timeout);
+    if (handshakeSeconds === undefined) throw new McpImportError({ kind: "timeout", server: name });
     if (type === "stdio") {
       if (s.command === undefined || s.command === "") {
         throw new McpImportError({ kind: "command", server: name });
@@ -156,7 +140,7 @@ export function parseMcpImport(text: string): MCPServerInput[] {
         args: s.args,
         env: s.env,
         dir: s.dir ?? s.cwd,
-        handshakeTimeout: handshakeTimeoutOf(name, s.timeout),
+        handshakeSeconds,
       });
     } else if (type === "streamableHttp") {
       if (!s.url?.trim())
@@ -167,7 +151,7 @@ export function parseMcpImport(text: string): MCPServerInput[] {
         enabled: true,
         url: s.url,
         ...credentialsOf(name, s),
-        handshakeTimeout: handshakeTimeoutOf(name, s.timeout),
+        handshakeSeconds,
       });
     } else {
       throw new McpImportError({ kind: "unsupportedTransport", server: name });

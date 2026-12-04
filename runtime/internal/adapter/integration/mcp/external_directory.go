@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
@@ -52,10 +51,9 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 	}
 	input := wire.Change{Name: server.Name.String(), Expected: server.DirectoryRevision}
 	if replacement != nil {
-		timeout, _ := replacement.HandshakeTimeout.Duration()
-		input.Replacement = &wire.Entry{
-			Name: input.Name, Description: replacement.Description, Enabled: replacement.Enabled,
-			HandshakeSeconds: int64(timeout / time.Second),
+		input.Replacement = &wire.Settings{
+			Description: replacement.Description, Enabled: replacement.Enabled,
+			HandshakeSeconds: replacement.HandshakeSeconds,
 		}
 	}
 	pending, err := c.vault.PrepareDirectoryChange(ctx, mcpapp.PendingDirectoryChange{

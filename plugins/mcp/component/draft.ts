@@ -11,13 +11,7 @@ import {
 } from "./input";
 import { parseJSON } from "@frame/sdk/json";
 import { validateWire } from "@flame/runtime-client/validation";
-import {
-  boundedMCPHandshakeTimeout,
-  MCPHandshakeTimeoutError,
-  mcpHandshakeTimeoutSeconds,
-  UNBOUNDED_MCP_HANDSHAKE,
-  type MCPHandshakeTimeout,
-} from "./timeout";
+import { positiveHandshakeSeconds } from "./timeout";
 export class RetainedValue {
   private static readonly PRESERVED = new RetainedValue({
     disposition: "preserve",
@@ -102,8 +96,8 @@ export class MCPServerEdit {
         url: server?.url ?? "",
         authorization: RetainedValue.preserved(),
         headers: RetainedValue.preserved(),
-        timeoutSec: server
-          ? String(mcpHandshakeTimeoutSeconds(server.handshakeTimeout) ?? "")
+        timeoutSec: server?.handshakeSeconds
+          ? String(server.handshakeSeconds)
           : "",
       },
       server,
@@ -130,7 +124,7 @@ export class MCPServerEdit {
       !this.authorizationNeedsDisposition &&
       !this.headersNeedDisposition &&
       !this.environmentNeedsDisposition &&
-      this.handshakeTimeout !== undefined
+      this.handshakeSeconds !== undefined
     );
   }
 
@@ -172,8 +166,8 @@ export class MCPServerEdit {
   }
 
   toInput(): MCPServerInput {
-    const handshakeTimeout = this.handshakeTimeout;
-    if (handshakeTimeout === undefined) {
+    const handshakeSeconds = this.handshakeSeconds;
+    if (handshakeSeconds === undefined) {
       throw new Error(
         "mcp handshake timeout must be blank or a positive integer",
       );
@@ -183,7 +177,7 @@ export class MCPServerEdit {
       name: this.fields.name.trim(),
       enabled: this.original?.enabled ?? true,
       description: this.fields.description.trim() || undefined,
-      handshakeTimeout,
+      handshakeSeconds,
     };
   }
 
@@ -197,11 +191,8 @@ export class MCPServerEdit {
     if ((input.description ?? "") !== (original.description ?? "")) {
       update.description = input.description ?? "";
     }
-    if (
-      mcpHandshakeTimeoutSeconds(input.handshakeTimeout) !==
-      mcpHandshakeTimeoutSeconds(original.handshakeTimeout)
-    ) {
-      update.handshakeTimeout = input.handshakeTimeout;
+    if (input.handshakeSeconds !== original.handshakeSeconds) {
+      update.handshakeSeconds = input.handshakeSeconds;
     }
     const connectionChanged =
       input.transport !== original.type ||
@@ -237,16 +228,10 @@ export class MCPServerEdit {
     };
   }
 
-  get handshakeTimeout(): MCPHandshakeTimeout | undefined {
-    const normalized = this.fields.timeoutSec.trim();
-    if (normalized === "") return UNBOUNDED_MCP_HANDSHAKE;
-    if (!/^\d+$/.test(normalized)) return undefined;
-    try {
-      return boundedMCPHandshakeTimeout(Number(normalized));
-    } catch (error) {
-      if (error instanceof MCPHandshakeTimeoutError) return undefined;
-      throw error;
-    }
+  get handshakeSeconds(): number | undefined {
+    const text = this.fields.timeoutSec.trim();
+    if (text === "") return 0;
+    return /^\d+$/.test(text) ? positiveHandshakeSeconds(Number(text)) : undefined;
   }
 
   private sameStdioTarget(server: MCPServerSettings): boolean {

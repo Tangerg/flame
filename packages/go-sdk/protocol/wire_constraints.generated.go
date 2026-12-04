@@ -629,12 +629,20 @@ func (m MCPServerCandidate) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("name", m.Name, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+		nonNegativeNumber("handshakeSeconds", m.HandshakeSeconds),
+		maximumNumber("handshakeSeconds", m.HandshakeSeconds, 9223372036),
 	)
 	return violations
 }
 
 func (u UpdateMCPServerRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("handshakeSeconds") {
+		violations.add(
+			nonNegativeNumber("handshakeSeconds", *u.HandshakeSeconds),
+			maximumNumber("handshakeSeconds", *u.HandshakeSeconds, 9223372036),
+		)
+	}
 	if object.present("expectedRevision") {
 		violations.add(
 			nonEmptyText("expectedRevision", u.ExpectedRevision),
@@ -1741,21 +1749,6 @@ func (m MCPOrigin) validateWire(object wireObject) []FieldError {
 	violations.add(
 		forbiddenWhen(object.equals("type", "user"), "installationId", object),
 		requiredWhen(object.equals("type", "installation"), "installationId", object),
-	)
-	return violations
-}
-
-func (m MCPHandshakeTimeout) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("seconds") {
-		violations.add(
-			positiveNumber("seconds", *m.Seconds),
-			maximumNumber("seconds", *m.Seconds, 9223372036),
-		)
-	}
-	violations.add(
-		forbiddenWhen(object.equals("type", "unbounded"), "seconds", object),
-		requiredWhen(object.equals("type", "bounded"), "seconds", object),
 	)
 	return violations
 }
@@ -3226,6 +3219,8 @@ func (m MCPServer) validateWire(object wireObject) []FieldError {
 		)
 	}
 	violations.add(
+		nonNegativeNumber("handshakeSeconds", m.HandshakeSeconds),
+		maximumNumber("handshakeSeconds", m.HandshakeSeconds, 9223372036),
 		requiredWhen(object.equals("id.origin.type", "user"), "revision", object),
 		forbiddenWhen(object.equals("id.origin.type", "installation"), "revision", object),
 	)

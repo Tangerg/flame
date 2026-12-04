@@ -1,8 +1,16 @@
 package mcpconnector
 
+import (
+	"math"
+	"time"
+
+	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/scope/jsonschema"
+)
+
 const (
 	Namespace = "flame.external-mcp"
-	Version   = "v2"
+	Version   = "v3"
 	Reference = Namespace + "." + Version
 	Export    = "external-servers"
 )
@@ -26,13 +34,30 @@ const (
 )
 const AttemptRetentionSeconds = 600
 
+const MaximumHandshakeSeconds = math.MaxInt64 / int64(time.Second)
+
+// Zero leaves the handshake bounded only by its caller.
+type HandshakeSeconds int64
+
+func (s HandshakeSeconds) Valid() bool { return s >= 0 && int64(s) <= MaximumHandshakeSeconds }
+
+func (s HandshakeSeconds) Duration() time.Duration { return time.Duration(s) * time.Second }
+
+func (HandshakeSeconds) JSONSchemaConstraints() jsonschema.Constraints {
+	return jsonschema.Constraints{Minimum: new(0.0), Maximum: new(float64(MaximumHandshakeSeconds))}
+}
+
 type Entry struct {
-	Revision         string `json:"revision,omitempty"`
-	Name             string `json:"name"`
-	LaunchGrant      string `json:"launchGrant"`
-	Enabled          bool   `json:"enabled"`
-	Description      string `json:"description"`
-	HandshakeSeconds int64  `json:"handshakeSeconds"`
+	Name     string `json:"name"`
+	Revision string `json:"revision"`
+	Settings
+}
+
+type Settings struct {
+	LaunchGrant      string           `json:"launchGrant"`
+	Enabled          bool             `json:"enabled"`
+	Description      string           `json:"description"`
+	HandshakeSeconds HandshakeSeconds `json:"handshakeSeconds"`
 }
 
 type Selector struct {
@@ -43,9 +68,20 @@ type Directory struct {
 }
 
 type Change struct {
-	Name        string `json:"name"`
-	Expected    string `json:"expected,omitempty"`
-	Replacement *Entry `json:"replacement,omitempty"`
+	Name        string    `json:"name"`
+	Expected    string    `json:"expected,omitempty"`
+	Replacement *Settings `json:"replacement,omitempty"`
+}
+
+func (c Change) Valid() bool {
+	if !identity.ValidMCPServerName(c.Name) {
+		return false
+	}
+	e := c.Replacement
+	if e == nil {
+		return c.Expected != ""
+	}
+	return e.LaunchGrant != "" && e.HandshakeSeconds.Valid()
 }
 
 type StartDecision string

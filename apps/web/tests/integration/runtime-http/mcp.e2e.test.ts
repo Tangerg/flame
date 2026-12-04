@@ -41,7 +41,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       enabled: false,
       description: "Original MCP configuration",
       connection: { type: "stdio", command: "runtime-http-e2e-mcp" },
-      handshakeTimeout: { type: "unbounded" },
+      handshakeSeconds: 7,
     } as const;
     const client = fixture.client;
     const other = fixture.createSharedClient();
@@ -73,14 +73,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       expect(settings.getSnapshot().feedback.get(key)).toMatchObject({
         kind: "error", error: { data: { type: "revision_conflict" } },
       });
-      await expect(readServer()).resolves.toMatchObject({ description: latestDescription, enabled: false });
+      await expect(readServer()).resolves.toMatchObject({ description: latestDescription, enabled: false, handshakeSeconds: 7 });
 
       settings.discardDraft(context, key);
       expect(settings.getSnapshot().drafts.has(key)).toBe(false);
       const savedDescription = "Edit after reopening";
-      const refreshedDraft = MCPServerEdit.of(await readServer()).with("description", savedDescription);
+      const refreshedDraft = MCPServerEdit.of(await readServer())
+        .with("description", savedDescription)
+        .with("timeoutSec", "");
       await expect(settings.save(context, refreshedDraft)).resolves.toBe(true);
-      await expect(readServer()).resolves.toMatchObject({ description: savedDescription });
+      await expect(readServer()).resolves.toMatchObject({ description: savedDescription, handshakeSeconds: 0 });
 
       const confirmedDelete = await readMCPDirectoryTarget(client, name);
       await other.mcp.delete(confirmedDelete);
@@ -117,7 +119,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       connection: { type: "stdio", command: "runtime-http-e2e-mcp" },
       description: "Disabled MCP E2E fixture",
       enabled: false,
-      handshakeTimeout: { type: "unbounded" },
+      handshakeSeconds: 0,
       name: server,
     })).resolves.toBeUndefined();
     await expect(nextUserMCPChange(runtimeEvents, server)).resolves.toMatchObject({
@@ -243,7 +245,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         name: serverId.name,
         enabled: true,
         connection: { type: "streamableHttp", url: `http://127.0.0.1:${address.port}/mcp` },
-        handshakeTimeout: { type: "unbounded" },
+        handshakeSeconds: 0,
       });
       const start = fixture.client.mcp.authorizationAttempts.create(serverId);
       const reference = await start;
@@ -388,7 +390,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       },
       description: "Live MCP E2E fixture",
       enabled: true,
-      handshakeTimeout: { type: "unbounded" as const },
+      handshakeSeconds: 0,
       name: server,
     };
 
@@ -512,7 +514,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       name: server.name,
       connection: { type: "stdio", command: process.execPath, args: [fixture.mcpFixturePath] },
       enabled: true,
-      handshakeTimeout: { type: "unbounded" },
+      handshakeSeconds: 0,
     });
     await fixture.awaitMCPTools(server, (tools) => tools.some((tool) => tool.name === "ping"));
 
@@ -641,7 +643,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       name: server.name,
       connection: { type: "stdio", command: process.execPath, args: [fixture.mcpFixturePath] },
       enabled: true,
-      handshakeTimeout: { type: "unbounded" },
+      handshakeSeconds: 0,
     });
     await fixture.awaitMCPTools(server, (tools) => tools.some((tool) => tool.name === "ping"));
     const rule = {

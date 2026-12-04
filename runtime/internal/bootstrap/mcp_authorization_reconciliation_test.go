@@ -46,7 +46,7 @@ func TestMCPReconciliationPreservesAnAdmittedAuthorization(t *testing.T) {
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "authorization-reconcile", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote.URL},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-server-for-reconciliation")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 
@@ -110,7 +110,7 @@ func TestMCPFailedAuthorizationPreservesConnectedTools(t *testing.T) {
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "authorization-failure", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote.URL},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-server-for-failed-authorization")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 

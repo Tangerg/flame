@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"fmt"
 
+	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 )
 
@@ -26,7 +27,7 @@ type Server struct {
 
 	Connection Connection
 
-	HandshakeTimeout HandshakeTimeout
+	HandshakeSeconds mcpconnector.HandshakeSeconds
 }
 
 func (s Server) ID() ID { return s.Source.ID(s.Name) }
@@ -48,10 +49,6 @@ func (s Server) Transport() Transport {
 // Credential-bearing fields stay redacted for every fmt verb so %+v or %#v in
 // diagnostics cannot leak them.
 func (s Server) Format(state fmt.State, _ rune) {
-	timeout := "unbounded"
-	if duration, bounded := s.HandshakeTimeout.Duration(); bounded {
-		timeout = duration.String()
-	}
 	var connection string
 	switch c := s.Connection.(type) {
 	case StdioConnection:
@@ -59,8 +56,8 @@ func (s Server) Format(state fmt.State, _ rune) {
 	case HTTPConnection:
 		connection = fmt.Sprintf("URL:%s, Authorization:%s, Headers:%s", secret.Presence(c.URL != ""), secret.Presence(c.Authorization != ""), secret.Presence(len(c.Headers) > 0))
 	}
-	_, _ = fmt.Fprintf(state, "Server{ID:%q, Transport:%q, Enabled:%t, Description:%q, %s, HandshakeTimeout:%s}",
-		s.ID(), s.Transport(), s.Enabled, s.Description, connection, timeout)
+	_, _ = fmt.Fprintf(state, "Server{ID:%q, Transport:%q, Enabled:%t, Description:%q, %s, HandshakeSeconds:%d}",
+		s.ID(), s.Transport(), s.Enabled, s.Description, connection, s.HandshakeSeconds)
 }
 
 func (s Server) Validate() error {
@@ -74,8 +71,8 @@ func (s Server) Validate() error {
 }
 
 func (s Server) ValidateConnection() error {
-	if err := s.HandshakeTimeout.Validate(); err != nil {
-		return fmt.Errorf("mcpserver %q: %w", s.ID(), err)
+	if !s.HandshakeSeconds.Valid() {
+		return fmt.Errorf("mcpserver %q: handshake seconds outside supported duration", s.ID())
 	}
 	switch s.Connection.(type) {
 	case nil:

@@ -19,7 +19,7 @@ func TestMCPAuthorizationReadsTheOriginalConnector(t *testing.T) {
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "original-connector-auth", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: poMCPRemote(t, "record")},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-original-server")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 

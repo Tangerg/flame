@@ -78,7 +78,7 @@ func (r *poMCPRuntime) registerContinuationMCP(url string) protocol.MCPServerID 
 		Name:             "accepted-continuation-source",
 		Enabled:          true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "register-continuation-source")
 	r.poMCPTools(&server, continuationMCPToolReady)
 	return server

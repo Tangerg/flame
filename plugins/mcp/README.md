@@ -55,6 +55,8 @@ configuration name. A one-line padded minimum keeps editing possible when the
 body is shorter. The textarea keeps native internal scrolling and vertical
 resizing, and the same element, value and selection survive window resizes.
 
+The `flame.external-mcp.v3` directory change names its target and expected revision once. Its replacement supplies the launch grant and settings. The directory assigns the committed revision.
+
 The server editor accepts a handshake timeout in positive whole seconds. Leave
 the field blank or omit `timeout` from imported JSON for an unbounded handshake.
 Connection attempts observe parent cancellation, and Tool requests have their

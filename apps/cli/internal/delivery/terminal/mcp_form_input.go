@@ -4,9 +4,11 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -51,8 +53,8 @@ func newMCPFormDraft(mode mcpFormMode, server protocol.MCPServer) mcpFormDraft {
 		draft.arguments = string(encoded)
 	}
 	draft.directory = server.Connection.Dir
-	if server.HandshakeTimeout.Type == protocol.MCPHandshakeBounded {
-		draft.timeoutSeconds = strconv.Itoa(*server.HandshakeTimeout.Seconds)
+	if server.HandshakeSeconds > 0 {
+		draft.timeoutSeconds = strconv.FormatInt(int64(server.HandshakeSeconds), 10)
 	}
 	return draft
 }
@@ -69,7 +71,7 @@ func (m mcpFormDraft) candidate() (protocol.MCPServerCandidate, error) {
 	candidate := protocol.MCPServerCandidate{
 		Name: strings.TrimSpace(m.name), Enabled: m.enabled,
 		Description: strings.TrimSpace(m.description), Connection: connection,
-		HandshakeTimeout: timeout,
+		HandshakeSeconds: timeout,
 	}
 	return candidate, protocol.ValidateWireTree(candidate)
 }
@@ -90,10 +92,8 @@ func (m mcpFormDraft) update(original protocol.MCPServer) (protocol.UpdateMCPSer
 	if description != original.Description {
 		update.Description = &description
 	}
-	previousTimeout := original.HandshakeTimeout
-	if timeout.Type != previousTimeout.Type ||
-		(timeout.Type == protocol.MCPHandshakeBounded && *timeout.Seconds != *previousTimeout.Seconds) {
-		update.HandshakeTimeout = &timeout
+	if timeout != original.HandshakeSeconds {
+		update.HandshakeSeconds = &timeout
 	}
 	if m.replaceConnection {
 		connection, err := m.connection()
@@ -102,7 +102,7 @@ func (m mcpFormDraft) update(original protocol.MCPServer) (protocol.UpdateMCPSer
 		}
 		update.Connection = &connection
 	}
-	changed := update.Enabled != nil || update.Description != nil || update.Connection != nil || update.HandshakeTimeout != nil
+	changed := update.Enabled != nil || update.Description != nil || update.Connection != nil || update.HandshakeSeconds != nil
 	return update, changed, protocol.ValidateWireTree(update)
 }
 
@@ -226,15 +226,15 @@ func parseMCPArguments(value string) ([]string, error) {
 	return arguments, nil
 }
 
-func parseMCPTimeout(value string) (protocol.MCPHandshakeTimeout, error) {
+func parseMCPTimeout(value string) (mcpconnector.HandshakeSeconds, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded}, nil
+		return 0, nil
 	}
-	seconds, err := strconv.Atoi(value)
-	if err != nil {
-		return protocol.MCPHandshakeTimeout{}, errors.New("handshake timeout must be a positive integer")
+	raw, err := strconv.ParseInt(value, 10, 64)
+	seconds := mcpconnector.HandshakeSeconds(raw)
+	if err != nil || seconds <= 0 || !seconds.Valid() {
+		return 0, fmt.Errorf("handshake timeout must be between 1 and %d seconds", mcpconnector.MaximumHandshakeSeconds)
 	}
-	timeout := protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeBounded, Seconds: &seconds}
-	return timeout, protocol.ValidateWireTree(timeout)
+	return seconds, nil
 }

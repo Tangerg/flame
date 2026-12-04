@@ -64,7 +64,7 @@ func dial(
 	lifetime context.Context,
 	client *sdk.Client,
 	input *launch,
-	handshake mcpserver.HandshakeTimeout,
+	handshake time.Duration,
 ) (_ *sdk.ClientSession, _ sessionCleanup, err error) {
 	defer func() {
 		if err != nil {
@@ -75,11 +75,7 @@ func dial(
 		return nil, nil, err
 	}
 	connection := &dialedConnection{client: client, input: input}
-	var timeout *time.Duration
-	if duration, bounded := handshake.Duration(); bounded {
-		timeout = &duration
-	}
-	session, cancelLifetime, err := connectSession(ctx, lifetime, timeout, connection.connect)
+	session, cancelLifetime, err := connectSession(ctx, lifetime, handshake, connection.connect)
 	retire := input.retire
 	input.retire = nil
 	cleanup := connection.cleanup(retire, cancelLifetime)
@@ -154,7 +150,7 @@ type sessionCleanup func() error
 func connectSession(
 	parent context.Context,
 	lifetime context.Context,
-	timeout *time.Duration,
+	timeout time.Duration,
 	connect func(context.Context) (*sdk.ClientSession, error),
 ) (_ *sdk.ClientSession, release context.CancelFunc, _ error) {
 	if parent == nil {
@@ -171,8 +167,8 @@ func connectSession(
 	}()
 	handshakeCtx := parent
 	cancelHandshake := func() {}
-	if timeout != nil {
-		handshakeCtx, cancelHandshake = context.WithTimeout(parent, *timeout)
+	if timeout > 0 {
+		handshakeCtx, cancelHandshake = context.WithTimeout(parent, timeout)
 	}
 	defer cancelHandshake()
 	stopHandshake := context.AfterFunc(handshakeCtx, cancelLifetime)

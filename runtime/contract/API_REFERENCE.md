@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-05` · 122 methods
+Protocol `2026-12-05.1` · 122 methods
 
 ## Methods
 
@@ -347,13 +347,6 @@ publish one namespaced pattern branch without weakening first-party tags.
 | --- | --- | --- |
 | `user` | — | — |
 | `installation` | `installationId` | — |
-
-### `MCPHandshakeTimeout`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `unbounded` | — | — |
-| `bounded` | `seconds` | — |
 
 ### `MCPConnection`
 
@@ -1068,6 +1061,10 @@ TypeScript validator from this single registry projection.
 | `MCPServer` | `revision` | `nonEmpty` |
 | `MCPServer` | `revision` | `identity` |
 | `MCPServer` | `revision` | `maxLength(256)` |
+| `MCPServer` | `handshakeSeconds` | `nonNegative` |
+| `MCPServer` | `handshakeSeconds` | `maximum(9223372036)` |
+| `UpdateMCPServerRequest` | `handshakeSeconds` | `nonNegative` |
+| `UpdateMCPServerRequest` | `handshakeSeconds` | `maximum(9223372036)` |
 | `MCPDirectoryTarget` | `expectedRevision` | `nonEmpty` |
 | `MCPDirectoryTarget` | `expectedRevision` | `identity` |
 | `MCPDirectoryTarget` | `expectedRevision` | `maxLength(256)` |
@@ -1088,11 +1085,11 @@ TypeScript validator from this single registry projection.
 | `MCPConnectionInput` | `url` | `nonEmpty` |
 | `MCPConnectionInput` | `command` | `nonEmpty` |
 | `MCPAuthorizationChange` | `value` | `nonEmpty` |
-| `MCPHandshakeTimeout` | `seconds` | `positive` |
-| `MCPHandshakeTimeout` | `seconds` | `maximum(9223372036)` |
 | `MCPHeadersChange` | `value` | `nonEmptyProperties` |
 | `MCPEnvironmentChange` | `value` | `nonEmptyProperties` |
 | `MCPServerCandidate` | `name` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
+| `MCPServerCandidate` | `handshakeSeconds` | `nonNegative` |
+| `MCPServerCandidate` | `handshakeSeconds` | `maximum(9223372036)` |
 | `OpenPluginBrowserRealmRequest` | `operationId` | `nonEmpty` |
 | `OpenPluginBrowserRealmRequest` | `resumeToken` | `nonEmpty` |
 | `AcquirePluginComponentRequest` | `operationId` | `nonEmpty` |

@@ -484,7 +484,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
             connection: { type: "stdio", command: "runtime-http-e2e-replay-cutpoint" },
             description: "MCP replay cutpoint",
             enabled: false,
-            handshakeTimeout: { type: "unbounded" },
+            handshakeSeconds: 0,
             name: server,
           }),
         ),

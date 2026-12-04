@@ -1,58 +1,58 @@
 [
   {
-    "name": "flame.external-mcp/attempt.v2",
+    "name": "flame.external-mcp/attempt.v3",
     "kind": "query",
     "target": "installation",
     "description": "Read a retained external authorization attempt.",
-    "input": "schema.json#/$defs/AttemptV2Input",
-    "output": "schema.json#/$defs/AttemptV2Output"
+    "input": "schema.json#/$defs/AttemptV3Input",
+    "output": "schema.json#/$defs/AttemptV3Output"
   },
   {
-    "name": "flame.external-mcp/authorize.v2",
+    "name": "flame.external-mcp/authorize.v3",
     "kind": "command",
     "target": "installation",
     "description": "Begin an authorization attempt against the current enabled entry.",
-    "input": "schema.json#/$defs/AuthorizeV2Input",
-    "output": "schema.json#/$defs/AuthorizeV2Output"
+    "input": "schema.json#/$defs/AuthorizeV3Input",
+    "output": "schema.json#/$defs/AuthorizeV3Output"
   },
   {
-    "name": "flame.external-mcp/change.v2",
+    "name": "flame.external-mcp/change.v3",
     "kind": "command",
     "target": "installation",
     "description": "Compare and change one external directory entry.",
-    "input": "schema.json#/$defs/ChangeV2Input",
-    "output": "schema.json#/$defs/ChangeV2Output"
+    "input": "schema.json#/$defs/ChangeV3Input",
+    "output": "schema.json#/$defs/ChangeV3Output"
   },
   {
-    "name": "flame.external-mcp/list.v2",
+    "name": "flame.external-mcp/list.v3",
     "kind": "query",
     "target": "installation",
     "description": "List external servers and their opaque host launch grants.",
-    "input": "schema.json#/$defs/ListV2Input",
-    "output": "schema.json#/$defs/ListV2Output"
+    "input": "schema.json#/$defs/ListV3Input",
+    "output": "schema.json#/$defs/ListV3Output"
   },
   {
-    "name": "flame.external-mcp/recover.v2",
+    "name": "flame.external-mcp/recover.v3",
     "kind": "command",
     "target": "installation",
     "description": "Mark interrupted attempts from earlier Runtime connection epochs as unconfirmed.",
-    "input": "schema.json#/$defs/RecoverV2Input",
-    "output": "schema.json#/$defs/RecoverV2Output"
+    "input": "schema.json#/$defs/RecoverV3Input",
+    "output": "schema.json#/$defs/RecoverV3Output"
   },
   {
-    "name": "flame.external-mcp/retire-authorization-start.v2",
+    "name": "flame.external-mcp/retire-authorization-start.v3",
     "kind": "command",
     "target": "installation",
     "description": "Return the original authorization start decision or retire the command before it can accept an attempt.",
-    "input": "schema.json#/$defs/RetireAuthorizationStartV2Input",
-    "output": "schema.json#/$defs/RetireAuthorizationStartV2Output"
+    "input": "schema.json#/$defs/RetireAuthorizationStartV3Input",
+    "output": "schema.json#/$defs/RetireAuthorizationStartV3Output"
   },
   {
-    "name": "flame.external-mcp/settle.v2",
+    "name": "flame.external-mcp/settle.v3",
     "kind": "command",
     "target": "installation",
     "description": "Record the original authorization attempt's terminal result.",
-    "input": "schema.json#/$defs/SettleV2Input",
-    "output": "schema.json#/$defs/SettleV2Output"
+    "input": "schema.json#/$defs/SettleV3Input",
+    "output": "schema.json#/$defs/SettleV3Output"
   }
 ]

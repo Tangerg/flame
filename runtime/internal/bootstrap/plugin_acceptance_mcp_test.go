@@ -330,7 +330,7 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 	runtime.must(delivery.MCPServersCreate, protocol.MCPServerCandidate{
 		Name: "reviews", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: userURL},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-user-reviews")
 	source := poMCPPackage(t, map[string]string{
 		"plugin.json": poMCPManifest,
@@ -411,7 +411,7 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	current.must(delivery.MCPServersCreate, protocol.MCPServerCandidate{
 		Name: name, Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: poMCPRemote(t, "record")},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-external")
 	source := poMCPPackage(t, map[string]string{
 		"plugin.json": poMCPManifest,
@@ -475,7 +475,7 @@ func TestExternalConnectorKeepsLaunchSecretsOutOfPluginAndRestoresAuthorizationR
 	serverID := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "signed", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote.URL, Headers: &protocol.MCPHeadersChange{Type: protocol.MCPSecretSet, Value: map[string]string{"X-Fixture-Key": secret}}},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-protected-remote")
 	select {
 	case <-seen:

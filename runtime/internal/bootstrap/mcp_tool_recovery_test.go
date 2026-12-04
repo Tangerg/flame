@@ -77,7 +77,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 					Name:             serverName,
 					Enabled:          true,
 					Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-					HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+					HandshakeSeconds: 0,
 				}, "register-mcp-source")
 			} else {
 				pkg := poMCPPackage(t, map[string]string{

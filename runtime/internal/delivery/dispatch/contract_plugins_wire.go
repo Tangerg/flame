@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -180,7 +179,7 @@ func registerPluginValues(s *Shapes) {
 		Constraints: []FieldConstraint{
 			{Field: "unavailableBackends", Kind: ConstraintMinItems, Limit: 1},
 			{Field: "unavailableBackends", Kind: ConstraintUniqueItems},
-			{Field: "unavailableBackends", Kind: ConstraintPatternItems, Value: mcpserver.ServerNamePattern()},
+			{Field: "unavailableBackends", Kind: ConstraintPatternItems, Value: identity.MCPServerNamePattern()},
 		},
 	})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginServerDeclaration](), Constraints: mcpServerName("name")})

@@ -53,7 +53,7 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 	serverID := host.createUserServer(protocol.MCPServerCandidate{
 		Name: "reconnect-receipt", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: upstream.URL},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-reconnect-server")
 	ready := func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == toolName }
 	host.poMCPTools(&serverID, ready)

@@ -192,7 +192,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	candidate, err := owner.begin(ctx, connectionPlan{
 		id: config.ID(), accepts: config.SameConnection, retainSession: true,
 		launch: func(owner *connections, candidate *attempt, prepared *launch) error {
-			return owner.dialAndSwap(signInCtx, candidate, prepared, mcpserver.HandshakeTimeout{}, handler)
+			return owner.dialAndSwap(signInCtx, candidate, prepared, 0, handler)
 		},
 	}, resolve, nil)
 	if err != nil {

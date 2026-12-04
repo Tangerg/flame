@@ -119,7 +119,7 @@ export function ServerForm({
       presented.current = false;
     };
   }, []);
-  const timeoutInvalid = edit.handshakeTimeout === undefined;
+  const timeoutInvalid = edit.handshakeSeconds === undefined;
   const timeoutErrorId = useId();
   const busy = settings.busy(key);
   // Tool-policy work locks this server without being a form submission.

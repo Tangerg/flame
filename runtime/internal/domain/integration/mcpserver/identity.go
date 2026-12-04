@@ -4,42 +4,28 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"regexp"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-const (
-	MaximumServerNameCharacters = 32
-	serverNameAlphabet          = `[a-z0-9._-]`
-)
-
 var (
-	serverNameExpression = regexp.MustCompile(fmt.Sprintf(
-		`^[a-z0-9]%s{0,%d}$`,
-		serverNameAlphabet,
-		MaximumServerNameCharacters-1,
-	))
-
 	errInvalidServerName = errors.New("mcpserver: invalid server name")
 	errInvalidOrigin     = errors.New("mcpserver: invalid server origin")
 )
-
-func ServerNamePattern() string { return serverNameExpression.String() }
 
 type ServerName struct {
 	text string
 }
 
 func ParseServerName(raw string) (ServerName, error) {
-	if !serverNameExpression.MatchString(raw) {
+	if !identity.ValidMCPServerName(raw) {
 		return ServerName{}, fmt.Errorf(
 			"%w: must match %s and contain at most %d characters",
 			errInvalidServerName,
-			ServerNamePattern(),
-			MaximumServerNameCharacters,
+			identity.MCPServerNamePattern(),
+			identity.MaximumMCPServerNameCharacters,
 		)
 	}
 	return ServerName{text: raw}, nil

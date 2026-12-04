@@ -37,7 +37,7 @@ func probe(ctx context.Context, cfg ServerConfig) (err error) {
 	defer span.End()
 
 	client := sdk.NewClient(clientImplementation(), nil)
-	session, cleanupSession, err := dial(ctx, ctx, client, &launch{config: cfg}, cfg.HandshakeTimeout)
+	session, cleanupSession, err := dial(ctx, ctx, client, &launch{config: cfg}, cfg.HandshakeSeconds.Duration())
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		return err

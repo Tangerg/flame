@@ -299,13 +299,6 @@ func (MCPAuthorizationAttemptStatusType) wireEnumValues() []string {
 	}
 }
 
-func (MCPHandshakeTimeoutType) wireEnumValues() []string {
-	return []string{
-		string(MCPHandshakeUnbounded),
-		string(MCPHandshakeBounded),
-	}
-}
-
 func (MCPOriginType) wireEnumValues() []string {
 	return []string{
 		string(MCPOriginUser),

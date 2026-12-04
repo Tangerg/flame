@@ -17,7 +17,7 @@ func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 	candidate := protocol.MCPServerCandidate{
 		Name: "managed-transport", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}
 	server := host.createUserServer(candidate, "create-managed-transport")
 	host.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
@@ -107,7 +107,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			serverID := runtime.createUserServer(protocol.MCPServerCandidate{
 				Name: "grant-cleanup-failure", Enabled: true,
 				Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
-				HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+				HandshakeSeconds: 0,
 			}, "create-before-withdrawal")
 			runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 			request := scenario.request(runtime.userServerTarget(serverID))
@@ -156,7 +156,7 @@ func TestMCPReplacementLaunchUsesTheConnectorReceipt(t *testing.T) {
 	id := host.createUserServer(protocol.MCPServerCandidate{
 		Name: "replace-transport", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: original},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-original-transport")
 	expectTool := func(name string) {
 		t.Helper()

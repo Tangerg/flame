@@ -96,7 +96,7 @@
           },
           {
             "title": "Handshake timeout (s)",
-            "field": "handshakeTimeout/seconds"
+            "field": "handshakeSeconds"
           }
         ]
       }

@@ -5,10 +5,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"math"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
@@ -203,17 +201,14 @@ func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e 
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	s := mcpserver.Server{DirectoryRevision: e.Revision, Name: name, Source: source, Connection: grant.Connection, Enabled: e.Enabled, Description: e.Description}
-	if e.HandshakeSeconds != 0 {
-		if e.HandshakeSeconds < 0 || e.HandshakeSeconds > int64(math.MaxInt64/time.Second) {
-			return s, mcpapp.ErrInvalidServerConfiguration
-		}
-		s.HandshakeTimeout, err = mcpserver.NewHandshakeTimeout(time.Duration(e.HandshakeSeconds) * time.Second)
-		if err != nil {
-			return s, err
-		}
+	s := mcpserver.Server{
+		DirectoryRevision: e.Revision, Name: name, Source: source, Connection: grant.Connection,
+		Enabled: e.Enabled, Description: e.Description, HandshakeSeconds: e.HandshakeSeconds,
 	}
-	return s, s.Validate()
+	if err := s.Validate(); err != nil {
+		return mcpserver.Server{}, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
+	}
+	return s, nil
 }
 
 // A failed release is reported with the operation's own result. selected

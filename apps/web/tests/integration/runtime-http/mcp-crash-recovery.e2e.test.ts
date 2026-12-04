@@ -29,7 +29,7 @@ describe("Runtime HTTP MCP crash recovery", () => {
       },
       description: "SIGKILL Tool recovery fixture",
       enabled: true,
-      handshakeTimeout: { type: "unbounded" },
+      handshakeSeconds: 0,
       name: server,
     });
     await fixture.client.approval.setRule({

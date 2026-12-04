@@ -39,7 +39,7 @@ func TestRuntimeRestartPreservesMCPResourceChanges(t *testing.T) {
 				Type: protocol.MCPSecretSet, Value: credential,
 			},
 		},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, protocol.CommandOptions{IdempotencyKey: "create-managed-server"}); err != nil {
 		t.Fatal(err)
 	}

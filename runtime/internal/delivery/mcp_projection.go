@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
@@ -23,7 +22,7 @@ func presentMCPServer(server mcpapp.Server) (protocol.MCPServer, error) {
 		Revision:         server.Revision,
 		Description:      server.Description,
 		Connection:       connection,
-		HandshakeTimeout: presentMCPHandshakeTimeout(server.HandshakeTimeout),
+		HandshakeSeconds: server.HandshakeSeconds,
 		Status:           status,
 	}, nil
 }
@@ -45,15 +44,6 @@ func presentMCPServerIDs(ids []mcpserver.ID) []protocol.MCPServerID {
 		result = append(result, presentMCPServerID(id))
 	}
 	return result
-}
-
-func presentMCPHandshakeTimeout(timeout mcpserver.HandshakeTimeout) protocol.MCPHandshakeTimeout {
-	duration, bounded := timeout.Duration()
-	if !bounded {
-		return protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded}
-	}
-	seconds := int(duration / time.Second)
-	return protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeBounded, Seconds: &seconds}
 }
 
 func presentMCPConnection(connection mcpapp.Connection) (protocol.MCPConnection, error) {

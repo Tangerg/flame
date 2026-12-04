@@ -48,7 +48,7 @@ func TestExternalAuthorizationCrashChild(t *testing.T) {
 	installExternalConnector(r)
 	serverID := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "interrupted", Enabled: true, Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: os.Getenv(externalAuthorizationCrashEndpoint)},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-server")
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {

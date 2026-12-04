@@ -1,42 +1,19 @@
-import { validateWire } from "@flame/runtime-client/validation";
-import { projectNumber } from "@frame/sdk/json";
+import { MAXIMUM_MCP_HANDSHAKE_SECONDS } from "@flame/runtime-client/wire";
+import {
+  compareJSONNumbers,
+  isJSONInteger,
+  isJSONNumber,
+  projectNumber,
+} from "@frame/sdk/json";
 
-import type { MCPHandshakeTimeout } from "@flame/runtime-client/wire";
-export type { MCPHandshakeTimeout };
-
-export const UNBOUNDED_MCP_HANDSHAKE: MCPHandshakeTimeout = Object.freeze({
-  type: "unbounded",
-});
-
-export class MCPHandshakeTimeoutError extends Error {
-  constructor() {
-    super("invalid_mcp_handshake_timeout");
-    this.name = "MCPHandshakeTimeoutError";
-  }
-}
-
-export function boundedMCPHandshakeTimeout(
-  seconds: unknown,
-): MCPHandshakeTimeout {
+export function positiveHandshakeSeconds(value: unknown): number | undefined {
   if (
-    validateWire("MCPHandshakeTimeout", { type: "bounded", seconds }, "request")
-      .length
+    !isJSONNumber(value) ||
+    !isJSONInteger(value) ||
+    compareJSONNumbers(value, 0) <= 0 ||
+    compareJSONNumbers(value, MAXIMUM_MCP_HANDSHAKE_SECONDS) > 0
   ) {
-    throw new MCPHandshakeTimeoutError();
+    return undefined;
   }
-  return { type: "bounded", seconds: projectNumber(seconds) };
-}
-
-export function mcpHandshakeTimeoutFromOptionalSeconds(
-  seconds: unknown,
-): MCPHandshakeTimeout {
-  return seconds === undefined
-    ? UNBOUNDED_MCP_HANDSHAKE
-    : boundedMCPHandshakeTimeout(seconds);
-}
-
-export function mcpHandshakeTimeoutSeconds(
-  timeout: MCPHandshakeTimeout,
-): number | undefined {
-  return timeout.type === "bounded" ? timeout.seconds : undefined;
+  return projectNumber(value);
 }

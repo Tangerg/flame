@@ -59,7 +59,7 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: authorizationAckServer, Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: os.Getenv(authorizationAckCrashRemote)},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-authorization-fixture")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_mcp_authorization_acknowledgement
@@ -105,7 +105,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: authorizationAckServer, Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-authorization-fixture")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 
@@ -155,7 +155,7 @@ func TestMCPAuthorizationUnacceptedStartCrashChild(t *testing.T) {
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: authorizationAckServer, Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: os.Getenv(authorizationAckCrashRemote)},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}, "create-authorization-fixture")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 	path := filepath.Join(home, "plugins", "data", connector.ID, "external-servers.db")

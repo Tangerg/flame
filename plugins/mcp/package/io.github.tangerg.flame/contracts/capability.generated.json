@@ -39,7 +39,7 @@
         "type": "object"
       },
       "kind": "query",
-      "name": "flame.external-mcp/attempt.v2",
+      "name": "flame.external-mcp/attempt.v3",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA": {
@@ -144,7 +144,7 @@
         "type": "object"
       },
       "kind": "command",
-      "name": "flame.external-mcp/authorize.v2",
+      "name": "flame.external-mcp/authorize.v3",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
@@ -165,7 +165,7 @@
                 "type": "string"
               },
               "replacement": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M"
               }
             },
             "required": [
@@ -173,7 +173,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -187,22 +187,19 @@
                   {
                     "maximum": 9223372036854775807,
                     "minimum": -9223372036854775808
+                  },
+                  {
+                    "maximum": 9.223372036e+09,
+                    "minimum": 0
                   }
                 ],
                 "type": "integer"
               },
               "launchGrant": {
                 "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "revision": {
-                "type": "string"
               }
             },
             "required": [
-              "name",
               "launchGrant",
               "enabled",
               "description",
@@ -221,7 +218,7 @@
             "type": "string"
           },
           "replacement": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M"
           }
         },
         "required": [
@@ -230,7 +227,7 @@
         "type": "object"
       },
       "kind": "command",
-      "name": "flame.external-mcp/change.v2",
+      "name": "flame.external-mcp/change.v3",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
@@ -261,7 +258,7 @@
         "type": "object"
       },
       "kind": "query",
-      "name": "flame.external-mcp/list.v2",
+      "name": "flame.external-mcp/list.v3",
       "output": {
         "$defs": {
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RGlyZWN0b3J5": {
@@ -293,6 +290,10 @@
                   {
                     "maximum": 9223372036854775807,
                     "minimum": -9223372036854775808
+                  },
+                  {
+                    "maximum": 9.223372036e+09,
+                    "minimum": 0
                   }
                 ],
                 "type": "integer"
@@ -309,6 +310,7 @@
             },
             "required": [
               "name",
+              "revision",
               "launchGrant",
               "enabled",
               "description",
@@ -364,7 +366,7 @@
         "type": "object"
       },
       "kind": "command",
-      "name": "flame.external-mcp/recover.v2",
+      "name": "flame.external-mcp/recover.v3",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
@@ -425,7 +427,7 @@
         "type": "object"
       },
       "kind": "command",
-      "name": "flame.external-mcp/retire-authorization-start.v2",
+      "name": "flame.external-mcp/retire-authorization-start.v3",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
@@ -478,7 +480,7 @@
         "type": "object"
       },
       "kind": "command",
-      "name": "flame.external-mcp/settle.v2",
+      "name": "flame.external-mcp/settle.v3",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"
@@ -487,6 +489,6 @@
     }
   ],
   "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.external-mcp.v2",
+  "reference": "flame.external-mcp.v3",
   "scope": "installation"
 }

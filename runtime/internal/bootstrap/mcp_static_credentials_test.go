@@ -46,7 +46,7 @@ func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
 			candidate := protocol.MCPServerCandidate{
 				Name: "credential-fixture", Enabled: true,
 				Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: upstream.URL},
-				HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+				HandshakeSeconds: 0,
 			}
 			if test.authorization != "" {
 				candidate.Connection.Authorization = &protocol.MCPAuthorizationChange{Type: protocol.MCPSecretSet, Value: test.authorization}
@@ -111,7 +111,7 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	candidate := protocol.MCPServerCandidate{
 		Name: "probe-recipient", Enabled: true,
 		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: upstream.URL + resource},
-		HandshakeTimeout: protocol.MCPHandshakeTimeout{Type: protocol.MCPHandshakeUnbounded},
+		HandshakeSeconds: 0,
 	}
 	server := r.createUserServer(candidate, "configure-probe-recipient")
 	target := mcpserver.OAuthTarget{Source: source, Name: testsupport.ServerName(candidate.Name), URL: candidate.Connection.URL}
