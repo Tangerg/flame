@@ -236,7 +236,16 @@ export async function authorDependencies({
     const entry = lock.packages[`node_modules/${name}`];
     if (!entry?.version || entry.link)
       throw new Error(`root lock has no packaged selection for ${name}`);
-    return entry.version;
+    const spec =
+      manifest.dependencies?.[name] ?? manifest.devDependencies?.[name];
+    if (spec?.startsWith("https://")) {
+      if (entry.resolved !== spec)
+        throw new Error(`author tarball differs from the root lock: ${name}`);
+      return spec;
+    }
+    return entry.name && entry.name !== name
+      ? `npm:${entry.name}@${entry.version}`
+      : entry.version;
   };
   function select(name, development) {
     if (visited.has(name)) return;
@@ -252,10 +261,11 @@ export async function authorDependencies({
     if (visiting.has(name))
       throw new Error(`author package dependency cycle: ${name}`);
     visiting.add(name);
-    for (const dependency of Object.keys(
+    for (const [dependency, spec] of Object.entries(
       candidate.manifest.dependencies ?? {},
     )) {
-      if (candidates.has(dependency)) select(dependency, development);
+      if (candidates.has(dependency) || spec.startsWith("https://"))
+        select(dependency, development);
       else version(dependency);
     }
     for (const peer of Object.keys(candidate.manifest.peerDependencies ?? {}))

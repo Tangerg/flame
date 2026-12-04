@@ -42,6 +42,7 @@ export function freezeAuthorSource(plugin, requestedRevision) {
     "packages/backend-sdk",
     nodeReleasePath,
     "package.json",
+    ".npmrc",
     "package-lock.json",
     "go.work",
     "module-candidates.json",

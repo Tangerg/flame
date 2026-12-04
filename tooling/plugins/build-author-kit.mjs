@@ -260,7 +260,9 @@ try {
       dependencies,
       devDependencies,
       overrides: rootManifest.overrides,
+      engines: rootManifest.engines,
     };
+    await writeFile(join(output, ".npmrc"), frozen.read(".npmrc"));
     await writeFile(
       join(output, "package.json"),
       JSON.stringify(consumer, null, 2) + "\n",
