@@ -22,7 +22,7 @@ export interface WorkspaceFileRendererSpec {
   component: ComponentType<WorkspaceFileRendererProps>;
 }
 
-export type ContextDockDestinationScope = "workspace" | "session" | "run";
+export type ContextDockDestinationScope = "workspace" | "session" | "run" | "runtime";
 
 export interface WorkspaceViewSpec {
   material?: string;

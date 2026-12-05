@@ -338,7 +338,12 @@ function contributePlacedComponent(
       title: { text: entry.title },
       localizedTitles: entry.localizedTitles,
       material: entry.material,
-      dock: entry.scope === "workspace" || entry.scope === "session" ? entry.scope : undefined,
+      dock:
+        entry.scope === "workspace" || entry.scope === "session"
+          ? entry.scope
+          : entry.material === "diagnostics" || entry.material === "usage" || entry.material === "usage-live"
+            ? "runtime"
+            : undefined,
       projectView: placement === "projectView",
       component: PlacedComponent,
     },

@@ -6,6 +6,7 @@ import {
 interface ContextDockItem {
   viewId: string;
   title: Label;
+  description?: MessageKey;
   scope: ContextDockDestinationScope;
   order?: number;
 }
@@ -16,8 +17,15 @@ export interface ContextDockDestinationGroup {
   destinations: ContextDockItem[];
 }
 
+const descriptions = new Map<string, MessageKey>([
+  ["diff", "contextDock.destination.diff"],
+  ["usage-live", "contextDock.destination.usage"],
+  ["usage", "contextDock.destination.reports"],
+  ["diagnostics", "contextDock.destination.diagnostics"],
+]);
+
 export function resolveContextDockItems(
-  views: readonly Pick<WorkspaceViewSpec, "id" | "title" | "order" | "dock">[],
+  views: readonly Pick<WorkspaceViewSpec, "id" | "title" | "order" | "dock" | "material">[],
 ): ContextDockItem[] {
   const items: ContextDockItem[] = [];
   for (const view of views) {
@@ -25,6 +33,7 @@ export function resolveContextDockItems(
     items.push({
       viewId: view.id,
       title: view.title,
+      description: view.material ? descriptions.get(view.material) : undefined,
       scope: view.dock,
       order: view.order,
     });
@@ -36,6 +45,7 @@ const groupOrder: Array<{ id: ContextDockDestinationScope; title: MessageKey }> 
   { id: "workspace", title: "contextDock.group.workspace" },
   { id: "run", title: "contextDock.group.run" },
   { id: "session", title: "contextDock.group.session" },
+  { id: "runtime", title: "contextDock.group.runtime" },
 ];
 
 export function groupContextDockDestinations(

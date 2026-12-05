@@ -26,16 +26,28 @@ function useDockCatalogGroups(
   openViewIds: ReadonlySet<string>,
 ): CatalogPickerGroup[] {
   const t = useT();
-  return groups.map((group) => ({
-    id: group.id,
-    label: labelText(group.title, t),
-    items: group.destinations.map((destination) => ({
-      id: destination.viewId,
-      label: labelText(destination.title, t),
-      keywords: [destination.viewId, group.id, labelText(group.title, t)],
-      active: openViewIds.has(destination.viewId),
-    })),
-  }));
+  type Item = CatalogPickerGroup["items"][number];
+  const open = new Map<string, Item>();
+  const catalog = groups.flatMap((group) => {
+    const label = labelText(group.title, t);
+    const items: Item[] = [];
+    for (const destination of group.destinations) {
+      const description = destination.description ? t(destination.description) : undefined;
+      const item: Item = {
+        id: destination.viewId,
+        label: labelText(destination.title, t),
+        description,
+        keywords: [destination.viewId, group.id, label, ...(description ? [description] : [])],
+        active: openViewIds.has(destination.viewId),
+      };
+      if (item.active) open.set(item.id, item);
+      else items.push(item);
+    }
+    return items.length ? [{ id: group.id, label, items }] : [];
+  });
+  if (!open.size) return catalog;
+  const alreadyOpen = [...openViewIds].flatMap((id) => open.get(id) ?? []);
+  return [{ id: "open", label: t("contextDock.group.open"), items: alreadyOpen }, ...catalog];
 }
 
 export function WorkspaceViewPicker({

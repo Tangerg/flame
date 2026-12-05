@@ -15,6 +15,7 @@
       },
       "scope": "installation",
       "placement": "workspaceView",
+      "material": "usage-live",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Usage"
     }

@@ -52,7 +52,9 @@ export function CommandMenu() {
   const views = useWorkspaceViews();
 
   const docked = new Set(
-    catalog.flatMap((group) => group.destinations.map((destination) => destination.viewId)),
+    catalog
+      .filter((group) => group.id !== "runtime")
+      .flatMap((group) => group.destinations.map((destination) => destination.viewId)),
   );
   const viewRow = (id: string, title: Label): CommandChoice => ({
     key: `view:${id}`,

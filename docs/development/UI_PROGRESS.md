@@ -8,6 +8,28 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## The panel catalog distinguishes purposes and keeps open panels first (2026-12-06)
+
+Dark UI audit F28 was checked against installed packages. The real
+Dock listed Files, Workspace diff, Task worktrees, Subagents, and
+Session trajectory, but omitted current Usage, saved reports, and
+client diagnostics. The catalog now exposes those registered library
+and diagnostics views under Runtime without changing their installed
+component scope or the command palette's full-pane entry. The two
+usage views say whether they read current accounting or saved reports;
+descriptions are searchable. The working-tree preview and client
+diagnostics also name what they actually open.
+
+Open views move into one leading group in the existing tab order;
+all other entries retain their group and order. There is no separate
+recent-items store and no duplicate entries. Chromium navigated by
+purpose from an actual DeepSeek edit to its diff, captured and opened
+a real weekly report, and reached current Usage and client diagnostics.
+Signed Wails verified the Chinese purpose search, the saved weekly
+report, and the open-panel group. The compact view fit at 390 px.
+Web typecheck, locale catalogs, bootstrap, bundle checks, feature
+boundaries, plugin module linkage, and Runtime packaging passed.
+
 ## Saved usage reports show a single captured interval (2026-12-06)
 
 Dark UI audit F26 reproduced with three reports saved from real Runtime
