@@ -1,5 +1,6 @@
 export const ja: Record<string, string> = {
   "worktree.open": "変更を確認（{{count}} 件）",
+  "worktree.review": "変更を確認",
   "worktree.files_other": "{{count}} ファイル",
   "panel.title": "ワークスペース diff",
   refresh: "更新",

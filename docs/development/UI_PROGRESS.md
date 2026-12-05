@@ -8,6 +8,27 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Review changes opens a wide reading pane (2026-12-06)
+
+Dark UI audit F22 reproduced with an actual DeepSeek edit in a scratch
+Git repository. The conversation's working-tree action opened a side
+preview: only 396, 342, and 278 px of text fit a 691 px changed line at
+1440, 1280, and 1120 px. The visible Review changes action now opens the
+same accepted working-tree diff in the main pane. The Dock catalogue
+still provides a side preview, with its existing full-width action.
+The reader keeps its layout, wrapping preference, file navigation and
+line anchors.
+
+The freshly installed package showed the whole line without wrapping
+at all three widths (806, 806, and 780 px of text room), including the
+two similar identifiers and the correct line number. Chromium verified
+both wrap directions, side-preview expansion without losing the file,
+the review action at 390 px, and returning to the original conversation
+with its exact draft and review button focus. Signed Wails verified
+the Chinese review action, the actual changed line, and the same
+draft and focus on return. Web typecheck, feature boundaries, published
+plugin resources and module compatibility, and the Runtime build passed.
+
 ## Successful patch rows lead with what changed (2026-12-05)
 
 Dark UI audit F11 was rechecked with real DeepSeek work in a scratch Git

@@ -393,28 +393,19 @@ export function WorktreeChanges({
     <Button
       size="sm"
       chip
-      // Line counts are figures; a file count is a phrase in the body face.
-      face={counted ? "mono" : "text"}
       title={t("worktree.open", { count: summary.files })}
-      aria-labelledby={`${labelId} ${labelId}-value`}
+      aria-labelledby={`${labelId} ${labelId}-files${counted ? ` ${labelId}-totals` : ""}`}
       onClick={(event) => {
         context.signal.throwIfAborted();
         input.openView(event.currentTarget);
       }}
     >
-      <span id={labelId} className="sr-only">
-        {t("worktree.open", { count: summary.files })}
+      <span id={labelId}>{t("worktree.review")}</span>
+      <span id={`${labelId}-files`} className={counted ? "sr-only" : undefined}>
+        {t("worktree.files", { count: summary.files })}
       </span>
-      {counted ? (
-        <DiffStat
-          id={`${labelId}-value`}
-          added={summary.added}
-          removed={summary.removed}
-        />
-      ) : (
-        <span id={`${labelId}-value`}>
-          {t("worktree.files", { count: summary.files })}
-        </span>
+      {counted && (
+        <DiffStat id={`${labelId}-totals`} added={summary.added} removed={summary.removed} />
       )}
     </Button>
   );

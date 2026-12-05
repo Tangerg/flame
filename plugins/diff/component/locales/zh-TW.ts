@@ -1,5 +1,6 @@
 export const zhTW: Record<string, string> = {
   "worktree.open": "檢視工作區差異（{{count}} 個檔案）",
+  "worktree.review": "審閱變更",
   "worktree.files_other": "{{count}} 個檔案",
   "panel.title": "工作區 diff",
   refresh: "重新整理",
