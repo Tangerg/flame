@@ -1,7 +1,7 @@
 {
   "format": "json",
   "artifact": {
-    "version": 34,
+    "version": 35,
     "session": {
       "id": "ses_01",
       "title": "Refactor the runtime protocol",
@@ -23,7 +23,18 @@
         "provider": "anthropic",
         "reasoningEffort": "high",
         "outcome": {
-          "type": "completed"
+          "type": "canceled",
+          "detail": "user stopped execution",
+          "unresolvedEffects": [
+            {
+              "processId": "process_source_01",
+              "effectId": "effect_source_01",
+              "cause": "termination",
+              "reason": "owner stopped",
+              "detail": "external result is unconfirmed",
+              "output": "{\"content\":[{\"kind\":\"text\",\"text\":\"observed before cancellation\"}],\"details\":{\"receipt\":9007199254740993}}"
+            }
+          ]
         },
         "createdAt": "2026-07-07T10:00:00Z",
         "finishedAt": "2026-07-07T10:00:20Z",
@@ -67,6 +78,18 @@
         "body": "total 0\n",
         "createdAt": "2026-07-07T10:00:05Z",
         "modelOnly": false
+      }
+    ],
+    "plan": [
+      {
+        "id": "0",
+        "description": "Split the run outcome",
+        "status": "completed"
+      },
+      {
+        "id": "1",
+        "description": "Carry the plan through export",
+        "status": "in_progress"
       }
     ]
   }

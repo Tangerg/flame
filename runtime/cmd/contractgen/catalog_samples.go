@@ -6,9 +6,8 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-// Samples stay hand-written so a generator defect cannot produce both an invalid
-// shape and a matching fixture. Only the protocol version is a projection of
-// the same version served by Runtime.
+// Hand-written fixtures check wire shapes independently of schema generation.
+// Version fields follow the protocol, and the export response embeds the archive fixture.
 
 type contractSample struct {
 	File string

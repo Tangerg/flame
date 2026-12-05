@@ -85,8 +85,9 @@ Consumers use explicit public entries: the main API, `wire`, `methods`,
 `validation`, `testing`, and `testing/samples/*`. Internal implementation paths
 are not exports. `testing` supplies the deliberate memory-transport
 fixture and sample index. Its raw sample JSON is an exact generated copy of
-`runtime/contract/samples`; edit canonical samples at that Runtime owner.
-Their protocol version is supplied by contract generation.
+`runtime/contract/samples`. Edit the hand-written fixtures there. The JSON export
+response embeds the Session Artifact fixture. Contract generation supplies
+protocol and archive versions from their Go definitions.
 
 `workspace.diff.get` returns a discriminated read projection. Browser review
 requests `format: "visual"` and accepts `baseline` plus `visual.patch`,

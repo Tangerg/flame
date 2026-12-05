@@ -1,75 +1,17 @@
 package persistence
 
 import (
-	"encoding/base64"
 	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
 
 	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/scope/core/content"
 )
-
-func encodeContentPayloads(content []transcript.ContentBlock) ([]contentPayload, error) {
-	payloads := make([]contentPayload, len(content))
-	for index, block := range content {
-		encoded, err := encodeContentPayload(block)
-		if err != nil {
-			return nil, fmt.Errorf("content %d: %w", index, err)
-		}
-		payloads[index] = encoded
-	}
-	return payloads, nil
-}
-
-func decodeContentPayloads(payloads []contentPayload) ([]transcript.ContentBlock, error) {
-	content := make([]transcript.ContentBlock, len(payloads))
-	for index, encoded := range payloads {
-		block, err := decodeContentPayload(encoded)
-		if err != nil {
-			return nil, fmt.Errorf("content %d: %w", index, err)
-		}
-		content[index] = block
-	}
-	return content, nil
-}
-
-// User input is stored before any Item owns it, so its blocks are validated on
-// both sides of the store rather than through an Item's invariants.
-func encodeUserContent(content []transcript.ContentBlock) ([]byte, error) {
-	for _, block := range content {
-		if err := block.Validate(); err != nil {
-			return nil, err
-		}
-	}
-	payload, err := encodeContentPayloads(content)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(payload)
-}
-
-func decodeUserContent(encoded []byte) ([]transcript.ContentBlock, error) {
-	var payload []contentPayload
-	if err := json.Unmarshal(encoded, &payload, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
-	}
-	content, err := decodeContentPayloads(payload)
-	if err != nil {
-		return nil, err
-	}
-	for _, block := range content {
-		if err := block.Validate(); err != nil {
-			return nil, err
-		}
-	}
-	return content, nil
-}
 
 type transcriptItemPayload struct {
 	Status                 transcript.ItemStatus      `json:"status"`
@@ -78,7 +20,7 @@ type transcriptItemPayload struct {
 	Kind                   transcript.ItemKind        `json:"kind"`
 	InputOrigin            transcript.UserInputOrigin `json:"inputOrigin,omitempty"`
 	Phase                  transcript.MessagePhase    `json:"phase,omitempty"`
-	Content                []contentPayload           `json:"content,omitempty"`
+	Content                transcriptjson.Message     `json:"content,omitempty"`
 	Text                   string                     `json:"text,omitempty"`
 	Redacted               bool                       `json:"redacted,omitzero"`
 	Question               *questionPayload           `json:"question,omitzero"`
@@ -91,15 +33,6 @@ type transcriptItemPayload struct {
 	Failure                *toolFailurePayload        `json:"failure,omitzero"`
 	Summary                string                     `json:"summary,omitempty"`
 	DroppedMessages        int                        `json:"droppedMessages,omitzero"`
-}
-
-type contentPayload struct {
-	Citations []content.Citation     `json:"citations,omitempty"`
-	Kind      transcript.ContentKind `json:"kind"`
-	Text      string                 `json:"text,omitempty"`
-	MediaType string                 `json:"mediaType,omitempty"`
-	Data      string                 `json:"data,omitempty"`
-	Label     string                 `json:"label,omitempty"`
 }
 
 type questionPayload struct {
@@ -138,13 +71,12 @@ type toolFailurePayload struct {
 
 func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
 	payload := transcriptItemPayload{Status: item.Status(), Kind: item.Kind()}
-	var content []transcript.ContentBlock
 	switch variant := item.Body().(type) {
 	case transcript.UserMessageBody:
 		payload.InputOrigin = variant.Origin
-		content = variant.Content
+		payload.Content = transcriptjson.CaptureMessage(variant.Content)
 	case transcript.AgentMessageBody:
-		payload.Phase, content = variant.Phase, variant.Content
+		payload.Phase, payload.Content = variant.Phase, transcriptjson.CaptureMessage(variant.Content)
 	case transcript.ReasoningBody:
 		payload.Text, payload.Redacted = variant.Text, variant.Redacted
 	case transcript.QuestionBody:
@@ -161,13 +93,6 @@ func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
 		}
 	default:
 		return nil, fmt.Errorf("unknown item kind %q", item.Kind())
-	}
-	if len(content) > 0 {
-		encoded, err := encodeContentPayloads(content)
-		if err != nil {
-			return nil, err
-		}
-		payload.Content = encoded
 	}
 	return encodeStoredJSON(payload)
 }
@@ -206,20 +131,12 @@ func decodeTranscriptItem(data []byte) (transcript.ItemSnapshot, error) {
 	if !payload.Status.Valid() {
 		return transcript.ItemSnapshot{}, fmt.Errorf("unknown item status %q", payload.Status)
 	}
-	var content []transcript.ContentBlock
-	if len(payload.Content) > 0 {
-		decoded, err := decodeContentPayloads(payload.Content)
-		if err != nil {
-			return transcript.ItemSnapshot{}, err
-		}
-		content = decoded
-	}
 	snapshot := transcript.ItemSnapshot{Status: payload.Status}
 	switch payload.Kind {
 	case transcript.UserMessage:
-		snapshot.Body = transcript.UserMessageBody{Origin: payload.InputOrigin, Content: content}
+		snapshot.Body = transcript.UserMessageBody{Origin: payload.InputOrigin, Content: payload.Content.Blocks()}
 	case transcript.AgentMessage:
-		snapshot.Body = transcript.AgentMessageBody{Phase: payload.Phase, Content: content}
+		snapshot.Body = transcript.AgentMessageBody{Phase: payload.Phase, Content: payload.Content.Blocks()}
 	case transcript.Reasoning:
 		snapshot.Body = transcript.ReasoningBody{Text: payload.Text, Redacted: payload.Redacted}
 	case transcript.QuestionItem:
@@ -274,30 +191,6 @@ func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, err
 		call.Failure = &failure
 	}
 	return call, nil
-}
-
-func encodeContentPayload(block transcript.ContentBlock) (contentPayload, error) {
-	switch block.Kind {
-	case transcript.TextContent:
-		return contentPayload{Kind: block.Kind, Text: block.Text, Citations: block.Citations}, nil
-	case transcript.ImageContent:
-		return contentPayload{
-			Kind: block.Kind, MediaType: block.MediaType,
-			Data: base64.StdEncoding.EncodeToString(block.Bytes),
-		}, nil
-	case transcript.ReferenceContent:
-		return contentPayload{Kind: block.Kind, Label: block.Label, Text: block.Text}, nil
-	default:
-		return contentPayload{}, fmt.Errorf("unknown content kind %q", block.Kind)
-	}
-}
-
-func decodeContentPayload(payload contentPayload) (transcript.ContentBlock, error) {
-	data, err := base64.StdEncoding.DecodeString(payload.Data)
-	if err != nil {
-		return transcript.ContentBlock{}, fmt.Errorf("decode content data: %w", err)
-	}
-	return transcript.ContentBlock{Kind: payload.Kind, Text: payload.Text, MediaType: payload.MediaType, Bytes: data, Label: payload.Label, Citations: payload.Citations}, nil
 }
 
 func encodeQuestionPayload(question transcript.Question) (questionPayload, error) {

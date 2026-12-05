@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -18,25 +19,29 @@ import (
 const protocolVersionMember = "protocolVersion"
 
 func writeSamples(source, destination string) error {
+	artifact, err := syncSampleVersion(filepath.Join(source, "session.artifact.json"), "version", jsontext.Value(strconv.Itoa(protocol.SessionArtifactVersion)))
+	if err != nil {
+		return err
+	}
+	response := struct {
+		Format   protocol.ExportFormat `json:"format"`
+		Artifact jsontext.Value        `json:"artifact"`
+	}{protocol.ExportFormatJSON, artifact}
+	if err := writeJSON(filepath.Join(source, "method.sessions.export.resp.json"), response); err != nil {
+		return err
+	}
 	samples := contractSamples()
 	retained := make(map[string]bool, len(samples))
 	for _, sample := range samples {
 		path := filepath.Join(source, sample.File)
-		encoded, err := os.ReadFile(path)
+		var encoded []byte
+		if _, versioned := protocol.WireFieldNamed(sample.Type, protocolVersionMember); versioned {
+			encoded, err = syncSampleVersion(path, protocolVersionMember, jsontext.Value(wiregen.Literal(protocol.Version)))
+		} else {
+			encoded, err = os.ReadFile(path)
+		}
 		if err != nil {
 			return err
-		}
-		if _, versioned := protocol.WireFieldNamed(sample.Type, protocolVersionMember); versioned {
-			current, err := refreshSampleVersion(encoded)
-			if err != nil {
-				return fmt.Errorf("refresh %s: %w", path, err)
-			}
-			if !bytes.Equal(current, encoded) {
-				if err := os.WriteFile(path, current, filesystem.SharedFileMode); err != nil {
-					return err
-				}
-				encoded = current
-			}
 		}
 		if err := os.WriteFile(filepath.Join(destination, sample.File), encoded, filesystem.SharedFileMode); err != nil {
 			return err
@@ -57,7 +62,24 @@ func writeSamples(source, destination string) error {
 	return nil
 }
 
-func refreshSampleVersion(encoded []byte) ([]byte, error) {
+func syncSampleVersion(path, member string, version jsontext.Value) (jsontext.Value, error) {
+	encoded, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	current, err := refreshSampleVersion(encoded, member, version)
+	if err != nil {
+		return nil, fmt.Errorf("refresh %s: %w", path, err)
+	}
+	if !bytes.Equal(current, encoded) {
+		if err := os.WriteFile(path, current, filesystem.SharedFileMode); err != nil {
+			return nil, err
+		}
+	}
+	return current, nil
+}
+
+func refreshSampleVersion(encoded []byte, member string, version jsontext.Value) ([]byte, error) {
 	reader := jsontext.NewDecoder(bytes.NewReader(encoded))
 	root, err := reader.ReadToken()
 	if err != nil {
@@ -75,14 +97,14 @@ func refreshSampleVersion(encoded []byte) ([]byte, error) {
 		if name.Kind() == jsontext.KindEndObject {
 			break
 		}
-		versioned := name.String() == protocolVersionMember
+		versioned := name.String() == member
 		value, err := reader.ReadValue()
 		if err != nil {
 			return nil, err
 		}
 		if versioned {
-			if value.Kind() != jsontext.KindString {
-				return nil, fmt.Errorf("%s must be a string", protocolVersionMember)
+			if value.Kind() != version.Kind() {
+				return nil, fmt.Errorf("unexpected JSON kind for %s: %s", member, value.Kind())
 			}
 			end = int(reader.InputOffset())
 			start = end - len(value)
@@ -97,6 +119,5 @@ func refreshSampleVersion(encoded []byte) ([]byte, error) {
 	if start == end {
 		return encoded, nil
 	}
-	version := []byte(wiregen.Literal(protocol.Version))
 	return slices.Concat(encoded[:start], version, encoded[end:]), nil
 }

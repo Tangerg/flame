@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 )
@@ -29,7 +30,11 @@ func (s *commandAcceptanceStore) Save(ctx context.Context, acceptance runs.Comma
 			if err != nil || recorded {
 				return err
 			}
-			if steerInput, err = encodeUserContent(acceptance.SteerInput); err != nil {
+			input, err := transcriptjson.CaptureInput(acceptance.SteerInput)
+			if err != nil {
+				return err
+			}
+			if steerInput, err = encodeStoredJSON(input); err != nil {
 				return err
 			}
 		}
@@ -135,11 +140,11 @@ func scanCommandAcceptance(row scanRow) (runs.CommandAcceptanceRecord, error) {
 	}
 	acceptance.Operation = runs.CommandOperation(operation.String)
 	if len(steerInput) > 0 {
-		input, err := decodeUserContent(steerInput)
-		if err != nil {
+		var input transcriptjson.Input
+		if err := decodeStoredJSON(steerInput, &input); err != nil {
 			return runs.CommandAcceptanceRecord{}, err
 		}
-		acceptance.SteerInput = input
+		acceptance.SteerInput = input.Blocks()
 	}
 	if err := acceptance.Validate(); err != nil {
 		return runs.CommandAcceptanceRecord{}, fmt.Errorf("sqlite: decode command acceptance: %w", err)

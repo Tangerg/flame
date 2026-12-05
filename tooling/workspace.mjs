@@ -290,6 +290,7 @@ export async function checkGenerated() {
         '$1"stale-sample-version"',
       ),
     );
+    await rm(join(dirname(discoverySample), "method.sessions.export.resp.json"));
     await generate(scratch);
     const changed = [
       run("git", ["diff", "--name-status"], scratch, process.env, true)

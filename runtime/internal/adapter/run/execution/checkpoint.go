@@ -1,7 +1,6 @@
 package execution
 
 import (
-	"encoding/base64"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -15,12 +14,12 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -55,9 +54,9 @@ type interactionModelContextWire struct {
 }
 
 type interactionPendingSteerWire struct {
-	Command *interactionSteerCommandWire  `json:"command,omitzero"`
-	ItemID  identity.ItemID               `json:"itemId"`
-	Content []interactionContentBlockWire `json:"content"`
+	Command *interactionSteerCommandWire `json:"command,omitzero"`
+	ItemID  identity.ItemID              `json:"itemId"`
+	Content transcriptjson.Input         `json:"content"`
 }
 
 type interactionSteerCommandWire struct {
@@ -69,16 +68,8 @@ type interactionSteerCommandWire struct {
 }
 
 type interactionResumeInputWire struct {
-	ItemID  identity.ItemID               `json:"itemId"`
-	Content []interactionContentBlockWire `json:"content"`
-}
-
-type interactionContentBlockWire struct {
-	Kind      transcript.ContentKind `json:"kind"`
-	Text      string                 `json:"text,omitempty"`
-	MediaType string                 `json:"mediaType,omitempty"`
-	Data      string                 `json:"data,omitempty"`
-	Label     string                 `json:"label,omitempty"`
+	ItemID  identity.ItemID      `json:"itemId"`
+	Content transcriptjson.Input `json:"content"`
 }
 
 type interactionCheckpointState struct {
@@ -170,7 +161,7 @@ func encodeInteractionPendingSteers(
 ) ([]interactionPendingSteerWire, error) {
 	values := make([]interactionPendingSteerWire, 0, len(pending))
 	for _, steer := range pending {
-		content, err := encodeInteractionInputContent(steer.Input())
+		content, err := transcriptjson.CaptureInput(steer.Input())
 		if err != nil {
 			return nil, fmt.Errorf("pending steer %q: %w", steer.ItemID(), err)
 		}
@@ -192,46 +183,13 @@ func encodeInteractionPendingSteers(
 func encodeInteractionResumeInputs(inputs []runs.CommittedUserInput) ([]interactionResumeInputWire, error) {
 	values := make([]interactionResumeInputWire, len(inputs))
 	for index, input := range inputs {
-		content, err := encodeInteractionInputContent(input.Content)
+		content, err := transcriptjson.CaptureInput(input.Content)
 		if err != nil {
 			return nil, fmt.Errorf("resume input %q: %w", input.ItemID, err)
 		}
 		values[index] = interactionResumeInputWire{ItemID: input.ItemID, Content: content}
 	}
 	return values, nil
-}
-
-func encodeInteractionInputContent(content []transcript.ContentBlock) ([]interactionContentBlockWire, error) {
-	values := make([]interactionContentBlockWire, len(content))
-	for index, block := range content {
-		value, err := encodeInteractionContentBlock(block)
-		if err != nil {
-			return nil, fmt.Errorf("content %d: %w", index, err)
-		}
-		values[index] = value
-	}
-	return values, nil
-}
-
-func encodeInteractionContentBlock(
-	block transcript.ContentBlock,
-) (interactionContentBlockWire, error) {
-	if err := block.Validate(); err != nil {
-		return interactionContentBlockWire{}, err
-	}
-	switch block.Kind {
-	case transcript.TextContent:
-		return interactionContentBlockWire{Kind: block.Kind, Text: block.Text}, nil
-	case transcript.ImageContent:
-		return interactionContentBlockWire{
-			Kind: block.Kind, MediaType: block.MediaType,
-			Data: base64.StdEncoding.EncodeToString(block.Bytes),
-		}, nil
-	case transcript.ReferenceContent:
-		return interactionContentBlockWire{Kind: block.Kind, Label: block.Label, Text: block.Text}, nil
-	default:
-		return interactionContentBlockWire{}, fmt.Errorf("has unknown kind %q", block.Kind)
-	}
 }
 
 func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointState, error) {
@@ -396,10 +354,7 @@ func decodeInteractionPendingSteers(
 }
 
 func (w interactionPendingSteerWire) decode() (runs.PreparedSteer, error) {
-	content, err := decodeInteractionInputContent(w.Content)
-	if err != nil {
-		return runs.PreparedSteer{}, err
-	}
+	content := w.Content.Blocks()
 	if w.Command == nil {
 		return runs.PrepareLocalSteer(w.ItemID, content)
 	}
@@ -428,81 +383,11 @@ func decodeInteractionResumeInputs(values []interactionResumeInputWire) ([]runs.
 			return nil, fmt.Errorf("repeated Resume input %q", value.ItemID)
 		}
 		seen[value.ItemID] = struct{}{}
-		content, err := decodeInteractionInputContent(value.Content)
-		if err != nil {
-			return nil, fmt.Errorf("resume input %q: %w", value.ItemID, err)
-		}
+		content := value.Content.Blocks()
 		if _, err := runs.MaterializeUserMessage(content); err != nil {
 			return nil, fmt.Errorf("resume input %q: %w", value.ItemID, err)
 		}
 		inputs[index] = runs.CommittedUserInput{ItemID: value.ItemID, Content: content}
 	}
 	return inputs, nil
-}
-
-func decodeInteractionInputContent(values []interactionContentBlockWire) ([]transcript.ContentBlock, error) {
-	content := make([]transcript.ContentBlock, len(values))
-	for index, block := range values {
-		value, err := block.decode()
-		if err != nil {
-			return nil, fmt.Errorf("content %d: %w", index, err)
-		}
-		content[index] = value
-	}
-	return content, nil
-}
-
-func (w interactionContentBlockWire) decode() (transcript.ContentBlock, error) {
-	switch w.Kind {
-	case transcript.TextContent:
-		return w.decodeText()
-	case transcript.ImageContent:
-		return w.decodeImage()
-	case transcript.ReferenceContent:
-		return w.decodeReference()
-	default:
-		return transcript.ContentBlock{}, fmt.Errorf("has unknown kind %q", w.Kind)
-	}
-}
-
-func (w interactionContentBlockWire) decodeText() (transcript.ContentBlock, error) {
-	if w.Text == "" || w.MediaType != "" || w.Data != "" || w.Label != "" {
-		return transcript.ContentBlock{}, errors.New("is not canonical text")
-	}
-	content := transcript.ContentBlock{Kind: transcript.TextContent, Text: w.Text}
-	if err := content.Validate(); err != nil {
-		return transcript.ContentBlock{}, err
-	}
-	return content, nil
-}
-
-func (w interactionContentBlockWire) decodeReference() (transcript.ContentBlock, error) {
-	if w.MediaType != "" || w.Data != "" {
-		return transcript.ContentBlock{}, errors.New("is not canonical reference")
-	}
-	content := transcript.ContentBlock{Kind: transcript.ReferenceContent, Label: w.Label, Text: w.Text}
-	if err := content.Validate(); err != nil {
-		return transcript.ContentBlock{}, err
-	}
-	return content, nil
-}
-
-func (w interactionContentBlockWire) decodeImage() (transcript.ContentBlock, error) {
-	if w.Text != "" || w.MediaType == "" || w.Data == "" || w.Label != "" {
-		return transcript.ContentBlock{}, errors.New("is not canonical image")
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(w.Data)
-	if err != nil {
-		return transcript.ContentBlock{}, fmt.Errorf("image data: %w", err)
-	}
-	if base64.StdEncoding.EncodeToString(data) != w.Data {
-		return transcript.ContentBlock{}, errors.New("image data is not canonical base64")
-	}
-	content := transcript.ContentBlock{
-		Kind: transcript.ImageContent, MediaType: w.MediaType, Bytes: data,
-	}
-	if err := content.Validate(); err != nil {
-		return transcript.ContentBlock{}, err
-	}
-	return content, nil
 }
