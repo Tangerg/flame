@@ -105,10 +105,19 @@ export function ScheduleRow({
       <RecordHeading
         title={title}
         description={
-          // Instructions read in full under the schedule's details.
-          item.instructions && (
-            <RecordExcerpt>{item.instructions}</RecordExcerpt>
-          )
+          <>
+            {nextRunAt !== undefined && (
+              <span>
+                {t("nextFiring.label")} ·{" "}
+                <time dateTime={nextRunAt}>
+                  {dateTime.format(new Date(nextRunAt))}
+                </time>
+              </span>
+            )}
+            {item.instructions && (
+              <RecordExcerpt lines={1}>{item.instructions}</RecordExcerpt>
+            )}
+          </>
         }
         titleActions={
           <ActionMenu
@@ -145,14 +154,6 @@ export function ScheduleRow({
           ) : undefined
         }
       />
-      {nextRunAt !== undefined && (
-        <Metadata>
-          {t("nextFiring.label")} ·{" "}
-          <time dateTime={nextRunAt}>
-            {dateTime.format(new Date(nextRunAt))}
-          </time>
-        </Metadata>
-      )}
       <Disclosure title={t("details.title")}>
         {item.instructions && <RecordBody>{item.instructions}</RecordBody>}
         <Facts

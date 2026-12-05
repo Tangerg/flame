@@ -149,6 +149,7 @@ const styles = stylex.create({
     WebkitLineClamp: 2,
     overflow: "hidden",
   },
+  oneLineExcerpt: { WebkitLineClamp: 1 },
   body: {
     margin: 0,
     userSelect: "text",
@@ -343,10 +344,16 @@ export function RecordHeading({
     </div>
   );
 }
-// Long prose in a summary row reads as two lines; the clamp is visual, so assistive technology keeps the whole text.
-export function RecordExcerpt({ children }: { children: string }) {
+// The excerpt is clamped visually; assistive technology keeps the whole text.
+export function RecordExcerpt({
+  children,
+  lines = 2,
+}: {
+  children: string;
+  lines?: 1 | 2;
+}) {
   return (
-    <span {...stylex.props(styles.excerpt)}>
+    <span {...stylex.props(styles.excerpt, lines === 1 && styles.oneLineExcerpt)}>
       {children.replace(/\s+/g, " ").trim()}
     </span>
   );

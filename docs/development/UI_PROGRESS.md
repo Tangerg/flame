@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Schedule rows show the next firing before instructions (2026-12-06)
+
+Dark UI audit F25 reproduced with an actual future schedule in the
+Runtime catalog. Its next-firing timestamp started 83 px below the
+title, after a two-line instruction excerpt. The accepted timestamp now
+sits in the heading block before a single-line excerpt. Paused tasks
+keep their Disabled label and do not show an invented time. The Details
+reader still has the complete instruction and workspace path.
+
+Chromium confirmed the same stored timestamp at 1440 px and at 390 px
+with 18 px interface type. The time starts 31 px below the title on
+desktop, before the 20 px excerpt; the long title and paused badge also
+fit the narrow list. The item menu retained keyboard focus on dismissal.
+Running the actual schedule manually opened its conversation and
+DeepSeek returned SCHEDULE-ORDER-CHECK. Signed Wails confirmed ordering,
+the localized firing time, the paused state and the complete details.
+The packed UI check, Web typecheck and feature boundaries, published
+plugin resources and module linkage, and Runtime packaging passed.
+
 ## Skills separate unavailable, manual refresh, and empty (2026-12-06)
 
 Dark UI audit F24 reproduced two raw protocol alerts on the same first
