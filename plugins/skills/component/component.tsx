@@ -107,6 +107,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
             target={target}
             busy={Boolean(command)}
             loading={read.loading}
+            unavailable={read.error?.kind === "unavailable"}
             searchField={searchField}
             search={search}
             onNavigate={navigate}
@@ -145,13 +146,13 @@ export function Skills({ context, locale }: PluginComponentProps) {
           instructionsRef={instructions}
         />
       )}
-      <div hidden={Boolean(opened)}>
+      <div hidden={Boolean(opened || (read.error && !snapshot))}>
         <PanelSection
           title={summary ?? title}
           description={catalogDescription(t, target, workspace)}
         >
           <Metadata role="status" className="sr-only">
-            {summary ?? t("summary.none")}
+            {summary}
           </Metadata>
 
           {snapshot?.type === "available" &&

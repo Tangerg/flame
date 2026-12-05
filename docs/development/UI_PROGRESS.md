@@ -8,6 +8,28 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Skills separate unavailable, manual refresh, and empty (2026-12-06)
+
+Dark UI audit F24 reproduced two raw protocol alerts on the same first
+read. A typed refusal that requires the Skills feature now displays one
+explanation and the actual Settings → Connection path. An observation
+failure after a successful read keeps the catalog and shows a manual
+Refresh action. An accepted zero-row read still shows the ordinary
+empty state. Technical details expose and copy the underlying cause
+of the displayed condition.
+
+The standard Runtime accepted an empty personal library and completed a
+configured DeepSeek run. The stock build advertises both capabilities;
+to qualify reduced capability sets, a scratch build changed only what
+Runtime discovers and enforces, using the real packaged frontend, RPC,
+and workspace readers rather than Lab responses. Chromium verified
+the two missing-capability profiles and copied the original refusal.
+With only file watching unavailable, manual refresh found two real
+workspace Skill files while preserving keyboard focus. Signed Wails
+confirmed the Chinese feedback, existing rows and refresh focus.
+Web typecheck, feature boundaries, all eight Skills locale key sets,
+published ESM and module checks, and Runtime packaging passed.
+
 ## Installed plugins lead the management page (2026-12-06)
 
 Dark UI audit F23 reproduced against an installed Runtime catalog:

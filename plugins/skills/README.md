@@ -76,8 +76,12 @@ Hosted catalogs begin with catalog navigation and search. The workspace path and
 personal-library ownership guidance provide their respective scope. Once a read is
 accepted, one summary derived from it names the catalog section and its live status:
 the accepted total when every row is shown, otherwise the matching rows of that
-total. Before any accepted read the section keeps its catalog title and the status
-claims no count.
+total. Before any accepted read no count is announced. A catalog read refused
+because the Runtime does not offer Skills points to Settings → Connection;
+other read failures offer a retry and retain any accepted results. When only
+live observation fails, the catalog stays readable and the same visible Refresh
+control reads it on demand. The technical cause of the displayed condition
+is kept under copyable details, not announced as a second error.
 
 Reading a named document is a child of Available Skills, not another catalog. The
 catalog keeps its accepted snapshot, query and canonical reads while hidden. The

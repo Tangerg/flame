@@ -16,7 +16,7 @@ export type Target = SkillSnapshot["type"];
 export type Read = {
   loading: boolean;
   accepted?: SkillSnapshot;
-  error?: string;
+  error?: { kind: "unavailable" | "failed"; detail: string };
 };
 export type OpenedDocument = {
   name: string;

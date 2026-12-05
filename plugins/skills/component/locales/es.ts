@@ -8,15 +8,18 @@ export const es: Record<string, string> = {
   "search.placeholder": "Nombre o descripción",
   "search.clear": "Borrar búsqueda",
   reading: "Leyendo Skills…",
-  "read.error.available":
-    "No se pudieron leer las Skills disponibles: {{error}}",
-  "read.error.review":
-    "No se pudieron leer las propuestas de Skills: {{error}}",
-  "read.error.library":
-    "No se pudo leer la biblioteca personal de Skills: {{error}}",
-  "read.retained": "Se conserva la última lectura aceptada.",
+  "read.error.available": "No se pudieron cargar las habilidades disponibles.",
+  "read.error.review": "No se pudieron cargar las propuestas de habilidades.",
+  "read.error.library": "No se pudo cargar la biblioteca personal de habilidades.",
+  "read.retained": "Se muestran los últimos resultados cargados.",
   "observation.error":
-    "La actualización en vivo no está disponible: {{error}}. Usa Actualizar para leer el propietario actual.",
+    "La actualización automática no está disponible. Usa «Actualizar» para comprobar si hay cambios.",
+  "read.unavailable": "Este Runtime no ofrece habilidades.",
+  "read.connection":
+    "En «Ajustes → Conexión», conéctate a un Runtime que admita habilidades.",
+  "read.retry": "Usa «Actualizar» para volver a intentarlo.",
+  "diagnostic.details": "Detalles técnicos",
+  "diagnostic.copy": "Copiar detalles",
   "section.available": "Skills disponibles",
   "section.review": "Propuestas de Skills",
   "section.library": "Biblioteca personal de Skills",
@@ -52,7 +55,6 @@ export const es: Record<string, string> = {
     "{{matching}} de {{count}} Skills gestionados por el usuario",
   "summary.matching.library_other":
     "{{matching}} de {{count}} Skills gestionados por el usuario",
-  "summary.none": "No hay ninguna lectura aceptada.",
   "empty.filtered.title": "No hay Skills coincidentes en este catálogo",
   "empty.none.title": "No hay Skills en este catálogo",
   "empty.review.filtered.title": "No hay propuestas coincidentes",
@@ -61,9 +63,9 @@ export const es: Record<string, string> = {
   "document.refresh": "Actualizar documento",
   "document.back": "Volver a Skills disponibles",
   "document.reading": "Leyendo {{name}}…",
-  "document.error.read": "No se pudo leer {{name}}: {{error}}",
-  "document.error.refresh": "No se pudo actualizar {{name}}: {{error}}",
-  "document.retained": "Mostrando la última lectura aceptada de {{name}}.",
+  "document.error.read": "No se pudo abrir «{{name}}».",
+  "document.error.refresh": "No se pudo actualizar «{{name}}».",
+  "document.retained": "Se muestra la última versión cargada de «{{name}}».",
   "document.source": "Origen y revisión",
   "instructions.for": "Instrucciones de {{name}}",
   "instructions.heading": "Instrucciones",

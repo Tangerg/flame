@@ -8,15 +8,18 @@ export const de: Record<string, string> = {
   "search.placeholder": "Name oder Beschreibung",
   "search.clear": "Suche löschen",
   reading: "Skills werden gelesen…",
-  "read.error.available":
-    "Verfügbare Skills konnten nicht gelesen werden: {{error}}",
-  "read.error.review":
-    "Skill-Vorschläge konnten nicht gelesen werden: {{error}}",
-  "read.error.library":
-    "Die persönliche Skill-Bibliothek konnte nicht gelesen werden: {{error}}",
-  "read.retained": "Die letzte akzeptierte Lesung bleibt erhalten.",
+  "read.error.available": "Verfügbare Skills konnten nicht geladen werden.",
+  "read.error.review": "Skill-Vorschläge konnten nicht geladen werden.",
+  "read.error.library": "Die persönliche Skill-Bibliothek konnte nicht geladen werden.",
+  "read.retained": "Die zuletzt geladenen Ergebnisse werden angezeigt.",
   "observation.error":
-    "Live-Aktualisierung ist nicht verfügbar: {{error}}. Nutze Aktualisieren, um den aktuellen Eigentümer zu lesen.",
+    "Automatische Aktualisierung ist nicht verfügbar. Verwende „Aktualisieren“, um nach Änderungen zu suchen.",
+  "read.unavailable": "Diese Runtime bietet keine Skills an.",
+  "read.connection":
+    "Verbinde dich unter „Einstellungen → Verbindung“ mit einer Runtime, die Skills unterstützt.",
+  "read.retry": "Versuche es mit „Aktualisieren“ erneut.",
+  "diagnostic.details": "Technische Details",
+  "diagnostic.copy": "Details kopieren",
   "section.available": "Verfügbare Skills",
   "section.review": "Skill-Vorschläge",
   "section.library": "Persönliche Skill-Bibliothek",
@@ -43,7 +46,6 @@ export const de: Record<string, string> = {
     "{{matching}} von {{count}} vom Benutzer verwalteten Skill",
   "summary.matching.library_other":
     "{{matching}} von {{count}} vom Benutzer verwalteten Skills",
-  "summary.none": "Keine akzeptierte Lesung.",
   "empty.filtered.title": "Keine passenden Skills in diesem Katalog",
   "empty.none.title": "Keine Skills in diesem Katalog",
   "empty.review.filtered.title": "Keine passenden Vorschläge",
@@ -52,10 +54,9 @@ export const de: Record<string, string> = {
   "document.refresh": "Dokument aktualisieren",
   "document.back": "Zurück zu verfügbaren Skills",
   "document.reading": "{{name}} wird gelesen…",
-  "document.error.read": "{{name}} konnte nicht gelesen werden: {{error}}",
-  "document.error.refresh":
-    "{{name}} konnte nicht aktualisiert werden: {{error}}",
-  "document.retained": "Zeigt die letzte akzeptierte Lesung von {{name}}.",
+  "document.error.read": "„{{name}}“ konnte nicht geöffnet werden.",
+  "document.error.refresh": "„{{name}}“ konnte nicht aktualisiert werden.",
+  "document.retained": "Die zuletzt geladene Version von „{{name}}“ wird angezeigt.",
   "document.source": "Quelle und Revision",
   "instructions.for": "Anweisungen für {{name}}",
   "instructions.heading": "Anweisungen",

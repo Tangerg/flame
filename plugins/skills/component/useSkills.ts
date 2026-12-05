@@ -156,7 +156,17 @@ export function useSkills(context: ComponentContext, locale: string) {
         setRead((previous) => ({
           ...previous,
           loading: false,
-          error: failure(error),
+          error: {
+            kind:
+              isErrorType(error, "capability_not_negotiated") &&
+              error.data.requiredCapabilities.some(
+                (requirement) =>
+                  requirement.type === "feature" && requirement.name === "skills",
+              )
+                ? "unavailable"
+                : "failed",
+            detail: failure(error),
+          },
         }));
     }
   }, [runtime, componentSignal, track, workspace, target]);

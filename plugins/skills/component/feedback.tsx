@@ -1,5 +1,5 @@
 import { type Translate } from "@flame/component-sdk";
-import { Button, Metadata, RecordBody } from "@flame/ui";
+import { Button, Disclosure, Metadata, RecordBody, useCopy } from "@flame/ui";
 import {
   type CommandIntent,
   type CommandState,
@@ -77,40 +77,51 @@ export function SkillReadStatus({
   | "observationError"
   | "t"
 >) {
+  const catalogError = !opened ? read.error : undefined;
+  const retained = opened ? Boolean(skillDocument) : Boolean(snapshot);
+  const readDetail = catalogError?.detail ?? opened?.error;
+  const manualUpdates = Boolean(retained && !readDetail && observationError);
+  const diagnostic = readDetail ?? (manualUpdates ? observationError : undefined);
+  const copy = useCopy(diagnostic ?? "", t("diagnostic.details"));
   return (
     <>
       {!opened && read.loading && <p role="status">{t("reading")}</p>}
-      {!opened && read.error && (
-        <p role="alert">
-          {t(`read.error.${target}`, { error: read.error })}
+      {catalogError?.kind === "unavailable" ? (
+        <p role="status">
+          {t("read.unavailable")} {t("read.connection")}
           {snapshot && ` ${t("read.retained")}`}
         </p>
-      )}
+      ) : catalogError ? (
+        <p role="alert">
+          {t(`read.error.${target}`)} {t("read.retry")}
+          {snapshot && ` ${t("read.retained")}`}
+        </p>
+      ) : null}
       {opened?.loading && (
         <p role="status">{t("document.reading", { name: opened.name })}</p>
       )}
       {opened?.error && (
         <p role="alert">
-          {skillDocument
-            ? t("document.error.refresh", {
-                name: opened.name,
-                error: opened.error,
-              })
-            : t("document.error.read", {
-                name: opened.name,
-                error: opened.error,
-              })}
+          {t(skillDocument ? "document.error.refresh" : "document.error.read", {
+            name: opened.name,
+          })}
         </p>
       )}
       {opened?.error && skillDocument && (
-        <Metadata role="status">
-          {t("document.retained", { name: opened.name })}
-        </Metadata>
+        <Metadata>{t("document.retained", { name: opened.name })}</Metadata>
       )}
-      {observationError && (
-        <p role="alert">
-          {t("observation.error", { error: observationError })}
-        </p>
+      {manualUpdates && (
+        <Metadata role="status">{t("observation.error")}</Metadata>
+      )}
+      {diagnostic && (
+        <Disclosure title={t("diagnostic.details")}>
+          <RecordBody>{diagnostic}</RecordBody>
+          <div>
+            <Button variant="wash" size="sm" onClick={copy}>
+              {t("diagnostic.copy")}
+            </Button>
+          </div>
+        </Disclosure>
       )}
     </>
   );

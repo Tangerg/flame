@@ -1,7 +1,7 @@
-import { BookOpen, Refresh } from "@flame/icons/react";
+import { BookOpen } from "@flame/icons/react";
 import { type Translate } from "@flame/component-sdk";
 import {
-  IconButton,
+  Button,
   EmptyState,
   SearchField,
   FilterBar,
@@ -30,6 +30,7 @@ export function SkillCatalogControls({
   target,
   busy,
   loading,
+  unavailable,
   searchField,
   search,
   onNavigate,
@@ -40,6 +41,7 @@ export function SkillCatalogControls({
   target: Target;
   busy: boolean;
   loading: boolean;
+  unavailable: boolean;
   searchField: SkillsState["search"]["field"];
   search: string;
   onNavigate(target: Target): void;
@@ -72,20 +74,22 @@ export function SkillCatalogControls({
             aria-label={t("search.label")}
             placeholder={t("search.placeholder")}
             value={search}
+            disabled={unavailable}
             onChange={(event) => onSearch(event.target.value)}
             onClear={() => onSearch("")}
             clearLabel={t("search.clear")}
           />
         }
         actions={
-          <IconButton
-            icon={Refresh}
-            aria-label={t("refresh")}
+          <Button
+            variant="wash"
             size="md"
             disabled={busy}
             pending={loading}
             onClick={onRefresh}
-          />
+          >
+            {t("refresh")}
+          </Button>
         }
       />
     </>
