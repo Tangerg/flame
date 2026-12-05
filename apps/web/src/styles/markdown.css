@@ -156,7 +156,8 @@
       100%,
       min(
         var(--wide-column-max),
-        100cqi - max(0px, (100cqi - var(--reading-column-max)) / 2) - 2 * var(--reading-gutter-wide)
+        100cqi - max(0px, (100cqi - var(--reading-column-max)) / 2) - 2 * var(--reading-gutter-wide) -
+          var(--transcript-editor-start, 0px)
       )
     );
   }

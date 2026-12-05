@@ -68,7 +68,10 @@ const TranscriptTurn = memo(function TranscriptTurn({
   return (
     <>
       {opensDay && <DaySeparator createdAt={props.row.message.createdAt} />}
-      <MessageTurn {...props} className={stylex.props(rc.box, rc.gutter).className} />
+      <MessageTurn
+        {...props}
+        className={stylex.props(rc.box, rc.gutter, rc.messageTextStart).className}
+      />
     </>
   );
 });

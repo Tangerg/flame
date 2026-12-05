@@ -130,6 +130,12 @@ available and its settled layout otherwise.
 
 The fixed, clipped application root owns the viewport frame. Reading surfaces own
 their scrolling, so native input focus cannot scroll the application chrome away.
+The conversation transcript and composer share the leading text edge. The
+transcript centers its rows in the scrollbar-adjusted content width; its
+leading inset accounts for the difference between that width and the
+composer's pane width, using the same column maximum and editor padding.
+The composer perimeter and the transcript's trailing edge keep their own sizing.
+
 Workspace reading viewports reserve the shared inset focus perimeter with a
 transparent border. Scrolled content clips at its inner edge, keeping both the
 perimeter and the area above sticky controls clear of document fragments.

@@ -961,6 +961,12 @@ body:has([data-slot="notification-toast"])
 .msg-scroll-viewport {
   background: var(--app-content-surface);
   --reading-frame-height: max(0px, calc(100cqh - 2 * var(--transcript-fade)));
+  --transcript-editor-start: var(--composer-editor-start);
+  /* Centered rows use the scroll content width (100%), not the full frame (100cqi). */
+  --transcript-text-shift: calc(
+    var(--transcript-editor-start) -
+      (min(100cqi, var(--reading-column-max)) - min(100%, var(--reading-column-max))) / 2
+  );
   scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
 }

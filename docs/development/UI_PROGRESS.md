@@ -178,6 +178,24 @@ test schedules stayed paused; a deliberate **Run now** returned a real DeepSeek
 reply through the resulting conversation. The packed UI consumer, Web and plugin
 typechecks, plugin resources, boundaries, Runtime build and Web artifacts passed.
 
+## Replies and drafts begin on the same edge (2026-12-05)
+
+Dark UI audit N05 reproduced in an actual DeepSeek conversation. The
+assistant's prose began 12 px before the composer text with overlay
+scrollbars; when Chromium reserved 10 px per side, the difference was 2 px
+in a narrow pane and 12 px past the column's maximum. Transcript rows now
+derive their leading inset from the same column maximum and editor padding
+as the composer, accounting for the actual scroll content width in CSS.
+Wide Markdown stays inside the reading surface; composer spacing, focus
+and the transcript's trailing edge do not change.
+
+Chromium measured matching paragraph and placeholder starts in both
+layouts, at Interface sizes 14 and 18, with overlay and reserved scrollbars
+at viewport widths from 480 to 1440 px, including a pane where just one
+column reached the width cap. The typed draft kept the same edge and
+focus ring. Signed Wails showed the real reply and Chinese input on the
+same axis. Web typecheck, bootstrap and production bundle checks passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact
