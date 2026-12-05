@@ -8,6 +8,7 @@ export type { ApprovalMode, ApprovalModeResult } from "@/features/agent/domain/h
 export {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,
+  describeApprovalModeGates,
   describeApprovalRuleTool,
   describeApprovalSubject,
 } from "@/features/agent/presentation/approvalModes";

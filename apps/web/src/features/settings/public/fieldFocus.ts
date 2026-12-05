@@ -21,6 +21,11 @@ export const APPEARANCE_FIELDS = {
 } as const;
 
 export const REQUIRE_ISOLATION_FIELD = "packages.requireIsolation";
+export const APPROVAL_FIELDS = {
+  mode: "approvals.mode",
+  rules: "approvals.rules",
+} as const;
+
 export const CONNECTION_FIELDS = {
   url: "settings.connection.url",
   token: "settings.connection.token",

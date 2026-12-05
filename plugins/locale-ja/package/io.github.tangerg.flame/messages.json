@@ -314,6 +314,7 @@
   "settings.pane.approvals": "承認",
   "approvals.mode": "既定の承認方式",
   "approvals.mode.scope": "この Runtime のすべてのセッションで、新しいツール要求に適用されます。実行中の処理も対象です。",
+  "approvals.mode.applying": "適用中…",
   "approvals.mode.safe": "安全",
   "approvals.mode.balanced": "バランス",
   "approvals.mode.auto": "自動",

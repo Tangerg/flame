@@ -28,13 +28,17 @@ const GATE_KEY: Record<ApprovalGate, MessageKey> = {
   deny: "approvals.gate.deny",
 };
 
-export function describeApprovalMode(policy: ApprovalModePolicy, t: Translate): string {
+export function describeApprovalModeGates(policy: ApprovalModePolicy, t: Translate): string[] {
   return TOOL_CLASSES.map((toolClass) =>
     t("approvals.gate.entry", {
       toolClass: t(TOOL_CLASS_KEY[toolClass]),
       gate: t(GATE_KEY[policy[toolClass]]),
     }),
-  ).join(" · ");
+  );
+}
+
+export function describeApprovalMode(policy: ApprovalModePolicy, t: Translate): string {
+  return describeApprovalModeGates(policy, t).join(" · ");
 }
 
 // A rule over all arguments and a built-in tool are the defaults, so only a narrower subject

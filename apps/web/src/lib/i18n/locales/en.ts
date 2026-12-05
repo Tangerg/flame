@@ -358,6 +358,7 @@ export const en = {
   "approvals.mode": "Default approval mode",
   "approvals.mode.scope":
     "Applies to new tool requests across this Runtime’s sessions, even in runs already in progress.",
+  "approvals.mode.applying": "Applying…",
   "approvals.mode.safe": "Safe",
   "approvals.mode.balanced": "Balanced",
   "approvals.mode.auto": "Auto",

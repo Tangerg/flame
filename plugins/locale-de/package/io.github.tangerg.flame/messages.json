@@ -321,6 +321,7 @@
   "settings.pane.approvals": "Genehmigungen",
   "approvals.mode": "Standard für Freigaben",
   "approvals.mode.scope": "Gilt für neue Tool-Anfragen in allen Sitzungen dieser Laufzeit, auch in laufenden Ausführungen.",
+  "approvals.mode.applying": "Wird angewendet…",
   "approvals.mode.safe": "Sicher",
   "approvals.mode.balanced": "Ausgewogen",
   "approvals.mode.auto": "Auto",

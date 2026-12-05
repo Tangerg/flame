@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type KeyboardEvent, type ReactNode } from "react";
+import { type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { corner, motion, radius, space, surface, type } from "@flame/ui/tokens.stylex";
 import { CHOICE_SURFACE, ButtonPrimitive } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
@@ -61,6 +61,7 @@ interface ChoiceListProps {
   value: string[];
   values: readonly string[];
   labelledBy: string;
+  describedBy?: string;
   disabled?: boolean;
   numbered?: boolean;
   pending?: boolean;
@@ -73,6 +74,7 @@ export function ChoiceList({
   value,
   values,
   labelledBy,
+  describedBy,
   disabled,
   numbered,
   pending,
@@ -104,6 +106,7 @@ export function ChoiceList({
 
   const shared = {
     "aria-labelledby": labelledBy,
+    "aria-describedby": describedBy,
     className: stylex.props(styles.list).className,
     disabled,
     "aria-disabled": pending ? true : undefined,
@@ -132,6 +135,7 @@ export function ChoiceList({
 }
 
 interface ChoiceOptionProps {
+  ref?: Ref<HTMLButtonElement>;
   multiple: boolean;
   value: string;
   selected: boolean;
@@ -145,6 +149,7 @@ interface ChoiceOptionProps {
 }
 
 export function ChoiceOption({
+  ref,
   multiple,
   value,
   selected,
@@ -167,7 +172,7 @@ export function ChoiceOption({
     nativeButton: true,
     "aria-label": label,
     "aria-description": description || undefined,
-    render: <ButtonPrimitive />,
+    render: <ButtonPrimitive ref={ref} />,
   };
 
   const content = (

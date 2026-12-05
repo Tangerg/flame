@@ -324,6 +324,10 @@ correction if the person is still at the submission. The package installation
 receipt leads back to the exact installed row. It keeps the current filter
 when that row already matches and reveals the row when review needs a new query.
 
+Approval choices mark the last policy read from Runtime and show an in-flight
+change on the requested row until the policy is read again. Each tool gate
+keeps its label and consequence together as the choices wrap.
+
 The Classic layout keeps the same regions without gaps or corners: the content
 card fills the window beside the drawer, the Dock attaches at a seam, and Settings
 covers the window. `html[data-layout]` selects the shared shell rules for each layout.

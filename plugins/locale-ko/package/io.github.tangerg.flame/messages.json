@@ -314,6 +314,7 @@
   "settings.pane.approvals": "승인",
   "approvals.mode": "기본 승인 방식",
   "approvals.mode.scope": "이 Runtime의 모든 세션에서 새 도구 요청에 적용됩니다. 이미 진행 중인 실행도 포함됩니다.",
+  "approvals.mode.applying": "적용 중…",
   "approvals.mode.safe": "안전",
   "approvals.mode.balanced": "균형",
   "approvals.mode.auto": "자동",

@@ -328,6 +328,7 @@
   "settings.pane.approvals": "Aprobaciones",
   "approvals.mode": "Modo de aprobación predeterminado",
   "approvals.mode.scope": "Se aplica a las nuevas solicitudes de herramientas en todas las sesiones de este Runtime, incluso en ejecuciones en curso.",
+  "approvals.mode.applying": "Aplicando…",
   "approvals.mode.safe": "Seguro",
   "approvals.mode.balanced": "Equilibrado",
   "approvals.mode.auto": "Automático",

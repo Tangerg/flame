@@ -320,6 +320,7 @@
   "settings.pane.approvals": "核准",
   "approvals.mode": "預設核准方式",
   "approvals.mode.scope": "適用於此 Runtime 各工作階段新發出的工具要求，包括正在執行的工作。",
+  "approvals.mode.applying": "正在套用…",
   "approvals.mode.safe": "安全",
   "approvals.mode.balanced": "均衡",
   "approvals.mode.auto": "自動",

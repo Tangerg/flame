@@ -20,7 +20,7 @@ export function setApprovalMode(
     try {
       return await owner.settle(runtime.setApprovalMode(mode));
     } finally {
-      refreshPolicy(owner, APPROVAL_MODE_KEY);
+      await refreshPolicy(owner, APPROVAL_MODE_KEY);
     }
   });
 }
@@ -38,11 +38,11 @@ export function forgetRules(
         owner.assertCurrent();
       }
     } finally {
-      refreshPolicy(owner, APPROVAL_RULES_KEY);
+      void refreshPolicy(owner, APPROVAL_RULES_KEY);
     }
   });
 }
 
-function refreshPolicy(owner: AgentCommandOwner, queryKey: string): void {
-  if (owner.isCurrent()) void replaceCachedRead({ queryKey: [queryKey] });
+function refreshPolicy(owner: AgentCommandOwner, queryKey: string): Promise<void> | undefined {
+  return owner.isCurrent() ? replaceCachedRead({ queryKey: [queryKey] }) : undefined;
 }

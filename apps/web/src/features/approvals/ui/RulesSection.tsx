@@ -26,6 +26,7 @@ import { useRuntime } from "@/features/connection/public/runtime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { Trans, useT, type Translate } from "@/lib/i18n/index";
+import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import {
   color,
   face,
@@ -109,7 +110,7 @@ export function RulesSection() {
   });
   const descriptionPrefix = useId();
   const titleId = `${descriptionPrefix}-title`;
-  const context = useRef<HTMLDivElement>(null);
+  const { label, ref: context } = useSettingsField<HTMLDivElement>(APPROVAL_FIELDS.rules);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const removeConfirmed = useRef(false);
   const [review, setReview] = useState<RemovalReview | null>(null);
@@ -176,7 +177,7 @@ export function RulesSection() {
 
   return (
     <PanelSection
-      title={<span id={titleId}>{t("approvals.rules")}</span>}
+      title={<span id={titleId}>{label}</span>}
       actions={
         isSuccess && data.length > 0 && generation ? (
           <TextButton
