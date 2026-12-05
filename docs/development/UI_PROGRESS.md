@@ -215,6 +215,26 @@ signed Wails. Web typecheck, all eight catalogs, bootstrap and bundle
 checks, the Runtime policy round trip and its stale-acknowledgement
 regression passed.
 
+## Question commands stay in the visible card (2026-12-05)
+
+Dark UI audit F03 reproduced with a real DeepSeek multi-question request.
+At 1120 × 720 px next to a real Git diff, the Interface size 18 buttons
+started at y = 694 and ended below the composer viewport at y = 704.
+The card capped only its own height; the surrounding scrollport could
+still clip it after adding the composer and the question controls.
+When expanded, the card and draft now share one bounded stack and only
+the body of the card scrolls. Focus on the closed opener does not resize
+the overlay and move the target out from under an activating pointer.
+
+Both desktop actions were hit-testable after the change, as were Skip
+and Next on first opening at 390 × 844 px. Tab and Shift+Tab reached the
+checkboxes, custom field and actions. Scrolling the long options did
+not move the action row. The last question exposed both submit actions,
+the Runtime accepted the answers, and DeepSeek resumed with the selected
+answer while the separate composer draft remained. Signed Wails opened,
+paged and returned focus to the same question button. Web typecheck,
+production bundle and boundaries passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact

@@ -6,16 +6,22 @@ import { QuestionCard, type PendingQuestionRequest } from "@/features/chat/publi
 import { useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({
-  request: { marginBlockEnd: space.s2 },
+  request: {
+    display: "flex",
+    minHeight: 0,
+    flexDirection: "column",
+    marginBlockEnd: space.s2,
+  },
   bar: {
     display: "flex",
+    flexShrink: 0,
     flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.s2,
     paddingInline: space.s1,
   },
-  card: { marginBlockStart: space.s2 },
+  openCard: { display: "flex", minHeight: 0, marginBlockStart: space.s2 },
 });
 
 export function ComposerQuestion({
@@ -46,6 +52,8 @@ export function ComposerQuestion({
   return (
     <div
       ref={retainFocus}
+      data-slot="composer-question"
+      data-open={open ? "" : undefined}
       {...stylex.props(styles.request)}
       onKeyDown={(event) => {
         if (!open || event.key !== "Escape" || event.defaultPrevented || isImeKey(event.nativeEvent))
@@ -73,7 +81,7 @@ export function ComposerQuestion({
           {t(open ? "question.action.close" : "question.action.open")}
         </Button>
       </div>
-      <div id={cardId} hidden={!open} {...stylex.props(styles.card)}>
+      <div id={cardId} hidden={!open} {...stylex.props(open && styles.openCard)}>
         <QuestionCard
           sessionId={sessionId}
           status={request.block.status}

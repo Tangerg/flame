@@ -27,7 +27,10 @@ const fc = stylex.create({
     zIndex: 2,
     display: "flex",
     // Reading focus reserves history space; editing retains the existing jump clearance.
-    maxHeight: "min(var(--composer-reading-limit, 100%), var(--composer-available-height))",
+    maxHeight: {
+      default: "min(var(--composer-reading-limit, 100%), var(--composer-available-height))",
+      ":has([data-slot=composer-question][data-open])": "var(--composer-available-height)",
+    },
     flexDirection: "column",
   },
   bounded: {
@@ -52,7 +55,9 @@ const fc = stylex.create({
     flexDirection: "column",
   },
   scroll: {
-    display: "block",
+    // An open answer card and the draft share the available height. The card's
+    // body can then scroll without taking its footer outside the visible frame.
+    display: { default: "block", ":has([data-slot=composer-question][data-open])": "flex" },
     overflowY: "auto",
     overscrollBehavior: "contain",
     // Keep the composer perimeter inside the scrollport without shifting its reading edges.
@@ -92,8 +97,9 @@ function ComposerStack({ children }: { children: ReactNode }) {
   );
 }
 
-// The editing scrollport sits inside the overlay; only it is where the user writes.
 export function composerFocusRegion(target: Element): "editing" | "overlay" | null {
+  // Focusing the closed question's opener must not resize the frame beneath the pointer.
+  if (target.closest('[data-slot="composer-question"]:not([data-open])')) return "overlay";
   if (target.closest('[data-slot="composer-scrollport"]')) return "editing";
   return target.closest('[data-slot="composer-overlay"]') ? "overlay" : null;
 }
