@@ -61,7 +61,7 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	writeHookSource(t, cfg.userHome, string(document))
 	r := poMCPOpen(t, cfg)
 	id := activateHookProvider(t, r.api)
-	source := r.host.application.delivery.PluginCalls.(adapterhooks.Source)
+	source := r.application.delivery.PluginCalls.(adapterhooks.Source)
 	resolver, err := newHookResolver(cfg.userHome, cfg.stores.Trust, source)
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	if content, err := os.ReadFile(filepath.Join(cfg.defaultWorkspacePath, "hook-effects")); err != nil || string(content) != "once\n" {
 		t.Fatalf("original command was redispatched: %q %v", content, err)
 	}
-	blocked := r.endpoint.Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: id}, protocol.CallMetadata{IdempotencyKey: "remove-held-hooks", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: id}, protocol.CallMetadata{IdempotencyKey: "remove-held-hooks", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("captured source was not retained: %v", blocked.Failure)
 	}
@@ -113,7 +113,7 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "optional hook source"}, "hook-session").(*protocol.Session)
 	start := func(key string) protocol.OperationResult {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "continue"}}}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "continue"}}}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if result.Events != nil {
 			for _, err := range result.Events {
 				if err != nil {
@@ -143,7 +143,7 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 	const trustKey = "trust-hook-project"
 	trust := protocol.SetHookTrustRequest{RepositoryRoot: cfg.defaultWorkspacePath, Trusted: true}
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	refused := r.endpoint.Invoke(t.Context(), trustMethod, trust, protocol.CallMetadata{IdempotencyKey: trustKey})
+	refused := r.Endpoint().Invoke(t.Context(), trustMethod, trust, protocol.CallMetadata{IdempotencyKey: trustKey})
 	allowReceipt()
 	if refused.Failure == nil {
 		t.Fatal("trusted the repository despite a refused command receipt")
@@ -192,7 +192,7 @@ func TestInstalledStopHookDoesNotDelayCancellation(t *testing.T) {
 	request := protocol.CancelRunRequest{RunID: f.started.RunID, Reason: "Cancel while the stop notification is held"}
 	key := protocol.CallMetadata{IdempotencyKey: "cancel-with-stop-hook"}
 	replies := make(chan protocol.OperationResult, 1)
-	go func() { replies <- f.runtime.endpoint.Invoke(f.ctx, delivery.RunsCancel, request, key) }()
+	go func() { replies <- f.runtime.Endpoint().Invoke(f.ctx, delivery.RunsCancel, request, key) }()
 	f.waitForHookFile(t, f.hookStarted)
 	stopped, err := f.runtime.api.GetRun(f.ctx, protocol.GetRunRequest{RunID: f.started.RunID})
 	if err != nil || stopped.Outcome == nil || stopped.Outcome.Type != runoutcome.Canceled {

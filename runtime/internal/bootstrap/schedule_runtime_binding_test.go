@@ -61,7 +61,7 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	request := scheduleRunRequest(r, definition.Id)
 
 	unavailable.Store(true)
-	command := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{
+	command := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{
 		IdempotencyKey: "trigger-without-runtime-discovery",
 		RequestMeta:    protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})

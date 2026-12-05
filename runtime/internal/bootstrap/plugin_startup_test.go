@@ -79,13 +79,10 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{Lifetime: host.lifetime.context, IdempotencyStore: cfg.stores.Idempotency, ValidateStorage: cfg.stores.ValidateDirectory})
-			if err != nil {
+			if err := host.bindEndpoint(api, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 				t.Fatal(err)
 			}
-			host.lifetime.delivery = endpoint
-			restarted := &poMCPRuntime{t: t, host: host, api: api, endpoint: endpoint}
-			defer restarted.close()
+			restarted := &poMCPRuntime{t: t, Instance: host, api: api}
 			waitStartupSignal(t, entered, "restarted blocked connection")
 			page := restarted.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
 			if len(page.Data) != 1 || page.Data[0].ID != installed.ID {

@@ -125,7 +125,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+		runtime := &poMCPRuntime{t: t, Instance: host, api: api}
 		installCallContributor(t, runtime, buildCallContributor(t), "completed-run", trace, contract)
 	}
 	if cut == rootCompletionTx {

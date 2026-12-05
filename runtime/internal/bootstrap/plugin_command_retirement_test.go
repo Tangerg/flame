@@ -36,10 +36,10 @@ func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, scheduleToolsReady)
 	r.must(delivery.PluginsRetireCommand, lookup, "")
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsGetCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsGetCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
 		t.Fatalf("unbound retirement was not retained: %+v", result)
 	}
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
 		t.Fatalf("late command crossed its retirement: %+v", result)
 	}
 	if page := readSchedulePage(r, protocol.PageQuery{}); len(page.Data) != 0 {
@@ -79,7 +79,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &poMCPRuntime{t: t, host: host}
+	r := &poMCPRuntime{t: t, Instance: host}
 	t.Cleanup(r.close)
 	if err := host.application.recoverStartup(t.Context()); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,6 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 		t.Fatal(err)
 	}
 	startTestRuntime(t, host, r.api, cfg.stores)
-	r.endpoint = host.Endpoint()
 	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
@@ -115,7 +114,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	}
 	options := protocol.CallMetadata{IdempotencyKey: "prepared-review"}
 	ctx, cancel := context.WithCancel(t.Context())
-	result := r.endpoint.Invoke(ctx, delivery.PluginsCall, request, options)
+	result := r.Endpoint().Invoke(ctx, delivery.PluginsCall, request, options)
 	cancel()
 	if result.Failure == nil {
 		t.Fatal("refused dispatch appeared successful")
@@ -133,7 +132,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	if err := closeConnections(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	unavailable := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options)
+	unavailable := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options)
 	if !errors.Is(unavailable.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("prepared command did not report the unavailable connection: %+v", unavailable.Failure)
 	}
@@ -143,18 +142,18 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
 	wrongStore := lookup
 	wrongStore.Namespace = "idp_00000000000000000000000000000000"
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsRetireCommand, wrongStore, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrIdempotencyStoreMismatch) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsRetireCommand, wrongStore, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrIdempotencyStoreMismatch) {
 		t.Fatalf("retirement crossed stores: %+v", result)
 	}
 	for range 2 {
 		r.must(delivery.PluginsRetireCommand, lookup, "")
 	}
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsGetCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsGetCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
 		t.Fatalf("retirement not publicly observable: %+v", result)
 	}
 	r.must(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, "select-after-retirement")
 	r = reopenPluginRuntime(t, r, &cfg)
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
 		t.Fatalf("retired command was replayed: %+v", result)
 	}
 	if _, err := os.Stat(evidence); !errors.Is(err, os.ErrNotExist) {

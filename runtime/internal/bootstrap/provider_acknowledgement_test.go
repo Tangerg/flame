@@ -41,7 +41,7 @@ func TestProviderConfigurationAndItsReceiptCommitTogether(t *testing.T) {
 	clear := protocol.UpdateProviderRequest{Provider: providerID,
 		BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigClear},
 	}
-	if result := host.endpoint.Invoke(t.Context(), delivery.ProvidersUpdate, clear, protocol.CallMetadata{IdempotencyKey: "clear-required-endpoint"}); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+	if result := host.Endpoint().Invoke(t.Context(), delivery.ProvidersUpdate, clear, protocol.CallMetadata{IdempotencyKey: "clear-required-endpoint"}); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("clear the required endpoint = %v, want invalid_params", result.Failure)
 	}
 	if actual := endpoint(); actual != upstream.URL+"/original" {
@@ -50,7 +50,7 @@ func TestProviderConfigurationAndItsReceiptCommitTogether(t *testing.T) {
 	const key = "replace-provider-endpoint"
 	request := update("/replacement")
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	refused := host.endpoint.Invoke(t.Context(), delivery.ProvidersUpdate, request, protocol.CallMetadata{IdempotencyKey: key})
+	refused := host.Endpoint().Invoke(t.Context(), delivery.ProvidersUpdate, request, protocol.CallMetadata{IdempotencyKey: key})
 	allowReceipt()
 	if refused.Failure == nil {
 		t.Fatal("replaced the endpoint despite a refused receipt")

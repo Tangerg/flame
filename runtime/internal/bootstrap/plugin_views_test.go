@@ -59,7 +59,7 @@ func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T)
 	request := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}, ComponentID: component.ID, Path: component.Entry}
 	checkFailure := func(method delivery.Name, input any, want error) {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), method, input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), method, input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if !errors.Is(result.Failure, want) {
 			t.Fatalf("%s: %v, want %v", method, result.Failure, want)
 		}
@@ -108,7 +108,7 @@ func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T)
 	options := protocol.CallMetadata{RequestMeta: meta}
 	invoke := func(method delivery.Name, input any) *protocol.Page[protocol.TrajectoryEntry] {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), method, input, options)
+		result := r.Endpoint().Invoke(t.Context(), method, input, options)
 		if result.Failure != nil {
 			t.Fatalf("%s: %v", method, result.Failure)
 		}
@@ -130,7 +130,7 @@ func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T)
 			changedScope := descendants
 			changedScope.IncludeDescendants = false
 			changedScope.Cursor = observed.NextCursor
-			result := r.endpoint.Invoke(t.Context(), delivery.SessionsTrajectory, changedScope, options)
+			result := r.Endpoint().Invoke(t.Context(), delivery.SessionsTrajectory, changedScope, options)
 			if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 				t.Fatalf("cursor scope: %v", result.Failure)
 			}
@@ -300,7 +300,7 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 	}
 	r.poMCPTools(&server, scheduleToolsReady)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-schedules")
-	refused := r.endpoint.Invoke(t.Context(), delivery.PluginsReadResource, resource, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	refused := r.Endpoint().Invoke(t.Context(), delivery.PluginsReadResource, resource, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if !errors.Is(refused.Failure, protocol.ErrPluginDisabled) {
 		t.Fatalf("disabled schedule page: %v", refused.Failure)
 	}
@@ -310,7 +310,7 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 		t.Fatalf("retire disabled schedule backend before uninstall: %v", err)
 	}
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-schedules")
-	result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, protocol.CallPluginRequest{
+	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, protocol.CallPluginRequest{
 		Route: protocol.PluginCallRoute{
 			InstallationID: installed.ID,
 			Digest:         installed.Selected.Digest,
@@ -356,7 +356,7 @@ func TestUsageComponentUsesCanonicalSummaryAndUninstallPreservesUsage(t *testing
 	read := protocol.UsageSummaryRequest{}
 	refused := func(input any, method delivery.Name, want error) {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), method, input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), method, input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if !errors.Is(result.Failure, want) {
 			t.Fatalf("%s: %v, want %v", method, result.Failure, want)
 		}

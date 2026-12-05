@@ -169,7 +169,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	readThroughSession := func(project, task string) string {
 		t.Helper()
 		session := study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: project, Title: task}, "session-"+task).(*protocol.Session)
-		run := study.runtime.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+		run := study.runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: task}},
 		}, protocol.CallMetadata{IdempotencyKey: "run-" + task, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if run.Failure != nil {

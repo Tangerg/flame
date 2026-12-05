@@ -17,7 +17,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 	remote := poMCPRemote(t, toolName)
 	cfg := poMCPConfig(t)
 	instance := assembleTestRuntime(t, cfg)
-	host := &poMCPRuntime{t: t, host: instance}
+	host := &poMCPRuntime{t: t, Instance: instance}
 	t.Cleanup(host.close)
 	api, err := pluginProtocolHandler(instance, cfg)
 	if err != nil {
@@ -28,7 +28,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 	if err := startTestRuntimeWithReplayStore(t, instance, api, cfg.stores, pausedReceiptCommit{cfg.stores.Idempotency, commandID, committed, release}); err != nil {
 		t.Fatal(err)
 	}
-	host.api, host.endpoint = api, instance.Endpoint()
+	host.api = api
 	installExternalConnector(host)
 	candidate := protocol.MCPServerCandidate{
 		Name: "exposure.commit", Enabled: true,
@@ -51,7 +51,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 	}
 	disable := protocol.SetMCPToolExposureRequest{Server: serverID, Name: toolName, Disabled: true}
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	refused := host.endpoint.Invoke(t.Context(), setExposure, disable, protocol.CallMetadata{IdempotencyKey: disableKey})
+	refused := host.Endpoint().Invoke(t.Context(), setExposure, disable, protocol.CallMetadata{IdempotencyKey: disableKey})
 	allowReceipt()
 	if refused.Failure == nil {
 		t.Fatal("disabled the tool despite a refused receipt")
@@ -61,7 +61,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 	defer cancel()
 	written := make(chan protocol.Failure, 1)
 	go func() {
-		result := host.endpoint.Invoke(ctx, setExposure, disable, protocol.CallMetadata{IdempotencyKey: disableKey})
+		result := host.Endpoint().Invoke(ctx, setExposure, disable, protocol.CallMetadata{IdempotencyKey: disableKey})
 		written <- result.Failure
 	}()
 	select {

@@ -63,7 +63,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	host, api := openProtocolRuntime(t, model)
-	original := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+	original := &poMCPRuntime{t: t, Instance: host, api: api}
 	t.Cleanup(original.close)
 	poMCPActivate(original, filepath.Join(firstPartyPackages, "goals"))
 	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_goal_pause BEFORE UPDATE OF status ON goals
@@ -140,7 +140,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 
 	producer := poMCPOpen(t, cfg)
 	poMCPActivate(producer, filepath.Join(firstPartyPackages, "goals"))
-	calls := producer.host.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
+	calls := producer.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
 	decision, err := calls.DecideGoal(ctx, extension.ContributionSource{}, goalworkflow.Request{Signal: goalworkflow.Start, Objective: "drive until done"})
 	if err != nil || decision.Next == nil {
 		t.Fatalf("original author did not issue the objective: %v", err)
@@ -168,7 +168,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 		t.Fatalf("admit Goal-owned Run: %v", admitErr)
 	}
 
-	host := reopenPluginRuntime(t, producer, &cfg).host
+	host := reopenPluginRuntime(t, producer, &cfg).Instance
 
 	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
 		t.Fatalf("recover uncertain executions: %v", err)
@@ -265,7 +265,7 @@ func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
 	}
 	producer := poMCPOpen(t, cfg)
 	poMCPActivate(producer, filepath.Join(firstPartyPackages, "goals"))
-	calls := producer.host.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
+	calls := producer.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
 	decision, err := calls.DecideGoal(ctx, extension.ContributionSource{}, goalworkflow.Request{Signal: goalworkflow.Start, Objective: "drive until done"})
 	if err != nil || decision.Next == nil {
 		t.Fatalf("original author did not issue the objective: %v", err)
@@ -286,7 +286,7 @@ func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
 		t.Fatalf("save opening Goal = (%t, %v)", applied, saveErr)
 	}
 
-	host := reopenPluginRuntime(t, producer, &cfg).host
+	host := reopenPluginRuntime(t, producer, &cfg).Instance
 
 	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
 		t.Fatalf("recover uncertain executions: %v", err)

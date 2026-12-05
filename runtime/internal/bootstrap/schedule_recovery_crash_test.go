@@ -246,7 +246,7 @@ func scheduleCrashConfig(t *testing.T, stores *persistence.Bundle, home string) 
 func startOriginalScheduleCreate(t *testing.T, host *Instance, api *delivery.Handler, home string, phase testsupport.ScheduleCrashPhase) {
 	t.Helper()
 	endpoint := host.Endpoint()
-	r := &poMCPRuntime{t: t, host: host, api: api, endpoint: endpoint}
+	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	installed := poMCPActivate(r, os.Getenv("FLAME_TEST_SCHEDULE_SOURCE"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	r.poMCPTools(server, scheduleToolsReady)

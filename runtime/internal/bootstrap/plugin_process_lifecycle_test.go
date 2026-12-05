@@ -35,7 +35,12 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	runnerDir := testsupport.TempDirectory(t)
 	daemon := testsupport.NewProcessRunner(t, cfg.deployment, runnerDir)
 	cfg.processRunner = daemon
-	runtime := poMCPOpen(t, cfg)
+	runtime := buildPluginProtocolRuntime(t, cfg)
+	t.Cleanup(func() {
+		if err := runtime.Close(); err != nil && !errors.Is(err, frame.ErrProcessUnavailable) {
+			t.Error(err)
+		}
+	})
 	framework := runtime.framework
 	installed := poMCPActivate(runtime, source)
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
@@ -78,8 +83,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	runtime.closed = true
-	if err := runtime.host.Close(); !errors.Is(err, context.DeadlineExceeded) {
+	if err := runtime.Close(); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("shutdown observer while original runner was unreachable: %v", err)
 	}
 	pending, err := cfg.stores.Frame.Attempt(ctx, instances[0].ID)
@@ -100,7 +104,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	if err != nil || len(records) != 1 || records[0].Attempt.ID != pending.Attempt.ID || records[0].State() != framehost.AttemptReleased || !records[0].ExitProven() {
 		t.Fatalf("expected the original backend and its exact exit proof: %+v, %v", records, err)
 	}
-	if err := runtime.host.Shutdown(ctx); !errors.Is(err, frame.ErrProcessUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
+	if err := runtime.Shutdown(ctx); !errors.Is(err, frame.ErrProcessUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
 		t.Fatalf("settled shutdown must preserve its original runner diagnostic: %v", err)
 	}
 }
@@ -137,12 +141,10 @@ func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{Lifetime: host.lifetime.context, IdempotencyStore: cfg.stores.Idempotency, ValidateStorage: cfg.stores.ValidateDirectory})
-	if err != nil {
+	if err := host.bindEndpoint(api, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 		t.Fatal(err)
 	}
-	host.lifetime.delivery = endpoint
-	restarted := &poMCPRuntime{t: t, host: host, api: api, endpoint: endpoint}
+	restarted := &poMCPRuntime{t: t, Instance: host, api: api}
 	defer restarted.close()
 	restartedPID := waitPluginPID(t, marker, firstPID, lifecycleWaitBudget(t))
 	restarted.must(delivery.PluginsList, struct{}{}, "")
@@ -155,7 +157,7 @@ func TestInstalledHookCancellationStopsItsCommandGroup(t *testing.T) {
 	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"Stop","command":"sh -c 'echo $$ > hook-started; exec sleep 30' & wait"}]}`)
 	r := poMCPOpen(t, cfg)
 	activateHookProvider(t, r.api)
-	resolver, err := newHookResolver(cfg.userHome, cfg.stores.Trust, r.host.application.delivery.PluginCalls.(adapterhooks.Source))
+	resolver, err := newHookResolver(cfg.userHome, cfg.stores.Trust, r.application.delivery.PluginCalls.(adapterhooks.Source))
 	if err != nil {
 		t.Fatal(err)
 	}

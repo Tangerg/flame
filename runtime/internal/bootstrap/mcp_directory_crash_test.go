@@ -43,7 +43,7 @@ func TestExternalDirectoryCrashChild(t *testing.T) {
 		BEFORE UPDATE OF proposal ON mcp_launch_grants
 		WHEN OLD.proposal IS NOT NULL AND NEW.proposal IS NULL
 		BEGIN SELECT test_mcp_directory_crash(); END`)
-	result := host.endpoint.Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(os.Getenv(directoryCrashEndpoint)), protocol.CallMetadata{IdempotencyKey: directoryCrashKey})
+	result := host.Endpoint().Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(os.Getenv(directoryCrashEndpoint)), protocol.CallMetadata{IdempotencyKey: directoryCrashKey})
 	t.Fatalf("grant confirmation crash was not reached: %+v (%v)", result, errors.Unwrap(result.Failure))
 }
 
@@ -82,7 +82,7 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 	restored.poMCPTools(&id, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 	replayCreate := func() {
 		t.Helper()
-		original := restored.endpoint.Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(remote), protocol.CallMetadata{IdempotencyKey: directoryCrashKey})
+		original := restored.Endpoint().Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(remote), protocol.CallMetadata{IdempotencyKey: directoryCrashKey})
 		if original.Failure != nil || original.Value != (struct{}{}) {
 			t.Fatalf("original create after the connector committed = %+v, %v", original.Value, original.Failure)
 		}

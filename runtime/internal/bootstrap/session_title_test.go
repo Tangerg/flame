@@ -125,7 +125,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 				}
 			})}
 			host, api := openProtocolRuntime(t, model)
-			activateSessionTitles(&poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()})
+			activateSessionTitles(&poMCPRuntime{t: t, Instance: host, api: api})
 			t.Cleanup(func() {
 				if err := host.Close(); err != nil {
 					t.Error(err)

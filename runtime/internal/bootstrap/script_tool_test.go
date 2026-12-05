@@ -202,7 +202,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 		}
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "installed script"}, "script-session").(*protocol.Session)
-	run := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "inspect"}}}, protocol.CallMetadata{IdempotencyKey: "script-run", RequestMeta: meta})
+	run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "inspect"}}}, protocol.CallMetadata{IdempotencyKey: "script-run", RequestMeta: meta})
 	drain(run)
 	started := run.Value.(*protocol.StartRunResponse)
 	pending, err := r.api.ListInterrupts(delivery.WithRequestMeta(t.Context(), meta), protocol.ListInterruptsRequest{RootRunID: started.RunID})
@@ -213,7 +213,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	if prompt.Payload == nil || prompt.Payload.Tool == nil || prompt.Payload.Tool.Name != string(builtin.RunScript) || prompt.Payload.Reason != "Lets a script call tools that need your approval." {
 		t.Fatalf("approval prompt = %+v", prompt.Payload)
 	}
-	drain(r.endpoint.Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{
+	drain(r.Endpoint().Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{
 		ItemID: prompt.ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove},
 	}}}, protocol.CallMetadata{IdempotencyKey: "script-approve", RequestMeta: meta}))
 

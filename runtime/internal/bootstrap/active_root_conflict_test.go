@@ -51,7 +51,7 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result := instance.endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
+	result := instance.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID,
 		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Start new root work"}},
 	}, protocol.CallMetadata{IdempotencyKey: "competing-root-start"})

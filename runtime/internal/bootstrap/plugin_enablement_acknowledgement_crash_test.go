@@ -44,7 +44,7 @@ func TestPluginEnablementAcknowledgementCrashChild(t *testing.T) {
 		WHEN OLD.key = '`+pluginEnablementCrashKey+`' AND NEW.kind = 'response'
 		BEGIN SELECT test_exit_before_enablement_acknowledgement(); END`)
 	request := protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}
-	result := r.endpoint.Invoke(t.Context(), delivery.PluginsSetEnablement, request, protocol.CallMetadata{IdempotencyKey: pluginEnablementCrashKey})
+	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsSetEnablement, request, protocol.CallMetadata{IdempotencyKey: pluginEnablementCrashKey})
 	t.Fatalf("enablement did not stop before acknowledging: %+v", result)
 }
 

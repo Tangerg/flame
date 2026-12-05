@@ -60,7 +60,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 	}
 	invoke := func(method delivery.Name, request any, key string) protocol.OperationResult {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), method, request, options(key))
+		result := r.Endpoint().Invoke(t.Context(), method, request, options(key))
 		if result.Failure != nil {
 			t.Fatalf("%s: %v", method, result.Failure)
 		}

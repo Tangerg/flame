@@ -48,7 +48,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 	callCtx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan protocol.OperationResult, 1)
-	go func() { done <- runtime.endpoint.Invoke(callCtx, delivery.MCPServersUpdate, request, options) }()
+	go func() { done <- runtime.Endpoint().Invoke(callCtx, delivery.MCPServersUpdate, request, options) }()
 	select {
 	case <-waiting:
 	case result := <-done:
@@ -60,7 +60,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		t.Helper()
 		ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 		defer stop()
-		listed := runtime.endpoint.Invoke(ctx, delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID},
+		listed := runtime.Endpoint().Invoke(ctx, delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID},
 			protocol.CallMetadata{RequestMeta: options.RequestMeta})
 		if listed.Failure != nil {
 			t.Fatalf("list withdrawn MCP tools: %v", listed.Failure)
@@ -79,7 +79,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		t.Fatal("committed disable did not settle")
 	}
 
-	recorded := runtime.endpoint.Invoke(t.Context(), delivery.MCPServersUpdate, request, options)
+	recorded := runtime.Endpoint().Invoke(t.Context(), delivery.MCPServersUpdate, request, options)
 	if recorded.Failure != nil || recorded.Value != (struct{}{}) {
 		t.Fatalf("replayed disable = %+v, %v", recorded.Value, recorded.Failure)
 	}

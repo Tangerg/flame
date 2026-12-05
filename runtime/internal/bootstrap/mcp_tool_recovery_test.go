@@ -170,7 +170,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				if result.Status != protocol.RunStatusFinished {
 					waitForRunOutcomeAfter(t, ctx, r.api, original, runoutcome.Lost, func() {
 						workerCtx, cancel := context.WithCancel(t.Context())
-						joins := r.host.application.startWorkers(workerCtx)
+						joins := r.application.startWorkers(workerCtx)
 						t.Cleanup(func() { cancel(); <-joins })
 					})
 					result, err = r.api.GetRun(ctx, protocol.GetRunRequest{RunID: original})

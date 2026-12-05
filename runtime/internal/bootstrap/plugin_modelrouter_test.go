@@ -68,7 +68,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	input := protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run with the selected model."}}}
 	start := func() protocol.OperationResult {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), delivery.RunsStart, input, protocol.CallMetadata{IdempotencyKey: "routed-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, input, protocol.CallMetadata{IdempotencyKey: "routed-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}

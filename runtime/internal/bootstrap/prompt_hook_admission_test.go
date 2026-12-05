@@ -54,7 +54,7 @@ func TestOpeningReportsPromptHookRefusal(t *testing.T) {
 			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
 				Title: "Opening policy",
 			}, "create-prompt-policy-session").(*protocol.Session)
-			result := runtime.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+			result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 				SessionID: session.ID,
 				Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Proceed with the task"}},
 			}, protocol.CallMetadata{IdempotencyKey: "opening-policy", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})

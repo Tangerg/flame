@@ -25,7 +25,7 @@ func TestPluginStagingCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	request := protocol.StagePluginRequest{InstallationID: installed.ID, Source: source}
 	const key = "stage-original-candidate"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	failed := r.endpoint.Invoke(t.Context(), delivery.PluginsStage, request, protocol.CallMetadata{
+	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsStage, request, protocol.CallMetadata{
 		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
 	allowReceipt()
@@ -66,7 +66,7 @@ func TestPluginSelectionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	request := stage("approved candidate", "stage-for-selection")
 	const key = "select-approved-candidate"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	failed := r.endpoint.Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CallMetadata{
+	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CallMetadata{
 		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
 	allowReceipt()
@@ -88,7 +88,7 @@ func TestPluginSelectionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	if current := r.pluginInstallation(installed.ID); current.Selected.Digest != second.Digest || current.Staged != nil {
 		t.Fatal("selection replay changed the later release")
 	}
-	stale := r.endpoint.Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CallMetadata{
+	stale := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CallMetadata{
 		IdempotencyKey: "new-selection-of-old-release", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
 	if !errors.Is(stale.Failure, protocol.ErrPluginStale) {

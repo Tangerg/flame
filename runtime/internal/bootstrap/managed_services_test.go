@@ -64,7 +64,7 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 	r.poMCPTools(server, scheduleToolsReady)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	subscription := r.endpoint.Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicPluginDataChanged}}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicPluginDataChanged}}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)
 	}
@@ -83,7 +83,7 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 		changed <- errors.New("schedule subscription ended before invalidation")
 	}()
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, "session").(*protocol.Session)
-	started := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Create a recurring progress inspection."}}}, protocol.CallMetadata{IdempotencyKey: "schedule-tool-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Create a recurring progress inspection."}}}, protocol.CallMetadata{IdempotencyKey: "schedule-tool-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}
@@ -120,10 +120,8 @@ func TestMemoryServiceHasOneSelectedOwnerAndReenableRetainsItsPrivateFacts(t *te
 	r.poMCPTools(server(first.ID), memoryToolsReady)
 	fact := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: "owned fact"}), "fact")
 	second := r.installAndInspect(source, "second-install")
-	invoke := func(method delivery.Name, input any, key string) protocol.OperationResult {
-		return r.endpoint.Invoke(t.Context(), method, input, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	}
-	enabled := invoke(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: second.ID, Enabled: true}, "second-enable")
+
+	enabled := r.invoke(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: second.ID, Enabled: true}, "second-enable")
 	if enabled.Failure != nil || !enabled.Value.(*protocol.PluginEnablement).Enabled {
 		t.Fatalf("second candidate was not enabled: %v", enabled.Failure)
 	}
@@ -137,7 +135,7 @@ func TestMemoryServiceHasOneSelectedOwnerAndReenableRetainsItsPrivateFacts(t *te
 			t.Fatal("independent candidate lost enablement")
 		}
 	}
-	reused := invoke(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: "different fact"}), "fact")
+	reused := r.invoke(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: "different fact"}), "fact")
 	if !errors.Is(reused.Failure, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("private command identity conflict=%v", reused.Failure)
 	}
@@ -206,7 +204,7 @@ func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
 	r.poMCPTools(&server, memoryToolsReady)
 	changed := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
 	request := memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: "committed before transport loss"})
-	lost := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if lost.Failure == nil {
 		t.Fatal("withheld reply appeared successful")
 	}
@@ -246,7 +244,7 @@ func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
 		t.Fatalf("restart changed original contract: %t, %v", found, err)
 	}
 	assertUnresolvedInstallationIsHeld(t, r, installed)
-	pending := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	pending := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if !errors.Is(pending.Failure, protocol.ErrInternalError) {
 		t.Fatalf("disabled original command became a definite result: %v", pending.Failure)
 	}
@@ -270,7 +268,7 @@ func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed
 		t.Fatal("command fixture has no declared backend")
 	}
 	unchanged := protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest}
-	result := r.endpoint.Invoke(t.Context(), delivery.PluginsConfigure, unchanged, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsConfigure, unchanged, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if result.Failure != nil {
 		t.Fatalf("unchanged configuration replaced the retained binding: %v", result.Failure)
 	}
@@ -286,13 +284,13 @@ func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed
 		{delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}},
 		{delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest, ServerChanges: map[string]protocol.PluginComponentChange{server: change}}},
 	} {
-		result := r.endpoint.Invoke(t.Context(), action.method, action.input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), action.method, action.input, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if !errors.Is(result.Failure, protocol.ErrPluginInUse) {
 			t.Fatalf("unresolved command did not pin its installation for %s: %v", action.method, result.Failure)
 		}
 	}
 	if installed.Staged != nil {
-		result := r.endpoint.Invoke(t.Context(), delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if !errors.Is(result.Failure, protocol.ErrPluginInUse) {
 			t.Fatalf("unresolved command did not pin its release: %v", result.Failure)
 		}
@@ -325,7 +323,7 @@ func managedServiceChange(t *testing.T, r *poMCPRuntime, topic protocol.RuntimeT
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	subscription := r.endpoint.Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{topic}}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{topic}}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)
 	}
@@ -369,7 +367,7 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 	r.poMCPTools(server, ready)
 	changed := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
 	request := scheduleCreateRequest(r, testsupport.SchedulesDraft{Enabled: true, Title: "captured schedule", Instructions: "inspect captured work", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath})
-	lost := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-create", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-create", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if lost.Failure == nil {
 		t.Fatal("withheld create reply appeared successful")
 	}
@@ -411,7 +409,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	r.poMCPTools(server, ready)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
 	request := scheduleRunRequest(r, saved.Id)
-	lost := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-manual", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-manual", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if lost.Failure == nil {
 		t.Fatal("withheld manual result appeared successful")
 	}
@@ -474,7 +472,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	r.poMCPTools(&server, ready)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
 	request := scheduleRunRequest(r, saved.Id)
-	lost := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-manual", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-manual", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if lost.Failure == nil {
 		t.Fatal("withheld manual reply appeared successful")
 	}
@@ -501,11 +499,11 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(&server, ready)
 	workerCtx, cancelWorkers := context.WithCancel(t.Context())
-	joins := r.host.application.startWorkers(workerCtx)
+	joins := r.application.startWorkers(workerCtx)
 	t.Cleanup(func() { cancelWorkers(); <-joins })
 	deadline := time.Now().Add(lifecycleWaitBudget(t))
 	for {
-		result := r.endpoint.Invoke(t.Context(), delivery.RunsGet, protocol.GetRunRequest{RunID: pending.RunId}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsGet, protocol.GetRunRequest{RunID: pending.RunId}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if result.Failure == nil {
 			break
 		}
@@ -553,12 +551,12 @@ func TestScheduleRunNowMissingReceiptRetainsUncertaintyWithoutCreatingRun(t *tes
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{Enabled: true, Title: "captured", Instructions: "inspect", Cron: "0 0 1 1 *", TimeZone: "UTC"}), "create")
 	request := scheduleRunRequest(r, saved.Id)
 	options := protocol.CallMetadata{IdempotencyKey: "missing-receipt", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-	if outcome := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); outcome.Failure == nil {
+	if outcome := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); outcome.Failure == nil {
 		t.Fatal("withheld manual request appeared successful")
 	}
 	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: *server}, "reconnect")
 	r.poMCPTools(server, ready)
-	if outcome := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(outcome.Failure, plugin.ErrCommandUnconfirmed) {
+	if outcome := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(outcome.Failure, plugin.ErrCommandUnconfirmed) {
 		t.Fatalf("missing receipt became permission to dispatch: %v", outcome.Failure)
 	}
 	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])

@@ -72,9 +72,9 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	options := runCommandOptions(r.endpoint, acceptedCommandKey, protocol.InterruptApproval)
+	options := runCommandOptions(r.Endpoint(), acceptedCommandKey, protocol.InterruptApproval)
 	request := acceptedResumeRequest(started.RunID, item)
-	refused := r.endpoint.Invoke(ctx, delivery.RunsResume, request, options)
+	refused := r.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
 	if refused.Failure == nil {
 		for _, err := range refused.Events {
 			if err != nil {
@@ -90,7 +90,7 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 	where := protocol.GetRunAcceptanceRequest{
 		Namespace: options.IdempotencyNamespace, Key: options.IdempotencyKey, Operation: protocol.RunCommandResume,
 	}
-	receipt, err := r.endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](ctx, delivery.RunsGetAcceptance, where, protocol.CallMetadata{})
+	receipt, err := r.Endpoint().Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](ctx, delivery.RunsGetAcceptance, where, protocol.CallMetadata{})
 	if err != nil || receipt.Type != protocol.RunAcceptanceNotRecorded {
 		t.Fatalf("different checkpoint consumed the original command: %+v, %v", receipt, err)
 	}
@@ -103,7 +103,7 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 		WHERE root_member_id=? AND installation_id=? AND digest=?`, member, installed.ID, release); err != nil {
 		t.Fatal(err)
 	}
-	resumed := r.endpoint.Invoke(ctx, delivery.RunsResume, request, options)
+	resumed := r.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
 	if resumed.Failure != nil {
 		t.Fatalf("Resume with the original checkpoint: %v", resumed.Failure)
 	}

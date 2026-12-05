@@ -53,7 +53,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	if err := errors.Join(os.Chtimes(tracked, indexTime, indexTime), os.Chtimes(index, indexTime, indexTime)); err != nil {
 		t.Fatal(err)
 	}
-	badPatch := r.endpoint.Invoke(t.Context(), previewMethod, request, protocol.CallMetadata{})
+	badPatch := r.Endpoint().Invoke(t.Context(), previewMethod, request, protocol.CallMetadata{})
 	if !errors.Is(badPatch.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("fork preview accepted a patch that cannot be rendered losslessly: %+v", badPatch)
 	}
@@ -65,7 +65,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	}
 	fork := func(confirmation protocol.ForkWorktreeConfirmation, key string) protocol.OperationResult {
 		t.Helper()
-		return r.endpoint.Invoke(t.Context(), delivery.Name("sessions.fork"), protocol.ForkSessionRequest{
+		return r.Endpoint().Invoke(t.Context(), delivery.Name("sessions.fork"), protocol.ForkSessionRequest{
 			SessionID: parent.ID, Worktree: &confirmation,
 		}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key})
 	}

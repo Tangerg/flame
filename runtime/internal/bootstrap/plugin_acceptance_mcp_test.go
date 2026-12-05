@@ -36,23 +36,20 @@ import (
 )
 
 type poMCPRuntime struct {
-	t         *testing.T
-	host      *Instance
+	t *testing.T
+	*Instance
 	framework framehost.Host
 	api       *delivery.Handler
-	endpoint  *delivery.Endpoint
-	closed    bool
 }
 
 func poMCPOpen(t *testing.T, cfg assemblyConfig) *poMCPRuntime {
 	t.Helper()
-	host, api, framework := buildPluginProtocolRuntime(t, cfg)
-	runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint(), framework: framework}
+	runtime := buildPluginProtocolRuntime(t, cfg)
 	t.Cleanup(runtime.close)
 	return runtime
 }
 
-func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) (*Instance, *delivery.Handler, framehost.Host) {
+func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) *poMCPRuntime {
 	t.Helper()
 	host, framework := assembleTestRuntimeWithFramework(t, cfg)
 	api, err := pluginProtocolHandler(host, cfg)
@@ -61,7 +58,7 @@ func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) (*Instance, *d
 		t.Fatalf("build plugin delivery handler: %v", err)
 	}
 	startTestRuntime(t, host, api, cfg.stores)
-	return host, api, framework
+	return &poMCPRuntime{t: t, Instance: host, api: api, framework: framework}
 }
 
 func pluginProtocolHandler(host *Instance, cfg assemblyConfig) (*delivery.Handler, error) {
@@ -72,19 +69,20 @@ func pluginProtocolHandler(host *Instance, cfg assemblyConfig) (*delivery.Handle
 }
 
 func (r *poMCPRuntime) close() {
-	if r.closed {
-		return
-	}
-	r.closed = true
-	if err := r.host.Close(); err != nil {
+	r.t.Helper()
+	if err := r.Close(); err != nil {
 		r.t.Error(err)
 	}
 }
 
+func (r *poMCPRuntime) invoke(method delivery.Name, input any, key string) protocol.OperationResult {
+	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key}
+	return r.Endpoint().Invoke(r.t.Context(), method, input, options)
+}
+
 func (r *poMCPRuntime) must(method delivery.Name, input any, key string) any {
 	r.t.Helper()
-	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key}
-	result := r.endpoint.Invoke(r.t.Context(), method, input, options)
+	result := r.invoke(method, input, key)
 	if result.Failure != nil {
 		r.t.Fatalf("%s: %v (%v)", method, result.Failure, errors.Unwrap(result.Failure))
 	}
@@ -95,7 +93,7 @@ func requireReplayablePluginRefusal(t *testing.T, r *poMCPRuntime, request proto
 	t.Helper()
 	invoke := func() protocol.PluginCallFailure {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "refuse-" + code})
+		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "refuse-" + code})
 		if result.Failure != nil {
 			t.Fatalf("%s: expected %s, got %v", request.Route.Method, code, result.Failure)
 		}
@@ -317,7 +315,7 @@ func TestPluginAcceptanceMCPInvalidServerKeepsSiblingsAcrossRestart(t *testing.T
 		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "record" })
 	}
 	first.poMCPTools(&sibling, hasRecord)
-	refused := first.endpoint.Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate,
+	refused := first.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate,
 		protocol.CreateMCPAuthorizationAttemptRequest{Server: sibling}, protocol.CallMetadata{IdempotencyKey: "authorize-packaged-process"})
 	if refused.Failure == nil || refused.Failure.Problem().Type != protocol.ErrInvalidParams.Error() {
 		t.Fatalf("packaged process authorization was not rejected: %+v", refused)

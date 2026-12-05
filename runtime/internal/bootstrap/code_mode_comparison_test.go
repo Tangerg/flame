@@ -38,7 +38,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 	r := poMCPOpen(t, cfg)
 	activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	activateModelProviders(r)
-	if _, err := r.host.application.delivery.Models.ListProviders(t.Context()); err != nil {
+	if _, err := r.application.delivery.Models.ListProviders(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	base, key := server.URL+"/v1", "isolated-comparison"
@@ -102,7 +102,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		provider.mu.Unlock()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare sources", Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "compare-session-"+key).(*protocol.Session)
 		startedAt := time.Now()
-		result := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 			SessionID: session.ID,
 			Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID."}},
 		}, protocol.CallMetadata{IdempotencyKey: "compare-run-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})

@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
@@ -65,37 +66,27 @@ func (h *runtimeApplication) newDeliveryHandler(
 	return delivery.NewHandler(cfg)
 }
 
-func (h *runtimeApplication) newDeliveryEndpoint(
-	lifetime context.Context,
-	info protocol.ServerInfo,
-	validateDirectory func() error,
-) (*delivery.Endpoint, error) {
-	handler, err := h.newDeliveryHandler(info)
-	if err != nil {
-		return nil, err
-	}
+func (i *Instance) bindEndpoint(handler *delivery.Handler, store operation.ReplayStore, validateDirectory func() error) error {
 	endpoint, err := delivery.NewEndpoint(handler, delivery.EndpointConfig{
-		IdempotencyStore: h.delivery.IdempotencyStore,
-		Lifetime:         lifetime,
+		IdempotencyStore: store,
+		Lifetime:         i.lifetime.context,
 		ValidateStorage:  validateDirectory,
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if err := h.publishCallbacks(endpoint); err != nil {
-		return nil, err
-	}
-	return endpoint, nil
+	i.lifetime.delivery = endpoint
+	return nil
 }
 
-func (h *runtimeApplication) publishCallbacks(endpoint *delivery.Endpoint) error {
-	rpc, err := runtimehttp.NewRPCHandler(endpoint)
+func (i *Instance) publishCallbacks() error {
+	rpc, err := runtimehttp.NewRPCHandler(i.Endpoint())
 	if err != nil {
 		return err
 	}
 	mux := http.NewServeMux()
 	runtimehttp.RegisterCallbackEndpoints(mux, rpc)
-	return h.callbacks.PublishRPC(mux, h.modelCallbacks...)
+	return i.application.callbacks.PublishRPC(mux, i.application.modelCallbacks...)
 }
 
 func (h *runtimeApplication) startWorkers(ctx context.Context) <-chan struct{} {

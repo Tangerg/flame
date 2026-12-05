@@ -153,7 +153,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 
 func activateContinuityCompaction(t *testing.T, host *Instance) {
 	t.Helper()
-	runtime := &poMCPRuntime{t: t, endpoint: host.Endpoint()}
+	runtime := &poMCPRuntime{t: t, Instance: host}
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "continuity-compaction", pluginsdk.CompactionReference, "continuity-compaction")
 }
 

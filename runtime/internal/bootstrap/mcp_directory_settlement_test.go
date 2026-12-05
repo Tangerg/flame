@@ -23,7 +23,7 @@ func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 	host.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	withoutKey := func(method delivery.Name, request any) {
 		t.Helper()
-		result := host.endpoint.Invoke(t.Context(), method, request, protocol.CallMetadata{})
+		result := host.Endpoint().Invoke(t.Context(), method, request, protocol.CallMetadata{})
 		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 		}
@@ -116,7 +116,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			options := protocol.CallMetadata{
 				IdempotencyKey: "withdraw-server", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 			}
-			result := runtime.endpoint.Invoke(t.Context(), scenario.method, request, options)
+			result := runtime.Endpoint().Invoke(t.Context(), scenario.method, request, options)
 			if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 				t.Fatalf("withdrawal hid the local storage failure: %+v", result)
 			}
@@ -139,7 +139,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			}
 
 			questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER "+scenario.triggerName)
-			result = runtime.endpoint.Invoke(t.Context(), scenario.method, request, options)
+			result = runtime.Endpoint().Invoke(t.Context(), scenario.method, request, options)
 			if result.Failure != nil || result.Value != (struct{}{}) {
 				t.Fatalf("original withdrawal after settlement resumed = %+v, %v", result.Value, result.Failure)
 			}
@@ -171,7 +171,7 @@ func TestMCPReplacementLaunchUsesTheConnectorReceipt(t *testing.T) {
 		MCPDirectoryTarget: host.userServerTarget(id), Connection: &protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: replacement},
 	}
 	const key = "replace-original-transport"
-	result := host.endpoint.Invoke(t.Context(), delivery.MCPServersUpdate, change, protocol.CallMetadata{IdempotencyKey: key})
+	result := host.Endpoint().Invoke(t.Context(), delivery.MCPServersUpdate, change, protocol.CallMetadata{IdempotencyKey: key})
 	if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("the unconfirmed public acknowledgement = %+v", result)
 	}

@@ -90,7 +90,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 			}()
 			first := make(chan protocol.OperationResult, 1)
 			options := protocol.CallMetadata{IdempotencyKey: "cancelled-git-command"}
-			caller.Go(func() { first <- r.endpoint.Invoke(ctx, method, request, options) })
+			caller.Go(func() { first <- r.Endpoint().Invoke(ctx, method, request, options) })
 			awaitTaskGitBoundary(t, ctx, entered, first)
 			if boundary == afterCheckoutRemoval {
 				if _, err := os.Stat(task.Workspace.Path); !errors.Is(err, os.ErrNotExist) {
@@ -125,7 +125,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 
 			retry, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 			defer stop()
-			result := r.endpoint.Invoke(retry, method, request, options)
+			result := r.Endpoint().Invoke(retry, method, request, options)
 			if result.Failure != nil {
 				t.Fatalf("retry with the original key after %s = %v", boundary, result.Failure)
 			}
@@ -185,7 +185,7 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 				caller.Wait()
 			}()
 			first := make(chan protocol.OperationResult, 1)
-			caller.Go(func() { first <- r.endpoint.Invoke(ctx, delivery.TaskWorktreesCreate, request, options) })
+			caller.Go(func() { first <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesCreate, request, options) })
 			awaitTaskGitBoundary(t, ctx, entered, first)
 			paths := registered()
 			expectedRegistrations := 1
@@ -212,7 +212,7 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 			r = restartTaskWorktreeRuntime(t, r, cfg)
 			retry, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 			defer stop()
-			result := r.endpoint.Invoke(retry, delivery.TaskWorktreesCreate, request, options)
+			result := r.Endpoint().Invoke(retry, delivery.TaskWorktreesCreate, request, options)
 			if result.Failure != nil {
 				t.Fatalf("retry with the original creation key after %s = %v", boundary, result.Failure)
 			}
@@ -257,7 +257,7 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 	request := protocol.CreateTaskWorktreeRequest{Source: parent.Workspace, Base: "HEAD"}
 	options := protocol.CallMetadata{IdempotencyKey: "create-child-from-captured-head"}
 	first := make(chan protocol.OperationResult, 1)
-	caller.Go(func() { first <- r.endpoint.Invoke(ctx, delivery.TaskWorktreesCreate, request, options) })
+	caller.Go(func() { first <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesCreate, request, options) })
 	awaitTaskGitBoundary(t, ctx, entered, first)
 
 	r.must(delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: parent.ID}, "release-parent-during-creation")
@@ -279,7 +279,7 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 	}
 
 	r = restartTaskWorktreeRuntime(t, r, cfg)
-	replayed := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesCreate, request, options)
+	replayed := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesCreate, request, options)
 	if replayed.Failure != nil || !reflect.DeepEqual(replayed.Value, initial.Value) {
 		t.Fatalf("replay after source release = %+v, %v; want %+v", replayed.Value, replayed.Failure, initial.Value)
 	}

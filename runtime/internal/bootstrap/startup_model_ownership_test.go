@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -42,15 +41,10 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: host.lifetime.context, IdempotencyStore: cfg.stores.Idempotency,
-		ValidateStorage: cfg.stores.ValidateDirectory,
-	})
-	if err != nil {
+	if err := host.bindEndpoint(api, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 		t.Fatal(err)
 	}
-	host.lifetime.delivery = endpoint
-	if err := host.application.publishCallbacks(endpoint); err != nil {
+	if err := host.publishCallbacks(); err != nil {
 		t.Fatal(err)
 	}
 	ctx := protocolLifecycleContext(t.Context())

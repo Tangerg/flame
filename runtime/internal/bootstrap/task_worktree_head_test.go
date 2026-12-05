@@ -58,7 +58,7 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 	request := protocol.ApplyWorktreeHandoffRequest{ID: task.ID, Digest: preview.Digest}
 	options := protocol.CallMetadata{IdempotencyKey: "apply-approved-handoff"}
 	result := make(chan protocol.OperationResult, 1)
-	caller.Go(func() { result <- r.endpoint.Invoke(ctx, delivery.TaskWorktreesApply, request, options) })
+	caller.Go(func() { result <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesApply, request, options) })
 	awaitTaskGitBoundary(t, ctx, entered, result)
 	switchBranch := exec.CommandContext(ctx, realGit, "-C", source, "switch", "--quiet", "replacement")
 	output, switchErr := switchBranch.CombinedOutput()
@@ -75,7 +75,7 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 	applied := <-result
 	if boundary == beforeHandoffLock {
 		for _, attempt := range []protocol.OperationResult{
-			applied, r.endpoint.Invoke(ctx, delivery.TaskWorktreesApply, request, options),
+			applied, r.Endpoint().Invoke(ctx, delivery.TaskWorktreesApply, request, options),
 		} {
 			if !errors.Is(attempt.Failure, protocol.ErrRevisionConflict) || !attempt.Failure.RPCData().RecordedOutcome {
 				t.Errorf("handoff to a replaced branch = %+v, %v; want recorded revision conflict", attempt.Value, attempt.Failure)
@@ -125,7 +125,7 @@ func TestTaskWorktreeHandoffTargetsTheOriginalCheckoutHead(t *testing.T) {
 	if attached.Head != detached.Head || attached.Branch == nil || *attached.Branch != branch || attached.Digest == detached.Digest {
 		t.Fatalf("branch change at the same commit did not change the handoff: %+v; old = %+v", attached, detached)
 	}
-	refused := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesApply, apply,
+	refused := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesApply, apply,
 		protocol.CallMetadata{IdempotencyKey: "detached-handoff-stale"})
 	if !errors.Is(refused.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("apply after switching branches = %+v, %v", refused.Value, refused.Failure)

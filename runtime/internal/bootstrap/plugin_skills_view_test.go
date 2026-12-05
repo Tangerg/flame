@@ -46,7 +46,7 @@ func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *tes
 	}
 	submit := func(key string, p skills.Proposal) skills.ProposalRef {
 		t.Helper()
-		app := r.host.application.delivery.WorkspaceSkills
+		app := r.application.delivery.WorkspaceSkills
 		executable, err := builtin.NewProposal(app)
 		if err != nil {
 			t.Fatal(err)
@@ -119,7 +119,7 @@ func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *tes
 		t.Helper()
 		call := options
 		call.IdempotencyKey = key
-		if result := r.endpoint.Invoke(t.Context(), method, input, call); !errors.Is(result.Failure, want) {
+		if result := r.Endpoint().Invoke(t.Context(), method, input, call); !errors.Is(result.Failure, want) {
 			t.Fatalf("%s: %v, want %v", method, result.Failure, want)
 		}
 	}
@@ -168,7 +168,7 @@ func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *tes
 	refuse(delivery.PluginsReadResource, resource, "", protocol.ErrPluginDisabled)
 	reviewOptions := options
 	reviewOptions.IdempotencyKey = "approve-disabled-source"
-	if result := r.endpoint.Invoke(t.Context(), delivery.SkillsProposalsApprove, outstandingRef, reviewOptions); result.Failure == nil || errors.Is(result.Failure, protocol.ErrInvalidParams) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.SkillsProposalsApprove, outstandingRef, reviewOptions); result.Failure == nil || errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("approval from a disabled release = %+v, %v; want provider refusal", result.Value, result.Failure)
 	}
 	before := r.must(delivery.SkillsLibraryList, struct{}{}, "")
@@ -181,7 +181,7 @@ func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *tes
 		t.Fatal("uninstall changed the pending proposal")
 	}
 	reviewOptions.IdempotencyKey = "approve-uninstalled-source"
-	if result := r.endpoint.Invoke(t.Context(), delivery.SkillsProposalsApprove, outstandingRef, reviewOptions); result.Failure == nil || errors.Is(result.Failure, protocol.ErrInvalidParams) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.SkillsProposalsApprove, outstandingRef, reviewOptions); result.Failure == nil || errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("approval from an uninstalled release = %+v, %v; want provider refusal", result.Value, result.Failure)
 	}
 	replacementRef := outstandingRef

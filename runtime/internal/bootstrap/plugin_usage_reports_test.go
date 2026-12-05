@@ -59,7 +59,7 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 	recoverLostReply := func(request protocol.CallPluginRequest, key string) *protocol.CallPluginResponse {
 		t.Helper()
 		options := protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-		first := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options)
+		first := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options)
 		if first.Failure == nil {
 			t.Fatalf("lost %s response became a known success", request.Route.Method)
 		}
@@ -72,7 +72,7 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 		}
 		r = reopenPluginRuntime(t, r, &cfg)
 		waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-		recovered := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options)
+		recovered := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options)
 		if recovered.Failure != nil {
 			t.Fatal(recovered.Failure)
 		}
@@ -139,7 +139,7 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 			}
 			const original = "original-interrupted-capture"
 			invoke := func() protocol.OperationResult {
-				return r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{
+				return r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{
 					IdempotencyKey: original,
 					RequestMeta:    protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 				})
@@ -222,7 +222,7 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	run := func(key string) {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Accounting evidence"}, key+"-session").(*protocol.Session)
-		started := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Produce one retained model attempt."}}}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Produce one retained model attempt."}}}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if started.Failure != nil {
 			t.Fatal(started.Failure)
 		}

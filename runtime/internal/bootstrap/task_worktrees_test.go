@@ -48,7 +48,7 @@ func TestTaskWorktreeWritesRequireCallerIdentity(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	withoutKey := func(method delivery.Name, input any) {
 		t.Helper()
-		result := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), method, input, protocol.CallMetadata{})
+		result := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), method, input, protocol.CallMetadata{})
 		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 		}
@@ -211,7 +211,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 		if question(runID) != original {
 			t.Fatal("restart replaced the original verification permission")
 		}
-		result := r.endpoint.Invoke(ctx, delivery.RunsResume, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{
+		result := r.Endpoint().Invoke(ctx, delivery.RunsResume, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{
 			ItemID: original, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Continue"}}},
 		}}}, protocol.CallMetadata{IdempotencyKey: "verify-" + runID, RequestMeta: meta})
 		if result.Failure != nil {
@@ -243,7 +243,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 		t.Fatalf("the handoff preview lacks its exact destination and changes: %+v", chosen)
 	}
 	write(b.Workspace.Path, "shared.txt", []byte("second task updated\n"))
-	stale := r.endpoint.Invoke(t.Context(), delivery.TaskWorktreesApply, protocol.ApplyWorktreeHandoffRequest{ID: b.ID, Digest: chosen.Digest},
+	stale := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesApply, protocol.ApplyWorktreeHandoffRequest{ID: b.ID, Digest: chosen.Digest},
 		protocol.CallMetadata{IdempotencyKey: "stale-worktree-handoff"})
 	if !errors.Is(stale.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("stale worktree handoff was not fenced: %v", stale.Failure)
@@ -257,7 +257,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	requireContents(a.Workspace.Path, "shared.txt", []byte("first task\n"))
 	requireContents(b.Workspace.Path, "shared.txt", []byte("second task updated\n"))
 
-	busy := r.endpoint.Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: a.ID},
+	busy := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: a.ID},
 		protocol.CallMetadata{IdempotencyKey: "release-worktree-in-use"})
 	if !errors.Is(busy.Failure, protocol.ErrSessionBusy) {
 		t.Fatalf("released a worktree with a bound session: %v", busy.Failure)
@@ -299,7 +299,7 @@ func TestTaskWorktreeReleasePreservesMovedRegistrationAndReplacements(t *testing
 			!slices.ContainsFunc(list.Data, func(task protocol.TaskWorktree) bool { return task.ID == retained.ID && task.Available }) {
 			t.Fatalf("worktree catalog lost the retained and moved entries: %+v", list.Data)
 		}
-		release := r.endpoint.Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: moved.ID},
+		release := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: moved.ID},
 			protocol.CallMetadata{IdempotencyKey: releaseKey})
 		if !errors.Is(release.Failure, protocol.ErrRevisionConflict) {
 			t.Fatalf("release did not report the moved checkout (%s): %v", releaseKey, release.Failure)
@@ -365,13 +365,13 @@ func TestTaskWorktreePreviewDoesNotNeedMutationAdmission(t *testing.T) {
 		{"source", task.Source.Path}, {"task", task.Workspace.Path},
 	} {
 		t.Run(target.name, func(t *testing.T) {
-			release, acquired, err := r.host.application.admissions.AcquireWorkingTreeMutation(target.path)
+			release, acquired, err := r.application.admissions.AcquireWorkingTreeMutation(target.path)
 			if err != nil || !acquired {
 				t.Fatalf("reserve working tree %q: acquired=%t, %v", target.path, acquired, err)
 			}
 			defer release()
 			meta := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-			observed := r.endpoint.Invoke(t.Context(), delivery.TaskWorktreesPreview, query, meta)
+			observed := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesPreview, query, meta)
 			if observed.Failure != nil {
 				t.Fatalf("read handoff while %s is reserved: %v", target.name, observed.Failure)
 			}
@@ -380,7 +380,7 @@ func TestTaskWorktreePreviewDoesNotNeedMutationAdmission(t *testing.T) {
 				t.Fatalf("reservation changed the handoff preview: %+v", got)
 			}
 			meta.IdempotencyKey = "apply-with-reserved-" + target.name
-			blocked := r.endpoint.Invoke(t.Context(), delivery.TaskWorktreesApply, apply, meta)
+			blocked := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesApply, apply, meta)
 			if !errors.Is(blocked.Failure, protocol.ErrSessionBusy) {
 				t.Fatalf("handoff could write while %s is reserved: %v", target.name, blocked.Failure)
 			}

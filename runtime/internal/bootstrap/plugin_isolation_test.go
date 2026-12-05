@@ -44,7 +44,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	install := protocol.InstallPluginRequest{Source: ordinary, Isolated: true}
 	assertRefusal := func(method delivery.Name, input any, key string, want error) {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), method, input, protocol.CallMetadata{
+		result := r.Endpoint().Invoke(t.Context(), method, input, protocol.CallMetadata{
 			RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key,
 		})
 		if !errors.Is(result.Failure, want) {
@@ -115,7 +115,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	write.Route.Method = methods.Write.Name()
 	write.Input = `{"loseReply":true}`
 	const originalWrite = "isolated-write-lost-reply"
-	lost := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, write, protocol.CallMetadata{
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, write, protocol.CallMetadata{
 		RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: originalWrite,
 	})
 	if reply, ok := lost.Value.(*protocol.CallPluginResponse); lost.Failure == nil && (!ok || reply.Failure == nil) {

@@ -48,7 +48,7 @@ func TestTaskWorktreeHandoffComparesRecreatedPathsOnce(t *testing.T) {
 	}
 	objects := git("count-objects", "-v")
 
-	read := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
+	read := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
 		Workspace: task.Workspace, Format: protocol.DiffFormatVisual,
 	}, protocol.CallMetadata{})
 	if read.Failure != nil {
@@ -100,7 +100,7 @@ func TestTaskWorktreePreviewReportsPatchCapacity(t *testing.T) {
 	if err := errors.Join(writeErr, asset.Close()); err != nil {
 		t.Fatal(err)
 	}
-	result := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesPreview,
+	result := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesPreview,
 		protocol.TaskWorktreeRequest{ID: task.ID}, protocol.CallMetadata{})
 	if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("oversized binary handoff preview = %+v, %v; want invalid params", result.Value, result.Failure)
@@ -133,7 +133,7 @@ func TestTaskWorktreeHandoffRequiresALosslessPreview(t *testing.T) {
 	if raw := git("-C", task.Workspace.Path, "diff", "--binary", "HEAD", "--", textFile); utf8.ValidString(raw) {
 		t.Fatalf("Git classified the legacy bytes as a UTF-8 patch: %q", raw)
 	}
-	result := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesPreview, request, protocol.CallMetadata{})
+	result := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesPreview, request, protocol.CallMetadata{})
 	if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("legacy text preview = %+v, %v; want explicit UTF-8 refusal", result.Value, result.Failure)
 	}
@@ -188,7 +188,7 @@ func TestWorkspacePatchRefusesUntrackedRepository(t *testing.T) {
 		{delivery.TaskWorktreesPreview, protocol.TaskWorktreeRequest{ID: task.ID}},
 		{delivery.WorkspaceDiffGet, protocol.GetDiffRequest{Workspace: task.Workspace, Format: protocol.DiffFormatRaw}},
 	} {
-		result := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), query.method, query.input, protocol.CallMetadata{})
+		result := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), query.method, query.input, protocol.CallMetadata{})
 		if !errors.Is(result.Failure, protocol.ErrInvalidParams) || !strings.Contains(result.Failure.Error(), name+"/") {
 			t.Errorf("%s with an untracked repository = %+v, %v; want explicit patch refusal", query.method, result.Value, result.Failure)
 		}
@@ -233,7 +233,7 @@ func TestWorkspacePatchReportsAFileRemovedDuringRead(t *testing.T) {
 	}()
 	output := make(chan protocol.OperationResult, 1)
 	caller.Go(func() {
-		output <- r.endpoint.Invoke(ctx, delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
+		output <- r.Endpoint().Invoke(ctx, delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
 			Workspace: protocol.WorkspaceRef{Path: source}, Format: protocol.DiffFormatRaw,
 		}, protocol.CallMetadata{})
 	})

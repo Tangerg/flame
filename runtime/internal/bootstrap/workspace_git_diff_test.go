@@ -38,7 +38,7 @@ func TestWorkspaceGitDiffKeepsOtherFilesWhenPatchTextHasLegacyEncoding(t *testin
 	cfg := poMCPConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	rpc, err := runtimehttp.NewRPCHandler(r.endpoint)
+	rpc, err := runtimehttp.NewRPCHandler(r.Endpoint())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -66,7 +66,7 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+authorizationAckCrashKey+`' AND NEW.kind = 'response'
 		BEGIN SELECT test_mcp_authorization_ack_crash(NEW.payload); END`)
-	result := r.endpoint.Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, protocol.CreateMCPAuthorizationAttemptRequest{Server: server}, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
+	result := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, protocol.CreateMCPAuthorizationAttemptRequest{Server: server}, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
 	t.Fatalf("authorization did not stop before acknowledging: %v", result.Failure)
 }
 
@@ -111,7 +111,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 
 	request := protocol.CreateMCPAuthorizationAttemptRequest{Server: server}
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	initial := r.endpoint.Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
+	initial := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
 	if !errors.Is(initial.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("unacknowledged authorization = %+v", initial)
 	}
@@ -125,7 +125,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 	if _, err := store.ExecContext(t.Context(), `ALTER TABLE attempts RENAME COLUMN started TO unavailable_started`); err != nil {
 		t.Fatal(err)
 	}
-	interrupted := r.endpoint.Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
+	interrupted := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
 	if _, err := store.ExecContext(t.Context(), `ALTER TABLE attempts RENAME COLUMN unavailable_started TO started`); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestMCPAuthorizationUnacceptedStartCrashChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := protocol.CreateMCPAuthorizationAttemptRequest{Server: server}
-	result := r.endpoint.Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
+	result := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
 	if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("interrupted authorization = %+v", result)
 	}
@@ -205,7 +205,7 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 	request := protocol.CreateMCPAuthorizationAttemptRequest{Server: server}
 	retry := func() {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
+		result := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CallMetadata{IdempotencyKey: authorizationAckCrashKey})
 		if !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
 			t.Fatalf("original authorization should have a terminal retirement receipt: %+v", result)
 		}

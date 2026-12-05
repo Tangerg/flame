@@ -39,7 +39,7 @@ func holdTaskSetup(t *testing.T, r *poMCPRuntime, request protocol.CreateTaskWor
 		setup.requests.Wait()
 	})
 	setup.requests.Go(func() {
-		setup.result <- r.endpoint.Invoke(ctx, delivery.TaskWorktreesCreate, request, protocol.CallMetadata{IdempotencyKey: key})
+		setup.result <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesCreate, request, protocol.CallMetadata{IdempotencyKey: key})
 	})
 
 	ready, cancelReady := context.WithTimeout(ctx, 20*time.Second)
@@ -88,7 +88,7 @@ func TestTaskWorktreeSetupKeepsOtherTasksAvailable(t *testing.T) {
 	defer cancelList()
 	listed := make(chan protocol.OperationResult, 1)
 	setup.requests.Go(func() {
-		listed <- r.endpoint.Invoke(listCtx, delivery.TaskWorktreesList, struct{}{}, protocol.CallMetadata{})
+		listed <- r.Endpoint().Invoke(listCtx, delivery.TaskWorktreesList, struct{}{}, protocol.CallMetadata{})
 	})
 	select {
 	case result := <-listed:
@@ -103,7 +103,7 @@ func TestTaskWorktreeSetupKeepsOtherTasksAvailable(t *testing.T) {
 		t.Fatal("one checkout's unfinished setup blocked the task catalog")
 	}
 
-	parallel := r.endpoint.Invoke(setup.ctx, delivery.TaskWorktreesCreate, request, protocol.CallMetadata{IdempotencyKey: "parallel-task"})
+	parallel := r.Endpoint().Invoke(setup.ctx, delivery.TaskWorktreesCreate, request, protocol.CallMetadata{IdempotencyKey: "parallel-task"})
 	if parallel.Failure != nil {
 		t.Fatalf("the same repository could not create another task while setup was running: %v", parallel.Failure)
 	}
@@ -168,7 +168,7 @@ func TestTaskWorktreeCreateRecoversReceiptAfterSetupCancellation(t *testing.T) {
 
 	replayCtx, cancelReplay := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelReplay()
-	replay := r.endpoint.Invoke(replayCtx, delivery.TaskWorktreesCreate, setup.request, protocol.CallMetadata{IdempotencyKey: setup.key})
+	replay := r.Endpoint().Invoke(replayCtx, delivery.TaskWorktreesCreate, setup.request, protocol.CallMetadata{IdempotencyKey: setup.key})
 	if replay.Failure != nil {
 		t.Fatalf("the original command could not recover its published checkout: %v", replay.Failure)
 	}

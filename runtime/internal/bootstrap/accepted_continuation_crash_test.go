@@ -87,7 +87,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		startUnrelatedRecoveryProbe(t, api, home, probe, probeStarted)
 	}
 	if upstream := os.Getenv(acceptedCrashMCPEnv); upstream != "" {
-		runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+		runtime := &poMCPRuntime{t: t, Instance: host, api: api}
 		runtime.registerContinuationMCP(upstream)
 	}
 	ctx := acceptedCrashContext(t)

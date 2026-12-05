@@ -48,7 +48,7 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	r := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "plans"))
 	requireDisconnectedBackend(t, r, installed.ID)
 	ctx := protocolLifecycleContext(t.Context())

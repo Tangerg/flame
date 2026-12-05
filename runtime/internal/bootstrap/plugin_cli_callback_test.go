@@ -23,7 +23,7 @@ func TestExecutableCLIPluginCommandCallsTheHostWithoutAPage(t *testing.T) {
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	r.poMCPTools(server, scheduleToolsReady)
 	discovery := r.must(delivery.RuntimeDiscover, struct{}{}, "").(*protocol.DiscoverResponse)
-	transport, err := runtimehttp.NewServer(runtimehttp.Config{Endpoint: r.endpoint, PluginControl: r.host.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, "cli-plugin-acceptance-token")})
+	transport, err := runtimehttp.NewServer(runtimehttp.Config{Endpoint: r.Endpoint(), PluginControl: r.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, "cli-plugin-acceptance-token")})
 	if err != nil {
 		t.Fatal(err)
 	}

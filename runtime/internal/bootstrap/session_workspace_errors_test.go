@@ -27,7 +27,7 @@ func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
 			{Type: protocol.ContentBlockText, Text: "Open in the requested workspace"},
 		}}},
 	} {
-		result := r.endpoint.Invoke(ctx, request.method, request.input, protocol.CallMetadata{IdempotencyKey: request.method.String()})
+		result := r.Endpoint().Invoke(ctx, request.method, request.input, protocol.CallMetadata{IdempotencyKey: request.method.String()})
 		if !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
 			t.Errorf("%s with a relative workspace = %+v, %v; want workspace unavailable", request.method, result.Value, result.Failure)
 		}
@@ -35,7 +35,7 @@ func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
 	if value, err := r.api.GetSession(ctx, opening.SessionID); !errors.Is(err, protocol.ErrSessionNotFound) {
 		t.Fatalf("refused opening left a Session: %+v, %v", value, err)
 	}
-	result := r.endpoint.Invoke(ctx, delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &workspace}, protocol.CallMetadata{})
+	result := r.Endpoint().Invoke(ctx, delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &workspace}, protocol.CallMetadata{})
 	if !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
 		t.Errorf("workspaces.resolve with a relative workspace = %+v, %v; want workspace unavailable", result.Value, result.Failure)
 	}

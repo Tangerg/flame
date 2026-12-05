@@ -89,22 +89,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 			return err
 		})
 	})
-	host, api, _ := buildPluginProtocolRuntime(t, cfg)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	endpoint := host.Endpoint()
-	must := func(method delivery.Name, input any, key string) any {
-		t.Helper()
-		options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key}
-		result := endpoint.Invoke(t.Context(), method, input, options)
-		if result.Failure != nil {
-			t.Fatalf("%s: %v (%v)", method, result.Failure, errors.Unwrap(result.Failure))
-		}
-		return result.Value
-	}
+	fixture := poMCPOpen(t, cfg)
 
 	source := t.TempDir()
 	poApprovalWriteFiles(t, source, map[string]string{
@@ -112,15 +97,14 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, server.URL) + `}}`,
 	})
 	authorPluginPackage(t, source)
-	fixture := &poMCPRuntime{t: t, host: host, api: api, endpoint: endpoint}
 	installed := fixture.installAndInspect(source, "install")
-	must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable")
+	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable")
 	serverID := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	awaitTool := func(phase string) protocol.MCPTool {
 		t.Helper()
 		deadline := time.Now().Add(5 * time.Second)
 		for {
-			tools := must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.Page[protocol.MCPTool])
+			tools := fixture.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.Page[protocol.MCPTool])
 			if len(tools.Data) == 1 {
 				return tools.Data[0]
 			}
@@ -136,18 +120,18 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		ProtocolVersion:    new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
 	})
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, Title: "release approval"})
+	session, err := fixture.api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, Title: "release approval"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	run := func(phase string) (string, []protocol.PendingInterruptSet) {
 		t.Helper()
-		started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Record the review."}}})
+		started, events, err := fixture.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Record the review."}}})
 		if err != nil {
 			t.Fatalf("%s: %v", phase, err)
 		}
 		waitForRunEvents(t, collectRunEvents(events), phase)
-		pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
+		pending, err := fixture.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
 		if err != nil {
 			t.Fatalf("%s interrupts: %v", phase, err)
 		}
@@ -155,7 +139,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	}
 	finished := func(phase, runID string) {
 		t.Helper()
-		ref, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
+		ref, err := fixture.api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
 		if err != nil || ref.Outcome == nil || ref.Outcome.Type != runoutcome.Completed {
 			t.Fatalf("%s outcome = %+v, %v", phase, ref, err)
 		}
@@ -168,7 +152,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if executions.Load() != 0 {
 		t.Fatal("installation tool executed before approval")
 	}
-	_, events, err := api.ResumeRun(ctx, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{
+	_, events, err := fixture.api.ResumeRun(ctx, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{
 		ItemID: pending[0].Interrupts[0].ItemID,
 		Response: protocol.InterruptResponseValue{
 			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove,
@@ -183,7 +167,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if executions.Load() != 1 {
 		t.Fatalf("approved call executions = %d", executions.Load())
 	}
-	rules := must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
+	rules := fixture.must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
 	if len(rules.Rules) != 1 || rules.Rules[0].Stale || rules.Rules[0].Tool.Type != protocol.ToolRefMCP ||
 		rules.Rules[0].Tool.Server == nil || *rules.Rules[0].Tool.Server != serverID || rules.Rules[0].Tool.Name != "record" {
 		t.Fatalf("standing rule = %+v", rules.Rules)
@@ -202,35 +186,35 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, source)
-	staged := must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: installed.ID, Source: source}, "stage").(*protocol.PluginReleaseRef)
+	staged := fixture.must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: installed.ID, Source: source}, "stage").(*protocol.PluginReleaseRef)
 	if staged.InstallationID != installed.ID || staged.Digest == installed.Selected.Digest {
 		t.Fatalf("staged release = %+v", staged)
 	}
-	must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-for-update")
+	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-for-update")
 	before := sessions.Load()
-	selected := must(delivery.PluginsSelect, *staged, "select").(*protocol.PluginReleaseRef)
-	page := must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+	selected := fixture.must(delivery.PluginsSelect, *staged, "select").(*protocol.PluginReleaseRef)
+	page := fixture.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
 	if *selected != *staged || len(page.Data) != 1 || page.Data[0].Selected.Digest != staged.Digest || page.Data[0].Enabled || page.Data[0].Presentation != protocol.PluginPresentationWithheld {
 		t.Fatalf("release switch changed explicit disablement: %+v", page.Data)
 	}
-	rules = must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
+	rules = fixture.must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
 	if len(rules.Rules) != 1 || !rules.Rules[0].Stale {
 		t.Fatalf("standing rule after release switch = %+v, want stale", rules.Rules)
 	}
 	if sessions.Load() != before {
 		t.Fatal("release switch launched disabled code")
 	}
-	if tools := must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) != 0 {
+	if tools := fixture.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) != 0 {
 		t.Fatalf("release switch left the old release's tools live: %+v", tools.Data)
 	}
-	must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-second")
+	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-second")
 	if tool := awaitTool("second release"); tool.ModelName != modelName.Load().(string) {
 		t.Fatalf("release switch changed the model-visible name: %q", tool.ModelName)
 	}
 	if sessions.Load() == before {
 		t.Fatal("the selected release's tools were served without a new connection")
 	}
-	rules = must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
+	rules = fixture.must(delivery.ApprovalListRules, protocol.ListApprovalRulesRequest{SessionID: session.ID}, "").(*protocol.ListApprovalRulesResult)
 	if len(rules.Rules) != 1 || !rules.Rules[0].Stale {
 		t.Fatalf("standing rule after renewed approval = %+v, want stale", rules.Rules)
 	}

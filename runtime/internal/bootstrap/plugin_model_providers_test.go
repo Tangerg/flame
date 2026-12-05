@@ -40,14 +40,14 @@ func TestInstalledModelProviderAbsenceAndDisablementLeaveManagementAvailable(t *
 	cfg := poMCPConfig(t)
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
-	failed := r.endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "needs a provider"}, protocol.CallMetadata{IdempotencyKey: "without-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	failed := r.Endpoint().Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "needs a provider"}, protocol.CallMetadata{IdempotencyKey: "without-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if !errors.Is(failed.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("absent provider = %v", failed.Failure)
 	}
 	installed := activateModelProviders(r)
 	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "historical session"}, "with-provider")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-provider")
-	failed = r.endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "disabled provider"}, protocol.CallMetadata{IdempotencyKey: "without-enabled-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	failed = r.Endpoint().Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "disabled provider"}, protocol.CallMetadata{IdempotencyKey: "without-enabled-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if !errors.Is(failed.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("disabled provider = %v", failed.Failure)
 	}
@@ -110,7 +110,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 	configure(original.URL, "original-key", "configure-original")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "original provider"}, "create-original").(*protocol.Session)
 	options := protocol.CallMetadata{IdempotencyKey: "start-original", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion}}}}
-	started := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "ask before continuing"}}}, options)
+	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "ask before continuing"}}}, options)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}
@@ -124,17 +124,17 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 	if waiting.Status != protocol.RunStatusWaiting || calls.Load() != 1 {
 		t.Fatalf("run did not retain its original wait: %+v calls=%d", waiting, calls.Load())
 	}
-	blocked := r.endpoint.Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, protocol.CallMetadata{IdempotencyKey: "remove-captured-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, protocol.CallMetadata{IdempotencyKey: "remove-captured-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("waiting provider was not retained: %v", blocked.Failure)
 	}
 	configure(replacement.URL, "replacement-key", "change-current-provider")
 	r = reopenPluginRuntime(t, r, &cfg)
-	if _, err := r.host.application.delivery.Models.ListProviders(t.Context()); err != nil {
+	if _, err := r.application.delivery.Models.ListProviders(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	options.IdempotencyKey = ""
-	pendingResult := r.endpoint.Invoke(t.Context(), delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, options)
+	pendingResult := r.Endpoint().Invoke(t.Context(), delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, options)
 	if pendingResult.Failure != nil {
 		t.Fatal(pendingResult.Failure)
 	}
@@ -143,7 +143,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 		t.Fatalf("restored wait: %+v", pending)
 	}
 	options.IdempotencyKey = "resume-original"
-	resumed := r.endpoint.Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}}}}}, options)
+	resumed := r.Endpoint().Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}}}}}, options)
 	if resumed.Failure != nil {
 		t.Fatal(resumed.Failure)
 	}

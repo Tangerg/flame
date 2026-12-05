@@ -38,7 +38,7 @@ func TestWaitingGoalFollowsCommittedWorkspaceEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	release, acquired, err := runtime.host.application.admissions.AcquireWorkingTreeMutation(session.Workspace.Ref.Path)
+	release, acquired, err := runtime.application.admissions.AcquireWorkingTreeMutation(session.Workspace.Ref.Path)
 	if err != nil || !acquired {
 		t.Fatalf("hold the original working tree: acquired=%t, %v", acquired, err)
 	}

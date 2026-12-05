@@ -62,12 +62,12 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 		},
 		Input: `{}`,
 	}
-	keyless := r.endpoint.Invoke(t.Context(), delivery.PluginsStream, request, protocol.CallMetadata{})
+	keyless := r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, protocol.CallMetadata{})
 	if keyless.Events != nil || !errors.Is(keyless.Failure, protocol.ErrInvalidParams) || starts.Load() != 0 {
 		t.Fatalf("opened a command stream without its caller identity: %+v, starts=%d", keyless, starts.Load())
 	}
 	invoke := func() protocol.OperationResult {
-		return r.endpoint.Invoke(t.Context(), delivery.PluginsStream, request, protocol.CallMetadata{IdempotencyKey: "original-stream", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		return r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, protocol.CallMetadata{IdempotencyKey: "original-stream", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	}
 	first := invoke()
 	if first.Failure != nil {
@@ -95,7 +95,7 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 	if chunks != 1 || finals != 0 || failures != 1 || starts.Load() != 1 {
 		t.Fatalf("process exit replayed or completed output: chunks=%d finals=%d failures=%d starts=%d", chunks, finals, failures, starts.Load())
 	}
-	refused := r.endpoint.Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, protocol.CallMetadata{IdempotencyKey: "uninstall-unknown", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	refused := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, protocol.CallMetadata{IdempotencyKey: "uninstall-unknown", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if !errors.Is(refused.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("unknown original command released its source dependency: %v", refused.Failure)
 	}

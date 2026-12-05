@@ -70,7 +70,7 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 	request := protocol.MCPServerRequest{Server: serverID}
 	const key = "reconnect-original-server"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	refused := host.endpoint.Invoke(t.Context(), delivery.MCPServersReconnect, request, protocol.CallMetadata{IdempotencyKey: key})
+	refused := host.Endpoint().Invoke(t.Context(), delivery.MCPServersReconnect, request, protocol.CallMetadata{IdempotencyKey: key})
 	allowReceipt()
 	if refused.Failure == nil {
 		t.Fatal("accepted reconnect despite a refused receipt")

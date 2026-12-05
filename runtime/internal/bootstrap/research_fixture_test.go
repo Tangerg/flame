@@ -27,7 +27,7 @@ type researchFixture struct {
 func configureKnowledgeProviders(r *poMCPRuntime, baseURL, token string) {
 	r.t.Helper()
 	activateModelProviders(r)
-	if _, err := r.host.application.delivery.Models.ListProviders(r.t.Context()); err != nil {
+	if _, err := r.application.delivery.Models.ListProviders(r.t.Context()); err != nil {
 		r.t.Fatal(err)
 	}
 	for _, name := range []string{"openai", "openai-compatible"} {

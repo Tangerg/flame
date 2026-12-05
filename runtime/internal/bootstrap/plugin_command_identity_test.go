@@ -103,7 +103,7 @@ func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.
 		next  = `{"id":"example-review","expectedRevision":2,"status":"open"}`
 	)
 	request.Input = first
-	keyless := runtime.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{})
+	keyless := runtime.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{})
 	if current := read(); current != initialState {
 		t.Fatalf("keyless command changed the private review: %s", current.Bytes())
 	}
@@ -118,7 +118,7 @@ func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.
 			t.Fatalf("changed input reached business execution or uncertainty: stdout=%s stderr=%s error=%v", output, stderr, err)
 		}
 	}
-	refused := runtime.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	refused := runtime.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if refused.Value != nil || !errors.Is(refused.Failure, protocol.ErrIdempotencyConflict) || refused.Failure.Problem().Type != protocol.ErrIdempotencyConflict.Error() {
 		t.Fatalf("Go and CLI entrances disagree about the original binding: %+v", refused)
 	}

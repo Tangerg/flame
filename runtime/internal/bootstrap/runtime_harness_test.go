@@ -92,16 +92,10 @@ func startTestRuntime(t *testing.T, host *Instance, api *delivery.Handler, store
 
 func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *delivery.Handler, stores *persistence.Bundle, replayStore operation.ReplayStore) error {
 	t.Helper()
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		IdempotencyStore: replayStore,
-		Lifetime:         host.lifetime.context,
-		ValidateStorage:  stores.ValidateDirectory,
-	})
-	if err != nil {
+	if err := host.bindEndpoint(api, replayStore, stores.ValidateDirectory); err != nil {
 		t.Fatalf("construct Runtime endpoint: %v; close: %v", err, host.Close())
 	}
-	host.lifetime.delivery = endpoint
-	if err := host.application.publishCallbacks(endpoint); err != nil {
+	if err := host.publishCallbacks(); err != nil {
 		t.Fatalf("publish Runtime callbacks: %v; close: %v", err, host.Close())
 	}
 	return host.application.recoverUncertainExecutions(t.Context())

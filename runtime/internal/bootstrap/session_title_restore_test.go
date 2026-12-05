@@ -123,7 +123,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				_, err = callSessionRollback(ctx, runtime.host.Endpoint(), protocol.RollbackSessionRequest{
+				_, err = callSessionRollback(ctx, runtime.Endpoint(), protocol.RollbackSessionRequest{
 					SessionID: artifact.Session.ID, RestoreType: protocol.RestoreHistory,
 					ExpectedLastRootRunID: snapshot.Runs[len(snapshot.Runs)-1].ID,
 					ExpectedWorkspacePath: snapshot.Session.Workspace.Ref.Path,
@@ -183,7 +183,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 				t.Fatalf("refused mutation changed the original Run: %v", err)
 			}
 			releaseTitle()
-			if err := runtime.host.lifetime.runEffectTasks.Drain(ctx); err != nil {
+			if err := runtime.lifetime.runEffectTasks.Drain(ctx); err != nil {
 				t.Fatal(err)
 			}
 			titled, err := runtime.api.GetSession(ctx, session.ID)

@@ -36,7 +36,7 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Finish an admitted checkpoint"}, "checkpoint-session").(*protocol.Session)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	result := r.endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
+	result := r.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Finish this Run."}},
 	}, protocol.CallMetadata{IdempotencyKey: "checkpoint-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if result.Failure != nil {

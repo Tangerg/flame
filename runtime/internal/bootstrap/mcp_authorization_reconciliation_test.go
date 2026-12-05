@@ -76,7 +76,7 @@ func TestMCPReconciliationPreservesAnAdmittedAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.host.application.delivery.MCP.ReconcileInstallation(ctx, []mcpserver.ID{id}); err != nil {
+	if err := r.application.delivery.MCP.ReconcileInstallation(ctx, []mcpserver.ID{id}); err != nil {
 		t.Fatal(err)
 	}
 	finish()

@@ -237,7 +237,7 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 		Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath,
 	}), "create-project-schedule")
 	dispatch := scheduleRunRequest(r, schedule.Id)
-	atCapacity := r.endpoint.Invoke(ctx, delivery.PluginsCall, dispatch, protocol.CallMetadata{
+	atCapacity := r.Endpoint().Invoke(ctx, delivery.PluginsCall, dispatch, protocol.CallMetadata{
 		IdempotencyKey: "schedule-during-file-approval", RequestMeta: meta,
 	})
 	if atCapacity.Failure == nil && atCapacity.Value.(*protocol.CallPluginResponse).Failure == nil {
@@ -266,7 +266,7 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 		t.Fatalf("original partial Run lost the question: %+v, %v", pending, err)
 	}
 	question := pending.Data[0].Interrupts[0]
-	resumed := r.endpoint.Invoke(ctx, delivery.RunsResume, protocol.ResumeRunRequest{RunID: d2.RunId, Responses: []protocol.InterruptResponse{{
+	resumed := r.Endpoint().Invoke(ctx, delivery.RunsResume, protocol.ResumeRunRequest{RunID: d2.RunId, Responses: []protocol.InterruptResponse{{
 		ItemID: question.ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Use available partitions"}}},
 	}}}, protocol.CallMetadata{IdempotencyKey: "resume-d2", RequestMeta: meta})
 	if resumed.Failure != nil {
@@ -316,7 +316,7 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 	if readApproval() != originalApproval || projectActivity().Active != 1 {
 		t.Fatal("restart did not preserve the original approval and its occupied Project slot")
 	}
-	answered := r.endpoint.Invoke(ctx, delivery.RunsResume, protocol.ResumeRunRequest{
+	answered := r.Endpoint().Invoke(ctx, delivery.RunsResume, protocol.ResumeRunRequest{
 		RunID: backgroundSchedule.RunId,
 		Responses: []protocol.InterruptResponse{{ItemID: originalApproval, Response: protocol.InterruptResponseValue{
 			Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalDeny,

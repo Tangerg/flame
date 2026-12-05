@@ -150,7 +150,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contract.Identity().String(), Members: []protocol.PluginCompositionMember{{InstallationID: contributor.ID, Contribution: "contributor"}}}, "select-proposals")
 			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "public proposal"}, "session").(*protocol.Session)
 			meta := protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}}}
-			result := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "update review"}}}, protocol.CallMetadata{IdempotencyKey: "start", RequestMeta: meta})
+			result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "update review"}}}, protocol.CallMetadata{IdempotencyKey: "start", RequestMeta: meta})
 			if result.Failure != nil {
 				t.Fatal(result.Failure)
 			}
@@ -164,7 +164,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				}
 			}
 			drainRun(result)
-			interrupts := r.endpoint.Invoke(t.Context(), delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: started.RunID}, protocol.CallMetadata{RequestMeta: meta})
+			interrupts := r.Endpoint().Invoke(t.Context(), delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: started.RunID}, protocol.CallMetadata{RequestMeta: meta})
 			if interrupts.Failure != nil {
 				t.Fatal(interrupts.Failure)
 			}
@@ -193,7 +193,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 				if test.loss == failedContributor || test.loss == mismatchedContributor {
 					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerFailed)
-					if err := r.host.application.workers.recovery.ReconcileStartup(t.Context()); err != nil {
+					if err := r.application.workers.recovery.ReconcileStartup(t.Context()); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -204,7 +204,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 					}
 				} else {
 					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerConnected)
-					result := r.endpoint.Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove}}}}, protocol.CallMetadata{IdempotencyKey: "approve", RequestMeta: meta})
+					result := r.Endpoint().Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove}}}}, protocol.CallMetadata{IdempotencyKey: "approve", RequestMeta: meta})
 					if result.Failure != nil {
 						t.Fatalf("resume captured proposal: %v; cause: %v", result.Failure, errors.Unwrap(result.Failure))
 					}

@@ -50,7 +50,7 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 	upstream.cold.Store(true)
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitForSignal(t, upstream.connecting, "the original MCP handshake to enter the held transport")
-	result := r.endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
+	result := r.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options)
 	if result.Failure == nil {
 		t.Fatalf("cancellation was admitted while the original source was still connecting: %+v", result.Value)
 	}
@@ -62,7 +62,7 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 
 	upstream.release()
 	r.poMCPTools(&server, continuationMCPToolReady)
-	result = r.endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
+	result = r.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options)
 	if result.Failure != nil {
 		t.Fatalf("original key replayed the transient failure after the source connected: before=%v, after=%v", firstFailure, result.Failure)
 	}

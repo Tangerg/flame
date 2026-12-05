@@ -33,7 +33,7 @@ func TestSkillDiscoveryRestoresOriginalReleaseAndRefusesForeignWorkspace(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		calls := r.host.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
+		calls := r.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
 		service, err := pluginservices.NewSkillGovernance(calls, publisher)
 		if err != nil {
 			t.Fatal(err)

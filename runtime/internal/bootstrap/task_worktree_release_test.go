@@ -44,7 +44,7 @@ func TestTaskWorktreeReleaseUsesItsOwnGitRegistration(t *testing.T) {
 	if err := os.WriteFile(draft, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	dirty := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease,
+	dirty := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease,
 		protocol.TaskWorktreeRequest{ID: child.ID}, protocol.CallMetadata{IdempotencyKey: "release-registration-dirty-child"})
 	if !errors.Is(dirty.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("release with an untracked file = %+v, %v", dirty.Value, dirty.Failure)
@@ -115,7 +115,7 @@ func TestTaskWorktreeReleaseReceiptIgnoresFilesOutsideCheckout(t *testing.T) {
 	ctx := protocolLifecycleContext(t.Context())
 	request := protocol.TaskWorktreeRequest{ID: task.ID}
 	options := protocol.CallMetadata{IdempotencyKey: "release-task-next-to-folder-metadata"}
-	result := r.endpoint.Invoke(ctx, delivery.TaskWorktreesRelease, request, options)
+	result := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesRelease, request, options)
 	if registrations := git("worktree", "list", "--porcelain"); strings.Contains(registrations, "worktree "+task.Workspace.Path+"\n") {
 		t.Fatalf("Git still has the released checkout: %s", registrations)
 	}
@@ -131,7 +131,7 @@ func TestTaskWorktreeReleaseReceiptIgnoresFilesOutsideCheckout(t *testing.T) {
 	}
 
 	r = restartTaskWorktreeRuntime(t, r, cfg)
-	replayed := r.endpoint.Invoke(ctx, delivery.TaskWorktreesRelease, request, options)
+	replayed := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesRelease, request, options)
 	if replayed.Failure != nil || !reflect.DeepEqual(replayed.Value, result.Value) {
 		t.Fatalf("cold replay of the original release = %+v, %v; want %+v", replayed.Value, replayed.Failure, result.Value)
 	}
@@ -165,7 +165,7 @@ func TestTaskWorktreeReleaseProtectsSessionBoundThroughCaseAlias(t *testing.T) {
 	if bound.Workspace.Ref != task.Workspace {
 		t.Errorf("workspace binding = %q; want Git checkout %q", bound.Workspace.Ref.Path, task.Workspace.Path)
 	}
-	refused := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease,
+	refused := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease,
 		protocol.TaskWorktreeRequest{ID: task.ID}, protocol.CallMetadata{IdempotencyKey: "release-worktree-with-case-alias"})
 	if !errors.Is(refused.Failure, protocol.ErrSessionBusy) {
 		t.Errorf("release with a case-aliased Session = %+v, %v; want workspace busy", refused.Value, refused.Failure)
@@ -203,7 +203,7 @@ func TestTaskWorktreeReleaseProtectsSessionWhoseDirectoryWasRetargeted(t *testin
 	}
 
 	request := protocol.TaskWorktreeRequest{ID: task.ID}
-	refused := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease, request,
+	refused := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease, request,
 		protocol.CallMetadata{IdempotencyKey: "release-retargeted-session-worktree"})
 	if !errors.Is(refused.Failure, protocol.ErrSessionBusy) {
 		t.Errorf("release with a retargeted Session = %+v, %v; want workspace busy", refused.Value, refused.Failure)
@@ -257,7 +257,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 		requests.Wait()
 	}()
 	requests.Go(func() {
-		release <- r.endpoint.Invoke(ctx, delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: task.ID},
+		release <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: task.ID},
 			protocol.CallMetadata{IdempotencyKey: "release-before-session-binding"})
 	})
 	awaitTaskGitBoundary(t, ctx, entered, release)
@@ -283,7 +283,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 		{delivery.SessionsImport, protocol.ImportSessionRequest{Artifact: *archive.Artifact}, "import-during-release", protocol.ErrWorkspaceUnavailable},
 		{delivery.RunsStart, opening, "open-during-release", protocol.ErrSessionBusy},
 	} {
-		result := r.endpoint.Invoke(ctx, binding.method, binding.request, protocol.CallMetadata{IdempotencyKey: binding.key})
+		result := r.Endpoint().Invoke(ctx, binding.method, binding.request, protocol.CallMetadata{IdempotencyKey: binding.key})
 		if !errors.Is(result.Failure, binding.refusal) {
 			t.Errorf("%s during Git removal = %+v, %v; want %v", binding.method, result.Value, result.Failure, binding.refusal)
 		}
@@ -307,11 +307,11 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 	if err != nil || surviving.Workspace.Ref != original.Workspace.Ref || surviving.Revision != original.Revision {
 		t.Fatalf("source Session after refused relocation and import = %+v, %v; want %+v", surviving, err, original)
 	}
-	replayed := r.endpoint.Invoke(ctx, delivery.SessionsCreate, create, protocol.CallMetadata{IdempotencyKey: createKey})
+	replayed := r.Endpoint().Invoke(ctx, delivery.SessionsCreate, create, protocol.CallMetadata{IdempotencyKey: createKey})
 	if !errors.Is(replayed.Failure, protocol.ErrWorkspaceUnavailable) || !replayed.Failure.RPCData().RecordedOutcome {
 		t.Fatalf("recorded binding refusal after checkout removal = %+v, %v", replayed.Value, replayed.Failure)
 	}
-	fresh := r.endpoint.Invoke(ctx, delivery.RunsStart, opening, protocol.CallMetadata{IdempotencyKey: "open-after-release"})
+	fresh := r.Endpoint().Invoke(ctx, delivery.RunsStart, opening, protocol.CallMetadata{IdempotencyKey: "open-after-release"})
 	if !errors.Is(fresh.Failure, protocol.ErrWorkspaceUnavailable) {
 		t.Fatalf("new Run opening after checkout removal = %+v, %v", fresh.Value, fresh.Failure)
 	}
@@ -356,7 +356,7 @@ func TestTaskWorktreeForkCannotInheritReleasedWorkspace(t *testing.T) {
 	input := protocol.ForkSessionRequest{SessionID: parent.ID}
 	request.Go(func() {
 		paused := context.WithValue(ctx, pauseForkSnapshot{}, true)
-		forked <- r.endpoint.Invoke(paused, forkMethod, input, protocol.CallMetadata{IdempotencyKey: "fork-before-relocation"})
+		forked <- r.Endpoint().Invoke(paused, forkMethod, input, protocol.CallMetadata{IdempotencyKey: "fork-before-relocation"})
 	})
 	select {
 	case <-captured:

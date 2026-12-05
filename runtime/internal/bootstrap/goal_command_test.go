@@ -17,7 +17,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	workspace := t.TempDir()
 	model := newLifecycleModel()
 	host, api := openProtocolRuntime(t, model)
-	runtime := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+	runtime := &poMCPRuntime{t: t, Instance: host, api: api}
 	t.Cleanup(runtime.close)
 	author := poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
 	requireDisconnectedBackend(t, runtime, author.ID)
@@ -31,7 +31,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	}
 	request := protocol.GetGoalRequest{SessionID: session.ID}
 	invoke := func(method delivery.Name, params any, key string) protocol.OperationResult {
-		return runtime.endpoint.Invoke(ctx, method, params, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: key})
+		return runtime.Endpoint().Invoke(ctx, method, params, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: key})
 	}
 	withRefusedReceipt := func(call func() protocol.OperationResult) {
 		t.Helper()

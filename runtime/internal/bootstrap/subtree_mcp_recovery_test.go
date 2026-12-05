@@ -39,7 +39,7 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *d
 	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, os.Getenv(acceptedCrashMCPRunnerEnv))
 	host, api := buildProtocolRuntime(t, cfg, home)
-	r := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	const name = "subtree-original-source"
 	pkg := poMCPPackage(t, map[string]string{
 		"plugin.json": poMCPManifest,

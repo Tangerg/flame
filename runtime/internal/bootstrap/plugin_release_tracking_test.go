@@ -139,14 +139,14 @@ func publisherRelease(t *testing.T, version string) (string, catalogAsset) {
 
 func startTrackedRuntime(t *testing.T, r *poMCPRuntime) {
 	t.Helper()
-	r.host.lifetime.workersDone = r.host.application.startWorkers(r.host.lifetime.context)
+	r.lifetime.workersDone = r.application.startWorkers(r.lifetime.context)
 }
 
 func watchInstallationChanges(t *testing.T, r *poMCPRuntime) func(string, string, string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
-	subscription := r.endpoint.Invoke(ctx, delivery.RuntimeSubscribe,
+	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe,
 		protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicPluginsChanged}}, protocol.CallMetadata{})
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)

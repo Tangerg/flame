@@ -200,7 +200,7 @@ func newSessionStateE2ERuntime(
 	cfg.maintenance = noMaintenance{}
 	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, testsupport.TempDirectory(t))
 	host, api := buildProtocolRuntime(t, cfg, home)
-	fixture := &poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}
+	fixture := &poMCPRuntime{t: t, Instance: host, api: api}
 	t.Cleanup(func() {
 		if closeErr := host.Close(); closeErr != nil {
 			t.Errorf("close runtime: %v", closeErr)

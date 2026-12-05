@@ -76,7 +76,7 @@ func reviewCLIInvocation(t *testing.T, runtime *poMCPRuntime) (func(...string) (
 	}
 	discovery := runtime.must(delivery.RuntimeDiscover, struct{}{}, "").(*protocol.DiscoverResponse)
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: runtime.endpoint, PluginControl: runtime.host.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, "review-acceptance-token"),
+		Endpoint: runtime.Endpoint(), PluginControl: runtime.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, "review-acceptance-token"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -233,7 +233,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	}
 	invoke := func(method delivery.Name, request any, key string) protocol.OperationResult {
 		t.Helper()
-		result := r.endpoint.Invoke(t.Context(), method, request, options(key))
+		result := r.Endpoint().Invoke(t.Context(), method, request, options(key))
 		if result.Failure != nil {
 			t.Fatalf("%s: %v", method, result.Failure)
 		}

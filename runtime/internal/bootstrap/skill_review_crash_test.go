@@ -83,7 +83,7 @@ func TestSkillReviewCrashChild(t *testing.T) {
 	}
 	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_review_acknowledgement `+cut+`BEGIN SELECT test_skill_review_crash(); END`)
 	method := delivery.Name(os.Getenv(skillReviewCrashMethod))
-	result := r.endpoint.Invoke(t.Context(), method, ref, protocol.CallMetadata{IdempotencyKey: skillReviewCrashKey})
+	result := r.Endpoint().Invoke(t.Context(), method, ref, protocol.CallMetadata{IdempotencyKey: skillReviewCrashKey})
 	t.Fatalf("public review receipt was not reached: %v", result.Failure)
 }
 
@@ -143,7 +143,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			}
 			path := filepath.Join(cfg.skillsUserDir, original.Name, skillspec.SkillFile)
 			if test.conflict {
-				result := r.endpoint.Invoke(t.Context(), test.method, original, protocol.CallMetadata{IdempotencyKey: skillReviewCrashKey})
+				result := r.Endpoint().Invoke(t.Context(), test.method, original, protocol.CallMetadata{IdempotencyKey: skillReviewCrashKey})
 				if !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
 					t.Fatalf("publication refusal replay = %v", result.Failure)
 				}
@@ -164,7 +164,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 				questionCrashDatabase(t, home, `CREATE TRIGGER refuse_later_skill_archive
 					BEFORE UPDATE OF payload ON idempotency_records WHEN OLD.key = '`+laterArchive+`'
 					BEGIN SELECT RAISE(ABORT, 'later archive receipt withheld'); END`)
-				archive := r.endpoint.Invoke(t.Context(), delivery.SkillsLibraryArchive, protocol.SkillNameRequest{Name: original.Name}, protocol.CallMetadata{IdempotencyKey: laterArchive})
+				archive := r.Endpoint().Invoke(t.Context(), delivery.SkillsLibraryArchive, protocol.SkillNameRequest{Name: original.Name}, protocol.CallMetadata{IdempotencyKey: laterArchive})
 				if !errors.Is(archive.Failure, protocol.ErrIdempotencyInProgress) {
 					t.Fatalf("later archive should await its own receipt: %v", archive.Failure)
 				}
@@ -202,7 +202,7 @@ func TestSkillReviewsRequireCallerIdentity(t *testing.T) {
 			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 			ref := stageSkillReview(t, r, cfg, "proposal-requires-caller", "Keep the review open until approved.")
-			result := r.endpoint.Invoke(t.Context(), method, ref, protocol.CallMetadata{})
+			result := r.Endpoint().Invoke(t.Context(), method, ref, protocol.CallMetadata{})
 			if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 				t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 			}
@@ -238,7 +238,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 		questionCrashDatabase(t, home, "DROP TRIGGER refuse_review_acknowledgement")
 	})
 	defer allowReceipt()
-	result := r.endpoint.Invoke(t.Context(), delivery.SkillsProposalsApprove, ref, protocol.CallMetadata{IdempotencyKey: key})
+	result := r.Endpoint().Invoke(t.Context(), delivery.SkillsProposalsApprove, ref, protocol.CallMetadata{IdempotencyKey: key})
 	if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("approval with a refused acknowledgement = %+v", result)
 	}
@@ -248,10 +248,9 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 		t.Fatalf("committed Skill was not published: %q, %v", published, err)
 	}
 
-	if err := r.host.Close(); err != nil {
+	if err := r.Close(); err != nil {
 		t.Fatalf("Runtime shutdown depends on a recoverable review acknowledgement: %v", err)
 	}
-	r.closed = true
 	allowReceipt()
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
@@ -268,7 +267,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 func stageSkillReview(t *testing.T, r *poMCPRuntime, cfg assemblyConfig, key, instructions string) protocol.SkillProposalRef {
 	t.Helper()
 	ctx := operation.Start(t.Context(), extension.Model, "test-skill-review", key)
-	ref, err := r.host.application.delivery.WorkspaceSkills.SubmitProposal(ctx, cfg.defaultWorkspacePath, skills.Proposal{
+	ref, err := r.application.delivery.WorkspaceSkills.SubmitProposal(ctx, cfg.defaultWorkspacePath, skills.Proposal{
 		Scope: skills.ScopeUser, Name: skillReviewFixtureName, Description: "Keep an exact Skill review outcome.",
 		Instructions: instructions, Origin: skills.ProposalOriginRequested,
 	})

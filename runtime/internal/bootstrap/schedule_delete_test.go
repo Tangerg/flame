@@ -80,7 +80,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	}), "create-schedule")
 	deletion := scheduleDeleteRequest(r, saved.Id, saved.Revision)
 	const key = "lost-deletion"
-	lost := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, deletion, protocol.CallMetadata{
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, deletion, protocol.CallMetadata{
 		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
 	if lost.Failure == nil {
@@ -167,7 +167,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	arguments <- fmt.Sprintf(`{"schedule_id":%q,"expected_revision":%d}`, saved.Id, revision)
 	close(arguments)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "session").(*protocol.Session)
-	started := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Remove the inspected schedule."}},
 	}, protocol.CallMetadata{IdempotencyKey: "delete-schedule-with-tool", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if started.Failure != nil {

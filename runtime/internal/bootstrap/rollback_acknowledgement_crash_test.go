@@ -220,7 +220,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		}
 	}
 	for range 2 {
-		receipt, err := restarted.endpoint.Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, rollbackCrashMethod, request, meta)
+		receipt, err := restarted.Endpoint().Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, rollbackCrashMethod, request, meta)
 		if err != nil {
 			t.Fatalf("rollback could not recover its original receipt: %v", err)
 		}
@@ -228,7 +228,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	}
 	changed := request
 	changed.ToRunID = runIDs[1]
-	if response, err := restarted.endpoint.Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, rollbackCrashMethod, changed, meta); response != nil || !errors.Is(err, protocol.ErrIdempotencyConflict) {
+	if response, err := restarted.Endpoint().Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, rollbackCrashMethod, changed, meta); response != nil || !errors.Is(err, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("changed rollback reused the committed key: %+v, %v", response, err)
 	}
 	remaining, err := restarted.api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID})

@@ -53,18 +53,18 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	upstream.cold.Store(true)
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitForSignal(t, upstream.connecting, "the original MCP source to reach the held connection")
-	options := runCommandOptions(r.endpoint, acceptedCommandKey, protocol.InterruptApproval)
+	options := runCommandOptions(r.Endpoint(), acceptedCommandKey, protocol.InterruptApproval)
 	where := protocol.GetRunAcceptanceRequest{
 		Namespace: options.IdempotencyNamespace, Key: options.IdempotencyKey, Operation: protocol.RunCommandResume,
 	}
 	requireDeferred := func(phase string) {
 		t.Helper()
-		refused := r.endpoint.Invoke(ctx, delivery.RunsResume, request, options)
+		refused := r.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
 		if !errors.Is(refused.Failure, protocol.ErrPluginUnavailable) {
 			state, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: run.RunID})
 			t.Fatalf("%s: Resume = %v (%v), want a temporary refusal; Run = %+v, %v", phase, refused.Failure, errors.Unwrap(refused.Failure), state, err)
 		}
-		receipt, err := r.endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](ctx, delivery.RunsGetAcceptance, where, protocol.CallMetadata{})
+		receipt, err := r.Endpoint().Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](ctx, delivery.RunsGetAcceptance, where, protocol.CallMetadata{})
 		if err != nil || receipt.Type != protocol.RunAcceptanceNotRecorded {
 			t.Fatalf("%s: temporary source wait committed an acceptance: %+v, %v", phase, receipt, err)
 		}
@@ -82,7 +82,7 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	upstream.refusing.Store(false)
 	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "reconnect-after-temporary-failure")
 	r.poMCPTools(&server, continuationMCPToolReady)
-	resumed := r.endpoint.Invoke(ctx, delivery.RunsResume, request, options)
+	resumed := r.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
 	if resumed.Failure != nil {
 		t.Fatalf("Resume after the original source connects: %v", resumed.Failure)
 	}

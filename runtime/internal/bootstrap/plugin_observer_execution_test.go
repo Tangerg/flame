@@ -200,7 +200,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitForRunEvents(t, collectRunEvents(events), "original model call to settle")
-		if err := runtime.host.lifetime.runEffectTasks.Drain(ctx); err != nil {
+		if err := runtime.lifetime.runEffectTasks.Drain(ctx); err != nil {
 			t.Fatal(err)
 		}
 		titled, err := runtime.api.GetSession(ctx, session.ID)

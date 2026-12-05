@@ -74,7 +74,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 		Input: `{"id":"example-review","expectedRevision":1,"status":"resolved"}`,
 	}
 	options := protocol.CallMetadata{IdempotencyKey: "original-review-command", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("lost response became a definite result: %+v", result)
 	}
 	encoded, err := os.ReadFile(evidence)
@@ -120,7 +120,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 		t.Fatalf("restart changed the original pending binding: %+v, %t, %v", restored, found, err)
 	}
 	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsRetireCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrInternalError) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsRetireCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("dispatched command became eligible for retirement: %+v", result)
 	}
 	assertUnresolvedInstallationIsHeld(t, r, installed)
@@ -132,18 +132,18 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	}
 	otherStore := lookup
 	otherStore.Namespace = "idp_00000000000000000000000000000000"
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsGetCommand, otherStore, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrIdempotencyStoreMismatch) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsGetCommand, otherStore, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrIdempotencyStoreMismatch) {
 		t.Fatalf("public route lookup crossed store identity: %+v", result)
 	}
 	if _, err := os.Stat(evidence); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("route read dispatched backend work: %v", err)
 	}
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("disabled owner settled an unconfirmed command: %+v", result)
 	}
 	retargeted := request
 	retargeted.Route.InstallationID, retargeted.Route.Digest, retargeted.Route.Target.Reference = replacement.ID, replacement.Selected.Digest, replacement.ID
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, retargeted, options); !errors.Is(result.Failure, protocol.ErrIdempotencyConflict) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, retargeted, options); !errors.Is(result.Failure, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("original identity adopted a replacement target: %+v", result)
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable-original")
@@ -386,7 +386,7 @@ func TestReviewBackendCommittedResponseLossPreservesUnknownRunAndReceipt(t *test
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Lost review response"}, "session").(*protocol.Session)
 	invoke := func(method delivery.Name, request any, key string) protocol.OperationResult {
 		t.Helper()
-		result := runtime.endpoint.Invoke(t.Context(), method, request, protocol.CallMetadata{
+		result := runtime.Endpoint().Invoke(t.Context(), method, request, protocol.CallMetadata{
 			IdempotencyKey: key,
 			RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{
 				InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval},

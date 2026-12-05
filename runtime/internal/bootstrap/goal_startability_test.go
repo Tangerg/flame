@@ -18,7 +18,7 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	t.Setenv("FLAME_HOME", testsupport.TempDirectory(t))
 	model := newLifecycleModel()
 	host, api := openProtocolRuntime(t, model)
-	poMCPActivate(&poMCPRuntime{t: t, host: host, api: api, endpoint: host.Endpoint()}, filepath.Join(firstPartyPackages, "goals"))
+	poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "goals"))
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)
@@ -116,7 +116,7 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 
 	// The parked Run holds the durable slot. The Goal's attempted admission
 	// releases its in-memory reservation after detecting that conflict.
-	changed := runtime.host.application.admissions.Changes()
+	changed := runtime.application.admissions.Changes()
 	allowGoal()
 	waitForSignal(t, changed, "Goal to release its conflicting admission")
 	if _, err := runtime.api.CancelRun(ctx, protocol.CancelRunRequest{RunID: manual.RunID}); err != nil {

@@ -58,7 +58,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion}},
 	}}
 	ctx := t.Context()
-	opening := runtime.endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
+	opening := runtime.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
 	}, options)
 	started, events, err := opening.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
@@ -72,7 +72,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 	}
 	request := protocol.CancelRunRequest{RunID: started.RunID, Reason: "Stop the parked Run."}
 	options.IdempotencyKey = "cancel-retirement"
-	first := runtime.endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
+	first := runtime.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options)
 	if !errors.Is(first.Failure, protocol.ErrInternalError) {
 		t.Fatalf("lost provider release acknowledgement = %v, want unconfirmed cancellation", first.Failure)
 	}
@@ -92,7 +92,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 	if readCommand(".receipt") != original {
 		t.Fatal("initial receipt lookup addressed another provider command")
 	}
-	settled, err := runtime.endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, options)
+	settled, err := runtime.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, options)
 	if err != nil || settled.Run.ID != request.RunID || settled.Run.Outcome == nil ||
 		settled.Run.Outcome.Type != runoutcome.Canceled || settled.Run.Outcome.Detail != request.Reason {
 		t.Fatalf("original cancellation retry = %+v, %v", settled, err)

@@ -70,7 +70,7 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 		{testsupport.KnowledgebaseSearchV2Method, map[string]any{"query": "  ", "limit": 1}, "invalid_search"},
 	} {
 		t.Run(tc.method, func(t *testing.T) {
-			result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request(tc.method, tc.input), protocol.CallMetadata{})
+			result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(tc.method, tc.input), protocol.CallMetadata{})
 			reply, err := result.Response[*protocol.CallPluginResponse](tc.method)
 			if err != nil {
 				t.Fatal(err)
@@ -81,7 +81,7 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 		})
 	}
 	for _, method := range []string{testsupport.KnowledgebaseListClaimsV1Method, testsupport.KnowledgebaseListWorkV1Method} {
-		result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request(method, struct{}{}), protocol.CallMetadata{})
+		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, struct{}{}), protocol.CallMetadata{})
 		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Errorf("%s admitted a missing Project: %+v", method, result)
 		}
@@ -148,7 +148,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	runTask := func(project, key, task string) *protocol.Session {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: task, ProjectID: project}, "session-"+key).(*protocol.Session)
-		run := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: task}}}, protocol.CallMetadata{IdempotencyKey: "run-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: task}}}, protocol.CallMetadata{IdempotencyKey: "run-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if run.Failure != nil {
 			t.Fatal(run.Failure)
 		}

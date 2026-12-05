@@ -47,7 +47,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 	activateHookProvider(t, runtime.api)
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Session startup hooks"}, "create-hook-session").(*protocol.Session)
 	start := func(key, prompt string) protocol.OperationResult {
-		return runtime.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+		return runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 			SessionID: session.ID,
 			Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: prompt}},
 		}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})

@@ -39,7 +39,7 @@ func TestTaskWorktreeCatalogExcludesRefusedGitRegistrations(t *testing.T) {
 	ctx := protocolLifecycleContext(t.Context())
 	request := protocol.CreateTaskWorktreeRequest{Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD"}
 	options := protocol.CallMetadata{IdempotencyKey: "task-refused-by-checkout-filter"}
-	refused := r.endpoint.Invoke(ctx, delivery.TaskWorktreesCreate, request, options)
+	refused := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesCreate, request, options)
 	if !errors.Is(refused.Failure, protocol.ErrVcsUnavailable) || !refused.Failure.RPCData().RecordedOutcome {
 		t.Errorf("native checkout refusal = %+v, %v; want a recorded Git failure", refused.Value, refused.Failure)
 	}
@@ -52,7 +52,7 @@ func TestTaskWorktreeCatalogExcludesRefusedGitRegistrations(t *testing.T) {
 	}
 
 	git("config", "--remove-section", section)
-	replayed := r.endpoint.Invoke(ctx, delivery.TaskWorktreesCreate, request, options)
+	replayed := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesCreate, request, options)
 	if replayed.Failure == nil || refused.Failure == nil || !reflect.DeepEqual(replayed.Failure.RPCData(), refused.Failure.RPCData()) {
 		t.Errorf("original key after repairing the filter = %+v, %v; want the original refusal", replayed.Value, replayed.Failure)
 	}
@@ -139,7 +139,7 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := protocol.TaskWorktreeRequest{ID: task.ID}
-	refusal := r.endpoint.Invoke(ctx, delivery.TaskWorktreesRelease, request, protocol.CallMetadata{
+	refusal := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesRelease, request, protocol.CallMetadata{
 		IdempotencyKey: "release-dirty-observed-worktree",
 	})
 	if !errors.Is(refusal.Failure, protocol.ErrRevisionConflict) {

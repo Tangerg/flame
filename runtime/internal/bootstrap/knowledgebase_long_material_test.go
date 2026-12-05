@@ -92,7 +92,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	request := knowledgebaseRequests(t, installed)
 	invoke := func(method string, input any, key string) protocol.OperationResult {
 		t.Helper()
-		return r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request(method, input), protocol.CallMetadata{
+		return r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, input), protocol.CallMetadata{
 			RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key,
 		})
 	}
@@ -173,7 +173,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	}
 	takeBatches()
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify the final clause"}, "session-long-material").(*protocol.Session)
-	run := r.endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
+	run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID,
 		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Inspect the final clause in the original."}},
 	}, protocol.CallMetadata{IdempotencyKey: "run-long-material", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})

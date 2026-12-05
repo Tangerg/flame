@@ -81,7 +81,7 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	if original := binding.Snapshot(); original.Method != method.Name() || original.Provider.InstallationID.String() != installed.ID || !original.Phase.WasDispatched() {
 		t.Fatalf("original completed Run command = %+v", original)
 	}
-	fake := runtime.endpoint.Invoke(ctx, delivery.PluginsCall, protocol.CallPluginRequest{
+	fake := runtime.Endpoint().Invoke(ctx, delivery.PluginsCall, protocol.CallPluginRequest{
 		Route: protocol.PluginCallRoute{
 			InstallationID: installed.ID, Digest: installed.Selected.Digest, Contribution: "contributor",
 			Contract: contract.Identity().String(), Method: method.Name(),

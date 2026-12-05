@@ -23,7 +23,7 @@ func TestPluginUninstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	const key = "uninstall-original-installation"
 
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	failed := r.endpoint.Invoke(t.Context(), delivery.PluginsUninstall, request, protocol.CallMetadata{
+	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, request, protocol.CallMetadata{
 		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
 	allowReceipt()
@@ -40,7 +40,7 @@ func TestPluginUninstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	if len(page.Data) != 0 {
 		t.Fatal("an acknowledged uninstall left the original installation")
 	}
-	missing := r.endpoint.Invoke(t.Context(), delivery.PluginsUninstall, request, protocol.CallMetadata{
+	missing := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, request, protocol.CallMetadata{
 		IdempotencyKey: "uninstall-absent-installation", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
 	if !errors.Is(missing.Failure, protocol.ErrPluginNotFound) {

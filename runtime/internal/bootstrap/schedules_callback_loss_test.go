@@ -83,22 +83,17 @@ func (w lostOpeningWriter) Write(body []byte) (int, error) {
 func poMCPOpenWithCallbackRPC(t *testing.T, cfg assemblyConfig, decorate func(http.Handler) http.Handler) *poMCPRuntime {
 	t.Helper()
 	host := assembleTestRuntime(t, cfg)
-	r := &poMCPRuntime{t: t, host: host}
+	r := &poMCPRuntime{t: t, Instance: host}
 	t.Cleanup(r.close)
 	api, err := pluginProtocolHandler(host, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: host.lifetime.context, IdempotencyStore: cfg.stores.Idempotency,
-		ValidateStorage: cfg.stores.ValidateDirectory,
-	})
-	if err != nil {
+	if err := host.bindEndpoint(api, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 		t.Fatal(err)
 	}
-	r.api, r.endpoint = api, endpoint
-	host.lifetime.delivery = endpoint
-	rpc, err := runtimehttp.NewRPCHandler(endpoint)
+	r.api = api
+	rpc, err := runtimehttp.NewRPCHandler(host.Endpoint())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +137,7 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	r.poMCPTools(server, ready)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{Enabled: true, ProjectId: &project.ID, Title: "original", Instructions: "captured input", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
 	request := scheduleRunRequest(r, saved.Id)
-	lost := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-core", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-core", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if lost.Failure == nil {
 		t.Fatal("lost Core acknowledgement became private success")
 	}
@@ -175,7 +170,7 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	policy = state.Policy
 	policy.Paused = false
 	r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "unpause-project")
-	refused := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "exceeds-project-budget", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	refused := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "exceeds-project-budget", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if refused.Failure == nil && refused.Value.(*protocol.CallPluginResponse).Failure == nil {
 		t.Fatal("a new event exceeded the Project's daily admission limit")
 	}
