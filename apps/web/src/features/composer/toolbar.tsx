@@ -58,7 +58,7 @@ const styles = stylex.create({
     minWidth: 0,
     alignItems: "center",
     gap: space.s0_5,
-    paddingInlineEnd: space.s1,
+    paddingInlineEnd: { default: space.s1, "@container composer (width < 480px)": 0 },
   },
   scope: {
     marginTop: space.s1,

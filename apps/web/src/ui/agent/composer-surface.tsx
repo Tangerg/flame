@@ -17,7 +17,9 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   footer: {
-    display: "grid",
+    display: { default: "grid", "@container composer (width < 480px)": "flex" },
+    flexWrap: "wrap",
+    alignItems: { default: null, "@container composer (width < 480px)": "center" },
     gridTemplateColumns: {
       default: "minmax(0, 1fr) auto",
       ":has([data-composer-steer])": {
@@ -27,12 +29,12 @@ const styles = stylex.create({
     },
     flexShrink: 0,
     gap: space.s1_5,
-    paddingRight: "var(--composer-footer-end)",
+    paddingInlineEnd: "var(--composer-footer-end)",
     paddingBottom: "var(--composer-footer)",
-    paddingLeft: "var(--composer-footer)",
+    paddingInlineStart: "var(--composer-footer)",
   },
   controls: {
-    display: "flex",
+    display: { default: "flex", "@container composer (width < 480px)": "contents" },
     minWidth: 0,
     flexWrap: "wrap",
     alignItems: "center",
@@ -42,8 +44,17 @@ const styles = stylex.create({
     display: "flex",
     maxWidth: "100%",
     alignItems: "end",
-    alignSelf: "end",
+    alignSelf: { default: "end", "@container composer (width < 480px)": "center" },
     justifySelf: "end",
+    justifyContent: "end",
+    marginInlineStart: { default: null, "@container composer (width < 480px)": "auto" },
+    flexBasis: {
+      default: null,
+      ":has([data-composer-steer])": {
+        default: null,
+        "@container composer (width < 480px)": "100%",
+      },
+    },
     gap: space.s1_5,
   },
 });

@@ -17,6 +17,14 @@ const chipStyles = stylex.create({
   chevron: { color: color.fgFaint },
   holds: { flexShrink: 0 },
   gives: { flexShrink: 1, minWidth: 0 },
+  wrapLabel: {
+    display: { default: null, "@container composer (width < 480px)": "-webkit-box" },
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 3,
+    whiteSpace: { default: "nowrap", "@container composer (width < 480px)": "normal" },
+    overflowWrap: "anywhere",
+    textAlign: "start",
+  },
   wide: { display: { default: "none", "@container composer (min-width: 480px)": "block" } },
 });
 
@@ -45,7 +53,11 @@ export function AgentComposerChip({
       <span {...stylex.props(chipStyles.leading)}>{leading}</span>
       <span
         data-slot="composer-chip-label"
-        {...stylex.props(vocab.truncate, labelVisibility === "wide" && chipStyles.wide)}
+        {...stylex.props(
+          vocab.truncate,
+          shrink === "gives" && chipStyles.wrapLabel,
+          labelVisibility === "wide" && chipStyles.wide,
+        )}
       >
         {label}
       </span>
