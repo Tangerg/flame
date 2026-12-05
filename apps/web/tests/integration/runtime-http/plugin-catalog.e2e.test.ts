@@ -36,8 +36,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       () => false,
     );
     const appearance = createAppearanceStore(() => localStorage);
-    const namespace = fixture.negotiated?.limits.idempotency.namespace;
-    if (!namespace) throw new Error("the Runtime store was not negotiated");
+    const namespace = fixture.negotiated.limits.idempotency.namespace;
     const installed = createInstalledPlugins(
       {
         client,

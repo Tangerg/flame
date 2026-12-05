@@ -671,8 +671,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         [...input],
       );
       const accepted = await steering;
-      const namespace = fixture.negotiated?.limits.idempotency.namespace;
-      if (!namespace) throw new Error("Runtime did not negotiate an idempotency namespace");
+      const namespace = fixture.negotiated.limits.idempotency.namespace;
       const query = {
         namespace,
         operation: "steer" as const,

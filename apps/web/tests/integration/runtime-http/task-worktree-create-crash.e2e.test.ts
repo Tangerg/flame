@@ -37,7 +37,6 @@ describe("task worktree creation after Runtime exit", () => {
         error: { data: { problem: { type: "idempotency_in_progress" } } },
       });
       expect((await git("worktree", "list", "--porcelain")).stdout).toBe(registered);
-      await fixture.client.close();
       await fixture.stopRuntimeProcess();
     } finally {
       await rename(offline, writer);
@@ -45,7 +44,7 @@ describe("task worktree creation after Runtime exit", () => {
 
     await git("commit", "--quiet", "--allow-empty", "-m", "new base");
     await fixture.startRuntimeProcess();
-    fixture.client = fixture.createRuntimeClient();
+
     const completed = (await call()) as { result: TaskWorktree };
     expect(completed).toMatchObject({ result: { base, available: true } });
     const checkout = gitIn(completed.result.workspace.path);
@@ -95,7 +94,7 @@ describe("task worktree creation after Runtime exit", () => {
     );
 
     await fixture.startRuntimeProcess();
-    fixture.client = fixture.createRuntimeClient();
+
     const listed = await fixture.client.workspaces.tasks.list();
     const created = listed.data.filter((task) => task.workspace.path === checkout);
     expect(created).toEqual([
@@ -117,10 +116,9 @@ describe("task worktree creation after Runtime exit", () => {
       });
     }
 
-    await fixture.client.close();
     await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
-    fixture.client = fixture.createRuntimeClient();
+
     expect((await fixture.client.runtime.discover()).capabilities.features.git?.enabled).toBe(
       false,
     );

@@ -343,12 +343,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     }
 
     await fixture.client.close();
-    fixture.client = undefined;
     await fixture.killRuntimeProcess();
     await fixture.startRuntimeProcess();
-    fixture.client = fixture.createRuntimeClient();
-    fixture.negotiated = (await fixture.client.runtime.discover()).capabilities;
-    await fixture.awaitManagedTools();
 
     await Promise.all(
       [...capturedSources.values()].map(({ server, count }) =>
@@ -483,7 +479,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     commands.replace();
     const runtime = new RuntimeAgentGateway(
       () => client,
-      { hasCapability: (feature) => fixture.negotiated?.features[feature]?.enabled === true },
+      { hasCapability: (feature) => fixture.negotiated.features[feature]?.enabled === true },
       createAgentSharedMaterial(),
       commands,
     );

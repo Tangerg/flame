@@ -15,7 +15,7 @@ import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
-  const fixture = useRuntimeFixture("providers");
+  const fixture = useRuntimeFixture("providers", { packages: ["providers"] });
 
   it("keeps working models selectable when another configured catalog fails, then recovers on refresh", async () => {
     const client = fixture.client;

@@ -216,8 +216,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       await original.close();
       expect(lost.attempts()).toBe(1);
       const [pending] = cold.plugins.commands();
-      const namespace = fixture.negotiated?.limits.idempotency.namespace;
-      if (pending?.state !== "recoverable" || !namespace)
+      const namespace = fixture.negotiated.limits.idempotency.namespace;
+      if (pending?.state !== "recoverable")
         throw new Error("expected the original recoverable plugin command");
       const retained = await cold.plugins.getCommand({ namespace, key: pending.idempotencyKey });
       expect(pending.binding).toEqual(retained.route);
@@ -298,8 +298,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
   }, 30_000);
 
   it("preserves caller-chosen keys for commands with identical input", async () => {
-    const namespace = fixture.negotiated?.limits.idempotency.namespace;
-    if (!namespace) throw new Error("expected the Runtime's idempotency namespace");
+    const namespace = fixture.negotiated.limits.idempotency.namespace;
     const installation = fixture.initialManagedInstallation("memory");
     const cwd = join(fixture.root, "explicit-command-keys");
     await mkdir(cwd);

@@ -164,11 +164,10 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     );
 
     const restart = async (executableSearchPath?: string) => {
-      await fixture.client.close();
       await fixture.stopRuntimeProcess();
       await fixture.startRuntimeProcess({ executableSearchPath });
-      fixture.client = fixture.createRuntimeClient();
-      return (await fixture.client.runtime.discover()).capabilities;
+
+      return fixture.negotiated;
     };
     const restricted = await restart("");
     expect(restricted.features.git?.enabled).toBe(false);

@@ -50,7 +50,7 @@ describe.each(operations)("Git worktree %s receipt after Runtime exit", (operati
       }
     });
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
-    fixture.client = fixture.createRuntimeClient();
+
     const discovery = await fixture.client.runtime.discover();
     expect(discovery.capabilities.features.git?.enabled).toBe(false);
     await expect(call()).resolves.toEqual(result);

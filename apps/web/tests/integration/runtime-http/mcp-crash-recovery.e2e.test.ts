@@ -80,11 +80,9 @@ describe("Runtime HTTP MCP crash recovery", () => {
 
     await fixture.killRuntimeProcess();
     await within(events.catch(() => undefined), "the killed Tool Run stream to settle");
-    await fixture.client.close();
-    fixture.client = undefined;
 
     await fixture.startRuntimeProcess();
-    fixture.client = fixture.createRuntimeClient();
+
     await expect(fixture.client.runs.get(runId)).resolves.toMatchObject({
       status: "finished",
       outcome: { type: "lost", loss: expect.objectContaining({ reason: expect.any(String) }) },

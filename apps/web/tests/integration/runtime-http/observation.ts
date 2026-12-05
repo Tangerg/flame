@@ -24,24 +24,9 @@ function testDeadline(
   detail: string,
   timeoutMilliseconds = defaultTestDeadlineMilliseconds,
 ): { promise: Promise<never>; release: () => void } {
-  let settled = false;
-  let release!: () => void;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const promise = new Promise<never>((resolve, reject) => {
-    release = () => {
-      if (settled) return;
-      settled = true;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
-      resolve(undefined as never);
-    };
-    timer = setTimeout(() => {
-      timer = undefined;
-      settled = true;
-      reject(new Error(`timed out waiting for ${detail}`));
-    }, timeoutMilliseconds);
-  });
-  return { promise, release };
+  const { promise, reject } = Promise.withResolvers<never>();
+  const timer = setTimeout(() => reject(new Error(`timed out waiting for ${detail}`)), timeoutMilliseconds);
+  return { promise, release: () => clearTimeout(timer) };
 }
 
 export async function within<T>(

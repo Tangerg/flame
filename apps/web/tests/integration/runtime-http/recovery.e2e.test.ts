@@ -627,14 +627,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
   it("reopens durable reads and event reconciliation after a Runtime process restart", async () => {
     const beforeRestart = await fixture.client.runtime.discover();
     const durable = await fixture.client.sessions.create({ title: "HTTP restart durability" });
-    await fixture.client.close();
-    fixture.client = undefined;
     await fixture.stopRuntimeProcess();
 
     await fixture.startRuntimeProcess();
-    fixture.client = fixture.createRuntimeClient();
-    fixture.negotiated = (await fixture.client.runtime.discover()).capabilities;
-    await fixture.awaitManagedTools();
 
     const afterRestart = await fixture.client.runtime.discover();
     expect(afterRestart).toMatchObject({
@@ -820,12 +815,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       cutpoint.release.resolve();
       fixture.providerGate = undefined;
       await within(killedStream, "the compacted Run stream to close after SIGKILL");
-      await fixture.client.close();
-      fixture.client = undefined;
 
       await fixture.startRuntimeProcess();
-      fixture.client = fixture.createRuntimeClient();
-      await fixture.awaitManagedTools();
+
       await expect(fixture.client.runs.get(runId)).resolves.toMatchObject({
         status: "finished",
         outcome: { type: "lost", loss: expect.objectContaining({ reason: expect.any(String) }) },
@@ -927,12 +919,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await within(gate.closed.promise, "the SIGKILL provider connection to close");
       gate.release.resolve();
       fixture.providerGate = undefined;
-      await fixture.client.close();
-      fixture.client = undefined;
 
       await fixture.startRuntimeProcess();
-      fixture.client = fixture.createRuntimeClient();
-      await fixture.awaitManagedTools();
 
       const afterKill = await fixture.client.runtime.discover();
       expect(afterKill).toMatchObject({

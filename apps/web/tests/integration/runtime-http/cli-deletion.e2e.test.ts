@@ -37,8 +37,7 @@ describe("Go CLI ↔ HTTP Runtime: session deletion settlement", () => {
   it("reports an expired deletion when the session still exists", async () => {
     const { database, home } = await openAuthoring();
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const limits = fixture.negotiated?.limits.idempotency;
-    if (!limits) throw new Error("Runtime omitted its idempotency limits");
+    const limits = fixture.negotiated.limits.idempotency;
     const earlier = {
       commandId: "cli_0123456789abcdef0123456789abcdef",
       sessionId: session.id,

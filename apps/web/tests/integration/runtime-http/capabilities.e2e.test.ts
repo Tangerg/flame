@@ -17,7 +17,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
   const fixture = useRuntimeFixture("capabilities", { isolationUnavailable: true });
 
   it("requires isolation for an explicit false patch before reserving its key", async () => {
-    expect(fixture.negotiated?.features.isolation?.enabled).toBe(false);
+    expect(fixture.negotiated.features.isolation?.enabled).toBe(false);
     const created = await fixture.client.sessions.create({ title: "Original session" });
     const sessionId = asSessionId(created.id);
     const headers = { [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID() };
@@ -223,15 +223,12 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
   const fixture = useRuntimeFixture("capability-replay");
 
   const restartRuntime = async (isolationUnavailable: boolean) => {
-    await fixture.client.close();
     await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess({ isolationUnavailable });
-    fixture.client = fixture.createRuntimeClient();
-    fixture.negotiated = (await fixture.client.runtime.discover()).capabilities;
   };
 
   it("retains the original command when Runtime refuses a replay before checking its receipt", async () => {
-    expect(fixture.negotiated?.features.isolation?.enabled).toBe(true);
+    expect(fixture.negotiated.features.isolation?.enabled).toBe(true);
     const created = await fixture.client.sessions.create({ title: "Before capability loss" });
     const sessionId = asSessionId(created.id);
     const params = {
@@ -272,7 +269,7 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
     expect(committed).toMatchObject({ title: params.title, revision: created.revision + 1 });
 
     await restartRuntime(true);
-    expect(fixture.negotiated?.features.isolation?.enabled).toBe(false);
+    expect(fixture.negotiated.features.isolation?.enabled).toBe(false);
     const restricted = openClient();
     try {
       const replay = retryOriginal(restricted);

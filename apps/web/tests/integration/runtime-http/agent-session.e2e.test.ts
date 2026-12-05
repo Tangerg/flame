@@ -517,7 +517,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
             true,
           );
           const receipt = await fixture.client.runs.getAcceptance({
-            namespace: fixture.negotiated!.limits.idempotency.namespace,
+            namespace: fixture.negotiated.limits.idempotency.namespace,
             key: submitted.idempotencyKey,
             operation: "steer",
           });

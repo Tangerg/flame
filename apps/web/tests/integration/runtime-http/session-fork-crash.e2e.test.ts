@@ -89,7 +89,7 @@ describe("independent Session fork commit", () => {
     );
 
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
-    fixture.client = fixture.createRuntimeClient();
+
     const discovery = await fixture.client.runtime.discover();
     expect(discovery.capabilities.features.git?.enabled).toBe(false);
     await fixture.client.sessions.delete(asSessionId(parent.id));
@@ -176,16 +176,15 @@ describe("independent Session fork admission", () => {
     await fixture.startRuntimeProcess({
       executableSearchPath: replacement + delimiter + (process.env.PATH ?? ""),
     });
-    fixture.client = fixture.createRuntimeClient();
+
     await expect(call()).resolves.toMatchObject({
       error: { data: { problem: { type: "idempotency_in_progress" } } },
     });
     await expect(stat(preview.destination.path)).rejects.toMatchObject({ code: "ENOENT" });
     expect((await fixture.client.sessions.list()).data.map(({ id }) => id)).toEqual([parent.id]);
-    await fixture.client.close();
     await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess();
-    fixture.client = fixture.createRuntimeClient();
+
     const child = (await fixture.client.sessions.list()).data.find(({ id }) => id !== parent.id);
     expect(child).toMatchObject({ title: "Parent", workspace: { ref: preview.destination } });
     await expect(call()).resolves.toMatchObject({

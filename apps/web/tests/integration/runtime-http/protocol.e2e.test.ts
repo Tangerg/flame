@@ -542,8 +542,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   });
 
   it("admits the same idempotency key through dispatch and receipt lookup", async () => {
-    const namespace = fixture.negotiated?.limits.idempotency.namespace;
-    if (!namespace) throw new Error("expected the Runtime's idempotency namespace");
+    const namespace = fixture.negotiated.limits.idempotency.namespace;
     const lookup = (key: string, operation: GetRunAcceptanceRequest["operation"] = "start") =>
       fixture.postRPC("runs.getAcceptance", { namespace, key, operation });
     const cancel = (key: string) =>
@@ -1145,7 +1144,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   }, 30_000);
 
   it("recovers a cold opening without turning the same input into a retry", async () => {
-    if (!fixture.negotiated) throw new Error("runtime client was not initialized");
     const session = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
       title: "cold accepted opening",
@@ -1190,7 +1188,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       expect(mutationStorage.size).toBe(1);
       const evidence = mutationStorage.snapshot();
       await first.close();
-      now += fixture.negotiated!.limits.idempotency.retentionSeconds * 1_000;
+      now += fixture.negotiated.limits.idempotency.retentionSeconds * 1_000;
       cold = createFlameClient(
         createHttpTransport({
           baseUrl: fixture.baseUrl,
