@@ -1,6 +1,10 @@
 {
   "link.openFailed": "リンクを開けませんでした。",
   "packages.installTitle": "プラグインをインストール",
+  "packages.advanced": "詳細設定と診断",
+  "packages.enabled": "有効",
+  "packages.openView": "開く",
+  "packages.id.label": "パッケージ ID",
   "packages.installedTitle": "インストール済みパッケージ",
   "packages.refreshError.title": "インストール済みパッケージを更新できませんでした",
   "packages.refreshError.sub": "前回読み込んだパッケージを表示しています。",

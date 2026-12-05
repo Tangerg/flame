@@ -1,6 +1,10 @@
 {
   "link.openFailed": "링크를 열 수 없습니다.",
   "packages.installTitle": "플러그인 설치",
+  "packages.advanced": "고급 설정 및 진단",
+  "packages.enabled": "활성화됨",
+  "packages.openView": "열기",
+  "packages.id.label": "패키지 ID",
   "packages.installedTitle": "설치된 패키지",
   "packages.refreshError.title": "설치된 패키지를 새로 고칠 수 없습니다",
   "packages.refreshError.sub": "마지막으로 불러온 패키지를 표시합니다.",

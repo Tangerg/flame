@@ -1,6 +1,10 @@
 {
   "link.openFailed": "無法開啟連結。",
   "packages.installTitle": "安裝外掛",
+  "packages.advanced": "進階與診斷",
+  "packages.enabled": "已啟用",
+  "packages.openView": "開啟",
+  "packages.id.label": "套件 ID",
   "packages.installedTitle": "已安裝的外掛",
   "packages.refreshError.title": "無法重新整理已安裝的外掛",
   "packages.refreshError.sub": "顯示上次載入的外掛。",

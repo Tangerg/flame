@@ -8,6 +8,26 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Installed plugins lead the management page (2026-12-06)
+
+Dark UI audit F23 reproduced against an installed Runtime catalog:
+an installation form and technical package IDs came before the
+capabilities people had already installed. The Settings page now starts
+with the installed catalog. A uniquely declared user-facing title takes
+precedence over its ID, and either can be used to filter. Each row
+shows its enablement; details retain the exact ID, source, digest and
+tracking mode. A uniquely registered workspace panel can be opened
+directly. Provider selection and client diagnostics are under Advanced;
+global failures and unresolved commands remain visible.
+
+Installation is a separate dialog with the existing trust, permission,
+and isolation controls. Dismissing it preserves the inspection draft.
+Chromium and signed Wails opened the real Schedules view from the
+installed row and returned to the same filtered list and trigger. The
+exact isolation-field search opened the installer and focused the
+unchecked checkbox without toggling it. Web typecheck, locale catalogs,
+bootstrap, production bundle, and Runtime package build passed.
+
 ## Delegated runs keep their own evidence (2026-12-06)
 
 Dark UI audit F12 reproduced with four real DeepSeek children of one

@@ -75,6 +75,19 @@ const pp = stylex.create({
 });
 
 export function PluginsPane() {
+  return (
+    <PackageManager
+      diagnostics={
+        <>
+          <SharedEffectSettings />
+          <ClientPluginDiagnostics />
+        </>
+      }
+    />
+  );
+}
+
+function ClientPluginDiagnostics() {
   const t = useT();
   const loaded = useLoadedPluginNames();
   const log = usePluginErrorStore((s) => s.log);
@@ -104,74 +117,70 @@ export function PluginsPane() {
     });
 
   return (
-    <>
-      <SharedEffectSettings />
-      <PackageManager />
-      <PanelSection
-        title={
-          <span ref={loadedRef} tabIndex={-1}>
-            {t("plugins.loadedTitle")}
-          </span>
-        }
-        aria-label={t("plugins.loadedTitle")}
-      >
-        <SettingsGroup hidden={!rows.length}>
-          {rows.map((name) => {
-            const errors = errorsByPlugin.get(name) ?? [];
-            const errCount = errors.length;
-            const open = expanded.has(name);
-            return (
-              <div
-                key={name}
-                role="group"
-                aria-label={name}
-                {...stylex.props(errCount > 0 && pp.faulted)}
-              >
-                <div {...stylex.props(pp.head)}>
-                  <div {...stylex.props(vocab.min)}>
-                    <div {...stylex.props(pp.name, ss.label, typeStep.uiMd)}>{name}</div>
-                    {errCount > 0 && (
-                      <TextButton
-                        tone="negative"
-                        onClick={() => toggle(name)}
-                        aria-expanded={open}
-                        title={open ? t("plugins.errorDetail.hide") : t("plugins.errorDetail.show")}
-                        {...stylex.props(vocab.afterLine)}
-                      >
-                        <Icon name="bug" size="xs" />
-                        {t("plugins.errors", { count: errCount })}
-                        <Icon name={open ? "chevron-up" : "chevron-down"} size="xs" />
-                      </TextButton>
-                    )}
-                  </div>
-                  <div {...stylex.props(vocab.lineTight)}>
-                    {errCount > 0 && (
-                      <Button
-                        variant="soft"
-                        size="sm"
-                        onClick={() => {
-                          clearFor(name);
-                          loadedRef.current?.focus({ preventScroll: true });
-                        }}
-                      >
-                        {t("plugins.clear")}
-                      </Button>
-                    )}
-                  </div>
+    <PanelSection
+      title={
+        <span ref={loadedRef} tabIndex={-1}>
+          {t("plugins.loadedTitle")}
+        </span>
+      }
+      aria-label={t("plugins.loadedTitle")}
+    >
+      <SettingsGroup hidden={!rows.length}>
+        {rows.map((name) => {
+          const errors = errorsByPlugin.get(name) ?? [];
+          const errCount = errors.length;
+          const open = expanded.has(name);
+          return (
+            <div
+              key={name}
+              role="group"
+              aria-label={name}
+              {...stylex.props(errCount > 0 && pp.faulted)}
+            >
+              <div {...stylex.props(pp.head)}>
+                <div {...stylex.props(vocab.min)}>
+                  <div {...stylex.props(pp.name, ss.label, typeStep.uiMd)}>{name}</div>
+                  {errCount > 0 && (
+                    <TextButton
+                      tone="negative"
+                      onClick={() => toggle(name)}
+                      aria-expanded={open}
+                      title={open ? t("plugins.errorDetail.hide") : t("plugins.errorDetail.show")}
+                      {...stylex.props(vocab.afterLine)}
+                    >
+                      <Icon name="bug" size="xs" />
+                      {t("plugins.errors", { count: errCount })}
+                      <Icon name={open ? "chevron-up" : "chevron-down"} size="xs" />
+                    </TextButton>
+                  )}
                 </div>
-                {open && errCount > 0 && (
-                  <div {...stylex.props(pp.errors)}>
-                    {errors.map((err) => (
-                      <ErrorEntry key={err.id} err={err} />
-                    ))}
-                  </div>
-                )}
+                <div {...stylex.props(vocab.lineTight)}>
+                  {errCount > 0 && (
+                    <Button
+                      variant="soft"
+                      size="sm"
+                      onClick={() => {
+                        clearFor(name);
+                        loadedRef.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      {t("plugins.clear")}
+                    </Button>
+                  )}
+                </div>
               </div>
-            );
-          })}
-        </SettingsGroup>
-      </PanelSection>
-    </>
+              {open && errCount > 0 && (
+                <div {...stylex.props(pp.errors)}>
+                  {errors.map((err) => (
+                    <ErrorEntry key={err.id} err={err} />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </SettingsGroup>
+    </PanelSection>
   );
 }
 

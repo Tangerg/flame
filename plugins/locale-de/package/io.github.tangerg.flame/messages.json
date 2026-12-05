@@ -1,6 +1,10 @@
 {
   "link.openFailed": "Der Link konnte nicht geöffnet werden.",
   "packages.installTitle": "Plugin installieren",
+  "packages.advanced": "Erweitert und Diagnose",
+  "packages.enabled": "Aktiviert",
+  "packages.openView": "Öffnen",
+  "packages.id.label": "Paket-ID",
   "packages.installedTitle": "Installierte Pakete",
   "packages.refreshError.title": "Installierte Pakete konnten nicht aktualisiert werden",
   "packages.refreshError.sub": "Die zuletzt geladenen Pakete werden angezeigt.",

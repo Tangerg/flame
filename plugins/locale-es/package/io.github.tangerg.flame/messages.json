@@ -1,6 +1,10 @@
 {
   "link.openFailed": "No se pudo abrir el enlace.",
   "packages.installTitle": "Instalar un plugin",
+  "packages.advanced": "Avanzado y diagnóstico",
+  "packages.enabled": "Habilitado",
+  "packages.openView": "Abrir",
+  "packages.id.label": "ID del paquete",
   "packages.installedTitle": "Paquetes instalados",
   "packages.refreshError.title": "No se pudieron actualizar los paquetes instalados",
   "packages.refreshError.sub": "Se muestran los últimos paquetes cargados.",

@@ -1,6 +1,10 @@
 {
   "link.openFailed": "无法打开链接。",
   "packages.installTitle": "安装插件",
+  "packages.advanced": "高级与诊断",
+  "packages.enabled": "已启用",
+  "packages.openView": "打开",
+  "packages.id.label": "包 ID",
   "packages.installedTitle": "已安装的插件",
   "packages.refreshError.title": "无法刷新已安装的插件",
   "packages.refreshError.sub": "显示上次加载的插件。",

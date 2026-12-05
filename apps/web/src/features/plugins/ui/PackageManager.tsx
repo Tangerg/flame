@@ -1,17 +1,22 @@
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { checkRequest, pluginContract, RpcProtocolError } from "@flame/runtime-client";
 import { parseJSON } from "@frame/sdk/json";
-import { useRef, useState, type RefObject } from "react";
+import { use, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { z } from "zod";
 import {
+  type PluginClientComponent,
   type PluginDiagnostic,
   type PluginInstallation,
   type PluginRealization,
   type PluginReleaseRef,
   type PluginRequest,
 } from "@flame/runtime-client/wire";
-import { useT, type MessageKey, type Translate } from "@/lib/i18n/index";
+import { useLocale, useT, type MessageKey, type Translate } from "@/lib/i18n/index";
+import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useWorkspaceViews } from "@/features/workspace/public/views";
+import { openWorkspaceView } from "@/features/workspace/public/navigation";
 import { useCodeActionLabels } from "@/ui/index";
 import { DataError, DataView, SkeletonList } from "@/ui/index";
 import {
@@ -25,6 +30,7 @@ import {
   Facts,
   Hang,
   Metadata,
+  ModalDialog,
   PanelSection,
   RecordGroup,
   RecordSummary,
@@ -33,12 +39,18 @@ import {
   Toolbar,
   SystemMessage,
   TextEditorDialog,
+  useContentVisible,
 } from "@flame/ui";
 import { layout, rowInset, space } from "@flame/ui/tokens.stylex";
-import { REQUIRE_ISOLATION_FIELD, useSettingsField } from "@/features/settings/public/fieldFocus";
+import {
+  REQUIRE_ISOLATION_FIELD,
+  SettingsFieldFocus,
+  useSettingsField,
+} from "@/features/settings/public/fieldFocus";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { failureText } from "@/lib/rpcErrors";
 import {
+  packageScopedId,
   type PackageOperations,
   type PackageRealizationFailure,
   usePackages,
@@ -49,16 +61,6 @@ import { PointInspection } from "@/features/plugins/ui/PointInspection";
 import { PendingCommands } from "@/features/plugins/ui/PendingCommands";
 import { pointMetadata } from "@/features/plugins/adapters/pointContracts";
 const styles = stylex.create({
-  install: {
-    display: "grid",
-    gridTemplateColumns: {
-      default: "minmax(0,1fr) auto",
-      "@container (max-width: 440px)": "minmax(0,1fr)",
-    },
-    alignItems: "start",
-    gap: space.s2,
-    minWidth: 0,
-  },
   // Warnings stay visible below a collapsed release, on the row's text edge.
   notices: {
     display: "grid",
@@ -100,23 +102,33 @@ const EDIT_SAVE: Record<PackageEdit["type"], MessageKey> = {
   stage: "packages.stage",
 };
 
-function InstallFeedback({
-  error,
-  installed,
-  realization,
+function IsolationPreference({
+  checked,
+  disabled,
+  onCheckedChange,
 }: {
-  error: string;
-  installed: string | undefined;
-  realization: ReturnType<ReturnType<typeof useInstalledPlugins>["useFailure"]>;
+  checked: boolean;
+  disabled: boolean;
+  onCheckedChange: (value: boolean) => void;
 }) {
-  const t = useT();
-  return (
-    <>
-      {error && <SystemMessage variant="warning">{error}</SystemMessage>}
-      {installed && <SystemMessage>{t("packages.installed", { name: installed })}</SystemMessage>}
-      {realization && <RealizationFailure failure={realization} />}
-    </>
-  );
+  const field = useSettingsField(REQUIRE_ISOLATION_FIELD);
+  return <Checkbox {...field} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />;
+}
+
+function packagePresentation(installation: PluginInstallation, locale: string) {
+  const only = (placement: PluginClientComponent["placement"]) => {
+    const entries = installation.selected.components.filter((item) => item.placement === placement);
+    return entries.length === 1 ? entries[0] : undefined;
+  };
+  const view = only("workspaceView");
+  const { components, locales } = installation.selected;
+  const component =
+    only("settingsPane") ?? view ?? (components.length === 1 ? components[0] : undefined);
+  const language = locales.length === 1 ? locales[0] : undefined;
+  const name = component
+    ? presentationTitle(component.title, component.localizedTitles ?? {}, locale)
+    : (language?.title ?? installation.selected.name);
+  return { name, viewId: view ? packageScopedId(installation.id, view.id) : undefined };
 }
 
 // A failed refresh keeps the listed packages and offers a retry above them.
@@ -149,11 +161,20 @@ function CatalogRefreshFailure({
   );
 }
 
-export function PackageManager() {
+export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const packages = useInstalledPlugins();
-  const isolationField = useSettingsField(REQUIRE_ISOLATION_FIELD);
+  const workspace = useWorkspace();
+  const locale = useLocale();
   const t = useT();
   const catalog = usePackages();
+  const workspaceViewIds = new Set(useWorkspaceViews().map((view) => view.id));
+  const visible = useContentVisible();
+  const attention = use(SettingsFieldFocus);
+  const installTrigger = useRef<HTMLButtonElement>(null);
+  const sourceRef = useRef<HTMLInputElement>(null);
+  const [installIntent, setInstallIntent] = useState<"manual" | "field" | null>(null);
+  if (attention?.key === REQUIRE_ISOLATION_FIELD && installIntent !== "field")
+    setInstallIntent("field");
   const catalogTitle = useRef<HTMLSpanElement>(null);
   const filterInput = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState("");
@@ -170,7 +191,10 @@ export function PackageManager() {
   const [installed, setInstalled] = useState<{ signal: AbortSignal; installationId: string }>();
   const installedId =
     installed?.signal === operations?.signal ? installed?.installationId : undefined;
-  const installedName = catalog.data?.find((item) => item.id === installedId)?.selected.name;
+  const installedRelease = catalog.data?.find((item) => item.id === installedId);
+  const installedName = installedRelease
+    ? packagePresentation(installedRelease, locale).name
+    : installedId;
   const { feedback, reset, run } = useAsyncFeedback(operations?.signal);
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
@@ -187,56 +211,19 @@ export function PackageManager() {
   };
   return (
     <>
-      <PanelSection title={t("packages.installTitle")} description={t("packages.trust")}>
-        <div {...stylex.props(styles.install)}>
-          <Hang>
-            <TextField
-              font="mono"
-              aria-label={t("packages.source")}
-              placeholder={t("packages.source")}
-              value={source}
-              onChange={(event) => {
-                reset();
-                setInstalled(undefined);
-                setDraft({ ...draft, source: event.target.value });
-              }}
-              pending={busy}
-            />
-          </Hang>
-          <Button
-            variant="primary"
-            pending={busy}
-            aria-busy={busy || undefined}
-            disabled={!source || !operations}
-            onClick={() => void install()}
-          >
-            {t("packages.install")}
-          </Button>
-        </div>
-        <Checkbox
-          label={isolationField.label}
-          ref={isolationField.ref}
-          checked={isolated}
-          disabled={busy || !operations}
-          onCheckedChange={(isolated) => {
-            reset();
-            setInstalled(undefined);
-            setDraft({ ...draft, isolated });
-          }}
-        />
-        <InstallFeedback
-          error={error}
-          installed={installedName ?? installedId}
-          realization={realization}
-        />
-      </PanelSection>
       <PanelSection
         title={
           <span ref={catalogTitle} tabIndex={-1}>
             {t("packages.installedTitle")}
           </span>
         }
+        actions={
+          <Button ref={installTrigger} variant="soft" size="sm" onClick={() => setInstallIntent("manual")}>
+            {t("packages.installTitle")}
+          </Button>
+        }
       >
+        {realization && <RealizationFailure failure={realization} />}
         {retained && catalog.error != null && (
           <CatalogRefreshFailure catalog={catalog} focusTarget={catalogTitle} />
         )}
@@ -249,10 +236,20 @@ export function PackageManager() {
         >
           {(rows) => {
             if (!operations) return null;
-            const entries = rows.map((installation) => ({
-              installation,
-              visible: installation.selected.name.toLowerCase().includes(needle),
-            }));
+            const entries = rows.map((installation) => {
+              const { name, viewId } = packagePresentation(installation, locale);
+              const openable = viewId && workspaceViewIds.has(viewId);
+              return {
+                installation,
+                name,
+                onOpen: openable
+                  ? (origin: HTMLElement) => openWorkspaceView(workspace, viewId, origin)
+                  : undefined,
+                visible: [name, installation.selected.name].some((value) =>
+                  value.toLowerCase().includes(needle),
+                ),
+              };
+            });
             const hasMatches = entries.some(({ visible }) => visible);
             return (
               <>
@@ -288,11 +285,13 @@ export function PackageManager() {
                   )}
                 </div>
                 <RecordGroup variant="list" hidden={!hasMatches}>
-                  {entries.map(({ installation, visible }) => (
+                  {entries.map(({ installation, name, onOpen, visible }) => (
                     <ContentVisibility key={installation.id} visible={visible}>
                       <PackageRow
                         hidden={!visible}
                         installation={installation}
+                        name={name}
+                        onOpen={onOpen}
                         operations={operations}
                         refresh={catalog.refetch}
                       />
@@ -304,10 +303,61 @@ export function PackageManager() {
           }}
         </DataView>
       </PanelSection>
-      {operations && catalog.data && (
-        <ProviderSelections installations={catalog.data} operations={operations} />
-      )}
       {operations && <PendingCommands operations={operations} />}
+      <Disclosure title={t("packages.advanced")} keepMounted>
+        {operations && catalog.data && (
+          <ProviderSelections installations={catalog.data} operations={operations} />
+        )}
+        {diagnostics}
+      </Disclosure>
+      <ModalDialog
+        open={visible && installIntent !== null}
+        onOpenChange={(open) => {
+          if (!open) setInstallIntent(null);
+        }}
+        title={t("packages.installTitle")}
+        description={t("packages.trust")}
+        closeLabel={t("common.close")}
+        initialFocus={installIntent === "field" && operations && !busy ? false : sourceRef}
+        finalFocus={installTrigger}
+        footer={
+          <Button
+            variant="primary"
+            pending={busy}
+            disabled={!source || !operations}
+            onClick={() => void install()}
+          >
+            {t("packages.install")}
+          </Button>
+        }
+      >
+        <TextField
+          ref={sourceRef}
+          font="mono"
+          aria-label={t("packages.source")}
+          placeholder={t("packages.source")}
+          value={source}
+          onChange={(event) => {
+            reset();
+            setInstalled(undefined);
+            setDraft({ ...draft, source: event.target.value });
+          }}
+          pending={busy}
+        />
+        <IsolationPreference
+          checked={isolated}
+          disabled={busy || !operations}
+          onCheckedChange={(isolated) => {
+            reset();
+            setInstalled(undefined);
+            setDraft({ ...draft, isolated });
+          }}
+        />
+        {error && <SystemMessage variant="warning">{error}</SystemMessage>}
+        {installedName && (
+          <SystemMessage>{t("packages.installed", { name: installedName })}</SystemMessage>
+        )}
+      </ModalDialog>
     </>
   );
 }
@@ -376,11 +426,15 @@ function editContext(t: Translate, edit: PackageEdit): string {
 function PackageRow({
   hidden,
   installation,
+  name,
+  onOpen,
   operations,
   refresh,
 }: {
   hidden: boolean;
   installation: PluginInstallation;
+  name: string;
+  onOpen?: (origin: HTMLElement) => void;
   operations: PackageOperations;
   refresh: () => Promise<unknown>;
 }) {
@@ -391,7 +445,7 @@ function PackageRow({
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
   const request = { installationId: installation.id, digest: installation.selected.digest };
-  const identity = { name: installation.selected.name, version: installation.selected.version };
+  const identity = { name, version: installation.selected.version };
   const configureLabel = t("packages.configure");
   const actionsLabel = t("packages.actions");
   const { followCatalog, staged } = installation;
@@ -447,8 +501,12 @@ function PackageRow({
         variant="row"
         title={
           <RecordSummary
-            title={installation.selected.name}
-            status={enabled ? undefined : <Badge tone="neutral">{t("packages.disabled")}</Badge>}
+            title={name}
+            status={
+              <Badge tone={enabled ? "success" : "neutral"}>
+                {t(enabled ? "packages.enabled" : "packages.disabled")}
+              </Badge>
+            }
             description={identity.version || undefined}
           />
         }
@@ -459,6 +517,16 @@ function PackageRow({
         }
         actions={
           <Toolbar label={actionsLabel}>
+            {onOpen && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={packageActionLabel(t, t("packages.openView"), identity)}
+                onClick={(event) => onOpen(event.currentTarget)}
+              >
+                {t("packages.openView")}
+              </Button>
+            )}
             {configurable && (
               <Button
                 variant="soft"
@@ -547,6 +615,7 @@ function PackageRow({
       >
         <Facts
           values={[
+            [t("packages.id.label"), installation.selected.name],
             [
               t("packages.profile"),
               t(installation.selected.isolated ? "packages.isolated" : "packages.standard"),
