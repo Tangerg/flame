@@ -110,7 +110,7 @@ export function ScheduleRow({
             <RecordExcerpt>{item.instructions}</RecordExcerpt>
           )
         }
-        actions={
+        titleActions={
           <ActionMenu
             label={t("actions.more", { name: title })}
             disabled={disabled}

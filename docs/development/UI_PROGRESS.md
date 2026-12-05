@@ -162,6 +162,22 @@ without deleting the session. The full table focused its reader and Escape
 restored the inline trigger. Bootstrap projections and the 26 production
 bundle checks passed.
 
+## Schedule actions align with the title (2026-12-05)
+
+Dark UI audit N04 reproduced in the installed Schedules view: with a two-line
+excerpt, the menu center fell 22.13 px below its title at Interface size 14
+and 28.34 px at size 18. `RecordHeading` now offers a title action slot
+above the description; the schedule menu centers on the full title block
+when it wraps. Switches and other full-record actions keep the separate
+whole-heading slot.
+
+In Chromium the short- and long-excerpt menus stayed within 0.01 px of their
+titles at both sizes. The title could wrap across four lines at 550 px without
+clipping the menu. Escape returned focus in Chromium and signed Wails. All three
+test schedules stayed paused; a deliberate **Run now** returned a real DeepSeek
+reply through the resulting conversation. The packed UI consumer, Web and plugin
+typechecks, plugin resources, boundaries, Runtime build and Web artifacts passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact

@@ -86,6 +86,13 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: space.s2,
   },
+  headingTitleRow: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "center",
+    columnGap: layout.contentGap,
+  },
+  headingTitleLabels: { flexWrap: "nowrap" },
   // A heading holding a switch or small button keeps the pitch of one holding an md field.
   actions: {
     display: "flex",
@@ -294,21 +301,38 @@ export function RecordHeading({
   title,
   description,
   status,
+  titleActions,
   actions,
 }: {
   title: ReactNode;
   description?: ReactNode;
   status?: ReactNode;
+  titleActions?: ReactNode;
   actions?: ReactNode;
 }) {
   const Tag = useHeadingTag();
+  const titleLine = (
+    <div
+      {...stylex.props(
+        styles.headingLine,
+        Boolean(titleActions) && styles.headingTitleLabels,
+      )}
+    >
+      <Tag {...stylex.props(styles.title, type.uiMd)}>{title}</Tag>
+      {status}
+    </div>
+  );
   return (
     <div {...stylex.props(styles.heading)}>
       <div {...stylex.props(styles.headingCopy)}>
-        <div {...stylex.props(styles.headingLine)}>
-          <Tag {...stylex.props(styles.title, type.uiMd)}>{title}</Tag>
-          {status}
-        </div>
+        {titleActions ? (
+          <div {...stylex.props(styles.headingTitleRow)}>
+            {titleLine}
+            <div {...stylex.props(styles.actions)}>{titleActions}</div>
+          </div>
+        ) : (
+          titleLine
+        )}
         {description && (
           <p {...stylex.props(styles.summaryDescription, type.uiSm)}>
             {description}

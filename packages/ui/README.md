@@ -268,12 +268,12 @@ row's visible title leans on that row (a count under a server name), `label`
 gives the trigger an accessible name that contains the visible title and the
 row's identity.
 
-`RecordHeading` groups identity, state and the main action. The title and status
-form one wrapping line, and the description beneath it completes one copy column;
-the actions sit beside that column on its center line and wrap beneath once it
-falls below its `12rem` basis. The actions column is at least an md control tall,
-so a heading holding a switch or small button keeps the pitch of a row holding
-an md field. Long prose in a description (schedule instructions, MCP tool
+`RecordHeading` groups identity, state and the main action. Use `titleActions`
+for compact controls that should stay centered beside the title block, even
+when the title wraps or the description grows. Use `actions` for controls
+such as switches that sit centered beside the full title-and-description
+column and wrap below it once the column falls below its `12rem` basis.
+The actions are at least an md control tall. Long prose in a description (schedule instructions, MCP tool
 descriptions) goes through `RecordExcerpt`: collapsed whitespace and two visible
 lines, with the whole text kept for assistive technology. `Disclosure` owns a
 full-width expanding panel with an optional adjacent action slot. The growing
