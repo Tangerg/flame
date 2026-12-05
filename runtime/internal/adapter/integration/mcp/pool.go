@@ -106,9 +106,15 @@ func (p *Pool) Probe(ctx context.Context, server mcpserver.Server) error {
 	return p.inner.probe(ctx, ServerConfig{Server: server})
 }
 
-func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID) (*launchPermit, error) {
+func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID, original *installedObservation) (*launch, error) {
 	if _, managed := name.Origin().Installation(); managed {
-		value, err := p.installed.acquire(ctx, name)
+		var value *installedSession
+		var err error
+		if original != nil {
+			value, err = original.acquire(ctx)
+		} else {
+			value, err = p.installed.acquire(ctx, name)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -119,7 +125,7 @@ func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID) (*launch
 		if !found {
 			return nil, errors.Join(ErrUnavailable, value.close())
 		}
-		return &launchPermit{claim: &launchClaim{pending: &launch{config: ServerConfig{Server: server}, managed: value, retire: value.close}}}, nil
+		return &launch{config: ServerConfig{Server: server}, managed: value}, nil
 	}
 	connection, err := p.registry.Connection(ctx, name)
 	if err != nil {
@@ -128,7 +134,7 @@ func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID) (*launch
 		}
 		return nil, err
 	}
-	return newLaunch(ServerConfig{Server: connection.Server}, nil, nil, admission{})
+	return &launch{config: ServerConfig{Server: connection.Server}}, nil
 }
 
 func (p *Pool) Refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error {
@@ -254,7 +260,7 @@ func (p *Pool) SessionActor(ctx context.Context, id mcpserver.ID, expected *sdk.
 	if borrowed == nil || borrowed.managed == nil || borrowed.session != expected || borrowed.ctx.Err() != nil || ctx.Err() != nil {
 		return operation.Actor{}, ErrUnavailable
 	}
-	actor := borrowed.managed.actor()
+	actor := borrowed.managed.projection.actor
 	installation, managed := id.Origin().Installation()
 	if !managed || actor.InstallationID() != installation || actor.Server() != id.Name() {
 		return operation.Actor{}, ErrUnavailable

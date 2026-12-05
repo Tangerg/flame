@@ -25,7 +25,7 @@ func (c *connections) statuses() []mcpserver.ConnectionStatus {
 			failure = configuredServer.failure
 		}
 		out = append(out, mcpserver.ConnectionStatus{
-			Server:    configuredServer.name(),
+			Server:    configuredServer.id,
 			State:     state,
 			Failure:   failure,
 			ToolCount: len(configuredServer.tools),
@@ -40,7 +40,7 @@ func (c *connections) detach(name mcpserver.ID) error {
 		c.mu.Unlock()
 		return errConnectionsClosed
 	}
-	if index := slices.IndexFunc(c.servers, func(s *server) bool { return s.name() == name }); index >= 0 {
+	if index := slices.IndexFunc(c.servers, func(s *server) bool { return s.id == name }); index >= 0 {
 		c.removeLocked(c.servers[index])
 	}
 	c.mu.Unlock()

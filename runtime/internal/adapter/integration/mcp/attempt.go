@@ -24,6 +24,13 @@ const (
 	connectForUse
 )
 
+type launchSource func(context.Context, mcpserver.ID, *installedObservation) (*launch, error)
+
+type launch struct {
+	config  ServerConfig
+	managed *installedSession
+}
+
 type connectionPlan struct {
 	id            mcpserver.ID
 	accepts       func(mcpserver.Server) bool
@@ -37,7 +44,7 @@ type attempt struct {
 	target    *server
 	ctx       context.Context
 	cancel    context.CancelFunc
-	resolve   func(context.Context, mcpserver.ID) (*launchPermit, error)
+	resolve   func(context.Context) (*launch, error)
 	plan      connectionPlan
 	withdrawn *sessionCloseAttempt
 	start     chan struct{}
@@ -46,31 +53,30 @@ type attempt struct {
 	err       error
 }
 
-func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server, resolve func(context.Context, mcpserver.ID) (*launchPermit, error), policy connectionPolicy) (*attempt, error) {
+func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server, resolve launchSource, policy connectionPolicy) (*attempt, error) {
 	target = target.Clone()
 	plan := connectionPlan{
 		id: target.ID(), accepts: target.SameConnection,
 		launch: (*connections).configure, superseded: errSourceWithdrawn,
 	}
-	return c.begin(ctx, plan, resolve, func(current *server) bool {
+	return c.begin(ctx, plan, resolve, func(current *server) (bool, *installedObservation) {
 		if policy == replaceConnection {
-			return false
+			return true, nil
 		}
 		if policy == connectForUse {
-			// A fresh call may replace a proven session exit. Installation reconciliation
-			// still owns the initial eager connection and configuration refusals.
-			if current != nil && current.attempt == nil && errors.Is(current.cause, errSessionEnded) && current.config.SameConnection(target) {
-				return false
+			// A transport exit releases the process, never the original choice of collaborators.
+			if current != nil && current.attempt == nil && current.resume != nil && current.config.SameConnection(target) {
+				return true, current.resume
 			}
 			if !target.OnDemand {
-				return true
+				return false, nil
 			}
 		}
-		return current != nil && current.matchesConnection(target)
+		return current == nil || !current.matchesConnection(target), nil
 	})
 }
 
-func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, recipient framevalue.Digest, resolve func(context.Context, mcpserver.ID) (*launchPermit, error)) (*attempt, error) {
+func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, recipient framevalue.Digest, resolve launchSource) (*attempt, error) {
 	if recipient.IsZero() {
 		return nil, errors.New("mcp: authorization requires an admitted recipient")
 	}
@@ -86,7 +92,7 @@ func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, rec
 	}, resolve, nil)
 }
 
-func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve func(context.Context, mcpserver.ID) (*launchPermit, error), keep func(*server) bool) (*attempt, error) {
+func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve launchSource, choose func(*server) (bool, *installedObservation)) (*attempt, error) {
 	name := plan.id
 	if ctx == nil || resolve == nil {
 		return nil, errors.New("mcp: attempt context and configuration source are required")
@@ -103,8 +109,13 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve fu
 		return nil, err
 	}
 	target := c.find(name)
-	if keep != nil && keep(target) {
-		return nil, nil
+	var original *installedObservation
+	if choose != nil {
+		var start bool
+		start, original = choose(target)
+		if !start {
+			return nil, nil
+		}
 	}
 	if target == nil {
 		target = &server{id: name}
@@ -120,9 +131,10 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve fu
 		cancelCause(nil)
 	}
 	attempt := &attempt{
-		owner: c, target: target, ctx: ctx, cancel: cancel, resolve: resolve,
-		plan:  plan,
-		start: make(chan struct{}), done: make(chan struct{}),
+		owner: c, target: target, ctx: ctx, cancel: cancel,
+		resolve: func(ctx context.Context) (*launch, error) { return resolve(ctx, name, original) },
+		plan:    plan,
+		start:   make(chan struct{}), done: make(chan struct{}),
 	}
 	target.attempt = attempt
 	if !plan.retainSession || target.session == nil || !plan.accepts(target.config) {
@@ -154,7 +166,7 @@ func (a *attempt) run() {
 	defer a.cancel()
 	a.err = a.execute()
 	if a.err != nil && !errors.Is(a.err, context.Canceled) {
-		slog.ErrorContext(a.ctx, "mcp: connection attempt failed", telemetry.MCPServer(a.target.name().String()), telemetry.Error(a.err))
+		slog.ErrorContext(a.ctx, "mcp: connection attempt failed", telemetry.MCPServer(a.target.id.String()), telemetry.Error(a.err))
 	}
 	c := a.owner
 	c.mu.Lock()
@@ -204,16 +216,17 @@ func (a *attempt) connect() (err error) {
 	if err := c.cancellationErr(a.ctx); err != nil {
 		return errors.Join(closeErr, err)
 	}
-	input, err := a.resolve(a.ctx, a.target.name())
-	if err != nil {
-		return errors.Join(closeErr, err, input.Close())
-	}
-	prepared, err := input.take()
+	prepared, err := a.resolve(a.ctx)
 	if err != nil {
 		return errors.Join(closeErr, err)
 	}
-	defer func() { err = errors.Join(closeErr, err, prepared.close()) }()
-	if prepared.config.ID() != a.target.name() {
+	defer func() {
+		if prepared.managed != nil {
+			err = errors.Join(err, prepared.managed.close())
+		}
+		err = errors.Join(closeErr, err)
+	}()
+	if prepared.config.ID() != a.target.id {
 		return errors.New("mcp: connection configuration source changed identity")
 	}
 	if !a.plan.accepts(prepared.config.Server) {
@@ -223,7 +236,7 @@ func (a *attempt) connect() (err error) {
 }
 
 func (c *connections) currentAttempt(attempt *attempt) bool {
-	return c.find(attempt.target.name()) == attempt.target && attempt.target.attempt == attempt
+	return c.find(attempt.target.id) == attempt.target && attempt.target.attempt == attempt
 }
 
 func (c *connections) failAttempt(attempt *attempt, failure mcpserver.ConnectionFailure, cause error) {

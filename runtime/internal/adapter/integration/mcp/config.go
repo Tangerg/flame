@@ -63,22 +63,15 @@ func dial(
 	ctx context.Context,
 	lifetime context.Context,
 	client *sdk.Client,
-	input *launch,
+	config ServerConfig,
 	handshake time.Duration,
-) (_ *sdk.ClientSession, _ sessionCleanup, err error) {
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, input.close())
-		}
-	}()
-	if err := input.config.Validate(); err != nil {
+) (*sdk.ClientSession, sessionCleanup, error) {
+	if err := config.Validate(); err != nil {
 		return nil, nil, err
 	}
-	connection := &dialedConnection{client: client, input: input}
+	connection := &dialedConnection{client: client, config: config}
 	session, cancelLifetime, err := connectSession(ctx, lifetime, handshake, connection.connect)
-	retire := input.retire
-	input.retire = nil
-	cleanup := connection.cleanup(retire, cancelLifetime)
+	cleanup := connection.cleanup(cancelLifetime)
 	if err != nil {
 		return nil, nil, errors.Join(err, cleanup())
 	}
@@ -87,12 +80,12 @@ func dial(
 
 type dialedConnection struct {
 	client  *sdk.Client
-	input   *launch
+	config  ServerConfig
 	command *exec.Cmd
 }
 
 func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, error) {
-	cfg := d.input.config
+	cfg := d.config
 	switch connection := cfg.Connection.(type) {
 	case mcpserver.HTTPConnection:
 		httpClient, err := endpointHTTPClient(ctx, connection, cfg.oauth)
@@ -107,13 +100,9 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 		}
 		return d.client.Connect(ctx, transport, nil)
 	case mcpserver.StdioConnection:
-		stdio := d.input.stdio
-		if stdio == nil {
-			stdio = &stdioLaunch{Command: connection.Command, Args: connection.Args, Env: connection.Env, Dir: connection.Dir}
-		}
-		cmd := exec.CommandContext(ctx, stdio.Command, stdio.Args...)
-		cmd.Env = processEnvironment(stdio.Env)
-		cmd.Dir = stdio.Dir
+		cmd := exec.CommandContext(ctx, connection.Command, connection.Args...)
+		cmd.Env = processEnvironment(connection.Env)
+		cmd.Dir = connection.Dir
 		procgroup.Prepare(cmd)
 		cmd.Cancel = func() error { return procgroup.Stop(cmd) }
 		d.command = cmd
@@ -123,15 +112,8 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 	}
 }
 
-func (d *dialedConnection) cleanup(retire sessionCleanup, cancelLifetime context.CancelFunc) sessionCleanup {
-	return func() (err error) {
-		if retire != nil {
-			defer func() {
-				if retireErr := retire(); retireErr != nil {
-					err = errors.Join(err, fmt.Errorf("mcp: retire launch resource: %w", retireErr))
-				}
-			}()
-		}
+func (d *dialedConnection) cleanup(cancelLifetime context.CancelFunc) sessionCleanup {
+	return func() error {
 		if cancelLifetime != nil {
 			cancelLifetime()
 		}

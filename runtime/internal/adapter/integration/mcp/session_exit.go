@@ -14,15 +14,15 @@ func (c *connections) observeSessionEnd(session *sdk.ClientSession, owned *owned
 	err := session.Wait()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	owned.end.err = err
-	close(owned.end.done)
+	owned.ended = errors.Join(errSessionEnded, err)
 	retiring := c.retireSessionLocked(session)
 	for _, configured := range c.servers {
 		if configured.session != session {
 			continue
 		}
 		configured.retiring = retiring
-		configured.markFailed(mcpserver.FailureConnection, errors.Join(errSessionEnded, err))
+		configured.markFailed(mcpserver.FailureConnection, owned.ended)
+		configured.resume = owned.managed
 		c.publishToolsLocked(configured.id)
 	}
 }

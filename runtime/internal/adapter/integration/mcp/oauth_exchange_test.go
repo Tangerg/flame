@@ -153,8 +153,8 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 			t.Error(err)
 		}
 	})
-	resolve := func(context.Context, mcpserver.ID) (*launchPermit, error) {
-		return newLaunch(config, nil, nil, admission{})
+	resolve := func(context.Context, mcpserver.ID, *installedObservation) (*launch, error) {
+		return &launch{config: config}, nil
 	}
 	current, err := owner.beginConnect(ctx, config.Server, resolve, replaceConnection)
 	if err != nil {

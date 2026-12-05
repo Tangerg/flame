@@ -49,8 +49,8 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 	if !eligible {
 		t.Fatal("the original recipient is not OAuth eligible")
 	}
-	attempt, err := owner.beginAuthorize(t.Context(), original.ID(), recipient.Fingerprint(), func(context.Context, mcpserver.ID) (*launchPermit, error) {
-		return newLaunch(current, nil, nil, admission{})
+	attempt, err := owner.beginAuthorize(t.Context(), original.ID(), recipient.Fingerprint(), func(context.Context, mcpserver.ID, *installedObservation) (*launch, error) {
+		return &launch{config: current}, nil
 	})
 	if err != nil {
 		t.Fatal(err)

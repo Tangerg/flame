@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"runtime/debug"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -99,11 +97,11 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, 
 	var observation *installedObservation
 	var err error
 	if prepared.managed != nil {
-		observation = prepared.managed.observe()
-		session, cleanupSession = observation.session, observation.retire
-		prepared.retire = func() error { return prepared.managed.release(context.WithoutCancel(ctx)) }
+		captured := prepared.managed.installedObservation
+		observation = &captured
+		session, cleanupSession = captured.session, captured.retire
 	} else {
-		session, cleanupSession, err = dial(ctx, c.lifetime, c.client, prepared, handshake)
+		session, cleanupSession, err = dial(ctx, c.lifetime, c.client, prepared.config, handshake)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -129,22 +127,20 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	step := mcpserver.FailureConnection
 	var verifiedTools []Executable
 	if err == nil {
-		verifiedTools, step, err = c.proveSession(ctx, cfg, session, prepared.admission.Run, handshake)
+		verifiedTools, err = sourceTools(ctx, c, cfg, session)
+		step = mcpserver.FailureToolDiscovery
 	}
 	if signIn != nil {
 		signIn.finish()
 	}
 	if prepared.managed != nil {
-		err = errors.Join(err, prepared.close())
+		err = errors.Join(err, prepared.managed.release(context.WithoutCancel(ctx)))
+		prepared.managed = nil
 	}
 	c.mu.Lock()
-	if owned != nil && owned.end != nil {
-		select {
-		case <-owned.end.done:
-			err = errors.Join(err, errSessionEnded, owned.end.err)
-			step = mcpserver.FailureConnection
-		default:
-		}
+	if owned != nil && owned.ended != nil {
+		err = errors.Join(err, owned.ended)
+		step = mcpserver.FailureConnection
 	}
 	// Authorization may expire while waiting for the publication lock.
 	err = errors.Join(err, c.cancellationErr(ctx))
@@ -198,31 +194,6 @@ func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession
 	target.config = cfg.Server.Clone()
 	target.oauth = cfg.oauth
 	c.retireSessionLocked(previous)
-}
-
-func (c *connections) proveSession(ctx context.Context, cfg ServerConfig, session *sdk.ClientSession, admit func(context.Context, *sdk.ClientSession) error, handshake time.Duration) ([]Executable, mcpserver.ConnectionFailure, error) {
-	if admit != nil {
-		admissionCtx := ctx
-		if handshake > 0 {
-			var cancel context.CancelFunc
-			admissionCtx, cancel = context.WithTimeout(ctx, handshake)
-			defer cancel()
-		}
-		if err := admitSession(admissionCtx, session, admit); err != nil {
-			return nil, mcpserver.FailureConfiguration, err
-		}
-	}
-	tools, err := sourceTools(ctx, c, cfg, session)
-	return tools, mcpserver.FailureToolDiscovery, err
-}
-
-func admitSession(ctx context.Context, session *sdk.ClientSession, admit func(context.Context, *sdk.ClientSession) error) (err error) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("mcp: connection admission panicked: %v\n%s", recovered, debug.Stack())
-		}
-	}()
-	return errors.Join(admit(ctx, session), frame.ContextError(ctx))
 }
 
 var errConnectionSuperseded = errors.New("mcp: connection operation superseded")

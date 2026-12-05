@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -27,19 +26,8 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 	wait := func(installed *protocol.PluginInstallation, name string) protocol.MCPServerID {
 		t.Helper()
 		id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: name}
-		deadline := time.Now().Add(10 * time.Second)
-		for {
-			page := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
-			for _, server := range page.Data {
-				if server.ID == id && server.Status.Type == protocol.MCPServerConnected {
-					return id
-				}
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("installed author never connected: %s, %+v", id.Name, page.Data)
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
+		r.waitServerState(t.Context(), id.Origin, id.Name, protocol.MCPServerConnected)
+		return id
 	}
 	analyzerSource := reviewAuthorPackage(t, filepath.Join("analyzer", "package"), "review-analyzer")
 	analyzer := activate(analyzerSource, "analyzer")
@@ -100,9 +88,10 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 	if len(withdrawn.Data) != 0 {
 		t.Fatalf("disabled analyzer remains publicly selectable: %+v", withdrawn.Data)
 	}
+	r.waitServerState(t.Context(), consumerServer.Origin, consumerServer.Name, protocol.MCPServerFailed)
 	query := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if !errors.Is(query.Failure, protocol.ErrPluginUnavailable) {
-		t.Fatalf("new query ignored its unavailable captured collaborator: %v", query.Failure)
+	if query.Failure == nil || !errors.Is(query.Failure, protocol.ErrPluginUnavailable) {
+		t.Fatalf("new query ignored its unavailable captured collaborator: failure=%v value=%+v", query.Failure, query.Value)
 	}
 	mutation := request
 	mutation.Route.Method = "io.github.tangerg.flame.examples/reviews.update"

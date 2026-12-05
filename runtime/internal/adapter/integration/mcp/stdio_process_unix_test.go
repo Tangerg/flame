@@ -55,7 +55,7 @@ func TestStdioSessionCleanupKillsDescendants(t *testing.T) {
 			})},
 		},
 	}
-	session, cleanup, err := dial(t.Context(), t.Context(), client, &launch{config: config}, config.HandshakeSeconds.Duration())
+	session, cleanup, err := dial(t.Context(), t.Context(), client, config, config.HandshakeSeconds.Duration())
 	if err != nil {
 		t.Fatalf("dial helper server: %v", err)
 	}

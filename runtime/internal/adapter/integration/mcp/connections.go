@@ -26,6 +26,7 @@ type server struct {
 	unavailable            mcpserver.ConnectionState
 	failure                mcpserver.ConnectionFailure
 	cause                  error
+	resume                 *installedObservation
 
 	oauth oauthAuthorization
 
@@ -33,8 +34,6 @@ type server struct {
 	// Every successor must join the same retirement, including after supersession.
 	retiring *sessionCloseAttempt
 }
-
-func (s *server) name() mcpserver.ID { return s.id }
 
 func (s *server) matchesConnection(target mcpserver.Server) bool {
 	if s.attempt != nil {
@@ -55,7 +54,7 @@ func (s *server) connectionState() mcpserver.ConnectionState {
 }
 
 func (s *server) clearConnection() {
-	s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, "", "", nil
+	s.session, s.tools, s.unavailable, s.failure, s.cause, s.resume = nil, nil, "", "", nil, nil
 }
 
 func (s *server) markConnected(session *sdk.ClientSession, tools []Executable, version uint64) {
@@ -63,17 +62,20 @@ func (s *server) markConnected(session *sdk.ClientSession, tools []Executable, v
 		tools[index].catalogVersion = version
 	}
 	s.verifiedCatalogVersion = version
-	s.session, s.tools, s.unavailable, s.failure, s.cause = session, tools, "", "", nil
+	s.clearConnection()
+	s.session, s.tools = session, tools
 }
 
 func (s *server) markFailed(failure mcpserver.ConnectionFailure, cause error) {
-	s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, mcpserver.ConnectionFailed, failure, cause
+	s.clearConnection()
+	s.unavailable, s.failure, s.cause = mcpserver.ConnectionFailed, failure, cause
 }
 
 func (s *server) fail(cause error, step mcpserver.ConnectionFailure) {
 	switch {
 	case errors.Is(cause, mcpserver.ErrAuthorizationRequired):
-		s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, mcpserver.ConnectionNeedsAuth, "", nil
+		s.clearConnection()
+		s.unavailable = mcpserver.ConnectionNeedsAuth
 		s.oauth = nil
 	case errors.Is(cause, errStaticAuthorizationRejected):
 		s.markFailed(mcpserver.FailureConfiguration, cause)
@@ -96,15 +98,10 @@ type ownedSession struct {
 	closeFn        func() error
 	managed        *installedObservation
 	close          *sessionCloseAttempt
-	end            *sessionEnd
+	ended          error
 	toolChanges    chan struct{}
 	catalogVersion uint64
 	cancelTools    context.CancelFunc
-}
-
-type sessionEnd struct {
-	done chan struct{}
-	err  error
 }
 
 type connections struct {
@@ -150,7 +147,7 @@ func newClient(changed func(context.Context, *sdk.ToolListChangedRequest)) *sdk.
 
 func (c *connections) find(name mcpserver.ID) *server {
 	for _, configuredServer := range c.servers {
-		if configuredServer.name() == name {
+		if configuredServer.id == name {
 			return configuredServer
 		}
 	}
@@ -215,7 +212,6 @@ func (c *connections) ownSessionLocked(session *sdk.ClientSession, cleanup sessi
 }
 
 func (c *connections) trackSessionLocked(session *sdk.ClientSession, owned *ownedSession) {
-	owned.end = &sessionEnd{done: make(chan struct{})}
 	c.sessions[session] = owned
 	c.observers.Add(1)
 	go c.observeSessionEnd(session, owned)

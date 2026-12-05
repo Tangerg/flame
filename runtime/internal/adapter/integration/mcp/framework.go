@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
@@ -105,14 +104,8 @@ func NewInstalled(config InstalledConfig) (*Installed, error) {
 }
 
 type installedSession struct {
-	owner      *Installed
-	id         mcpserver.ID
+	installedObservation
 	use        framehost.Use
-	activation plugin.Activation
-	plan       framehost.BindingPlan
-	recordID   string
-	instanceID string
-	session    *sdk.ClientSession
 	projection processProjection
 }
 
@@ -256,7 +249,7 @@ func (s *Installed) projectUse(ctx context.Context, id mcpserver.ID, use frameho
 	if err != nil {
 		return nil, err
 	}
-	value := &installedSession{owner: s, id: id, use: use, activation: activation}
+	value := &installedSession{installedObservation: installedObservation{owner: s, id: id, activation: activation}, use: use}
 	s.source.mu.Lock()
 	for instanceID, projection := range s.source.projections {
 		if projection.source == root {
@@ -279,11 +272,6 @@ func (s *installedSession) close() error {
 }
 
 func (s *installedSession) release(ctx context.Context) error { _, err := s.use.Close(ctx); return err }
-func (s *installedSession) actor() operation.Actor            { return s.projection.actor }
-
-func (s *installedSession) observe() *installedObservation {
-	return &installedObservation{owner: s.owner, id: s.id, activation: s.activation, plan: s.plan, recordID: s.recordID, instanceID: s.instanceID, session: s.session}
-}
 
 func (s *installedObservation) retire() error { return s.owner.retire(s.instanceID) }
 

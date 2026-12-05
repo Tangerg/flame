@@ -45,7 +45,7 @@ func newConnections(ctx, lifetime context.Context, servers []ServerConfig, oauth
 	return c, nil
 }
 
-func (c *connections) start(servers []ServerConfig, configuration func(context.Context, mcpserver.ID) (*launchPermit, error)) (err error) {
+func (c *connections) start(servers []ServerConfig, configuration launchSource) (err error) {
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, c.shutdown(context.WithoutCancel(c.lifetime)))
