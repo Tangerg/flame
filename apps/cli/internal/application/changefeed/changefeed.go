@@ -11,10 +11,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-func Topics() []protocol.RuntimeTopic {
-	return protocol.RuntimeTopics()
-}
-
 type Watch struct {
 	ID        string
 	Workspace string
@@ -151,7 +147,7 @@ func (s Subscription) Validate() error {
 	}
 	seen := make(map[protocol.RuntimeTopic]struct{}, len(s.Topics))
 	for _, topic := range s.Topics {
-		if !slices.Contains(Topics(), topic) {
+		if !slices.Contains(protocol.RuntimeTopics(), topic) {
 			return fmt.Errorf("change subscription topic %q is invalid", topic)
 		}
 		if _, duplicate := seen[topic]; duplicate {
@@ -237,6 +233,13 @@ type Event struct {
 	WatchIDs   []string
 }
 
+func (e Event) Affects(topics ...protocol.RuntimeTopic) bool {
+	if e.Type != protocol.RuntimeResync {
+		return slices.Contains(topics, protocol.RuntimeTopic(e.Type))
+	}
+	return slices.ContainsFunc(e.Topics, func(topic protocol.RuntimeTopic) bool { return slices.Contains(topics, topic) })
+}
+
 func (e Event) Validate() error {
 	if e.Sequence == 0 {
 		return errors.New("change event sequence is zero")
@@ -248,7 +251,7 @@ func (e Event) Validate() error {
 		return nil
 	}
 	topic := protocol.RuntimeTopic(e.Type)
-	if !slices.Contains(Topics(), topic) {
+	if !slices.Contains(protocol.RuntimeTopics(), topic) {
 		return fmt.Errorf("change event type %q is invalid", e.Type)
 	}
 	if topic == protocol.TopicFilesChanged {

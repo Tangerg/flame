@@ -26,14 +26,14 @@ var runtimeRecoveryBackoff = func() retry.Backoff {
 }()
 
 func (a *app) applyRuntimeInvalidation(event changefeed.Event) {
-	if event.Type == protocol.RuntimeResync {
-		a.applyRuntimeResync(event.Topics)
-		return
-	}
 	a.reader.follow(event)
-	a.loadPluginViews(event.Type == protocol.RuntimePluginsChanged)
-	a.followModelChanges(event.Type == protocol.RuntimeModelsChanged)
-	if invalidatesSessionCatalog(event) {
+	if event.Affects(protocol.TopicPluginsChanged) && a.runtime.SupportsFeature(protocol.FeaturePlugins) {
+		a.screens.plugins.loadPluginViews()
+	}
+	if event.Affects(protocol.TopicModelsChanged) && a.screens.options.models.dialog.Open() {
+		a.screens.options.refreshModelPicker()
+	}
+	if event.Affects(protocol.TopicSessionsChanged, protocol.TopicRunsChanged) {
 		a.sessions.refreshOpenCatalog()
 	}
 	if invalidationAffectsSession(event, a.lifecycle.state.current.ID, a.runs.conversation().RunID()) {
@@ -41,30 +41,9 @@ func (a *app) applyRuntimeInvalidation(event changefeed.Event) {
 	}
 }
 
-func (a *app) applyRuntimeResync(topics []protocol.RuntimeTopic) {
-	a.reader.follow(changefeed.Event{Type: protocol.RuntimeResync, Topics: topics})
-	a.loadPluginViews(slices.Contains(topics, protocol.TopicPluginsChanged))
-	a.followModelChanges(slices.Contains(topics, protocol.TopicModelsChanged))
-	if invalidatesSessionCatalog(changefeed.Event{Type: protocol.RuntimeResync, Topics: topics}) {
-		a.sessions.refreshOpenCatalog()
-	}
-	if resyncAffectsSession(topics) {
-		a.lifecycle.invalidateCurrentSession()
-	}
-}
-
-func (a *app) followModelChanges(affected bool) {
-	if affected && a.screens.options.models.dialog.Open() {
-		a.screens.options.refreshModelPicker()
-	}
-}
-
 func goalInvalidationAffectsSession(event changefeed.Event, sessionID string) bool {
-	if event.Type == protocol.RuntimeResync {
-		return slices.Contains(event.Topics, protocol.TopicGoalsChanged)
-	}
-	return event.Type == protocol.RuntimeGoalsChanged &&
-		(len(event.SessionIDs) == 0 || slices.Contains(event.SessionIDs, sessionID))
+	return event.Affects(protocol.TopicGoalsChanged) &&
+		(event.Type == protocol.RuntimeResync || len(event.SessionIDs) == 0 || slices.Contains(event.SessionIDs, sessionID))
 }
 
 func (l *sessionLifecycle) invalidateCurrentSession() {
@@ -75,40 +54,18 @@ func (l *sessionLifecycle) invalidateCurrentSession() {
 	l.refreshInvalidatedSession(refreshAfterChange)
 }
 
-func invalidatesSessionCatalog(event changefeed.Event) bool {
-	if event.Type == protocol.RuntimeResync {
-		return slices.Contains(event.Topics, protocol.TopicSessionsChanged) ||
-			slices.Contains(event.Topics, protocol.TopicRunsChanged)
-	}
-	return event.Type == protocol.RuntimeSessionsChanged ||
-		event.Type == protocol.RuntimeRunsChanged
-}
-
-func resyncAffectsSession(topics []protocol.RuntimeTopic) bool {
-	return slices.ContainsFunc(topics, func(topic protocol.RuntimeTopic) bool {
-		return topic == protocol.TopicSessionsChanged || topic == protocol.TopicRunsChanged ||
-			topic == protocol.TopicPlanChanged || topic == protocol.TopicGoalsChanged ||
-			topic == protocol.TopicInterruptsChanged
-	})
-}
-
 func invalidationAffectsSession(event changefeed.Event, sessionID, runID string) bool {
-	if event.Type == protocol.RuntimeResync {
-		return resyncAffectsSession(event.Topics)
-	}
-	switch event.Type {
-	case protocol.RuntimeSessionsChanged:
-		return len(event.SessionIDs) == 0 || slices.Contains(event.SessionIDs, sessionID)
-	case protocol.RuntimePlanChanged, protocol.RuntimeGoalsChanged:
-		return len(event.SessionIDs) == 0 || slices.Contains(event.SessionIDs, sessionID)
-	case protocol.RuntimeRunsChanged, protocol.RuntimeInterruptsChanged:
-		if len(event.SessionIDs) != 0 {
-			return slices.Contains(event.SessionIDs, sessionID)
-		}
-		return len(event.RunIDs) == 0 || slices.Contains(event.RunIDs, runID)
-	default:
+	runChanged := event.Affects(protocol.TopicRunsChanged, protocol.TopicInterruptsChanged)
+	if !runChanged && !event.Affects(protocol.TopicSessionsChanged, protocol.TopicPlanChanged, protocol.TopicGoalsChanged) {
 		return false
 	}
+	if event.Type == protocol.RuntimeResync {
+		return true
+	}
+	if len(event.SessionIDs) != 0 {
+		return slices.Contains(event.SessionIDs, sessionID)
+	}
+	return !runChanged || len(event.RunIDs) == 0 || slices.Contains(event.RunIDs, runID)
 }
 
 type sessionRefresh uint8
@@ -166,19 +123,14 @@ func (l *sessionLifecycle) applyInvalidatedSessionRefresh(
 		l.state.invalidate()
 		return
 	}
-	changed, installed := l.installRefreshedSnapshot(snapshot)
-	if !installed {
+	if err := l.installRefreshedSnapshot(snapshot); err != nil {
+		l.failInvalidatedRefresh(err)
 		return
-	}
-	if purpose.settles() && l.runs.conversation().Phase() == conversation.Idle {
-		l.runs.settleObservedRun()
-		return
-	}
-	if changed {
-		l.root.message("session refreshed after runtime change")
 	}
 	if !purpose.settles() {
 		l.runs.drainQueue()
+	} else if l.runs.conversation().Phase() == conversation.Idle {
+		l.runs.settleObservedRun()
 	}
 }
 
@@ -192,22 +144,15 @@ func (l *sessionLifecycle) failInvalidatedRefresh(err error) {
 	l.root.message("refresh session after runtime change failed: " + err.Error())
 }
 
-func (l *sessionLifecycle) installRefreshedSnapshot(snapshot conversation.SessionSnapshot) (changed, installed bool) {
-	conversationMatches := l.runs.conversation().MatchesSnapshot(snapshot)
-	sessionMatches := l.state.current.Equal(snapshot.Session)
-	if conversationMatches && l.state.current.Workspace == snapshot.Session.Workspace {
+func (l *sessionLifecycle) installRefreshedSnapshot(snapshot conversation.SessionSnapshot) error {
+	if l.state.current.Workspace == snapshot.Session.Workspace && l.runs.conversation().MatchesSnapshot(snapshot) {
 		l.header.SetGoal(snapshot.Goal)
-		if !sessionMatches {
+		if !l.state.current.Equal(snapshot.Session) {
 			l.setActiveSession(snapshot.Session)
 		}
-		return !sessionMatches, true
+		return nil
 	}
-	if err := l.installSnapshot(snapshot); err != nil {
-		l.state.invalidate()
-		l.root.message("refresh session after runtime change failed: " + err.Error())
-		return false, false
-	}
-	return !conversationMatches || !sessionMatches, true
+	return l.installSnapshot(snapshot)
 }
 
 func (l *sessionLifecycle) readInvalidatedSession(ctx context.Context, sessionID string) (conversation.SessionSnapshot, error) {

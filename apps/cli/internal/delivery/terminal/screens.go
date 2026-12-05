@@ -72,9 +72,3 @@ func (a *app) buildScreens(cfg appConfig) {
 	}}
 	a.screens.authoringContext = &agentDocumentScreens{screenHost: host, service: a.runtime}
 }
-
-func (a *app) loadPluginViews(affected bool) {
-	if affected && a.runtime.SupportsFeature(protocol.FeaturePlugins) {
-		a.screens.plugins.loadPluginViews()
-	}
-}

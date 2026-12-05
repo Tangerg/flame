@@ -412,6 +412,18 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "canceled", "enter send")
 
+	ended := readPTYSession(t, connection).Session
+	title := "Reviewed elsewhere"
+	if err := session.Resize(ptytest.Size{Cols: len(ended.Workspace.Path) + len(title) + 48, Rows: size.Rows}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
+		SessionID: ended.ID, ExpectedRevision: ended.Revision, Title: &title,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, title, "canceled", "enter send")
+
 	writeTerminalInput(t, session, "run after cancellation\r")
 	waitForVisibleTerminalText(t, session, "input received", "enter send")
 	snapshot := readPTYSession(t, connection)

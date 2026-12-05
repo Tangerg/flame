@@ -43,9 +43,6 @@ func (a *app) followRuntimeChanges() {
 			applyEvent: func(event changefeed.Event) error {
 				return deliver(func() { a.applyRuntimeInvalidation(event) })
 			},
-			applyResync: func(topics []protocol.RuntimeTopic) error {
-				return deliver(func() { a.applyRuntimeResync(topics) })
-			},
 		}
 		if err := monitor.run(ctx); err != nil && context.Cause(ctx) == nil {
 			_ = deliver(func() { a.message("runtime change observation stopped: " + err.Error()) })
@@ -67,7 +64,6 @@ type runtimeChangeMonitor struct {
 	topics             []protocol.RuntimeTopic
 	applyFiles         func([]workspace.Change) error
 	applyEvent         func(changefeed.Event) error
-	applyResync        func([]protocol.RuntimeTopic) error
 	subscriptionLimits changefeed.SubscriptionLimits
 }
 
@@ -208,7 +204,7 @@ func (r runtimeChangeMonitor) openSubscriptionAttempt(
 			return runtimeChangeAttempt{}, err
 		}
 	}
-	if err := r.applyResync(subscription.Topics); err != nil {
+	if err := r.applyEvent(changefeed.Event{Type: protocol.RuntimeResync, Topics: subscription.Topics}); err != nil {
 		cancelAttempt()
 		return runtimeChangeAttempt{}, err
 	}
@@ -255,7 +251,7 @@ func (r runtimeChangeMonitor) consumeChangeEvent(
 				return false, err
 			}
 		}
-		if err := r.applyResync(topics); err != nil {
+		if err := r.applyEvent(changefeed.Event{Type: protocol.RuntimeResync, Topics: topics}); err != nil {
 			return false, err
 		}
 		// The reads started after this frame was observed, so they include both
@@ -339,16 +335,9 @@ func (r runtimeChangeMonitor) refreshFiles(ctx context.Context) error {
 }
 
 func (r runtimeChangeMonitor) invalidatesFiles(event changefeed.Event) bool {
-	switch event.Type {
-	case protocol.RuntimeFilesChanged:
-		if event.WatchID != "" {
-			return event.WatchID == workspaceWatchID &&
-				(event.Workspace == "" || event.Workspace == r.workspace)
-		}
-		return event.Workspace == "" || event.Workspace == r.workspace
-	case protocol.RuntimeResync:
-		return slices.Contains(event.Topics, protocol.TopicFilesChanged) || slices.Contains(event.WatchIDs, workspaceWatchID)
-	default:
+	if !event.Affects(protocol.TopicFilesChanged) {
 		return false
 	}
+	return event.Type == protocol.RuntimeResync ||
+		(event.WatchID == "" || event.WatchID == workspaceWatchID) && (event.Workspace == "" || event.Workspace == r.workspace)
 }

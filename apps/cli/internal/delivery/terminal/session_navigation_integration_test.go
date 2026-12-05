@@ -164,12 +164,15 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	notifications := make(chan struct{})
-	defer close(notifications)
 	config := sessionNavigationConfig(delayedSessionNotifications{connection, notifications}, source)
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
 
 	otherWorkspace := t.TempDir()
+	title := "Other client"
+	if !host.Resize(len(otherWorkspace)+len(title)+48, 28) {
+		t.Fatal("could not resize the terminal to show the workspace and title")
+	}
 	other, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
 		SessionID: source.ID, Workspace: &otherWorkspace, ExpectedRevision: source.Revision,
 	})
@@ -177,7 +180,8 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 		t.Fatal(err)
 	}
 	invokeTerminalAction(t, host, "/relocate "+t.TempDir())
-	host.Shows(t, "session refreshed after runtime change")
+	host.Shows(t, otherWorkspace)
+	host.Shows(t, "relocating session failed:")
 	stored, err := connection.GetSession(t.Context(), source.ID)
 	if err != nil || !stored.Session.Equal(other) {
 		t.Fatalf("stale relocation replaced the committed session: %+v, %v", stored.Session, err)
@@ -188,7 +192,6 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 		t.Fatal("terminal refused to filter the model catalog")
 	}
 	host.Shows(t, "DeepSeek V4 Pro")
-	title := "Other client"
 	other, err = connection.UpdateSession(t.Context(), conversation.UpdateSession{
 		SessionID: source.ID, Title: &title, ExpectedRevision: other.Revision,
 	})
@@ -198,11 +201,22 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused the model selection")
 	}
-	host.Shows(t, "session refreshed after runtime change")
+	host.Shows(t, title)
+	host.Shows(t, "selecting model failed:")
 	stored, err = connection.GetSession(t.Context(), source.ID)
 	if err != nil || !stored.Session.Equal(other) {
 		t.Fatalf("stale terminal edits replaced the committed session: %+v, %v", stored.Session, err)
 	}
+
+	title = "Before subscription"
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
+		SessionID: source.ID, Title: &title, ExpectedRevision: other.Revision,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	close(notifications)
+	host.Shows(t, title)
+	host.Shows(t, "selecting model failed:")
 }
 
 type delayedSessionNotifications struct {

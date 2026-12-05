@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
@@ -26,10 +25,7 @@ type readerQuery struct {
 
 func followsTopic(topics ...protocol.RuntimeTopic) func(changefeed.Event) bool {
 	return func(event changefeed.Event) bool {
-		if event.Type == protocol.RuntimeResync {
-			return slices.ContainsFunc(topics, func(topic protocol.RuntimeTopic) bool { return slices.Contains(event.Topics, topic) })
-		}
-		return slices.ContainsFunc(topics, func(topic protocol.RuntimeTopic) bool { return event.Type == protocol.RuntimeEventType(topic) })
+		return event.Affects(topics...)
 	}
 }
 

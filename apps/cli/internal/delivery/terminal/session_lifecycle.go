@@ -10,14 +10,12 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
 type sessionRoot interface {
 	message(label string)
 	presentSession(session conversation.Session)
-	displayOptions() authoring.RunOptions
 	currentTranscript() *transcriptView
 	newTranscript() *transcriptView
 	presentTranscript(transcript *transcriptView) *transcriptView
@@ -202,8 +200,10 @@ func readSessionAfterMutation(ctx context.Context, sessionID string, read func(c
 func (l *sessionLifecycle) install(s sessionInstallation) {
 	previousSessionID := l.state.current.ID
 	previousWorkspace := l.state.current.Workspace
+	previous := l.runs.conversation()
 	if previousSessionID != s.snapshot.Session.ID || l.state.freshness == sessionMissing {
 		l.state.freshness = sessionObserved
+		previous = nil
 	}
 	l.prepareSessionProjectionReplacement(s.snapshot.Session, s.projection.conversation)
 	l.tasks.operations.CancelSession()
@@ -214,24 +214,15 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	l.composer.attachments = s.attachments
 	previousTranscript := l.root.presentTranscript(s.projection.transcript)
 	l.composer.replaceDraft(s.authoring.Draft)
-	l.activity.Reset()
-	l.status.Reset()
 	l.root.enterSessionHealth()
-	l.header.SetUsage(s.projection.conversation.Usage())
-	l.prompt.SetOptions(l.root.displayOptions())
-	l.prompt.SetBusy(s.projection.conversation.Busy())
-	l.runs.syncQueue()
 	previousTranscript.Close()
-	l.restoreActivity(s.snapshot)
+	l.restoreActivity(s.snapshot, previous)
 	l.runs.restoreSessionOutbox()
 	if l.state.current.Workspace != previousWorkspace {
 		l.root.followRuntimeChanges()
 	}
-	if l.runs.conversation().Phase() == conversation.Idle {
-		l.root.message("session · " + displayTitle(s.snapshot.Session))
-		if l.state.freshness == sessionStale {
-			l.refreshInvalidatedSession(refreshAfterChange)
-		}
+	if l.runs.conversation().Phase() == conversation.Idle && l.state.freshness == sessionStale {
+		l.refreshInvalidatedSession(refreshAfterChange)
 	}
 	l.steering.restoreSteerReceipts(s.snapshot)
 }
@@ -242,6 +233,9 @@ func (l *sessionLifecycle) installSnapshot(snapshot conversation.SessionSnapshot
 		return err
 	}
 	l.install(installation)
+	if l.state.change != nil && l.runs.conversation().Phase() == conversation.Idle {
+		l.root.message("session · " + displayTitle(snapshot.Session))
+	}
 	var notices []string
 	if recovery := installation.authoring.Rollback; recovery != nil {
 		notices = append(notices, rollbackRecoveryNotice(*recovery))

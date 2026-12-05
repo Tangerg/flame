@@ -24,7 +24,7 @@ func (l *sessionLifecycle) restore(snapshot conversation.SessionSnapshot) {
 		l.runs.fail(err)
 		return
 	}
-	l.restoreActivity(snapshot)
+	l.restoreActivity(snapshot, nil)
 	l.steering.restoreSteerReceipts(snapshot)
 }
 
@@ -121,14 +121,21 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 	return nil
 }
 
-func (l *sessionLifecycle) restoreActivity(snapshot conversation.SessionSnapshot) {
+func (l *sessionLifecycle) restoreActivity(snapshot conversation.SessionSnapshot, previous *conversation.Conversation) {
 	current := l.runs.conversation()
 	l.activity.Set(current.PlanItems())
 	l.header.SetUsage(current.Usage())
 	l.header.SetGoal(snapshot.Goal)
-	l.status.setRunningDescendants(current.RunningDescendants())
 	l.prompt.SetBusy(current.Busy())
-	l.runs.resumeRestored(snapshot)
+	// The same settled Run can gain usage details without superseding command feedback.
+	if previous != nil && !previous.Busy() && !current.Busy() &&
+		previous.RunID() == current.RunID() && previous.Outcome().Equal(current.Outcome()) {
+		l.runs.observeCurrentRunStatus()
+	} else {
+		l.status.Reset()
+		l.runs.resumeRestored(snapshot)
+	}
+	l.status.setRunningDescendants(current.RunningDescendants())
 }
 
 func (r *runs) observeCurrentRunStatus() {

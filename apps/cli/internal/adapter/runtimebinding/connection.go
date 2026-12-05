@@ -155,7 +155,7 @@ func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 		}
 	}
 	for _, topic := range discovery.Capabilities.RuntimeTopics {
-		if !slices.Contains(changefeed.Topics(), topic) {
+		if !slices.Contains(protocol.RuntimeTopics(), topic) {
 			return fmt.Errorf("%w: runtime advertises unsupported change topic %q", conversation.ErrIncompatibleRuntime, topic)
 		}
 	}
