@@ -238,6 +238,9 @@ cannot create new clients. The same process inspection verifies the durable
 Runtime store namespace from discovery. Temporary connection loss retains the
 verified namespace. Explicit target selection clears it until inspection
 succeeds. A different namespace at the same address replaces the server scope.
+When Session recovery or stream reattachment receives HTTP 401, the Runtime
+connection owner presents the credential prompt and recovers the active Session
+after the credential is accepted.
 
 Plugins receive a required provider such as `runtimeClient: () => FlameClient`.
 The provider resolves the current connection. A query captures that client once
@@ -447,6 +450,10 @@ Composer sends its explicit provider/model pair and authored reasoning effort
 directly from its preference owner. Catalog reads only supply labels and capability
 availability. A missing model or retired effort remains the authored override;
 only a new user selection initializes defaults from the chosen catalog entry.
+A model or reasoning effort chosen in the Composer belongs to that Session's
+in-memory preference. Chat and Goal submissions read the preference for their
+target Session. Creating a Session also takes an unassigned model choice from
+the same Composer scope, including when the draft text is empty.
 
 Composer owns submission intent and accepts an injected send function. Agent
 owns the send use case. Workbench consumers call Agent's public input surface
