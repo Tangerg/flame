@@ -520,7 +520,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
 - The composer prioritizes input, model and send. The model control shows the
   Runtime's current session selection. The model catalog supplies display
   names and capabilities when it lists that selection. The picker marks the
-  current model with a check and exposes it to assistive technology.
+  current model with a check and exposes it to assistive technology. Search
+  puts an exact name or model ID before partial matches across provider groups.
   Reasoning effort appears beside the model when it offers at least two levels.
   With images in the draft, a model that cannot read them says so on its
   picker row; its other capabilities stay in the row's hint. Each image's view and

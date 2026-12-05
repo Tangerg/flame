@@ -162,6 +162,20 @@ export interface CatalogPickerGroup {
   items: CatalogPickerItem[];
 }
 
+function railSearchItems(groups: CatalogPickerGroup[], normalizedQuery: string) {
+  const uniqueItems = new Map(
+    groups.flatMap((group) => group.items).map((item) => [item.id, item]),
+  );
+  const exact: CatalogPickerItem[] = [];
+  const remaining: CatalogPickerItem[] = [];
+  for (const item of uniqueItems.values()) {
+    const names = [item.label, ...(item.keywords ?? [])];
+    const matches = names.some((name) => name.toLocaleLowerCase() === normalizedQuery);
+    (matches ? exact : remaining).push(item);
+  }
+  return [...exact, ...remaining];
+}
+
 interface CatalogSurfaceProps {
   label: string;
   placeholder: string;
@@ -451,14 +465,13 @@ export function RailCatalogPicker({
     searchRef.current?.focus();
     setQuery("");
   };
-  const searching = query.trim().length > 0;
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const searching = normalizedQuery.length > 0;
   const active =
     groups.find((group) => group.id === groupId) ??
     groups.find((group) => group.id === openAtGroupId) ??
     groups[0];
-  const items = searching
-    ? [...new Map(groups.flatMap((group) => group.items).map((item) => [item.id, item])).values()]
-    : (active?.items ?? []);
+  const items = searching ? railSearchItems(groups, normalizedQuery) : (active?.items ?? []);
 
   useEffect(() => {
     if (!open) return;

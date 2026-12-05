@@ -8,6 +8,19 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Model search puts exact matches first (2026-12-06)
+
+Searching `deepseek-v4-flash` highlighted the recently selected Vision
+variant ahead of Flash. The rail picker now orders exact names and IDs
+before partial matches while keeping one row per provider and model.
+
+At 320 px the production web surface highlighted Flash first, selected it
+with Enter, returned focus to the model button and preserved the draft.
+Clearing a miss returned focus to search. Enter in the Composer then sent
+a real DeepSeek turn whose Runtime record named `deepseek-v4-flash`. The
+signed Chinese desktop opened the same conversation and model catalog.
+Typecheck, 94 Web contracts, source boundaries and bootstrap passed.
+
 ## Runtime authentication uses the connection prompt (2026-12-06)
 
 Refreshing an open conversation without its browser credential produced
