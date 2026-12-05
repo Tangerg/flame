@@ -357,6 +357,24 @@ and a separate native code explanation both began in the new Composer.
 Existing starters are unchanged; context-aware suggestions are not covered by
 this pass. Web typecheck, locale, bootstrap, module and bundle checks passed.
 
+## Goals leave room for the objective and the reversible action (2026-12-05)
+
+Dark UI audit F08 reproduced during an actual DeepSeek Goal at 390 px and
+Interface size 18: the long objective was confined to one line, and three
+24 px icon buttons exposed Clear before Pause. The objective now has up to
+two lines and opens a full-text reader. Pause or Resume is a visible text
+button. The secondary menu opens the installed author's same editor or a
+confirmation that names the complete objective and starts on Cancel. The
+Runtime still owns transitions and rejects commands for a replaced incarnation.
+
+Production Chromium measured two visible lines and an independent action row.
+It confirmed real pause and resume receipts, focus on the same status button
+after Pause, full-text reading, and editor and Clear-cancellation return to
+the menu. Escape issued no Clear command. Signed Wails confirmed the objective,
+the default Cancel focus and the returned menu on the same paused Goal. The
+Runtime Goal command settlement test, Web typecheck, eight locales, bootstrap,
+bundle and module boundaries passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact

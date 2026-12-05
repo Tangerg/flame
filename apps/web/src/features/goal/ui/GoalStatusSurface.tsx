@@ -4,13 +4,12 @@ import { useRuntime } from "@/features/connection/public/runtime";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { useAgentSessionSharedMaterial } from "@/features/agent/public/sessionMaterial";
 import { tupleKey } from "@/lib/tupleKey";
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { useCallback, useRef, useState } from "react";
-import { Icon } from "@/ui/index";
+import { ConfirmDialog, Icon } from "@/ui/index";
 import { Slot } from "@/extensions/host/Slot";
-import { Button, Disclosure, IconButton, ModalDialog, ScrollRegion, vocab } from "@flame/ui";
+import { ActionMenu, Button, Disclosure, ModalDialog, ScrollRegion, vocab } from "@flame/ui";
 import { AgentComposerTray } from "@/ui/agent/index";
 import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
@@ -50,11 +49,13 @@ const gs = stylex.create({
     paddingInline: space.s3,
     paddingBlock: space.s1,
   },
-  identity: { minWidth: 0, flex: "1 1 13rem" },
+  identity: { minWidth: 0, flex: "1 1 16rem" },
   summary: {
-    flexWrap: "wrap",
-    justifyContent: "flex-start",
-    gap: `0 ${space.s2}`,
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    justifyItems: "start",
+    textAlign: "start",
+    gap: space.s0_5,
     minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
     textDecorationLine: "underline",
     textDecorationColor: {
@@ -63,6 +64,13 @@ const gs = stylex.create({
     },
     cursor: { default: null, ':is(:disabled, [aria-disabled="true"])': "default" },
     opacity: { default: null, ':is(:disabled, [aria-disabled="true"])': 1 },
+  },
+  objective: {
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 2,
+    overflow: "hidden",
+    overflowWrap: "anywhere",
   },
   actions: {
     display: "flex",
@@ -88,6 +96,12 @@ const gs = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     lineHeight: leading.body,
+  },
+  clearObjective: {
+    display: "block",
+    marginBlockStart: space.s2,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
   },
 });
 
@@ -126,12 +140,12 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
   );
   const readerRef = useRef<HTMLDivElement>(null);
   const [readerOpen, setReaderOpen] = useState(false);
-  const openEditor = useRef<(() => void) | null>(null);
+  const confirmOpener = useRef<HTMLButtonElement>(null);
+  const [confirmingIncarnation, setConfirmingIncarnation] = useState<string>();
+  const [openEditor, setOpenEditor] = useState<(() => void) | null>(null);
   const registerEditor = useCallback((open: () => void) => {
-    openEditor.current = open;
-    return () => {
-      if (openEditor.current === open) openEditor.current = null;
-    };
+    setOpenEditor(() => open);
+    return () => setOpenEditor((current) => (current === open ? null : current));
   }, []);
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const active = goalIsActive(goal);
@@ -148,6 +162,8 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
   });
   const busy = clearAction.busy || statusAction.busy;
   const controlsDisabled = busy || !runtimeAvailable;
+  const confirmingCurrentGoal = confirmingIncarnation === goal.incarnationId;
+  const createdAt = goalCreatedAtMillis(goal.createdAt);
 
   const admitted = (fallback: string) => {
     if (runtimeCommandsAvailable(runtimeAccess)) return true;
@@ -161,7 +177,8 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
   };
 
   const clear = () => {
-    if (!admitted(t("goal.error.clear"))) return;
+    if (!confirmingCurrentGoal || busy || !admitted(t("goal.error.clear"))) return;
+    setConfirmingIncarnation(undefined);
     clearAction.run(() => clearGoal(goal));
   };
 
@@ -181,14 +198,14 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
             size="xs"
             disabled={busy}
             flex="fill"
-            title={goal.objective}
+            aria-haspopup="dialog"
             styles={gs.summary}
-            onClick={() => {
-              if (openEditor.current) openEditor.current();
-              else setReaderOpen(true);
-            }}
+            onClick={() => setReaderOpen(true)}
           >
-            <span {...stylex.props(vocab.min, vocab.truncate, vocab.ink, typeStep.uiSm)}>
+            <span
+              data-slot="goal-objective"
+              {...stylex.props(gs.objective, vocab.ink, typeStep.uiSm)}
+            >
               {goal.objective}
             </span>
             {goal.status === "active" ? (
@@ -202,28 +219,77 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
         </div>
         {writable && (
           <div data-slot="goal-actions" {...stylex.props(gs.actions)}>
-            <GoalActions
-              createdAt={goalCreatedAtMillis(goal.createdAt)}
-              disabled={controlsDisabled}
-              clearBusy={clearAction.busy}
-              onClear={clear}
-              status={
-                canChangeStatus
-                  ? { active, busy: statusAction.busy, onChange: changeStatus }
-                  : undefined
-              }
-            />
-            {canEdit && goal.author && (
-              <GoalEditorTarget
-                value={{ goal, disabled: controlsDisabled, registerOpen: registerEditor }}
+            {createdAt !== null && <GoalElapsed createdAt={createdAt} />}
+            {canChangeStatus && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={clearAction.busy || !runtimeAvailable}
+                pending={statusAction.busy}
+                onClick={changeStatus}
               >
-                <Slot name="goal.editor" />
-              </GoalEditorTarget>
+                {t(active ? "goal.action.pause" : "goal.action.resume")}
+              </Button>
             )}
+            <ActionMenu
+              label={t("goal.action.more")}
+              disabled={!runtimeAvailable}
+              items={[
+                ...(canEdit
+                  ? [
+                      {
+                        label: t("goal.action.edit"),
+                        disabled: busy || !openEditor,
+                        onSelect: (opener: HTMLButtonElement) => {
+                          opener.focus();
+                          openEditor?.();
+                        },
+                      },
+                    ]
+                  : []),
+                {
+                  label: t("goal.action.clear"),
+                  disabled: busy,
+                  tone: "negative",
+                  onSelect: (opener) => {
+                    confirmOpener.current = opener;
+                    setConfirmingIncarnation(goal.incarnationId);
+                  },
+                },
+              ]}
+            />
           </div>
         )}
       </div>
+      {canEdit && goal.author && (
+        // Installed editors can still render their own button; the menu uses
+        // their existing opener while their portaled dialog stays visible.
+        <div hidden>
+          <GoalEditorTarget
+            value={{ goal, disabled: controlsDisabled, registerOpen: registerEditor }}
+          >
+            <Slot name="goal.editor" />
+          </GoalEditorTarget>
+        </div>
+      )}
       <GoalStopReason goal={goal} />
+      <ConfirmDialog
+        open={writable && confirmingCurrentGoal}
+        title={t("goal.clear.title")}
+        body={
+          <>
+            {t("goal.clear.body")}
+            <span {...stylex.props(gs.clearObjective, vocab.ink)}>{goal.objective}</span>
+          </>
+        }
+        confirmLabel={t("goal.action.clear")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        finalFocus={confirmOpener}
+        onDismiss={() => setConfirmingIncarnation(undefined)}
+        onConfirm={clear}
+      />
       <ModalDialog
         open={readerOpen}
         onOpenChange={setReaderOpen}
@@ -235,49 +301,6 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
       >
         {goal.objective}
       </ModalDialog>
-    </>
-  );
-}
-
-function GoalActions({
-  createdAt,
-  disabled,
-  clearBusy,
-  onClear,
-  status,
-}: {
-  createdAt: number | null;
-  disabled: boolean;
-  clearBusy: boolean;
-  onClear: () => void;
-  status: { active: boolean; busy: boolean; onChange: () => void } | undefined;
-}) {
-  const t = useT();
-  return (
-    <>
-      {createdAt !== null && <GoalElapsed createdAt={createdAt} />}
-      <IconButton
-        type="button"
-        size="xs"
-        icon={iconGlyph("trash")}
-        quiet
-        aria-label={t("goal.action.clear")}
-        disabled={disabled}
-        aria-busy={clearBusy}
-        onClick={onClear}
-      />
-      {status && (
-        <IconButton
-          type="button"
-          size="xs"
-          icon={iconGlyph(status.active ? "circle-pause" : "circle-play")}
-          quiet
-          aria-label={t(status.active ? "goal.action.pause" : "goal.action.resume")}
-          disabled={disabled}
-          aria-busy={status.busy}
-          onClick={status.onChange}
-        />
-      )}
     </>
   );
 }
