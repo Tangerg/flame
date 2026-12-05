@@ -874,8 +874,10 @@ preserves the current layout projection.
 The HTML document does not enforce those physical minimum dimensions: browser resizing and text zoom can
 reflow content independently. At narrow widths, work navigation precedes the
 reading pane and Settings navigation precedes its content; each scroll region
-retains keyboard access. Setting rows and segmented choices reflow inside their
-actual container without changing saved appearance or navigation preferences.
+retains keyboard access. A focused Settings control stays visible in its pane as
+the split layout reflows into the compact detail view. Setting rows and segmented
+choices reflow inside their actual container without changing saved appearance or
+navigation preferences.
 
 First-party Tool results and Markdown renderer controls are compiled from
 `@flame/ui`, including document styles and the Host's appearance projection.

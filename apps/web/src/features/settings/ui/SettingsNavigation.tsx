@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   color,
   edge,
@@ -162,6 +162,17 @@ const styles = stylex.create({
   heading: { paddingInline: space.s2, paddingBottom: space.s1, paddingTop: space.s4 },
 });
 
+function revealSetting(scrollport: HTMLElement, target: Element) {
+  const top = scrollport.getBoundingClientRect().top + scrollport.clientTop;
+  const bottom = top + scrollport.clientHeight;
+  const bounds = target.getBoundingClientRect();
+  if (bounds.top < top) {
+    scrollport.scrollTop -= top - bounds.top;
+  } else if (bounds.bottom > bottom) {
+    scrollport.scrollTop += Math.min(bounds.bottom - bottom, bounds.top - top);
+  }
+}
+
 function RailItem({ item, onOpen }: { item: SettingsItem; onOpen?: (id: string) => void }) {
   const track = useHoverTrackItem();
   const highlight = track?.hovered && (
@@ -208,12 +219,20 @@ function RetainedPanel({
   const settingsVisible = useContentVisible();
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!settingsVisible || !compact || !active || !panel) return;
-    if (panel.contains(panel.ownerDocument.activeElement)) return;
+    if (!settingsVisible || !active || !panel) return;
+    const focused = panel.ownerDocument.activeElement;
+    if (focused && panel.contains(focused)) {
+      if (focused !== panel) revealSetting(panel, focused);
+      return;
+    }
+    if (!compact) return;
     const field = lastField.current;
     if (field && panel.contains(field) && !isConcealed(field)) {
       field.focus({ preventScroll: true });
-      if (panel.ownerDocument.activeElement === field) return;
+      if (panel.ownerDocument.activeElement === field) {
+        revealSetting(panel, field);
+        return;
+      }
     }
     panel.focus({ preventScroll: true });
   }, [active, compact, settingsVisible]);
@@ -263,17 +282,34 @@ export function SettingsNavigation({
   const frame = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
-  const activeId = selectedId ?? (compact ? undefined : items[0]?.id);
+  const [layout, setLayout] = useState<"wide" | "compact">();
+  const compact = layout === "compact";
+  const defaultId = items[0]?.id;
+  const activeId = selectedId ?? (compact ? undefined : defaultId);
   const detail = compact && selectedId !== undefined;
   const tabbed = !compact && results === undefined;
   const returnEntryId = selectedEntryId ?? selectedId;
   const compactFrom = useRef<string | undefined>(undefined);
   const settingsVisible = useContentVisible();
+  const measureLayout = useEffectEvent((element: HTMLDivElement) => {
+    const next = element.clientWidth <= 640 ? "compact" : "wide";
+    if (
+      layout === "wide" &&
+      next === "compact" &&
+      settingsVisible &&
+      selectedId === undefined &&
+      defaultId
+    ) {
+      // The wide preview becomes a detail page when it owns the current focus.
+      const focused = element.ownerDocument.activeElement;
+      if (element.contains(focused) && !railRef.current?.contains(focused)) onOpen(defaultId);
+    }
+    setLayout(next);
+  });
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
-    const measure = () => setCompact(element.clientWidth <= 640);
+    const measure = () => measureLayout(element);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -285,9 +321,7 @@ export function SettingsNavigation({
     compactFrom.current = detail ? returnEntryId : undefined;
     if (!settingsVisible || !compact || detail || !last) return;
     const rail = railRef.current;
-    const entry = rail?.querySelector<HTMLElement>(
-      `[data-settings-entry="${CSS.escape(last)}"]`,
-    );
+    const entry = rail?.querySelector<HTMLElement>(`[data-settings-entry="${CSS.escape(last)}"]`);
     (entry ?? rail?.querySelector("input"))?.focus();
   }, [compact, detail, returnEntryId, settingsVisible]);
 
@@ -298,15 +332,7 @@ export function SettingsNavigation({
     const revealSelected = () => {
       const tab = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
       if (!tab || list.clientHeight === 0 || tab.offsetHeight === 0) return;
-      const listBox = list.getBoundingClientRect();
-      const target = tab.getBoundingClientRect();
-      const top = listBox.top + list.clientTop;
-      const bottom = top + list.clientHeight;
-      if (target.top < top) {
-        list.scrollTop -= top - target.top;
-      } else if (target.bottom > bottom) {
-        list.scrollTop += Math.min(target.bottom - bottom, target.top - top);
-      }
+      revealSetting(list, tab);
     };
     reveal.current = revealSelected;
     const observer = new ResizeObserver(revealSelected);
