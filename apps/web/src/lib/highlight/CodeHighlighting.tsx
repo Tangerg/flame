@@ -4,7 +4,8 @@ import { WorkerPoolContextProvider } from "@pierre/diffs/react";
 import workerSource from "@pierre/diffs/worker/worker-portable.js?raw";
 import { CodeHighlightProvider, type CodeSourceProps } from "@flame/ui";
 import { localeToBcp47, useLocale, useT } from "@/lib/i18n";
-import { CODE_RENDERING, PierreFile } from "./PierreFile";
+import { PierreFile } from "./PierreFile";
+import { CODE_RENDERING } from "./pierreAppearance";
 import { PierreDiff } from "./PierreDiff";
 
 const poolOptions = {

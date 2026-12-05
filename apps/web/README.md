@@ -1274,7 +1274,10 @@ installed beside the code highlight provider in each presentation root. The host
 owns Pierre's reader labels and keeps its module-wide catalog on the display locale. Code appears as literal text at once
 and highlighting follows; changing source updates the same reader instead of
 creating a worker. The pool's workers are Blob module workers, which inherit the
-page CSP. A code block clears Pierre's background and leading line inset, so its
+page CSP. The File and FileDiff adapters share the appearance mapping to Pierre's
+shadow tree, so code in replies, tool details, file previews and diffs, including
+their line numbers, follows the same live font, size, line height and color
+scheme. A code block clears Pierre's background and leading line inset, so its
 source sits on the frame's card at the caption's edge; file readers and diffs keep
 Pierre's opaque plane behind their sticky gutters.
 

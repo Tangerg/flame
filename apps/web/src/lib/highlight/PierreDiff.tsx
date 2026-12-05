@@ -18,7 +18,7 @@ import {
 } from "@flame/ui";
 import { useScheme } from "@/lib/appearance";
 import { copyDiffSelection, selectedDiffRange } from "./diffSelection";
-import { CODE_RENDERING } from "./PierreFile";
+import { CODE_RENDERING, PIERRE_APPEARANCE } from "./pierreAppearance";
 import { diffColumns, indexedLine, indexedLines, rowIndexPair } from "@/lib/highlight/pierreMarkup";
 import { edge } from "@flame/ui/tokens.stylex";
 
@@ -31,12 +31,8 @@ const styles = stylex.create({
   },
 });
 
-const appearance = `:host {
-  color-scheme: inherit;
-  --diffs-font-family: var(--font-mono);
-  --diffs-header-font-family: var(--font-sans);
-  --diffs-font-size: var(--fs-code);
-  --diffs-line-height: var(--leading-relaxed);
+const appearance = `${PIERRE_APPEARANCE}
+:host {
   --diffs-addition-base: var(--color-success);
   --diffs-deletion-base: var(--color-negative);
   --diffs-modified-base: var(--color-info);

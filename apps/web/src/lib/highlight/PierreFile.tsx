@@ -1,11 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useMemo, useRef, type ClipboardEvent, type RefObject } from "react";
 import { File, useWorkerPool, type FileOptions } from "@pierre/diffs/react";
-import { registerCustomCSSVariableTheme, type FileContents } from "@pierre/diffs";
+import { type FileContents } from "@pierre/diffs";
 import { useScheme } from "@/lib/appearance";
 import { clipboardCodeElement } from "@/lib/clipboard";
 import {
-  codeSyntaxColors,
   markQuoteLine,
   markReaderLine,
   selectAllInReader,
@@ -20,14 +19,13 @@ import {
   gutterRowNumber,
   rowNumber,
 } from "@/lib/highlight/pierreMarkup";
-
-registerCustomCSSVariableTheme("flame-code", codeSyntaxColors);
-export const CODE_RENDERING = { preferredHighlighter: "shiki-js" as const, theme: "flame-code" };
+import { CODE_RENDERING, PIERRE_APPEARANCE } from "./pierreAppearance";
 
 const FILE_TARGET_LINE = "data-file-target-line";
 
 // A code block already sits on its frame's card and owns the caption's leading edge.
-const CODE_BLOCK_APPEARANCE = `:host { --diffs-bg: transparent; background-color: transparent; }
+const CODE_BLOCK_APPEARANCE = `${PIERRE_APPEARANCE}
+:host { --diffs-bg: transparent; background-color: transparent; }
 [data-line] { padding-inline-start: 0; }`;
 
 const styles = stylex.create({
@@ -220,7 +218,7 @@ export function PierreFile({
       overflow: wrapped ? "wrap" : "scroll",
       disableFileHeader: true,
       disableLineNumbers: endLine === undefined,
-      unsafeCSS: isCodeBlock ? CODE_BLOCK_APPEARANCE : undefined,
+      unsafeCSS: isCodeBlock ? CODE_BLOCK_APPEARANCE : PIERRE_APPEARANCE,
       onPostRender: (node, _instance, phase) => {
         if (phase === "unmount") {
           codeScroll.current?.disconnect();

@@ -30,6 +30,25 @@ returned the provider error without changing the Runtime connection. The
 credential integration suite, Web typecheck, locale and bootstrap checks, and
 module boundaries passed.
 
+## Code readers share the appearance preference (2026-12-05)
+
+Dark UI audit N01 reproduced in an actual DeepSeek session. With Menlo at 16 px,
+a reply and the JSON in a file Tool's Arguments still used the third-party
+13 px / 20 px defaults while the real Git diff already used 16 px / 26.4 px.
+Pierre File and FileDiff now share the Host's typography and scheme mapping at
+the renderer boundary. Markdown and tool code frames retain their transparent
+background and inset; file and diff readers retain their gutter and syntax
+surfaces.
+
+Chromium measured the bundled JetBrains Mono in the default reply and matched
+all four readers and their line numbers at Menlo 16 px and JetBrains Mono 11 px.
+Tested Islands dark, Classic dark and Islands light, the original code copy and
+keyboard selection, the real file link to line 43, a fixed gutter during
+horizontal movement, and returning to the original link with the draft intact.
+Signed Wails showed the same real reply and linked source after applying Menlo
+16 px in Appearance. Web typecheck, 26 artifact checks, production bundle
+verification and Web feature boundaries passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,
