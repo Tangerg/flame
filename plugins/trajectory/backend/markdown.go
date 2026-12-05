@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"iter"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -35,9 +37,9 @@ func renderSessionItems(b *strings.Builder, items []protocol.ArtifactItem, model
 	for _, item := range items {
 		switch item.Type {
 		case protocol.ItemTypeUserMessage:
-			fmt.Fprintf(b, "## User\n\n%s\n\n", contentText(item))
+			fmt.Fprintf(b, "## User\n\n%s\n\n", contentText(protocol.InputContent(item.Input)))
 		case protocol.ItemTypeAgentMessage:
-			fmt.Fprintf(b, "## Assistant\n\n%s\n\n", contentText(item))
+			fmt.Fprintf(b, "## Assistant\n\n%s\n\n", contentText(slices.All(item.Content)))
 		case protocol.ItemTypeReasoning:
 			if !item.Redacted && item.Text != "" {
 				fmt.Fprintf(b, "> _(reasoning)_ %s\n\n", item.Text)
@@ -70,12 +72,9 @@ func renderSessionItems(b *strings.Builder, items []protocol.ArtifactItem, model
 	return nil
 }
 
-func contentText(item protocol.ArtifactItem) string {
-	if item.Text != "" {
-		return item.Text
-	}
+func contentText(blocks iter.Seq2[int, protocol.ContentBlock]) string {
 	var parts []string
-	for _, block := range item.Content {
+	for _, block := range blocks {
 		switch block.Type {
 		case protocol.ContentBlockText:
 			parts = append(parts, block.Text)
@@ -86,7 +85,7 @@ func contentText(item protocol.ArtifactItem) string {
 				}
 				parts = append(parts, source)
 				if citation.Quote != "" {
-					parts = append(parts, "> " + strings.ReplaceAll(citation.Quote, "\n", "\n> "))
+					parts = append(parts, "> "+strings.ReplaceAll(citation.Quote, "\n", "\n> "))
 				}
 			}
 		case protocol.ContentBlockImage:

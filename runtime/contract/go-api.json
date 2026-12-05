@@ -10702,7 +10702,7 @@
         {
           "name": "SessionArtifactVersion",
           "type": "untyped int",
-          "value": "34"
+          "value": "35"
         },
         {
           "name": "SessionProjectClear",
@@ -10927,7 +10927,7 @@
         {
           "name": "Version",
           "type": "untyped string",
-          "value": "\"2026-12-05.1\""
+          "value": "\"2026-12-05.2\""
         },
         {
           "name": "WorkspaceAvailable",
@@ -11174,6 +11174,10 @@
         {
           "name": "Features",
           "signature": "func() []Feature"
+        },
+        {
+          "name": "InputContent",
+          "signature": "func(input []InputBlock) iter.Seq2[int, ContentBlock]"
         },
         {
           "name": "InspectWire",
@@ -11604,6 +11608,11 @@
               "name": "DurationMillis",
               "type": "*int64",
               "tag": "json:\"durationMillis,omitzero\""
+            },
+            {
+              "name": "Input",
+              "type": "[]InputBlock",
+              "tag": "json:\"input,omitempty\""
             },
             {
               "name": "Content",
@@ -12239,34 +12248,13 @@
           "kind": "struct",
           "fields": [
             {
-              "name": "Type",
-              "type": "ContentBlockType",
-              "tag": "json:\"type\""
-            },
-            {
-              "name": "Text",
-              "type": "string",
-              "tag": "json:\"text,omitempty\""
-            },
-            {
-              "name": "Mime",
-              "type": "string",
-              "tag": "json:\"mime,omitempty\""
-            },
-            {
-              "name": "Data",
-              "type": "string",
-              "tag": "json:\"data,omitempty\""
+              "name": "InputBlock",
+              "type": "InputBlock"
             },
             {
               "name": "Citations",
               "type": "[]content.Citation",
               "tag": "json:\"citations,omitempty\""
-            },
-            {
-              "name": "Label",
-              "type": "string",
-              "tag": "json:\"label,omitempty\""
             }
           ],
           "methods": [
@@ -12538,7 +12526,7 @@
             },
             {
               "name": "UserInput",
-              "type": "[]ContentBlock",
+              "type": "[]InputBlock",
               "tag": "json:\"userInput,omitempty\""
             }
           ]
@@ -13461,6 +13449,37 @@
           ]
         },
         {
+          "name": "InputBlock",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "Type",
+              "type": "ContentBlockType",
+              "tag": "json:\"type\""
+            },
+            {
+              "name": "Text",
+              "type": "string",
+              "tag": "json:\"text,omitempty\""
+            },
+            {
+              "name": "Mime",
+              "type": "string",
+              "tag": "json:\"mime,omitempty\""
+            },
+            {
+              "name": "Data",
+              "type": "string",
+              "tag": "json:\"data,omitempty\""
+            },
+            {
+              "name": "Label",
+              "type": "string",
+              "tag": "json:\"label,omitempty\""
+            }
+          ]
+        },
+        {
           "name": "InstallPluginRequest",
           "kind": "struct",
           "fields": [
@@ -13659,6 +13678,11 @@
               "name": "DurationMillis",
               "type": "*int64",
               "tag": "json:\"durationMillis,omitzero\""
+            },
+            {
+              "name": "Input",
+              "type": "[]InputBlock",
+              "tag": "json:\"input,omitempty\""
             },
             {
               "name": "Content",
@@ -17308,7 +17332,7 @@
             },
             {
               "name": "Input",
-              "type": "[]ContentBlock",
+              "type": "[]InputBlock",
               "tag": "json:\"input,omitempty\""
             }
           ]
@@ -17412,7 +17436,7 @@
             },
             {
               "name": "Input",
-              "type": "[]ContentBlock",
+              "type": "[]InputBlock",
               "tag": "json:\"input,omitempty\""
             }
           ]
@@ -18913,7 +18937,7 @@
             },
             {
               "name": "Input",
-              "type": "[]ContentBlock",
+              "type": "[]InputBlock",
               "tag": "json:\"input\""
             },
             {
@@ -18990,7 +19014,7 @@
             },
             {
               "name": "Input",
-              "type": "[]ContentBlock",
+              "type": "[]InputBlock",
               "tag": "json:\"input\""
             }
           ]
@@ -19011,7 +19035,7 @@
             },
             {
               "name": "Input",
-              "type": "[]ContentBlock",
+              "type": "[]InputBlock",
               "tag": "json:\"input\""
             }
           ]

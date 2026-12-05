@@ -77,7 +77,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	for index, text := range []string{"Public fixture input.", protected} {
 		key := strconv.Itoa(index)
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Guarded work"}, "session-"+key).(*protocol.Session)
-		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: text}}}, protocol.CallMetadata{IdempotencyKey: "start-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}}}, protocol.CallMetadata{IdempotencyKey: "start-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if started.Failure != nil {
 			t.Fatal(started.Failure)
 		}
@@ -98,7 +98,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}}, "").(*protocol.ListItemsResponse)
 		authored := false
 		for _, item := range items.Data {
-			if item.Type == protocol.ItemTypeUserMessage && len(item.Content) == 1 && item.Content[0].Text == text {
+			if item.Type == protocol.ItemTypeUserMessage && len(item.Input) == 1 && item.Input[0].Text == text {
 				authored = true
 			}
 		}

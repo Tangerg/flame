@@ -136,8 +136,8 @@ type RollbackSessionResponse struct {
 }
 
 type DroppedRun struct {
-	Run       RunSummary     `json:"run"`
-	UserInput []ContentBlock `json:"userInput,omitempty"`
+	Run       RunSummary   `json:"run"`
+	UserInput []InputBlock `json:"userInput,omitempty"`
 }
 
 //flame:enum
@@ -159,7 +159,7 @@ type ExportSessionResponse struct {
 	Markdown string           `json:"markdown,omitempty"`
 }
 
-const SessionArtifactVersion = 34
+const SessionArtifactVersion = 35
 
 const MaximumSessionArtifactBytes = 64 << 20
 
@@ -226,6 +226,7 @@ type ArtifactItem struct {
 	FinishedAt     time.Time  `json:"finishedAt,omitzero"`
 	DurationMillis *int64     `json:"durationMillis,omitzero"`
 
+	Input            []InputBlock     `json:"input,omitempty"`
 	Content          []ContentBlock   `json:"content,omitempty"`
 	InputOrigin      UserInputOrigin  `json:"inputOrigin,omitempty"`
 	Phase            MessagePhase     `json:"phase,omitempty"`

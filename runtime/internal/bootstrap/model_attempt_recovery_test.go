@@ -85,7 +85,7 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Start a model invocation."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Start a model invocation."}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 		t.Fatalf("recovery dispatched %d model calls, want zero", issued)
 	}
 	opened, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: sessionID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "continue"}},
+		SessionID: sessionID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "continue"}},
 	})
 	if err != nil {
 		t.Fatalf("the recovered Run retained Session admission: %v", err)

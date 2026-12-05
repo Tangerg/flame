@@ -5,10 +5,7 @@ import { reduceDurableItem } from "@/features/agent/application/fold/reducer";
 import { foldRunSnapshot } from "@/features/agent/application/fold/runSnapshot";
 import { foldPendingInterruptSet } from "@/features/agent/application/fold/pendingInterruptSnapshot";
 import { onPlanUpdated } from "@/features/agent/application/fold/planHandlers";
-import {
-  agentInputMessagePart,
-  messageContentBlocks,
-} from "@/features/agent/application/fold/projections";
+import { messageContentBlocks } from "@/features/agent/application/fold/projections";
 export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): AgentSessionView {
   let view = EMPTY_AGENT_SESSION_VIEW;
   for (const run of snapshot.runs) view = foldRunSnapshot(view, run);
@@ -25,7 +22,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
           id: accepted.userItemId,
           role: "user",
           runId: null,
-          blocks: messageContentBlocks(accepted.input.parts.map(agentInputMessagePart)),
+          blocks: messageContentBlocks(accepted.input),
           steer: {
             runId: accepted.runId,
             receipt: "accepted",

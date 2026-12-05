@@ -1,5 +1,5 @@
+import type { InputBlock } from "@flame/runtime-client/wire";
 import type { ComposerAttachment, ComposerDraft } from "@/features/composer/domain/composerDraft";
-import type { AgentInput } from "@/features/agent/public/input";
 import {
   type DraftContent,
   type ComposerReference,
@@ -15,7 +15,7 @@ export interface ComposerSubmission {
   consume(): boolean;
 }
 
-export type ComposerDraftRecovery = (input: AgentInput) => boolean;
+export type ComposerDraftRecovery = (input: InputBlock[]) => boolean;
 export type RequestDraftReplacementConfirmation = (replace: () => boolean) => void;
 
 export type ComposerPersistenceState =
@@ -61,7 +61,7 @@ export interface ComposerStatePort {
   useInputDeliveryPending(): boolean;
   captureSubmission(): ComposerSubmission;
   captureDraftRecovery(sessionId: string): ComposerDraftRecovery;
-  replaceDraft(input: AgentInput, requestConfirmation: RequestDraftReplacementConfirmation): void;
+  replaceDraft(input: InputBlock[], requestConfirmation: RequestDraftReplacementConfirmation): void;
   beginDraftRecovery(
     sessionId: string,
     requestConfirmation: RequestDraftReplacementConfirmation,

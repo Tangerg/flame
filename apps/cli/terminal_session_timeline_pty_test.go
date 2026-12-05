@@ -73,16 +73,16 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		case 1:
 			request = middleRequest
 		}
-		content := []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: request}}
+		content := []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: request}}
 		if index == 1 {
-			pixel := protocol.ContentBlock{Type: protocol.ContentBlockImage, Mime: "image/png", Data: transparentPixel}
-			content = append(content, pixel, protocol.ContentBlock{Type: protocol.ContentBlockReference, Label: evidenceLabel, Text: "Captured excerpt."}, pixel)
+			pixel := protocol.InputBlock{Type: protocol.ContentBlockImage, Mime: "image/png", Data: transparentPixel}
+			content = append(content, pixel, protocol.InputBlock{Type: protocol.ContentBlockReference, Label: evidenceLabel, Text: "Captured excerpt."}, pixel)
 		}
 		artifact.Items = append(artifact.Items, protocol.ArtifactItem{
 			ID: fmt.Sprintf("item_timeline_%d", index+1), RunID: id,
 			Type: protocol.ItemTypeUserMessage, Status: protocol.ItemStatusCompleted,
 			InputOrigin: protocol.UserInputOpening, CreatedAt: openedAt,
-			Content: content,
+			Input: content,
 		})
 		if index == 0 {
 			artifact.Runs[0].Capabilities.RequiredFeatures = []protocol.RunCapabilityFeature{protocol.RunCapabilityFeatureChildRuns}
@@ -96,7 +96,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
 				ID: "item_timeline_first_answer", RunID: id, Type: protocol.ItemTypeAgentMessage,
 				Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseFinalAnswer, CreatedAt: closedAt,
-				Content: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: firstAnswer}},
+				Content: []protocol.ContentBlock{{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockText, Text: firstAnswer}}},
 			})
 		}
 		if index == 1 {

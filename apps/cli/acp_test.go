@@ -189,19 +189,19 @@ func TestProductionACPAgent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var got []protocol.ContentBlock
+		var got []protocol.InputBlock
 		for _, item := range items.Data {
 			if item.Type == protocol.ItemTypeUserMessage {
-				got = item.Content
+				got = item.Input
 				break
 			}
 		}
-		want := []protocol.ContentBlock{
+		want := []protocol.InputBlock{
 			{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe},
 			{Type: protocol.ContentBlockReference, Label: resourceName, Text: resourceURI},
 			{Type: protocol.ContentBlockText, Text: closingText},
 		}
-		if !slices.EqualFunc(got, want, protocol.ContentBlock.Equal) {
+		if !slices.Equal(got, want) {
 			t.Fatalf("persisted ACP content = %+v, want %+v", got, want)
 		}
 		permission := receiveACP(t, ctx, permissions)

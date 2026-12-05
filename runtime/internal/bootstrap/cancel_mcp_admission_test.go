@@ -29,7 +29,7 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 	}
 	opening, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Delegate one question."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Delegate one question."}},
 	})
 	if err != nil {
 		t.Fatal(err)

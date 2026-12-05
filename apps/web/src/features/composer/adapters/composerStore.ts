@@ -1,4 +1,4 @@
-import type { AgentInput } from "@/features/agent/public/input";
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { create } from "zustand";
 import { fileToInputImage } from "@/features/composer/adapters/imageFiles";
 import {
@@ -26,9 +26,9 @@ interface ComposerState {
 
 export interface DraftCapture {
   current(): boolean;
-  replace(input: AgentInput): boolean;
+  replace(input: InputBlock[]): boolean;
   recover(
-    input: AgentInput,
+    input: InputBlock[],
     policy: "preserveCurrent" | "replaceCaptured",
   ): "active" | "stored" | "retired";
 }
@@ -42,7 +42,7 @@ interface ComposerActions {
   setModel(preference: ComposerModelPreference): void;
   clear(): void;
   captureSubmission(): ComposerSubmission;
-  replaceDraft(input: AgentInput): void;
+  replaceDraft(input: InputBlock[]): void;
   captureDraft(sessionId?: string): DraftCapture;
   addImageFiles(files: File[]): void;
   removeAttachment(id: string): void;

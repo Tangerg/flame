@@ -103,7 +103,7 @@ describe("independent Session fork commit", () => {
     expect(copied.runs[0]).not.toMatchObject({ id: originalRunId });
     expect(copied.items).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ type: "userMessage", content: [{ type: "text", text: prompt }] }),
+        expect.objectContaining({ type: "userMessage", input: [{ type: "text", text: prompt }] }),
       ]),
     );
     await fixture.client.sessions.update({

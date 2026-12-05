@@ -268,7 +268,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 		NewSession: &protocol.RunSessionOpening{
 			SessionID: "ses_release_binding", RunID: "run_release_binding", Workspace: &task.Workspace,
 		},
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Begin in the task checkout"}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Begin in the task checkout"}},
 	}
 	for _, binding := range []struct {
 		method  delivery.Name

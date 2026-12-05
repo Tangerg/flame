@@ -32,7 +32,7 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 		t.Fatal(err)
 	}
 	manual, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 	waitForSignal(t, catalog.entered, "Goal preparation after observing availability")
 
 	manual, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
 	})
 	if err != nil {
 		t.Fatal(err)

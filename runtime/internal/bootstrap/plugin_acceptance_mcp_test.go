@@ -400,7 +400,7 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "List the reachable tools."}}})
+	_, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "List the reachable tools."}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,7 +460,7 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, events, err := current.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Execute the installed tool."}}})
+	_, events, err := current.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Execute the installed tool."}}})
 	if err != nil {
 		t.Fatal(err)
 	}

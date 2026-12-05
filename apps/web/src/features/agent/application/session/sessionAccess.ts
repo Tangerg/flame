@@ -1,7 +1,7 @@
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { type RootRunSettlement } from "@/features/agent/application/run/rootAttention";
 import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
-import { type AgentInput } from "@/features/agent/domain/input";
 import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
 import {
   type AgentRunView,
@@ -55,7 +55,7 @@ export type SynchronizeSessionAction = (
 export type CancelRunAction = (runId: string) => void;
 
 export type SendAgentInputAction = (
-  input: AgentInput,
+  input: InputBlock[],
   options?: AgentRunStartOptions,
 ) => Promise<AgentInputSettlement> | null;
 
@@ -139,7 +139,7 @@ export interface AgentSessionViewPort {
   appendSteerInput(
     sessionId: string,
     messageId: string,
-    input: AgentInput,
+    input: InputBlock[],
     steer: NonNullable<Message["steer"]>,
   ): void;
   beginViewRefresh(sessionId: string, queued: QueuedRunEvents): AgentViewRefreshToken | null;

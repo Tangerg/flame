@@ -247,13 +247,6 @@ func childLineageRules() []ConditionalRule {
 
 func registerRunValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ContentBlock](),
-		Constraints: []FieldConstraint{
-			{Field: "text", Kind: ConstraintPattern, Value: `\S`},
-			{Field: "mime", Kind: ConstraintPattern, Value: `^image/`},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.ToolInvocation](),
 		Constraints: []FieldConstraint{{Field: "name", Kind: ConstraintPattern, Value: `\S`}},
 	})

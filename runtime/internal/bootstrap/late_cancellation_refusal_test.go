@@ -110,7 +110,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 		t.Fatal(err)
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "complete the original Run"}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "complete the original Run"}},
 	})
 	if err != nil {
 		t.Fatal(err)

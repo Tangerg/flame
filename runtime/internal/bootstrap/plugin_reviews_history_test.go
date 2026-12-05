@@ -232,7 +232,7 @@ func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, expected strin
 	t.Helper()
 	const toolName = "reviews_update_review"
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, "session").(*protocol.Session)
-	started := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Resolve the inspected review"}}}, protocol.CallMetadata{IdempotencyKey: "history-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	started := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Resolve the inspected review"}}}, protocol.CallMetadata{IdempotencyKey: "history-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}

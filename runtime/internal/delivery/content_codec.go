@@ -68,19 +68,23 @@ func wireContentField(field transcript.ContentField) string {
 	}
 }
 
-func encodeContent(block transcript.ContentBlock) (protocol.ContentBlock, error) {
+func presentInputBlock(block transcript.ContentBlock) protocol.InputBlock {
 	switch block.Kind {
 	case transcript.TextContent:
-		return protocol.ContentBlock{Type: protocol.ContentBlockText, Text: block.Text, Citations: block.Citations}, nil
+		return protocol.InputBlock{Type: protocol.ContentBlockText, Text: block.Text}
 	case transcript.ImageContent:
-		return protocol.ContentBlock{
-			Type: protocol.ContentBlockImage,
-			Mime: block.MediaType,
-			Data: base64.StdEncoding.EncodeToString(block.Bytes),
-		}, nil
+		return protocol.InputBlock{Type: protocol.ContentBlockImage, Mime: block.MediaType, Data: base64.StdEncoding.EncodeToString(block.Bytes)}
 	case transcript.ReferenceContent:
-		return protocol.ContentBlock{Type: protocol.ContentBlockReference, Label: block.Label, Text: block.Text}, nil
+		return protocol.InputBlock{Type: protocol.ContentBlockReference, Label: block.Label, Text: block.Text}
 	default:
-		return protocol.ContentBlock{}, fmt.Errorf("unknown content kind %q", block.Kind)
+		panic(fmt.Sprintf("delivery: unknown content kind %q", block.Kind))
 	}
+}
+
+func presentInput(content []transcript.ContentBlock) []protocol.InputBlock {
+	var blocks []protocol.InputBlock
+	for _, block := range content {
+		blocks = append(blocks, presentInputBlock(block))
+	}
+	return blocks
 }

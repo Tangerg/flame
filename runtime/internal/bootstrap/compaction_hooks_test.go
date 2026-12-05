@@ -53,7 +53,7 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 	}
 	started, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Continue the long tool loop."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Continue the long tool loop."}},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -37,7 +37,7 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	result := r.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Finish this Run."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Finish this Run."}},
 	}, protocol.CallMetadata{IdempotencyKey: "checkpoint-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if result.Failure != nil {
 		t.Fatalf("Run opening failed: %+v", result.Failure)

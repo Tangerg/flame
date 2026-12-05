@@ -44,7 +44,7 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 	var runIDs []string
 	for _, input := range []string{"first turn", "second turn", originalDraft} {
 		started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: input}},
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: input}},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -187,7 +187,7 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "first turn"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "first turn"}},
 	})
 	if err != nil {
 		t.Fatalf("runs.start: %v", err)
@@ -217,7 +217,7 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 
 	if _, _, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "second turn"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "second turn"}},
 	}); !errors.Is(err, protocol.ErrSessionBusy) {
 		t.Fatalf("runs.start over an unrecovered tree = %v, want session_busy", err)
 	}
@@ -253,7 +253,7 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	}
 	resumedRun, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "after recovery"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "after recovery"}},
 	})
 	if err != nil {
 		t.Fatalf("runs.start after recovery: %v", err)

@@ -42,7 +42,7 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	start := func(turn int) (*protocol.StartRunResponse, <-chan runEventCollection) {
 		t.Helper()
 		started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: fmt.Sprintf("Round %d", turn)}},
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: fmt.Sprintf("Round %d", turn)}},
 		})
 		if err != nil {
 			t.Fatal(err)

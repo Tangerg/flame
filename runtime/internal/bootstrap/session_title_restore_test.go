@@ -148,7 +148,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 			}
 			run, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 				SessionID: session.ID,
-				Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Inspect the original history."}},
+				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Inspect the original history."}},
 			})
 			if err != nil {
 				t.Fatal(err)

@@ -73,7 +73,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	}
 	started, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input: []protocol.ContentBlock{{
+		Input: []protocol.InputBlock{{
 			Type: protocol.ContentBlockText,
 			Text: "Exercise one long Tool loop without ending the Run.",
 		}},
@@ -95,7 +95,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	}
 	second, secondSequence, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input: []protocol.ContentBlock{{
+		Input: []protocol.InputBlock{{
 			Type: protocol.ContentBlockText,
 			Text: "Continue from the compacted history in a fresh Run.",
 		}},

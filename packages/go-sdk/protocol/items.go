@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"iter"
 	"slices"
 	"time"
 
@@ -136,6 +137,7 @@ type Item struct {
 	FinishedAt     time.Time  `json:"finishedAt,omitzero"`
 	DurationMillis *int64     `json:"durationMillis,omitzero"`
 
+	Input            []InputBlock     `json:"input,omitempty"`
 	Content          []ContentBlock   `json:"content,omitempty"`
 	InputOrigin      UserInputOrigin  `json:"inputOrigin,omitempty"`
 	Phase            MessagePhase     `json:"phase,omitempty"`
@@ -150,19 +152,32 @@ type Item struct {
 	DroppedMessages  int              `json:"droppedMessages,omitzero"`
 }
 
-type ContentBlock struct {
-	Type      ContentBlockType   `json:"type"`
-	Text      string             `json:"text,omitempty"`
-	Mime      string             `json:"mime,omitempty"`
-	Data      string             `json:"data,omitempty"`
-	Citations []content.Citation `json:"citations,omitempty"`
+type InputBlock struct {
+	Type ContentBlockType `json:"type"`
+	Text string           `json:"text,omitempty"`
+	Mime string           `json:"mime,omitempty"`
+	Data string           `json:"data,omitempty"`
 	// Label names the reference and Text preserves its captured value.
 	Label string `json:"label,omitempty"`
 }
 
+type ContentBlock struct {
+	InputBlock
+	Citations []content.Citation `json:"citations,omitempty"`
+}
+
+func InputContent(input []InputBlock) iter.Seq2[int, ContentBlock] {
+	return func(yield func(int, ContentBlock) bool) {
+		for i, block := range input {
+			if !yield(i, ContentBlock{InputBlock: block}) {
+				return
+			}
+		}
+	}
+}
+
 func (c ContentBlock) Equal(other ContentBlock) bool {
-	return c.Type == other.Type && c.Text == other.Text && c.Mime == other.Mime &&
-		c.Data == other.Data && c.Label == other.Label && slices.Equal(c.Citations, other.Citations)
+	return c.InputBlock == other.InputBlock && slices.Equal(c.Citations, other.Citations)
 }
 
 type Question struct {

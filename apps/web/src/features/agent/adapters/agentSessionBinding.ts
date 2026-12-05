@@ -1,3 +1,4 @@
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
 import { type FlameClient } from "@flame/runtime-client";
@@ -16,7 +17,6 @@ import {
   type InterruptResponse,
 } from "@flame/runtime-client";
 import { queryClient } from "@/lib/queryClient";
-import { type AgentInput } from "@/features/agent/domain/input";
 import {
   settleAgentInput,
   type AgentInputSettlement,
@@ -24,7 +24,6 @@ import {
 } from "@/features/agent/application/input/inputSubmission";
 import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
-import { agentInputToContentBlocks } from "@/features/agent/adapters/wireInput";
 import { createAgentRunPump } from "@/features/agent/adapters/agentRunPump";
 import { createRunStreamReattach } from "@/features/agent/adapters/runStreamReattach";
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
@@ -171,7 +170,7 @@ export function bindAgentSession(
     observeRecoveredOpening(acceptance(opening), signal, () => releaseRuntimeOpening(opening));
 
   const send = (
-    input: AgentInput,
+    input: InputBlock[],
     options: AgentRunStartOptions = {},
   ): Promise<AgentInputSettlement> | null => {
     if (
@@ -182,13 +181,12 @@ export function bindAgentSession(
       return null;
     const currentRoot = store().sessions[sessionId]?.view;
     if (currentRoot && selectCurrentRootRun(currentRoot)?.status === "waiting") return null;
-    const wireInput = agentInputToContentBlocks(input);
-    const optimistic = createOptimisticUserMessage(wireInput);
+    const optimistic = createOptimisticUserMessage(input);
     store().appendLocalMessage(sessionId, optimistic.message);
     let original: RunStartRecovery | undefined;
     const opening = runOpening.begin(
       () =>
-        runOpenings.start(sessionId, wireInput, options, (command) => {
+        runOpenings.start(sessionId, input, options, (command) => {
           original = command;
         }),
       {

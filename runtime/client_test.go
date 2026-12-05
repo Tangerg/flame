@@ -136,7 +136,7 @@ func TestClientRejectsResumeAcknowledgementsThatChangeInputPresence(t *testing.T
 				Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"yes"}}},
 			}}}
 			if withInput {
-				request.Input = []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "additional input"}}
+				request.Input = []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "additional input"}}
 			}
 			result, _, err := client.ResumeRun(t.Context(), request, protocol.CommandOptions{
 				IdempotencyKey: "resume-response", IdempotencyNamespace: "idp_11111111111111111111111111111111",

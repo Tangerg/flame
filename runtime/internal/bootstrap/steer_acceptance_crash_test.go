@@ -77,13 +77,13 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	defer host.Close()
 	endpoint := host.Endpoint()
 	options := runCommandOptions(endpoint, steerCrashKey, protocol.InterruptApproval)
-	input := []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "retain this original steer"}}
+	input := []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "retain this original steer"}}
 	if phase == steerCommitCrash {
 		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		started, events, err := api.StartRun(t.Context(), protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "wait"}}})
+		started, events, err := api.StartRun(t.Context(), protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "wait"}}})
 		if err != nil {
 			t.Fatal(err)
 		}

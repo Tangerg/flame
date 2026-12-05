@@ -83,7 +83,7 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 		changed <- errors.New("schedule subscription ended before invalidation")
 	}()
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, "session").(*protocol.Session)
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Create a recurring progress inspection."}}}, protocol.CallMetadata{IdempotencyKey: "schedule-tool-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Create a recurring progress inspection."}}}, protocol.CallMetadata{IdempotencyKey: "schedule-tool-start", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}
@@ -522,8 +522,8 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 		if entry.Item == nil || entry.Item.Type != protocol.ItemTypeUserMessage {
 			continue
 		}
-		if len(entry.Item.Content) != 1 || entry.Item.Content[0].Text != saved.Instructions {
-			t.Fatalf("startup replaced captured instructions: %+v", entry.Item.Content)
+		if len(entry.Item.Input) != 1 || entry.Item.Input[0].Text != saved.Instructions {
+			t.Fatalf("startup replaced captured instructions: %+v", entry.Item.Input)
 		}
 		capturedInput = true
 	}

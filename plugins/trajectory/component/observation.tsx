@@ -148,7 +148,7 @@ function recordedBody(row: TrajectoryEntry, t: Translate): ReactNode[] {
   if (row.type !== "item") return [];
   const item = row.item;
   if (item.type === "userMessage" || item.type === "agentMessage")
-    return (item.content ?? []).flatMap((part, index) =>
+    return (item.type === "userMessage" ? item.input : (item.content ?? [])).flatMap((part, index) =>
       part.type === "image" ? (
         <RecordedImage key={index} mime={part.mime} data={part.data} t={t} />
       ) : part.type === "reference" ? (

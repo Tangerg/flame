@@ -1,4 +1,3 @@
-import { agentTextInput } from "@/features/agent/public/input";
 import { createElement } from "react";
 import { type PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -483,7 +482,7 @@ function seedComposer(
     ...(reasoningEffort ? { reasoningEffort } : {}),
   });
   if (state === "idle" && !fileListState) return;
-  composer.replaceDraft(agentTextInput(seededDraft(state, fileListState)));
+  composer.replaceDraft([{ type: "text", text: seededDraft(state, fileListState) }]);
 }
 
 function seededDraft(state: VisualAgentState, fileListState: VisualFileListState | undefined) {

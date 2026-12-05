@@ -53,7 +53,7 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Complete this call."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Complete this call."}},
 	})
 	if err != nil {
 		t.Fatal(err)

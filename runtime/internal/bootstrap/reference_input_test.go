@@ -35,7 +35,7 @@ func TestReferencedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		}
 		return completedTextResponse("done"), nil
 	})}
-	input := []protocol.ContentBlock{
+	input := []protocol.InputBlock{
 		{Type: protocol.ContentBlockText, Text: "Shorten this title."},
 		{Type: protocol.ContentBlockReference, Label: `Slide 4 · "Revenue" chart`, Text: "Deck d1 revision r12, slide s4, element 7."},
 	}
@@ -73,7 +73,7 @@ func TestReferencedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	index := slices.IndexFunc(items.Data, func(item protocol.Item) bool { return item.Type == protocol.ItemTypeUserMessage })
-	if index < 0 || !slices.EqualFunc(items.Data[index].Content, input, protocol.ContentBlock.Equal) {
+	if index < 0 || !slices.Equal(items.Data[index].Input, input) {
 		t.Fatalf("restored items = %+v", items.Data)
 	}
 }

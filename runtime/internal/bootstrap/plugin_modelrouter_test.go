@@ -65,7 +65,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	r = reopenPluginRuntime(t, r, &cfg)
 	requireDisconnectedBackend(t, r, installed.ID)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, "router-session").(*protocol.Session)
-	input := protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run with the selected model."}}}
+	input := protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run with the selected model."}}}
 	start := func() protocol.OperationResult {
 		t.Helper()
 		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, input, protocol.CallMetadata{IdempotencyKey: "routed-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})

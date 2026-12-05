@@ -40,7 +40,7 @@ func TestRuntimeCompactionKeepsOnlyTheCurrentSessionPlan(t *testing.T) {
 	sessionID := createSessionWithInitialPlan(t, stores, runtime, ctx, home, "Plan replacement across compaction")
 	started, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: sessionID,
-		Input: []protocol.ContentBlock{{
+		Input: []protocol.InputBlock{{
 			Type: protocol.ContentBlockText,
 			Text: "Replace the Plan, then keep this Run alive across context compaction.",
 		}},
@@ -470,7 +470,7 @@ func TestPlanChangeKeepsEveryEarlierMessageACachePrefix(t *testing.T) {
 	sessionID := createSessionWithInitialPlan(t, stores, runtime, ctx, home, "Plan change and the cache prefix")
 	_, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: sessionID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Replace the Plan once."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Replace the Plan once."}},
 	})
 	if err != nil {
 		t.Fatal(err)

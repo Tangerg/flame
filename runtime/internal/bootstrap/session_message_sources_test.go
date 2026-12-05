@@ -49,7 +49,7 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "show sources"}}})
+	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "show sources"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +80,10 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 		t.Fatal("completed assistant message missing")
 	}
 	want := []protocol.ContentBlock{
-		{Type: protocol.ContentBlockText, Text: "AC", Citations: citations},
-		{Type: protocol.ContentBlockText, Text: "B"},
-		{Type: protocol.ContentBlockImage, Mime: "image/png", Data: "aW1hZ2U="},
-		{Type: protocol.ContentBlockReference, Label: "image/png", Text: referenced.Source.URI},
+		{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockText, Text: "AC"}, Citations: citations},
+		{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockText, Text: "B"}},
+		{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockImage, Mime: "image/png", Data: "aW1hZ2U="}},
+		{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockReference, Label: "image/png", Text: referenced.Source.URI}},
 	}
 	if got := snapshot.Items[ix].Content; !slices.EqualFunc(got, want, protocol.ContentBlock.Equal) {
 		t.Fatalf("reopened transcript = %+v", got)

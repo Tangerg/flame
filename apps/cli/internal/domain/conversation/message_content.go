@@ -3,6 +3,7 @@ package conversation
 import (
 	"encoding/base64"
 	"fmt"
+	"iter"
 	"mime"
 	"path/filepath"
 	"slices"
@@ -14,15 +15,15 @@ import (
 
 // The terminal has no reference chips, so a reference reads as its label above
 // the text the model received.
-func ReferenceText(block protocol.ContentBlock) string {
+func ReferenceText(block protocol.InputBlock) string {
 	return "Reference: " + block.Label + "\n" + block.Text
 }
 
-func (b *Block) SetMessageContent(content []protocol.ContentBlock) error {
+func (b *Block) SetMessageContent(content iter.Seq2[int, protocol.ContentBlock]) error {
 	var prose strings.Builder
-	textParts := make([]string, 0, len(content))
+	var textParts []string
 	var attachments []authoring.Attachment
-	images := make([]InlineImage, 0, len(content))
+	var images []InlineImage
 	for index, block := range content {
 		switch block.Type {
 		case protocol.ContentBlockText:
@@ -43,7 +44,7 @@ func (b *Block) SetMessageContent(content []protocol.ContentBlock) error {
 				textParts = append(textParts, source)
 			}
 		case protocol.ContentBlockReference:
-			textParts = append(textParts, ReferenceText(block))
+			textParts = append(textParts, ReferenceText(block.InputBlock))
 		case protocol.ContentBlockImage:
 			data, err := base64.StdEncoding.DecodeString(block.Data)
 			if err != nil {

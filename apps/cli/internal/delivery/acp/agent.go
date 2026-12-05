@@ -144,19 +144,19 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 	return nil, runtimeError(err)
 }
 
-func promptInput(prompt []acp.ContentBlock) ([]protocol.ContentBlock, error) {
+func promptInput(prompt []acp.ContentBlock) ([]protocol.InputBlock, error) {
 	if len(prompt) == 0 {
 		return nil, invalidParams("prompt is empty")
 	}
-	input := make([]protocol.ContentBlock, 0, len(prompt))
+	input := make([]protocol.InputBlock, 0, len(prompt))
 	var size int
 	for _, part := range prompt {
-		var block protocol.ContentBlock
+		var block protocol.InputBlock
 		switch value := part.(type) {
 		case *acp.TextContent:
-			block = protocol.ContentBlock{Type: protocol.ContentBlockText, Text: value.Text}
+			block = protocol.InputBlock{Type: protocol.ContentBlockText, Text: value.Text}
 		case *acp.ResourceLink:
-			block = protocol.ContentBlock{Type: protocol.ContentBlockReference, Label: value.Name, Text: value.URI}
+			block = protocol.InputBlock{Type: protocol.ContentBlockReference, Label: value.Name, Text: value.URI}
 		default:
 			return nil, invalidParams("unsupported prompt content")
 		}

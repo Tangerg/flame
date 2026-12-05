@@ -58,7 +58,7 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 	startOptions.IdempotencyKey = "truncated-summary-start"
 	started := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: sessionID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Continue the long tool loop."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Continue the long tool loop."}},
 	}, startOptions)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)

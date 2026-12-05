@@ -75,7 +75,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 	start := func(prompt string) string {
 		t.Helper()
 		started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: prompt}},
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: prompt}},
 		})
 		if err != nil {
 			t.Fatal(err)

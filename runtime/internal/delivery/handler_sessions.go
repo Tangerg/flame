@@ -113,11 +113,10 @@ func requireAnswerableInterrupts(snapshot sessions.MaterialSnapshot, caller rund
 }
 
 func presentSteerInput(accepted runs.CommandAcceptance) protocol.SteerInput {
-	input := protocol.SteerInput{RunID: accepted.RunID.String(), SegmentID: accepted.SegmentID.String(), UserItemID: accepted.UserItemID.String()}
-	for _, block := range accepted.SteerInput {
-		input.Input = append(input.Input, presentContent(block))
+	return protocol.SteerInput{
+		RunID: accepted.RunID.String(), SegmentID: accepted.SegmentID.String(), UserItemID: accepted.UserItemID.String(),
+		Input: presentInput(accepted.SteerInput),
 	}
-	return input
 }
 
 const maxSessionTailBytes = 1 << 20

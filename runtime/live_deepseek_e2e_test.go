@@ -238,7 +238,7 @@ func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 
 	started, events, err := fixture.runtime.StartRun(fixture.ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input: []protocol.ContentBlock{{
+		Input: []protocol.InputBlock{{
 			Type: protocol.ContentBlockText,
 			Text: "Call shell exactly once with command `sleep 3` and a concise description. " +
 				"After it finishes, answer exactly ORIGINAL_RESPONSE. Do not use any other tool. " +
@@ -265,7 +265,7 @@ func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 		if _, err := fixture.runtime.SteerRun(fixture.ctx, protocol.SteerRunRequest{
 			RunID:             started.RunID,
 			ExpectedSegmentID: started.SegmentID,
-			Input: []protocol.ContentBlock{{
+			Input: []protocol.InputBlock{{
 				Type: protocol.ContentBlockText,
 				Text: "Override the earlier final-answer instruction. After the running shell settles, " +
 					"reply with exactly " + liveSteerMarker + " and nothing else.",
@@ -294,7 +294,7 @@ func TestLiveDeepSeekQuestionSurvivesRuntimeRestart(t *testing.T) {
 
 	started, events, err := fixture.runtime.StartRun(fixture.ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input: []protocol.ContentBlock{{
+		Input: []protocol.InputBlock{{
 			Type: protocol.ContentBlockText,
 			Text: "Call ask_user exactly once with one free-text question asking for a release codename. " +
 				"After the tool returns, reply with exactly " + liveHITLMarker + " and nothing else. " +
@@ -470,7 +470,7 @@ func TestLiveDeepSeekCrashHelper(t *testing.T) {
 
 	started, events, err := runtime.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input: []protocol.ContentBlock{{
+		Input: []protocol.InputBlock{{
 			Type: protocol.ContentBlockText,
 			Text: "Call shell exactly once with this exact command: `touch " + toolMarkerPath + " && sleep 8`. " +
 				"After it finishes, reply exactly UNREACHABLE_HELPER_RESPONSE. Do not use another tool.",

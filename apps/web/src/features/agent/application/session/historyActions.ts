@@ -1,7 +1,7 @@
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { type Message } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
-import { type AgentInput } from "@/features/agent/domain/input";
 import { type RestoreType } from "@/features/agent/application/runtimeGateway";
 
 import {
@@ -13,11 +13,11 @@ import { type AgentCommandOwner } from "@/features/agent/application/agentComman
 
 type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };
 
-type SessionRollbackResult = { status: "committed"; userInput?: AgentInput } | RollbackRefusal;
+type SessionRollbackResult = { status: "committed"; userInput?: InputBlock[] } | RollbackRefusal;
 
 type SessionRegenerationResult =
   | { status: "submitted" | "noInput" }
-  | { status: "notReady"; userInput: AgentInput; refusal?: { error: unknown } }
+  | { status: "notReady"; userInput: InputBlock[]; refusal?: { error: unknown } }
   | RollbackRefusal;
 
 interface ActiveAgentConversation {
@@ -136,8 +136,8 @@ async function rollbackBeforeRun(
     }),
   );
   owner.assertCurrent();
-  const userInput = result.droppedRuns.find((dropped) => dropped.runId === runId)?.userInput;
-  return { status: "committed", ...(userInput ? { userInput } : {}) };
+  const userInput = result.droppedRuns.find((dropped) => dropped.run.id === runId)?.userInput;
+  return { status: "committed", ...(userInput?.length ? { userInput } : {}) };
 }
 
 async function refreshAfterRollback(

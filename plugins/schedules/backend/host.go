@@ -44,7 +44,7 @@ func (h remoteRuns) Admit(ctx context.Context, request schedule.RunRequest) erro
 	selection := execution.ModelSelection()
 	start := protocol.StartRunRequest{
 		NewSession: &protocol.RunSessionOpening{SessionID: request.SessionID().String(), RunID: request.RunID().String(), Title: execution.Title()},
-		Input:      []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: execution.Instructions()}},
+		Input:      []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: execution.Instructions()}},
 		Provider:   selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort(),
 	}
 	if execution.ProjectID() != "" {

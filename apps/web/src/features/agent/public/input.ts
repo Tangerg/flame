@@ -1,13 +1,8 @@
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { useCallback } from "react";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { submitCapturedAgentInput } from "@/features/agent/application/input/submitAgentInput";
-import { type AgentInput } from "@/features/agent/domain/input";
 
-export {
-  agentTextInput,
-  type AgentInput,
-  type AgentInputPart,
-} from "@/features/agent/domain/input";
 export {
   useCanSendToAgent,
   useSubmitChatInput,
@@ -18,7 +13,7 @@ export { type AgentInputSettlement } from "@/features/agent/application/input/in
 export function useSubmitCapturedAgentInput() {
   const agentAccess = useAgentDependencies();
   return useCallback(
-    (sessionId: string, input: AgentInput, signal: AbortSignal) =>
+    (sessionId: string, input: InputBlock[], signal: AbortSignal) =>
       submitCapturedAgentInput(agentAccess, sessionId, input, signal),
     [agentAccess],
   );

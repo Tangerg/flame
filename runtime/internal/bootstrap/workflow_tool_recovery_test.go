@@ -66,7 +66,7 @@ func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 		t.Helper()
 		opened, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 			SessionID: session.ID,
-			Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: text}},
+			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}},
 		})
 		if err != nil {
 			t.Fatal(err)

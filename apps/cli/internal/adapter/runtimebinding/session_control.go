@@ -38,7 +38,7 @@ func rollbackRestoration(target conversation.RollbackTarget, response *protocol.
 		return conversation.RollbackRestoration{}, runtimeContractViolation("rollback session returned session %q for %q", response.Session.ID, target.SessionID)
 	}
 	seen := make(map[string]struct{}, len(response.DroppedRuns))
-	var opening []protocol.ContentBlock
+	var opening []protocol.InputBlock
 	for _, dropped := range response.DroppedRuns {
 		if dropped.Run.SessionID != target.SessionID {
 			return conversation.RollbackRestoration{}, runtimeContractViolation("rollback session %q returned dropped run %q from %q", target.SessionID, dropped.Run.ID, dropped.Run.SessionID)

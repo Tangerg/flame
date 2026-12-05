@@ -104,7 +104,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		startedAt := time.Now()
 		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 			SessionID: session.ID,
-			Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID."}},
+			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID."}},
 		}, protocol.CallMetadata{IdempotencyKey: "compare-run-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if result.Failure != nil {
 			t.Fatal(result.Failure)

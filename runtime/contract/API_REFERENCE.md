@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-05.1` · 122 methods
+Protocol `2026-12-05.2` · 122 methods
 
 ## Methods
 
@@ -281,7 +281,7 @@ publish one namespaced pattern branch without weakening first-party tags.
 
 | tag | required | optional |
 | --- | --- | --- |
-| `userMessage` | `id`, `runId`, `status`, `createdAt`, `inputOrigin`, `content` | — |
+| `userMessage` | `id`, `runId`, `status`, `createdAt`, `inputOrigin`, `input` | — |
 | `agentMessage` | `id`, `runId`, `status`, `createdAt` | `phase`, `content` |
 | `reasoning` | `id`, `runId`, `status`, `createdAt` | `text`, `redacted` |
 | `question` | `id`, `runId`, `status`, `createdAt`, `question` | — |
@@ -311,6 +311,14 @@ publish one namespaced pattern branch without weakening first-party tags.
 | --- | --- | --- |
 | `session` | `sessionId` | — |
 | `run` | `runId` | `includeDescendants` |
+
+### `InputBlock`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `text` | `text` | — |
+| `image` | `mime`, `data` | — |
+| `reference` | `label`, `text` | — |
 
 ### `ContentBlock`
 
@@ -533,7 +541,7 @@ Forbidden on every variant: `durable`.
 
 | tag | required | optional |
 | --- | --- | --- |
-| `userMessage` | `id`, `runId`, `status`, `createdAt`, `inputOrigin`, `content` | — |
+| `userMessage` | `id`, `runId`, `status`, `createdAt`, `inputOrigin`, `input` | — |
 | `agentMessage` | `id`, `runId`, `status`, `createdAt`, `phase`, `content` | — |
 | `reasoning` | `id`, `runId`, `status`, `createdAt`, `text` | `redacted` |
 | `question` | `id`, `runId`, `status`, `createdAt`, `question` | — |
@@ -581,6 +589,10 @@ TypeScript validator from this single registry projection.
 
 | shape | field | constraint |
 | --- | --- | --- |
+| `InputBlock` | `text` | `pattern("\\S")` |
+| `InputBlock` | `mime` | `pattern("^image/")` |
+| `ContentBlock` | `text` | `pattern("\\S")` |
+| `ContentBlock` | `mime` | `pattern("^image/")` |
 | `ItemReadWindow` | `itemByteLimit` | `positive` |
 | `ListItemsRequest` | `itemByteLimit` | `positive` |
 | `GetSessionSnapshotRequest` | `sessionId` | `nonEmpty` |
@@ -727,12 +739,10 @@ TypeScript validator from this single registry projection.
 | `ArtifactToolResult` | `itemId` | `nonEmpty` |
 | `ArtifactToolResult` | `itemId` | `identity` |
 | `ArtifactToolResult` | `itemId` | `maxLength(256)` |
-| `SessionArtifact` | `version` | `minimum(34)` |
-| `SessionArtifact` | `version` | `maximum(34)` |
+| `SessionArtifact` | `version` | `minimum(35)` |
+| `SessionArtifact` | `version` | `maximum(35)` |
 | `ArtifactProblem` | `retryAfterSeconds` | `positive` |
 | `ArtifactProblem` | `retryAfterSeconds` | `maximum(9223372036)` |
-| `ContentBlock` | `text` | `pattern("\\S")` |
-| `ContentBlock` | `mime` | `pattern("^image/")` |
 | `ToolInvocation` | `name` | `pattern("\\S")` |
 | `RunSummary` | `id` | `nonEmpty` |
 | `RunSummary` | `id` | `identity` |

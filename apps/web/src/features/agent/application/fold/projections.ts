@@ -1,3 +1,5 @@
+import type { ContentBlock as WireContentBlock, Question } from "@flame/runtime-client";
+import type { ItemStatus } from "@/foundation/protocolValues.generated";
 import { prettyJSON, stringifyJSON } from "@frame/sdk/json";
 import {
   commandToolResult,
@@ -6,9 +8,6 @@ import {
 } from "@/features/chat/public/tools/toolResult";
 import {
   type AgentItem,
-  type AgentItemStatus,
-  type AgentMessagePart,
-  type AgentQuestion,
   type AgentToolInvocation,
 } from "@/features/agent/public/events";
 import {
@@ -19,33 +18,21 @@ import {
 import { type ToolCall, type ToolCallStatus } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
 import { type AgentFoldSource } from "@/features/agent/application/fold/source";
-import { type AgentInputPart } from "@/features/agent/domain/input";
-export function blockStatus(status: AgentItemStatus): BlockStatus {
+export function blockStatus(status: ItemStatus): BlockStatus {
   if (status === "running") return "running";
   if (status === "incomplete") return "incomplete";
   return "complete";
 }
 
-export function contentText(blocks: AgentMessagePart[] | undefined): string {
+export function contentText(blocks: WireContentBlock[] | undefined): string {
   return (blocks ?? [])
-    .filter((b): b is Extract<AgentMessagePart, { type: "text" }> => b.type === "text")
+    .filter((b) => b.type === "text")
     .map((b) => b.text)
     .join("");
 }
 
-export function agentInputMessagePart(part: AgentInputPart): AgentMessagePart {
-  switch (part.kind) {
-    case "text":
-      return { type: "text", text: part.text };
-    case "image":
-      return { type: "image", mime: part.mime, data: part.data };
-    case "reference":
-      return { type: "reference", label: part.label, text: part.text };
-  }
-}
-
 export function messageContentBlocks(
-  content: AgentMessagePart[],
+  content: WireContentBlock[],
   status: BlockStatus = "complete",
   itemId?: string,
 ): ContentBlock[] {
@@ -61,7 +48,7 @@ export function messageContentBlocks(
   });
 }
 
-export function mapQuestion(q: AgentQuestion): QuestionItem[] {
+export function mapQuestion(q: Question): QuestionItem[] {
   return q.fields.map((f) =>
     f.type === "choice"
       ? {
@@ -84,7 +71,7 @@ export function mapQuestion(q: AgentQuestion): QuestionItem[] {
   );
 }
 
-export function mapQuestionAnswers(q: AgentQuestion): string[][] | undefined {
+export function mapQuestionAnswers(q: Question): string[][] | undefined {
   return q.answers?.map((values) => [...values]);
 }
 

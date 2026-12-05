@@ -69,6 +69,7 @@ export type {
   CancelRunResponse,
   Item,
   ContentBlock,
+  InputBlock,
   Question,
   ToolInvocation,
   RunEvent,

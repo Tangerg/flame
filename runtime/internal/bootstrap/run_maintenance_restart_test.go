@@ -61,7 +61,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Run maintenance across restart"}, "maintenance-session").(*protocol.Session)
 	started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID, Provider: cfg.defaultSelection.Provider(), Model: limitedModelID,
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: openingInput}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: openingInput}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	followUps := []string{readingInput, lightInput, readingInput}
 	for index, input := range followUps {
 		started, sequence, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: input}},
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: input}},
 		})
 		if err != nil {
 			t.Fatal(err)

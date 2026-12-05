@@ -1,7 +1,7 @@
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
 import { describeRpcError } from "@/lib/rpcErrors";
-import { type AgentInput } from "@/features/agent/domain/input";
 
 import {
   type AgentSteerSubmission,
@@ -26,15 +26,14 @@ export function steerRunningTurn(
     sessionId: string;
     runId: string;
     segmentId: string;
-    input: AgentInput;
+    input: InputBlock[];
   },
 ): Promise<AgentInputSettlement> | null {
-  if (input.parts.length === 0) return null;
+  if (input.length === 0) return null;
   agentAccess.commands.current().assertCurrent();
-  const prepared = structuredClone(input);
   let submission: AgentSteerSubmission;
   try {
-    submission = agentAccess.runtime.steerRun(runId, segmentId, prepared);
+    submission = agentAccess.runtime.steerRun(runId, segmentId, input);
   } catch (error) {
     agentAccess.notifications.notify("error", describeRpcError(error) ?? t("session.error.steer"), {
       source: "session",
@@ -46,7 +45,7 @@ export function steerRunningTurn(
     sessionId,
     {
       runId,
-      input: prepared,
+      input,
       idempotencyKey: submission.idempotencyKey,
       messageId: steerMessageId(submission.idempotencyKey),
       open: () => submission,
@@ -84,7 +83,7 @@ export function restoreUnresolvedSteers(
 
 interface ObservedSteer {
   runId: string;
-  input: AgentInput;
+  input: InputBlock[];
   idempotencyKey: string;
   messageId: string;
   open: () => AgentSteerSubmission;

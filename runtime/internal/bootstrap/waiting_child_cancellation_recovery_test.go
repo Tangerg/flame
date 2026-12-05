@@ -136,7 +136,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	opening, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "delegate one question"}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate one question"}},
 	})
 	if err != nil {
 		t.Fatal(err)

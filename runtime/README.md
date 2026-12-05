@@ -22,7 +22,7 @@ The shared Go `runevent.Kind` catalogue supplies Run event reliability. The
 Runtime journal, replay cursor projection, preview suppression and generated
 client bindings all consume that classification.
 
-Core `2026-12-05.1` serves browser Realms through the Frame 0.9 control protocol.
+Core `2026-12-05.2` serves browser Realms through the Frame 0.9 control protocol.
 Rebuild Web clients and component archives against the matching SDK.
 Managed backend MCP frames admit up to 1 MiB including the newline terminator.
 
@@ -2230,7 +2230,9 @@ Session's Run catalog.
 
 Each user Item records whether its input opened the Run, resumed it, or
 steered a running Segment. Rewind receipts restore the original opening input.
-Session Artifact v34 carries the same origin through export, import, and fork.
+User messages carry the original ordered `input` blocks. Agent messages carry
+`content` blocks and can cite sources in their text. Session Artifact v35
+preserves these fields and the input origin through export, import, and fork.
 
 `runs.subscribe` accepts a `snapshot` object to attach at a checkpoint and
 observe events after it. Omit that object to observe Run events without a

@@ -98,9 +98,7 @@ func presentRunAcceptance(accepted runs.CommandAcceptance, materialRetained bool
 		SegmentID: accepted.SegmentID.String(), SessionID: accepted.SessionID.String(),
 		UserItemID: accepted.UserItemID.String(),
 	}
-	for _, block := range accepted.SteerInput {
-		response.Input = append(response.Input, presentContent(block))
-	}
+	response.Input = presentInput(accepted.SteerInput)
 	return response
 }
 

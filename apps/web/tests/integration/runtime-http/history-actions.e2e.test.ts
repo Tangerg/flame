@@ -63,7 +63,7 @@ describe("Web history actions through Runtime", () => {
         item.type === "userMessage" && item.id === openingId
           ? {
               ...item,
-              content: [{ type: "text", text: opening + "Earlier content. ".repeat(70_000) }],
+              input: [{ type: "text", text: opening + "Earlier content. ".repeat(70_000) }],
             }
           : item,
       ),

@@ -89,7 +89,7 @@ func TestAzureProviderVerifiesTheResourceAndRunsTheSelectedDeployment(t *testing
 	}
 	started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
 		Params:    &protocol.GenerationParams{MaxTokens: new(maxTokens)},
 	})
 	if err != nil {

@@ -482,7 +482,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         agent.access.rollbackSessionFromMessage(sessionId, { id: userItemId, runId }),
       ).resolves.toEqual({
         status: "committed",
-        userInput: { parts: [{ kind: "text", text: input }] },
+        userInput: [{ type: "text", text: input }],
       });
       await within(refreshing.promise, "Session refresh after the committed rollback");
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
@@ -554,14 +554,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
       const restoredInput = () =>
         composer.store.getState().composer.activate(sessionId).draft.toInput();
-      await expect.poll(restoredInput).toEqual({
-        parts: [
-          { kind: "text", text: input },
-          { kind: "reference", ...originalReference },
-          { kind: "text", text: laterText },
-          { kind: "reference", ...laterReference },
-        ],
-      });
+      await expect.poll(restoredInput).toEqual([
+          { type: "text", text: input },
+          { type: "reference", ...originalReference },
+          { type: "text", text: laterText },
+          { type: "reference", ...laterReference },
+      ]);
       expect(composer.access.captureSubmission().draft.value).toBe(scratch);
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         runs: [],

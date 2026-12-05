@@ -53,19 +53,15 @@ func portableItemFromArtifact(sessionID identity.SessionID, path string, artifac
 }
 
 func portableItemBody(kind transcript.ItemKind, status transcript.ItemStatus, path string, artifact protocol.ArtifactItem) (transcript.Body, error) {
-	var content []transcript.ContentBlock
-	for index, block := range artifact.Content {
-		decoded, err := portableContentFromArtifact(fmt.Sprintf("%s.content[%d]", path, index), block)
-		if err != nil {
-			return nil, err
-		}
-		content = append(content, decoded)
-	}
 	switch kind {
 	case transcript.UserMessage:
-		return transcript.UserMessageBody{Origin: transcript.UserInputOrigin(artifact.InputOrigin), Content: content}, nil
+		input, err := decodeIndexed(path+".input", artifact.Input, func(path string, block protocol.InputBlock) (transcript.ContentBlock, error) {
+			return portableContentFromArtifact(path, protocol.ContentBlock{InputBlock: block})
+		})
+		return transcript.UserMessageBody{Origin: transcript.UserInputOrigin(artifact.InputOrigin), Content: input}, err
 	case transcript.AgentMessage:
-		return transcript.AgentMessageBody{Phase: portableMessagePhase(artifact.Phase), Content: content}, nil
+		content, err := decodeIndexed(path+".content", artifact.Content, portableContentFromArtifact)
+		return transcript.AgentMessageBody{Phase: portableMessagePhase(artifact.Phase), Content: content}, err
 	case transcript.Reasoning:
 		return transcript.ReasoningBody{Text: artifact.Text, Redacted: artifact.Redacted}, nil
 	case transcript.Compaction:

@@ -256,7 +256,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	}
 	start := func() string {
 		t.Helper()
-		result := invoke(delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: fmt.Sprintf("Review phase %d", phase.Load())}}}, fmt.Sprintf("start-%d", phase.Load()))
+		result := invoke(delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: fmt.Sprintf("Review phase %d", phase.Load())}}}, fmt.Sprintf("start-%d", phase.Load()))
 		drain(result)
 		return result.Value.(*protocol.StartRunResponse).RunID
 	}

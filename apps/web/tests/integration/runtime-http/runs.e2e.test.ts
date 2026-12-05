@@ -682,7 +682,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         (event) =>
           event.event.type === "item.completed" &&
           event.event.item.type === "userMessage" &&
-          event.event.item.content?.some(
+          event.event.item.input.some(
             (block) =>
               block.type === "text" && block.text === "Include the queued steering instruction.",
           ),
@@ -710,7 +710,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         data: expect.arrayContaining([
           expect.objectContaining({
             type: "userMessage",
-            content: expect.arrayContaining([
+            input: expect.arrayContaining([
               { type: "text", text: "Include the queued steering instruction." },
             ]),
           }),
@@ -806,7 +806,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       const inputs = events.flatMap(({ event }) =>
         event.type === "item.completed" &&
         event.item.type === "userMessage" &&
-        event.item.content?.some((block) => block.type === "text" && block.text === steerText)
+        event.item.input.some((block) => block.type === "text" && block.text === steerText)
           ? [event.item.id]
           : [],
       );
@@ -909,7 +909,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     expect(forkItems).toEqual([
       expect.objectContaining({
         type: "userMessage",
-        content: [{ type: "text", text: "E2E_FORK preserve this visible turn." }],
+        input: [{ type: "text", text: "E2E_FORK preserve this visible turn." }],
       }),
       expect.objectContaining({
         type: "agentMessage",

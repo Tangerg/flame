@@ -196,7 +196,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         (item) =>
           item.type === "userMessage" &&
           item.id === resumed.result.userItemId &&
-          item.content?.some(
+          item.input.some(
             (block) =>
               block.type === "text" && block.text === "E2E_RESUME_INPUT preserve this once.",
           ),

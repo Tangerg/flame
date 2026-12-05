@@ -139,7 +139,7 @@ type RunSessionOpening struct {
 type StartRunRequest struct {
 	SessionID       string             `json:"sessionId,omitempty"`
 	NewSession      *RunSessionOpening `json:"newSession,omitzero"`
-	Input           []ContentBlock     `json:"input"`
+	Input           []InputBlock       `json:"input"`
 	Provider        string             `json:"provider,omitempty"`
 	Model           string             `json:"model,omitempty"`
 	ReasoningEffort string             `json:"reasoningEffort,omitempty"`
@@ -187,9 +187,9 @@ type CancelRunResponse struct {
 }
 
 type SteerRunRequest struct {
-	RunID             string         `json:"runId"`
-	ExpectedSegmentID string         `json:"expectedSegmentId"`
-	Input             []ContentBlock `json:"input"`
+	RunID             string       `json:"runId"`
+	ExpectedSegmentID string       `json:"expectedSegmentId"`
+	Input             []InputBlock `json:"input"`
 }
 
 type SteerRunResponse struct {
@@ -238,14 +238,14 @@ type RunAcceptance struct {
 	SegmentID  string            `json:"segmentId,omitempty"`
 	SessionID  string            `json:"sessionId,omitempty"`
 	UserItemID string            `json:"userItemId,omitempty"`
-	Input      []ContentBlock    `json:"input,omitempty"`
+	Input      []InputBlock      `json:"input,omitempty"`
 }
 
 type SteerInput struct {
-	RunID      string         `json:"runId"`
-	SegmentID  string         `json:"segmentId"`
-	UserItemID string         `json:"userItemId"`
-	Input      []ContentBlock `json:"input"`
+	RunID      string       `json:"runId"`
+	SegmentID  string       `json:"segmentId"`
+	UserItemID string       `json:"userItemId"`
+	Input      []InputBlock `json:"input"`
 }
 
 type ListInterruptsRequest struct {
@@ -257,7 +257,7 @@ type ListInterruptsRequest struct {
 type ResumeRunRequest struct {
 	RunID     string              `json:"runId"`
 	Responses []InterruptResponse `json:"responses"`
-	Input     []ContentBlock      `json:"input,omitempty"`
+	Input     []InputBlock        `json:"input,omitempty"`
 }
 
 type SubscribeRunRequest struct {

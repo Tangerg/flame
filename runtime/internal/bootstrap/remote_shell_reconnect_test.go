@@ -115,7 +115,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		t.Helper()
 		selected.Store(&chat.ToolCall{ID: key, Name: name, Arguments: arguments})
 		ack, events, err := client.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: key}},
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: key}},
 		}, options(key))
 		if err != nil {
 			t.Fatal(err)

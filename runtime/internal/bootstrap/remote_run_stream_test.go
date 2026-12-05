@@ -54,7 +54,7 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 	}
 	start := protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "ask one question"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "ask one question"}},
 	}
 	options.IdempotencyKey = "original-start-receipt"
 	started, original, err := client.StartRun(ctx, start, options)
@@ -83,7 +83,7 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 	}
 	resume := protocol.ResumeRunRequest{
 		RunID: started.RunID,
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "continue with this context"}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "continue with this context"}},
 		Responses: []protocol.InterruptResponse{{
 			ItemID:   pending.Data[0].Interrupts[0].ItemID,
 			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"yes"}}},
@@ -137,7 +137,7 @@ func TestRemoteRunStreamRejectsAChildUsingTheRootSegment(t *testing.T) {
 		t.Fatal(err)
 	}
 	started, events, err := client.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "delegate both tasks"}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both tasks"}},
 	}, protocol.CommandOptions{RequestMeta: metadata, IdempotencyKey: "root-stream-start", IdempotencyNamespace: namespace})
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +204,7 @@ func TestRemoteRunStreamDropsBufferedEventsWhenObservationStops(t *testing.T) {
 			defer detach(nil)
 			options.IdempotencyKey = test.name + "-start"
 			started, events, err := client.StartRun(observer, protocol.StartRunRequest{
-				SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "produce one reply"}},
+				SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "produce one reply"}},
 			}, options)
 			if err != nil {
 				t.Fatal(err)

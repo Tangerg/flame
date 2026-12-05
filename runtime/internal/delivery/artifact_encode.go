@@ -175,14 +175,13 @@ func artifactItemFromTranscript(item transcript.Item) (protocol.ArtifactItem, er
 	if _, isToolCall := payload.(transcript.ToolCallBody); !isToolCall {
 		out.CreatedAt = item.OccurredAt()
 	}
-	var content []transcript.ContentBlock
 	switch payload := payload.(type) {
 	case transcript.UserMessageBody:
-		content = payload.Content
+		out.Input = presentInput(payload.Content)
 		out.InputOrigin = protocol.UserInputOrigin(payload.Origin)
 	case transcript.AgentMessageBody:
 		out.Phase = presentMessagePhase(payload.Phase)
-		content = payload.Content
+		out.Content = presentContents(payload.Content)
 	case transcript.ReasoningBody:
 		out.Text, out.Redacted = payload.Text, payload.Redacted
 	case transcript.QuestionBody:
@@ -193,16 +192,6 @@ func artifactItemFromTranscript(item transcript.Item) (protocol.ArtifactItem, er
 	case transcript.ToolCallBody:
 		if err := artifactToolCall(&out, item, payload); err != nil {
 			return protocol.ArtifactItem{}, err
-		}
-	}
-	if len(content) != 0 {
-		out.Content = make([]protocol.ContentBlock, len(content))
-		for index, block := range content {
-			encoded, err := encodeContent(block)
-			if err != nil {
-				return protocol.ArtifactItem{}, fmt.Errorf("item %q content %d: %w", item.ID(), index, err)
-			}
-			out.Content[index] = encoded
 		}
 	}
 	return out, nil

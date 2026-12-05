@@ -171,7 +171,7 @@ export function appendUserMessage(
     inputOrigin: item.inputOrigin,
     runId: item.runId,
     createdAt: item.createdAt,
-    blocks: messageContentBlocks(item.content),
+    blocks: messageContentBlocks(item.input),
     ...(item.inputOrigin === "steer"
       ? { steer: { runId: item.runId, receipt: "accepted" as const } }
       : {}),

@@ -69,7 +69,7 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 			Title: task, Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, ProjectID: project.ID,
 		}, "session-"+key).(*protocol.Session)
 		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: task}},
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: task}},
 		}, protocol.CallMetadata{IdempotencyKey: "start-" + key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if started.Failure != nil {
 			t.Fatal(started.Failure)

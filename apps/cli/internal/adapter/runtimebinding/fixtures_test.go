@@ -43,7 +43,7 @@ func connectTestRuntime(t *testing.T, endpoint string) *Connection {
 func testStartRequest(sessionID, text string) authoring.StartRun {
 	return authoring.StartRun{
 		RunStartParameters: authoring.RunStartParameters{SessionID: sessionID},
-		Input:              []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: text}},
+		Input:              []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}},
 	}
 }
 

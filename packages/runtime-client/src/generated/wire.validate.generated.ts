@@ -133,6 +133,7 @@ export type WireTypeName =
   | "IdempotencyLimits"
   | "ImportSessionRequest"
   | "ImportSessionResponse"
+  | "InputBlock"
   | "InstallPluginRequest"
   | "Interrupt"
   | "InterruptPayload"
@@ -628,6 +629,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       error: ref(() => CHECKS.ArtifactProblem),
       finishedAt: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      input: array(ref(() => CHECKS.InputBlock)),
       inputOrigin: ref(() => CHECKS.UserInputOrigin),
       phase: ref(() => CHECKS.MessagePhase),
       question: ref(() => CHECKS.Question),
@@ -644,6 +646,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     oneOf([
       fields({
         approvalDecision: absent(),
+        content: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
@@ -658,13 +661,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         text: absent(),
         tool: absent(),
         type: literal("userMessage"),
-      }, ["content", "createdAt", "id", "inputOrigin", "runId", "status", "type"]),
+      }, ["createdAt", "id", "input", "inputOrigin", "runId", "status", "type"]),
       fields({
         approvalDecision: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        input: absent(),
         inputOrigin: absent(),
         question: absent(),
         redacted: absent(),
@@ -683,6 +687,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        input: absent(),
         inputOrigin: absent(),
         phase: absent(),
         question: absent(),
@@ -700,6 +705,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        input: absent(),
         inputOrigin: absent(),
         phase: absent(),
         redacted: absent(),
@@ -718,6 +724,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         error: fields({
           type: enumOf(["internal_error", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"]),
         }, []),
+        input: absent(),
         inputOrigin: absent(),
         phase: absent(),
         question: absent(),
@@ -733,6 +740,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        input: absent(),
         inputOrigin: absent(),
         phase: absent(),
         question: absent(),
@@ -1224,7 +1232,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["capabilities", "protocolVersion", "serverInfo"]),
   DroppedRun: object({
     run: ref(() => CHECKS.RunSummary),
-    userInput: array(ref(() => CHECKS.ContentBlock)),
+    userInput: array(ref(() => CHECKS.InputBlock)),
   }, ["run"]),
   EmbeddingRole: object({
     model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -1734,6 +1742,33 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ImportSessionResponse: object({
     session: ref(() => CHECKS.Session),
   }, ["session"]),
+  InputBlock: allOf([
+    object({
+      data: text(),
+      label: text(),
+      mime: allOf([text(), pattern("^image/")]),
+      text: allOf([text(), pattern("\\S")]),
+      type: ref(() => CHECKS.ContentBlockType),
+    }, []),
+    oneOf([
+      fields({
+        data: absent(),
+        label: absent(),
+        mime: absent(),
+        type: literal("text"),
+      }, ["text", "type"]),
+      fields({
+        label: absent(),
+        text: absent(),
+        type: literal("image"),
+      }, ["data", "mime", "type"]),
+      fields({
+        data: absent(),
+        mime: absent(),
+        type: literal("reference"),
+      }, ["label", "text", "type"]),
+    ]),
+  ]),
   InstallPluginRequest: object({
     isolated: flag(),
     source: allOf([text(), minLength(1), maxLength(4096)]),
@@ -1820,6 +1855,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       error: ref(() => CHECKS.ProblemData),
       finishedAt: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      input: array(ref(() => CHECKS.InputBlock)),
       inputOrigin: ref(() => CHECKS.UserInputOrigin),
       phase: ref(() => CHECKS.MessagePhase),
       question: ref(() => CHECKS.Question),
@@ -1836,6 +1872,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     oneOf([
       fields({
         approvalDecision: absent(),
+        content: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
@@ -1850,13 +1887,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         text: absent(),
         tool: absent(),
         type: literal("userMessage"),
-      }, ["content", "createdAt", "id", "inputOrigin", "runId", "status", "type"]),
+      }, ["createdAt", "id", "input", "inputOrigin", "runId", "status", "type"]),
       fields({
         approvalDecision: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        input: absent(),
         inputOrigin: absent(),
         question: absent(),
         redacted: absent(),
@@ -1875,6 +1913,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        input: absent(),
         inputOrigin: absent(),
         phase: absent(),
         question: absent(),
@@ -1892,6 +1931,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        input: absent(),
         inputOrigin: absent(),
         phase: absent(),
         redacted: absent(),
@@ -1907,6 +1947,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         content: absent(),
         createdAt: absent(),
         droppedMessages: absent(),
+        input: absent(),
         inputOrigin: absent(),
         phase: absent(),
         question: absent(),
@@ -1922,6 +1963,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
+        input: absent(),
         inputOrigin: absent(),
         phase: absent(),
         question: absent(),
@@ -4022,7 +4064,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["tools"]),
   ResultShape: enumOf(["search", "patch", "command"]),
   ResumeRunRequest: object({
-    input: allOf([array(ref(() => CHECKS.ContentBlock)), minItems(1)]),
+    input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
     responses: array(ref(() => CHECKS.InterruptResponse)),
     runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["responses", "runId"]),
@@ -4058,7 +4100,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["droppedRuns", "session"]),
   RunAcceptance: allOf([
     object({
-      input: array(ref(() => CHECKS.ContentBlock)),
+      input: array(ref(() => CHECKS.InputBlock)),
       runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       segmentId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4621,7 +4663,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     runs: array(ref(() => CHECKS.ArtifactRun)),
     session: ref(() => CHECKS.ArtifactSession),
     toolResults: array(ref(() => CHECKS.ArtifactToolResult)),
-    version: allOf([integer(), minimum("34"), maximum("34")]),
+    version: allOf([integer(), minimum("35"), maximum("35")]),
   }, ["items", "messages", "runs", "session", "toolResults", "version"]),
   SessionForkPreview: object({
     destination: ref(() => CHECKS.WorkspaceRef),
@@ -4852,7 +4894,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   StartRunRequest: allOf([
     object({
       background: ref(() => CHECKS.BackgroundTrigger),
-      input: allOf([array(ref(() => CHECKS.ContentBlock)), minItems(1)]),
+      input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
       maxModelCalls: allOf([integer(), minimum("1")]),
       model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       newSession: ref(() => CHECKS.RunSessionOpening),
@@ -4887,14 +4929,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     userItemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["runId", "segmentId", "userItemId"]),
   SteerInput: object({
-    input: array(ref(() => CHECKS.ContentBlock)),
+    input: array(ref(() => CHECKS.InputBlock)),
     runId: text(),
     segmentId: text(),
     userItemId: text(),
   }, ["input", "runId", "segmentId", "userItemId"]),
   SteerRunRequest: object({
     expectedSegmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    input: allOf([array(ref(() => CHECKS.ContentBlock)), minItems(1)]),
+    input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
     runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["expectedSegmentId", "input", "runId"]),
   SteerRunResponse: object({

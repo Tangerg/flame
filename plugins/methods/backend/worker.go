@@ -191,7 +191,7 @@ func startMethodRun(ctx context.Context, host *runtimeclient.Client, work record
 			BackgroundEvent: protocol.BackgroundEvent{ProjectID: work.ProjectID, Name: stageName, ID: work.ID, Version: work.Version.ID, Title: work.Version.Title},
 			Restrictions:    restrictions,
 		},
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: body}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: body}},
 	}
 	expected := &wire.Run{ID: run.String(), SessionID: session.String()}
 	key := stageName + ":" + work.ID

@@ -29,7 +29,7 @@ func TestNativeRunObservationPreservesCancellationCause(t *testing.T) {
 	}
 	opening := host.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "hold while the observer detaches"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "hold while the observer detaches"}},
 	}, protocol.CallMetadata{IdempotencyKey: "detach-original-run-observer"})
 	started, events, err := opening.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
 	if err != nil {

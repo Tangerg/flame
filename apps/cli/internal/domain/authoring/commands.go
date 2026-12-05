@@ -23,7 +23,7 @@ type SteerDraft struct {
 
 type SteerRun struct {
 	SteerTarget
-	Input []protocol.ContentBlock
+	Input []protocol.InputBlock
 }
 
 type RunStartParameters struct {
@@ -40,7 +40,7 @@ type RunDraft struct {
 
 type StartRun struct {
 	RunStartParameters
-	Input []protocol.ContentBlock
+	Input []protocol.InputBlock
 }
 
 type SessionOpening struct {

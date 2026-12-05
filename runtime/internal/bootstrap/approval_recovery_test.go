@@ -74,7 +74,7 @@ func TestRememberedApprovalsFollowTheirInterruptsAcrossDuplicateToolCallIDs(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "delegate both tools"}}})
+	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both tools"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	options.IdempotencyKey = "approval-start"
 	started, events, err := client.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run the tool after approval."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run the tool after approval."}},
 	}, options)
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +240,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				t.Fatal(err)
 			}
 			started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-				SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run the tool after approval."}},
+				SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run the tool after approval."}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -332,7 +332,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				t.Fatalf("settled approval changed across restart: %+v, %v", afterRestart, err)
 			}
 			_, events, err = api.StartRun(ctx, protocol.StartRunRequest{
-				SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Continue after the invalid edit."}},
+				SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Continue after the invalid edit."}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -385,7 +385,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run the tool after approval."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run the tool after approval."}},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -5,5 +5,5 @@
   "createdAt": "2026-07-07T10:00:00Z",
   "type": "userMessage",
   "inputOrigin": "opening",
-  "content": [{ "type": "text", "text": "Hello, agent" }]
+  "input": [{ "type": "text", "text": "Hello, agent" }]
 }

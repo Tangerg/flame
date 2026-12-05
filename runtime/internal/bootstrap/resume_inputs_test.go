@@ -50,7 +50,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Delegate the questions."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Delegate the questions."}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	options := runCommandOptions(host.Endpoint(), "pending-root-steer", protocol.InterruptApproval)
 	steered := host.Endpoint().Invoke(ctx, delivery.RunsSteer, protocol.SteerRunRequest{
 		RunID: started.RunID, ExpectedSegmentID: started.SegmentID,
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: steer}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: steer}},
 	}, options)
 	if steered.Failure != nil {
 		t.Fatal(steered.Failure)
@@ -107,7 +107,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			}},
 		}
 		if index < len(inputs) {
-			request.Input = []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: inputs[index]}}
+			request.Input = []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: inputs[index]}}
 		}
 		_, resumed, err := api.ResumeRun(ctx, request)
 		if err != nil {

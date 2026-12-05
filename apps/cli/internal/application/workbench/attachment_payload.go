@@ -47,7 +47,7 @@ type PreparedAttachments struct {
 	encoded []byte
 }
 
-func (s *Store) PrepareAttachments(ctx context.Context, message authoring.Message, attachments []protocol.ContentBlock) (*PreparedAttachments, error) {
+func (s *Store) PrepareAttachments(ctx context.Context, message authoring.Message, attachments []protocol.InputBlock) (*PreparedAttachments, error) {
 	if err := context.Cause(ctx); err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (p *PreparedAttachments) bind(s *Store, message authoring.Message, key stri
 	return p.digest, []RecordChange{{Key: key, Body: p.encoded}}, nil
 }
 
-func (s *Store) replayInput(message authoring.Message, key string, digest attachmentDigest) ([]protocol.ContentBlock, error) {
+func (s *Store) replayInput(message authoring.Message, key string, digest attachmentDigest) ([]protocol.InputBlock, error) {
 	if digest == "" {
 		return message.InputWithAttachments(nil)
 	}
@@ -95,7 +95,7 @@ func (s *Store) replayInput(message authoring.Message, key string, digest attach
 	if attachmentDigest(fmt.Sprintf("%x", sha256.Sum256(encoded))) != digest {
 		return nil, fmt.Errorf("%w: content digest mismatch", authoring.ErrCommandInputUnavailable)
 	}
-	var attachments []protocol.ContentBlock
+	var attachments []protocol.InputBlock
 	if err := decodeStateJSON(encoded, &attachments); err != nil {
 		return nil, fmt.Errorf("%w: decode content: %w", authoring.ErrCommandInputUnavailable, err)
 	}

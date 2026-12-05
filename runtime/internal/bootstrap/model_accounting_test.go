@@ -42,7 +42,7 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read my Goal, then answer."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read my Goal, then answer."}},
 	})
 	if err != nil {
 		t.Fatal(err)

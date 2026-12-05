@@ -95,11 +95,11 @@ func (c contextReader) Read(buffer []byte) (int, error) {
 	return c.Reader.Read(buffer)
 }
 
-func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.Message) ([]protocol.ContentBlock, error) {
+func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.Message) ([]protocol.InputBlock, error) {
 	if err := message.ValidateForSend(); err != nil {
 		return nil, err
 	}
-	blocks := make([]protocol.ContentBlock, 0, len(message.Attachments))
+	blocks := make([]protocol.InputBlock, 0, len(message.Attachments))
 	for _, attachment := range message.Attachments {
 		if err := context.Cause(ctx); err != nil {
 			return nil, err
@@ -116,12 +116,12 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 			if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
 				return nil, fmt.Errorf("read attachment %q: content is not valid text", attachment.Name)
 			}
-			blocks = append(blocks, protocol.ContentBlock{
+			blocks = append(blocks, protocol.InputBlock{
 				Type: protocol.ContentBlockText,
 				Text: fmt.Sprintf("--- attached file: %q ---\n%s\n--- end attached file ---", attachment.Name, data),
 			})
 		case protocol.ContentBlockImage:
-			blocks = append(blocks, protocol.ContentBlock{
+			blocks = append(blocks, protocol.InputBlock{
 				Type: protocol.ContentBlockImage, Mime: attachment.MimeType,
 				Data: base64.StdEncoding.EncodeToString(data),
 			})
@@ -135,7 +135,7 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 	return blocks, nil
 }
 
-func (r *Connection) requireInputCapabilities(input []protocol.ContentBlock) error {
+func (r *Connection) requireInputCapabilities(input []protocol.InputBlock) error {
 	for _, block := range input {
 		if block.Type == protocol.ContentBlockImage {
 			return r.requireFeature(protocol.FeatureMultimodal)

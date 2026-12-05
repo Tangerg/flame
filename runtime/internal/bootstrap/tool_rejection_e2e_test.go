@@ -53,7 +53,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 				return stores.Conversations.Read(ctx, testsupport.MustSessionID(session.ID))
 			}
 			for range 2 {
-				started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "continue"}}})
+				started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "continue"}}})
 				if err != nil {
 					t.Fatal(err)
 				}

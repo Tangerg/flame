@@ -56,7 +56,7 @@ func TestOpeningReportsPromptHookRefusal(t *testing.T) {
 			}, "create-prompt-policy-session").(*protocol.Session)
 			result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 				SessionID: session.ID,
-				Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Proceed with the task"}},
+				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Proceed with the task"}},
 			}, protocol.CallMetadata{IdempotencyKey: "opening-policy", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 			if result.Failure == nil {
 				t.Error("Run opening ignored the lifecycle policy")

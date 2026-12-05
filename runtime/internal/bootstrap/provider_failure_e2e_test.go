@@ -33,7 +33,7 @@ func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "answer"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "answer"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 
 	failed, failedEvents, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "fail once"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "fail once"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 
 	followUp, followUpEvents, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "continue"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "continue"}},
 	})
 	if err != nil {
 		t.Fatal(err)

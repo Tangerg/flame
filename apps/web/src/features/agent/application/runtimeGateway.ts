@@ -1,4 +1,10 @@
-import type { ForkWorktreeConfirmation, SessionForkPreview } from "@flame/runtime-client/wire";
+import type {
+  ForkWorktreeConfirmation,
+  InputBlock,
+  RollbackSessionResponse,
+  SessionForkPreview,
+  SteerInput,
+} from "@flame/runtime-client/wire";
 import { type ApprovalRuleDecision, type RestoreType } from "@/foundation/protocolValues.generated";
 export type { RestoreType };
 import {
@@ -12,15 +18,10 @@ import {
   type ApprovalModeResult,
   type InterruptResumeInput,
 } from "@/features/agent/domain/hitl";
-import { type AgentInput } from "@/features/agent/domain/input";
 import { type AgentPlan } from "@/features/agent/public/sessionView";
 import { type AgentOpeningAcceptance } from "@/features/agent/application/input/inputSubmission";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
-export interface AgentSteerInput {
-  runId: string;
-  userItemId: string;
-  input: AgentInput;
-}
+export type AgentSteerInput = Pick<SteerInput, "runId" | "userItemId" | "input">;
 
 export interface AgentHistoryPage {
   items: AgentItem[];
@@ -56,11 +57,11 @@ export interface AgentOpeningRecovery extends AgentOpeningAcceptance {
 export type AgentOpeningCommand = (
   | {
       operation: "start";
-      input: AgentInput;
+      input: InputBlock[];
       options: AgentRunStartOptions;
       generation?: Record<string, unknown>;
     }
-  | { operation: "resume"; runId: string; input?: AgentInput; responses: InterruptResumeInput[] }
+  | { operation: "resume"; runId: string; input?: InputBlock[]; responses: InterruptResumeInput[] }
 ) & {
   idempotencyKey: string;
   receipt: "notRecorded" | "unknown";
@@ -87,7 +88,7 @@ export interface AgentSteerSubmission extends Promise<{
 export interface AgentUnresolvedSteer {
   idempotencyKey: string;
   runId: string;
-  input: AgentInput;
+  input: InputBlock[];
   retry(): AgentSteerSubmission;
 }
 
@@ -133,10 +134,8 @@ export interface AgentRuntimeGateway {
       toRunId?: string;
       restoreType?: RestoreType;
     },
-  ): Promise<{
-    droppedRuns: Array<{ runId: string; userInput?: AgentInput }>;
-  }>;
-  steerRun(runId: string, segmentId: string, input: AgentInput): AgentSteerSubmission;
+  ): Promise<Pick<RollbackSessionResponse, "droppedRuns">>;
+  steerRun(runId: string, segmentId: string, input: InputBlock[]): AgentSteerSubmission;
   isInputReceiptUnknown(error: unknown): boolean;
   isRunGone(error: unknown): boolean;
   isReplayLost(error: unknown): boolean;

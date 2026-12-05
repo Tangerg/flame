@@ -53,7 +53,7 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 
 	result := instance.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Start new root work"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Start new root work"}},
 	}, protocol.CallMetadata{IdempotencyKey: "competing-root-start"})
 	if !errors.Is(result.Failure, protocol.ErrSessionHasActiveRun) {
 		t.Fatalf("opening did not report a conflicting Run: %+v", result)

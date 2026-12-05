@@ -102,10 +102,10 @@ func runCommandIdentity(ctx context.Context) *runs.CommandIdentity {
 	return &runs.CommandIdentity{Key: identity.key, Fingerprint: identity.fingerprint}
 }
 
-func decodeRunInput(blocks []protocol.ContentBlock) ([]transcript.ContentBlock, error) {
+func decodeRunInput(blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
 	input := make([]transcript.ContentBlock, len(blocks))
 	for i, block := range blocks {
-		decoded, decodeErr := decodeContent(block)
+		decoded, decodeErr := decodeContent(protocol.ContentBlock{InputBlock: block})
 		if decodeErr != nil {
 			return nil, invalidWireContentBlock(i, decodeErr.field, decodeErr.detail)
 		}

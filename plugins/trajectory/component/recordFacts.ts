@@ -1,5 +1,5 @@
 import type { Translate } from "@flame/component-sdk";
-import type { TrajectoryEntry } from "@flame/runtime-client/wire";
+import type { ContentBlock, TrajectoryEntry } from "@flame/runtime-client/wire";
 import { stringifyJSON } from "@frame/sdk/json";
 import { type Tone } from "@flame/ui";
 
@@ -105,19 +105,20 @@ function searchable(row: TrajectoryEntry): string {
   const recorded = evidence(row);
   if (recorded.type !== "item") return stringifyJSON(recorded);
   const item = recorded.item;
-  if (
-    (item.type !== "userMessage" && item.type !== "agentMessage") ||
-    !item.content
-  )
-    return stringifyJSON(recorded);
-  // Only canonical message image bytes are opaque encoding; every other data
-  // property, including tool arguments and results, is recorded evidence.
-  const content = item.content.map((part) => {
+  if (item.type === "userMessage")
+    return stringifyJSON({ ...recorded, item: { ...item, input: searchableContent(item.input) } });
+  if (item.type === "agentMessage" && item.content)
+    return stringifyJSON({ ...recorded, item: { ...item, content: searchableContent(item.content) } });
+  return stringifyJSON(recorded);
+}
+
+// Keep recorded tool arguments intact. Only message image bytes are opaque encoding.
+function searchableContent(blocks: readonly ContentBlock[]) {
+  return blocks.map((part) => {
     if (part.type !== "image") return part;
     const { data: _bytes, ...metadata } = part;
     return metadata;
   });
-  return stringifyJSON({ ...recorded, item: { ...item, content } });
 }
 
 // The ordinary end of a record; rows name only the states that differ from it.

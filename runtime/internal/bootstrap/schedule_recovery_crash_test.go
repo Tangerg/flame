@@ -255,7 +255,7 @@ func startOriginalScheduleCreate(t *testing.T, host *Instance, api *delivery.Han
 		t.Fatal(err)
 	}
 	options := runCommandOptions(endpoint, scheduleCrashKey, protocol.InterruptApproval)
-	started := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Create the recurring original progress inspection."}}}, options)
+	started := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Create the recurring original progress inspection."}}}, options)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}

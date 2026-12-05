@@ -12,8 +12,8 @@ github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.0 h1:Terj1CMW4+NY5CpWjSRkqL
 github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.0/go.mod h1:7Ut2Qw9vcwpLW5Q4MBy43uSxXS7tK2yjs94OJ6j5thE=
 github.com/Tangerg/acp v0.5.0 h1:JHWVAuIUT4B4XFOvz78WkMs0qhwnoLqr04l35uLidGQ=
 github.com/Tangerg/acp v0.5.0/go.mod h1:Zy8WlpMR5ilE5ugSHr7YiA9cVIBN2DWvF22QgPwNJxM=
-github.com/Tangerg/flame/packages/go-sdk v0.1.158-dev.20261205.tb988368cb0e4 h1:TQmVLtZaK6cHqQgyOAtUFD3BK6pL/PGfInrqJn4HhnA=
-github.com/Tangerg/flame/packages/go-sdk v0.1.158-dev.20261205.tb988368cb0e4/go.mod h1:t6G3xgJB/c78Ikt5yAgmgvDIn+/0+yPNEvHfp2FwYDE=
+github.com/Tangerg/flame/packages/go-sdk v0.1.159-dev.20261205.tf4dafd8637c2 h1:LH5b+9GkH9V9nXLkO1xj0K+E/y53okhX4YHSCoMORJ0=
+github.com/Tangerg/flame/packages/go-sdk v0.1.159-dev.20261205.tf4dafd8637c2/go.mod h1:t6G3xgJB/c78Ikt5yAgmgvDIn+/0+yPNEvHfp2FwYDE=
 github.com/Tangerg/frame v0.9.0 h1:qV9wCM0y+ukIxMGY1G2wstThwB8JJBA5bHUo1zrkJuY=
 github.com/Tangerg/frame v0.9.0/go.mod h1:GHMQRpGgkmZqgPdjwJr8FrSqgMiXE705kIj7RLrhLBo=
 github.com/Tangerg/go-sdk v1.9.1-scope.1 h1:d+pQQ7ms0BwmzaETbujxStb1//gZq9xAjG0fLbbQ0B0=

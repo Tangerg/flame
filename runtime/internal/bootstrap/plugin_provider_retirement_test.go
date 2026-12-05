@@ -59,7 +59,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 	}}
 	ctx := t.Context()
 	opening := runtime.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
 	}, options)
 	started, events, err := opening.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
 	if err != nil {

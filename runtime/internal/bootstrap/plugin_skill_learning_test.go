@@ -66,7 +66,7 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 	target := protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}
 	run := func(index int) {
 		t.Helper()
-		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read the fixture eight times and finish."}}}, protocol.CallMetadata{IdempotencyKey: fmt.Sprintf("learning-run-%d", index), RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read the fixture eight times and finish."}}}, protocol.CallMetadata{IdempotencyKey: fmt.Sprintf("learning-run-%d", index), RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 		if started.Failure != nil {
 			t.Fatal(started.Failure)
 		}

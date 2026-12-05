@@ -57,7 +57,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			mutate: func(ctx context.Context, t *testing.T, api *delivery.Handler, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, originalRunID string) error {
 				followup, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 					SessionID: empty.Session.ID,
-					Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "A follow-up to discard."}},
+					Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "A follow-up to discard."}},
 				})
 				if err != nil {
 					return err
@@ -146,7 +146,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			}
 			started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 				SessionID: created.ID,
-				Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Inspect original history."}},
+				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Inspect original history."}},
 			})
 			if err != nil {
 				t.Fatal(err)

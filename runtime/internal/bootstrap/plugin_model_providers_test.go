@@ -110,7 +110,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 	configure(original.URL, "original-key", "configure-original")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "original provider"}, "create-original").(*protocol.Session)
 	options := protocol.CallMetadata{IdempotencyKey: "start-original", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion}}}}
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "ask before continuing"}}}, options)
+	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "ask before continuing"}}}, options)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}
@@ -183,7 +183,7 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	ctx := protocolLifecycleContext(t.Context())
 	started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID, Provider: "openai", Model: completedResponsesModel,
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Finish this run."}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Finish this run."}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 			}
 			started, events, err := runtime.api.StartRun(protocolLifecycleContext(ctx), protocol.StartRunRequest{
 				SessionID: session.ID,
-				Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
+				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
 				Params:    test.params,
 			})
 			if err != nil {
@@ -352,7 +352,7 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	}
 	started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -414,7 +414,7 @@ func TestRejectedModelConstructionReleasesItsInstalledHandle(t *testing.T) {
 	}
 	_, _, err = r.api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Start with the selected provider."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Start with the selected provider."}},
 	})
 	if err == nil || !strings.Contains(err.Error(), "original construction identity changed") {
 		t.Fatalf("opening accepted the changed construction identity: %v", err)

@@ -141,7 +141,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		}
 		started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 			SessionID: session.ID,
-			Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: input}},
+			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: input}},
 		})
 		if err != nil {
 			t.Fatal(err)

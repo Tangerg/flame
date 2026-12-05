@@ -44,7 +44,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	startOptions.IdempotencyKey = "delegate-completion-start"
 	started := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "delegate both tasks"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both tasks"}},
 	}, startOptions)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)

@@ -124,7 +124,7 @@ func startCancelableActiveChild(t *testing.T, ctx context.Context, api *delivery
 		t.Fatal(err)
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "start the delegate"}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "start the delegate"}},
 	})
 	if err != nil {
 		t.Fatal(err)

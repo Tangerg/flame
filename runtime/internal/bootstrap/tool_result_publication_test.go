@@ -111,7 +111,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	}
 	sessionID.Store(session.ID)
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read the large file."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read the large file."}},
 	})
 	if err != nil {
 		t.Fatal(err)

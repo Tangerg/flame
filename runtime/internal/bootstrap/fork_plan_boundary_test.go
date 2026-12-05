@@ -64,7 +64,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 			nextPlan.Store(&step)
 		}
 		result, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: parent.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Complete this Plan turn"}},
+			SessionID: parent.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Complete this Plan turn"}},
 		})
 		if err != nil {
 			t.Fatal(err)

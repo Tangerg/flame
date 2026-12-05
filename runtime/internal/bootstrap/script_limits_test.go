@@ -59,7 +59,7 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 			activateWorkflow(runtime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: test.name}, "session").(*protocol.Session)
 			started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-				SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Run the script."}},
+				SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run the script."}},
 			})
 			if err != nil {
 				t.Fatal(err)

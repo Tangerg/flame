@@ -39,7 +39,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 		Workspace: &protocol.WorkspaceRef{Path: source}, Title: "original history",
 	}, "worktree-fork-source").(*protocol.Session)
 	_, events, err := r.api.StartRun(t.Context(), protocol.StartRunRequest{
-		SessionID: parent.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Keep this completed history"}},
+		SessionID: parent.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Keep this completed history"}},
 	})
 	if err != nil {
 		t.Fatal(err)

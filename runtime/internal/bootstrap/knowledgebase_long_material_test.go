@@ -175,7 +175,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify the final clause"}, "session-long-material").(*protocol.Session)
 	run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Inspect the final clause in the original."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Inspect the final clause in the original."}},
 	}, protocol.CallMetadata{IdempotencyKey: "run-long-material", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if run.Failure != nil {
 		t.Fatal(run.Failure)

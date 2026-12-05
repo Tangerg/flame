@@ -2,10 +2,8 @@ import {
   type CancelRunResponse,
   type Interrupt,
   type Item,
-  type ItemDelta,
   type PendingInterruptSet,
   type ProblemData,
-  type Question,
   type RunEvent,
   type RunMetrics,
   type RunOutcome,
@@ -20,9 +18,7 @@ import {
   type AgentEventEnvelope,
   type AgentInterrupt,
   type AgentItem,
-  type AgentItemDelta,
   type AgentPendingInterruptSet,
-  type AgentQuestion,
   type AgentRunFact,
   type AgentToolInvocation,
 } from "@/features/agent/public/events";
@@ -114,24 +110,6 @@ export function runtimeRunFact(run: RunRef): AgentRunFact {
   };
 }
 
-function runtimeQuestion(question: Question): AgentQuestion {
-  return {
-    fields: question.fields.map((field) =>
-      field.type === "text"
-        ? { type: "text", prompt: field.prompt, ...(field.header ? { header: field.header } : {}) }
-        : {
-            type: "choice",
-            prompt: field.prompt,
-            options: field.options.map((option) => ({ ...option })),
-            ...(field.header ? { header: field.header } : {}),
-            ...(field.allowCustom !== undefined ? { allowCustom: field.allowCustom } : {}),
-            ...(field.multiple !== undefined ? { multiple: field.multiple } : {}),
-          },
-    ),
-    ...(question.answers ? { answers: question.answers.map((answer) => [...answer]) } : {}),
-  };
-}
-
 function capturedToolSource({
   ref,
   modelName,
@@ -149,92 +127,18 @@ function capturedToolSource({
   };
 }
 
-function runtimeTool(tool: ToolInvocation): AgentToolInvocation {
-  return {
-    name: tool.name,
-    ...(tool.source ? { source: capturedToolSource(tool.source) } : {}),
-    arguments: { ...tool.arguments },
-    ...(tool.category !== undefined ? { category: tool.category } : {}),
-    ...(tool.resultShape !== undefined ? { resultShape: tool.resultShape } : {}),
-    ...(tool.argumentsText !== undefined ? { argumentsText: tool.argumentsText } : {}),
-    ...(tool.result !== undefined ? { result: tool.result } : {}),
-  };
+function runtimeTool({ source, arguments: args, ...tool }: ToolInvocation): AgentToolInvocation {
+  return { ...tool, arguments: { ...args }, ...(source && { source: capturedToolSource(source) }) };
 }
 
 export function runtimeItem(item: Item): AgentItem {
-  switch (item.type) {
-    case "userMessage":
-      return {
-        type: "userMessage",
-        inputOrigin: item.inputOrigin,
-        id: item.id,
-        runId: item.runId,
-        status: item.status,
-        createdAt: item.createdAt,
-        content: item.content,
-      };
-    case "agentMessage":
-      return {
-        type: "agentMessage",
-        id: item.id,
-        runId: item.runId,
-        status: item.status,
-        createdAt: item.createdAt,
-        ...(item.phase ? { phase: item.phase } : {}),
-        ...(item.content ? { content: item.content } : {}),
-      };
-    case "reasoning":
-      return {
-        type: item.type,
-        id: item.id,
-        runId: item.runId,
-        status: item.status,
-        createdAt: item.createdAt,
-        ...(item.text !== undefined ? { text: item.text } : {}),
-        ...(item.redacted !== undefined ? { redacted: item.redacted } : {}),
-      };
-    case "compaction":
-      return {
-        type: item.type,
-        id: item.id,
-        runId: item.runId,
-        status: item.status,
-        createdAt: item.createdAt,
-        summary: item.summary,
-        ...(item.droppedMessages !== undefined ? { droppedMessages: item.droppedMessages } : {}),
-      };
-    case "question":
-      return {
-        type: item.type,
-        id: item.id,
-        runId: item.runId,
-        status: item.status,
-        createdAt: item.createdAt,
-        question: runtimeQuestion(item.question),
-      };
-    case "toolCall":
-      return runtimeToolCall(item);
-  }
-}
-
-function runtimeToolCall(item: Extract<Item, { type: "toolCall" }>): AgentItem {
+  if (item.type !== "toolCall") return item;
+  const { tool, error, ...record } = item;
   return {
-    type: item.type,
-    id: item.id,
-    runId: item.runId,
-    status: item.status,
-    startedAt: item.startedAt,
-    ...(item.finishedAt !== undefined ? { finishedAt: item.finishedAt } : {}),
-    ...(item.durationMillis !== undefined ? { durationMillis: item.durationMillis } : {}),
-    ...(item.safetyClass !== undefined ? { safetyClass: item.safetyClass } : {}),
-    ...(item.approvalDecision !== undefined ? { approvalDecision: item.approvalDecision } : {}),
-    ...(item.error ? { error: runtimeProblem(item.error) } : {}),
-    tool: runtimeTool(item.tool),
+    ...record,
+    tool: runtimeTool(tool),
+    ...(error && { error: runtimeProblem(error) }),
   };
-}
-
-function runtimeItemDelta(delta: ItemDelta): AgentItemDelta {
-  return { ...delta };
 }
 
 function runtimeInterrupt(interrupt: Interrupt): AgentInterrupt {
@@ -253,10 +157,7 @@ function runtimeInterrupt(interrupt: Interrupt): AgentInterrupt {
         },
       };
     case "question":
-      return {
-        ...interrupt,
-        payload: { question: runtimeQuestion(interrupt.payload.question) },
-      };
+      return interrupt;
   }
 }
 
@@ -307,11 +208,7 @@ export function runtimeAgentEvent(envelope: RunEvent): AgentEventEnvelope {
       case "item.completed":
         return { type: event.type, item: runtimeItem(event.item) } as const;
       case "item.delta":
-        return {
-          type: event.type,
-          itemId: event.itemId,
-          delta: runtimeItemDelta(event.delta),
-        } as const;
+        return event;
       case "plan.updated":
         return { type: event.type, plan: runtimePlanUpdate(event.plan) } as const;
     }

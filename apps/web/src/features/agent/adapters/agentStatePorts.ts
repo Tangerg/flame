@@ -1,4 +1,3 @@
-import { agentInputToContentBlocks } from "@/features/agent/adapters/wireInput";
 import { localUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
 import { retiredSteerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
@@ -181,14 +180,14 @@ export function createAgentState(
       useAgentStore.getState().projectSteerDelivery(sessionId, messageId, command),
     appendRetiredSteer: (sessionId, { runId, userItemId, input }) =>
       useAgentStore.getState().appendLocalMessage(sessionId, {
-        ...localUserMessage(retiredSteerMessageId(userItemId), agentInputToContentBlocks(input)),
+        ...localUserMessage(retiredSteerMessageId(userItemId), input),
         steer: { runId, receipt: "retired" },
       }),
     reconcileMessageIdentity: (sessionId, fromId, toId, steer) =>
       useAgentStore.getState().reconcileMessageIdentity(sessionId, fromId, toId, steer),
     appendSteerInput: (sessionId, messageId, input, steer) =>
       useAgentStore.getState().appendLocalMessage(sessionId, {
-        ...localUserMessage(messageId, agentInputToContentBlocks(input)),
+        ...localUserMessage(messageId, input),
         steer,
       }),
     beginViewRefresh: (sessionId, queued) => refreshOwner.begin(sessionId, queued),

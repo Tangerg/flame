@@ -17,7 +17,7 @@
 | Installed React component  | `@flame/component-sdk`                                               |
 | Shared controls and glyphs | `@flame/ui`, `@flame/icons/react`                                    |
 
-Runtime Protocol `2026-12-05.1` uses the Frame 0.9 browser control protocol and returns recent Items in `sessions.snapshot`.
+Runtime Protocol `2026-12-05.2` uses the Frame 0.9 browser control protocol and returns recent Items in `sessions.snapshot`.
 MCP server requests and responses carry `handshakeSeconds` as a whole number. Zero clears the handshake deadline. Omit the field on update to preserve the current timeout.
 Go consumers use `runoutcome.Kind` for terminal Run records, portable artifacts and Goal evidence. The `flame.goal-workflow.v2` capability publishes the same outcome vocabulary and the pause reasons defined by `goalworkflow`.
 Pass a returned `beforeItems` cursor to `items.list` with the same Session scope
@@ -26,8 +26,10 @@ Item pages include the full Run references they need. Browse the complete Run
 catalog with `runs.list`.
 To subscribe with a snapshot, send `snapshot: {}` or an object containing that
 limit. Omit the field to subscribe without one. Update SDK callers together
-with Runtime. User Items and Session Artifact v34 carry `inputOrigin`. Use a
-fresh Runtime data directory for this protocol.
+with Runtime. User messages carry `inputOrigin` and an ordered `input` array of
+`InputBlock` values. Run start, steer, resume, and rollback use the same blocks.
+Agent messages carry `content`, whose text may include model citations. Session
+Artifact v35 uses the same fields. Start with a fresh Runtime data directory.
 
 Rebuild all in-repository consumers after this source/package migration. Former
 Go modules, TS package names, wildcard implementation exports and source-layout

@@ -1,9 +1,7 @@
 import { type RunCommandRecovery, type SessionSnapshot } from "@flame/runtime-client";
-import { type SteerInput } from "@flame/runtime-client/wire";
 import {
   type AgentOpeningCommand,
   type AgentSessionMaterialRead,
-  type AgentSteerInput,
   type AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
@@ -13,7 +11,6 @@ import {
   runtimePendingInterruptSet,
   runtimeRunFact,
 } from "@/features/agent/adapters/runtimeAgentFacts";
-import { contentBlocksToAgentInput } from "@/features/agent/adapters/wireInput";
 import { disposeAsyncIterable } from "@/lib/asyncOwnership";
 
 export function runtimeSessionMaterial(
@@ -28,7 +25,7 @@ export function runtimeSessionMaterial(
       beforeItems: snapshot.beforeItems,
       runs: snapshot.runs.map(runtimeRunFact),
       pendingInterruptSets: snapshot.interrupts.map(runtimePendingInterruptSet),
-      unappliedSteerInputs: snapshot.unappliedSteerInputs?.map(runtimeSteerInput),
+      unappliedSteerInputs: snapshot.unappliedSteerInputs,
       ...(plan ? { plan } : {}),
     },
     rollbackBasis: {
@@ -56,19 +53,11 @@ export function recoveredCommandBelongs(
   return runIds.has(command.params.runId);
 }
 
-export function runtimeSteerInput({
-  runId,
-  userItemId,
-  input,
-}: Pick<SteerInput, "runId" | "userItemId" | "input">): AgentSteerInput {
-  return { runId, userItemId, input: contentBlocksToAgentInput(input) };
-}
-
 export function unresolvedSteer(command: RecoveredSteer): AgentUnresolvedSteer {
   return {
     idempotencyKey: command.idempotencyKey,
     runId: command.params.runId,
-    input: contentBlocksToAgentInput(command.params.input),
+    input: command.params.input,
     retry: () => command.retry(),
   };
 }
@@ -83,7 +72,7 @@ export function unresolvedOpening(
     command.operation === "start"
       ? {
           operation: "start" as const,
-          input: contentBlocksToAgentInput(command.params.input),
+          input: command.params.input,
           options: {
             provider: command.params.provider,
             model: command.params.model,
@@ -95,7 +84,7 @@ export function unresolvedOpening(
           operation: "resume" as const,
           runId: command.params.runId,
           ...(command.params.input
-            ? { input: contentBlocksToAgentInput(command.params.input) }
+            ? { input: command.params.input }
             : {}),
           responses: command.params.responses,
         };

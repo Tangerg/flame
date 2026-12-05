@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "2026-12-05.1",
+  "protocolVersion": "2026-12-05.2",
   "features": [
     "reasoning",
     "multimodal",
@@ -4406,7 +4406,7 @@
             "status",
             "createdAt",
             "inputOrigin",
-            "content"
+            "input"
           ],
           "allowedValues": [
             {
@@ -4602,6 +4602,32 @@
           ],
           "optional": [
             "includeDescendants"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "InputBlock",
+      "discriminator": "type",
+      "variants": [
+        {
+          "tag": "text",
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "tag": "image",
+          "required": [
+            "mime",
+            "data"
+          ]
+        },
+        {
+          "tag": "reference",
+          "required": [
+            "label",
+            "text"
           ]
         }
       ]
@@ -5433,7 +5459,7 @@
             "status",
             "createdAt",
             "inputOrigin",
-            "content"
+            "input"
           ],
           "allowedValues": [
             {
@@ -7849,6 +7875,32 @@
   ],
   "valueConstraints": [
     {
+      "type": "InputBlock",
+      "rules": [
+        {
+          "field": "text",
+          "constraint": "pattern(\"\\\\S\")"
+        },
+        {
+          "field": "mime",
+          "constraint": "pattern(\"^image/\")"
+        }
+      ]
+    },
+    {
+      "type": "ContentBlock",
+      "rules": [
+        {
+          "field": "text",
+          "constraint": "pattern(\"\\\\S\")"
+        },
+        {
+          "field": "mime",
+          "constraint": "pattern(\"^image/\")"
+        }
+      ]
+    },
+    {
       "type": "ItemReadWindow",
       "rules": [
         {
@@ -8577,11 +8629,11 @@
       "rules": [
         {
           "field": "version",
-          "constraint": "minimum(34)"
+          "constraint": "minimum(35)"
         },
         {
           "field": "version",
-          "constraint": "maximum(34)"
+          "constraint": "maximum(35)"
         }
       ]
     },
@@ -8595,19 +8647,6 @@
         {
           "field": "retryAfterSeconds",
           "constraint": "maximum(9223372036)"
-        }
-      ]
-    },
-    {
-      "type": "ContentBlock",
-      "rules": [
-        {
-          "field": "text",
-          "constraint": "pattern(\"\\\\S\")"
-        },
-        {
-          "field": "mime",
-          "constraint": "pattern(\"^image/\")"
         }
       ]
     },

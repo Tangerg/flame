@@ -1,7 +1,7 @@
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 h1:N3IGoHHp9pb6mj1cbXbuaSXV/UMKwmbKLf53nQmtqMA=
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3/go.mod h1:QtOLZGz8olr4qH2vWK0QH0w0O4T9fEIjMuWpKUsH7nc=
-github.com/Tangerg/flame/packages/go-sdk v0.1.158-dev.20261205.tb988368cb0e4 h1:TQmVLtZaK6cHqQgyOAtUFD3BK6pL/PGfInrqJn4HhnA=
-github.com/Tangerg/flame/packages/go-sdk v0.1.158-dev.20261205.tb988368cb0e4/go.mod h1:t6G3xgJB/c78Ikt5yAgmgvDIn+/0+yPNEvHfp2FwYDE=
+github.com/Tangerg/flame/packages/go-sdk v0.1.159-dev.20261205.tf4dafd8637c2 h1:LH5b+9GkH9V9nXLkO1xj0K+E/y53okhX4YHSCoMORJ0=
+github.com/Tangerg/flame/packages/go-sdk v0.1.159-dev.20261205.tf4dafd8637c2/go.mod h1:t6G3xgJB/c78Ikt5yAgmgvDIn+/0+yPNEvHfp2FwYDE=
 github.com/Tangerg/flame/packages/local-runtime v0.1.22-dev.20261205.tda925a686c6f h1:w1v7MVLx7By/Y8b27SWX2AXn+8/PKe1XDgy6aZ85wPM=
 github.com/Tangerg/flame/packages/local-runtime v0.1.22-dev.20261205.tda925a686c6f/go.mod h1:e/MBCiJz9DpNJgA8t9eqNJqGY9LJgZg1/iINVEa20Cc=
 github.com/Tangerg/frame v0.9.0 h1:qV9wCM0y+ukIxMGY1G2wstThwB8JJBA5bHUo1zrkJuY=

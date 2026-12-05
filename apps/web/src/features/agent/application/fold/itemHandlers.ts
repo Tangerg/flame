@@ -1,4 +1,5 @@
-import { type AgentItem, type AgentItemDelta } from "@/features/agent/public/events";
+import type { ItemDelta } from "@flame/runtime-client";
+import { type AgentItem } from "@/features/agent/public/events";
 import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { blockStatus } from "@/features/agent/application/fold/projections";
@@ -93,7 +94,7 @@ function assertItemProjectionIdentity(state: AgentSessionView, item: AgentItem):
 export function onItemDelta(
   state: AgentSessionView,
   itemId: string,
-  delta: AgentItemDelta,
+  delta: ItemDelta,
   source: AgentFoldSource,
 ): AgentSessionView {
   switch (delta.type) {

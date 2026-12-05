@@ -1480,8 +1480,9 @@ func (i Item) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "userMessage"), "status", object),
 		requiredWhen(object.equals("type", "userMessage"), "createdAt", object),
 		requiredWhen(object.equals("type", "userMessage"), "inputOrigin", object),
-		requiredWhen(object.equals("type", "userMessage"), "content", object),
+		requiredWhen(object.equals("type", "userMessage"), "input", object),
 		forbiddenWhen(object.equals("type", "userMessage"), "phase", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "content", object),
 		forbiddenWhen(object.equals("type", "userMessage"), "text", object),
 		forbiddenWhen(object.equals("type", "userMessage"), "redacted", object),
 		forbiddenWhen(object.equals("type", "userMessage"), "question", object),
@@ -1500,6 +1501,7 @@ func (i Item) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "agentMessage"), "status", object),
 		requiredWhen(object.equals("type", "agentMessage"), "createdAt", object),
 		forbiddenWhen(object.equals("type", "agentMessage"), "inputOrigin", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "input", object),
 		forbiddenWhen(object.equals("type", "agentMessage"), "text", object),
 		forbiddenWhen(object.equals("type", "agentMessage"), "redacted", object),
 		forbiddenWhen(object.equals("type", "agentMessage"), "question", object),
@@ -1518,8 +1520,9 @@ func (i Item) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "reasoning"), "status", object),
 		requiredWhen(object.equals("type", "reasoning"), "createdAt", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "content", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "input", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "phase", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "content", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "question", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "startedAt", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "tool", object),
@@ -1537,8 +1540,9 @@ func (i Item) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "question"), "createdAt", object),
 		requiredWhen(object.equals("type", "question"), "question", object),
 		forbiddenWhen(object.equals("type", "question"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "question"), "content", object),
+		forbiddenWhen(object.equals("type", "question"), "input", object),
 		forbiddenWhen(object.equals("type", "question"), "phase", object),
+		forbiddenWhen(object.equals("type", "question"), "content", object),
 		forbiddenWhen(object.equals("type", "question"), "text", object),
 		forbiddenWhen(object.equals("type", "question"), "redacted", object),
 		forbiddenWhen(object.equals("type", "question"), "startedAt", object),
@@ -1558,8 +1562,9 @@ func (i Item) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "toolCall"), "tool", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "createdAt", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "content", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "input", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "phase", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "content", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "text", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "redacted", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "question", object),
@@ -1572,8 +1577,9 @@ func (i Item) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "compaction"), "createdAt", object),
 		requiredWhen(object.equals("type", "compaction"), "summary", object),
 		forbiddenWhen(object.equals("type", "compaction"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "compaction"), "content", object),
+		forbiddenWhen(object.equals("type", "compaction"), "input", object),
 		forbiddenWhen(object.equals("type", "compaction"), "phase", object),
+		forbiddenWhen(object.equals("type", "compaction"), "content", object),
 		forbiddenWhen(object.equals("type", "compaction"), "text", object),
 		forbiddenWhen(object.equals("type", "compaction"), "redacted", object),
 		forbiddenWhen(object.equals("type", "compaction"), "question", object),
@@ -1648,6 +1654,35 @@ func (i ItemListScope) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "session"), "includeDescendants", object),
 		requiredWhen(object.equals("type", "run"), "runId", object),
 		forbiddenWhen(object.equals("type", "run"), "sessionId", object),
+	)
+	return violations
+}
+
+func (i InputBlock) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("text") {
+		violations.add(
+			textPattern("text", i.Text, "\\S"),
+		)
+	}
+	if object.present("mime") {
+		violations.add(
+			textPattern("mime", i.Mime, "^image/"),
+		)
+	}
+	violations.add(
+		requiredWhen(object.equals("type", "text"), "text", object),
+		forbiddenWhen(object.equals("type", "text"), "mime", object),
+		forbiddenWhen(object.equals("type", "text"), "data", object),
+		forbiddenWhen(object.equals("type", "text"), "label", object),
+		requiredWhen(object.equals("type", "image"), "mime", object),
+		requiredWhen(object.equals("type", "image"), "data", object),
+		forbiddenWhen(object.equals("type", "image"), "text", object),
+		forbiddenWhen(object.equals("type", "image"), "label", object),
+		requiredWhen(object.equals("type", "reference"), "label", object),
+		requiredWhen(object.equals("type", "reference"), "text", object),
+		forbiddenWhen(object.equals("type", "reference"), "mime", object),
+		forbiddenWhen(object.equals("type", "reference"), "data", object),
 	)
 	return violations
 }
@@ -2386,8 +2421,9 @@ func (a ArtifactItem) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "userMessage"), "status", object),
 		requiredWhen(object.equals("type", "userMessage"), "createdAt", object),
 		requiredWhen(object.equals("type", "userMessage"), "inputOrigin", object),
-		requiredWhen(object.equals("type", "userMessage"), "content", object),
+		requiredWhen(object.equals("type", "userMessage"), "input", object),
 		forbiddenWhen(object.equals("type", "userMessage"), "phase", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "content", object),
 		forbiddenWhen(object.equals("type", "userMessage"), "text", object),
 		forbiddenWhen(object.equals("type", "userMessage"), "redacted", object),
 		forbiddenWhen(object.equals("type", "userMessage"), "question", object),
@@ -2408,6 +2444,7 @@ func (a ArtifactItem) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "agentMessage"), "phase", object),
 		requiredWhen(object.equals("type", "agentMessage"), "content", object),
 		forbiddenWhen(object.equals("type", "agentMessage"), "inputOrigin", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "input", object),
 		forbiddenWhen(object.equals("type", "agentMessage"), "text", object),
 		forbiddenWhen(object.equals("type", "agentMessage"), "redacted", object),
 		forbiddenWhen(object.equals("type", "agentMessage"), "question", object),
@@ -2427,8 +2464,9 @@ func (a ArtifactItem) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "reasoning"), "createdAt", object),
 		requiredWhen(object.equals("type", "reasoning"), "text", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "content", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "input", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "phase", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "content", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "question", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "startedAt", object),
 		forbiddenWhen(object.equals("type", "reasoning"), "tool", object),
@@ -2446,8 +2484,9 @@ func (a ArtifactItem) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "question"), "createdAt", object),
 		requiredWhen(object.equals("type", "question"), "question", object),
 		forbiddenWhen(object.equals("type", "question"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "question"), "content", object),
+		forbiddenWhen(object.equals("type", "question"), "input", object),
 		forbiddenWhen(object.equals("type", "question"), "phase", object),
+		forbiddenWhen(object.equals("type", "question"), "content", object),
 		forbiddenWhen(object.equals("type", "question"), "text", object),
 		forbiddenWhen(object.equals("type", "question"), "redacted", object),
 		forbiddenWhen(object.equals("type", "question"), "startedAt", object),
@@ -2467,8 +2506,9 @@ func (a ArtifactItem) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "toolCall"), "tool", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "createdAt", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "content", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "input", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "phase", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "content", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "text", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "redacted", object),
 		forbiddenWhen(object.equals("type", "toolCall"), "question", object),
@@ -2482,8 +2522,9 @@ func (a ArtifactItem) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "compaction"), "createdAt", object),
 		requiredWhen(object.equals("type", "compaction"), "summary", object),
 		forbiddenWhen(object.equals("type", "compaction"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "compaction"), "content", object),
+		forbiddenWhen(object.equals("type", "compaction"), "input", object),
 		forbiddenWhen(object.equals("type", "compaction"), "phase", object),
+		forbiddenWhen(object.equals("type", "compaction"), "content", object),
 		forbiddenWhen(object.equals("type", "compaction"), "text", object),
 		forbiddenWhen(object.equals("type", "compaction"), "redacted", object),
 		forbiddenWhen(object.equals("type", "compaction"), "question", object),
@@ -3472,8 +3513,8 @@ func (s SessionTrajectory) validateWire(object wireObject) []FieldError {
 func (s SessionArtifact) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		minimumNumber("version", s.Version, 34),
-		maximumNumber("version", s.Version, 34),
+		minimumNumber("version", s.Version, 35),
+		maximumNumber("version", s.Version, 35),
 	)
 	return violations
 }

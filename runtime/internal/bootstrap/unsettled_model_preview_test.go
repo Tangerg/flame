@@ -39,7 +39,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "produce only a fragment"}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "produce only a fragment"}},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -118,7 +118,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	}
 	run := func(phase string) (string, []protocol.PendingInterruptSet) {
 		t.Helper()
-		started, events, err := fixture.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Record the review."}}})
+		started, events, err := fixture.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Record the review."}}})
 		if err != nil {
 			t.Fatalf("%s: %v", phase, err)
 		}

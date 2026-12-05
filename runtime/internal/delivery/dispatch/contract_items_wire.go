@@ -17,7 +17,7 @@ func registerItemUnions(s *Shapes) {
 		GoType: typeOf[protocol.Item](),
 		Variants: []VariantSpec{
 			{
-				Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"inputOrigin", "content"}),
+				Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"inputOrigin", "input"}),
 				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
 			}, {
 				Tag: string(protocol.ItemTypeAgentMessage), Required: createdItemFields, Optional: []string{"phase", "content"},
@@ -65,20 +65,32 @@ func registerItemUnions(s *Shapes) {
 		},
 	})
 
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.ContentBlock](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.ContentBlockText), Required: []string{"text"}, Optional: []string{"citations"}},
-			{Tag: string(protocol.ContentBlockImage), Required: []string{"mime", "data"}},
-			{Tag: string(protocol.ContentBlockReference), Required: []string{"label", "text"}},
-		},
-	})
+	registerContentBlocks(s, typeOf[protocol.InputBlock]())
+	registerContentBlocks(s, typeOf[protocol.ContentBlock](), "citations")
 
 	s.union(UnionSpec{
 		GoType: typeOf[protocol.QuestionField](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.QuestionFieldText), Required: []string{"prompt"}, Optional: []string{"header"}},
 			{Tag: string(protocol.QuestionFieldChoice), Required: []string{"prompt", "options"}, Optional: []string{"header", "multiple", "allowCustom"}},
+		},
+	})
+}
+
+func registerContentBlocks(s *Shapes, typ reflect.Type, textOptional ...string) {
+	s.union(UnionSpec{
+		GoType: typ,
+		Variants: []VariantSpec{
+			{Tag: string(protocol.ContentBlockText), Required: []string{"text"}, Optional: textOptional},
+			{Tag: string(protocol.ContentBlockImage), Required: []string{"mime", "data"}},
+			{Tag: string(protocol.ContentBlockReference), Required: []string{"label", "text"}},
+		},
+	})
+	s.valueConstraint(FieldConstraintSpec{
+		GoType: typ,
+		Constraints: []FieldConstraint{
+			{Field: "text", Kind: ConstraintPattern, Value: `\S`},
+			{Field: "mime", Kind: ConstraintPattern, Value: `^image/`},
 		},
 	})
 }

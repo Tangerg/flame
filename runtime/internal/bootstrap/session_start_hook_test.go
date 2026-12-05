@@ -49,7 +49,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 	start := func(key, prompt string) protocol.OperationResult {
 		return runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 			SessionID: session.ID,
-			Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: prompt}},
+			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: prompt}},
 		}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	}
 	if rejected := start("refused-opening", "The original prompt"); !strings.Contains(fmt.Sprint(errors.Unwrap(rejected.Failure)), refusal) {

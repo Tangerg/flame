@@ -171,7 +171,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	options := protocol.RunSubscriptionOptions{RequestMeta: interruptClientMeta(protocol.InterruptApproval)}
 	steer := protocol.SteerRunRequest{
 		RunID: id, ExpectedSegmentID: target.SegmentID,
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Inspect the finished effect."}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Inspect the finished effect."}},
 	}
 	steerKey := protocol.CommandOptions{IdempotencyKey: "steer-recovering-segment", RequestMeta: options.RequestMeta}
 	stopRun := protocol.CancelRunRequest{RunID: id, Reason: "Stop after the approved effect."}
@@ -309,7 +309,7 @@ func startUnrelatedRecoveryProbe(t *testing.T, api *delivery.Handler, home, prob
 		t.Fatal(err)
 	}
 	run, _, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: unrelatedRecoveryProbePrompt}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: unrelatedRecoveryProbePrompt}},
 	})
 	if err != nil {
 		t.Fatal(err)

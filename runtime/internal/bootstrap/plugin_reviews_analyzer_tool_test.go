@@ -82,7 +82,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 		waitForRunEvents(t, collectRunEvents(events), "analyze")
 	}
 
-	started := invoke(delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Analyze the open review"}}}, "analyze-start")
+	started := invoke(delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Analyze the open review"}}}, "analyze-start")
 	drain(started)
 	runID := started.Value.(*protocol.StartRunResponse).RunID
 

@@ -168,7 +168,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	close(arguments)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "session").(*protocol.Session)
 	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Remove the inspected schedule."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Remove the inspected schedule."}},
 	}, protocol.CallMetadata{IdempotencyKey: "delete-schedule-with-tool", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if started.Failure != nil {
 		t.Fatal(started.Failure)

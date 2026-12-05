@@ -19,7 +19,7 @@ func presentItem(item transcript.Item) protocol.Item {
 	}
 	switch payload := payload.(type) {
 	case transcript.UserMessageBody:
-		out.Content = presentContents(payload.Content)
+		out.Input = presentInput(payload.Content)
 		out.InputOrigin = protocol.UserInputOrigin(payload.Origin)
 	case transcript.AgentMessageBody:
 		out.Phase = presentMessagePhase(payload.Phase)
@@ -54,7 +54,7 @@ func presentContents(content []transcript.ContentBlock) []protocol.ContentBlock 
 	}
 	out := make([]protocol.ContentBlock, len(content))
 	for i, block := range content {
-		out[i] = presentContent(block)
+		out[i] = protocol.ContentBlock{InputBlock: presentInputBlock(block), Citations: block.Citations}
 	}
 	return out
 }
@@ -106,14 +106,6 @@ var itemKinds = wireVocabulary[transcript.ItemKind, protocol.ItemType]{
 	{transcript.QuestionItem, protocol.ItemTypeQuestion},
 	{transcript.ToolCall, protocol.ItemTypeToolCall},
 	{transcript.Compaction, protocol.ItemTypeCompaction},
-}
-
-func presentContent(block transcript.ContentBlock) protocol.ContentBlock {
-	encoded, err := encodeContent(block)
-	if err != nil {
-		panic("delivery: " + err.Error())
-	}
-	return encoded
 }
 
 func presentQuestion(question transcript.Question) protocol.Question {

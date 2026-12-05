@@ -224,7 +224,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	p.sessionID = session.ID
 	started, startEvents, err := p.api.StartRun(p.ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input: []protocol.ContentBlock{{
+		Input: []protocol.InputBlock{{
 			Type: protocol.ContentBlockText,
 			Text: "Start the lifecycle check.",
 		}},
@@ -258,7 +258,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	query := protocol.GetRunAcceptanceRequest{Namespace: commandEndpoint.StoreNamespace(), Key: options.IdempotencyKey, Operation: protocol.RunCommandSteer}
 	steered := commandEndpoint.Invoke(steerContext, delivery.RunsSteer, protocol.SteerRunRequest{
 		RunID: started.RunID, ExpectedSegmentID: started.SegmentID,
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: protocolLifecycleSteeringText}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: protocolLifecycleSteeringText}},
 	}, options)
 	if steered.Failure != nil || steered.Value.(*protocol.SteerRunResponse).UserItemID == "" {
 		p.t.Fatalf("steer acknowledgement=%+v,%v", steered.Value, steered.Failure)
@@ -463,7 +463,7 @@ func hasUserText(items []protocol.Item, want string) bool {
 		if item.Type != protocol.ItemTypeUserMessage {
 			continue
 		}
-		for _, block := range item.Content {
+		for _, block := range item.Input {
 			if block.Type == protocol.ContentBlockText && block.Text == want {
 				return true
 			}

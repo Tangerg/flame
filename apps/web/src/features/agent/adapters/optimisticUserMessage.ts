@@ -1,4 +1,4 @@
-import { type ContentBlock } from "@flame/runtime-client";
+import { type InputBlock } from "@flame/runtime-client";
 import { type Message } from "@/features/agent/public/sessionView";
 import { OPTIMISTIC_USER_MESSAGE_PREFIX } from "@/features/agent/application/view/optimisticMessageIdentity";
 import { messageContentBlocks } from "@/features/agent/application/fold/projections";
@@ -10,26 +10,17 @@ interface OptimisticUserMessage {
   message: Message;
 }
 
-export function createOptimisticUserMessage(content: ContentBlock[]): OptimisticUserMessage {
+export function createOptimisticUserMessage(input: InputBlock[]): OptimisticUserMessage {
   const localId = `${OPTIMISTIC_USER_MESSAGE_PREFIX}${optimisticMessageIds.issue()}`;
-  return {
-    localId,
-    message: {
-      id: localId,
-      role: "user",
-      runId: null,
-      createdAt: new Date().toISOString(),
-      blocks: messageContentBlocks(content),
-    },
-  };
+  return { localId, message: localUserMessage(localId, input) };
 }
 
-export function localUserMessage(messageId: string, content: ContentBlock[]): Message {
+export function localUserMessage(messageId: string, input: InputBlock[]): Message {
   return {
     id: messageId,
     role: "user",
     runId: null,
     createdAt: new Date().toISOString(),
-    blocks: messageContentBlocks(content),
+    blocks: messageContentBlocks(input),
   };
 }

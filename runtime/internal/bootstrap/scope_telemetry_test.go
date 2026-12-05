@@ -57,7 +57,7 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 	}
 	started, stream, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Complete the Run."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Complete the Run."}},
 	})
 	if err != nil {
 		t.Fatal(err)

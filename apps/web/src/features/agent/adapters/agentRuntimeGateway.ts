@@ -17,17 +17,12 @@ import {
   type AgentSteerInput,
   type AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
-import {
-  agentInputToContentBlocks,
-  contentBlocksToAgentInput,
-} from "@/features/agent/adapters/wireInput";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { runtimeItem, runtimeRunFact } from "@/features/agent/adapters/runtimeAgentFacts";
 import {
   recoveredCommandBelongs,
   runtimeSessionMaterial,
-  runtimeSteerInput,
   unresolvedOpening,
   unresolvedSteer,
 } from "@/features/agent/adapters/runtimeSessionMaterial";
@@ -154,13 +149,11 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
             receipt.userItemId &&
             receipt.input
           ) {
-            retiredSteers.push(
-              runtimeSteerInput({
-                runId: receipt.runId,
-                userItemId: receipt.userItemId,
-                input: receipt.input,
-              }),
-            );
+            retiredSteers.push({
+              runId: receipt.runId,
+              userItemId: receipt.userItemId,
+              input: receipt.input,
+            });
           }
         } else if (command.operation === "steer") {
           if (observation.type === "unknown")
@@ -229,22 +222,14 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return report.total;
   }
 
-  async rollbackSession(input: Parameters<AgentRuntimeGateway["rollbackSession"]>[0]) {
-    const response = await this.runtimeClient().sessions.rollback({
+  rollbackSession(input: Parameters<AgentRuntimeGateway["rollbackSession"]>[0]) {
+    return this.runtimeClient().sessions.rollback({
       sessionId: asSessionId(input.sessionId),
       expectedLastRootRunId: input.expectedLastRootRunId,
       expectedWorkspacePath: input.expectedWorkspacePath,
       ...(input.toRunId ? { toRunId: asRunId(input.toRunId) } : {}),
       ...(input.restoreType ? { restoreType: input.restoreType } : {}),
     });
-    return {
-      droppedRuns: response.droppedRuns.map((dropped) => ({
-        runId: dropped.run.id,
-        ...(dropped.userInput?.length
-          ? { userInput: contentBlocksToAgentInput(dropped.userInput) }
-          : {}),
-      })),
-    };
   }
 
   steerRun(
@@ -255,7 +240,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return this.runtimeClient().runs.steer(
       asRunId(runId),
       asSegmentId(segmentId),
-      agentInputToContentBlocks(input),
+      input,
     );
   }
 

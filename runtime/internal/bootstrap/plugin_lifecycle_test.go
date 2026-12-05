@@ -119,7 +119,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	}
 	selected := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "action-session").(*protocol.Session)
 	ctx := protocolLifecycleContext(t.Context())
-	started, events, err := fixture.api.StartRun(ctx, protocol.StartRunRequest{SessionID: selected.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Park with the exact package dependencies."}}})
+	started, events, err := fixture.api.StartRun(ctx, protocol.StartRunRequest{SessionID: selected.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Park with the exact package dependencies."}}})
 	if err != nil {
 		t.Fatal(err)
 	}

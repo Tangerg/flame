@@ -77,7 +77,7 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "answer"}}})
+			started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "answer"}}})
 			if err != nil {
 				t.Fatal(err)
 			}

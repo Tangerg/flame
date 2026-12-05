@@ -1,7 +1,7 @@
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
 import { resolveAgentRunStartOptions } from "@/features/agent/public/runOptions";
-import { type AgentInput } from "@/features/agent/domain/input";
 
 import { useActiveSessionId } from "@/features/agent/application/session/activeSession";
 import { useCurrentRootMaterial } from "@/features/agent/application/run/runReadModel";
@@ -10,14 +10,14 @@ import { type AgentInputSettlement } from "@/features/agent/application/input/in
 
 export type SubmitChatInput = (
   sessionId: string,
-  input: AgentInput,
+  input: InputBlock[],
 ) => Promise<AgentInputSettlement> | null;
 
 export function useSubmitChatInput(): SubmitChatInput {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    (sessionId: string, input: AgentInput) =>
+    (sessionId: string, input: InputBlock[]) =>
       submitAgentInput(agentAccess, sessionId, input, resolveAgentRunStartOptions()),
     [agentAccess],
   );

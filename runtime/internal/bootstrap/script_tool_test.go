@@ -84,7 +84,7 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 	}); err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "count"}}})
+	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "count"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 		}
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "installed script"}, "script-session").(*protocol.Session)
-	run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "inspect"}}}, protocol.CallMetadata{IdempotencyKey: "script-run", RequestMeta: meta})
+	run := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "inspect"}}}, protocol.CallMetadata{IdempotencyKey: "script-run", RequestMeta: meta})
 	drain(run)
 	started := run.Value.(*protocol.StartRunResponse)
 	pending, err := r.api.ListInterrupts(delivery.WithRequestMeta(t.Context(), meta), protocol.ListInterruptsRequest{RootRunID: started.RunID})
@@ -275,7 +275,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	}
 	begin := func() (*protocol.StartRunResponse, <-chan runEventCollection) {
 		t.Helper()
-		started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read the file."}}})
+		started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read the file."}}})
 		if err != nil {
 			t.Fatal(err)
 		}

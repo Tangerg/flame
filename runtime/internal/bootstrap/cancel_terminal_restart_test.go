@@ -48,7 +48,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			started, stream, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "finish this run"}}})
+			started, stream, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "finish this run"}}})
 			if err != nil {
 				t.Fatal(err)
 			}

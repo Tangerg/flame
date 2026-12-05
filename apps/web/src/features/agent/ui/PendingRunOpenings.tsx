@@ -42,8 +42,8 @@ export function PendingRunOpenings() {
       </div>
       <div {...stylex.props(styles.detail)}>
         <Disclosure title={t("agent.opening.review")}>
-          {command.input?.parts.map((block, index) =>
-            block.kind === "image" ? (
+          {command.input?.map((block, index) =>
+            block.type === "image" ? (
               <img
                 key={index}
                 {...stylex.props(styles.image)}
@@ -52,7 +52,7 @@ export function PendingRunOpenings() {
               />
             ) : (
               <p key={index} {...stylex.props(styles.content)}>
-                {block.kind === "reference" ? `${block.label}\n${block.text}` : block.text}
+                {block.type === "reference" ? `${block.label}\n${block.text}` : block.text}
               </p>
             ),
           )}

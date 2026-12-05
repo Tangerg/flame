@@ -41,7 +41,7 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "delegate one child"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate one child"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	if _, steerErr := api.SteerRun(ctx, protocol.SteerRunRequest{
 		RunID:             started.RunID,
 		ExpectedSegmentID: root.ActiveSegmentID,
-		Input:             []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: guidance}},
+		Input:             []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: guidance}},
 	}); steerErr != nil {
 		t.Fatalf("steer the root mid-delegation: %v", steerErr)
 	}
@@ -104,7 +104,7 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	}
 	_, steerErr := api.SteerRun(ctx, protocol.SteerRunRequest{
 		RunID: childRunID, ExpectedSegmentID: "seg_child",
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: guidance}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: guidance}},
 	})
 	if !errors.Is(steerErr, protocol.ErrRunNotRoot) {
 		t.Fatalf("steering a child Run = %v, want run_not_root", steerErr)

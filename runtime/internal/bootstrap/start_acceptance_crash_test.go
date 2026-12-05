@@ -63,7 +63,7 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 		}
 		options := runCommandOptions(endpoint, startCrashKey, protocol.InterruptApproval)
 		result := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "retain the original opening"}},
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "retain the original opening"}},
 		}, options)
 		t.Fatalf("start commit crash was not reached: %v", result.Failure)
 	}

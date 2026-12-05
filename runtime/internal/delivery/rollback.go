@@ -121,11 +121,7 @@ func rollbackTypeFromWire(in protocol.RollbackSessionRequest) (protocol.RestoreT
 func presentRollbackResult(result sessions.RollbackResult) *protocol.RollbackSessionResponse {
 	droppedRuns := make([]protocol.DroppedRun, 0, len(result.Dropped))
 	for _, dropped := range result.Dropped {
-		input := make([]protocol.ContentBlock, len(dropped.UserInput))
-		for i, block := range dropped.UserInput {
-			input[i] = presentContent(block)
-		}
-		droppedRuns = append(droppedRuns, protocol.DroppedRun{Run: presentRunSummary(dropped.Run), UserInput: input})
+		droppedRuns = append(droppedRuns, protocol.DroppedRun{Run: presentRunSummary(dropped.Run), UserInput: presentInput(dropped.UserInput)})
 	}
 	sess := presentSession(result.Session)
 	return &protocol.RollbackSessionResponse{Session: &sess, DroppedRuns: droppedRuns}

@@ -50,7 +50,7 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	run := func(ctx context.Context) string {
 		t.Helper()
 		started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Finish the session."}},
+			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Finish the session."}},
 		})
 		if err != nil {
 			t.Fatal(err)

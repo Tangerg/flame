@@ -7,7 +7,7 @@ import {
   createMutationSettler,
   type StartRunResponse,
   type MutationSettler,
-  type ContentBlock,
+  type InputBlock,
   type ItemId,
   type RunId,
   type RunOpeningResult,
@@ -44,7 +44,7 @@ export class RuntimeRunOpenings {
 
   start(
     sessionId: string,
-    input: ContentBlock[],
+    input: InputBlock[],
     options: AgentRunStartOptions,
     onCommand?: (original: RunStartRecovery) => void,
   ): Promise<StartedRunOpening> {

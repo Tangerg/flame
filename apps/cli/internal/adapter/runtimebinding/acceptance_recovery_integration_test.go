@@ -79,7 +79,7 @@ func TestOneShotQueriesAcceptedStartAndResumeAfterDeliveryExpiry(t *testing.T) {
 	defer cancel()
 	command := authoring.StartRun{
 		RunStartParameters: authoring.RunStartParameters{CommandID: mutation.NewCommandID(), SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}},
-		Input:              []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe}},
+		Input:              []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe}},
 	}
 	if err := runworkflow.Execute(ctx, runworkflow.Invocation{
 		Runtime: runtime, Renderer: new(recoveryRenderer), ReplayPolicy: policy, Start: command,

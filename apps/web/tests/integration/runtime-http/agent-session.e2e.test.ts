@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  RpcProtocolError,
   asRunId,
   asSegmentId,
   asSessionId,
@@ -9,7 +10,6 @@ import {
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import pixel from "@flame/runtime-client/testing/samples/content.image.json";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
-import { agentTextInput } from "@/features/agent/public/input";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
 import { createProviderGate } from "./fakeProvider";
@@ -73,6 +73,17 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       ]);
       const exported = await fixture.client.sessions.export(sessionId, "md");
       expect(exported.markdown).toContain("https://example.org/report");
+
+      const output = events.flatMap(({ event }) =>
+        event.type === "item.completed" && event.item.type === "agentMessage"
+          ? event.item.content ?? []
+          : [],
+      );
+      expect(output.some((part) => part.type === "text" && part.citations?.length)).toBe(true);
+      expect(() => fixture.client.runs.start({ sessionId, input: output })).toThrow(RpcProtocolError);
+      expect((await fixture.client.runs.list({ sessionId })).data.map(({ id }) => id)).toEqual([
+        run.result.runId,
+      ]);
     } finally {
       web.dispose();
     }
@@ -235,7 +246,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       ).resolves.toBe(true);
       const text = "Keep the input submitted before retiring its observer.";
       const { events } = await watchRuntimeEvents(fixture.client, { topics: ["runs.changed"] });
-      const opening = entry.send(agentTextInput(text));
+      const input = [{ type: "text" as const, text }];
+      const opening = entry.send(input);
+      input[0]!.text = "Edited after sending.";
+      input.push({ type: "text", text: "Another draft." });
+      expect(view.getSession(sessionId)?.view.messages.at(-1)?.blocks).toMatchObject([
+        { kind: "text", text },
+      ]);
       if (!opening) throw new Error("Session refused the submitted input");
       await within(dispatched.promise, "the original request before transmission");
       unbind();
@@ -261,7 +278,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         .autoPagingToArray();
       expect(starts).toBe(1);
       expect(items.filter(({ type }) => type === "userMessage")).toMatchObject([
-        { id: accepted.userItemId, content: [{ type: "text", text }] },
+        { id: accepted.userItemId, input: [{ type: "text", text }] },
       ]);
     } finally {
       releaseDispatch.resolve();

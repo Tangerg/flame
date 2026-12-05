@@ -144,7 +144,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	opened, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Complete this Run."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Complete this Run."}},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -7,7 +7,7 @@ import (
 )
 
 // A retry must use the captured attachment bytes even if the local files have changed.
-func (m Message) ValidateAttachmentContent(attachments []protocol.ContentBlock) error {
+func (m Message) ValidateAttachmentContent(attachments []protocol.InputBlock) error {
 	if len(attachments) != len(m.Attachments) {
 		return fmt.Errorf("%w: attachment count does not match message", ErrCommandInputUnavailable)
 	}
@@ -26,13 +26,13 @@ func (m Message) ValidateAttachmentContent(attachments []protocol.ContentBlock) 
 	return nil
 }
 
-func (m Message) InputWithAttachments(attachments []protocol.ContentBlock) ([]protocol.ContentBlock, error) {
+func (m Message) InputWithAttachments(attachments []protocol.InputBlock) ([]protocol.InputBlock, error) {
 	if err := m.ValidateAttachmentContent(attachments); err != nil {
 		return nil, err
 	}
-	input := make([]protocol.ContentBlock, 0, 1+len(attachments))
+	input := make([]protocol.InputBlock, 0, 1+len(attachments))
 	if m.HasTextInput() {
-		input = append(input, protocol.ContentBlock{Type: protocol.ContentBlockText, Text: m.Text})
+		input = append(input, protocol.InputBlock{Type: protocol.ContentBlockText, Text: m.Text})
 	}
 	return append(input, attachments...), nil
 }

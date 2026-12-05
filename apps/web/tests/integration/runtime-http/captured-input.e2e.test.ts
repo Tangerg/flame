@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { asRunId, asSessionId, type ContentBlock } from "@flame/runtime-client";
+import { asRunId, asSessionId, type InputBlock } from "@flame/runtime-client";
 import pixel from "@flame/runtime-client/testing/samples/content.image.json";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
-import { agentTextInput } from "@/features/agent/public/input";
 import {
   submitAgentInput,
   submitCapturedAgentInput,
@@ -90,7 +89,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       await within(settled.promise, "the Web receiving the captured input receipt");
       const snapshot = await fixture.client.sessions.snapshot({ sessionId });
       expect(snapshot.items.find((item) => item.type === "userMessage")).toMatchObject({
-        content: [{ type: "text", text: prompt }],
+        input: [{ type: "text", text: prompt }],
       });
       expect(composer.access.captureSubmission().draft.value).toBe(next);
       expect(composer.access.recallPreviousHistory()).toBe(true);
@@ -115,8 +114,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         title: "Mixed input",
       });
       const sessionId = asSessionId(session.id);
-      const image: ContentBlock = { type: "image", mime: pixel.mime, data: pixel.data };
-      const input: ContentBlock[] = [
+      const image: InputBlock = { type: "image", mime: pixel.mime, data: pixel.data };
+      const input: InputBlock[] = [
         image,
         { type: "text", text: "Read the first image." },
         { type: "reference", label: "Source", text: "Use the second measurement." },
@@ -177,7 +176,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
               );
           },
         );
-        expect(saved).toMatchObject({ content: expected });
+        expect(saved).toMatchObject({ input: expected });
       } finally {
         unbind();
         composer.dispose();
@@ -337,7 +336,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const captured = await submitCapturedAgentInput(
         web.agent.dependencies,
         sessionId,
-        agentTextInput(text),
+        [{ type: "text", text }],
         new AbortController().signal,
       );
       expect(captured).toMatchObject({ status: "accepted", sessionId });
@@ -409,7 +408,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const original = await submitCapturedAgentInput(
         web.agent.dependencies,
         sessionId,
-        agentTextInput("E2E_RUN retain the original input handle across the interrupted reply."),
+        [{ type: "text", text: "E2E_RUN retain the original input handle across the interrupted reply." }],
         new AbortController().signal,
       );
       expect(original).toMatchObject({ status: "unknown" });
@@ -471,7 +470,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const submitted = await submitCapturedAgentInput(
         web.agent.dependencies,
         sessionId,
-        agentTextInput("E2E_RUN belongs to the original Session after navigation"),
+        [{ type: "text", text: "E2E_RUN belongs to the original Session after navigation" }],
         new AbortController().signal,
       );
       if (submitted.status !== "accepted") throw new Error("the Run was not accepted");

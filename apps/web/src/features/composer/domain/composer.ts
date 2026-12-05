@@ -1,4 +1,4 @@
-import type { AgentInput } from "@/features/agent/public/input";
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { DraftContent, type ImageReadResult } from "./draft";
 import { ComposerDraft, type DurableComposerDraft } from "./composerDraft";
 
@@ -114,7 +114,7 @@ export class Composer {
 
   recoverDraft(
     sessionId: string,
-    input: AgentInput,
+    input: InputBlock[],
     newId: () => string,
     replaceIfUnchanged?: ComposerDraft,
   ) {

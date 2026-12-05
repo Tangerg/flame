@@ -121,10 +121,10 @@ func (i *itemProjection) project() error {
 	switch i.source.Type {
 	case protocol.ItemTypeUserMessage:
 		i.block.Kind = conversation.BlockUser
-		return i.block.SetMessageContent(i.source.Content)
+		return i.block.SetMessageContent(protocol.InputContent(i.source.Input))
 	case protocol.ItemTypeAgentMessage:
 		i.block.Kind = conversation.BlockAssistant
-		return i.block.SetMessageContent(i.source.Content)
+		return i.block.SetMessageContent(slices.All(i.source.Content))
 	case protocol.ItemTypeReasoning:
 		i.block.Kind = conversation.BlockReasoning
 		i.block.Text = i.source.Text

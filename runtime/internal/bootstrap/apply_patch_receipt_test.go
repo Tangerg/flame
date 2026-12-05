@@ -60,7 +60,7 @@ func TestApplyPatchReceiptReportsTheAppliedFileAndHunks(t *testing.T) {
 		t.Fatal(err)
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Update the material."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Update the material."}},
 	})
 	if err != nil {
 		t.Fatal(err)

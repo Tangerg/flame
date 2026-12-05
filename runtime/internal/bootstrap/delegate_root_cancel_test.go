@@ -49,7 +49,7 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "delegate both children"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both children"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -139,7 +139,7 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 
 	if _, _, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "after the cancel"}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "after the cancel"}},
 	}); err != nil {
 		t.Fatalf("start after cancel = %v, want the Session slot freed", err)
 	}

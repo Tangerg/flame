@@ -100,7 +100,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	}
 	endpoint := host.Endpoint()
 	startOptions := runCommandOptions(endpoint, "start-crash-fixture", protocol.InterruptApproval)
-	startResult := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "write after approval"}}}, startOptions)
+	startResult := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "write after approval"}}}, startOptions)
 	if startResult.Failure != nil {
 		t.Fatal(startResult.Failure)
 	}
@@ -197,7 +197,7 @@ func interruptClientMeta(interrupt protocol.InterruptType) protocol.RequestMeta 
 }
 
 func acceptedResumeRequest(runID, itemID string) protocol.ResumeRunRequest {
-	return protocol.ResumeRunRequest{RunID: runID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "retain this accepted input"}},
+	return protocol.ResumeRunRequest{RunID: runID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "retain this accepted input"}},
 		Responses: []protocol.InterruptResponse{{ItemID: itemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove, Remember: &protocol.RememberScope{Scope: protocol.RememberGlobal}}}}}
 }
 
@@ -296,7 +296,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 		t.Fatal("terminal redelivery opened an observation")
 	}
 	changed := request
-	changed.Input = []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "different input"}}
+	changed.Input = []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "different input"}}
 	if failure := endpoint.Invoke(t.Context(), delivery.RunsResume, changed, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval)).Failure; !errors.Is(failure, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("changed Resume accepted=%v", failure)
 	}

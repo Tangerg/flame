@@ -46,7 +46,7 @@ func testRunModelLeaseRelease(t *testing.T, stopDuringCall bool) {
 	runtime := poMCPOpen(t, cfg)
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify model lease release"}, "lease-session").(*protocol.Session)
 	result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Finish the work."}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Finish the work."}},
 	}, protocol.CallMetadata{IdempotencyKey: "lease-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	started, events, err := result.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
 	if err != nil {

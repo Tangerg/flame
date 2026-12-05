@@ -101,7 +101,7 @@ func (h *runHost) Admit(ctx context.Context, namespace string, observation filew
 		return identity.RunID{}, err
 	}
 	start := protocol.StartRunRequest{
-		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: input}},
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: input}},
 	}
 	key := "filewatch:observation:" + capture.Invocation.ID
 	if capture.Trigger.ProjectID != "" {

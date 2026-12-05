@@ -37,7 +37,7 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	}
 	run, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Pause for the approval."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Pause for the approval."}},
 	})
 	if err != nil {
 		t.Fatal(err)

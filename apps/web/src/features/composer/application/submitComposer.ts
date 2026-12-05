@@ -1,6 +1,6 @@
+import type { InputBlock } from "@flame/runtime-client/wire";
 import { type ComposerSubmission } from "@/features/composer/application/state";
 import {
-  type AgentInput,
   type AgentInputSettlement,
   type SubmitChatInput,
   useSubmitChatInput,
@@ -48,7 +48,7 @@ export function submitComposer({ submission, sendInput, canSend, restoreFocus }:
     settled = true;
     if (submission.consume()) restoreFocus();
   };
-  const dispatch = (input: AgentInput): boolean => {
+  const dispatch = (input: InputBlock[]): boolean => {
     if (!canSend()) return false;
     const delivery = submission.claimInputDelivery();
     if (!delivery) return false;

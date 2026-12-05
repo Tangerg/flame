@@ -26,7 +26,7 @@ it("retains a draft with a reference until replacing it from a sent message is c
   access.checkpoint(DraftContent.fromText(draftText));
   expect(access.captureAddReference()(draftReference)).toBe(true);
   const original = access.captureSubmission().draft.toInput();
-  expect(original.parts).toContainEqual({ kind: "reference", ...draftReference });
+  expect(original).toContainEqual({ type: "reference", ...draftReference });
 
   const historyText = "Previously sent message";
   const historyReference = { label: "notes.txt:12", text: "Sent quote" };
@@ -51,8 +51,8 @@ it("retains a draft with a reference until replacing it from a sent message is c
   expect(confirmations).toHaveLength(1);
   expect(confirmations[0]?.()).toBe(true);
 
-  expect(access.captureSubmission().draft.toInput().parts).toEqual([
-    { kind: "text", text: historyText },
-    { kind: "reference", ...historyReference },
+  expect(access.captureSubmission().draft.toInput()).toEqual([
+    { type: "text", text: historyText },
+    { type: "reference", ...historyReference },
   ]);
 });

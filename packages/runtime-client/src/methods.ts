@@ -52,7 +52,7 @@ import type {
   ApprovalMode,
   ApprovalModeResult,
   CancelRunResponse,
-  ContentBlock,
+  InputBlock,
   MCPServerCandidate,
   UpdateProviderRequest,
   UpdateGoalRequest,
@@ -296,7 +296,7 @@ export interface Methods {
     steer: (
       runId: RunId,
       expectedSegmentId: SegmentId,
-      input: ContentBlock[],
+      input: InputBlock[],
     ) => MutationPromise<SteerCommandResult>;
     get: (runId: RunId, signal?: AbortSignal) => Promise<RunRef>;
     list: (

@@ -1,9 +1,5 @@
-import type { ContentBlock as AgentMessagePart } from "@flame/runtime-client";
-import type { UserInputOrigin } from "@flame/runtime-client/wire";
+import type { Interrupt, Item, ItemDelta, ToolInvocation } from "@flame/runtime-client";
 import type { CapturedToolSource } from "@flame/component-sdk";
-import type { ItemStatus as AgentItemStatus, ResultShape, ToolCategory } from "@/foundation/protocolValues.generated";
-export type { AgentItemStatus };
-import { type ApprovalDecision } from "@/features/agent/domain/hitl";
 import {
   type AgentProblem,
   type AgentRunMetrics,
@@ -11,108 +7,19 @@ import {
   type AgentRunOutcome,
   type AgentRunProgress,
   type AgentRunStatus,
-  type AgentSafetyClass,
-  type AgentMessagePhase,
   type AgentPlan,
 } from "@/features/agent/public/sessionView";
-export type { AgentMessagePart };
 
-interface AgentQuestionOption {
-  label: string;
-  description?: string;
-  preview?: string;
-}
-
-type AgentQuestionField =
-  | { type: "text"; header?: string; prompt: string }
-  | {
-      type: "choice";
-      allowCustom?: boolean;
-      header?: string;
-      multiple?: boolean;
-      options: AgentQuestionOption[];
-      prompt: string;
-    };
-
-export interface AgentQuestion {
-  fields: AgentQuestionField[];
-  answers?: string[][];
-}
-
-export interface AgentToolInvocation {
+export type AgentToolInvocation = Omit<ToolInvocation, "source"> & {
   source?: CapturedToolSource;
-  argumentsText?: string;
-  name: string;
-  category?: ToolCategory;
-  resultShape?: ResultShape;
-  arguments: Record<string, unknown>;
-  result?: unknown;
-}
+};
 
 export type AgentItem =
-  | {
-      type: "userMessage";
-      inputOrigin: UserInputOrigin;
-      content: AgentMessagePart[];
-      createdAt: string;
-      id: string;
-      runId: string;
-      status: "completed";
-    }
-  | {
-      type: "agentMessage";
-      content?: AgentMessagePart[];
-      createdAt: string;
-      id: string;
-      phase?: AgentMessagePhase;
-      runId: string;
-      status: AgentItemStatus;
-    }
-  | {
-      type: "reasoning";
-      createdAt: string;
-      id: string;
-      redacted?: boolean;
-      runId: string;
-      status: AgentItemStatus;
-      text?: string;
-    }
-  | {
-      type: "question";
-      createdAt: string;
-      id: string;
-      question: AgentQuestion;
-      runId: string;
-      status: "completed";
-    }
-  | {
-      type: "toolCall";
-      approvalDecision?: ApprovalDecision;
-      durationMillis?: number;
-      error?: AgentProblem;
-      finishedAt?: string;
-      id: string;
-      runId: string;
-      safetyClass?: AgentSafetyClass;
-      startedAt: string;
-      status: AgentItemStatus;
+  | Exclude<Item, { type: "toolCall" }>
+  | (Omit<Extract<Item, { type: "toolCall" }>, "tool" | "error"> & {
       tool: AgentToolInvocation;
-    }
-  | {
-      type: "compaction";
-      createdAt: string;
-      droppedMessages?: number;
-      id: string;
-      runId: string;
-      status: "completed";
-      summary: string;
-    };
-
-export type AgentItemDelta =
-  | { type: "content"; text: string }
-  | { type: "reasoning"; text: string }
-  | { type: "toolArguments"; argumentsTextDelta: string }
-  | { type: "toolOutput"; text: string };
+      error?: AgentProblem;
+    });
 
 export interface AgentRunFact {
   id: string;
@@ -142,12 +49,7 @@ export type AgentInterrupt =
         tool: AgentToolInvocation;
       };
     }
-  | {
-      type: "question";
-      itemId: string;
-      runId: string;
-      payload: { question: AgentQuestion };
-    };
+  | Extract<Interrupt, { type: "question" }>;
 
 export interface AgentPendingInterruptSet {
   createdAt: string;
@@ -161,7 +63,7 @@ type AgentStreamEvent =
   | { type: "segment.progress"; progress: AgentRunProgress }
   | { type: "segment.finished"; interrupts: AgentInterrupt[]; run: AgentRunFact }
   | { type: "item.started"; item: AgentItem }
-  | { type: "item.delta"; delta: AgentItemDelta; itemId: string }
+  | { type: "item.delta"; delta: ItemDelta; itemId: string }
   | { type: "item.completed"; item: AgentItem }
   | { type: "plan.updated"; plan: AgentPlan };
 

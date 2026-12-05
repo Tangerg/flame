@@ -1,4 +1,4 @@
-import type { AgentInput, AgentInputPart } from "@/features/agent/public/input";
+import type { InputBlock } from "@flame/runtime-client/wire";
 import {
   DraftContent,
   parseComposerSlashCommand,
@@ -42,15 +42,15 @@ function sameDurableParts(
   return saved.length === next.length && saved.every((part, index) => part === next[index]);
 }
 
-function inputPart(attachment: ComposerAttachment): AgentInputPart {
+function inputPart(attachment: ComposerAttachment): InputBlock {
   switch (attachment.kind) {
     case "image":
       if (attachment.status !== "ready") throw new Error("draft image is not ready to send");
-      return { kind: "image", mime: attachment.mime, data: attachment.data };
+      return { type: "image", mime: attachment.mime, data: attachment.data };
     case "reference":
-      return { kind: "reference", label: attachment.label, text: attachment.text };
+      return { type: "reference", label: attachment.label, text: attachment.text };
     case "text":
-      return { kind: "text", text: attachment.text };
+      return { type: "text", text: attachment.text };
   }
 }
 
@@ -69,22 +69,22 @@ export class ComposerDraft {
     return ComposerDraft.EMPTY;
   }
 
-  static fromInput(input: AgentInput, newId: () => string): ComposerDraft {
+  static fromInput(input: InputBlock[], newId: () => string): ComposerDraft {
     let editor: DraftContent | undefined;
     const before: ComposerAttachment[] = [];
     const after: ComposerAttachment[] = [];
-    for (const part of input.parts) {
+    for (const part of input) {
       const side = editor ? after : before;
-      switch (part.kind) {
+      switch (part.type) {
         case "text":
           if (editor) after.push(textAttachment(part.text, newId()));
           else editor = DraftContent.fromText(part.text);
           break;
         case "reference":
-          side.push({ ...part, id: newId() });
+          side.push({ kind: "reference", label: part.label, text: part.text, id: newId() });
           break;
         case "image":
-          side.push({ ...part, id: newId(), status: "ready" });
+          side.push({ kind: "image", mime: part.mime, data: part.data, id: newId(), status: "ready" });
           break;
       }
     }
@@ -129,10 +129,10 @@ export class ComposerDraft {
     return this.attachments.some((part) => part.kind === "image" && part.status === "pending");
   }
 
-  toInput(): AgentInput {
+  toInput(): InputBlock[] {
     const parts = this.beforeEditor.map(inputPart);
-    if (this.value) parts.push({ kind: "text", text: this.value });
-    return { parts: parts.concat(this.afterEditor.map(inputPart)) };
+    if (this.value) parts.push({ type: "text", text: this.value });
+    return parts.concat(this.afterEditor.map(inputPart));
   }
 
   hasSameDurableContent(other: ComposerDraft): boolean {

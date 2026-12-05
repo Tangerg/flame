@@ -54,7 +54,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
 		SessionID: session.ID,
-		Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Compact one long turn, then wait for my answer."}},
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Compact one long turn, then wait for my answer."}},
 	})
 	if err != nil {
 		t.Fatal(err)

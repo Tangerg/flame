@@ -37,7 +37,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 		ID: attachmentName, Name: attachmentName, Kind: protocol.ContentBlockText,
 		Path: filepath.Join(directory, attachmentName), Size: int64(len(attachmentContent)),
 	}}}
-	blocks := []protocol.ContentBlock{
+	blocks := []protocol.InputBlock{
 		{Type: protocol.ContentBlockText, Text: message.Text},
 		{Type: protocol.ContentBlockText, Text: attachmentContent},
 	}
@@ -84,7 +84,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 			t.Fatalf("pending command in %s disappeared after reopen", sessionID)
 		}
 		replayed, err := store.ReplayStart(sessionID, pending.Command.CommandID)
-		if err != nil || !slices.EqualFunc(replayed.Input, blocks, protocol.ContentBlock.Equal) {
+		if err != nil || !slices.Equal(replayed.Input, blocks) {
 			t.Fatalf("recovered input = %+v, %v", replayed.Input, err)
 		}
 	}
@@ -148,7 +148,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 	if err := store.SaveDraft(sessionID, source); err != nil {
 		t.Fatal(err)
 	}
-	input := []protocol.ContentBlock{
+	input := []protocol.InputBlock{
 		{Type: protocol.ContentBlockText, Text: message.Text},
 		{Type: protocol.ContentBlockText, Text: text},
 	}
@@ -179,7 +179,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if replay.SteerTarget != draft.SteerTarget || !slices.EqualFunc(replay.Input, input, protocol.ContentBlock.Equal) {
+	if replay.SteerTarget != draft.SteerTarget || !slices.Equal(replay.Input, input) {
 		t.Fatal("reopened steer did not retain its original target and exact input")
 	}
 }

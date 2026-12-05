@@ -102,7 +102,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	request.Route.Method, request.Input = testsupport.WebRequestV1Method, `{"url":"https://example.invalid/fixture"}`
 	requireReplayablePluginRefusal(t, r, request, "http_unconfigured")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Web search"}, "web-session").(*protocol.Session)
-	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Search for the fixture query."}}}, protocol.CallMetadata{IdempotencyKey: "web-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Search for the fixture query."}}}, protocol.CallMetadata{IdempotencyKey: "web-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
 	}

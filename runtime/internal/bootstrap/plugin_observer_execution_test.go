@@ -129,7 +129,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			}
 			started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 				SessionID: session.ID,
-				Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
+				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
 				Params:    test.params,
 			})
 			if err != nil {
@@ -194,7 +194,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		}
 		_, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
 			SessionID: session.ID,
-			Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Ask for a title."}},
+			Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Ask for a title."}},
 		})
 		if err != nil {
 			t.Fatal(err)

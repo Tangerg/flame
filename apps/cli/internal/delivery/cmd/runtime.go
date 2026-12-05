@@ -29,7 +29,7 @@ type Runtime interface {
 	RuntimeProfile
 	pluginRuntime
 	Resolve(context.Context, string) (workspace.Workspace, error)
-	CaptureAttachments(context.Context, authoring.Message) ([]protocol.ContentBlock, error)
+	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)

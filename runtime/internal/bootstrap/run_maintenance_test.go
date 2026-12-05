@@ -71,7 +71,7 @@ Use the current test command.
 			run := func() {
 				t.Helper()
 				started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-					SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Read the test fixture."}},
+					SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read the test fixture."}},
 				})
 				if err != nil {
 					t.Fatal(err)

@@ -119,11 +119,11 @@ function message(
     runId,
     status: "completed" as const,
     createdAt: CREATED_AT,
-    content: [{ type: "text" as const, text }],
   };
+  const blocks = [{ type: "text" as const, text }];
   return type === "agentMessage"
-    ? { type, phase, ...facts }
-    : { type, inputOrigin: "opening", ...facts };
+    ? { type, phase, content: blocks, ...facts }
+    : { type, inputOrigin: "opening", input: blocks, ...facts };
 }
 
 const NOTES_CITATIONS: Citation[] = [

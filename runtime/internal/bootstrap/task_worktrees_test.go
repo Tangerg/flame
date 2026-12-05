@@ -167,13 +167,13 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	}}
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	firstRun, firstEvents, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: first.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Verify the first task"}},
+		SessionID: first.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Verify the first task"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	secondRun, secondEvents, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: second.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Verify the second task"}},
+		SessionID: second.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Verify the second task"}},
 	})
 	if err != nil {
 		t.Fatal(err)

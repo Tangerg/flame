@@ -23,7 +23,7 @@ func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
 		input  any
 	}{
 		{delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &workspace}},
-		{delivery.RunsStart, protocol.StartRunRequest{NewSession: opening, Input: []protocol.ContentBlock{
+		{delivery.RunsStart, protocol.StartRunRequest{NewSession: opening, Input: []protocol.InputBlock{
 			{Type: protocol.ContentBlockText, Text: "Open in the requested workspace"},
 		}}},
 	} {

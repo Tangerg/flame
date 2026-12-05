@@ -9,10 +9,10 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-05.1";
+export const PROTOCOL_VERSION = "2026-12-05.2";
 
 // The only Session Artifact version this runtime imports or exports.
-export const SESSION_ARTIFACT_VERSION = 34;
+export const SESSION_ARTIFACT_VERSION = 35;
 
 export const GOAL_WORKFLOW = "flame.goal-workflow.v2";
 // The maximum length of one opaque pagination cursor on the public wire.
@@ -334,7 +334,7 @@ export type ApprovalSubject =
 export type ApprovalSubjectType = "all" | "exact" | "glob";
 
 export type ArtifactItem =
-  | { type: "userMessage"; content: ContentBlock[]; createdAt: string; id: string; inputOrigin: UserInputOrigin; runId: string; status: "completed" }
+  | { type: "userMessage"; createdAt: string; id: string; input: InputBlock[]; inputOrigin: UserInputOrigin; runId: string; status: "completed" }
   | { type: "agentMessage"; content: ContentBlock[]; createdAt: string; id: string; phase: MessagePhase; runId: string; status: "completed" | "incomplete" }
   | { type: "reasoning"; createdAt: string; id: string; redacted?: boolean; runId: string; status: "completed" | "incomplete"; text: string }
   | { type: "question"; createdAt: string; id: string; question: Question; runId: string; status: "completed" }
@@ -590,7 +590,7 @@ export interface DiscoverResponse {
 
 export interface DroppedRun {
   run: RunSummary;
-  userInput?: ContentBlock[];
+  userInput?: InputBlock[];
 }
 
 export interface EmbeddingRole {
@@ -867,6 +867,11 @@ export interface ImportSessionResponse {
   session: Session;
 }
 
+export type InputBlock =
+  | { type: "text"; text: string }
+  | { type: "image"; data: string; mime: string }
+  | { type: "reference"; label: string; text: string };
+
 export interface InstallPluginRequest {
   isolated?: boolean;
   source: string;
@@ -911,7 +916,7 @@ export interface InvokeToolRequest {
 }
 
 export type Item =
-  | { type: "userMessage"; content: ContentBlock[]; createdAt: string; id: string; inputOrigin: UserInputOrigin; runId: string; status: "completed" }
+  | { type: "userMessage"; createdAt: string; id: string; input: InputBlock[]; inputOrigin: UserInputOrigin; runId: string; status: "completed" }
   | { type: "agentMessage"; content?: ContentBlock[]; createdAt: string; id: string; phase?: MessagePhase; runId: string; status: "running" | "completed" | "incomplete" }
   | { type: "reasoning"; createdAt: string; id: string; redacted?: boolean; runId: string; status: "running" | "completed" | "incomplete"; text?: string }
   | { type: "question"; createdAt: string; id: string; question: Question; runId: string; status: "completed" }
@@ -2014,7 +2019,7 @@ export interface Restrictions {
 export type ResultShape = "search" | "patch" | "command";
 
 export interface ResumeRunRequest {
-  input?: ContentBlock[];
+  input?: InputBlock[];
   responses: InterruptResponse[];
   runId: string;
 }
@@ -2040,8 +2045,8 @@ export interface RollbackSessionResponse {
 
 export type RunAcceptance =
   | { type: "notRecorded" }
-  | { type: "accepted"; input?: ContentBlock[]; runId: string; segmentId: string; sessionId: string; userItemId?: string }
-  | { type: "retired"; input?: ContentBlock[]; runId: string; segmentId: string; sessionId: string; userItemId?: string };
+  | { type: "accepted"; input?: InputBlock[]; runId: string; segmentId: string; sessionId: string; userItemId?: string }
+  | { type: "retired"; input?: InputBlock[]; runId: string; segmentId: string; sessionId: string; userItemId?: string };
 
 export type RunAcceptanceType = "notRecorded" | "accepted" | "retired";
 
@@ -2524,7 +2529,7 @@ export interface StartGoalRequest {
 
 export interface StartRunRequest {
   background?: BackgroundTrigger;
-  input: ContentBlock[];
+  input: InputBlock[];
   maxModelCalls?: number;
   model?: string;
   newSession?: RunSessionOpening;
@@ -2541,7 +2546,7 @@ export interface StartRunResponse {
 }
 
 export interface SteerInput {
-  input: ContentBlock[];
+  input: InputBlock[];
   runId: string;
   segmentId: string;
   userItemId: string;
@@ -2549,7 +2554,7 @@ export interface SteerInput {
 
 export interface SteerRunRequest {
   expectedSegmentId: string;
-  input: ContentBlock[];
+  input: InputBlock[];
   runId: string;
 }
 

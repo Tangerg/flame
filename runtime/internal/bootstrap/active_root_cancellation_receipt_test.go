@@ -286,7 +286,7 @@ func startCancelableActiveRoot(t *testing.T, ctx context.Context, api *delivery.
 		t.Fatal(err)
 	}
 	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "begin an active turn"}},
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "begin an active turn"}},
 	})
 	if err != nil {
 		t.Fatal(err)

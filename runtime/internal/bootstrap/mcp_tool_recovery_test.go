@@ -102,7 +102,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				t.Helper()
 				started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
 					SessionID: session.ID,
-					Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: text}},
+					Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}},
 				})
 				if err != nil {
 					t.Fatal(err)
