@@ -8,6 +8,22 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Settings search opens the matching control (2026-12-06)
+
+Search results for contrast, the Runtime URL and the access token move
+focus to the matching input. The contrast result focuses the slider's
+keyboard control. The connection fields stay in their draft state
+until Apply is available and invoked.
+
+Chromium opened the URL and token by keyboard and pointer on a fresh
+production Runtime at 1280 px. At 390 px, arrow keys adjusted and
+restored contrast, Back returned focus to the search result, and
+closing Settings preserved the exact Composer draft. The draft went
+through the configured DeepSeek provider and returned
+`SETTINGS-SEARCH-LIVE`. Signed Wails in Chinese exposed the contrast
+slider with its accessible name. Web typecheck, source boundaries and
+the signed Desktop package passed.
+
 ## Settings navigation and forms share a quieter surface (2026-12-06)
 
 The Settings navigation takes the window canvas color, and a raised tab

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { StatusDot } from "@/ui/index";
 import {
   Button,
@@ -12,6 +12,11 @@ import {
 } from "@flame/ui";
 import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
 import { useRuntime, type RuntimeEndpointRejection } from "@/features/connection/public/endpoint";
+import {
+  RUNTIME_TOKEN_FIELD,
+  RUNTIME_URL_FIELD,
+  useSettingsField,
+} from "@/features/settings/public/fieldFocus";
 import {
   runtimeTokenProblem,
   useRuntimeServiceStatus,
@@ -196,7 +201,8 @@ export function ConnectionPane() {
   const [tokenDraft, setTokenDraft] = useState<string | null>(null);
   const [error, setError] = useState<RuntimeEndpointRejection | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const tokenField = useRef<HTMLInputElement>(null);
+  const urlField = useSettingsField<HTMLInputElement>(RUNTIME_URL_FIELD);
+  const tokenField = useSettingsField<HTMLInputElement>(RUNTIME_TOKEN_FIELD);
   const profile = trustedRuntime();
   const [name, setName] = useState(profile?.name ?? "");
   const [knownStore, setKnownStore] = useState("");
@@ -267,7 +273,7 @@ export function ConnectionPane() {
 
   const discardToken = () => {
     updateTokenDraft(null);
-    tokenField.current?.focus();
+    tokenField.ref.current?.focus();
   };
 
   const tokenStored = hasRuntimeAccessToken();
@@ -297,13 +303,14 @@ export function ConnectionPane() {
             if (dirty) apply();
           }}
         >
-          <FormField label={t("settings.connection.url")}>
+          <FormField label={urlField.label}>
             <TextField
+              ref={urlField.ref}
               font="mono"
               id="runtime-base-url"
               type="text"
               invalid={urlError !== null}
-              aria-label={t("settings.connection.url")}
+              aria-label={urlField.label}
               value={url}
               onChange={(event) => {
                 setUrl(event.currentTarget.value);
@@ -314,13 +321,13 @@ export function ConnectionPane() {
             />
             {urlError && <ConnectionError reason={urlError} />}
           </FormField>
-          <FormField label={t("settings.connection.token")}>
+          <FormField label={tokenField.label}>
             <TextField
-              ref={tokenField}
+              ref={tokenField.ref}
               id="runtime-local-token"
               type="password"
               autoComplete="off"
-              aria-label={t("settings.connection.token")}
+              aria-label={tokenField.label}
               invalid={tokenError || tokenRejected}
               aria-describedby={[
                 "runtime-token-state",

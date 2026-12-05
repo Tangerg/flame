@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { type Ref } from "react";
 import { clsx as cn } from "clsx";
 import { color, corner, edge, space, surface } from "./tokens.stylex";
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
@@ -47,6 +48,7 @@ interface SliderProps {
   onValueChange: (value: number) => void;
   ariaLabel: string;
   className?: string;
+  ref?: Ref<HTMLInputElement>;
 }
 
 export function Slider({
@@ -57,6 +59,7 @@ export function Slider({
   onValueChange,
   ariaLabel,
   className,
+  ref,
 }: SliderProps) {
   const root = stylex.props(styles.root);
   return (
@@ -76,6 +79,7 @@ export function Slider({
           />
         </SliderPrimitive.Track>
         <SliderPrimitive.Thumb
+          inputRef={ref}
           data-focus-proxy=""
           getAriaLabel={() => ariaLabel}
           {...stylex.props(styles.thumb, corner.pill)}
