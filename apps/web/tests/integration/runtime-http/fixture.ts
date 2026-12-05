@@ -45,19 +45,6 @@ const sandboxExecutable = "/usr/bin/sandbox-exec";
 const worktreeWriterName = "flame-worktree-writer";
 const unavailableIsolationProfile = `(version 1)(allow default)(deny file-read-metadata (literal "${sandboxExecutable}"))`;
 
-async function closeInOrder(actions: (() => Promise<void> | undefined)[]) {
-  const failures: unknown[] = [];
-  for (const close of actions) {
-    try {
-      await close();
-    } catch (cause) {
-      failures.push(cause);
-    }
-  }
-  if (failures.length === 1) throw failures[0];
-  if (failures.length > 1) throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
-}
-
 async function openRuntimeConnection(baseUrl: string, localToken: string | undefined) {
   let capabilities: ServerCapabilities | undefined;
   const connect = (
@@ -335,7 +322,7 @@ export function useRuntimeFixture(
     }
   };
 
-  const terminateRuntime = async () => {
+  const stopRuntimeProcess = async () => {
     const child = runtime;
     if (!child) return;
     if (child.exitCode === null && child.signalCode === null) {
@@ -358,8 +345,6 @@ export function useRuntimeFixture(
         `Runtime shutdown failed (${child.exitCode}, ${child.signalCode}): ${processOutput}`,
       );
   };
-
-  const stopRuntimeProcess = () => closeInOrder([closeClient, terminateRuntime]);
 
   const killRuntimeProcess = async () => {
     const child = runtime;
@@ -478,7 +463,16 @@ export function useRuntimeFixture(
   }, runtimeFixtureStartupMilliseconds);
 
   afterAll(async () => {
-    await closeInOrder([stopRuntimeProcess, stopRunnerProcess, () => provider?.close()]);
+    const failures: unknown[] = [];
+    for (const close of [closeClient, stopRuntimeProcess, stopRunnerProcess, () => provider?.close()]) {
+      try {
+        await close();
+      } catch (cause) {
+        failures.push(cause);
+      }
+    }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
     await removeFixtureDirectory(suiteRoot);
   }, 10_000);
 
