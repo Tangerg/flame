@@ -1,3 +1,5 @@
+export const WORKSPACE_SETTINGS_VIEW = "settings";
+
 export interface AppLocation {
   session: string;
   view: string | null;

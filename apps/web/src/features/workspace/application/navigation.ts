@@ -1,6 +1,7 @@
 import { useWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
+import { WORKSPACE_SETTINGS_VIEW } from "@/lib/navigation";
 import {
   type WorkspaceChatPresentation,
   type WorkspaceDockTab,
@@ -14,8 +15,6 @@ import {
   type WorkspaceDockPresentation,
 } from "@/features/workspace/application/navigationState";
 export const WORKSPACE_DOCK_CATALOG = "catalog";
-
-export const WORKSPACE_SETTINGS_VIEW = "settings";
 
 export function inspectionSourceViewId(source: WorkspaceInspection["returnSource"]): string | null {
   switch (source.kind) {

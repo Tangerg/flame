@@ -5,7 +5,7 @@ import {
   createHttpTransport,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, HTTP_ENDPOINTS } from "@flame/runtime-client/wire";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { runtimeRequestMeta } from "@/app/runtimeProtocol";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -15,6 +15,7 @@ import { bindGoalRuntime } from "@/features/goal/adapters/runtimeGoalCommandsGat
 import { createGoals } from "@/features/goal/application/goals";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
 import { createSessionImport } from "../../../../../plugins/trajectory/component/importSession";
+import { WORKSPACE_SETTINGS_VIEW } from "@/lib/navigation";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { createBrowserHost } from "@/platform/browserHost";
 import { createProviderGate } from "./fakeProvider";
@@ -29,7 +30,15 @@ const fixture = useRuntimeFixture("runtime-credentials", {
   withLocalToken: true,
 });
 
+afterEach(() => vi.unstubAllGlobals());
+
 it("dispatches both commands after the desktop host supplies its local credential", async () => {
+  const browserStorage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => browserStorage.get(key) ?? null,
+    setItem: (key: string, value: string) => browserStorage.set(key, value),
+    removeItem: (key: string) => browserStorage.delete(key),
+  });
   const endpoint = fixture.baseUrl;
   const localToken = fixture.localToken;
   if (!localToken) throw new Error("the Runtime did not create its local credential");
@@ -69,9 +78,10 @@ it("dispatches both commands after the desktop host supplies its local credentia
   );
   const notices: string[] = [];
   const notifications = new NotificationFeed(({ level }) => notices.push(level));
+  const navigator = createMemoryNavigator();
   const agent = createAgent(
     connection.client,
-    createMemoryNavigator(),
+    navigator,
     connection.access,
     connection.stream,
     connection.scope,
@@ -105,6 +115,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
         },
       }),
     ]);
+    agent.start();
     await connection.access.status.refresh();
     expect(connection.access.status.snapshot()).toMatchObject({
       phase: "unavailable",
@@ -114,6 +125,12 @@ it("dispatches both commands after the desktop host supplies its local credentia
     credential = localToken;
     await connection.access.status.refresh();
     expect(connection.access.status.snapshot()).toMatchObject({ phase: "ready", failure: null });
+    navigator.go({
+      session: goalSessionId,
+      view: WORKSPACE_SETTINGS_VIEW,
+      settings: "connection",
+      dock: "files",
+    });
     const runtimeEndpoint = connection.access.endpoint;
     expect(runtimeEndpoint.usesDefaultRuntimeConnection()).toBe(true);
     expect(runtimeEndpoint.applyRuntimeEndpoint(endpoint, "rejected-local-credential")).toEqual({
@@ -127,6 +144,12 @@ it("dispatches both commands after the desktop host supplies its local credentia
       phase: "unavailable",
       failure: { reason: "unauthenticated" },
     });
+    expect(navigator.get()).toMatchObject({
+      session: "",
+      view: WORKSPACE_SETTINGS_VIEW,
+      settings: "connection",
+      dock: null,
+    });
     expect(runtimeEndpoint.resetRuntimeEndpoint()).toEqual({
       kind: "applied",
       endpoint,
@@ -135,6 +158,12 @@ it("dispatches both commands after the desktop host supplies its local credentia
     expect(runtimeEndpoint.usesDefaultRuntimeConnection()).toBe(true);
     await connection.access.status.refresh();
     expect(connection.access.status.snapshot()).toMatchObject({ phase: "ready", failure: null });
+    expect(navigator.get()).toMatchObject({
+      session: goalSessionId,
+      view: WORKSPACE_SETTINGS_VIEW,
+      settings: "connection",
+      dock: null,
+    });
     const supported = connection.access.capabilities.hasCapability;
     expect(supported("sessionExport")).toBe(true);
     expect(supported("goals")).toBe(true);

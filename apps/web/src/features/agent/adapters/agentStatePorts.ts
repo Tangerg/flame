@@ -1,7 +1,7 @@
 import { localUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
 import { retiredSteerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
-import { type Navigator } from "@/lib/navigation";
+import { WORKSPACE_SETTINGS_VIEW, type Navigator } from "@/lib/navigation";
 import { closeOpenSession } from "@/features/agent/application/session/sessionSelectionModel";
 import { type AgentSessionStatePort } from "@/features/agent/application/session/sessionAccess";
 import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionAccess";
@@ -83,15 +83,21 @@ export function createAgentState(
     try {
       if (!sessionStore.activate(namespace)) return;
       const store = useAgentSessionStore.getState();
-      const current = activeSessionId();
+      const location = navigation.get();
+      const current = location.session;
       const selected = previousStore === null && current ? current : store.lastSessionId;
       if (selected === current) store.rememberSelection(selected);
-      if (previousStore !== null)
+      if (previousStore !== null || selected !== current) {
+        retirePendingSessionOpen();
         navigation.go(
-          { session: selected, view: null, dock: null, subagent: null },
+          {
+            session: selected,
+            view: location.view === WORKSPACE_SETTINGS_VIEW ? location.view : null,
+            ...(previousStore !== null && { dock: null, subagent: null, target: null }),
+          },
           { replace: true },
         );
-      else if (selected !== current) goToSession(selected, { replace: true });
+      }
     } finally {
       restoringStore = false;
       publishLifecycle();

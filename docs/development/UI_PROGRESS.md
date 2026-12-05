@@ -335,6 +335,20 @@ showed the same alignment at size 18 with the Chinese locale. Web
 typecheck, bootstrap, production bundle and module boundary checks
 passed. Compact category navigation (F20) is a separate issue.
 
+## Connection changes keep Settings open (2026-12-06)
+
+Changing the token of an already connected Runtime closed Settings when
+the old store was retired. Store replacement now retains the current
+Settings pane and retires the previous material addresses and return
+target with their original scope.
+
+Chromium kept Connection visible through a rejected token, Reset, and
+reauthentication. Closing Settings restored the actual DeepSeek reply and
+the exact unsent draft. Signed Wails in Chinese also kept Connection
+open through rejection and Reset and returned to the same reply.
+Web typecheck, source boundaries, the Runtime credential integration
+tests, Runtime distribution and the signed Desktop package passed.
+
 ## Connection applies from either field and can restore its default (2026-12-06)
 
 In a real Runtime connection, Return in the access-token field left the

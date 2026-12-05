@@ -40,7 +40,7 @@ export function createWorkspaceNavigation(
       activeSessionId,
       openSessionIds,
     }: AgentSessionLifecycle) => {
-      dockStore.activate(storeNamespace);
+      if (dockStore.activate(storeNamespace)) retireSettingsVisit();
       if (storeNamespace === null) return;
       useContextDockStore.getState().forgetSessionScopes(openSessionIds);
       if (activeSessionId && !openSessionIds.includes(activeSessionId)) return;

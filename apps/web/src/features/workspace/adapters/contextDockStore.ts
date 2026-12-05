@@ -317,9 +317,10 @@ export function createContextDockStore() {
     ),
   );
 
-  function activate(runtimeStore: string | null): void {
-    if (persistence.activate(runtimeStore, useContextDockStore))
-      useContextDockStore.getState().activateSessionScope(null);
+  function activate(runtimeStore: string | null): boolean {
+    if (!persistence.activate(runtimeStore, useContextDockStore)) return false;
+    useContextDockStore.getState().activateSessionScope(null);
+    return true;
   }
 
   return { store: useContextDockStore, activate };
