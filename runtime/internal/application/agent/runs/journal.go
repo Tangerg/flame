@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"iter"
 	"math"
+	"slices"
 	"sync"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/frame/sdk/go"
 )
 
@@ -33,27 +33,6 @@ var (
 	ErrReplayUnavailable   = errors.New("runs: replay window no longer reaches this cursor")
 )
 
-type streamScope struct {
-	Epoch     replayEpoch
-	RunID     identity.RunID
-	SegmentID identity.SegmentID
-}
-
-func newStreamScope(epoch replayEpoch, runID identity.RunID, segmentID identity.SegmentID) (streamScope, error) {
-	if err := epoch.Validate(); err != nil {
-		return streamScope{}, err
-	}
-	parsedRunID := runID
-	if err := runID.Validate(); err != nil {
-		return streamScope{}, err
-	}
-	parsedSegmentID := segmentID
-	if err := segmentID.Validate(); err != nil {
-		return streamScope{}, err
-	}
-	return streamScope{Epoch: epoch, RunID: parsedRunID, SegmentID: parsedSegmentID}, nil
-}
-
 type subscription struct {
 	Events     iter.Seq2[Event, error]
 	Cancel     func()
@@ -75,10 +54,7 @@ type journal struct {
 }
 
 func newJournal(scope streamScope, retention Retention) (*journal, error) {
-	if retention.MaxEvents <= 0 || retention.MaxBytes <= 0 {
-		return nil, errors.New("runs: journal retention budgets must be positive")
-	}
-	if err := validateReplayScope(scope); err != nil {
+	if err := scope.validate(); err != nil {
 		return nil, fmt.Errorf("runs: journal replay scope: %w", err)
 	}
 	return &journal{scope: scope, retention: retention, subs: map[*journalSubscriber]struct{}{}}, nil
@@ -111,7 +87,7 @@ func (j *journal) deferCloseEvent(ev Event) {
 
 func chargeJournalEvent(ev Event) chargedEvent {
 	size := 0
-	if ev.Replayable() {
+	if ev.Payload.Kind().Replayable() {
 		size = retainedBytes(ev)
 	}
 	return chargedEvent{event: ev, bytes: size}
@@ -121,29 +97,23 @@ func (j *journal) appendLocked(charged chargedEvent) error {
 	if j.head == math.MaxUint64 {
 		return errReplaySequenceExhausted
 	}
-	ev := charged.event
 	nextSequence := j.head + 1
-	nextCursor, err := encodeReplayCursor(replayPosition{
-		epoch: j.scope.Epoch, runID: j.scope.RunID,
-		segmentID: j.scope.SegmentID, sequence: nextSequence,
-	})
+	nextCursor, err := j.scope.cursor(nextSequence)
 	if err != nil {
 		return err
 	}
 	j.head = nextSequence
 	j.headCursor = nextCursor
-	ev.Sequence = nextSequence
-	if ev.Replayable() {
-		charged.bytes += len(nextCursor) - len(ev.Cursor)
-	}
-	ev.Cursor = nextCursor
-	if ev.Replayable() {
-		j.retained = append(j.retained, chargedEvent{event: ev, bytes: charged.bytes})
+	charged.event.Sequence = nextSequence
+	charged.event.Cursor = nextCursor
+	if charged.bytes > 0 {
+		charged.bytes += len(nextCursor)
+		j.retained = append(j.retained, charged)
 		j.retainedBytes += charged.bytes
 		j.evictLocked()
 	}
 	for subscriber := range j.subs {
-		if !subscriber.enqueue(ev, charged.bytes) {
+		if !subscriber.enqueue(charged) {
 			// Overflow is a disconnection even when the consumer has not started
 			// ranging and therefore cannot run the sequence's deferred Cancel.
 			// The journal owns this registry, so retire the subscriber here under
@@ -206,26 +176,26 @@ func (j *journal) replay(ctx context.Context, token string) (subscription, error
 		return subscription{}, fmt.Errorf("%w: %w", ErrReplayCursorInvalid, err)
 	}
 	j.mu.Lock()
-	if from.epoch != j.scope.Epoch {
+	if from.Epoch != j.scope.Epoch {
 		j.mu.Unlock()
 		return subscription{}, fmt.Errorf("%w: cursor was minted by another runtime process", ErrReplayUnavailable)
 	}
-	if from.runID != j.scope.RunID || from.segmentID != j.scope.SegmentID {
+	if from.RunID != j.scope.RunID || from.SegmentID != j.scope.SegmentID {
 		j.mu.Unlock()
 		return subscription{}, fmt.Errorf("%w: cursor belongs to run %s segment %s",
-			ErrReplayCursorInvalid, from.runID, from.segmentID)
+			ErrReplayCursorInvalid, from.RunID, from.SegmentID)
 	}
-	if from.sequence > j.head {
+	if from.Sequence > j.head {
 		j.mu.Unlock()
 		return subscription{}, fmt.Errorf("%w: cursor is ahead of the stream", ErrReplayCursorInvalid)
 	}
-	if from.sequence < j.evictedThrough {
+	if from.Sequence < j.evictedThrough {
 		j.mu.Unlock()
 		return subscription{}, fmt.Errorf("%w: cursor precedes the retained window", ErrReplayUnavailable)
 	}
 	backlog := make([]chargedEvent, 0, len(j.retained))
 	for _, retained := range j.retained {
-		if retained.event.Sequence > from.sequence {
+		if retained.event.Sequence > from.Sequence {
 			backlog = append(backlog, retained)
 		}
 	}
@@ -268,20 +238,19 @@ func (j *journal) attachLocked(ctx context.Context, backlog []chargedEvent, head
 
 type chargedEvent struct {
 	event Event
-	bytes int
+	bytes int // Zero for live-only events.
 }
 
 type journalSubscriber struct {
-	mu               sync.Mutex
-	ready            *sync.Cond
-	retention        Retention
-	queue            []chargedEvent
-	head             int
-	queuedLive       int
-	queuedReplayable int
-	queuedBytes      int
-	phase            subscriberPhase
-	abortCause       error
+	mu          sync.Mutex
+	ready       *sync.Cond
+	retention   Retention
+	queue       []chargedEvent
+	head        int
+	queuedLive  int
+	queuedBytes int
+	phase       subscriberPhase
+	abortCause  error
 }
 
 type subscriberPhase uint8
@@ -295,10 +264,9 @@ const (
 func newJournalSubscriber(backlog []chargedEvent, retention Retention) *journalSubscriber {
 	subscriber := &journalSubscriber{
 		retention: retention,
-		queue:     append(make([]chargedEvent, 0, len(backlog)), backlog...),
+		queue:     slices.Clone(backlog),
 	}
 	subscriber.ready = sync.NewCond(&subscriber.mu)
-	subscriber.queuedReplayable = len(backlog)
 	for _, charged := range backlog {
 		subscriber.queuedBytes += charged.bytes
 	}
@@ -307,24 +275,24 @@ func newJournalSubscriber(backlog []chargedEvent, retention Retention) *journalS
 
 // A replayable event is never dropped: a stream missing one would fold into a
 // wrong state undetectably, so authoritative overflow disconnects instead.
-func (j *journalSubscriber) enqueue(ev Event, size int) bool {
+func (j *journalSubscriber) enqueue(charged chargedEvent) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.phase != subscriberOpen {
 		return false
 	}
-	if !ev.Replayable() {
+	if charged.bytes == 0 {
 		if j.queuedLive >= liveHeadroom {
 			return true
 		}
 		j.queuedLive++
 	} else {
-		if j.queuedReplayable >= j.retention.MaxEvents || j.queuedBytes+size > j.retention.MaxBytes {
+		replayable := len(j.queue) - j.head - j.queuedLive
+		if replayable >= j.retention.MaxEvents || j.queuedBytes+charged.bytes > j.retention.MaxBytes {
 			j.abortLocked(ErrReplayUnavailable)
 			return false
 		}
-		j.queuedReplayable++
-		j.queuedBytes += size
+		j.queuedBytes += charged.bytes
 	}
 	if j.head > 0 && len(j.queue) == cap(j.queue) {
 		remaining := copy(j.queue, j.queue[j.head:])
@@ -332,7 +300,7 @@ func (j *journalSubscriber) enqueue(ev Event, size int) bool {
 		j.queue = j.queue[:remaining]
 		j.head = 0
 	}
-	j.queue = append(j.queue, chargedEvent{event: ev, bytes: size})
+	j.queue = append(j.queue, charged)
 	j.ready.Signal()
 	return true
 }
@@ -362,7 +330,6 @@ func (j *journalSubscriber) abortLocked(cause error) {
 	j.queue = nil
 	j.head = 0
 	j.queuedLive = 0
-	j.queuedReplayable = 0
 	j.queuedBytes = 0
 	j.ready.Broadcast()
 }
@@ -403,10 +370,9 @@ func (j *journalSubscriber) next() (Event, error, bool) {
 		}
 		j.head = 0
 	}
-	if !queued.event.Replayable() {
+	if queued.bytes == 0 {
 		j.queuedLive--
 	} else {
-		j.queuedReplayable--
 		j.queuedBytes -= queued.bytes
 	}
 	return queued.event, nil, true

@@ -48,15 +48,7 @@ type ItemChanged struct {
 	ItemID flameidentity.ItemID
 	Delta  ItemDelta
 }
-type ItemCompleted struct {
-	Item         transcript.Item
-	mutatedPaths []string
-	settlement   *transcript.Replacement
-}
-
-func settledItem(settlement transcript.Replacement, mutatedPaths []string) ItemCompleted {
-	return ItemCompleted{Item: settlement.State(), mutatedPaths: mutatedPaths, settlement: &settlement}
-}
+type ItemCompleted struct{ Item transcript.Item }
 
 type QuestionAnswered struct{ Item transcript.Item }
 

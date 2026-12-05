@@ -179,7 +179,7 @@ func (t treePublisher) reduceInterruptedRoute(
 			route.runID,
 		)
 	}
-	projectedInterrupts := suspendedInterrupts(reduced.events)
+	projectedInterrupts := slices.Clone(batch.events[len(batch.events)-1].Event.(SegmentFinished).Interrupts)
 	if len(projectedInterrupts) != len(directInterruptions) {
 		return treeBarrierReduction{}, nil, Continuation{}, fmt.Errorf(
 			"runs: run %q projected %d interrupts from %d input requests",
@@ -207,13 +207,4 @@ func (t treePublisher) reduceInterruptedRoute(
 		DrainedTools: slices.Clone(next.drained),
 	}
 	return treeBarrierReduction{route: route, next: next, batch: batch, interrupts: projectedInterrupts}, bindings, continuation, nil
-}
-
-func suspendedInterrupts(events []ProjectionEvent) []transcript.Interrupt {
-	for _, event := range events {
-		if finished, ok := event.(SegmentFinished); ok {
-			return slices.Clone(finished.Interrupts)
-		}
-	}
-	return nil
 }

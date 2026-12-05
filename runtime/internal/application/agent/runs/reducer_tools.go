@@ -123,12 +123,12 @@ func closedToolInvocationCommits(segmentID identity.SegmentID, tools []*openTool
 	return commits
 }
 
-func (r *reducer) abandonUnconsumedResumeTools() ([]ProjectionEvent, error) {
+func (r *reducer) abandonUnconsumedResumeTools() ([]reduction, error) {
 	if r.resume == nil {
 		return nil, nil
 	}
 	remaining := r.resume.remainingDrainedTools()
-	events := make([]ProjectionEvent, 0, len(remaining))
+	events := make([]reduction, 0, len(remaining))
 	for _, drained := range remaining {
 		resumed := r.resume.callItems[drained.CallID]
 		ref := &openTool{
@@ -179,6 +179,6 @@ func (r *reducer) finishToolResults(batch ToolResultsCommitted) (factReduction, 
 	if len(batch.ModelResults) > 0 {
 		reduced.conversationMessages = r.rootConversationMessages(corechat.NewToolMessage(batch.ModelResults...))
 	}
-	reduced.resultPublication = &batch.Publication
+	reduced.resultPublication = new(batch.Publication)
 	return reduced, nil
 }

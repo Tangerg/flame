@@ -14,5 +14,3 @@ type Event struct {
 	Timestamp time.Time
 	Payload   ProjectionEvent
 }
-
-func (e Event) Replayable() bool { return e.Payload != nil && e.Payload.Kind().Replayable() }

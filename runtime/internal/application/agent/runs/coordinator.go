@@ -158,7 +158,7 @@ func (c *Segments) prepareSegmentStartup(
 			}
 		}
 	}
-	startup.journal, err = c.newJournal(spec.RunID, spec.SegmentID)
+	startup.journal, err = newJournal(streamScope{Epoch: c.epoch, RunID: spec.RunID, SegmentID: spec.SegmentID}, c.retention)
 	if err != nil {
 		return nil, startup.abort(err)
 	}
@@ -359,7 +359,7 @@ func reduceOpenings(sessionID identity.SessionID, ordered []*executorRoute) ([]r
 			return nil, nil, err
 		}
 		for _, reduced := range projected.events {
-			if reduced.Event.Kind().Terminal() || reduced.Nudge != nil {
+			if reduced.Event.Kind().Terminal() || reduced.FileChange != nil {
 				return nil, nil, fmt.Errorf("runs: invalid opening event for Run %q", route.runID)
 			}
 			if reduced.Commit != nil {
@@ -507,12 +507,4 @@ func (c *Segments) BeginShutdown() { c.tasks.Cancel() }
 
 func (c *Segments) AwaitShutdown(ctx context.Context) error {
 	return c.tasks.Wait(ctx)
-}
-
-func (c *Segments) newJournal(runID identity.RunID, segmentID identity.SegmentID) (*journal, error) {
-	scope, err := newStreamScope(c.epoch, runID, segmentID)
-	if err != nil {
-		return nil, err
-	}
-	return newJournal(scope, c.retention)
 }

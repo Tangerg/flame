@@ -47,6 +47,9 @@ func validateReductionEvents(reductions []reduction) (terminalAt int, err error)
 		if reduced.Event == nil {
 			return -1, fmt.Errorf("%w: reduction[%d] has no event", errReducerInvariant, i)
 		}
+		if err := reduced.Event.validate(); err != nil {
+			return -1, fmt.Errorf("%w: %T: %w", errReducerInvariant, reduced.Event, err)
+		}
 		if _, opening := reduced.Event.(SegmentStarted); opening {
 			if i != 0 {
 				return -1, fmt.Errorf("%w: reduction[%d] opens a segment mid-batch", errReducerInvariant, i)

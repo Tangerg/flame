@@ -1792,10 +1792,12 @@ Run status is derived from the stored active Segment and ending. This SQLite
 shape requires a fresh development data directory. Retain the previous directory
 and finish waiting Runs with their original executable.
 
-Replay windows and subscriber queues reuse one publication charge for the full
-Item snapshot, including accepted answers, rejected argument source, approval
-edits and reasons. The journal adds its assigned cursor before fanout. An event
-over the byte budget is evicted and disconnects a slow subscriber explicitly.
+Replay windows and subscriber queues use one byte charge per event, including
+its cursor, assistant citations and tool metadata. Completed Items contain only
+their published state. Replacement preconditions, offloaded tool bodies and
+workspace invalidations belong to the write transaction and its completion.
+An event over the budget expires the cursor and disconnects a slow subscriber.
+The committed Item remains readable through the Session snapshot.
 
 Tree-barrier preparation reduces every active member against speculative state.
 Only the accepted atomic barrier transaction advances all live reducers, before

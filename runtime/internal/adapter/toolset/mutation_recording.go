@@ -8,11 +8,12 @@ import (
 
 type mutationRecorderKey struct{}
 
-func WithMutationRecorder(ctx context.Context, record func([]string)) context.Context {
-	if record == nil {
-		return ctx
+// TrackFileMutations returns the acknowledged paths after the tool invocation finishes.
+func TrackFileMutations(ctx context.Context) (context.Context, func() []string) {
+	var paths []string
+	return context.WithValue(ctx, mutationRecorderKey{}, &paths), func() []string {
+		return cleanPathList(paths)
 	}
-	return context.WithValue(ctx, mutationRecorderKey{}, record)
 }
 
 type recordingExecutor struct{ *fs.LocalExecutor }
@@ -32,12 +33,12 @@ func (e recordingExecutor) ApplyPatch(ctx context.Context, request fs.ApplyPatch
 		paths = append(paths, file.Path, file.MovedFrom)
 	}
 	// Scope reports acknowledged partial effects even when a later commit fails.
-	recordMutations(ctx, cleanPathList(paths))
+	recordMutations(ctx, paths)
 	return response, err
 }
 
 func recordMutations(ctx context.Context, paths []string) {
-	if record, ok := ctx.Value(mutationRecorderKey{}).(func([]string)); ok && len(paths) > 0 {
-		record(paths)
+	if recorded, ok := ctx.Value(mutationRecorderKey{}).(*[]string); ok {
+		*recorded = append(*recorded, paths...)
 	}
 }

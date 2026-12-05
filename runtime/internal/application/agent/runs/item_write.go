@@ -15,11 +15,12 @@ func newItemWrites(items ...transcript.Item) []ItemWrite {
 	return writes
 }
 
-func settlementWrite(settlement transcript.Replacement) ItemWrite {
-	return ItemWrite{item: settlement.State(), settlement: &settlement}
+func (w ItemWrite) Item() transcript.Item {
+	if w.settlement != nil {
+		return w.settlement.State()
+	}
+	return w.item
 }
-
-func (w ItemWrite) Item() transcript.Item { return w.item }
 
 func (w ItemWrite) Settlement() (transcript.Replacement, bool) {
 	if w.settlement == nil {

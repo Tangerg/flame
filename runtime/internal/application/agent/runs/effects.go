@@ -8,11 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
-type Nudge struct {
-	WorkspaceCWD string
-	Paths        []string
-}
-
 type OpeningCommitter interface {
 	CommitOpening(ctx context.Context, opening OpeningCommit) error
 }
@@ -36,10 +31,6 @@ type WaitingSubtreeCancellationCommitter interface {
 		commit WaitingSubtreeCancellationCommit,
 		receipt CancellationReceipt,
 	) (WaitingSubtreeCancellationResult, error)
-}
-
-type WorkspaceChangeNotifier interface {
-	Nudge(cwd string, paths []string)
 }
 
 type SegmentFinalizer interface {

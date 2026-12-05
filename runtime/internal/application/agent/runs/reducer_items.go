@@ -51,7 +51,7 @@ func (r *reducer) itemIdentity(id flameidentity.ItemID, occurredAt time.Time) tr
 func (r *reducer) openTextStream(
 	current *openText,
 	kind transcript.ItemKind,
-) (*openText, []ProjectionEvent, error) {
+) (*openText, []reduction, error) {
 	if current != nil {
 		return current, nil, nil
 	}
@@ -64,14 +64,14 @@ func (r *reducer) openTextStream(
 	if err != nil {
 		return nil, nil, err
 	}
-	return stream, []ProjectionEvent{ItemStarted{Item: start}}, nil
+	return stream, []reduction{{Event: ItemStarted{Item: start}}}, nil
 }
 
-func (r *reducer) appendText(text string) ([]ProjectionEvent, error) {
+func (r *reducer) appendText(text string) ([]reduction, error) {
 	return appendStreamedText(r, &r.text, transcript.AgentMessage, newContentItemDelta, text)
 }
 
-func (r *reducer) appendReasoning(text string) ([]ProjectionEvent, error) {
+func (r *reducer) appendReasoning(text string) ([]reduction, error) {
 	return appendStreamedText(r, &r.reasoning, transcript.Reasoning, newReasoningItemDelta, text)
 }
 
@@ -81,7 +81,7 @@ func appendStreamedText[D ItemDelta](
 	kind transcript.ItemKind,
 	newDelta func(string) (D, error),
 	text string,
-) ([]ProjectionEvent, error) {
+) ([]reduction, error) {
 	if text == "" {
 		return nil, nil
 	}
@@ -95,11 +95,11 @@ func appendStreamedText[D ItemDelta](
 	}
 	*slot = stream
 	stream.append(text)
-	return append(out, ItemChanged{ItemID: stream.itemID(), Delta: delta}), nil
+	return append(out, reduction{Event: ItemChanged{ItemID: stream.itemID(), Delta: delta}}), nil
 }
 
-func (r *reducer) retainIncompleteModelOutput(observation ModelObservation) ([]ProjectionEvent, error) {
-	var events []ProjectionEvent
+func (r *reducer) retainIncompleteModelOutput(observation ModelObservation, complete func(transcript.Item) reduction) ([]reduction, error) {
+	var events []reduction
 	for _, visible := range []struct {
 		text      string
 		stream    *openText
@@ -124,13 +124,13 @@ func (r *reducer) retainIncompleteModelOutput(observation ModelObservation) ([]P
 			return nil, err
 		}
 		events = append(events, started...)
-		events = append(events, ItemCompleted{Item: item})
+		events = append(events, complete(item))
 	}
 	r.text, r.reasoning = nil, nil
 	return events, nil
 }
 
-func (r *reducer) completeModelMessage(message corechat.Message) ([]ProjectionEvent, error) {
+func (r *reducer) completeModelMessage(message corechat.Message) ([]reduction, error) {
 	if message.Role != corechat.RoleAssistant {
 		return nil, fmt.Errorf("completed message role is %q, want %q", message.Role, corechat.RoleAssistant)
 	}
@@ -187,7 +187,7 @@ func assistantMediaBlock(value *media.Media) transcript.ContentBlock {
 	return transcript.ContentBlock{Kind: transcript.TextContent, Text: fmt.Sprintf("[%s, %d bytes]", label, len(value.Source.Bytes))}
 }
 
-func (r *reducer) completeReasoning(text string) ([]ProjectionEvent, error) {
+func (r *reducer) completeReasoning(text string) ([]reduction, error) {
 	if text == "" {
 		return nil, nil
 	}
@@ -200,13 +200,13 @@ func (r *reducer) completeReasoning(text string) ([]ProjectionEvent, error) {
 		return nil, err
 	}
 	r.reasoning = nil
-	return append(events, ItemCompleted{Item: item}), nil
+	return append(events, r.insertItem(item)), nil
 }
 
 func (r *reducer) completeMessageContent(
 	content []transcript.ContentBlock,
 	phase transcript.MessagePhase,
-) ([]ProjectionEvent, error) {
+) ([]reduction, error) {
 	if len(content) == 0 {
 		return nil, nil
 	}
@@ -219,7 +219,7 @@ func (r *reducer) completeMessageContent(
 		return nil, err
 	}
 	r.text = nil
-	return append(events, ItemCompleted{Item: item}), nil
+	return append(events, r.insertItem(item)), nil
 }
 
 func (r *reducer) admitToolStart(e ToolCallStarted) error {
@@ -247,7 +247,7 @@ func (r *reducer) admitToolStart(e ToolCallStarted) error {
 	return nil
 }
 
-func (r *reducer) toolStart(e ToolCallStarted) ([]ProjectionEvent, error) {
+func (r *reducer) toolStart(e ToolCallStarted) ([]reduction, error) {
 	if err := r.admitToolStart(e); err != nil {
 		return nil, err
 	}
@@ -264,9 +264,9 @@ func (r *reducer) toolStart(e ToolCallStarted) ([]ProjectionEvent, error) {
 		return nil, err
 	}
 	step := metrics.Steps()
-	out := []ProjectionEvent{SegmentProgressed{Progress: Progress{
+	out := []reduction{{Event: SegmentProgressed{Progress: Progress{
 		Step: &step, Activity: ToolCallActivity{ItemID: item.ID(), Tool: e.ToolName},
-	}}}
+	}}}}
 	ref := &openTool{
 		callID: e.CallID, sourceCallID: e.SourceCallID,
 		modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex,
@@ -285,17 +285,17 @@ func (r *reducer) toolStart(e ToolCallStarted) ([]ProjectionEvent, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ItemStarted{Item: start})
+		out = append(out, reduction{Event: ItemStarted{Item: start}})
 	}
 	if _, rejected := e.Input.Rejected(); !rejected {
 		delta, err := newToolArgumentsItemDelta(e.Input.Arguments().Canonical())
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ItemChanged{
+		out = append(out, reduction{Event: ItemChanged{
 			ItemID: ref.item.ID(),
 			Delta:  delta,
-		})
+		}})
 	}
 	return out, nil
 }
@@ -328,7 +328,7 @@ func (r *reducer) spawningItem(sourceCallID string) (transcript.Item, error) {
 	return match.item, nil
 }
 
-func (r *reducer) toolEnd(e ToolCallFinished) ([]ProjectionEvent, []ToolInvocationCommit, error) {
+func (r *reducer) toolEnd(e ToolCallFinished) ([]reduction, []ToolInvocationCommit, error) {
 	if err := ValidateInvocation(e.CallID); err != nil {
 		return nil, nil, err
 	}
@@ -361,17 +361,17 @@ func (r *reducer) toolEnd(e ToolCallFinished) ([]ProjectionEvent, []ToolInvocati
 	return events, invocations, nil
 }
 
-func (r *reducer) completeTool(ref *openTool, e ToolCallFinished) ([]ProjectionEvent, error) {
-	var out []ProjectionEvent
+func (r *reducer) completeTool(ref *openTool, e ToolCallFinished) ([]reduction, error) {
+	var out []reduction
 	if e.OutputText != "" {
 		delta, err := newToolOutputItemDelta(e.OutputText)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ItemChanged{
+		out = append(out, reduction{Event: ItemChanged{
 			ItemID: ref.item.ID(),
 			Delta:  delta,
-		})
+		}})
 	}
 	invocation := ref.attemptInvocation
 	invocation.Result = e.Result
@@ -388,10 +388,10 @@ func (r *reducer) completeTool(ref *openTool, e ToolCallFinished) ([]ProjectionE
 	if err != nil {
 		return nil, err
 	}
-	return append(out, settledItem(settlement, e.MutatedPaths)), nil
+	return append(out, r.settleItem(settlement, e.MutatedPaths)), nil
 }
 
-func (r *reducer) compaction(e CompactionBoundary) ([]ProjectionEvent, error) {
+func (r *reducer) compaction(e CompactionBoundary) ([]reduction, error) {
 	if durable := e.Rewrite != nil; durable != r.cfg.Opened.Lineage().IsRoot() {
 		return nil, fmt.Errorf("%w: compaction rewrite does not match the Run's lineage", errExecutorContract)
 	}
@@ -405,10 +405,10 @@ func (r *reducer) compaction(e CompactionBoundary) ([]ProjectionEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []ProjectionEvent{ItemCompleted{Item: item}}, nil
+	return []reduction{r.insertItem(item)}, nil
 }
 
-func (r *reducer) openUserMessage() ([]ProjectionEvent, error) {
+func (r *reducer) openUserMessage() ([]reduction, error) {
 	if len(r.userInput) == 0 {
 		return nil, nil
 	}
@@ -426,14 +426,14 @@ func (r *reducer) openUserMessage() ([]ProjectionEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []ProjectionEvent{ItemCompleted{Item: item}}, nil
+	return []reduction{r.insertItem(item)}, nil
 }
 
-func (r *reducer) steerMessagesApplied(e SteerMessagesApplied) ([]ProjectionEvent, error) {
+func (r *reducer) steerMessagesApplied(e SteerMessagesApplied) ([]reduction, error) {
 	if len(e.Messages) == 0 {
 		return nil, errors.New("applied steer batch is empty")
 	}
-	var out []ProjectionEvent
+	var out []reduction
 	for messageIndex, applied := range e.Messages {
 		message := applied.Content
 		if len(message) == 0 {
@@ -460,18 +460,18 @@ func (r *reducer) steerMessagesApplied(e SteerMessagesApplied) ([]ProjectionEven
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ItemCompleted{Item: item})
+		out = append(out, r.insertItem(item))
 	}
 	if len(out) == 0 {
-		out = append(out, SegmentProgressed{Progress: Progress{Activity: ApplyingUserInputActivity{}}})
+		out = append(out, reduction{Event: SegmentProgressed{Progress: Progress{Activity: ApplyingUserInputActivity{}}}})
 	}
 	return out, nil
 }
 
-func (r *reducer) planSnapshot(e PlanUpdated) []ProjectionEvent {
+func (r *reducer) planSnapshot(e PlanUpdated) []reduction {
 	snapshot := r.planState(e.State)
 	r.plan = &snapshot
-	return []ProjectionEvent{snapshot}
+	return []reduction{{Event: snapshot}}
 }
 
 func (r *reducer) planState(state plan.State) PlanSnapshot {

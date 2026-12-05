@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/samber/lo"
 )
 
@@ -32,10 +33,10 @@ type Segments struct {
 }
 
 type PublicationPorts struct {
-	Openings  OpeningCommitter
-	Events    EventCommitter
-	Barriers  TreeBarrierCommitter
-	Workspace WorkspaceChangeNotifier
+	Openings    OpeningCommitter
+	Events      EventCommitter
+	Barriers    TreeBarrierCommitter
+	FileChanges func(workspace.FileChangeNotice)
 }
 
 type SegmentDependencies struct {
@@ -68,7 +69,7 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		{"opening committer", deps.Publication.Openings},
 		{"event committer", deps.Publication.Events},
 		{"tree barrier committer", deps.Publication.Barriers},
-		{"workspace change notifier", deps.Publication.Workspace},
+		{"workspace change publisher", deps.Publication.FileChanges},
 		{"child run start committer", deps.ChildStarts},
 		{"segment finalizer", deps.Finalizer},
 		{"run projection", deps.Runs},

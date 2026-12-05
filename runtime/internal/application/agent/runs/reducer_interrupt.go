@@ -14,7 +14,7 @@ import (
 )
 
 type interruptProjection struct {
-	events        []ProjectionEvent
+	events        []reduction
 	items         []transcript.Item
 	approvalItems map[int]transcript.Item
 }
@@ -28,14 +28,11 @@ func (r *reducer) interrupt(requests []Interrupt, duration time.Duration) (factR
 			return factReduction{}, err
 		}
 	}
-	out, err := r.retainIncompleteModelOutput(ModelObservation{})
+	projection, err := r.beginPark()
 	if err != nil {
 		return factReduction{}, err
 	}
-	projection := interruptProjection{
-		events: out, items: completedEventItems(out),
-		approvalItems: make(map[int]transcript.Item),
-	}
+	projection.approvalItems = make(map[int]transcript.Item)
 	open := r.tools.drain()
 	matched := matchToolApprovals(open, requests)
 	priorDrained := r.resume.remainingDrainedTools()
@@ -48,16 +45,7 @@ func (r *reducer) interrupt(requests []Interrupt, duration time.Duration) (factR
 		return factReduction{}, err
 	}
 
-	r.segmentDuration = duration
-	waiting, err := r.parkedRun()
-	if err != nil {
-		return factReduction{}, err
-	}
-	return factReduction{
-		events:          append(projection.events, SegmentFinished{Run: waiting, Interrupts: pending}),
-		parkItems:       projection.items,
-		toolInvocations: closedToolInvocationCommits(r.cfg.Opened.ActiveSegmentID(), open),
-	}, nil
+	return r.finishPark(projection, open, pending, duration)
 }
 
 func (r *reducer) projectInterruptedTools(
@@ -131,8 +119,7 @@ func (r *reducer) projectPendingInterrupt(
 		if err != nil {
 			return transcript.Interrupt{}, err
 		}
-		projection.events = append(projection.events, ItemCompleted{Item: item})
-		projection.items = append(projection.items, item)
+		projection.events = append(projection.events, projection.completeItem(item))
 		return projected, nil
 	default:
 		return transcript.Interrupt{}, fmt.Errorf("interrupt %T is invalid", pending)
@@ -148,16 +135,15 @@ func (p *interruptProjection) appendToolItem(item transcript.Item, publishStart 
 	if err != nil {
 		return err
 	}
-	p.events = append(p.events, ItemStarted{Item: started})
+	p.events = append(p.events, reduction{Event: ItemStarted{Item: started}})
 	return nil
 }
 
 func (r *reducer) suspend(duration time.Duration) (factReduction, error) {
-	out, err := r.retainIncompleteModelOutput(ModelObservation{})
+	projection, err := r.beginPark()
 	if err != nil {
 		return factReduction{}, err
 	}
-	parkItems := completedEventItems(out)
 	open := r.tools.drain()
 	r.drained = mergeDrainedTools(
 		r.resume.remainingDrainedTools(),
@@ -165,28 +151,40 @@ func (r *reducer) suspend(duration time.Duration) (factReduction, error) {
 	)
 	for _, ref := range open {
 		r.endToolAttempt(ref)
-		parkItems = append(parkItems, ref.item)
+		projection.items = append(projection.items, ref.item)
 	}
+	return r.finishPark(projection, open, nil, duration)
+}
+
+func (p *interruptProjection) completeItem(item transcript.Item) reduction {
+	p.items = append(p.items, item)
+	return reduction{Event: ItemCompleted{Item: item}}
+}
+
+func (r *reducer) beginPark() (interruptProjection, error) {
+	var projection interruptProjection
+	events, err := r.retainIncompleteModelOutput(ModelObservation{}, projection.completeItem)
+	projection.events = events
+	return projection, err
+}
+
+func (r *reducer) finishPark(projection interruptProjection, open []*openTool, pending []transcript.Interrupt, duration time.Duration) (factReduction, error) {
 	r.segmentDuration = duration
 	waiting, err := r.parkedRun()
 	if err != nil {
 		return factReduction{}, err
 	}
+	// A park commits the waiting Run and every Item in one transaction before
+	// publishing any of these events.
+	commit := r.newEventCommit()
+	commit.State = StateSuspend
+	commit.Run = &waiting
+	commit.Items = newItemWrites(projection.items...)
 	return factReduction{
-		events:          append(out, SegmentFinished{Run: waiting}),
-		parkItems:       parkItems,
+		events:          append(projection.events, reduction{Event: SegmentFinished{Run: waiting, Interrupts: pending}}),
+		parkCommit:      commit,
 		toolInvocations: closedToolInvocationCommits(r.cfg.Opened.ActiveSegmentID(), open),
 	}, nil
-}
-
-func completedEventItems(events []ProjectionEvent) []transcript.Item {
-	var items []transcript.Item
-	for _, event := range events {
-		if completed, ok := event.(ItemCompleted); ok {
-			items = append(items, completed.Item)
-		}
-	}
-	return items
 }
 
 func (r *reducer) approvalInterrupt(prompt ApprovalPrompt) (transcript.Item, transcript.Interrupt, bool, error) {
@@ -294,25 +292,25 @@ func (r *reducer) removeDrained(itemID identity.ItemID) {
 	})
 }
 
-func (r *reducer) incompleteStartedToolItem(ref *openTool) (ItemCompleted, error) {
+func (r *reducer) incompleteStartedToolItem(ref *openTool) (reduction, error) {
 	r.endToolAttempt(ref)
 	settlement, err := ref.item.AbandonStartedToolCall(ref.attemptInvocation, nil, ref.attemptStartedAt, ref.finishedAt)
 	if err != nil {
-		return ItemCompleted{}, err
+		return reduction{}, err
 	}
-	return settledItem(settlement, nil), nil
+	return r.settleItem(settlement, nil), nil
 }
 
-func (r *reducer) abandonUnstartedToolItem(ref *openTool) (ItemCompleted, error) {
+func (r *reducer) abandonUnstartedToolItem(ref *openTool) (reduction, error) {
 	finishedAt := r.now()
 	if finishedAt.Before(ref.item.OccurredAt()) {
-		return ItemCompleted{}, fmt.Errorf("tool call %q finish time precedes occurrence time", ref.callID)
+		return reduction{}, fmt.Errorf("tool call %q finish time precedes occurrence time", ref.callID)
 	}
 	settlement, err := ref.item.AbandonToolCall(nil, finishedAt)
 	if err != nil {
-		return ItemCompleted{}, err
+		return reduction{}, err
 	}
-	return settledItem(settlement, nil), nil
+	return r.settleItem(settlement, nil), nil
 }
 
 func (r *reducer) endToolAttempt(ref *openTool) {
@@ -418,7 +416,7 @@ func cloneOpenTool(current *openTool) *openTool {
 	return new(*current)
 }
 
-func (r *reducer) drainTools() ([]ProjectionEvent, error) {
+func (r *reducer) drainTools() ([]reduction, error) {
 	out, err := r.abandonUnconsumedResumeTools()
 	if err != nil {
 		return nil, err

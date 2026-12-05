@@ -6,13 +6,14 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 )
 
 type runPublications struct {
 	openings      OpeningCommitter
 	events        EventCommitter
 	barriers      TreeBarrierCommitter
-	workspace     WorkspaceChangeNotifier
+	fileChanges   func(workspace.FileChangeNotice)
 	invalidations invalidation.Publish
 	now           func() time.Time
 }
@@ -26,7 +27,7 @@ func newRunPublications(
 		openings:      projection.Openings,
 		events:        projection.Events,
 		barriers:      projection.Barriers,
-		workspace:     projection.Workspace,
+		fileChanges:   projection.FileChanges,
 		invalidations: invalidations,
 		now:           now,
 	}

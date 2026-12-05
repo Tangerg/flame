@@ -63,12 +63,6 @@ func validateRouteCommit(route *executorRoute, sessionID identity.SessionID, com
 }
 
 func validateRoutedEvent(route *executorRoute, sessionID identity.SessionID, routed ProjectionEvent) error {
-	if routed == nil {
-		return fmt.Errorf("%w: route %q carries a nil event", errReducerInvariant, route.runID)
-	}
-	if err := routed.validate(); err != nil {
-		return fmt.Errorf("%w: route %q event %T: %w", errReducerInvariant, route.runID, routed, err)
-	}
 	switch event := routed.(type) {
 	case SegmentStarted:
 		return validateRouteRun(route, sessionID, event.Run)

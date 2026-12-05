@@ -40,9 +40,6 @@ func (t treePublisher) validateIncrementalPublication(
 	if route == nil {
 		return errors.New("runs: publish reductions without an executor route")
 	}
-	if err := validateReductionBatch(batch); err != nil {
-		return err
-	}
 	if err := validateRouteReductionBatch(route, t.rootSpec.SessionID, batch); err != nil {
 		return err
 	}
@@ -96,9 +93,6 @@ func (t treePublisher) publishAuthoritativeAtomically(
 	if route == nil {
 		return errors.New("runs: publish authoritative fact without an executor route")
 	}
-	if err := validateReductionBatch(batch); err != nil {
-		return err
-	}
 	if err := validateRouteReductionBatch(route, t.rootSpec.SessionID, batch); err != nil {
 		return err
 	}
@@ -140,9 +134,6 @@ func (t treePublisher) publishTerminalAtomically(
 ) error {
 	if route == nil {
 		return errors.New("runs: publish atomic terminal without an executor route")
-	}
-	if err := validateReductionBatch(batch); err != nil {
-		return err
 	}
 	if err := validateRouteReductionBatch(route, t.rootSpec.SessionID, batch); err != nil {
 		return err
@@ -270,8 +261,8 @@ func (t treePublisher) append(route *executorRoute, reduced reduction) error {
 			return fmt.Errorf("runs: publish replay position: %w", err)
 		}
 	}
-	if reduced.Nudge != nil {
-		t.publications.workspace.Nudge(reduced.Nudge.WorkspaceCWD, reduced.Nudge.Paths)
+	if reduced.FileChange != nil {
+		t.publications.fileChanges(*reduced.FileChange)
 	}
 	return nil
 }

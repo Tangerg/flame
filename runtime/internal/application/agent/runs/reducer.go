@@ -125,10 +125,10 @@ func (r *reducer) open() (reductionBatch, error) {
 	if r.resume != nil && r.resume.err != nil {
 		return reductionBatch{}, fmt.Errorf("%w: %w", errReducerInvariant, r.resume.err)
 	}
-	out := []ProjectionEvent{SegmentStarted{Run: r.cfg.Opened}}
+	out := []reduction{{Event: SegmentStarted{Run: r.cfg.Opened}}}
 	if r.cfg.Continuation != nil {
 		for _, answered := range r.cfg.Continuation.answeredQuestionsFor(r.cfg.Opened.ID()) {
-			out = append(out, QuestionAnswered{Item: answered})
+			out = append(out, reduction{Event: QuestionAnswered{Item: answered}})
 		}
 	}
 	userMessage, err := r.openUserMessage()
@@ -136,20 +136,15 @@ func (r *reducer) open() (reductionBatch, error) {
 		return reductionBatch{}, err
 	}
 	out = append(out, userMessage...)
-	batch, err := r.project(out)
-	if err != nil {
-		return reductionBatch{}, err
-	}
+	fact := factReduction{events: out}
 	if r.cfg.Opened.Lineage().IsRoot() && r.cfg.ConversationInput != nil {
-		message := r.cfg.ConversationInput.Clone()
+		message := *r.cfg.ConversationInput
 		if message.Role != corechat.RoleUser || message.Validate() != nil {
 			return reductionBatch{}, fmt.Errorf("%w: opening conversation input is not a valid User message", errReducerInvariant)
 		}
-		if err := r.attachConversationMessages(&batch, []corechat.Message{message}); err != nil {
-			return reductionBatch{}, err
-		}
+		fact.conversationMessages = []corechat.Message{message}
 	}
-	return batch, nil
+	return r.projectFact(fact)
 }
 
 func (r *reducer) reduce(ev ExecutionFact) (reductionBatch, error) {
@@ -200,7 +195,7 @@ func (r *reducer) reduceFact(ev ExecutionFact) (factReduction, error) {
 
 // Reasoning and message are concurrent projections of one response; completing one
 // because the other emitted would duplicate it.
-func (r *reducer) streamDelta(kind string, appendDelta func(string) ([]ProjectionEvent, error), text string) (factReduction, error) {
+func (r *reducer) streamDelta(kind string, appendDelta func(string) ([]reduction, error), text string) (factReduction, error) {
 	if r.modelBoundaryClosed {
 		return factReduction{}, nil
 	}
@@ -269,7 +264,7 @@ func appendClonedMessages(dst []corechat.Message, messages ...corechat.Message) 
 }
 
 func (r *reducer) synthesizeTerminal(rootCancellationReason string) (reductionBatch, error) {
-	out, err := r.retainIncompleteModelOutput(ModelObservation{})
+	out, err := r.retainIncompleteModelOutput(ModelObservation{}, r.insertItem)
 	if err != nil {
 		return reductionBatch{}, fmt.Errorf("%w: retain unsettled model output: %w", errReducerInvariant, err)
 	}
@@ -294,20 +289,10 @@ func (r *reducer) synthesizeTerminal(rootCancellationReason string) (reductionBa
 		return reductionBatch{}, fmt.Errorf("%w: synthesize terminal: %w", errReducerInvariant, err)
 	}
 	out = append(out, terminal)
-	batch, err := r.project(out)
-	if err != nil {
-		return reductionBatch{}, err
-	}
-	if err := r.attachDurableObservation(
-		&batch,
-		nil,
-		modelInvocations,
-		closedToolInvocationCommits(r.cfg.Opened.ActiveSegmentID(), openTools),
-		nil,
-	); err != nil {
-		return reductionBatch{}, err
-	}
-	return batch, nil
+	return r.projectFact(factReduction{
+		events: out, modelInvocations: modelInvocations,
+		toolInvocations: closedToolInvocationCommits(r.cfg.Opened.ActiveSegmentID(), openTools),
+	})
 }
 
 func (r *reducer) abort(cause error) {

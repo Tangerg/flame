@@ -21,10 +21,7 @@ const (
 )
 
 func retainedBytes(event Event) int {
-	if event.Payload == nil {
-		return retainedEventHeaderBytes + len(event.RunID.String()) + len(event.SegmentID.String()) + len(event.Cursor)
-	}
-	return retainedEventHeaderBytes + len(event.RunID.String()) + len(event.SegmentID.String()) + len(event.Cursor) +
+	return retainedEventHeaderBytes + len(event.RunID.String()) + len(event.SegmentID.String()) +
 		event.Payload.retainedBytes()
 }
 
@@ -59,7 +56,7 @@ func retainedRunBytes(value run.Run) int {
 		bytes += stringsBytes(effect.ProcessID(), effect.EffectID(), effect.Reason(), effect.Detail(), effect.Output())
 	}
 	usage, _ := value.Metrics().Usage()
-	bytes += retainedUsageBytes(&usage)
+	bytes += retainedUsageBytes(usage)
 	bytes += cap(value.Capabilities().InterruptTypes) * retainedSliceEntryBytes
 	return bytes
 }
@@ -74,7 +71,7 @@ func retainedItemBytes(item transcript.Item) int {
 	case transcript.ReasoningBody:
 		bytes += len(payload.Text)
 	case transcript.QuestionBody:
-		bytes += retainedQuestionBytes(&payload.Question)
+		bytes += retainedQuestionBytes(payload.Question)
 	case transcript.CompactionBody:
 		bytes += len(payload.Summary)
 	case transcript.ToolCallBody:
@@ -83,7 +80,7 @@ func retainedItemBytes(item transcript.Item) int {
 			bytes += stringsBytes(string(payload.Approval.Decision), payload.Approval.EditedArguments,
 				payload.Approval.Reason, string(payload.Approval.RememberScope))
 		}
-		bytes += retainedToolInvocationBytes(&payload.Invocation)
+		bytes += retainedToolInvocationBytes(payload.Invocation)
 		bytes += retainedToolFailureBytes(payload.Failure)
 	}
 	return bytes
@@ -93,17 +90,20 @@ func retainedContentBytes(content []transcript.ContentBlock) int {
 	bytes := cap(content) * retainedSliceEntryBytes
 	for _, block := range content {
 		bytes += len(block.Text) + len(block.MediaType) + cap(block.Bytes) + len(block.Label)
+		bytes += cap(block.Citations) * retainedSliceEntryBytes
+		for _, citation := range block.Citations {
+			bytes += stringsBytes(string(citation.Source.Kind), citation.Source.Value, citation.Title, citation.Quote)
+		}
 	}
 	return bytes
 }
 
 func retainedItemStartBytes(item ItemStart) int {
-	identity := item.Identity()
-	bytes := retainedItemHeaderBytes + stringsBytes(identity.SessionID.String(), identity.RunID.String(), identity.ItemID.String())
-	if call, ok := item.ToolCall(); ok {
-		bytes += len(call.SafetyClass) + retainedToolInvocationBytes(&call.Invocation)
+	if item.toolCall != nil {
+		return retainedItemBytes(*item.toolCall)
 	}
-	return bytes
+	identity := item.Identity()
+	return retainedItemHeaderBytes + stringsBytes(identity.SessionID.String(), identity.RunID.String(), identity.ItemID.String())
 }
 
 func retainedPlanSnapshotBytes(snapshot PlanSnapshot) int {
@@ -118,18 +118,15 @@ func retainedInterruptPayloadBytes(interrupt transcript.Interrupt) int {
 	bytes := len(interrupt.ItemID.String()) + len(interrupt.RunID.String())
 	switch prompt := interrupt.Prompt.(type) {
 	case transcript.Approval:
-		bytes += retainedToolInvocationBytes(&prompt.Tool)
+		bytes += retainedToolInvocationBytes(prompt.Tool)
 		bytes += len(prompt.Risk) + len(prompt.Reason)
 	case transcript.Question:
-		bytes += retainedQuestionBytes(&prompt)
+		bytes += retainedQuestionBytes(prompt)
 	}
 	return bytes
 }
 
-func retainedQuestionBytes(question *transcript.Question) int {
-	if question == nil {
-		return 0
-	}
+func retainedQuestionBytes(question transcript.Question) int {
 	bytes := cap(question.Fields) * retainedQuestionFieldBytes
 	for _, field := range question.Fields {
 		bytes += stringsBytes(field.Prompt, field.Header)
@@ -145,12 +142,15 @@ func retainedQuestionBytes(question *transcript.Question) int {
 	return bytes
 }
 
-func retainedToolInvocationBytes(invocation *transcript.ToolInvocation) int {
-	if invocation == nil {
-		return 0
-	}
+func retainedToolInvocationBytes(invocation transcript.ToolInvocation) int {
 	rejected, _ := invocation.Input.Rejected()
 	bytes := len(invocation.Name) + len(invocation.Input.Arguments().Canonical()) + len(rejected)
+	if server, remote, ok := invocation.Source.MCP(); ok {
+		bytes += len(server.Name().String()) + len(remote.String())
+		if installation, installed := server.Origin().Installation(); installed {
+			bytes += len(installation.String())
+		}
+	}
 	if invocation.Result != nil {
 		bytes += len(invocation.Result.Canonical())
 	}
@@ -167,10 +167,7 @@ func retainedToolFailureBytes(failure *tool.Failure) int {
 	return len(failure.Detail) + len(failure.DocURL)
 }
 
-func retainedUsageBytes(usage *accounting.Usage) int {
-	if usage == nil {
-		return 0
-	}
+func retainedUsageBytes(usage accounting.Usage) int {
 	byModel := usage.ByModel()
 	bytes := len(byModel) * retainedMapEntryBytes
 	for model := range byModel {

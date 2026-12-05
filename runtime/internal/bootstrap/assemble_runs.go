@@ -82,15 +82,11 @@ func assembleRuns(
 	if err != nil {
 		return composedRuns{}, fmt.Errorf("runtime: construct Run finalizer: %w", err)
 	}
-	workspaceNotifier, err := segment.NewWorkspaceNotifier(foundation.fileChanges)
-	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct workspace notifier: %w", err)
-	}
 	runSegmentDependencies := runs.SegmentDependencies{
 		Observations: execution.executor,
 		Releases:     execution.executor,
 		Publication: runs.PublicationPorts{
-			Openings: runSegmentEffects, Events: runSegmentEffects, Barriers: runSegmentEffects, Workspace: workspaceNotifier,
+			Openings: runSegmentEffects, Events: runSegmentEffects, Barriers: runSegmentEffects, FileChanges: foundation.fileChanges,
 		},
 		ChildStarts:   runSegmentEffects,
 		Finalizer:     runFinalizer,

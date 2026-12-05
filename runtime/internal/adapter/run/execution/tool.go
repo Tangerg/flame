@@ -182,14 +182,11 @@ func (o *observedInteractionTool) commitStart(ctx context.Context, invocation in
 }
 
 func (o *observedInteractionTool) run(ctx context.Context, bound toolcontract.Invocation, call corechat.ToolCall, arguments tool.Arguments, continuation *toolcontract.Continuation) (toolcontract.Result, []string, error) {
-	var mutatedPaths []string
-	ctx = toolset.WithMutationRecorder(ctx, func(paths []string) {
-		mutatedPaths = append(mutatedPaths, paths...)
-	})
+	ctx, changedPaths := toolset.TrackFileMutations(ctx)
 	result, err := o.invoke(ctx, corechat.ToolCall{
 		ID: call.ID, Name: call.Name, Arguments: arguments.Canonical(),
 	}, arguments, toolcontract.Admission{IdempotencyKey: bound.IdempotencyKey(), Continuation: continuation})
-	return result, mutatedPaths, err
+	return result, changedPaths(), err
 }
 
 func (o *observedInteractionTool) settle(ctx context.Context, member runs.ExecutorMember, processID scoperun.ProcessID, start runs.ToolCallStarted, arguments tool.Arguments, projection projectedToolResult, callErr error) error {
@@ -271,7 +268,7 @@ func (o *observedInteractionTool) projectToolResult(toolName string, output tool
 	}
 	output = modeladapter.WithoutToolResultReferences(output)
 	modelOutput := output
-	presentation := toolResultPresentation{mutatedPaths: normalizeMutationPaths(mutatedPaths)}
+	presentation := toolResultPresentation{mutatedPaths: mutatedPaths}
 	if failure == nil || failure.Kind() == toolcontract.FailureKindFailed {
 		var err error
 		modelOutput, presentation.offload, err = o.offloadPolicy.project(toolName, output)
@@ -440,12 +437,6 @@ func hookToolOutput(output toolcontract.Output) (string, error) {
 	}
 	encoded, err := json.Marshal(output)
 	return string(encoded), err
-}
-
-func normalizeMutationPaths(paths []string) []string {
-	paths = slices.DeleteFunc(slices.Clone(paths), func(path string) bool { return path == "" })
-	slices.Sort(paths)
-	return slices.Compact(paths)
 }
 
 func wrapInteractionTools(
