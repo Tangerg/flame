@@ -147,6 +147,21 @@ the selected edge. Signed Wails changed the real layout preference in both
 directions with the focused radio following the selection. The packed UI
 and icon consumer check and the production Web bundle passed.
 
+## Dark modal backdrops leave one reading surface (2026-12-05)
+
+Dark UI audit N09 reproduced when opening the session deletion confirmation
+and the preview of a real DeepSeek table. A 13.3% scrim left the underlying
+`#eee` heading at `#cecece`. Dark appearance now uses a 60% scrim; that same
+heading composites to `#5f5f5f` while the active panel, its text and the light
+appearance are unchanged. The modal owner, dismissal rules and animation
+stay shared.
+
+Both dialogs were inspected against the production browser in dark and light
+themes. In Wails, the deletion confirmation focused Cancel and was canceled
+without deleting the session. The full table focused its reader and Escape
+restored the inline trigger. Bootstrap projections and the 26 production
+bundle checks passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,

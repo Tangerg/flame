@@ -264,7 +264,7 @@ html.theme-dark {
   --shadow-cast: rgb(0 0 0 / 0.55);
   --color-media-edge: rgb(255 255 255 / 0.1);
 
-  --color-scrim: #00000022;
+  --color-scrim: rgb(0 0 0 / 0.6);
 }
 
 * {

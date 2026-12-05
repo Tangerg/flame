@@ -533,6 +533,10 @@ Each role owns exactly ONE edge mechanism. A border and a shadow ring on the sam
 surface is a double edge; two 1px semi-transparent lines sharing a pixel double
 their alpha and read as a bright dot.
 
+In dark mode, modal backdrops dim the underlying workbench with 60% black so
+bright transcript and navigation text stay behind the active panel. Light mode
+retains its shallower scrim. The panel surface, edge and shadow do not change.
+
 **Row state.** Navigation (the drawer's rows and Settings' sections) marks where
 you are with `--wash-nav-current` and lights a hovered neighbour with
 `--wash-nav-hover`. With islands these are a neutral `surface-2` fill and half of
