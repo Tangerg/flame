@@ -4,8 +4,6 @@ import (
 	stderrors "errors"
 	"fmt"
 	"go/types"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -66,8 +64,8 @@ type publicGoField struct {
 	Tag  string `json:"tag,omitempty"`
 }
 
-func loadPublicGoAPI(repository string) (publicGoAPI, error) {
-	configuration := &packages.Config{Dir: repository, Env: append(os.Environ(), "GOWORK="+filepath.Join(repository, "go.work")), Mode: packages.NeedFiles | packages.NeedModule | packages.NeedName | packages.NeedImports | packages.NeedDeps | packages.NeedTypes | packages.NeedTypesSizes}
+func loadPublicGoAPI() (publicGoAPI, error) {
+	configuration := &packages.Config{Mode: packages.NeedFiles | packages.NeedModule | packages.NeedName | packages.NeedImports | packages.NeedDeps | packages.NeedTypes | packages.NeedTypesSizes}
 	loaded, err := packages.Load(configuration, "github.com/Tangerg/flame/packages/go-sdk/...", runtimeModulePath, "github.com/Tangerg/flame/packages/local-runtime/...")
 	if err != nil {
 		return publicGoAPI{}, fmt.Errorf("load public Go packages: %w", err)

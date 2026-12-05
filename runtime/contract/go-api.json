@@ -21118,6 +21118,10 @@
         {
           "name": "Run",
           "signature": "func(tests *testing.M, prepare func(context.Context, localruntime.Distribution) error) int"
+        },
+        {
+          "name": "TempDirectory",
+          "signature": "func(t testing.TB) string"
         }
       ]
     },

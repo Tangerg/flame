@@ -240,18 +240,7 @@ export async function generate(repository = root) {
     ],
     "apps/desktop",
   );
-  go(
-    [
-      "run",
-      "./goapi",
-      "catalog",
-      "--repository",
-      repository,
-      "--out",
-      join(repository, "runtime/contract/go-api.json"),
-    ],
-    "tooling",
-  );
+  go(["run", "./tooling/goapi", "runtime/contract/go-api.json"]);
   for (const p of dependencyOrder(await workspaces(repository)))
     if (p.scripts?.generate) run("npm", ["run", "generate"], p.directory, env);
 }
