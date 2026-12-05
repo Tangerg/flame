@@ -493,9 +493,10 @@ export function VisualWorkspaceFixture({
       sidebarLabel="Workspace fixture states"
       sidebarResizeLabel="Resize the workspace fixture sidebar"
       sidebarOpen={!settingsOpen && !sidebar.collapsed}
+      compactSidebar={sidebar.compact}
       sidebarLayout={sidebarLayout.layout}
       onLayoutChanged={sidebarLayout.save}
-      onSidebarToggle={sidebar.toggle}
+      onSidebarChange={sidebar.setOpen}
       sidebarExpandLabel="Expand the workspace fixture sidebar"
       sidebarCollapseLabel="Collapse the workspace fixture sidebar"
       sidebar={

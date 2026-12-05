@@ -8,6 +8,27 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Narrow windows give the conversation its height (2026-12-06)
+
+At 390 by 760 px, the stacked Work Index used about 230 px and left
+306 px for the conversation in a live DeepSeek reply. At widths up to
+760 px, the Work Index now opens from the toolbar as a full-height
+drawer. Its open state belongs to the current window, and the wide
+layout still restores its saved width and expansion preference.
+
+Chromium and Mesurer measured a 547 px reading viewport at 390 px. The
+drawer kept the conversation at the same scroll offset, contained Tab
+and Shift+Tab, and returned focus to its toolbar control on dismissal.
+Session search and Settings each opened with their own focus. Selecting
+another real session and returning preserved the source draft. Signed
+Wails opened the same long reply and verified the wide sidebar toggle.
+Another Enter submission from the compact conversation completed on the
+configured DeepSeek Runtime, with its reply visible after jumping to
+the bottom. Web typecheck, all 278 Web tests, source boundaries,
+presentation projections and the signed Desktop package passed. After
+main updated the Runtime fixtures, the two affected suites passed all
+33 tests again.
+
 ## Settings search opens the matching control (2026-12-06)
 
 Search results for contrast, the Runtime URL and the access token move

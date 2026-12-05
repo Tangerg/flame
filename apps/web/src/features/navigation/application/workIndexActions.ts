@@ -78,10 +78,12 @@ export function useWorkIndexActions(): WorkIndexActions {
       canCreateSessionInFolder: runtimeAvailable,
       createSession: () => {
         if (activeSessionId && activeWorkspaceStatus !== "ready") return;
+        workspaceAccess.navigation.closeCompactSidebar();
         createNewSession(agentAccess, composerAccess, runtimeAccess, directoryAccess);
       },
       chooseSessionFolder: () => {
         if (!runtimeCommandsAvailable(runtimeAccess)) return;
+        workspaceAccess.navigation.closeCompactSidebar();
         directoryAccess.open();
       },
       startSessionInFolder: (cwd) => {
@@ -92,7 +94,10 @@ export function useWorkIndexActions(): WorkIndexActions {
           },
         );
       },
-      selectSession: agentAccess.selectAgentSession,
+      selectSession: (id) => {
+        workspaceAccess.navigation.closeCompactSidebar();
+        agentAccess.selectAgentSession(id);
+      },
       forkSession: (id) => {
         void fork(id);
       },

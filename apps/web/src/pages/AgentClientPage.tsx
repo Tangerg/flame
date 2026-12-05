@@ -17,10 +17,11 @@ export function AgentClientPage() {
       sidebarLabel={t("shell.region.workIndex")}
       sidebarResizeLabel={t("sidebar.action.resize")}
       sidebarOpen={!drawer.collapsed}
+      compactSidebar={drawer.compact}
       sidebarCovered={activeViewId === WORKSPACE_SETTINGS_VIEW}
       sidebarLayout={layout}
       onLayoutChanged={save}
-      onSidebarToggle={drawer.toggle}
+      onSidebarChange={drawer.setOpen}
       sidebarExpandLabel={t("sidebar.action.expand")}
       sidebarCollapseLabel={t("sidebar.action.collapse")}
       sidebar={<Slot name="app.sidebar" />}

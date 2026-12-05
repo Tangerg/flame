@@ -2,19 +2,20 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { type ReactNode } from "react";
-import { createContext, useContext, useSyncExternalStore, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { ContentVisibility } from "@flame/ui";
-import { AgentSidebar } from "@/ui/agent/sidebar";
+import { AgentCompactSidebar, AgentSidebar } from "@/ui/agent/sidebar";
 import { AgentDrawerToggle } from "@/ui/agent/surface-header";
 interface AgentAppShellProps {
   sidebar?: ReactNode;
   sidebarLabel: string;
   sidebarResizeLabel: string;
   sidebarOpen: boolean;
+  compactSidebar: boolean;
   sidebarCovered?: boolean;
   sidebarLayout: Readonly<Record<string, number>> | null;
   onLayoutChanged(layout: Record<string, number>): void;
-  onSidebarToggle: () => void;
+  onSidebarChange(open: boolean): void;
   sidebarExpandLabel: string;
   sidebarCollapseLabel: string;
   main: ReactNode;
@@ -45,10 +46,11 @@ export function AgentAppShell({
   sidebarLabel,
   sidebarResizeLabel,
   sidebarOpen,
+  compactSidebar,
   sidebarCovered = false,
   sidebarLayout,
   onLayoutChanged,
-  onSidebarToggle,
+  onSidebarChange,
   sidebarExpandLabel,
   sidebarCollapseLabel,
   main,
@@ -58,49 +60,54 @@ export function AgentAppShell({
   const hasSidebar = sidebar !== undefined;
   const showSidebar = hasSidebar && !sidebarCovered;
   const sidebarInactive = sidebarCovered || !sidebarOpen;
+  const dockedSidebar = hasSidebar && !compactSidebar;
 
   const [initial] = useState(() => sidebarLayout ?? undefined);
-  const narrow = useSyncExternalStore(
-    (listener) => {
-      const query = matchMedia("(max-width: 760px)");
-      query.addEventListener("change", listener);
-      return () => query.removeEventListener("change", listener);
-    },
-    () => matchMedia("(max-width: 760px)").matches,
-  );
 
   return (
     <div
       ref={setShell}
       className="agent-shell"
-      data-sidebar={showSidebar ? (sidebarOpen ? "expanded" : "collapsed") : "absent"}
-      data-orientation={narrow ? "vertical" : "horizontal"}
+      data-sidebar={
+        showSidebar ? (compactSidebar ? "compact" : sidebarOpen ? "expanded" : "collapsed") : "absent"
+      }
     >
       <AgentShellContext.Provider value={shell}>
-        {showSidebar && (
+        {dockedSidebar && showSidebar && (
           <div className="agent-window-sidebar-control">
             <AgentDrawerToggle
               collapsed={!sidebarOpen}
-              onToggle={onSidebarToggle}
+              onToggle={() => onSidebarChange(!sidebarOpen)}
               expandLabel={sidebarExpandLabel}
               collapseLabel={sidebarCollapseLabel}
             />
           </div>
         )}
+        {hasSidebar && compactSidebar && (
+          <AgentCompactSidebar
+            label={sidebarLabel}
+            open={sidebarOpen}
+            covered={sidebarCovered}
+            expandLabel={sidebarExpandLabel}
+            collapseLabel={sidebarCollapseLabel}
+            onOpenChange={onSidebarChange}
+          >
+            {sidebar}
+          </AgentCompactSidebar>
+        )}
         <Group
-          orientation={narrow ? "vertical" : "horizontal"}
           defaultLayout={initial}
           onLayoutChanged={(layout, meta) => {
             if (meta.isUserInteraction) onLayoutChanged(meta.requestedLayout ?? layout);
           }}
           style={{ flex: 1, minWidth: 0, minHeight: 0 }}
         >
-          {hasSidebar && (
+          {dockedSidebar && (
             <Panel
               id="sidebar"
-              defaultSize={narrow ? "30%" : 275}
-              minSize={sidebarOpen ? (narrow ? 100 : 240) : 0}
-              maxSize={sidebarOpen ? (narrow ? "40%" : 520) : 0}
+              defaultSize={275}
+              minSize={sidebarOpen ? 240 : 0}
+              maxSize={sidebarOpen ? 520 : 0}
             >
               <div
                 inert={sidebarInactive}
@@ -114,7 +121,7 @@ export function AgentAppShell({
               </div>
             </Panel>
           )}
-          {hasSidebar && sidebarOpen && (
+          {dockedSidebar && sidebarOpen && (
             <Separator
               aria-label={sidebarResizeLabel}
               aria-hidden={sidebarCovered || undefined}
@@ -126,7 +133,7 @@ export function AgentAppShell({
               )}
             />
           )}
-          <Panel id="main" minSize={narrow ? 120 : 440}>
+          <Panel id="main" minSize={compactSidebar ? 0 : 440}>
             <div {...stylex.props(styles.content)}>{main}</div>
           </Panel>
         </Group>

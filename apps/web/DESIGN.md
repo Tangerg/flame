@@ -329,7 +329,7 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 ### Sidebar
 
-- **Default state: expanded** (`--sidebar-width`, 275px, user-resizable by dragging
+- **Wide default: expanded** (275px, user-resizable by dragging
   the resize rail in its gap; floor 240px, ceiling 520px). Both flanks clamp against one reading
   floor, `CONVERSATION_READING_MIN_PX` (440px): the sidebar never widens past it,
   and a dock that cannot fit beside it opens its material full width instead.
@@ -352,6 +352,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - The drawer is the opaque window floor (`--app-drawer-surface`), never a
   translucent sheet. The islands outrank it on z-index so it can slide underneath.
   Their edge and gaps follow [Boundary roles](#boundary-roles).
+- At widths up to 760px the same index opens in a full-height modal drawer.
+  The conversation keeps its reading viewport when the drawer opens.
+  Choosing a session dismisses the drawer, and Escape or the close control
+  returns focus to the window toggle. A wide window restores its sidebar
+  size and expansion preference.
 
 ### Chat measure
 

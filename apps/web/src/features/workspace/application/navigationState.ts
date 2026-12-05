@@ -65,8 +65,9 @@ export interface WorkspacePanelLayout {
 }
 
 export interface WorkspaceDrawer {
+  compact: boolean;
   collapsed: boolean;
-  toggle: () => void;
+  setOpen(open: boolean): void;
 }
 
 export interface WorkspaceDockSnapshot {
@@ -98,6 +99,7 @@ export interface WorkspaceNavigationPort {
   useSidebarLayout(): WorkspacePanelLayout;
   useDockLayout(): WorkspacePanelLayout;
   toggleSidebar(): void;
+  closeCompactSidebar(): void;
   selectChat(presentation?: WorkspaceChatPresentation): void;
   openView(id: string, origin?: HTMLElement): void;
   openViewInDock(id: string, origin?: HTMLElement, target?: string): void;

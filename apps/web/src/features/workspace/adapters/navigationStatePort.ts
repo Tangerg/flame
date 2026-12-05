@@ -1,4 +1,9 @@
-import { type ShellLayoutStore } from "@/features/workspace/adapters/shellLayoutStore";
+import { create } from "zustand";
+import {
+  compactSidebarMatches,
+  type ShellLayoutStore,
+  useCompactSidebar,
+} from "@/features/workspace/adapters/shellLayoutStore";
 import { inspectionSourceViewId } from "@/features/workspace/application/navigation";
 import {
   markedDockViewId,
@@ -28,8 +33,17 @@ export function createWorkspaceNavigation(
   viewReference: WorkspaceNavigationPort["viewReference"],
 ) {
   const useContextDockStore = dockStore.store;
+  const useCompactDrawer = create(() => ({ open: false }));
   let settingsFocus: { capture: () => (() => void) | undefined } | undefined;
   let settingsVisit: SettingsVisit | undefined;
+
+  function setCompactSidebarOpen(open: boolean): void {
+    if (useCompactDrawer.getState().open !== open) useCompactDrawer.setState({ open });
+  }
+
+  const stopDrawerNavigation = navigation.subscribe((next, previous) => {
+    if (next.session !== previous.session || next.view !== previous.view) setCompactSidebarOpen(false);
+  });
 
   function bindSessions(
     sessions: Pick<AgentSessions, "getLifecycleSnapshot" | "subscribeLifecycle">,
@@ -184,6 +198,7 @@ export function createWorkspaceNavigation(
   return {
     bindSessions,
     dispose: () => {
+      stopDrawerNavigation();
       retireSettingsVisit();
       settingsFocus = undefined;
     },
@@ -252,10 +267,16 @@ export function createWorkspaceNavigation(
     },
     useExpandedToolIds: () => useContextDockStore((state) => state.expandedToolIds),
     useSetToolExpanded: () => useContextDockStore((state) => state.setToolExpanded),
-    useSidebarDrawer: () => ({
-      collapsed: useShellLayoutStore((state) => state.sidebarCollapsed),
-      toggle: useShellLayoutStore((state) => state.toggleSidebar),
-    }),
+    useSidebarDrawer: () => {
+      const compact = useCompactSidebar();
+      const collapsed = useShellLayoutStore((state) => state.sidebarCollapsed);
+      const compactOpen = useCompactDrawer((state) => state.open);
+      return {
+        compact,
+        collapsed: compact ? !compactOpen : collapsed,
+        setOpen: compact ? setCompactSidebarOpen : useShellLayoutStore.getState().setSidebarOpen,
+      };
+    },
     useSidebarLayout: () => ({
       layout: useShellLayoutStore((state) => state.sidebarLayout),
       save: useShellLayoutStore((state) => state.saveSidebarLayout),
@@ -264,7 +285,14 @@ export function createWorkspaceNavigation(
       layout: useShellLayoutStore((state) => state.dockLayout),
       save: useShellLayoutStore((state) => state.saveDockLayout),
     }),
-    toggleSidebar: () => useShellLayoutStore.getState().toggleSidebar(),
+    toggleSidebar: () => {
+      if (compactSidebarMatches()) setCompactSidebarOpen(!useCompactDrawer.getState().open);
+      else {
+        const layout = useShellLayoutStore.getState();
+        layout.setSidebarOpen(layout.sidebarCollapsed);
+      }
+    },
+    closeCompactSidebar: () => setCompactSidebarOpen(false),
     selectChat,
     openView: (id, origin) => {
       if (id === WORKSPACE_SETTINGS_VIEW) {

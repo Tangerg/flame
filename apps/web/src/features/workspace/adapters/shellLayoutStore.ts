@@ -1,9 +1,25 @@
 import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { useSyncExternalStore } from "react";
 import { rehydrateOrDefault } from "@/lib/persistedStore";
 import { type Paired } from "@/lib/persistedStore";
 const STORAGE_KEY = "flame.panel-layout";
+const COMPACT_SIDEBAR_QUERY = "(max-width: 760px)";
+
+export function compactSidebarMatches(): boolean {
+  return typeof window !== "undefined" && window.matchMedia(COMPACT_SIDEBAR_QUERY).matches;
+}
+
+function subscribeCompactSidebar(listener: () => void): () => void {
+  const query = window.matchMedia(COMPACT_SIDEBAR_QUERY);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+
+export function useCompactSidebar(): boolean {
+  return useSyncExternalStore(subscribeCompactSidebar, compactSidebarMatches);
+}
 
 interface ShellLayoutState {
   sidebarCollapsed: boolean;
@@ -22,7 +38,7 @@ const _paired: Paired<ShellLayoutState, z.infer<typeof shellLayoutPersistSchema>
 void _paired;
 
 interface ShellLayoutActions {
-  toggleSidebar: () => void;
+  setSidebarOpen: (open: boolean) => void;
   saveSidebarLayout: (layout: Record<string, number>) => void;
   saveDockLayout: (layout: Record<string, number>) => void;
 }
@@ -35,7 +51,7 @@ export function createShellLayoutStore() {
         sidebarLayout: null,
         dockLayout: null,
 
-        toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+        setSidebarOpen: (open) => set({ sidebarCollapsed: !open }),
         saveSidebarLayout: (sidebarLayout) => set({ sidebarLayout }),
         saveDockLayout: (dockLayout) => set({ dockLayout }),
       }),

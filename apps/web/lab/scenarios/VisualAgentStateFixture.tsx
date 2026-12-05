@@ -133,9 +133,10 @@ export function VisualAgentStateFixture({
       sidebarLabel="Agent fixture states"
       sidebarResizeLabel="Resize the agent fixture sidebar"
       sidebarOpen={!drawer.collapsed}
+      compactSidebar={drawer.compact}
       sidebarLayout={layout}
       onLayoutChanged={save}
-      onSidebarToggle={drawer.toggle}
+      onSidebarChange={drawer.setOpen}
       sidebarExpandLabel="Expand the agent fixture sidebar"
       sidebarCollapseLabel="Collapse the agent fixture sidebar"
       sidebar={<StateSidebar state={state} delivery={delivery} />}

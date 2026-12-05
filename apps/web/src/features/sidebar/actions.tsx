@@ -32,7 +32,10 @@ function SidebarActions() {
       {search && (
         <AgentRow
           icon="search"
-          onClick={() => void search.run()}
+          onClick={() => {
+            workspaceAccess.navigation.closeCompactSidebar();
+            void search.run();
+          }}
           aria-haspopup="dialog"
           aria-keyshortcuts={shortcut && !("code" in shortcut) ? formatHotkey(shortcut) : undefined}
           look="search"

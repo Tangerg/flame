@@ -150,9 +150,10 @@ export function VisualFoundationFixture({ sidebarOpen }: VisualFoundationFixture
       sidebarLabel="Work index"
       sidebarResizeLabel="Resize the work index"
       sidebarOpen={sidebarOpen}
+      compactSidebar={false}
       sidebarLayout={null}
       onLayoutChanged={() => undefined}
-      onSidebarToggle={() => undefined}
+      onSidebarChange={() => undefined}
       sidebarExpandLabel="Expand the foundation fixture sidebar"
       sidebarCollapseLabel="Collapse the foundation fixture sidebar"
       sidebar={<WorkIndexFixture />}
