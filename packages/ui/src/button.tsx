@@ -30,6 +30,11 @@ const INSET_SM = inset(space.s2);
 const INSET_MD = inset(space.s2_5);
 const INSET_LG = inset(space.s3);
 
+const activitySweep = stylex.keyframes({
+  from: { transform: "translateX(0)" },
+  to: { transform: "translateX(100%)" },
+});
+
 const styles = stylex.create({
   base: {
     display: "inline-flex",
@@ -53,6 +58,37 @@ const styles = stylex.create({
       "background-color, border-color, color, opacity, scale, translate, text-decoration-color",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
+  },
+
+  pending: { position: "relative", cursor: "progress" },
+  activity: {
+    position: "absolute",
+    insetInline: 0,
+    insetBlockEnd: 0,
+    marginInline: "auto",
+    inlineSize: space.s4,
+    maxInlineSize: "50%",
+    blockSize: space.s0_5,
+    overflow: "hidden",
+    borderRadius: radius.button,
+    backgroundColor: "color-mix(in oklab, currentColor 32%, transparent)",
+    pointerEvents: "none",
+    "::after": {
+      content: "",
+      display: "block",
+      inlineSize: "50%",
+      blockSize: "100%",
+      borderBlockStart: `solid ${space.s0_5} currentColor`,
+      animationName: {
+        default: activitySweep,
+        "@media (prefers-reduced-motion: reduce)": "none",
+        ":is([data-motion='off'] *)": "none",
+      },
+      animationDuration: "calc(650ms * var(--motion-scale, 1))",
+      animationIterationCount: "infinite",
+      animationTimingFunction: motion.easeState,
+      animationDirection: "alternate",
+    },
   },
 
   xs: {
@@ -194,12 +230,13 @@ const styles = stylex.create({
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": {
         "@media (hover: hover)": surface.ctaHover,
       },
-      ':is(:disabled, [aria-disabled="true"], [data-disabled])':
+      ':is(:disabled, [aria-disabled="true"], [data-disabled]):not([data-pending])':
         surface.surface2,
     },
     color: {
       default: color.ctaText,
-      ':is(:disabled, [aria-disabled="true"], [data-disabled])': color.fgFaint,
+      ':is(:disabled, [aria-disabled="true"], [data-disabled]):not([data-pending])':
+        color.fgFaint,
     },
     opacity: {
       default: null,
@@ -532,6 +569,7 @@ export function Button({
   className,
   children,
   ref,
+  pending,
   ...props
 }: ButtonProps) {
   const styled = stylex.props(
@@ -549,12 +587,14 @@ export function Button({
       flex,
       face: textFace,
     }),
+    pending && styles.pending,
     extra,
   );
   return (
     <ButtonPrimitive
       {...props}
       ref={ref}
+      pending={pending}
       data-slot="button"
       data-variant={variant}
       data-active={active ? "" : undefined}
@@ -563,6 +603,13 @@ export function Button({
       className={cn(styled.className, className)}
     >
       {children}
+      {pending && (
+        <span
+          aria-hidden="true"
+          data-slot="button-activity"
+          {...stylex.props(styles.activity)}
+        />
+      )}
     </ButtonPrimitive>
   );
 }

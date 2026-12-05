@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Button,
   HeadingLevel,
@@ -119,20 +119,32 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const startSession = useStartProjectSession();
   const [renaming, setRenaming] = useState<ProjectSummary | null>(null);
   const [draft, setDraft] = useState<{ target: ProjectCommandTarget; text: string } | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState<"archival" | "instructions" | null>(null);
+  const instructions = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState<string | null>(null);
   const dirty = draft !== null && draft.text.trim() !== project.instructions;
 
-  const run = async (change: () => Promise<unknown>) => {
-    setSaving(true);
+  const run = async (action: NonNullable<typeof pending>, change: () => Promise<unknown>) => {
+    if (pending !== null) return;
+    setPending(action);
     setError(null);
     try {
       await change();
     } catch (cause) {
       setError(rpcErrorText(cause) ?? t("projects.error.save"));
     } finally {
-      setSaving(false);
+      setPending(null);
     }
+  };
+  const saveInstructions = (trigger: HTMLButtonElement) => {
+    if (!dirty || !draft) return;
+    void run("instructions", async () => {
+      await access.commands.update(draft.target, { instructions: draft.text.trim() });
+      if (trigger.ownerDocument.activeElement === trigger) {
+        instructions.current?.focus({ preventScroll: true });
+      }
+      setDraft((current) => (current === draft ? null : current));
+    });
   };
   const open = (sessionId: string) => {
     agent.selectAgentSession(sessionId);
@@ -170,9 +182,12 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
               <Button
                 variant="ghost"
                 size="sm"
-                pending={saving}
+                pending={pending === "archival"}
+                disabled={pending !== null}
                 onClick={() =>
-                  void run(() => access.commands.update(project, { archived: !project.archived }))
+                  void run("archival", () =>
+                    access.commands.update(project, { archived: !project.archived }),
+                  )
                 }
               >
                 {project.archived ? t("projects.home.restore") : t("projects.home.archive")}
@@ -185,11 +200,12 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
         <PanelSection title={t("projects.home.instructions")}>
           <div {...stylex.props(styles.instructions)}>
             <TextArea
+              ref={instructions}
               autosize
               aria-label={t("projects.home.instructions")}
               placeholder={t("projects.home.instructionsPlaceholder")}
               value={draft?.text ?? project.instructions}
-              readOnly={saving}
+              readOnly={pending !== null}
               onChange={(event) => {
                 const text = event.target.value;
                 setDraft((current) =>
@@ -199,23 +215,22 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                 );
               }}
             />
-            {dirty && (
+            {(dirty || pending === "instructions") && (
               <div {...stylex.props(styles.save)}>
-                <Button variant="ghost" size="sm" onClick={() => setDraft(null)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending === "instructions"}
+                  onClick={() => setDraft(null)}
+                >
                   {t("common.cancel")}
                 </Button>
                 <Button
                   variant="primary"
                   size="sm"
-                  pending={saving}
-                  onClick={() =>
-                    void run(async () => {
-                      await access.commands.update(draft.target, {
-                        instructions: draft.text.trim(),
-                      });
-                      setDraft((current) => (current === draft ? null : current));
-                    })
-                  }
+                  pending={pending === "instructions"}
+                  disabled={pending !== null}
+                  onClick={(event) => saveInstructions(event.currentTarget)}
                 >
                   {t("projects.home.save")}
                 </Button>

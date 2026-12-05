@@ -235,8 +235,8 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
               {" "}
               <Toolbar label={t("pages.label")}>
                 <Button
-                  pending={read.loading}
-                  disabled={accepted.cursors.length === 1}
+                  focusableWhenDisabled={read.loading}
+                  disabled={read.loading || accepted.cursors.length === 1}
                   onClick={(event) =>
                     void load(
                       accepted.cursors.slice(0, -1),
@@ -248,8 +248,8 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
                   {t("pages.newer")}
                 </Button>
                 <Button
-                  pending={read.loading}
-                  disabled={!accepted.page.nextCursor}
+                  focusableWhenDisabled={read.loading}
+                  disabled={read.loading || !accepted.page.nextCursor}
                   onClick={(event) =>
                     void load(
                       [...accepted.cursors, accepted.page.nextCursor!],
@@ -387,9 +387,8 @@ export function RenameSession({ context, locale }: PluginComponentProps) {
         <Button
           variant="primary"
           type="submit"
-          pending={busy}
+          pending={rename.phase === "saving"}
           focusableWhenDisabled
-          aria-busy={rename.phase === "saving" || undefined}
           disabled={rename.phase !== "editing" || context.signal.aborted}
         >
           {rename.phase === "saving" ? (

@@ -162,7 +162,7 @@ function ProviderRole({
         {candidate && draft !== chosenKey && (
           <Button
             variant="soft"
-            pending={busy}
+            pending={busy && !unconfirmed}
             disabled={!!unconfirmed || operations.signal.aborted}
             onClick={() => void select()}
           >

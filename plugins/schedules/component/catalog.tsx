@@ -169,17 +169,15 @@ export function SchedulePager({
     <PanelFooter>
       <Toolbar label={t("pages.label")}>
         <Button
-          pending={loading && !busy}
           focusableWhenDisabled={!busy}
-          disabled={busy || !cursors.length}
+          disabled={loading || busy || !cursors.length}
           onClick={(event) => onPage(cursors.slice(0, -1), event.currentTarget)}
         >
           {t("pages.previous")}
         </Button>
         <Button
-          pending={loading && !busy}
           focusableWhenDisabled={!busy}
-          disabled={busy || !nextCursor}
+          disabled={loading || busy || !nextCursor}
           onClick={(event) =>
             onPage([...cursors, nextCursor!], event.currentTarget)
           }

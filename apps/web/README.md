@@ -1254,6 +1254,12 @@ Back restores the retained source and its trigger; selecting the current materia
 only closes the picker. Its delayed completion respects later outside focus.
 The conversation keeps its last reading width while a full-width view covers it.
 The split follows the measured panel width again as it returns.
+The Project instructions editor keeps its Save action present until the captured
+submission settles, even when an accepted catalog update already shows the new
+instructions. Only that action shows progress; archival stays disabled while the
+instruction write is pending. Successful save restores the field only if focus
+was still on Save, and a refusal retains the authored text beside its error.
+
 Returning from an inspection or Settings to the same mounted Composer restores
 its last valid draft selection through Lexical so typing can resume there.
 The picker lifetime follows the active Session, retiring both an open query and

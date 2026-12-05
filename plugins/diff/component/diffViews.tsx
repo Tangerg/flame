@@ -287,7 +287,7 @@ export function DiffScopeToolbar({
               size="sm"
               onClick={onShowFiles}
               aria-label={t("files.show")}
-              pending={readingOverview}
+              disabled={readingOverview}
             >
               <Icon glyph={List} size="sm" />
               {t("files.button")}

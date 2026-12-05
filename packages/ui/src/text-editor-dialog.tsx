@@ -108,7 +108,7 @@ export function TextEditorDialog({
           <Button
             type="button"
             variant="ghost"
-            pending={busy}
+            disabled={busy}
             onClick={secondaryAction.onClick}
           >
             {secondaryAction.label}
@@ -120,7 +120,7 @@ export function TextEditorDialog({
           <Button
             type="button"
             variant="ghost"
-            pending={busy}
+            disabled={busy}
             onClick={() => onOpenChange(false)}
           >
             {cancelLabel}

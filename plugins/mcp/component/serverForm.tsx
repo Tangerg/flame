@@ -250,8 +250,7 @@ export function ServerForm({
               variant="tonal"
               tone="negative"
               size="sm"
-              disabled={writeBlocked}
-              pending={saving}
+              disabled={writeBlocked || saving}
               onClick={() => setDeleteTarget(edit.target)}
             >
               {t("mcp.delete")}
@@ -273,8 +272,8 @@ export function ServerForm({
         <Button
           variant="outline"
           size="sm"
-          disabled={!valid || blocked}
-          pending={saving || probing}
+          disabled={!valid || blocked || saving}
+          pending={probing}
           onClick={() => void onTest()}
         >
           {probing ? t("mcp.testing") : t("mcp.test")}

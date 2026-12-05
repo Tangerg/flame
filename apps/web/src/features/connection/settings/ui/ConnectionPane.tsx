@@ -118,7 +118,8 @@ function RuntimeServiceStatus({
           type="button"
           variant="soft"
           size="sm"
-          pending={refreshing || service.phase === "checking" || service.phase === "reconnecting"}
+          pending={refreshing}
+          disabled={service.phase === "checking" || service.phase === "reconnecting"}
           onClick={onRefresh}
         >
           {t("settings.connection.status.refresh")}

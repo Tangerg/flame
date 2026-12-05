@@ -105,10 +105,11 @@ console.log(renderToStaticMarkup(createElement(FontScaleProvider, {fontSize: 18}
     assert.match(html, /aria-label="Memory"/);
     assert.match(html, /content-visible.*content-hidden/);
     const reloadButton = html.match(
-      /<button\b([^>]*)>Reload window<\/button>/,
+      /<button\b([^>]*)>Reload window(?=<)/,
     )?.[1];
     assert.ok(reloadButton);
     assert.match(reloadButton, /\baria-disabled="true"/);
+    assert.match(reloadButton, /\baria-busy="true"/);
     assert.doesNotMatch(reloadButton, /\sdisabled(?:[=\s]|$)/);
     assert.match(html, /width="20"/);
     assert.match(html, /class="x/);

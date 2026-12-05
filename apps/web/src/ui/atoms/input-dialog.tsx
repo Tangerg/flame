@@ -37,7 +37,7 @@ export function InputDialog(props: InputDialogProps) {
       }}
       auxiliaryAction={
         props.browse && (
-          <Button type="button" variant="ghost" pending={props.busy} onClick={props.browse.run}>
+          <Button type="button" variant="ghost" disabled={props.busy} onClick={props.browse.run}>
             {props.browse.label}
           </Button>
         )

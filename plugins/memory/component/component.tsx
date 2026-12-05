@@ -355,17 +355,15 @@ function MemoryPager({
     <PanelFooter>
       <Toolbar label={t("pages.label")}>
         <Button
-          pending={loading}
           focusableWhenDisabled
-          disabled={pending || cursors.length === 1}
+          disabled={loading || pending || cursors.length === 1}
           onClick={(event) => onPage(cursors.slice(0, -1), event.currentTarget)}
         >
           {t("pages.previous")}
         </Button>
         <Button
-          pending={loading}
           focusableWhenDisabled
-          disabled={pending || !nextCursor}
+          disabled={loading || pending || !nextCursor}
           onClick={(event) =>
             onPage([...cursors, nextCursor], event.currentTarget)
           }

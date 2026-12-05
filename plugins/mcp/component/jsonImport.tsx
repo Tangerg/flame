@@ -83,7 +83,7 @@ export function JsonImport({
     <>
       <Button
         variant="ghost"
-        pending={command?.phase === "running"}
+        disabled={command?.phase === "running"}
         onClick={() => setOpen(true)}
       >
         <Icon glyph={FileBraces} size="sm" />

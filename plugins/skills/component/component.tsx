@@ -208,7 +208,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
                         tone={decision === "reject" ? "negative" : undefined}
                         size="md"
                         key={decision}
-                        pending={disabled}
+                        disabled={disabled}
                         onClick={(event) =>
                           beginReview(item, decision, event.currentTarget)
                         }

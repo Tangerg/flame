@@ -179,7 +179,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
             data-goal="summary"
             variant="bare"
             size="xs"
-            pending={busy}
+            disabled={busy}
             flex="fill"
             title={goal.objective}
             styles={gs.summary}

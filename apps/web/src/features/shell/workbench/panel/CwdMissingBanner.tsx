@@ -94,7 +94,7 @@ export function CwdMissingBanner() {
                 <BannerAction
                   label={t("cwdMissing.action.cancel")}
                   onClick={cancelEdit}
-                  pending={busy}
+                  disabled={busy}
                 />
               </div>
             ) : (

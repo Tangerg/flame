@@ -98,9 +98,7 @@ function ArchivePaging({
   return (
     <Toolbar label={t(page === "list" ? "list.paging" : "history.paging")}>
       <Button
-        disabled={!previous}
-        pending={loading}
-        aria-busy={loading || undefined}
+        disabled={loading || !previous}
         focusableWhenDisabled
         onClick={() => {
           void state.page(page, "previous");
@@ -109,9 +107,7 @@ function ArchivePaging({
         {t("previous")}
       </Button>
       <Button
-        disabled={!next}
-        pending={loading}
-        aria-busy={loading || undefined}
+        disabled={loading || !next}
         focusableWhenDisabled
         onClick={() => {
           void state.page(page, "next");

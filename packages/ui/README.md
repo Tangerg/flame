@@ -33,8 +33,13 @@ still blocks activation and submission; unrelated keys remain available to paren
 navigation and native commands. The shared render boundary preserves that policy
 for native buttons and custom renderers without a command-specific override.
 Pending buttons enter that same focusable-disabled activation boundary, including
-native form submission. Non-activation keys also reach composed trigger handlers,
-so Escape closes a tooltip before an enclosing reader handles another Escape.
+native form submission, and expose `aria-busy` without changing their accessible
+name. The styled Button and IconButton mark the operation with an inset activity
+track, without replacing the label or glyph or taking any layout space.
+The mark remains visible without animation when motion is off. Reserve `pending`
+for the operation the control represents; related controls blocked by that work
+remain `disabled`. Non-activation keys also reach composed trigger handlers, so
+Escape closes a tooltip before an enclosing reader handles another Escape.
 
 Bare buttons preserve whole words in intrinsic width calculations, including
 table sorting and location selection. A constrained label can still wrap inside

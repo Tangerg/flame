@@ -461,7 +461,7 @@ function PackageRow({
                 variant="soft"
                 size="sm"
                 aria-label={packageActionLabel(t, configureLabel, identity)}
-                pending={busy}
+                disabled={busy}
                 onClick={() => {
                   reset();
                   setEdit({

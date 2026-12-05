@@ -49,6 +49,27 @@ Signed Wails showed the same real reply and linked source after applying Menlo
 16 px in Appearance. Web typecheck, 26 artifact checks, production bundle
 verification and Web feature boundaries passed.
 
+## An action marks its own work (2026-12-05)
+
+Dark UI audit N06 reproduced against a real Project. Save and Archive shared
+one busy flag and neither exposed a busy state. A committed project-list
+refresh could arrive before the original save acknowledgement and remove the
+Save action under the user's focus. The shared Button and IconButton now keep
+their label and footprint, expose `aria-busy`, and paint a small activity mark
+that remains visible with motion off. A separate disabled control does not show
+the mark. Project Home records which action it admitted and keeps Save present
+until the original write settles. It returns focus to Instructions after success
+only when focus was still on Save.
+
+The production browser held the accepted Project acknowledgement while the real
+catalog update arrived. Save stayed focused at the original width, repeated
+Enter and Space did not submit again, and Archive and Cancel did not show
+progress. A second window committed a real competing revision; the first
+write was refused and retained the draft and focused retry action. A real
+provider list refresh exercised the icon-button mark. DeepSeek's provider
+test succeeded in signed Wails; a separate deployment with an invalid provider
+credential reported a refusal without dropping the Runtime connection.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,

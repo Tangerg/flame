@@ -371,8 +371,7 @@ export function SearchField({
             element.current?.focus();
           }}
           onKeyDown={clearOnEscape}
-          disabled={props.disabled || props.readOnly}
-          pending={props.pending}
+          disabled={props.disabled || props.readOnly || props.pending}
           aria-label={clearLabel}
           styles={styles.clear}
         >

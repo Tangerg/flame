@@ -62,6 +62,8 @@ export function ButtonPrimitive({
       onClick={onClick}
       onKeyDown={onKeyDown}
       data-control="button"
+      data-pending={pending ? "" : undefined}
+      aria-busy={pending || props["aria-busy"]}
       className={className}
     >
       {children}
