@@ -8,3 +8,8 @@ export function steerInputFeedback(message: Message): SteerInputFeedback | undef
   if (message.runId === message.steer.runId) return "applied";
   return message.steer.application ?? message.steer.receipt ?? message.steer.delivery;
 }
+
+export function hasSettledSteerFeedback(message: Message): boolean {
+  const feedback = steerInputFeedback(message);
+  return feedback === "applied" || feedback === "notApplied" || feedback === "retired";
+}

@@ -10,13 +10,27 @@ import { Icon } from "@/ui/index";
 const si = stylex.create({
   list: { display: "flex", flexDirection: "column", paddingBlock: space.s1 },
   row: {
-    display: "flex",
+    display: "grid",
+    gridTemplateColumns: {
+      default: "auto minmax(0, 1fr) fit-content(60%)",
+      "@container conversation (max-width: 480px)": "auto minmax(0, 1fr)",
+    },
     alignItems: "center",
-    gap: space.s2,
+    columnGap: space.s2,
+    rowGap: space.s1,
     minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
     paddingInline: space.s3,
+    paddingBlock: { default: 0, "@container conversation (max-width: 480px)": space.s1 },
   },
-  input: { display: "flex", flex: "1 1 auto", alignItems: "center", gap: space.s1_5 },
+  input: { display: "flex", alignItems: "center", gap: space.s1_5 },
+  status: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    minWidth: 0,
+    gap: space.s2,
+    gridColumn: { default: "auto", "@container conversation (max-width: 480px)": 2 },
+  },
   image: { blockSize: "18px", inlineSize: "auto", borderRadius: radius.sm },
 });
 
@@ -59,7 +73,9 @@ export function SteerInputs() {
                 ) : null;
               })}
             </span>
-            <SteerInputStatus feedback={steerInputFeedback(message)} messageId={message.id} />
+            <div {...stylex.props(si.status)}>
+              <SteerInputStatus feedback={steerInputFeedback(message)} messageId={message.id} />
+            </div>
           </div>
         ))}
       </div>

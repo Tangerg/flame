@@ -9,6 +9,7 @@ import {
   selectRootRollbackBoundary,
 } from "@/features/agent/application/view/runTree";
 import { type DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
+import { hasSettledSteerFeedback } from "@/features/agent/application/view/steerInputFeedback";
 import {
   buildTranscriptRows,
   EMPTY_TRANSCRIPT_ROW_CACHE,
@@ -115,7 +116,10 @@ export function createAgentViewSelectors(
   function useSteerInputs(): Message[] {
     const messages = useActiveAgentView((view) => view.messages);
     return useMemo(
-      () => messages.filter((message) => message.steer && message.runId === null),
+      () =>
+        messages.filter(
+          (message) => message.steer && message.runId === null && !hasSettledSteerFeedback(message),
+        ),
       [messages],
     );
   }

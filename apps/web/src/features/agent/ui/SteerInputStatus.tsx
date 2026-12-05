@@ -1,8 +1,11 @@
 import { useAgent } from "@/features/agent/public/agent";
+import * as stylex from "@stylexjs/stylex";
 import { Badge, Button } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 
 import { type SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
+const styles = stylex.create({ text: { overflowWrap: "anywhere", whiteSpace: "normal" } });
+
 const LABELS = {
   pending: "agent.steer.pending",
   unknown: "agent.command.unknown",
@@ -25,7 +28,7 @@ export function SteerInputStatus({
   if (!feedback) return null;
   return (
     <>
-      <Badge>{t(LABELS[feedback])}</Badge>
+      <Badge styles={styles.text}>{t(LABELS[feedback])}</Badge>
       {feedback === "unknown" && (
         <Button variant="ghost" size="sm" onClick={() => agentAccess.retrySteerInput(messageId)}>
           {t("agent.command.retry")}

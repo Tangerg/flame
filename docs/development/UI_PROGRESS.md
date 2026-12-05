@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Settled instructions move out of the Composer tray (2026-12-06)
+
+After one real DeepSeek stream stopped, an unapplied instruction still occupied
+58 px above the Composer after the next successful reply. Its row overflowed
+at 390 px. The tray now shows pending receipts. A settled instruction appears
+after the recorded rows of its original Run. At 320 px, the waiting status
+wraps below a 208 px text preview and fits the tray.
+
+The production Runtime preserved the two-line instruction created with
+Shift+Enter. Stop returned focus to the unchanged draft. Edit from the
+settled receipt offered the normal replacement confirmation. Cancel kept
+the draft and Replace recovered both lines. The next DeepSeek call completed
+with that exact input. Reopening the conversation kept the receipt beside
+the original Run and ahead of the later reply. The stopped provider call
+retained its Runtime outcome for an unconfirmed external operation. Signed
+Wails exposed the old instruction and its Chinese status in the transcript.
+The 94 Web contract tests, typecheck, source boundaries, presentation
+projections and signed desktop package passed.
+
 ## Appearance search reaches each built-in control (2026-12-06)
 
 Searches for Interface size and Layout previously led to the Appearance

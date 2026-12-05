@@ -15,6 +15,7 @@ import {
 } from "@/features/agent/application/view/runTree";
 import { selectAwaitingInterrupts } from "@/features/agent/application/view/awaitingInterrupts";
 import {
+  hasSettledSteerFeedback,
   steerInputFeedback,
   type SteerInputFeedback,
 } from "@/features/agent/application/view/steerInputFeedback";
@@ -67,7 +68,7 @@ export function buildTranscriptRows(
   view: AgentSessionView,
   previous: TranscriptRowCache,
 ): TranscriptRowBuild {
-  const messages = selectRootNarrativeMessages(view);
+  const messages = selectTranscriptMessages(view);
   if (messages.length === 0) return { rows: NO_ROWS, cache: EMPTY_TRANSCRIPT_ROW_CACHE };
 
   const delegated = selectDelegatedRunNarratives(view);
@@ -109,6 +110,35 @@ export function buildTranscriptRows(
   }
 
   return { rows, cache };
+}
+
+function selectTranscriptMessages(view: AgentSessionView): Message[] {
+  const messages = selectRootNarrativeMessages(view);
+  const receipts = new Map<string, Message[]>();
+  for (const message of view.messages) {
+    if (!message.steer || message.runId !== null || !hasSettledSteerFeedback(message)) continue;
+    const runId = message.steer.runId;
+    const group = receipts.get(runId);
+    if (group) group.push(message);
+    else receipts.set(runId, [message]);
+  }
+  if (receipts.size === 0) return messages;
+
+  const lastMessageByRun = new Map<string, Message>();
+  for (const message of messages) {
+    if (message.runId && receipts.has(message.runId)) lastMessageByRun.set(message.runId, message);
+  }
+  const transcript: Message[] = [];
+  for (const message of messages) {
+    transcript.push(message);
+    const runId = message.runId;
+    if (!runId || lastMessageByRun.get(runId) !== message) continue;
+    const group = receipts.get(runId);
+    if (group) transcript.push(...group);
+    receipts.delete(runId);
+  }
+  for (const group of receipts.values()) transcript.push(...group);
+  return transcript;
 }
 
 function terminalRunRows(
