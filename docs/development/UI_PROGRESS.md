@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## A sent reply comes into view (2026-12-06)
+
+In a real DeepSeek conversation, Enter from the top of the history
+accepted the input and completed the run with the reader still 2,171 px
+from the end. A confirmed Composer submission now asks the visible
+reader to follow the end through Legend. The request belongs to the
+accepted Session and the scroll position and focus captured at dispatch.
+
+Chromium showed the replies after Enter at 1360 px in light mode and
+the Send button at 390 px in dark mode. With a real command held before
+delivery, scrolling moved the reader to 145 px and acceptance left it
+there. In a second long DeepSeek run, scrolling to the top during
+streaming kept it there through completion, and Jump to bottom revealed
+the reply. Signed Wails used the turn rail to open the first message and
+Return to submit a new prompt. The reply appeared at the end with the
+Composer still focused. The captured-input suite passed seven tests
+and the Web contract suite passed 94. Typecheck, source boundaries,
+presentation projections and the signed Desktop package passed.
+
 ## Narrow windows give the conversation its height (2026-12-06)
 
 At 390 by 760 px, the stacked Work Index used about 230 px and left

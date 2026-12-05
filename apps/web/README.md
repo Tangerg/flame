@@ -597,6 +597,11 @@ stay inside the reading viewport. The control's visibility follows Legend's
 end state while the band keeps its size. The transcript's own layout container
 supplies the height budget for nested readers.
 
+An accepted Composer submission brings the visible conversation to the
+end through Legend and keeps the editor focused. A scroll, focus change or
+navigation during receipt delivery gives the later reading position priority.
+Once streaming starts, scrolling within the transcript releases end following.
+
 When a Workspace material hides the conversation, observers, listeners and focus
 witnesses retire. The reading-focus owner freezes the last visible height on the
 retained viewport until attachment releases it back to CSS. This prevents hidden

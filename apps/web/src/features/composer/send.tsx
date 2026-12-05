@@ -8,7 +8,7 @@ import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { captureComposerFocus } from "@/features/composer/public/focus";
 import { composerActionLayout } from "@/features/composer/application/composerActionLayout";
-import { useSubmitComposer } from "@/features/composer/application/submitComposer";
+import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useCanSendToAgent } from "@/features/agent/public/input";
 import { useActiveSessionId } from "@/features/agent/public/session";

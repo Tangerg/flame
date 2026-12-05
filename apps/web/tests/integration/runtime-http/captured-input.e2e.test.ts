@@ -76,17 +76,21 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
       const prompt = "    E2E_RUN example()\n        return result\n\n";
       const next = "Unsent follow-up";
+      const observedSessions: string[] = [];
       composer.access.checkpoint(DraftContent.fromText(prompt));
       submitComposer({
         submission: composer.access.captureSubmission(),
         sendInput: (id, input) => submitAgentInput(web.agent.dependencies, id, input),
         canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send),
         restoreFocus: () => {},
+        onAccepted: (id) => observedSessions.push(id),
       });
       await within(committed.promise, "the Runtime accepting the original input");
+      expect(observedSessions).toEqual([]);
       composer.access.checkpoint(DraftContent.fromText(next));
       release.resolve();
       await within(settled.promise, "the Web receiving the captured input receipt");
+      expect(observedSessions).toEqual([sessionId]);
       const snapshot = await fixture.client.sessions.snapshot({ sessionId });
       expect(snapshot.items.find((item) => item.type === "userMessage")).toMatchObject({
         input: [{ type: "text", text: prompt }],

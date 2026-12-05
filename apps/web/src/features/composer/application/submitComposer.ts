@@ -1,14 +1,6 @@
 import type { InputBlock } from "@flame/runtime-client/wire";
 import { type ComposerSubmission } from "@/features/composer/application/state";
-import {
-  type AgentInputSettlement,
-  type SubmitChatInput,
-  useSubmitChatInput,
-} from "@/features/agent/public/input";
-import { useComposer } from "@/features/composer/public/composer";
-import { useRuntime } from "@/features/connection/public/runtime";
-import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { useCallback } from "react";
+import { type AgentInputSettlement, type SubmitChatInput } from "@/features/agent/public/input";
 import {
   lookupSlashCommandOwner,
   SLASH_COMMAND,
@@ -20,25 +12,16 @@ interface SubmitDeps {
   sendInput: SubmitChatInput;
   canSend: () => boolean;
   restoreFocus: () => void;
+  onAccepted?: (sessionId: string) => void;
 }
 
-export function useSubmitComposer(): () => void {
-  const composer = useComposer();
-  const runtime = useRuntime();
-  const sendInput = useSubmitChatInput();
-  return useCallback(
-    () =>
-      submitComposer({
-        submission: composer.captureSubmission(),
-        restoreFocus: composer.captureFocus(),
-        sendInput,
-        canSend: () => runtimeCommandsAvailable(runtime),
-      }),
-    [composer, runtime, sendInput],
-  );
-}
-
-export function submitComposer({ submission, sendInput, canSend, restoreFocus }: SubmitDeps): void {
+export function submitComposer({
+  submission,
+  sendInput,
+  canSend,
+  restoreFocus,
+  onAccepted,
+}: SubmitDeps): void {
   const { draft } = submission;
   if (!draft.attachmentsReady || !draft.hasInput) return;
 
@@ -58,7 +41,12 @@ export function submitComposer({ submission, sendInput, canSend, restoreFocus }:
       if (!pending) return false;
       // A known refusal keeps the original editable draft. Uncertain delivery
       // leaves the command journal responsible for its captured input.
-      void pending.then(accept, restoreFocus).finally(delivery.release);
+      void pending
+        .then((result) => {
+          if (result.status === "accepted") onAccepted?.(result.sessionId);
+          accept();
+        }, restoreFocus)
+        .finally(delivery.release);
       return true;
     } finally {
       if (!pending) delivery.release();

@@ -1,0 +1,41 @@
+import { useCallback } from "react";
+import { isConcealed, useContentVisible } from "@flame/ui";
+import { useSubmitChatInput } from "@/features/agent/public/input";
+import { submitComposer } from "@/features/composer/application/submitComposer";
+import { useComposer } from "@/features/composer/public/composer";
+import { useRuntime } from "@/features/connection/public/runtime";
+import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import { useTranscriptReader } from "@/ui/agent/transcript-reader";
+
+export function useSubmitComposer(): () => void {
+  const composer = useComposer();
+  const runtime = useRuntime();
+  const sendInput = useSubmitChatInput();
+  const visible = useContentVisible();
+  const reader = useTranscriptReader();
+  const list = reader?.list;
+  const sessionId = reader?.sessionId;
+
+  return useCallback(() => {
+    const viewport = visible ? list?.getScrollableNode() : undefined;
+    const offset = viewport?.scrollTop ?? 0;
+    const focused = viewport?.ownerDocument.activeElement;
+    submitComposer({
+      submission: composer.captureSubmission(),
+      restoreFocus: composer.captureFocus(),
+      sendInput,
+      canSend: () => runtimeCommandsAvailable(runtime),
+      onAccepted: (acceptedSessionId) => {
+        if (
+          acceptedSessionId !== sessionId ||
+          !viewport?.isConnected ||
+          isConcealed(viewport) ||
+          Math.abs(viewport.scrollTop - offset) > 1 ||
+          viewport.ownerDocument.activeElement !== focused
+        )
+          return;
+        void list?.scrollToEnd({ animated: false });
+      },
+    });
+  }, [composer, runtime, sendInput, visible, list, sessionId]);
+}

@@ -54,7 +54,7 @@ import {
   COMPOSER_KEY_BINDING,
 } from "@/features/composer/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
-import { useSubmitComposer } from "@/features/composer/application/submitComposer";
+import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
 import {
   composerKeyBindingKey,
   composerPasteIntent,
