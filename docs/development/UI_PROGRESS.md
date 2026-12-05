@@ -8,6 +8,22 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Runtime authentication uses the connection prompt (2026-12-06)
+
+Refreshing an open conversation without its browser credential produced
+HTTP 401 on `sessions.snapshot`. The connection prompt correctly asked
+for the token, while the Session also reported incomplete synchronization.
+Session recovery and stream reattachment now send authentication failures
+to the Runtime connection owner.
+
+The real Runtime showed the appropriate prompt for missing and rejected
+tokens. Re-entering the local token restored the same Session and its
+exact draft. Enter sent that draft to the configured DeepSeek provider,
+which completed the reply. Signed Wails opened the recovered conversation
+with its transcript and Composer. The 94 Web contract tests and both
+Runtime credential tests passed, along with typecheck, source boundaries,
+presentation projections and the signed desktop package.
+
 ## Settled instructions move out of the Composer tray (2026-12-06)
 
 After one real DeepSeek stream stopped, an unapplied instruction still occupied

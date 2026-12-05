@@ -318,6 +318,9 @@ recovery action when it held focus on entry and remains available. The
 conversation region provides the fallback. Once Session data arrives, the
 existing Composer presents connection feedback and retains its draft and focus
 through later connection status changes.
+When Session recovery or stream reattachment receives HTTP 401, the Runtime
+connection owner presents the credential prompt and recovers the active Session
+after the credential is accepted.
 
 A draft written before any Session is selected moves to the first Session the
 person creates from that Composer scope, only after the Runtime confirms the

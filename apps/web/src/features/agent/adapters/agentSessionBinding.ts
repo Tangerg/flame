@@ -34,6 +34,7 @@ import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem
 import { createSessionProjectionSynchronization } from "@/features/agent/application/session/sessionProjectionSynchronization";
 import { createRunCancellationController } from "@/features/agent/adapters/runCancellationController";
 import { revalidateRunTermination } from "@/features/agent/application/run/revalidateRunTermination";
+import { isRuntimeAuthenticationFailure } from "@/features/connection/public/serviceStatus";
 
 export interface AgentSessionDependencies {
   agentAccess: AgentDependencies;
@@ -56,11 +57,13 @@ export function bindAgentSession(
   let commandsReady = false;
 
   const reportSynchronizationFailure = (error: unknown) => {
-    if (error instanceof RpcConnectionError) reportConnectionLoss();
-    else
-      agentAccess.notifications.notify("error", t("agent.synchronizationIncomplete"), {
-        source: "session",
-      });
+    if (error instanceof RpcConnectionError || isRuntimeAuthenticationFailure(error)) {
+      reportConnectionLoss();
+      return;
+    }
+    agentAccess.notifications.notify("error", t("agent.synchronizationIncomplete"), {
+      source: "session",
+    });
   };
 
   const runPump = createAgentRunPump({

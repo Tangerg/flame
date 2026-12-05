@@ -11,6 +11,7 @@ import {
   settleRunStreamOpening,
 } from "@/features/agent/adapters/runStreamOpening";
 import { snapshotRunStream } from "@/features/agent/adapters/snapshotRunStream";
+import { isRuntimeAuthenticationFailure } from "@/features/connection/public/serviceStatus";
 interface RunStreamReattachOptions {
   sessionId: string;
   client: () => Pick<FlameClient, "runs">;
@@ -41,7 +42,7 @@ export function createRunStreamReattach(
         await recoverProjection(signal);
         return true;
       }
-      if (error instanceof RpcConnectionError) {
+      if (error instanceof RpcConnectionError || isRuntimeAuthenticationFailure(error)) {
         onConnectionLost();
         return true;
       }

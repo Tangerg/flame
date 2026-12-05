@@ -31,6 +31,10 @@ interface RuntimeServiceSink<Capabilities> {
 export type RuntimeServiceFailure =
   { reason: "timeout" } | { reason: "unauthenticated" } | { reason: "failed"; detail: string };
 
+export function isRuntimeAuthenticationFailure(error: unknown): boolean {
+  return error instanceof RpcTransportError && error.status === 401;
+}
+
 export interface RuntimeServiceController {
   start(): void;
   refresh(): Promise<void>;
@@ -134,7 +138,7 @@ export function createRuntimeServiceController<Capabilities>(
         if (controller.signal.aborted) return;
         failures += 1;
         sink.unavailable(
-          error instanceof RpcTransportError && error.status === 401
+          isRuntimeAuthenticationFailure(error)
             ? { reason: "unauthenticated" }
             : { reason: "failed", detail: error instanceof Error ? error.message : String(error) },
         );

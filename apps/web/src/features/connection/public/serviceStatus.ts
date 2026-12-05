@@ -5,6 +5,7 @@ export type {
   RuntimeServicePhase,
   RuntimeServiceSnapshot,
 } from "@/features/connection/application/runtimeService";
+export { isRuntimeAuthenticationFailure } from "@/features/connection/application/runtimeService";
 export function useRuntimeServiceStatus() {
   return useRuntime().status.useSnapshot();
 }
