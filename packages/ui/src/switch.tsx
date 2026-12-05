@@ -16,11 +16,32 @@ const styles = stylex.create({
     transitionProperty: "background-color",
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
-    cursor: { default: null, ":disabled": "not-allowed" },
-    opacity: { default: null, ":disabled": "var(--control-disabled-opacity)" },
+    cursor: {
+      default: null,
+      ':is(:disabled, [data-disabled], [aria-disabled="true"])': "not-allowed",
+    },
+    opacity: {
+      default: null,
+      ':is(:disabled, [data-disabled], [aria-disabled="true"])':
+        "var(--control-disabled-opacity)",
+    },
   },
-  on: { backgroundColor: color.accent },
-  off: { backgroundColor: surface.controlEdge },
+  on: {
+    backgroundColor: {
+      default: color.accent,
+      ':hover:not(:disabled, [data-disabled], [aria-disabled="true"])': {
+        "@media (hover: hover)": surface.ctaHover,
+      },
+    },
+  },
+  off: {
+    backgroundColor: {
+      default: surface.controlEdge,
+      ':hover:not(:disabled, [data-disabled], [aria-disabled="true"])': {
+        "@media (hover: hover)": color.fgFaint,
+      },
+    },
+  },
   thumb: {
     display: "block",
     height: "calc(var(--control-height-xs) - var(--spacing))",

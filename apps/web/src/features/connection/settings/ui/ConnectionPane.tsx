@@ -92,6 +92,20 @@ function rejectionMessage(reason: RuntimeEndpointRejection, translate: Translate
   }
 }
 
+function ConnectionError({ reason }: { reason: RuntimeEndpointRejection }) {
+  const t = useT();
+  return (
+    <span
+      id="runtime-connection-error"
+      role="alert"
+      {...stylex.props(vocab.lineTight, vocab.negative, typeStep.uiSm)}
+    >
+      <StatusDot tone="err" />
+      <span>{rejectionMessage(reason, t)}</span>
+    </span>
+  );
+}
+
 function RuntimeServiceStatus({
   service,
   tokenProblem,
@@ -218,6 +232,11 @@ export function ConnectionPane() {
   const trimmed = url.trim();
   const dirty = trimmed !== initial.trim() || tokenDraft !== null;
   const canReset = dirty || !usesDefaultRuntimeConnection();
+  const urlError =
+    error === "invalid_url" || error === "unsupported_scheme" || error === "insecure_bearer"
+      ? error
+      : null;
+  const tokenError = error === "invalid_token";
 
   const apply = () => {
     const result = applyRuntimeEndpoint(url, tokenDraft ?? undefined);
@@ -241,9 +260,13 @@ export function ConnectionPane() {
     setError(null);
   };
 
+  const updateTokenDraft = (value: string | null) => {
+    setTokenDraft(value);
+    if (tokenError || (value === "" && urlError === "insecure_bearer")) setError(null);
+  };
+
   const discardToken = () => {
-    setTokenDraft(null);
-    setError((current) => (current === "invalid_token" ? null : current));
+    updateTokenDraft(null);
     tokenField.current?.focus();
   };
 
@@ -279,15 +302,17 @@ export function ConnectionPane() {
               font="mono"
               id="runtime-base-url"
               type="text"
-              invalid={error !== null && error !== "invalid_token"}
+              invalid={urlError !== null}
               aria-label={t("settings.connection.url")}
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              aria-describedby={
-                error && error !== "invalid_token" ? "runtime-connection-error" : undefined
-              }
+              onChange={(event) => {
+                setUrl(event.currentTarget.value);
+                if (urlError) setError(null);
+              }}
+              aria-describedby={urlError ? "runtime-connection-error" : undefined}
               placeholder={defaultEndpoint}
             />
+            {urlError && <ConnectionError reason={urlError} />}
           </FormField>
           <FormField label={t("settings.connection.token")}>
             <TextField
@@ -296,19 +321,17 @@ export function ConnectionPane() {
               type="password"
               autoComplete="off"
               aria-label={t("settings.connection.token")}
-              invalid={error === "invalid_token" || tokenRejected}
+              invalid={tokenError || tokenRejected}
               aria-describedby={[
                 "runtime-token-state",
                 "runtime-token-hint",
                 tokenProblem ? "runtime-connection-status" : null,
-                error === "invalid_token" ? "runtime-connection-error" : null,
+                tokenError ? "runtime-connection-error" : null,
               ]
                 .filter(Boolean)
                 .join(" ")}
               value={tokenDraft ?? ""}
-              onChange={(event) => {
-                setTokenDraft(event.target.value);
-              }}
+              onChange={(event) => updateTokenDraft(event.currentTarget.value)}
               // The masked field cannot show a stored token; its placeholder says one exists.
               placeholder={
                 tokenDraft === null && tokenStored
@@ -317,6 +340,7 @@ export function ConnectionPane() {
               }
               spellCheck={false}
             />
+            {tokenError && <ConnectionError reason="invalid_token" />}
           </FormField>
           <div {...stylex.props(cp.notes)}>
             {/* Stays mounted so a pending change is announced; empty, it takes no space. */}
@@ -351,9 +375,7 @@ export function ConnectionPane() {
                   variant="ghost"
                   disabled={!tokenDraft && !hasRuntimeAccessToken()}
                   focusableWhenDisabled
-                  onClick={() => {
-                    setTokenDraft("");
-                  }}
+                  onClick={() => updateTokenDraft("")}
                   styles={vocab.hold}
                 >
                   {t("settings.connection.clearToken")}
@@ -426,16 +448,7 @@ export function ConnectionPane() {
             <TextField font="mono" value={profile.store} readOnly />
           </FormField>
         )}
-        {error ? (
-          <div
-            id="runtime-connection-error"
-            role="alert"
-            {...stylex.props(vocab.lineTight, vocab.negative, typeStep.uiSm)}
-          >
-            <StatusDot tone="err" />
-            <span>{rejectionMessage(error, t)}</span>
-          </div>
-        ) : null}
+        {error && !urlError && !tokenError && <ConnectionError reason={error} />}
         <RuntimeServiceStatus
           service={service}
           tokenProblem={tokenProblem}

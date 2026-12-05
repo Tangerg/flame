@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Shared controls distinguish hover, focus and selection (2026-12-06)
+
+HeroUI's input, search, select, button and switch styles guided the
+shared control roles. Text fields and selectors share resting, hovered
+and active fills, and keyboard focus keeps its own ring. The segmented
+control has a raised neutral selection and buttons use the rounded
+action radius. Connection errors appear by the rejected URL or token
+and clear when that input is edited. Storage and trust failures stay
+with the operation that reported them.
+
+Chromium measured the three field states, exercised search and radio
+navigation by keyboard, and checked the selected fill in both themes.
+It rejected malformed URL and token drafts beside their own fields and
+cleared their errors after edits. Signed Wails in Chinese showed the
+Appearance and ready Connection panes. A multiline Composer draft
+inserted a break with Shift+Enter and completed a configured DeepSeek
+run after Enter. Web typecheck, source boundaries, presentation
+projections and the signed Desktop package passed.
+
 ## Workbench surfaces share the window toolbar (2026-12-06)
 
 The Islands layout places the session title, workspace actions and Dock
@@ -24,7 +43,7 @@ Settings in both layouts, and Files in the Dock and full width. A new
 Composer submission completed through the configured DeepSeek Runtime.
 The saved conversation and its exact unsent draft survived the panel
 and Settings round trips. Web typecheck, source boundaries, presentation
-projections and the signed Desktop package passed.
+projections, the signed Desktop package and all 278 Web tests passed.
 
 ## Conversations start below the header (2026-12-06)
 

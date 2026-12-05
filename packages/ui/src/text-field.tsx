@@ -337,6 +337,7 @@ export function SearchField({
   return (
     <div
       data-focus-proxy={ring ? "" : undefined}
+      data-disabled={props.disabled || props.pending ? "" : undefined}
       {...box}
       className={cn(box.className, className)}
     >

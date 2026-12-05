@@ -17,10 +17,18 @@ export const FIELD_SURFACE = stylex.create({
     borderStyle: "solid",
     borderColor: {
       default: "var(--field-border)",
+      ':is(:focus-within, [data-popup-open]):not(:disabled, [aria-disabled="true"], [data-disabled], [aria-invalid="true"])':
+        surface.fieldStrong,
       "@media (forced-colors: active)": "ButtonText",
       ":is([aria-invalid=true])": color.negative,
     },
-    backgroundColor: "var(--field-background)",
+    backgroundColor: {
+      default: "var(--field-background)",
+      ':hover:not(:focus-within, [data-popup-open], :disabled, [aria-disabled="true"], [data-disabled])':
+        { default: null, "@media (hover: hover)": surface.sunkenHover },
+      ':is(:focus-within, [data-popup-open]):not(:disabled, [aria-disabled="true"], [data-disabled])':
+        surface.canvas,
+    },
     boxShadow: "var(--field-shadow)",
     transitionProperty: "color, background-color, border-color, outline-color",
     transitionDuration: motion.color,

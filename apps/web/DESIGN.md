@@ -559,14 +559,14 @@ multiplies through.
 
 | Semantic role           | Default                       | Use                                                     |
 | ----------------------- | ----------------------------- | ------------------------------------------------------- |
-| `button-radius`         | 12px                          | Buttons, icon buttons, text chips and status labels     |
+| `button-radius`         | 16px                          | Buttons, icon buttons, text chips and status labels     |
 | `field-radius`          | 12px                          | Text, search and select controls at every size          |
 | `mark-radius`           | 6px                           | Checkbox marks                                          |
 | `row-radius`            | 10px                          | Navigation rows                                         |
 | `surface-card-radius`   | 16px                          | Settings groups, resource lists, cards and inline forms |
 | `floating-panel-radius` | 16px                          | Popovers, menus and dialogs                             |
 | `floating-tip-radius`   | 8px                           | Tooltips                                                |
-| `segmented-radius`      | 10px                          | Segmented tracks                                        |
+| `segmented-radius`      | 16px                          | Segmented tracks                                        |
 | `segment-radius`        | Track radius minus padding    | Segmented items and their moving backplate              |
 | `menu-item-radius`      | Panel radius minus menu inset | Nested menu rows                                        |
 

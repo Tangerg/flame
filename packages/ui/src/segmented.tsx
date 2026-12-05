@@ -35,7 +35,7 @@ const styles = stylex.create({
     gap: space.s0_5,
     borderRadius: radius.segmented,
     padding: space.s0_5,
-    backgroundColor: surface.hover,
+    backgroundColor: surface.sunken,
     boxShadow: "var(--shadow-well)",
   },
   option: {
