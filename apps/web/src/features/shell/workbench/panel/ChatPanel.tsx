@@ -45,7 +45,10 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
-import { canPresentDock } from "@/features/shell/workbench/panel/shellGeometry";
+import {
+  CONVERSATION_READING_MIN_PX,
+  fitDockAllocation,
+} from "@/features/shell/workbench/panel/shellGeometry";
 import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspectionFocus";
 import { useWorkspaceViewTitles } from "@/features/shell/workbench/panel/useWorkspaceViewTitles";
 import {
@@ -85,8 +88,10 @@ function SessionOwnedWorkspaceState({
 
 const PANEL_SIZES = {
   main: { conversation: { minSize: 0, maxSize: 0 }, dock: { minSize: "100%" } },
-  dock: { conversation: { minSize: 440 }, dock: { minSize: 320 } },
-  closed: { conversation: { minSize: 440 }, dock: { minSize: 0, maxSize: 0 } },
+  closed: {
+    conversation: { minSize: CONVERSATION_READING_MIN_PX },
+    dock: { minSize: 0, maxSize: 0 },
+  },
 } as const;
 
 const styles = stylex.create({
@@ -100,29 +105,32 @@ const styles = stylex.create({
 });
 
 // Capacity commits can resize body portals and start ancestor observers, so the row
-// publishes its width from animation frames before ResizeObserver delivery.
-function useDockRowWidth() {
-  const [rowWidth, setRowWidth] = useState<number | null>(null);
+// publishes its allocation from animation frames before ResizeObserver delivery.
+function useDockAllocation() {
+  const [allocation, setAllocation] = useState<number | null>();
   const dockRowRef = useCallback((row: HTMLDivElement | null) => {
     if (!row) return;
     const view = row.ownerDocument.defaultView!;
-    let width = row.clientWidth;
-    let capacity = canPresentDock(width);
+    const measure = () =>
+      fitDockAllocation(
+        row.getBoundingClientRect().width,
+        Number.parseFloat(view.getComputedStyle(row).columnGap),
+      );
+    let current = measure();
     let frame = 0;
     let retired = false;
-    setRowWidth(width);
+    setAllocation(current);
     const sample = () => {
       if (retired) return;
       frame = 0;
-      const next = row.clientWidth;
-      if (next !== width) {
-        width = next;
-        const nextCapacity = canPresentDock(width);
-        if (nextCapacity !== capacity) {
-          capacity = nextCapacity;
-          flushSync(() => setRowWidth(width));
+      const next = measure();
+      if (next !== current) {
+        const capacityChanged = (next === null) !== (current === null);
+        current = next;
+        if (capacityChanged) {
+          flushSync(() => setAllocation(next));
         } else {
-          setRowWidth(width);
+          setAllocation(next);
         }
       }
       if (!retired) frame = view.requestAnimationFrame(sample);
@@ -133,7 +141,7 @@ function useDockRowWidth() {
       view.cancelAnimationFrame(frame);
     };
   }, []);
-  return [rowWidth, dockRowRef] as const;
+  return [allocation, dockRowRef] as const;
 }
 
 function useDockTabs(
@@ -182,8 +190,8 @@ export function ChatPanel({ ref }: Props) {
   const conversationReady = runtimeReady || activeSession != null;
   const t = useT();
   const inspection = useWorkspaceInspection();
-  const [rowWidth, dockRowRef] = useDockRowWidth();
-  const dockAvailable = canPresentDock(rowWidth ?? 0);
+  const [dockAllocation, dockRowRef] = useDockAllocation();
+  const dockAvailable = typeof dockAllocation === "number";
 
   const {
     settingsOpen,
@@ -209,7 +217,7 @@ export function ChatPanel({ ref }: Props) {
     activeMainView,
     settingsSourceViewId,
     inspection,
-    rowWidth,
+    dockFits: dockAllocation === undefined ? null : dockAvailable,
     conversationReady,
   });
   const {
@@ -251,7 +259,12 @@ export function ChatPanel({ ref }: Props) {
     t(isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title");
 
   const dockTabs = useDockTabs(ownedDockViewIds, viewsById, panelTitle, dock.activeViewId);
-  const panelSizes = PANEL_SIZES[panelLayout];
+  const panelSizes =
+    panelLayout === "dock" && dockAvailable
+      ? { conversation: PANEL_SIZES.closed.conversation, dock: { minSize: dockAllocation } }
+      : panelLayout === "main"
+        ? PANEL_SIZES.main
+        : PANEL_SIZES.closed;
 
   return (
     <AgentContentCard

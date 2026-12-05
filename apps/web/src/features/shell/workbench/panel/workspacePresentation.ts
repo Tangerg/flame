@@ -11,7 +11,6 @@ import {
 } from "@/features/workspace/public/navigation";
 import { composerFocusRegion } from "@/features/shell/workbench/panel/FloatingComposer";
 import { type Translate } from "@/lib/i18n/index";
-import { canPresentDock } from "@/features/shell/workbench/panel/shellGeometry";
 import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspectionFocus";
 
 export function returnAction(
@@ -75,12 +74,11 @@ type WorkspaceInspection = ReturnType<typeof useWorkspaceInspection>;
 function narrowDockView(
   dock: WorkspaceDock,
   dockOpen: boolean,
-  rowWidth: number | null,
+  dockFits: boolean | null,
   inspection: WorkspaceInspection,
 ): string | null {
-  const narrow = rowWidth !== null && !canPresentDock(rowWidth);
   const reading = dock.reading || inspection?.viewId === dock.activeViewId;
-  return dockOpen && narrow && reading ? dock.activeViewId : null;
+  return dockOpen && dockFits === false && reading ? dock.activeViewId : null;
 }
 
 function dockTabValue(presentedViewId: string | null): string | null {
@@ -99,23 +97,23 @@ function dockPlacement({
   dock,
   activeMainView,
   inspection,
-  rowWidth,
+  dockFits,
 }: {
   activeSessionId: string;
   dock: WorkspaceDock;
   activeMainView: string | null;
   inspection: WorkspaceInspection;
-  rowWidth: number | null;
+  dockFits: boolean | null;
 }) {
   const hasDockOwner = activeSessionId !== "";
   const showingCatalog = dock.activeViewId === WORKSPACE_DOCK_CATALOG;
   const dockOpen = hasDockOwner && dock.open && (showingCatalog || dock.tabs.length > 0);
-  const fullPaneViewId = activeMainView ?? narrowDockView(dock, dockOpen, rowWidth, inspection);
+  const fullPaneViewId = activeMainView ?? narrowDockView(dock, dockOpen, dockFits, inspection);
   return {
     hasDockOwner,
     dockOpen,
     fullPaneViewId,
-    dockVisible: dockOpen && canPresentDock(rowWidth ?? 0),
+    dockVisible: dockOpen && dockFits === true,
   };
 }
 
@@ -126,7 +124,7 @@ export function workspacePresentation({
   activeMainView,
   settingsSourceViewId,
   inspection,
-  rowWidth,
+  dockFits,
   conversationReady,
 }: {
   activeSessionId: string;
@@ -134,7 +132,7 @@ export function workspacePresentation({
   activeMainView: string | null;
   settingsSourceViewId: string | null;
   inspection: WorkspaceInspection;
-  rowWidth: number | null;
+  dockFits: boolean | null;
   conversationReady: boolean;
 }) {
   const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
@@ -145,7 +143,7 @@ export function workspacePresentation({
     dock,
     activeMainView: workspaceMainViewId,
     inspection,
-    rowWidth,
+    dockFits,
   });
   const main = fullPaneViewId !== null;
   const ownedDockViewIds = hasDockOwner ? dock.tabs.map(({ viewId }) => viewId) : [];

@@ -938,13 +938,14 @@ Session changes and view retirement retain their existing lifetime boundaries.
 Collapsing clips the Dock while its contents retain their measured width through
 the motion. When a parallel Dock no longer fits, retained contents use the full
 row width before material opens there, avoiding a hidden zero-width or minimum-Dock
-reflow. The mounted row samples its actual width once per animation frame.
-Changed capacity commits before ResizeObserver delivery, allowing changed portals
-and newly visible readers to join that delivery before paint. Ordinary changed
-widths retain their coalesced update; an unchanged width publishes nothing.
+reflow. The mounted row samples its actual width and resolved inter-island gap
+once per animation frame. A parallel presentation needs 440 px for the conversation
+and 320 px of Dock content plus that gap. The same allocation sets the Dock
+panel's minimum. Changed capacity commits before ResizeObserver delivery, allowing
+changed portals and newly visible readers to join that delivery before paint.
+An unchanged allocation publishes nothing even when the window is resized.
 Ref cleanup cancels sampling, including retirement during a synchronous commit.
-The saved Dock ratio remains unchanged. One layout-width read per active animation
-frame preserves this capacity timing under both viewport and sidebar changes.
+The saved Dock ratio remains unchanged.
 Native Dock dragging uses the PDD element adapter. Its typed payload binds the
 registered strip and a currently present tab; plain text and another strip cannot
 supply an alternative source. Each effect setup owns a fresh payload registration,

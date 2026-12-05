@@ -180,6 +180,24 @@ sidebar splitter and Right changed its accepted value from 19.097 to 24.097
 before Left restored it. The Web production bundle and 26 artifact checks
 passed.
 
+## Dock minimum counts the visible content (2026-12-05)
+
+Dark UI audit N13 reproduced with a real `sample.go` Git diff. The Islands
+layout allocated 320.73 px to the Dock at the old split threshold, leaving
+314.73 px of content after its 6 px inset. One geometry calculation now
+budgets the actual row for the 440 px conversation, 320 px of readable Dock
+content and the resolved gap. It supplies both split availability and the
+minimum passed to the resizable Dock panel. Classic's gap remains zero.
+
+The production browser retained the same Diff below the threshold in the
+full-width reader, and restored it to the Dock when room returned. With the
+sidebar hidden, the exact Islands boundary was 766 px: a 440 px conversation,
+6 px gap and 320 px of visible Dock. One pixel below, the Diff used the full
+width. With the sidebar open, both Islands and Classic passed on each side
+of their respective boundaries. Signed Wails moved the same real Diff into
+the main pane and back to the Dock. Web typecheck, module boundaries, the
+production bundle and 13 workspace tests passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,

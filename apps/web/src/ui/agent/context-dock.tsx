@@ -117,7 +117,13 @@ export function AgentDockSeparator({ label }: { label: string }) {
 }
 
 const styles = stylex.create({
-  row: { display: "flex", minHeight: 0, flex: 1 },
+  row: {
+    display: "flex",
+    minHeight: 0,
+    flex: 1,
+    // The workbench reads the resolved inter-pane gap even when the split is closed.
+    columnGap: "var(--island-inset, 0px)",
+  },
   tab: {
     display: "flex",
     height: "var(--dock-tab-height)",
