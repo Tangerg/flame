@@ -9,8 +9,8 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -18,7 +18,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	const earlierStep = "inspect transient paths"
 	const latestStep = "review committed state"
 	const forkMethod = delivery.Name("sessions.fork")
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "original checkout")

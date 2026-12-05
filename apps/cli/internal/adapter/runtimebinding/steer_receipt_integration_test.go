@@ -18,8 +18,8 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
 func TestSteerReceiptNamesTheUserItemCommittedAtTheNextModelBoundary(t *testing.T) {
@@ -40,11 +40,11 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	t.Setenv("FLAME_PROVIDER", "deepseek")
 	t.Setenv("FLAME_MODEL", "deepseek-chat")
 	t.Setenv("FLAME_BASEURL", provider.URL)
-	connection := openIntegrationRuntime(t, runtimefixture.TempDirectory(t))
+	connection := openIntegrationRuntime(t, disttest.TempDirectory(t))
 	if _, err := connection.SetApprovalMode(t.Context(), mode); err != nil {
 		t.Fatal(err)
 	}
-	session, err := connection.CreateSession(t.Context(), runtimefixture.TempDirectory(t))
+	session, err := connection.CreateSession(t.Context(), disttest.TempDirectory(t))
 	if err != nil {
 		t.Fatal(err)
 	}

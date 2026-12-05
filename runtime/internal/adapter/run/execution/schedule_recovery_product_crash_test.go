@@ -95,7 +95,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	distribution := testsupport.TempDirectory(t)
+	distribution := disttest.TempDirectory(t)
 	binary := filepath.Join(distribution, "bootstrap.test")
 	build := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", binary, "./internal/bootstrap")
 	build.Dir = module
@@ -113,7 +113,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 
 	for _, cut := range scheduleCuts {
 		t.Run(cut.name, func(t *testing.T) {
-			home := testsupport.TempDirectory(t)
+			home := disttest.TempDirectory(t)
 			testsupport.StartRecoveryRunner(t, deployment, filepath.Join(home, "runner"))
 			source, evidence := scheduleLossPackage(t, module, packages)
 			if err := syscall.Mkfifo(evidence+".ready", 0600); err != nil {

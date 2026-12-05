@@ -13,13 +13,13 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 )
 
 func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	var phase atomic.Int32
 	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -85,7 +85,7 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 }
 
 func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	if err := os.MkdirAll(filepath.Join(home, ".flame"), 0o700); err != nil {
 		t.Fatal(err)

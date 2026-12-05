@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/tooling/internal/firstparty"
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
@@ -28,7 +29,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	t.Setenv("FLAME_MODEL", "claude-opus-5")
 	t.Setenv("FLAME_A2A_AGENTS", "")
 	t.Setenv("FLAME_A2A_RPC_ORIGINS", "")
-	cfg := flameruntime.Config{DataDirectory: tempRuntimeDirectory(t), UserHomePath: tempRuntimeDirectory(t), ConfigDirectories: []string{tempRuntimeDirectory(t)}}
+	cfg := flameruntime.Config{DataDirectory: disttest.TempDirectory(t), UserHomePath: disttest.TempDirectory(t), ConfigDirectories: []string{disttest.TempDirectory(t)}}
 	current, err := flameruntime.Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)

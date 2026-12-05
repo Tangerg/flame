@@ -17,13 +17,14 @@ import (
 
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
 func TestNativeRequestPreservesPreDispatchCancellation(t *testing.T) {
-	rt, _, _ := remoteRuntime(t, testsupport.TempDirectory(t))
+	rt, _, _ := remoteRuntime(t, disttest.TempDirectory(t))
 	ctx, cancel := context.WithCancelCause(t.Context())
 	stopped := errors.New("caller canceled before dispatch")
 	cancel(stopped)
@@ -34,7 +35,7 @@ func TestNativeRequestPreservesPreDispatchCancellation(t *testing.T) {
 }
 
 func TestNativeSubscriptionReportsCancellationAfterCleanup(t *testing.T) {
-	rt, _, _ := remoteRuntime(t, testsupport.TempDirectory(t))
+	rt, _, _ := remoteRuntime(t, disttest.TempDirectory(t))
 	ctx, cancel := context.WithCancelCause(t.Context())
 	defer cancel(nil)
 	_, events, err := rt.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
@@ -64,7 +65,7 @@ func TestNativeSubscriptionReportsCancellationAfterCleanup(t *testing.T) {
 }
 
 func TestDeclarativeQueriesUseTheSameRuntimeProjection(t *testing.T) {
-	runtime, server, _ := remoteRuntime(t, testsupport.TempDirectory(t))
+	runtime, server, _ := remoteRuntime(t, disttest.TempDirectory(t))
 	remote := remoteTestClient(t, server.URL)
 	options := protocol.CallOptions{}
 	expected, err := runtime.ListProviders(t.Context(), options)
@@ -148,7 +149,7 @@ func TestClientRejectsResumeAcknowledgementsThatChangeInputPresence(t *testing.T
 }
 
 func TestClientsShareRuntimeWithoutSharingOwnership(t *testing.T) {
-	rt, server, discovery := remoteRuntime(t, testsupport.TempDirectory(t))
+	rt, server, discovery := remoteRuntime(t, disttest.TempDirectory(t))
 	first := remoteTestClient(t, server.URL)
 	second := remoteTestClient(t, server.URL)
 	options := protocol.CommandOptions{IdempotencyKey: "shared-create", IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace}
@@ -220,7 +221,7 @@ func TestClientsShareRuntimeWithoutSharingOwnership(t *testing.T) {
 }
 
 func TestRuntimePreservesLocalCauseAndProjectsPublicProblem(t *testing.T) {
-	rt, server, _ := remoteRuntime(t, testsupport.TempDirectory(t))
+	rt, server, _ := remoteRuntime(t, disttest.TempDirectory(t))
 	remote := remoteTestClient(t, server.URL)
 	workspace := t.TempDir()
 	const link = "unresolvable-link"
@@ -273,7 +274,7 @@ func TestClientDoesNotFollowRedirectsOrTransmitCredentials(t *testing.T) {
 }
 
 func TestHTTPRefusalRetainsItsRequestIDAndDefinitiveOutcome(t *testing.T) {
-	_, server, discovery := remoteRuntime(t, testsupport.TempDirectory(t))
+	_, server, discovery := remoteRuntime(t, disttest.TempDirectory(t))
 	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{
 		Endpoint: server.URL,
 		Token:    "incorrect-test-token",
@@ -300,7 +301,7 @@ func remoteRuntime(t *testing.T, dataDirectory string) (*Runtime, *httptest.Serv
 	}
 	t.Setenv("FLAME_PROVIDER", "anthropic")
 	t.Setenv("FLAME_MODEL", "claude-opus-5")
-	rt, err := Open(t.Context(), Config{DataDirectory: dataDirectory, UserHomePath: testsupport.TempDirectory(t), DefaultWorkspacePath: testsupport.TempDirectory(t), ConfigDirectories: []string{testsupport.TempDirectory(t)}})
+	rt, err := Open(t.Context(), Config{DataDirectory: dataDirectory, UserHomePath: disttest.TempDirectory(t), DefaultWorkspacePath: disttest.TempDirectory(t), ConfigDirectories: []string{disttest.TempDirectory(t)}})
 	if err != nil {
 		t.Fatal(err)
 	}

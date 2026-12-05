@@ -16,9 +16,9 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
 const (
@@ -48,8 +48,8 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	t.Setenv("FLAME_PROVIDER", "deepseek")
 	t.Setenv("FLAME_MODEL", coldTailModel)
 	t.Setenv("FLAME_BASEURL", provider.URL)
-	workspace := runtimefixture.TempDirectory(t)
-	connection := openIntegrationRuntime(t, runtimefixture.TempDirectory(t))
+	workspace := disttest.TempDirectory(t)
+	connection := openIntegrationRuntime(t, disttest.TempDirectory(t))
 	session, err := connection.CreateSession(fixtureCtx, workspace)
 	if err != nil {
 		t.Fatal(err)

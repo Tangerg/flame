@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	modernsqlite "modernc.org/sqlite"
@@ -65,7 +66,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 }
 
 func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
-	home, runnerDir := testsupport.TempDirectory(t), testsupport.TempDirectory(t)
+	home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMCPConnectorSelectionAcknowledgementChild$", "-test.timeout=35s")
 	child.Env = testsupport.CrashHelperEnvironment(t, selectionAckHome+"="+home, selectionAckRunner+"="+runnerDir)

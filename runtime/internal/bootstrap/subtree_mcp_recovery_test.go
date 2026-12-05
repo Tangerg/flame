@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -55,9 +56,9 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *d
 func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing.T) {
 	upstream := newHeldMCPReconnect(t, "replacement_subtree_probe")
 	defer upstream.release()
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	runnerDir := testsupport.TempDirectory(t)
+	runnerDir := disttest.TempDirectory(t)
 	runner := testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 
 	path := filepath.Join(t.TempDir(), "original-cancellation.json")

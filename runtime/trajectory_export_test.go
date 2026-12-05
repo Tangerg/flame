@@ -15,6 +15,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -34,8 +35,8 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	t.Setenv("FLAME_PROVIDER", "anthropic")
 	t.Setenv("FLAME_MODEL", "claude-opus-5")
 	cfg := Config{
-		DataDirectory: testsupport.TempDirectory(t), UserHomePath: testsupport.TempDirectory(t), DefaultWorkspacePath: testsupport.TempDirectory(t),
-		ConfigDirectories: []string{testsupport.TempDirectory(t)},
+		DataDirectory: disttest.TempDirectory(t), UserHomePath: disttest.TempDirectory(t), DefaultWorkspacePath: disttest.TempDirectory(t),
+		ConfigDirectories: []string{disttest.TempDirectory(t)},
 	}
 	rt, err := Open(t.Context(), cfg)
 	if err != nil {

@@ -17,6 +17,7 @@ import (
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"golang.org/x/sys/unix"
 )
@@ -42,7 +43,7 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 		observationWindow = 11 * time.Second
 		exitTimeout       = 15 * time.Second
 	)
-	root := testsupport.TempDirectory(t)
+	root := disttest.TempDirectory(t)
 	deployment, err := localruntime.DistributionAt(root)
 	if err != nil {
 		t.Fatal(err)

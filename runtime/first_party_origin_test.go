@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
 func TestBundledUsageKeepsItsContractAtAnIndependentInstallationSource(t *testing.T) {
@@ -16,8 +16,8 @@ func TestBundledUsageKeepsItsContractAtAnIndependentInstallationSource(t *testin
 	t.Setenv("FLAME_MODEL", "claude-opus-5")
 
 	cfg := Config{
-		DataDirectory: testsupport.TempDirectory(t), UserHomePath: testsupport.TempDirectory(t),
-		ConfigDirectories: []string{testsupport.TempDirectory(t)},
+		DataDirectory: disttest.TempDirectory(t), UserHomePath: disttest.TempDirectory(t),
+		ConfigDirectories: []string{disttest.TempDirectory(t)},
 	}
 	current, err := Open(t.Context(), cfg)
 	if err != nil {

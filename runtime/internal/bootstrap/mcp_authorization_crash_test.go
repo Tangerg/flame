@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -62,8 +63,8 @@ func TestExternalAuthorizationCrashChild(t *testing.T) {
 }
 
 func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T) {
-	data := testsupport.TempDirectory(t)
-	runnerDir := testsupport.TempDirectory(t)
+	data := disttest.TempDirectory(t)
+	runnerDir := disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	observed := make(chan struct{})
 	startedDiscovery := sync.OnceFunc(func() { close(observed) })

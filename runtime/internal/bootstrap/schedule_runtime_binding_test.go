@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
-	source := filepath.Join(testsupport.TempDirectory(t), "schedules-manual")
+	source := filepath.Join(disttest.TempDirectory(t), "schedules-manual")
 	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, "schedules"))); err != nil {
 		t.Fatal(err)
 	}

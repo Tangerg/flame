@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
@@ -31,7 +32,7 @@ const modelCallsBeforeMidRunCompaction = 12
 const longContextCompactionSummary = "## Goal\nKeep the long Run stable.\n\n## Progress\nTool rounds completed."
 
 func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T) {
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
@@ -53,7 +54,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	cfg.userHome = home
 	cfg.defaultWorkspacePath = home
 	cfg.maintenance = noMaintenance{}
-	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, testsupport.TempDirectory(t))
+	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, disttest.TempDirectory(t))
 	host, api := buildProtocolRuntime(t, cfg, home)
 	defer func() {
 		if closeErr := host.Close(); closeErr != nil {

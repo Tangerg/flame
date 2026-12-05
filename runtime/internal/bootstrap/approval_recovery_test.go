@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -52,7 +53,7 @@ func TestRememberedApprovalsFollowTheirInterruptsAcrossDuplicateToolCallIDs(t *t
 			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
 		}
 	})}
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	host, api := openProtocolRuntime(t, model)
 	t.Cleanup(func() {

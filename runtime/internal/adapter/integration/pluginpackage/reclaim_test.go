@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -20,7 +21,7 @@ func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(t.Context())
 	defer cancel(nil)
 	cause := errors.New("release reclaim interrupted")
-	directory := testsupport.TempDirectory(t)
+	directory := disttest.TempDirectory(t)
 	stores, err := persistencefixture.Open(t, t.Context(), filepath.Join(directory, "data"))
 	if err != nil {
 		t.Fatal(err)

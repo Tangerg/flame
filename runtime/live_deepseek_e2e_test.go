@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	flameruntime "github.com/Tangerg/flame/runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
@@ -361,9 +362,9 @@ func TestLiveDeepSeekRecoversKilledLongRunningTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dataDirectory := filepath.Join(testsupport.TempDirectory(t), "runtime")
-	userHome := testsupport.TempDirectory(t)
-	coordinationDirectory := testsupport.TempDirectory(t)
+	dataDirectory := filepath.Join(disttest.TempDirectory(t), "runtime")
+	userHome := disttest.TempDirectory(t)
+	coordinationDirectory := disttest.TempDirectory(t)
 	statePath := filepath.Join(coordinationDirectory, "run.json")
 	toolMarkerPath := filepath.Join(coordinationDirectory, "tool-started")
 

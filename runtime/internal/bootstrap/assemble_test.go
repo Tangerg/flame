@@ -6,6 +6,7 @@ import (
 	"time"
 
 	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -20,7 +21,7 @@ import (
 
 func testRuntimeConfig(t *testing.T) assemblyConfig {
 	t.Helper()
-	return testRuntimeConfigAt(t, testsupport.TempDirectory(t), testsupport.TempDirectory(t))
+	return testRuntimeConfigAt(t, disttest.TempDirectory(t), disttest.TempDirectory(t))
 }
 
 func testRuntimeConfigAt(t *testing.T, dataDirectory, runnerDirectory string) assemblyConfig {

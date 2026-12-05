@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/skills"
@@ -138,7 +139,7 @@ func TestSkillMoveRecoversOnlyAnUnchangedSourceAfterAbruptProcessExit(t *testing
 func TestSkillMoveRequiresCallerIdentity(t *testing.T) {
 	for _, method := range []delivery.Name{delivery.SkillsLibraryArchive, delivery.SkillsLibraryRestore} {
 		t.Run(method.String(), func(t *testing.T) {
-			home := testsupport.TempDirectory(t)
+			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
 			source := filepath.Join(home, "skills", skillMoveCrashName)
 			destination := filepath.Join(home, "skills", "_archive", skillMoveCrashName)
@@ -156,7 +157,7 @@ func TestSkillMoveRequiresCallerIdentity(t *testing.T) {
 }
 
 func TestSkillMoveSettlesOnlyItsOriginalRequest(t *testing.T) {
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	source := filepath.Join(home, "skills", skillMoveCrashName)
 	destination := filepath.Join(home, "skills", "_archive", skillMoveCrashName)
@@ -185,7 +186,7 @@ func TestSkillMoveSettlesOnlyItsOriginalRequest(t *testing.T) {
 
 func crashSkillMove(t *testing.T, method delivery.Name, point string) (source, destination string) {
 	t.Helper()
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	source = filepath.Join(home, "skills", skillMoveCrashName)
 	destination = filepath.Join(home, "skills", "_archive", skillMoveCrashName)

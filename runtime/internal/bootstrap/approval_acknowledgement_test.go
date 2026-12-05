@@ -5,13 +5,13 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
 func TestApprovalModeAndItsReceiptCommitTogether(t *testing.T) {
 	const setMode = delivery.Name("approval.setMode")
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	ctx := protocolLifecycleContext(t.Context())
 	original, api := openProtocolRuntime(t, newReplyStub("unused"))
@@ -66,7 +66,7 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 		setRule    = delivery.Name("approval.setRule")
 		forgetRule = delivery.Name("approval.forgetRule")
 	)
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	ctx := protocolLifecycleContext(t.Context())
 	host, api := openProtocolRuntime(t, newReplyStub("unused"))

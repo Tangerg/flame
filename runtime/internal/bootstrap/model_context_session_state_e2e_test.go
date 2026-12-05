@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -176,7 +177,7 @@ func newSessionStateE2ERuntime(
 	model sessionStateE2EModel,
 ) (*persistence.Bundle, *poMCPRuntime, context.Context, string) {
 	t.Helper()
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
@@ -197,7 +198,7 @@ func newSessionStateE2ERuntime(
 	cfg.userHome = home
 	cfg.defaultWorkspacePath = home
 	cfg.maintenance = noMaintenance{}
-	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, testsupport.TempDirectory(t))
+	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, disttest.TempDirectory(t))
 	host, api := buildProtocolRuntime(t, cfg, home)
 	fixture := &poMCPRuntime{t: t, Instance: host, api: api}
 	t.Cleanup(func() {

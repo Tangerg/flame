@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
 func TestFreshRuntimeSubscriptionObservesFirstSkill(t *testing.T) {
@@ -20,10 +20,10 @@ func TestFreshRuntimeSubscriptionObservesFirstSkill(t *testing.T) {
 	}
 	t.Setenv("FLAME_PROVIDER", "anthropic")
 	t.Setenv("FLAME_MODEL", "claude-opus-5")
-	data := testsupport.TempDirectory(t)
+	data := disttest.TempDirectory(t)
 	rt, err := Open(t.Context(), Config{
-		DataDirectory: data, UserHomePath: testsupport.TempDirectory(t), DefaultWorkspacePath: testsupport.TempDirectory(t),
-		ConfigDirectories: []string{testsupport.TempDirectory(t)},
+		DataDirectory: data, UserHomePath: disttest.TempDirectory(t), DefaultWorkspacePath: disttest.TempDirectory(t),
+		ConfigDirectories: []string{disttest.TempDirectory(t)},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestRuntimeRestartDoesNotUndoAStoredProviderClear(t *testing.T) {
 	t.Setenv("FLAME_BASEURL", "")
 	t.Setenv("ANTHROPIC_API_KEY", "")
 
-	configDirectory := testsupport.TempDirectory(t)
+	configDirectory := disttest.TempDirectory(t)
 	if err := os.WriteFile(
 		filepath.Join(configDirectory, "config.yaml"),
 		[]byte("provider: anthropic\nmodel: claude-opus-5\napiKey: sk-file\nbaseUrl: https://config.example.test\n"),
@@ -83,9 +83,9 @@ func TestRuntimeRestartDoesNotUndoAStoredProviderClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	config := Config{
-		DataDirectory:        testsupport.TempDirectory(t),
-		DefaultWorkspacePath: testsupport.TempDirectory(t),
-		UserHomePath:         testsupport.TempDirectory(t),
+		DataDirectory:        disttest.TempDirectory(t),
+		DefaultWorkspacePath: disttest.TempDirectory(t),
+		UserHomePath:         disttest.TempDirectory(t),
 		ConfigDirectories:    []string{configDirectory},
 	}
 
@@ -135,7 +135,7 @@ func TestRuntimeCanConfigureRequiredKeyProviderAfterStartup(t *testing.T) {
 	t.Setenv("FLAME_BASEURL", "")
 	t.Setenv("ANTHROPIC_API_KEY", "")
 
-	configDirectory := testsupport.TempDirectory(t)
+	configDirectory := disttest.TempDirectory(t)
 	if err := os.WriteFile(
 		filepath.Join(configDirectory, "config.yaml"),
 		[]byte("provider: anthropic\nmodel: claude-opus-5\n"),
@@ -144,9 +144,9 @@ func TestRuntimeCanConfigureRequiredKeyProviderAfterStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	config := Config{
-		DataDirectory:        testsupport.TempDirectory(t),
-		DefaultWorkspacePath: testsupport.TempDirectory(t),
-		UserHomePath:         testsupport.TempDirectory(t),
+		DataDirectory:        disttest.TempDirectory(t),
+		DefaultWorkspacePath: disttest.TempDirectory(t),
+		UserHomePath:         disttest.TempDirectory(t),
 		ConfigDirectories:    []string{configDirectory},
 	}
 

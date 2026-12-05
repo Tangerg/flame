@@ -10,13 +10,13 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
 func TestDiagnosticReadObservesCurrentBytesWithoutCommandIdentity(t *testing.T) {
 	const filename = "diagnostic-notes.txt"
-	t.Setenv("FLAME_HOME", testsupport.TempDirectory(t))
+	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
 	workspace := t.TempDir()
 	host, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	t.Cleanup(func() {

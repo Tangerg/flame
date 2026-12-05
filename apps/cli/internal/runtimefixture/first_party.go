@@ -3,14 +3,11 @@ package runtimefixture
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 )
 
@@ -42,33 +39,4 @@ func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distrib
 		return fmt.Errorf("build first-party test packages: %w", err)
 	}
 	return nil
-}
-
-func TempDirectory(t testing.TB) string {
-	t.Helper()
-	// Unix socket paths have an OS length bound, so the fixture owns a short root
-	// instead of deriving it from a long test name.
-	directory, err := os.MkdirTemp("", "flame-cli-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		defer func() {
-			if err := os.RemoveAll(directory); err != nil {
-				t.Error(err)
-			}
-		}()
-		if err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if entry.IsDir() {
-				return os.Chmod(path, filesystem.PrivateDirectoryMode)
-			}
-			return nil
-		}); err != nil {
-			t.Error(err)
-		}
-	})
-	return directory
 }

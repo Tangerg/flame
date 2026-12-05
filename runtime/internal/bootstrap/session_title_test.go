@@ -7,8 +7,8 @@ import (
 
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -104,7 +104,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			home := testsupport.TempDirectory(t)
+			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
 			titleEntered := make(chan struct{}, 1)
 			releaseTitle := make(chan struct{})

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
 // A Project is how a user finds the same work again: membership must survive a
@@ -14,10 +14,10 @@ func TestProjectKeepsItsSessionsAcrossRestartWithoutCascading(t *testing.T) {
 	t.Setenv("FLAME_PROVIDER", "anthropic")
 	t.Setenv("FLAME_MODEL", "claude-opus-5")
 	config := Config{
-		DataDirectory:        testsupport.TempDirectory(t),
-		DefaultWorkspacePath: testsupport.TempDirectory(t),
-		UserHomePath:         testsupport.TempDirectory(t),
-		ConfigDirectories:    []string{testsupport.TempDirectory(t)},
+		DataDirectory:        disttest.TempDirectory(t),
+		DefaultWorkspacePath: disttest.TempDirectory(t),
+		UserHomePath:         disttest.TempDirectory(t),
+		ConfigDirectories:    []string{disttest.TempDirectory(t)},
 	}
 	rt, err := Open(t.Context(), config)
 	if err != nil {

@@ -17,9 +17,9 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/hook"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/frame/sdk/go"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
@@ -31,8 +31,8 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, url) + `}}`,
 	})
 	authorPluginPackage(t, source)
-	runnerDir := testsupport.TempDirectory(t)
-	cfg := testRuntimeConfigAt(t, testsupport.TempDirectory(t), runnerDir)
+	runnerDir := disttest.TempDirectory(t)
+	cfg := testRuntimeConfigAt(t, disttest.TempDirectory(t), runnerDir)
 	daemon := cfg.processRunner
 	runtime := buildPluginProtocolRuntime(t, cfg)
 	t.Cleanup(func() {

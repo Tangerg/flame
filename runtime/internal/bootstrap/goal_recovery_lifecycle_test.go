@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	modernsqlite "modernc.org/sqlite"
 
@@ -57,7 +58,7 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 
 func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting bool) (*protocol.SessionSnapshot, *protocol.SessionSnapshot) {
 	t.Helper()
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	host, api := openProtocolRuntime(t, model)

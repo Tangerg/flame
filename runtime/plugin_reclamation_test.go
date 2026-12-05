@@ -11,9 +11,9 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/frame/sdk/go/distribution"
 )
 
@@ -120,10 +120,10 @@ func openPluginReclamationRuntime(t *testing.T) (*Runtime, string) {
 		t.Setenv(name, "")
 	}
 	cfg := Config{
-		DataDirectory:        testsupport.TempDirectory(t),
-		UserHomePath:         testsupport.TempDirectory(t),
-		DefaultWorkspacePath: testsupport.TempDirectory(t),
-		ConfigDirectories:    []string{testsupport.TempDirectory(t)},
+		DataDirectory:        disttest.TempDirectory(t),
+		UserHomePath:         disttest.TempDirectory(t),
+		DefaultWorkspacePath: disttest.TempDirectory(t),
+		ConfigDirectories:    []string{disttest.TempDirectory(t)},
 	}
 	binding, err := Open(t.Context(), cfg)
 	if err != nil {

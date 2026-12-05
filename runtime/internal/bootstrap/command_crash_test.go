@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -134,7 +135,7 @@ func TestEmbeddingRoleCrashHelper(t *testing.T) {
 func TestEmbeddingRoleAndItsReceiptSurviveAbruptProcessExit(t *testing.T) {
 	for _, phase := range []commandCrashPoint{crashAfterClaim, crashAfterReceipt, crashAfterCommit} {
 		t.Run(string(phase), func(t *testing.T) {
-			home := testsupport.TempDirectory(t)
+			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
@@ -174,7 +175,7 @@ func TestEmbeddingRoleAndItsReceiptSurviveAbruptProcessExit(t *testing.T) {
 
 func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 	const setRole delivery.Name = "models.setUtilityRole"
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	host, api := openProtocolRuntime(t, newReplyStub("unused"))
 	t.Cleanup(func() {
@@ -218,7 +219,7 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 }
 
 func TestEmbeddingRoleReadObservesCommittedSelection(t *testing.T) {
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
 		t.Fatal(err)

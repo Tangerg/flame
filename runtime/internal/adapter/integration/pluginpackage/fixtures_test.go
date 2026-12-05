@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -147,7 +148,7 @@ func materializePackage(ctx context.Context, releases *Releases, source string) 
 
 func testReleases(t *testing.T) *Releases {
 	t.Helper()
-	directory := testsupport.TempDirectory(t)
+	directory := disttest.TempDirectory(t)
 	db, err := persistence.Open(t.Context(), persistence.Config{
 		DataDirectory: filepath.Join(directory, "runtime"), ValidateDirectory: persistencefixture.UnleasedDirectory,
 	})

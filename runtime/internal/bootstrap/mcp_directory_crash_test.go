@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	modernsqlite "modernc.org/sqlite"
@@ -48,8 +49,8 @@ func TestExternalDirectoryCrashChild(t *testing.T) {
 }
 
 func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testing.T) {
-	home := testsupport.TempDirectory(t)
-	runnerDir := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
+	runnerDir := disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestExternalDirectoryCrashChild$", "-test.timeout=30s")

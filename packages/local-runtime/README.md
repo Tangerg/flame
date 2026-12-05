@@ -11,6 +11,9 @@ directory and run it there with `-flame.prepare`. Set `FLAME_TEST_DISTRIBUTION`
 to that directory for subsequent runs. Listing tests requires no companions.
 The caller owns removal of the shared directory.
 
+Use `disttest.TempDirectory(t)` for a disposable Runtime home or runner directory.
+It keeps Unix socket paths short and removes read-only plugin contents at cleanup.
+
 `webassets` owns delivery of a built Web distribution for Runtime HTTP and the
 native embedded filesystem. It requires the current build policy, verifies the
 exact served bytes before granting immutable caching, and projects the same

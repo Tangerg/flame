@@ -248,7 +248,7 @@ func terminalTestEnvironment(t *testing.T, overrides map[string]string) []string
 		"COLORTERM": "", "LANG": "", "LC_ALL": "", "TERM_PROGRAM": "",
 		"VSCODE_INJECTION": "", "WSL_INTEROP": "", "WSL_DISTRO_NAME": "",
 		"FLAME_RUNTIME_CONFIG_DIR": "", "XDG_CONFIG_HOME": "",
-		"FLAME_HOME": runtimefixture.TempDirectory(t),
+		"FLAME_HOME": disttest.TempDirectory(t),
 	}
 	maps.Copy(values, overrides)
 	values["HOME"], values["USERPROFILE"] = t.TempDir(), t.TempDir()

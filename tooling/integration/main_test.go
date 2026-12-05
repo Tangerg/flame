@@ -2,7 +2,6 @@ package integration
 
 import (
 	"context"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,31 +33,4 @@ func prepareDistribution(ctx context.Context, deployment localruntime.Distributi
 	command := exec.CommandContext(ctx, "node", filepath.Join(repository, "tooling/plugins/build-packages.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
-}
-
-func tempRuntimeDirectory(t *testing.T) string {
-	t.Helper()
-	// The runner's Unix endpoint has a platform pathname limit independent
-	// of the full integration test and subtest names.
-	directory, err := os.MkdirTemp("", "flame-integration-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if entry.IsDir() {
-				return os.Chmod(path, 0700)
-			}
-			return nil
-		}); err != nil {
-			t.Error(err)
-		}
-		if err := os.RemoveAll(directory); err != nil {
-			t.Error(err)
-		}
-	})
-	return directory
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -100,7 +101,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 		{name: "rejected", method: delivery.SkillsProposalsReject},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			home, runnerDir := testsupport.TempDirectory(t), testsupport.TempDirectory(t)
+			home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 			testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 			command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestSkillReviewCrashChild$", "-test.timeout=35s")
 			command.Env = testsupport.CrashHelperEnvironment(t, skillReviewCrashHome+"="+home,

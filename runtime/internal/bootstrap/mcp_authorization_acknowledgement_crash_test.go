@@ -18,6 +18,7 @@ import (
 	connectormcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcpconnector/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/process"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -281,7 +282,7 @@ func authorizationCrashStore(t *testing.T, path string) *sql.DB {
 
 func crashMCPAuthorization(t *testing.T, childTest string) (home, runnerDir string) {
 	t.Helper()
-	home, runnerDir = testsupport.TempDirectory(t), testsupport.TempDirectory(t)
+	home, runnerDir = disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+childTest+"$", "-test.timeout=35s")

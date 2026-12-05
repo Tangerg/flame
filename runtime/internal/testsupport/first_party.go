@@ -3,15 +3,14 @@ package testsupport
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
 const nodeExecutable = "node"
@@ -48,37 +47,10 @@ func PrepareNode(ctx context.Context, deployment localruntime.Distribution) erro
 	return command.Run()
 }
 
-func TempDirectory(t testing.TB) string {
-	t.Helper()
-	// Runtime companions use Unix sockets whose sockaddr capacity includes
-	// the full data-directory path, including the fixture's parent name.
-	directory, err := os.MkdirTemp("", "flame-test-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if entry.IsDir() {
-				return os.Chmod(path, filesystem.PrivateDirectoryMode)
-			}
-			return nil
-		}); err != nil {
-			t.Error(err)
-		}
-		if err := os.RemoveAll(directory); err != nil {
-			t.Error(err)
-		}
-	})
-	return directory
-}
-
 func CrashHelperEnvironment(t testing.TB, entries ...string) []string {
 	t.Helper()
 	// A helper killed at a crash cut never runs its own temporary-file cleanups.
-	env := append(os.Environ(), "TMPDIR="+TempDirectory(t))
+	env := append(os.Environ(), "TMPDIR="+disttest.TempDirectory(t))
 	return append(env, entries...)
 }
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
 func TestRuntimeRestartPreservesMCPResourceChanges(t *testing.T) {
@@ -137,9 +137,9 @@ func isolatedMCPRuntimeConfig(t *testing.T) Config {
 		t.Setenv(name, "")
 	}
 	return Config{
-		DataDirectory:        testsupport.TempDirectory(t),
-		DefaultWorkspacePath: testsupport.TempDirectory(t),
-		UserHomePath:         testsupport.TempDirectory(t),
-		ConfigDirectories:    []string{testsupport.TempDirectory(t)},
+		DataDirectory:        disttest.TempDirectory(t),
+		DefaultWorkspacePath: disttest.TempDirectory(t),
+		UserHomePath:         disttest.TempDirectory(t),
+		ConfigDirectories:    []string{disttest.TempDirectory(t)},
 	}
 }

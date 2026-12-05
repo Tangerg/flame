@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -106,7 +107,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	upstream := newHeldMCPReconnect(t, restoredTool)
 	defer upstream.release()
 
-	runnerDir := testsupport.TempDirectory(t)
+	runnerDir := disttest.TempDirectory(t)
 	runner := testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	probe := filepath.Join(t.TempDir(), "unrelated-run")
 	home, stores := acceptedCrashStores(t, crashAtAcceptance,

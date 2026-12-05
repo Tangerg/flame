@@ -10,12 +10,12 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
-	t.Setenv("FLAME_HOME", testsupport.TempDirectory(t))
+	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
 	model := newLifecycleModel()
 	host, api := openProtocolRuntime(t, model)
 	poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "goals"))

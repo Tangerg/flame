@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/config"
@@ -51,7 +52,7 @@ func testDistributionPreset(t *testing.T) distributionPreset {
 
 func protocolRuntimeConfig(t *testing.T, stores *persistence.Bundle, model chat.Model) assemblyConfig {
 	t.Helper()
-	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), testsupport.TempDirectory(t))
+	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), disttest.TempDirectory(t))
 	return protocolRuntimeConfigWithRunner(t, stores, model, runner)
 }
 

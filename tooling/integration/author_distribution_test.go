@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/tooling/internal/firstparty"
 
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
@@ -112,7 +113,7 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 			t.Fatal("portable author artifact differs from its manifest identity")
 		}
 	}
-	cfg := flameruntime.Config{DataDirectory: tempRuntimeDirectory(t), UserHomePath: tempRuntimeDirectory(t), ConfigDirectories: []string{tempRuntimeDirectory(t)}}
+	cfg := flameruntime.Config{DataDirectory: disttest.TempDirectory(t), UserHomePath: disttest.TempDirectory(t), ConfigDirectories: []string{disttest.TempDirectory(t)}}
 	host, err := flameruntime.Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)

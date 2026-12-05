@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *testing.T) {
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: testsupport.TempDirectory(t), ValidateDirectory: persistencefixture.UnleasedDirectory})
+	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: disttest.TempDirectory(t), ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +35,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog := filepath.Join(testsupport.TempDirectory(t), "catalog")
+	catalog := filepath.Join(disttest.TempDirectory(t), "catalog")
 	if err := os.Mkdir(catalog, 0700); err != nil {
 		t.Fatal(err)
 	}

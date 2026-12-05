@@ -19,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/runmaintenance"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -188,7 +189,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 	}
 	for _, cut := range []string{rootCompletionTx, rootCompletionMaintain, rootCompletionCancel, rootCompletionLateClaim} {
 		t.Run(cut, func(t *testing.T) {
-			home := testsupport.TempDirectory(t)
+			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
 			maintenance := make(chan maintenanceEvent, 1)
 			var maintenanceCalls atomic.Int32

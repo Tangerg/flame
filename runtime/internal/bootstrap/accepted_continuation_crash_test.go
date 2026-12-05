@@ -15,6 +15,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -78,7 +79,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	}
 	runnerDir := os.Getenv(acceptedCrashMCPRunnerEnv)
 	if runnerDir == "" {
-		runnerDir = testsupport.TempDirectory(t)
+		runnerDir = disttest.TempDirectory(t)
 	}
 	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
@@ -333,7 +334,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 
 func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint, environment ...string) (string, *persistence.Bundle) {
 	t.Helper()
-	home := testsupport.TempDirectory(t)
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
