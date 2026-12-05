@@ -15,7 +15,7 @@ import (
 )
 
 func TestDiffComponentUsesCanonicalWorkspaceReadsAndWithdrawalPreservesFiles(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	root := cfg.defaultWorkspacePath
 	git := func(args ...string) {
 		t.Helper()

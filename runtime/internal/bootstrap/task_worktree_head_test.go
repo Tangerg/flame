@@ -32,7 +32,7 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
@@ -100,7 +100,7 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 func TestTaskWorktreeHandoffTargetsTheOriginalCheckoutHead(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	parent := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{

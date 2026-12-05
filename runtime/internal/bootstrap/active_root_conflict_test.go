@@ -15,7 +15,7 @@ import (
 )
 
 func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
-	cfg := runtimeConfigWithRequiredDeps(t)
+	cfg := testRuntimeConfig(t)
 	instance := poMCPOpen(t, cfg)
 	ctx := t.Context()
 	session, err := instance.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Run conflict"})

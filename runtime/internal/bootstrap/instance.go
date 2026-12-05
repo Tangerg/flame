@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 
@@ -80,15 +79,20 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 		}
 	}()
 
-	providers, err := seedSettings(ctx, stores, settings)
+	assemblyConfig, err := composeConfig(settings, stores, buildID, deployment, preset)
 	if err != nil {
+		return nil, config.Settings{}, err
+	}
+	if err := seedConfiguredProvider(ctx, stores.Providers, settings); err != nil {
+		return nil, config.Settings{}, err
+	}
+	if err := seedUtilityRole(ctx, stores.UtilityRole, settings); err != nil {
 		return nil, config.Settings{}, err
 	}
 	processRunner, err := managed.NewDaemon(deployment.RunnerExecutable(), filepath.Join(cfg.DataDirectory, "runner"), runnerStartTimeout)
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
-	assemblyConfig := composeConfig(settings, stores, providers, buildID, deployment, preset)
 	assemblyConfig.processRunner = processRunner
 	assemblyConfig.closeProcessRunner = processRunner.Close
 	assemblyConfig.initializeDistribution = true
@@ -156,20 +160,6 @@ func BuildVersion() string {
 		return developmentVersion
 	}
 	return info.Main.Version
-}
-
-func seedSettings(ctx context.Context, stores *persistence.Bundle, settings config.Settings) (models.ProviderRegistry, error) {
-	if err := seedConfiguredProvider(ctx, stores.Providers, settings); err != nil {
-		return nil, err
-	}
-	providers, err := providerRegistry(stores.Providers, settings)
-	if err != nil {
-		return nil, err
-	}
-	if err := seedUtilityRole(ctx, stores.UtilityRole, settings); err != nil {
-		return nil, err
-	}
-	return providers, nil
 }
 
 func (i InstanceConfig) serverInfo() protocol.ServerInfo {

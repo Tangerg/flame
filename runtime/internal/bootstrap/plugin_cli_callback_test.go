@@ -17,7 +17,7 @@ import (
 )
 
 func TestExecutableCLIPluginCommandCallsTheHostWithoutAPage(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}

@@ -14,7 +14,7 @@ import (
 func TestClientComponentsRemainAvailableWithoutBackend(t *testing.T) {
 	for _, name := range []string{"diagnostics", "icon-gallery", "skills"} {
 		t.Run(name, func(t *testing.T) {
-			r := poMCPOpen(t, poMCPConfig(t))
+			r := poMCPOpen(t, testRuntimeConfig(t))
 			source := filepath.Join(firstPartyPackages, name)
 			installed := r.installAndInspect(source, "install")
 			if len(installed.Selected.Diagnostics) != 0 {

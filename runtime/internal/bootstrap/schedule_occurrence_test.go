@@ -48,7 +48,7 @@ func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
 }
 
 func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	r.poMCPTools(&protocol.MCPServerID{
@@ -123,7 +123,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 
 func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, restart bool) {
 	t.Helper()
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{

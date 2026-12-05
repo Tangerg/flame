@@ -127,7 +127,7 @@ func testReviewReceiptHistoryEntrances(t *testing.T, updateInput, expected strin
 	}
 	authorPluginPackage(t, source)
 	client := reviewRefusalChat(t, updateInput)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)

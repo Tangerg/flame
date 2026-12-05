@@ -47,7 +47,7 @@ func openResearchFixture(t *testing.T) *researchFixture {
 	}
 	provider := httptest.NewServer(kb)
 	t.Cleanup(provider.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.distribution.WorkspaceTools = workspaceToolsReadOnly
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = nil

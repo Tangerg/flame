@@ -18,7 +18,7 @@ import (
 func TestTaskWorktreeReleaseUsesItsOwnGitRegistration(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	parent := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -68,7 +68,7 @@ func TestTaskWorktreeReleaseRemovesRegistrationWithoutCheckout(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
 	git("config", "worktree.useRelativePaths", "true")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -100,7 +100,7 @@ func TestTaskWorktreeReleaseRemovesRegistrationWithoutCheckout(t *testing.T) {
 func TestTaskWorktreeReleaseReceiptIgnoresFilesOutsideCheckout(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -130,7 +130,7 @@ func TestTaskWorktreeReleaseReceiptIgnoresFilesOutsideCheckout(t *testing.T) {
 		t.Errorf("unrelated folder metadata = %q, %v; want %q", got, err, contents)
 	}
 
-	r = restartTaskWorktreeRuntime(t, r, cfg)
+	r = reopenPluginRuntime(t, r, &cfg)
 	replayed := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesRelease, request, options)
 	if replayed.Failure != nil || !reflect.DeepEqual(replayed.Value, result.Value) {
 		t.Fatalf("cold replay of the original release = %+v, %v; want %+v", replayed.Value, replayed.Failure, result.Value)
@@ -140,7 +140,7 @@ func TestTaskWorktreeReleaseReceiptIgnoresFilesOutsideCheckout(t *testing.T) {
 func TestTaskWorktreeReleaseProtectsSessionBoundThroughCaseAlias(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -178,7 +178,7 @@ func TestTaskWorktreeReleaseProtectsSessionBoundThroughCaseAlias(t *testing.T) {
 func TestTaskWorktreeReleaseProtectsSessionWhoseDirectoryWasRetargeted(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -228,7 +228,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 	}
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
@@ -320,7 +320,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 func TestTaskWorktreeForkCannotInheritReleasedWorkspace(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	type pauseForkSnapshot struct{}
 	captured := make(chan struct{})

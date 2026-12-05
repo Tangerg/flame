@@ -8,14 +8,12 @@ import (
 
 	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 )
 
 func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 	source, _ := managedMessageLossPackage(t, "memory", "flame.memory/add.v3", "request")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
@@ -37,28 +35,6 @@ func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 		t.Fatalf("receipt lookup executed the original mutation: %+v", page.Data)
 	}
 	assertUnresolvedInstallationIsHeld(t, r, installed)
-}
-
-func reopenPluginRuntime(t *testing.T, r *poMCPRuntime, cfg *assemblyConfig) *poMCPRuntime {
-	t.Helper()
-	r.close()
-	reopenPluginStores(t, cfg)
-	return poMCPOpen(t, *cfg)
-}
-
-func reopenPluginStores(t *testing.T, cfg *assemblyConfig) {
-	t.Helper()
-	directory := cfg.stores.DataDirectory
-	if err := cfg.stores.Close(); err != nil {
-		t.Fatal(err)
-	}
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: directory, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = stores.Close() })
-	cfg.stores = stores
-	cfg.providerRegistry = stores.Providers
 }
 
 func stageCommandReplacement(t *testing.T, r *poMCPRuntime, installed *protocol.PluginInstallation, source string) *protocol.PluginInstallation {
@@ -85,7 +61,7 @@ func stageCommandReplacement(t *testing.T, r *poMCPRuntime, installed *protocol.
 }
 
 func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "memory")
 	first := poMCPActivate(r, source)

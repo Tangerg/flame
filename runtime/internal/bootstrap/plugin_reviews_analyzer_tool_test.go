@@ -15,7 +15,7 @@ import (
 )
 
 func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	model := delegateRestartModel{chat.ModelFunc(analyzeReviewScript)}
 	client, err := chatclient.New(model)
 	if err != nil {

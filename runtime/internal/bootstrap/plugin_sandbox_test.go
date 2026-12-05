@@ -65,7 +65,7 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)

@@ -35,7 +35,7 @@ func TestWorkspaceGitDiffKeepsOtherFilesWhenPatchTextHasLegacyEncoding(t *testin
 	write(legacy, "caf\xe9,2\n")
 	write(unicode, "茶,2\n")
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	rpc, err := runtimehttp.NewRPCHandler(r.Endpoint())
@@ -105,7 +105,7 @@ func TestWorkspaceGitDiffRecognizesTheStoredLFSContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	workspace := protocol.WorkspaceRef{Path: nested}
@@ -151,7 +151,7 @@ func TestWorkspaceChangesUseTheSameGitComparisonAsDiff(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			cfg.defaultWorkspacePath = source
 			r := poMCPOpen(t, cfg)
 			workspace := protocol.WorkspaceRef{Path: source}
@@ -197,7 +197,7 @@ func TestWorkspaceGitComparisonKeepsLinkedSplitIndexUntouched(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = checkout
 	r := poMCPOpen(t, cfg)
 	visual := r.must(delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
@@ -250,7 +250,7 @@ func TestWorkspaceGitDiffPreservesFileIdentities(t *testing.T) {
 	write(binary, "\x00updated asset\n")
 	write(untracked, "new draft\n")
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	workspace := protocol.WorkspaceRef{Path: source}
@@ -307,7 +307,7 @@ func TestWorkspaceGitDiffProjectsTypeChangesAsOneFile(t *testing.T) {
 		t.Fatalf("Git changes = %q; want one type change for %q", got, name)
 	}
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	request := protocol.GetDiffRequest{Workspace: protocol.WorkspaceRef{Path: source}, Format: protocol.DiffFormatRows}

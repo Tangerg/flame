@@ -17,7 +17,7 @@ import (
 func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {
 	source, withheld := connectorWithLostFinish(t)
 	remote := poMCPRemote(t, "record")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	server := r.createUserServer(protocol.MCPServerCandidate{

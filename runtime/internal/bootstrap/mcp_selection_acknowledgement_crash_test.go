@@ -46,7 +46,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := poMCPOpen(t, externalMCPRestartConfig(t, home, os.Getenv(selectionAckRunner)))
+	r := poMCPOpen(t, testRuntimeConfigAt(t, home, os.Getenv(selectionAckRunner)))
 	original := installExternalConnector(r)
 	if err := os.WriteFile(filepath.Join(home, selectionAckPrevious), []byte(original.ID), 0600); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 	if err := json.Unmarshal(payload, &captured, json.RejectUnknownMembers(true)); err != nil || captured.Value.Role != mcpconnector.Reference {
 		t.Fatalf("unexpected candidate receipt: %+v, %v", captured.Value, err)
 	}
-	r := poMCPOpen(t, externalMCPRestartConfig(t, home, runnerDir))
+	r := poMCPOpen(t, testRuntimeConfigAt(t, home, runnerDir))
 	selections := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.Page[protocol.PluginProviderSelection])
 	if len(selections.Data) != 1 || selections.Data[0].InstallationID != string(previous) {
 		t.Fatalf("a choice escaped its acknowledgement transaction: %+v; previous=%s", selections.Data, previous)
@@ -105,7 +105,7 @@ func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 
 func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	remote := poMCPRemote(t, "record")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	original := installExternalConnector(r)
 	replacement := enableReplacementConnector(r)

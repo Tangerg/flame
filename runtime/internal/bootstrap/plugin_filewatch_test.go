@@ -31,7 +31,7 @@ func TestFilewatchInstalledIngressReconcilesLostOpeningAcrossDisableAndRestart(t
 
 func testFilewatchRetry(t *testing.T, follow bool) {
 	t.Helper()
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	var calls atomic.Int32
 	var input atomic.Value
 	input.Store("")

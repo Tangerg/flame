@@ -55,7 +55,7 @@ func installedCapabilityRequests(t *testing.T, installation *protocol.PluginInst
 }
 
 func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	request := knowledgebaseRequests(t, installed)
 	for _, tc := range []struct {
@@ -100,7 +100,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	kb.toolOutput.Store("")
 	provider := httptest.NewServer(kb)
 	t.Cleanup(provider.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")

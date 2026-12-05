@@ -13,7 +13,7 @@ import (
 )
 
 func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
-	cfg := runtimeConfigWithRequiredDeps(t)
+	cfg := testRuntimeConfig(t)
 	ctx := t.Context()
 	openedAt := time.Now().UTC()
 	type abandonedTree struct {

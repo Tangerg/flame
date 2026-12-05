@@ -9,7 +9,7 @@ import (
 )
 
 func TestInvalidScheduleDefinitionsReturnReplayableRefusals(t *testing.T) {
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	draft := testsupport.SchedulesDraft{Instructions: "Inspect progress", Cron: "0 9 * * *", TimeZone: "UTC"}

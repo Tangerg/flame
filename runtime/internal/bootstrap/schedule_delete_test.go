@@ -20,7 +20,7 @@ import (
 )
 
 func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	r.poMCPTools(&protocol.MCPServerID{
@@ -67,7 +67,7 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 
 func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	source, evidence := managedMessageLossPackage(t, "schedules", testsupport.SchedulesDeleteV3Method, "response")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{
@@ -151,7 +151,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)

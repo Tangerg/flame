@@ -112,7 +112,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		}
 	}
 	native := seedOpenCodeSession(t, launcher, cwd)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = cwd
 	r := poMCPOpen(t, cfg)
 	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "acp"), "install-acp")

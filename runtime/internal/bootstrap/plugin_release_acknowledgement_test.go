@@ -17,7 +17,7 @@ func releaseChoiceSource(t *testing.T, contents string) (string, framevalue.Dige
 }
 
 func TestPluginStagingCommitsWithItsOriginalAcknowledgement(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	original, _ := releaseChoiceSource(t, "original")
 	installed := r.installAndInspect(original, "install-for-staging")
@@ -54,7 +54,7 @@ func TestPluginStagingCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 }
 
 func TestPluginSelectionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	original, _ := releaseChoiceSource(t, "original")
 	installed := r.installAndInspect(original, "install-for-selection")

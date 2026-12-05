@@ -130,7 +130,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			source.startupStatus.Store(http.StatusOK)
 			trace := httptest.NewServer(source)
 			defer trace.Close()
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			model := delegateRestartModel{chat.ModelFunc(reviewProposalScript)}
 			client, err := chatclient.New(model)
 			if err != nil {

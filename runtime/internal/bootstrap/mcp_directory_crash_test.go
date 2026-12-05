@@ -35,7 +35,7 @@ func TestExternalDirectoryCrashChild(t *testing.T) {
 		}); err != nil {
 		t.Fatal(err)
 	}
-	cfg := externalMCPRestartConfig(t, home, os.Getenv(directoryCrashRunner))
+	cfg := testRuntimeConfigAt(t, home, os.Getenv(directoryCrashRunner))
 	host := poMCPOpen(t, cfg)
 	installExternalConnector(host)
 
@@ -62,7 +62,7 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_mcp_grant_confirmation")
 
-	cfg := externalMCPRestartConfig(t, home, runnerDir)
+	cfg := testRuntimeConfigAt(t, home, runnerDir)
 	restored := poMCPOpen(t, cfg)
 	id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: directoryCrashServer}
 	const newerDescription = "updated after directory recovery"

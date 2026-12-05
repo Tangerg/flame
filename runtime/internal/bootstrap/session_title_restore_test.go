@@ -68,7 +68,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 		}
 	}))
 	t.Cleanup(upstream.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(provider, model)
 	runtime := poMCPOpen(t, cfg)

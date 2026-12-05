@@ -37,7 +37,7 @@ func activateModelProviders(r *poMCPRuntime) *protocol.PluginInstallation {
 }
 
 func TestInstalledModelProviderAbsenceAndDisablementLeaveManagementAvailable(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
 	failed := r.Endpoint().Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "needs a provider"}, protocol.CallMetadata{IdempotencyKey: "without-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
@@ -97,7 +97,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 		http.Error(w, "unexpected replacement provider", 500)
 	}))
 	t.Cleanup(replacement.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "frozen-model")
 	cfg.approvalMode = approval.ModeYolo
@@ -159,7 +159,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 }
 
 func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
 	first := activateModelProviders(r)
@@ -212,7 +212,7 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 		}
 	}))
 	t.Cleanup(upstream.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai", "gpt-5.6-sol")
 	cfg.maintenance = noMaintenance{}
@@ -330,7 +330,7 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 		_, _ = fmt.Fprint(w, "data: {\"id\":\"stream\",\"model\":\"model-test\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"delivered response\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":2,\"total_tokens\":7}}\n\ndata: [DONE]\n\n")
 	}))
 	t.Cleanup(upstream.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, "model-test")
 	cfg.maintenance = noMaintenance{}
@@ -392,7 +392,7 @@ func TestRejectedModelConstructionReleasesItsInstalledHandle(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(upstream.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, "model-test")
 	cfg.maintenance = noMaintenance{}

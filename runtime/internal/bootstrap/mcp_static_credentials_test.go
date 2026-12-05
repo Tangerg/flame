@@ -40,7 +40,7 @@ func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
 				w.WriteHeader(http.StatusUnauthorized)
 			}))
 			t.Cleanup(upstream.Close)
-			r := poMCPOpen(t, poMCPConfig(t))
+			r := poMCPOpen(t, testRuntimeConfig(t))
 			installExternalConnector(r)
 			candidate := protocol.MCPServerCandidate{
 				Name: "credential-fixture", Enabled: true,
@@ -83,7 +83,7 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	t.Cleanup(upstream.Close)
 
 	ctx := t.Context()
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	connector := installExternalConnector(r)
 	installation, err := identity.ParseInstallation(connector.ID)

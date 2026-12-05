@@ -47,7 +47,7 @@ func TestOpeningReportsPromptHookRefusal(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			writeHookSource(t, cfg.userHome, string(document))
 			runtime := poMCPOpen(t, cfg)
 			activateHookProvider(t, runtime.api)

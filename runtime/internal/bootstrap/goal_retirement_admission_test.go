@@ -32,7 +32,7 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))

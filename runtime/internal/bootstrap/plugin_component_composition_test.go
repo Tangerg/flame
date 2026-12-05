@@ -16,7 +16,7 @@ import (
 func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *testing.T) {
 	for _, first := range []string{"consumer", "provider"} {
 		t.Run(first+" first", func(t *testing.T) {
-			r := poMCPOpen(t, poMCPConfig(t))
+			r := poMCPOpen(t, testRuntimeConfig(t))
 			installed := map[string]*protocol.PluginInstallation{}
 			sources := map[string]string{}
 			install := func(name string) {

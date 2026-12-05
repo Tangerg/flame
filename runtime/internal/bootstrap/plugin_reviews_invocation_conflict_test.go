@@ -35,7 +35,7 @@ func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *test
 	}
 	authorPluginPackage(t, source)
 	const input = `{"id":"example-review","expectedRevision":1,"status":"resolved"}`
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = testChatResolver(reviewRefusalChat(t, input))
 	runtime := poMCPOpen(t, cfg)

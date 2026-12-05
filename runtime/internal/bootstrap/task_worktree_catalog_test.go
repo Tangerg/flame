@@ -33,7 +33,7 @@ func TestTaskWorktreeCatalogExcludesRefusedGitRegistrations(t *testing.T) {
 	git("config", section+".smudge", "false")
 	git("config", section+".required", "true")
 	before := git("worktree", "list", "--porcelain")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	ctx := protocolLifecycleContext(t.Context())
@@ -69,7 +69,7 @@ func TestTaskWorktreeCatalogPersistsEscapedSetupOutput(t *testing.T) {
 	}
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	const outputBytes = 3000
@@ -85,7 +85,7 @@ func TestTaskWorktreeCatalogPersistsEscapedSetupOutput(t *testing.T) {
 		t.Fatalf("native setup returned %d bytes starting with %q; want %d control bytes", len(created.Setup.Output), prefix, outputBytes)
 	}
 
-	r = restartTaskWorktreeRuntime(t, r, cfg)
+	r = reopenPluginRuntime(t, r, &cfg)
 	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.Page[protocol.TaskWorktree])
 	if len(catalog.Data) != 1 || !reflect.DeepEqual(catalog.Data[0], *created) {
 		t.Fatal("cold catalog did not preserve the original setup result")
@@ -100,7 +100,7 @@ func TestTaskWorktreeCatalogPersistsEscapedSetupOutput(t *testing.T) {
 func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))

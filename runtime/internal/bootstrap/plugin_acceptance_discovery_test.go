@@ -45,19 +45,11 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	server := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil))
 	t.Cleanup(server.Close)
 
-	cfg := runtimeConfigWithRequiredDeps(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "AGENTS.md"), []byte("Preserve the workspace review instructions.\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_ = filepath.WalkDir(filepath.Join(cfg.stores.DataDirectory, "plugins"), func(path string, entry os.DirEntry, err error) error {
-			if err == nil && entry.IsDir() {
-				return os.Chmod(path, 0700)
-			}
-			return err
-		})
-	})
 
 	var (
 		mu        sync.Mutex
@@ -275,7 +267,7 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 	server := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil))
 	t.Cleanup(server.Close)
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	var (
 		mu     sync.Mutex
 		firsts []*chat.Request

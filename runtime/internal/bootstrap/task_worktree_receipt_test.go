@@ -14,9 +14,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 )
 
 type taskGitBoundary string
@@ -56,7 +54,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 					t.Fatalf("staged material = %q, %v; want %q", body, err, want)
 				}
 			}
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			cfg.defaultWorkspacePath = source
 			armGit := prepareTaskGitBoundary(t, &cfg)
 			r := poMCPOpen(t, cfg)
@@ -121,7 +119,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 				t.Fatalf("the accepted operation did not settle: %v", initial.Failure)
 			}
 
-			r = restartTaskWorktreeRuntime(t, r, cfg)
+			r = reopenPluginRuntime(t, r, &cfg)
 
 			retry, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 			defer stop()
@@ -159,7 +157,7 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 		t.Run(string(boundary), func(t *testing.T) {
 			source, git := taskWorktreeTestRepository(t)
 			git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			cfg.defaultWorkspacePath = source
 			armGit := prepareTaskGitBoundary(t, &cfg)
 			r := poMCPOpen(t, cfg)
@@ -209,7 +207,7 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 				t.Errorf("the registered checkout did not produce a receipt: %v", initial.Failure)
 			}
 
-			r = restartTaskWorktreeRuntime(t, r, cfg)
+			r = reopenPluginRuntime(t, r, &cfg)
 			retry, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
 			defer stop()
 			result := r.Endpoint().Invoke(retry, delivery.TaskWorktreesCreate, request, options)
@@ -235,7 +233,7 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 	}
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "task source base")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
@@ -278,7 +276,7 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 		t.Fatalf("child registration lost its captured source and commit: %+v; parent = %+v", child, parent)
 	}
 
-	r = restartTaskWorktreeRuntime(t, r, cfg)
+	r = reopenPluginRuntime(t, r, &cfg)
 	replayed := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesCreate, request, options)
 	if replayed.Failure != nil || !reflect.DeepEqual(replayed.Value, initial.Value) {
 		t.Fatalf("replay after source release = %+v, %v; want %+v", replayed.Value, replayed.Failure, initial.Value)
@@ -287,23 +285,6 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 		!strings.Contains(registrations, "worktree "+child.Workspace.Path+"\n") {
 		t.Fatalf("the original command did not leave exactly one child registration: %s", registrations)
 	}
-}
-
-func restartTaskWorktreeRuntime(t *testing.T, r *poMCPRuntime, cfg assemblyConfig) *poMCPRuntime {
-	t.Helper()
-	r.close()
-	if err := cfg.stores.Close(); err != nil {
-		t.Fatal(err)
-	}
-	stores, err := persistence.Open(t.Context(), persistence.Config{
-		DataDirectory: cfg.stores.DataDirectory, ValidateDirectory: persistencefixture.UnleasedDirectory,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = stores.Close() })
-	cfg.stores, cfg.providerRegistry = stores, stores.Providers
-	return poMCPOpen(t, cfg)
 }
 
 func prepareTaskGitBoundary(t *testing.T, cfg *assemblyConfig) func(taskGitBoundary) (string, string) {

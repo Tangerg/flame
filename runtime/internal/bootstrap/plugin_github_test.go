@@ -33,7 +33,7 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)

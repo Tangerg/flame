@@ -172,7 +172,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeBalanced
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
@@ -243,7 +243,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = testChatResolver(client)
 	workspace := cfg.defaultWorkspacePath

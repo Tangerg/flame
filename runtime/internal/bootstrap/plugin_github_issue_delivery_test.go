@@ -48,7 +48,7 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	t.Cleanup(api.Close)
 	source := githubIssueFixturePackage(t, api.URL, origin)
 	port := githubIssueFixturePort(t)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	var modelCalls atomic.Int32
 	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -157,7 +157,7 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	}
 	fixture.reconcileSecond.Store(true)
 	r.close()
-	reopenPluginStores(t, &cfg)
+	reopenTestStores(t, &cfg)
 	fault.allowRecovery.Store(true)
 	r = poMCPOpenWithCallbackRPC(t, cfg, fault.wrap)
 	waitForConnector()

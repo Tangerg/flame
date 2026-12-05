@@ -75,7 +75,7 @@ func TestTaskWorktreeSetupKeepsOtherTasksAvailable(t *testing.T) {
 	}
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial snapshot")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 
@@ -141,7 +141,7 @@ func TestTaskWorktreeCreateRecoversReceiptAfterSetupCancellation(t *testing.T) {
 	}
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial snapshot")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 

@@ -31,7 +31,7 @@ func TestWorkspaceFileListsUseTheSelectedGitRepository(t *testing.T) {
 	}
 	git("-C", nested, "add", "--", owned, rules)
 	git("-C", nested, "commit", "--quiet", "-m", "nested checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	ctx := protocolLifecycleContext(t.Context())
@@ -81,7 +81,7 @@ func TestWorkspaceDirectoryListingTreatsNamesAsLiteralPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	page, err := r.api.ListWorkspaceFiles(protocolLifecycleContext(t.Context()), protocol.ListFilesRequest{

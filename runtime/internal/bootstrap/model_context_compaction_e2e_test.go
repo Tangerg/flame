@@ -42,14 +42,13 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := composeConfig(
+	cfg := testsupport.Must(composeConfig(
 		config.Settings{DefaultSelection: testsupport.MustModelSelection("anthropic", "claude-test")},
 		stores,
-		stores.Providers,
 		"sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		testsupport.CurrentDistribution(t),
 		testDistributionPreset(t),
-	)
+	))
 	cfg.modelProviders = testChatResolver(client)
 	cfg.userHome = home
 	cfg.defaultWorkspacePath = home

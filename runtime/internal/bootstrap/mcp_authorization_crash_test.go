@@ -12,10 +12,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 )
 
@@ -23,26 +21,12 @@ const externalAuthorizationCrashHome = "FLAME_TEST_MCP_AUTH_CRASH_HOME"
 const externalAuthorizationCrashRunner = "FLAME_TEST_MCP_AUTH_CRASH_RUNNER"
 const externalAuthorizationCrashEndpoint = "FLAME_TEST_MCP_AUTH_CRASH_ENDPOINT"
 
-func externalMCPRestartConfig(t *testing.T, data, runnerDir string) assemblyConfig {
-	t.Helper()
-	cfg := poMCPConfig(t)
-	store, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: data, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, runnerDir)
-	cfg.stores = store
-	cfg.providerRegistry = store.Providers
-	return cfg
-}
-
 func TestExternalAuthorizationCrashChild(t *testing.T) {
 	data := os.Getenv(externalAuthorizationCrashHome)
 	if data == "" {
 		return
 	}
-	cfg := externalMCPRestartConfig(t, data, os.Getenv(externalAuthorizationCrashRunner))
+	cfg := testRuntimeConfigAt(t, data, os.Getenv(externalAuthorizationCrashRunner))
 	r := poMCPOpen(t, cfg)
 	installExternalConnector(r)
 	serverID := r.createUserServer(protocol.MCPServerCandidate{
@@ -117,7 +101,7 @@ func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := externalMCPRestartConfig(t, data, runnerDir)
+	cfg := testRuntimeConfigAt(t, data, runnerDir)
 	restored := poMCPOpen(t, cfg)
 	attempt := awaitMCPAuthorization(t, restored, string(id))
 	if attempt.Status.Type != protocol.MCPAuthorizationAttemptUnconfirmed || attempt.FinishedAt == nil {

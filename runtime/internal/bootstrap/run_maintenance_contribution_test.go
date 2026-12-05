@@ -36,7 +36,7 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	t.Cleanup(sink.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	runtime := poMCPOpen(t, cfg)
 	contract, err := runmaintenance.Contract()
 	if err != nil {

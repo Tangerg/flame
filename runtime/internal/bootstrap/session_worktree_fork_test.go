@@ -32,7 +32,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	}
 	git("add", ".")
 	git("commit", "--quiet", "-m", "initial snapshot")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{

@@ -15,7 +15,7 @@ import (
 )
 
 func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetime(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	activate := func(source, key string) *protocol.PluginInstallation {
 		t.Helper()

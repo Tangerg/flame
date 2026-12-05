@@ -93,7 +93,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	}))
 	t.Cleanup(trace.Close)
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, modelID)
 	runtime := poMCPOpen(t, cfg)

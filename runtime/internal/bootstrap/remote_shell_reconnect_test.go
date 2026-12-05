@@ -55,7 +55,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(*call))
 		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
 	})}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.distribution.Shell = shell
 	client, err := chatclient.New(model)
 	if err != nil {

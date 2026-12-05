@@ -196,7 +196,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 func TestSkillReviewsRequireCallerIdentity(t *testing.T) {
 	for _, method := range []delivery.Name{delivery.SkillsProposalsApprove, delivery.SkillsProposalsReject} {
 		t.Run(method.String(), func(t *testing.T) {
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			cfg.skillsUserDir = filepath.Join(cfg.stores.DataDirectory, "skills")
 			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
@@ -220,7 +220,7 @@ func TestSkillReviewsRequireCallerIdentity(t *testing.T) {
 }
 
 func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	home := cfg.stores.DataDirectory
 	cfg.skillsUserDir = filepath.Join(home, "skills")
 	r := poMCPOpen(t, cfg)
@@ -279,7 +279,7 @@ func stageSkillReview(t *testing.T, r *poMCPRuntime, cfg assemblyConfig, key, in
 
 func skillReviewCrashConfig(t *testing.T, home, runnerDir string) assemblyConfig {
 	t.Helper()
-	cfg := externalMCPRestartConfig(t, home, runnerDir)
+	cfg := testRuntimeConfigAt(t, home, runnerDir)
 	cfg.userHome = cfg.stores.DataDirectory
 	cfg.defaultWorkspacePath = cfg.stores.DataDirectory
 	cfg.skillsUserDir = filepath.Join(cfg.stores.DataDirectory, "skills")

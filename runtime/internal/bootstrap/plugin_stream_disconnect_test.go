@@ -48,7 +48,7 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer trace.Close()
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	defer r.close()
 	installed := installCallContributor(t, r, binary, "stream-drop", trace.URL, contract)
 	request := protocol.CallPluginRequest{

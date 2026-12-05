@@ -37,7 +37,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 		memoryFact: memoryFact, skillDocument: skillDocument,
 	}
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	client, err := chatclient.New(model)
 	if err != nil {
 		t.Fatal(err)

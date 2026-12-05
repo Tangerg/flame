@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/sdk/go/managed"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -50,24 +51,29 @@ func testDistributionPreset(t *testing.T) distributionPreset {
 
 func protocolRuntimeConfig(t *testing.T, stores *persistence.Bundle, model chat.Model) assemblyConfig {
 	t.Helper()
+	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), testsupport.TempDirectory(t))
+	return protocolRuntimeConfigWithRunner(t, stores, model, runner)
+}
+
+func protocolRuntimeConfigWithRunner(t *testing.T, stores *persistence.Bundle, model chat.Model, runner *managed.Supervisor) assemblyConfig {
+	t.Helper()
 	client, err := chatclient.New(model)
 	if err != nil {
 		_ = stores.Close()
 		t.Fatalf("build chat client: %v", err)
 	}
-	cfg := composeConfig(
+	cfg := testsupport.Must(composeConfig(
 		config.Settings{DefaultSelection: testsupport.MustModelSelection("anthropic", "claude-test")},
 		stores,
-		stores.Providers,
 		"sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		testsupport.CurrentDistribution(t),
 		testDistributionPreset(t),
-	)
+	))
 	cfg.modelProviders = testChatResolver(client)
 	cfg.userHome = stores.DataDirectory
 	cfg.defaultWorkspacePath = stores.DataDirectory
 	cfg.maintenance = noMaintenance{}
-	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, testsupport.TempDirectory(t))
+	cfg.processRunner = runner
 	return cfg
 }
 

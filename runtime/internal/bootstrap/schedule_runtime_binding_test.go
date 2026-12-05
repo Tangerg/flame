@@ -34,7 +34,7 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	}
 	authorPluginPackage(t, source)
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	var unavailable atomic.Bool
 	var withheld atomic.Int64
 	method := runtimehttp.Contract().Headers.Method

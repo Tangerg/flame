@@ -34,7 +34,7 @@ func TestPluginEnablementAcknowledgementCrashChild(t *testing.T) {
 		}); err != nil {
 		t.Fatal(err)
 	}
-	r := poMCPOpen(t, externalMCPRestartConfig(t, home, os.Getenv(pluginEnablementCrashRunner)))
+	r := poMCPOpen(t, testRuntimeConfigAt(t, home, os.Getenv(pluginEnablementCrashRunner)))
 	installed := installExternalConnector(r)
 	if err := os.WriteFile(filepath.Join(home, pluginEnablementFixture), []byte(installed.ID), 0o600); err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestPluginEnablementCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := string(savedID)
-	r := poMCPOpen(t, externalMCPRestartConfig(t, home, runnerDir))
+	r := poMCPOpen(t, testRuntimeConfigAt(t, home, runnerDir))
 	requireEnabled := func(want bool) {
 		t.Helper()
 		if installation := r.pluginInstallation(id); installation.Enabled != want {
@@ -94,7 +94,7 @@ func TestPluginEnablementCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 }
 
 func TestPluginEnablementReturnsTheDecisionAfterFrameConfirmationFails(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	id := installExternalConnector(r).ID
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_plugin_enablement_confirmation

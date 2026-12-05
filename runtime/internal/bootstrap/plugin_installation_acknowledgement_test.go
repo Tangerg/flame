@@ -11,7 +11,7 @@ import (
 )
 
 func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	source, digest := releaseChoiceSource(t, "installation receipt")
 	request := protocol.InstallPluginRequest{Source: source}
@@ -48,7 +48,7 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 }
 
 func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	const server = "reviews"
 	source := poMCPPackage(t, map[string]string{

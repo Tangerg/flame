@@ -11,7 +11,7 @@ import (
 )
 
 func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "guardrails"))
 	contract, err := pluginsdk.ModelInputContract()

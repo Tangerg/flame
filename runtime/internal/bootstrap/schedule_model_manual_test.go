@@ -40,7 +40,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders, cfg.approvalMode = testChatResolver(client), approval.ModeYolo
 	var r *poMCPRuntime
 	var opening <-chan protocol.StartRunResponse

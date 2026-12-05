@@ -17,7 +17,7 @@ import (
 )
 
 func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.T) {
-	runtime := poMCPOpen(t, poMCPConfig(t))
+	runtime := poMCPOpen(t, testRuntimeConfig(t))
 	defer runtime.close()
 	installed := poMCPActivate(runtime, reviewExamplePackage(t))
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}

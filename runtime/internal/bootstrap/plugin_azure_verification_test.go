@@ -58,7 +58,7 @@ func TestAzureProviderVerifiesTheResourceAndRunsTheSelectedDeployment(t *testing
 		}
 	}))
 	t.Cleanup(upstream.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, deployment)
 	cfg.maintenance = noMaintenance{}
@@ -113,7 +113,7 @@ func TestAzureDeploymentDirectoryMatchesCanonicalResource(t *testing.T) {
 	const deployment = "team-chat"
 	const declaredResource = "https://MODEL-GATEWAY.example:443/team/openai/v1"
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	runtime := poMCPOpen(t, cfg)
 	installed := activateModelProviders(runtime)

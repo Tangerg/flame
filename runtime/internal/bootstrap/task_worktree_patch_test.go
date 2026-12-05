@@ -29,7 +29,7 @@ func TestTaskWorktreeHandoffComparesRecreatedPathsOnce(t *testing.T) {
 	}
 	git("add", ".")
 	git("commit", "--quiet", "-m", "original material")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -84,7 +84,7 @@ func TestTaskWorktreeHandoffComparesRecreatedPathsOnce(t *testing.T) {
 func TestTaskWorktreePreviewReportsPatchCapacity(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -122,7 +122,7 @@ func TestTaskWorktreeHandoffRequiresALosslessPreview(t *testing.T) {
 	write(source, ".gitattributes", binaryFile+" -diff\n")
 	git("add", ".")
 	git("commit", "--quiet", "-m", "handoff material")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -163,7 +163,7 @@ func TestTaskWorktreeHandoffRequiresALosslessPreview(t *testing.T) {
 func TestWorkspacePatchRefusesUntrackedRepository(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
@@ -212,7 +212,7 @@ func TestWorkspacePatchReportsAFileRemovedDuringRead(t *testing.T) {
 	}
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)

@@ -21,7 +21,7 @@ import (
 )
 
 func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
@@ -67,7 +67,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, source)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	var closeConnections func(context.Context) error
 	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
 		environment, err := buildToolEnvironment(ctx, deps)

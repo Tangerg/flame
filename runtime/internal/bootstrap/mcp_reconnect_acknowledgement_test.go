@@ -47,7 +47,7 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	host := poMCPOpen(t, cfg)
 	installExternalConnector(host)
 	serverID := host.createUserServer(protocol.MCPServerCandidate{

@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -43,7 +44,7 @@ func taskWorktreeTestRepository(t *testing.T) (string, func(...string) string) {
 func TestTaskWorktreeWritesRequireCallerIdentity(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "original checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	withoutKey := func(method delivery.Name, input any) {
@@ -98,7 +99,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	git("commit", "--quiet", "-m", "initial snapshot")
 	base := git("rev-parse", "HEAD")
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	gitProgram, err := exec.LookPath("git")
 	if err != nil {
@@ -200,8 +201,12 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 		t.Fatal("parallel worktrees reused an independent verification")
 	}
 
-	r = restartTaskWorktreeRuntime(t, r, cfg)
+	r = reopenPluginRuntime(t, r, &cfg)
 	for _, want := range []*protocol.Session{first, second} {
+		persisted, err := cfg.stores.Sessions.Get(ctx, testsupport.MustSessionID(want.ID))
+		if err != nil || persisted.Workspace().Path() != want.Workspace.Ref.Path {
+			t.Fatalf("reopened SQLite session workspace = %q, %v; want %q", persisted.Workspace().Path(), err, want.Workspace.Ref.Path)
+		}
 		found := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: want.ID}, "").(*protocol.Session)
 		if found.Workspace != want.Workspace {
 			t.Fatalf("restart changed the session workspace: %+v", found.Workspace)
@@ -281,7 +286,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 func TestTaskWorktreeReleasePreservesMovedRegistrationAndReplacements(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial snapshot")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 
@@ -348,7 +353,7 @@ func TestTaskWorktreePreviewDoesNotNeedMutationAdmission(t *testing.T) {
 	}
 	git("add", name)
 	git("commit", "--quiet", "-m", "initial checkout")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{

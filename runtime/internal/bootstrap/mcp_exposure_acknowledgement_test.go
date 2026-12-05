@@ -15,7 +15,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 	const toolName = "record"
 	const disableKey = "disable-original-tool"
 	remote := poMCPRemote(t, toolName)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	instance := assembleTestRuntime(t, cfg)
 	host := &poMCPRuntime{t: t, Instance: instance}
 	t.Cleanup(host.close)

@@ -26,7 +26,7 @@ import (
 )
 
 func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	active := filepath.Join(cfg.skillsUserDir, "verify", "SKILL.md")
 	if err := os.MkdirAll(filepath.Dir(active), 0700); err != nil {
 		t.Fatal(err)

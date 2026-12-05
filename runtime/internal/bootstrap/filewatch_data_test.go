@@ -33,7 +33,7 @@ import (
 )
 
 func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	model := &filewatchDataModel{}
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(model.call)})

@@ -74,7 +74,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 			t.Fatalf("expected multiple embedding batches covering the complete source, got %d batches", len(writes))
 		}
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.approvalMode = approval.ModeYolo
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")

@@ -79,16 +79,8 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := runtimeConfigWithRequiredDeps(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
-	t.Cleanup(func() {
-		_ = filepath.WalkDir(filepath.Join(cfg.stores.DataDirectory, "plugins"), func(path string, entry os.DirEntry, err error) error {
-			if err == nil && entry.IsDir() {
-				return os.Chmod(path, 0700)
-			}
-			return err
-		})
-	})
 	fixture := poMCPOpen(t, cfg)
 
 	source := t.TempDir()

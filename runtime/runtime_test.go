@@ -185,6 +185,7 @@ func TestRuntimeCanConfigureRequiredKeyProviderAfterStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Setenv("FLAME_APIKEY", "test-environment-provider-key")
 	reopened, err := Open(t.Context(), config)
 	if err != nil {
 		t.Fatal(err)
@@ -197,6 +198,16 @@ func TestRuntimeCanConfigureRequiredKeyProviderAfterStartup(t *testing.T) {
 	configured = providerByID(t, providers.Data, "anthropic")
 	if !configured.Configured || configured.Credential == nil || configured.Credential.Source != protocol.ProviderKeySourceStored {
 		t.Fatalf("stored provider configuration did not survive restart = %+v", configured)
+	}
+
+	configured, err = reopened.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
+		Provider: "anthropic", APIKey: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigClear},
+	}, protocol.CommandOptions{IdempotencyKey: "clear-stored-provider-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configured.Credential == nil || configured.Credential.Source != protocol.ProviderKeySourceEnv {
+		t.Fatalf("clearing the stored key did not expose the environment credential: %+v", configured)
 	}
 }
 

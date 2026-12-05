@@ -18,7 +18,7 @@ import (
 
 func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *testing.T) {
 	t.Setenv(mcpfixture.HostEnvironment, "private")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	contract, methods, err := mcpfixture.IsolationContract()
 	if err != nil {

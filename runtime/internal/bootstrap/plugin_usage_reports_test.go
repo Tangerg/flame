@@ -37,7 +37,7 @@ func usageReportsPackageWithBackendFixture(t *testing.T, fixture string) string 
 
 func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *testing.T) {
 	source := usageReportsPackageWithBackendFixture(t, "usage-reply-loss.ts")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
@@ -118,7 +118,7 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 		{name: "callback disconnect", input: `{"period":"weekly"}`, code: "accounting_unavailable"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, source)
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
@@ -189,7 +189,7 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 }
 
 func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "usagereports"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)

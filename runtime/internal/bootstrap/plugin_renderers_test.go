@@ -13,7 +13,7 @@ import (
 )
 
 func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	source, err := filepath.Abs(filepath.Join(firstPartyPackages, "tool-results"))
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
 }
 
 func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "genui")
 	installed := r.installAndInspect(source, "install-genui-component")
@@ -118,7 +118,7 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 }
 
 func TestFileComponentUsesSelectedImmutableBytes(t *testing.T) {
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	source, err := filepath.Abs(filepath.Join(firstPartyPackages, "file-renderers"))
 	if err != nil {
 		t.Fatal(err)

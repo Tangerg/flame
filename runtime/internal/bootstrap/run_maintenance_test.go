@@ -33,7 +33,7 @@ Use the current test command.
 	const referenceContents = "Use the workspace CI settings."
 	for _, name := range []string{"valid", "missing"} {
 		t.Run(name, func(t *testing.T) {
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			path := filepath.Join(cfg.skillsUserDir, "run-tests", skillspec.SkillFile)
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				t.Fatal(err)

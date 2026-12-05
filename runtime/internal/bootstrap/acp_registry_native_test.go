@@ -38,7 +38,7 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 		t.Skip("set the Pi ACP Registry executable and Pi binary to run their installed lifecycle")
 	}
 	cwd, launcher, pendingModel := preparePiRegistryFixture(t, adapter, pi)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = cwd
 	r := poMCPOpen(t, cfg)
 	installation := r.installAndInspect(filepath.Join(firstPartyPackages, "acp"), "install-acp-registry")

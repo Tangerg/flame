@@ -41,7 +41,7 @@ func TestMCPReconciliationPreservesAnAdmittedAuthorization(t *testing.T) {
 	}))
 	t.Cleanup(remote.Close)
 
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	connector := installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "authorization-reconcile", Enabled: true,
@@ -105,7 +105,7 @@ func TestMCPFailedAuthorizationPreservesConnectedTools(t *testing.T) {
 	}))
 	t.Cleanup(remote.Close)
 
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "authorization-failure", Enabled: true,

@@ -40,7 +40,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		}
 		return nil
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	for _, source := range []struct{ name, instructions string }{{"review ", selectedInstructions}, {"review", siblingInstructions}} {
 		dir := filepath.Join(cfg.defaultWorkspacePath, source.name)
 		if err := os.Mkdir(dir, 0700); err != nil {

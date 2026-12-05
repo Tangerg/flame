@@ -41,7 +41,7 @@ func testRunModelLeaseRelease(t *testing.T, stopDuringCall bool) {
 		t.Fatal(err)
 	}
 	resolver := &countedModelLeases{staticTestChatResolver: staticTestChatResolver{client: &client, pricing: testsupport.Unpriced()}}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = resolver
 	runtime := poMCPOpen(t, cfg)
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify model lease release"}, "lease-session").(*protocol.Session)

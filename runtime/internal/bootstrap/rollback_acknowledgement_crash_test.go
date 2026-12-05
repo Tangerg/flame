@@ -112,7 +112,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	const newFile = "Edit after the rollback committed\n"
 	upstream := httptest.NewServer(http.HandlerFunc(serveCompletedResponses))
 	t.Cleanup(upstream.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.maintenance = noMaintenance{}
 	var material string
 	if scope != protocol.RestoreHistory {
@@ -184,7 +184,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 			}
 		}
 	}
-	reopenPluginStores(t, &cfg)
+	reopenTestStores(t, &cfg)
 	if material != "" && cut == rollbackReceiptWrite {
 		persisted, err := cfg.stores.Runs.ListRuns(ctx, testsupport.MustSessionID(session.ID))
 		if err != nil || len(persisted) != 2 {

@@ -54,7 +54,7 @@ func installWorkflowAuthors(t *testing.T, r *poMCPRuntime, name, role, id string
 }
 
 func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	calls := r.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
 	ctx := protocolLifecycleContext(t.Context())

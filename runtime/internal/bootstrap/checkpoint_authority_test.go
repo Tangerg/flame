@@ -15,7 +15,7 @@ import (
 )
 
 func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	home := cfg.stores.DataDirectory
 	model, err := chatclient.New(acceptedCrashModel(t, home))
 	if err != nil {

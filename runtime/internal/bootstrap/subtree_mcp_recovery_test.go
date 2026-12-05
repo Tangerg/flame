@@ -36,8 +36,8 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *d
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := protocolRuntimeConfig(t, stores, model)
-	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, os.Getenv(acceptedCrashMCPRunnerEnv))
+	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), os.Getenv(acceptedCrashMCPRunnerEnv))
+	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
 	host, api := buildProtocolRuntime(t, cfg, home)
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	const name = "subtree-original-source"
@@ -86,8 +86,7 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := protocolRuntimeConfig(t, stores, singleWaitingChildModel(nil, nil))
-	cfg.processRunner = runner
+	cfg := protocolRuntimeConfigWithRunner(t, stores, singleWaitingChildModel(nil, nil), runner)
 	host, api := buildProtocolRuntime(t, cfg, home)
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {

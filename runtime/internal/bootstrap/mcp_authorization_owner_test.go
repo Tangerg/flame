@@ -14,7 +14,7 @@ import (
 
 func TestMCPAuthorizationReadsTheOriginalConnector(t *testing.T) {
 	remote := poMCPRemote(t, "record")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	original := installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerCandidate{

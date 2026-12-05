@@ -12,7 +12,7 @@ import (
 )
 
 func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	ctx := protocolLifecycleContext(t.Context())
 	workspace := protocol.WorkspaceRef{Path: "relative-workspace"}
 	opening := &protocol.RunSessionOpening{
@@ -47,7 +47,7 @@ func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
 }
 
 func TestSessionWorkspaceBindingRemainsStableAcrossDirectoryAliases(t *testing.T) {
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	firstDirectory := t.TempDir()
 	secondDirectory := t.TempDir()
 	create := func(path, key string) *protocol.Session {

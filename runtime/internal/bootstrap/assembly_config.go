@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/frame/sdk/go/managed"
 	"github.com/samber/lo"
@@ -58,7 +58,7 @@ type assemblyConfig struct {
 
 	sandboxDir string
 
-	providerRegistry models.ProviderRegistry
+	environmentProvider provider.Provider
 
 	approvalMode approval.Mode
 
@@ -88,9 +88,6 @@ func validateAssemblyConfig(c assemblyConfig) error {
 	}
 	if _, err := runs.ParseBuild(c.buildID); err != nil {
 		return fmt.Errorf("runtime: BuildID: %w", err)
-	}
-	if lo.IsNil(c.providerRegistry) {
-		return errors.New("runtime: ProviderRegistry is required")
 	}
 	if err := c.defaultSelection.ValidateExact(); err != nil {
 		return fmt.Errorf("runtime: default model selection: %w", err)

@@ -69,11 +69,11 @@ func (g crashAfterLateCancellationClaim) Claim(ctx context.Context, claim operat
 
 func rootCompletionConfig(t *testing.T, stores *persistence.Bundle, model chat.Model, cut string) assemblyConfig {
 	t.Helper()
-	cfg := protocolRuntimeConfig(t, stores, model)
 	if cut == rootCompletionMaintain {
-		cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, filepath.Join(stores.DataDirectory, "runner"))
+		runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), filepath.Join(stores.DataDirectory, "runner"))
+		return protocolRuntimeConfigWithRunner(t, stores, model, runner)
 	}
-	return cfg
+	return protocolRuntimeConfig(t, stores, model)
 }
 
 func TestScopeRootCompletionCrashHelper(t *testing.T) {

@@ -31,10 +31,9 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, url) + `}}`,
 	})
 	authorPluginPackage(t, source)
-	cfg := poMCPConfig(t)
 	runnerDir := testsupport.TempDirectory(t)
-	daemon := testsupport.NewProcessRunner(t, cfg.deployment, runnerDir)
-	cfg.processRunner = daemon
+	cfg := testRuntimeConfigAt(t, testsupport.TempDirectory(t), runnerDir)
+	daemon := cfg.processRunner
 	runtime := buildPluginProtocolRuntime(t, cfg)
 	t.Cleanup(func() {
 		if err := runtime.Close(); err != nil && !errors.Is(err, frame.ErrProcessUnavailable) {
@@ -110,7 +109,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 }
 
 func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	marker := filepath.Join(t.TempDir(), "pid")
 	source := poMCPPackage(t, map[string]string{
 		"plugin.json": poMCPManifest,
@@ -124,7 +123,7 @@ func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	}
 	firstPID := waitPluginPID(t, marker, 0, lifecycleWaitBudget(t))
 	first.close()
-	reopenPluginStores(t, &cfg)
+	reopenTestStores(t, &cfg)
 	assertPluginExited(t, firstPID, time.Now().Add(lifecycleWaitBudget(t)))
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
@@ -153,7 +152,7 @@ func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 }
 
 func TestInstalledHookCancellationStopsItsCommandGroup(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"Stop","command":"sh -c 'echo $$ > hook-started; exec sleep 30' & wait"}]}`)
 	r := poMCPOpen(t, cfg)
 	activateHookProvider(t, r.api)

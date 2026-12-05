@@ -36,7 +36,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 		_, _ = fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", question)
 	}))
 	t.Cleanup(upstream.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, modelID)
 	cfg.approvalMode = approval.ModeYolo

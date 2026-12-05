@@ -17,7 +17,7 @@ import (
 func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	upstream := newHeldMCPReconnect(t, acceptedCrashMCPTool)
 	defer upstream.release()
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	home := cfg.stores.DataDirectory
 	model, err := chatclient.New(acceptedCrashModel(t, home))
 	if err != nil {

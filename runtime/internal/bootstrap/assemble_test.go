@@ -18,7 +18,12 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func runtimeConfigWithRequiredDeps(t *testing.T) assemblyConfig {
+func testRuntimeConfig(t *testing.T) assemblyConfig {
+	t.Helper()
+	return testRuntimeConfigAt(t, testsupport.TempDirectory(t), testsupport.TempDirectory(t))
+}
+
+func testRuntimeConfigAt(t *testing.T, dataDirectory, runnerDirectory string) assemblyConfig {
 	t.Helper()
 
 	client, err := chatclient.New(newReplyStub("ok"))
@@ -27,29 +32,48 @@ func runtimeConfigWithRequiredDeps(t *testing.T) assemblyConfig {
 	}
 
 	workspace := t.TempDir()
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: testsupport.TempDirectory(t), ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = stores.Close() })
+	stores := openTestStores(t, dataDirectory)
 	deployment := testsupport.CurrentDistribution(t)
 	return assemblyConfig{
 		distribution:     testDistributionPreset(t),
 		deployment:       deployment,
-		processRunner:    testsupport.NewProcessRunner(t, deployment, testsupport.TempDirectory(t)),
+		processRunner:    testsupport.NewProcessRunner(t, deployment, runnerDirectory),
 		stores:           stores,
 		defaultSelection: testsupport.MustModelSelection("anthropic", "claude-test"),
 		approvalMode:     approval.ModeSafe,
 		userHome:         t.TempDir(), defaultWorkspacePath: workspace,
-		skillsUserDir:    t.TempDir(),
-		modelProviders:   testChatResolver(client),
-		buildID:          "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-		providerRegistry: stores.Providers,
+		skillsUserDir:  t.TempDir(),
+		modelProviders: testChatResolver(client),
+		buildID:        "sha256:0000000000000000000000000000000000000000000000000000000000000000",
 	}
 }
 
+func openTestStores(t *testing.T, directory string) *persistence.Bundle {
+	t.Helper()
+	stores, err := persistence.Open(t.Context(), persistence.Config{
+		DataDirectory: directory, ValidateDirectory: persistencefixture.UnleasedDirectory,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := stores.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return stores
+}
+
+func reopenTestStores(t *testing.T, cfg *assemblyConfig) {
+	t.Helper()
+	if err := cfg.stores.Close(); err != nil {
+		t.Fatal(err)
+	}
+	cfg.stores = openTestStores(t, cfg.stores.DataDirectory)
+}
+
 func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
-	cfg := runtimeConfigWithRequiredDeps(t)
+	cfg := testRuntimeConfig(t)
 	ctx := t.Context()
 	const (
 		runID     = "run_park"

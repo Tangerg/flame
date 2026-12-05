@@ -20,7 +20,7 @@ import (
 
 func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 	t.Setenv("A2A_AGENTS", "invalid parent configuration")
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "a2a"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "a2a"}
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })

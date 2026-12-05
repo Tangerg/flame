@@ -49,6 +49,13 @@ func poMCPOpen(t *testing.T, cfg assemblyConfig) *poMCPRuntime {
 	return runtime
 }
 
+func reopenPluginRuntime(t *testing.T, r *poMCPRuntime, cfg *assemblyConfig) *poMCPRuntime {
+	t.Helper()
+	r.close()
+	reopenTestStores(t, cfg)
+	return poMCPOpen(t, *cfg)
+}
+
 func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) *poMCPRuntime {
 	t.Helper()
 	host, framework := assembleTestRuntimeWithFramework(t, cfg)
@@ -247,20 +254,6 @@ func poMCPPackage(t *testing.T, files map[string]string) string {
 	return source
 }
 
-func poMCPConfig(t *testing.T) assemblyConfig {
-	t.Helper()
-	cfg := runtimeConfigWithRequiredDeps(t)
-	t.Cleanup(func() {
-		_ = filepath.WalkDir(filepath.Join(cfg.stores.DataDirectory, "plugins"), func(path string, entry os.DirEntry, err error) error {
-			if err == nil && entry.IsDir() {
-				return os.Chmod(path, 0700)
-			}
-			return err
-		})
-	})
-	return cfg
-}
-
 func installExternalConnector(r *poMCPRuntime) *protocol.PluginInstallation {
 	r.t.Helper()
 	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "mcp"), "install-external-connector")
@@ -292,7 +285,7 @@ const poMCPManifest = `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugi
 
 func TestPluginAcceptanceMCPInvalidServerKeepsSiblingsAcrossRestart(t *testing.T) {
 	url := poMCPRemote(t, "record")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	source := poMCPPackage(t, map[string]string{
 		"plugin.json": poMCPManifest,
 		"mcp.json":    `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"reviews":` + testMCPServerJSON(t, url) + `,"broken":{"type":"carrier-pigeon"}}}`,
@@ -342,7 +335,7 @@ func TestPluginAcceptanceMCPInvalidServerKeepsSiblingsAcrossRestart(t *testing.T
 func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t *testing.T) {
 	userURL := poMCPRemote(t, "record")
 	installationURL := poMCPRemote(t, "record", "summarize")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	var mu sync.Mutex
 	var catalog string
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -426,7 +419,7 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 }
 
 func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	const proof = "installed-tool-still-executes"
 	script := &independentToolScript{proof: proof}
 	script.target.Store("")
@@ -490,7 +483,7 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 }
 
 func TestExternalConnectorKeepsLaunchSecretsOutOfPluginAndRestoresAuthorizationReceipt(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := installExternalConnector(r)
 	const secret = "external-mcp-test-private-header"

@@ -220,8 +220,8 @@ func parkAfterScheduleResolution(stores *persistence.Bundle) {
 // build identity of this test binary, so every re-executed helper is one build.
 func scheduleCrashConfig(t *testing.T, stores *persistence.Bundle, home string) assemblyConfig {
 	t.Helper()
-	cfg := protocolRuntimeConfig(t, stores, scheduleCrashModel(t, home))
-	cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, filepath.Join(home, "runner"))
+	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), filepath.Join(home, "runner"))
+	cfg := protocolRuntimeConfigWithRunner(t, stores, scheduleCrashModel(t, home), runner)
 	cfg.approvalMode = approval.ModeYolo
 	if os.Getenv("FLAME_TEST_SCHEDULE_EDITED") == "1" {
 		cfg.approvalMode = approval.ModeSafe

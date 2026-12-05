@@ -80,7 +80,7 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 		entered:               make(chan struct{}),
 		proceed:               make(chan struct{}),
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = catalog
 	runtime := poMCPOpen(t, cfg)
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))

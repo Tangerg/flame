@@ -188,7 +188,7 @@ func assertReviewCLIEntrances(t *testing.T, runtime *poMCPRuntime, installed *pr
 }
 
 func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	var phase atomic.Int32
 	phase.Store(1)
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {

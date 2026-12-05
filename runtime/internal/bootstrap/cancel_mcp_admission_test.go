@@ -13,7 +13,7 @@ import (
 func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T) {
 	upstream := newHeldMCPReconnect(t, acceptedCrashMCPTool)
 	defer upstream.release()
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	model, err := chatclient.New(singleWaitingChildModel(nil, nil))
 	if err != nil {
 		t.Fatal(err)

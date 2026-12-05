@@ -11,11 +11,9 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	modernsqlite "modernc.org/sqlite"
 
 	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -118,7 +116,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 }
 
 func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing.T) {
-	cfg := runtimeConfigWithRequiredDeps(t)
+	cfg := testRuntimeConfig(t)
 	ctx := t.Context()
 	const (
 		sessionID     = "ses_goal_lost"
@@ -200,19 +198,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 	if closeErr := host.Close(); closeErr != nil {
 		t.Fatalf("close first Runtime: %v", closeErr)
 	}
-	if err := cfg.stores.Close(); err != nil {
-		t.Fatalf("close first storage owner: %v", err)
-	}
-	cfg.stores, err = persistence.Open(ctx, persistence.Config{DataDirectory: cfg.stores.DataDirectory, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatalf("reopen storage: %v", err)
-	}
-	t.Cleanup(func() {
-		if err := cfg.stores.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	cfg.providerRegistry = cfg.stores.Providers
+	reopenTestStores(t, &cfg)
 	secondHost, err := assemble(ctx, cfg, newRuntimeLifetime(t.Context(), cfg.resources), buildToolEnvironment)
 	if err != nil {
 		t.Fatalf("second assemble: %v", err)
@@ -245,7 +231,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 }
 
 func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
-	cfg := runtimeConfigWithRequiredDeps(t)
+	cfg := testRuntimeConfig(t)
 	ctx := t.Context()
 	const (
 		sessionID     = "ses_goal_idle"

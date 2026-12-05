@@ -27,7 +27,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 	}
 
 	remote := poMCPRemote(t, "record")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
 	serverID := runtime.createUserServer(protocol.MCPServerCandidate{

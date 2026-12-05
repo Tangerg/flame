@@ -46,7 +46,7 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	git("add", "message.txt")
 	git("commit", "--quiet", "-m", "initial")
 	base := git("rev-parse", "HEAD")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath, cfg.approvalMode = source, approval.ModeBalanced
 	var finishedChecks atomic.Int32
 	parentCompletion := make(chan struct{})
@@ -223,7 +223,7 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 	releaseReviewRead := sync.OnceFunc(func() { close(readCut.proceed) })
 	defer releaseReviewRead()
 	r.close()
-	reopenPluginStores(t, &cfg)
+	reopenTestStores(t, &cfg)
 	r = poMCPOpenWithCallbackRPC(t, cfg, readCut.decorate)
 	waitConnected()
 	if retained := read(); retained.Digest != report.Digest || retained.State != report.State || retained.Decision != nil {

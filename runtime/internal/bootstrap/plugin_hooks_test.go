@@ -49,7 +49,7 @@ func writeHookSource(t *testing.T, root string, rules string) {
 }
 
 func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 }
 
 func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ type heldRunHook struct {
 
 func startRunWithHeldHook(t *testing.T, event hook.Event) heldRunHook {
 	t.Helper()
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	model := newLifecycleModel()
 	client, err := chatclient.New(model)
 	if err != nil {

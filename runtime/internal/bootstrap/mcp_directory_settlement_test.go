@@ -11,7 +11,7 @@ import (
 
 func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 	url := poMCPRemote(t, "record")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	host := poMCPOpen(t, cfg)
 	connector := installExternalConnector(host)
 	candidate := protocol.MCPServerCandidate{
@@ -101,7 +101,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
 			url := poMCPRemote(t, "record")
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			runtime := poMCPOpen(t, cfg)
 			installExternalConnector(runtime)
 			serverID := runtime.createUserServer(protocol.MCPServerCandidate{
@@ -150,7 +150,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 func TestMCPReplacementLaunchUsesTheConnectorReceipt(t *testing.T) {
 	original := poMCPRemote(t, "original")
 	replacement := poMCPRemote(t, "replacement")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	host := poMCPOpen(t, cfg)
 	installExternalConnector(host)
 	id := host.createUserServer(protocol.MCPServerCandidate{

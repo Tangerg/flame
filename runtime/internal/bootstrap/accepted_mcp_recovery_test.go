@@ -124,9 +124,8 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	upstream.cold.Store(true)
 	model, enteredModel, releaseModel := holdRecoveryReply(acceptedCrashModel(t, home))
 	defer releaseModel()
-	cfg := protocolRuntimeConfig(t, stores, model)
+	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
 	cfg.approvalMode = approval.ModeSafe
-	cfg.processRunner = runner
 	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), buildToolEnvironment)
 	if err != nil {
 		t.Fatal(err)

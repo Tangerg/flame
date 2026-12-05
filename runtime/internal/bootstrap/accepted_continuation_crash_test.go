@@ -76,11 +76,13 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		probeStarted = make(chan struct{})
 		model = holdUnrelatedModelCall(model, probeStarted)
 	}
-	cfg := protocolRuntimeConfig(t, stores, model)
-	cfg.approvalMode = approval.ModeSafe
-	if runnerDir := os.Getenv(acceptedCrashMCPRunnerEnv); runnerDir != "" {
-		cfg.processRunner = testsupport.NewProcessRunner(t, cfg.deployment, runnerDir)
+	runnerDir := os.Getenv(acceptedCrashMCPRunnerEnv)
+	if runnerDir == "" {
+		runnerDir = testsupport.TempDirectory(t)
 	}
+	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), runnerDir)
+	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
+	cfg.approvalMode = approval.ModeSafe
 	host, api := buildProtocolRuntime(t, cfg, home)
 	defer host.Close()
 	if probe != "" {

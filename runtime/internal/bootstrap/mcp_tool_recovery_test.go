@@ -66,7 +66,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			cfg.modelProviders = testChatResolver(model)
 			r := poMCPOpen(t, cfg)
 			const serverName = "waiting-catalog-source"

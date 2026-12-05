@@ -10,7 +10,7 @@ import (
 )
 
 func TestPluginUninstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "guardrails")
 	installed := poMCPActivate(r, source)

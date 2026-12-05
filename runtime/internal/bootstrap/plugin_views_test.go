@@ -28,7 +28,7 @@ import (
 )
 
 func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			if message.Role == chat.RoleTool || message.Role == chat.RoleUser && strings.Contains(message.Text(), "inspect child") {
@@ -158,7 +158,7 @@ func TestTrajectoryComponentReadsInstalledBytesAndCanonicalHistory(t *testing.T)
 }
 
 func TestMemoryComponentUsesInstalledPublicOperationsAndPreservesPrivateFacts(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "memory")
 	installed := r.installAndInspect(source, "install-memory")
@@ -229,7 +229,7 @@ func TestMemoryComponentUsesInstalledPublicOperationsAndPreservesPrivateFacts(t 
 }
 
 func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "schedules")
 	installed := r.installAndInspect(source, "install-schedules")
@@ -331,7 +331,7 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 }
 
 func TestUsageComponentUsesCanonicalSummaryAndUninstallPreservesUsage(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	model := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		message := chat.NewAssistantMessage(chat.NewTextPart("Recorded zero usage"))
 		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{}})

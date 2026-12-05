@@ -13,7 +13,7 @@ import (
 
 func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t *testing.T) {
 	loss, evidence := managedMessageLossPackage(t, "memory", "flame.memory/add.v3", "response")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	install := func(source, key string) *protocol.PluginInstallation {
 		value := r.installAndInspect(source, key+"-install")

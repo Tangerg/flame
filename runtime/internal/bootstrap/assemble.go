@@ -289,7 +289,7 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 func assembleModels(cfg assemblyConfig, policy policyComposition, execution executionComposition) (*models.Coordinator, error) {
 	modelCapabilities := execution.models.capabilities
 	modelCoordinator, err := models.New(models.Config{
-		Providers:          cfg.providerRegistry,
+		Providers:          execution.models.registry,
 		Catalog:            modelCapabilities,
 		Prober:             modelCapabilities,
 		Lister:             modelCapabilities,

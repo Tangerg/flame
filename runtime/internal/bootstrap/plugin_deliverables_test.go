@@ -21,7 +21,7 @@ import (
 )
 
 func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "deliverables")
 	installed := poMCPActivate(r, source)

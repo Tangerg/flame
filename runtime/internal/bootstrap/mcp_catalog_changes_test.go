@@ -64,7 +64,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
@@ -169,7 +169,7 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			cfg.modelProviders = testChatResolver(model)
 			cfg.approvalMode = approval.ModeYolo
 			runtime := poMCPOpen(t, cfg)

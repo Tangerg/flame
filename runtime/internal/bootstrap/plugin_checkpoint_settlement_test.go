@@ -16,7 +16,7 @@ import (
 )
 
 func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	var interrupted atomic.Bool
 	commit := cfg.stores.CommitPluginReferences
 	cfg.stores.CommitPluginReferences = func(ctx context.Context, host framehost.Host, id string, checkpoint runs.ExecutorCheckpoint, apply func(context.Context) error) error {

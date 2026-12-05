@@ -40,7 +40,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
 	writeHookSource(t, cfg.userHome, `{"hooks":[`+initializationRule+`,`+refusalRule+`]}`)
 	runtime := poMCPOpen(t, cfg)

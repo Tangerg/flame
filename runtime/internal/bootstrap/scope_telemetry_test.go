@@ -41,7 +41,7 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 			return nil, ctx.Err()
 		}
 	})}
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	client, err := chatclient.New(model)
 	if err != nil {
 		t.Fatal(err)

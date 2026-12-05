@@ -14,7 +14,7 @@ func TestProviderConfigurationAndItsReceiptCommitTogether(t *testing.T) {
 	const providerID = "openai-compatible"
 	upstream := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(upstream.Close)
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	host := poMCPOpen(t, cfg)
 	activateModelProviders(host)

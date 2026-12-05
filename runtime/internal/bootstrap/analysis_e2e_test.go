@@ -22,7 +22,7 @@ import (
 )
 
 func TestSalesAnalysisPublishesTheSameReviewedResultInNativeFiles(t *testing.T) {
-	r := poMCPOpen(t, poMCPConfig(t))
+	r := poMCPOpen(t, testRuntimeConfig(t))
 	analysis := poMCPActivate(r, filepath.Join(firstPartyPackages, "analysis"))
 	deliverables := r.installAndInspect(filepath.Join(firstPartyPackages, "deliverables"), "install-sales-deliverables")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: deliverables.ID, Enabled: true}, "enable-sales-deliverables")

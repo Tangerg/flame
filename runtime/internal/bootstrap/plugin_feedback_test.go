@@ -13,7 +13,7 @@ import (
 )
 
 func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *testing.T) {
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "feedback"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)

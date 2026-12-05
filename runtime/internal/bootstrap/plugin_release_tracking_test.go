@@ -63,7 +63,7 @@ func TestRuntimeFollowsOnlyTheAuthorizedPluginCatalog(t *testing.T) {
 	}
 	publish(major, preview, update)
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.releaseCatalog.Transport = server.Client().Transport
 	cfg.releaseCheckEvery = 150 * time.Millisecond
 	r := poMCPOpen(t, cfg)

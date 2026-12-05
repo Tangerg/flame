@@ -39,7 +39,7 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	public := "http://127.0.0.1:" + port
 	const linearSecret = "fixture-linear-signing-secret"
 	const slackSecret = "fixture-slack-signing-secret"
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		return completedTextResponse("Read the original checkout."), nil

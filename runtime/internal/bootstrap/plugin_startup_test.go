@@ -48,7 +48,7 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			}))
 			defer transport.Close()
 			healthyURL := poMCPRemote(t, "ping")
-			cfg := poMCPConfig(t)
+			cfg := testRuntimeConfig(t)
 			first := poMCPOpen(t, cfg)
 			source := poMCPPackage(t, map[string]string{
 				"plugin.json": poMCPManifest,
@@ -61,7 +61,7 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			}
 			waitStartupSignal(t, entered, "initial blocked connection")
 			first.close()
-			reopenPluginStores(t, &cfg)
+			reopenTestStores(t, &cfg)
 			waitStartupSignal(t, settled, "initial connection retirement")
 
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

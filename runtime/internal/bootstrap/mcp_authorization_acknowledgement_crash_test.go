@@ -54,7 +54,7 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 		}); err != nil {
 		t.Fatal(err)
 	}
-	r := poMCPOpen(t, externalMCPRestartConfig(t, home, os.Getenv(authorizationAckCrashRunner)))
+	r := poMCPOpen(t, testRuntimeConfigAt(t, home, os.Getenv(authorizationAckCrashRunner)))
 	installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: authorizationAckServer, Enabled: true,
@@ -83,7 +83,7 @@ func TestMCPAuthorizationAcknowledgementRecoversTheOriginalAttempt(t *testing.T)
 	if err := json.Unmarshal(body, &original, json.RejectUnknownMembers(true)); err != nil || original.Value.AttemptID == "" {
 		t.Fatalf("original attempt receipt = %+v, %v", original.Value, err)
 	}
-	r := poMCPOpen(t, externalMCPRestartConfig(t, home, runnerDir))
+	r := poMCPOpen(t, testRuntimeConfigAt(t, home, runnerDir))
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: authorizationAckServer}
 	request := protocol.CreateMCPAuthorizationAttemptRequest{Server: server}
 	value := r.must(delivery.MCPAuthorizationAttemptsCreate, request, authorizationAckCrashKey).(*protocol.MCPAuthorizationAttemptRef)
@@ -99,7 +99,7 @@ func TestMCPAuthorizationAcknowledgementRecoversTheOriginalAttempt(t *testing.T)
 
 func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *testing.T) {
 	remote := poMCPRemote(t, "record")
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	connector := installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerCandidate{
@@ -150,7 +150,7 @@ func TestMCPAuthorizationUnacceptedStartCrashChild(t *testing.T) {
 	if home == "" {
 		return
 	}
-	r := poMCPOpen(t, externalMCPRestartConfig(t, home, os.Getenv(authorizationAckCrashRunner)))
+	r := poMCPOpen(t, testRuntimeConfigAt(t, home, os.Getenv(authorizationAckCrashRunner)))
 	connector := installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: authorizationAckServer, Enabled: true,
@@ -195,7 +195,7 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 		}
 	}
 	assertAttempts(0)
-	cfg := externalMCPRestartConfig(t, home, runnerDir)
+	cfg := testRuntimeConfigAt(t, home, runnerDir)
 	starts, err := cfg.stores.MCPServers.PendingAuthorizationStarts(t.Context())
 	if err != nil || len(starts) != 1 {
 		t.Fatalf("interrupted start was not retained: %v, %v", starts, err)

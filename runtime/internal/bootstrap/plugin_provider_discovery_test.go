@@ -27,7 +27,7 @@ func TestProviderVerificationAcceptsAnEmptyAuthoritativeCatalog(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 
-	cfg := poMCPConfig(t)
+	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	runtime := poMCPOpen(t, cfg)
 	activateModelProviders(runtime)
