@@ -1,4 +1,4 @@
-import { type WireFeature } from "@flame/runtime-client";
+import { RpcTransportError, type WireFeature } from "@flame/runtime-client";
 import { cappedExponentialBackoffMs } from "@/lib/backoff";
 export type RuntimeServiceHealth = "ready" | "degraded" | "unhealthy";
 
@@ -28,7 +28,8 @@ interface RuntimeServiceSink<Capabilities> {
   unavailable(failure: RuntimeServiceFailure): void;
 }
 
-export type RuntimeServiceFailure = { reason: "timeout" } | { reason: "failed"; detail: string };
+export type RuntimeServiceFailure =
+  { reason: "timeout" } | { reason: "unauthenticated" } | { reason: "failed"; detail: string };
 
 export interface RuntimeServiceController {
   start(): void;
@@ -132,10 +133,11 @@ export function createRuntimeServiceController<Capabilities>(
         }
         if (controller.signal.aborted) return;
         failures += 1;
-        sink.unavailable({
-          reason: "failed",
-          detail: error instanceof Error ? error.message : String(error),
-        });
+        sink.unavailable(
+          error instanceof RpcTransportError && error.status === 401
+            ? { reason: "unauthenticated" }
+            : { reason: "failed", detail: error instanceof Error ? error.message : String(error) },
+        );
       })
       .finally(() => {
         releaseDeadline();

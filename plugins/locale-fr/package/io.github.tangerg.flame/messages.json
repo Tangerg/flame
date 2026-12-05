@@ -427,6 +427,8 @@
   "runtime.connection.reconnecting": "La connexion au Runtime a été interrompue. Reconnexion…",
   "runtime.connection.start": "Sur la machine qui héberge le Runtime, lancez {{command}} depuis le répertoire de distribution, puis reconnectez-vous.",
   "runtime.connection.unavailable": "Le Runtime est indisponible. Flame continuera de tenter de se reconnecter.",
+  "runtime.connection.tokenRequired": "Le Runtime nécessite un jeton d’accès.",
+  "runtime.connection.tokenRejected": "Le Runtime a refusé le jeton d’accès.",
   "runtime.connection.settings": "Paramètres de connexion",
   "settings.connection.status.ready": "Prêt",
   "settings.connection.status.degraded": "Dégradé",

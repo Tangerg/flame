@@ -12,8 +12,11 @@ import {
 } from "@flame/ui";
 import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
 import { useRuntime, type RuntimeEndpointRejection } from "@/features/connection/public/endpoint";
-import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
-import { type RuntimeServicePhase } from "@/features/connection/public/serviceStatus";
+import {
+  runtimeTokenProblem,
+  useRuntimeServiceStatus,
+  type RuntimeServicePhase,
+} from "@/features/connection/public/serviceStatus";
 import {
   color,
   face,
@@ -91,10 +94,12 @@ function rejectionMessage(reason: RuntimeEndpointRejection, translate: Translate
 
 function RuntimeServiceStatus({
   service,
+  tokenProblem,
   refreshing,
   onRefresh,
 }: {
   service: ReturnType<typeof useRuntimeServiceStatus>;
+  tokenProblem: ReturnType<typeof runtimeTokenProblem>;
   refreshing: boolean;
   onRefresh(): void;
 }) {
@@ -107,7 +112,7 @@ function RuntimeServiceStatus({
       <div {...stylex.props(ss.split)} aria-live="polite">
         <div {...stylex.props(vocab.line, vocab.min, vocab.muted, typeStep.uiMd)}>
           <StatusDot tone={STATUS_TONE[service.phase]} />
-          <span>{t(STATUS_KEY[service.phase])}</span>
+          <span id="runtime-connection-status">{t(tokenProblem ?? STATUS_KEY[service.phase])}</span>
         </div>
         <Button
           type="button"
@@ -143,7 +148,7 @@ function RuntimeServiceStatus({
           ) : null}
         </dl>
       ) : null}
-      {service.failure ? (
+      {service.failure && service.failure.reason !== "unauthenticated" ? (
         <p {...stylex.props(cp.detail, typeStep.uiSm)}>
           {service.failure.reason === "timeout"
             ? t("settings.connection.status.timeout")
@@ -242,6 +247,8 @@ export function ConnectionPane() {
   };
 
   const tokenStored = hasRuntimeAccessToken();
+  const tokenProblem = runtimeTokenProblem(service, tokenStored);
+  const tokenRejected = tokenStored && tokenProblem !== null && tokenDraft === null;
 
   const refresh = async () => {
     setRefreshing(true);
@@ -282,10 +289,11 @@ export function ConnectionPane() {
             type="password"
             autoComplete="off"
             aria-label={t("settings.connection.token")}
-            invalid={error === "invalid_token"}
+            invalid={error === "invalid_token" || tokenRejected}
             aria-describedby={[
               "runtime-token-state",
               "runtime-token-hint",
+              tokenProblem ? "runtime-connection-status" : null,
               error === "invalid_token" ? "runtime-connection-error" : null,
             ]
               .filter(Boolean)
@@ -421,6 +429,7 @@ export function ConnectionPane() {
         ) : null}
         <RuntimeServiceStatus
           service={service}
+          tokenProblem={tokenProblem}
           refreshing={refreshing}
           onRefresh={() => void refresh()}
         />

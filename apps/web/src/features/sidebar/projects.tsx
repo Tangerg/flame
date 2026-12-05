@@ -8,6 +8,7 @@ import { AGENT_WORK_INDEX_EMPTY_INSET, AgentWorkIndexGroupList } from "@/ui/agen
 import { ProjectRow } from "@/features/sidebar/ui/ProjectRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
+import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { type WorkProjectGroup } from "@/features/navigation/public/workIndex";
 import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
@@ -93,6 +94,7 @@ function ProjectsSection() {
   if (!visible && creating) setCreating(false);
   const groups = workIndex.projects;
   const active = groups?.filter((group) => !group.project.archived);
+  const showRead = useRuntimeCommandsAvailable() || groups !== undefined;
   const archived = groups?.filter((group) => group.project.archived) ?? [];
   const access = useProjectsAccess();
 
@@ -127,24 +129,26 @@ function ProjectsSection() {
       >
         {t("workIndex.section.projects")}
       </SectionLabel>
-      <DataView
-        items={active}
-        isLoading={projects.isPending && groups === undefined}
-        failure={projects.isError && groups === undefined ? projects.error : undefined}
-        onRetry={() => void projects.refetch()}
-        skeletonCount={2}
-        skeletonVariant="compact"
-        loadingLabel={t("common.loading")}
-        empty={{
-          title: t("projects.empty.title"),
-          size: "compact",
-          align: "start",
-          style: AGENT_WORK_INDEX_EMPTY_INSET,
-        }}
-        error={{ title: t("projects.error.title"), size: "compact" }}
-      >
-        {render}
-      </DataView>
+      {showRead && (
+        <DataView
+          items={active}
+          isLoading={projects.isPending && groups === undefined}
+          failure={projects.isError && groups === undefined ? projects.error : undefined}
+          onRetry={() => void projects.refetch()}
+          skeletonCount={2}
+          skeletonVariant="compact"
+          loadingLabel={t("common.loading")}
+          empty={{
+            title: t("projects.empty.title"),
+            size: "compact",
+            align: "start",
+            style: AGENT_WORK_INDEX_EMPTY_INSET,
+          }}
+          error={{ title: t("projects.error.title"), size: "compact" }}
+        >
+          {render}
+        </DataView>
+      )}
       {archived.length > 0 && (
         <TextButton
           type="button"

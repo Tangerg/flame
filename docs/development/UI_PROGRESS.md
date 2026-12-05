@@ -8,6 +8,28 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Runtime authentication is not an outage (2026-12-05)
+
+A fresh Browser or Wails client to a running Runtime showed the same startup
+instructions for a refused token as for an unreachable server. The connection
+inspection now preserves HTTP 401 as an authentication failure. The workbench
+and Connection settings name a missing or rejected token, and the token field
+describes a rejection of its current value. Connection monitoring still allows
+the native handoff to appear later. The Work Index no longer substitutes
+section-level retry cards for an unavailable connection before it has any
+accepted project or folder data.
+
+Verified against the built Runtime and production UI: Chromium separated missing
+and wrong tokens from an unreachable port, recovered after Apply, and kept the
+connection action in view at 390 px in dark mode. Signed Wails showed the same
+missing-token state and connected without a reload once the local credential
+appeared. An isolated DeepSeek run read a real file and rendered a Markdown
+table; returning from that file in the Dock kept the draft and original button
+focus. A separate deployment with a deliberately invalid provider credential
+returned the provider error without changing the Runtime connection. The
+credential integration suite, Web typecheck, locale and bootstrap checks, and
+module boundaries passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,

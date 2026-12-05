@@ -5,7 +5,10 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
 import { useRuntime } from "@/features/connection/public/runtime";
-import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
+import {
+  runtimeTokenProblem,
+  useRuntimeServiceStatus,
+} from "@/features/connection/public/serviceStatus";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { SystemMessage, vocab } from "@flame/ui";
@@ -20,7 +23,8 @@ export function RuntimeConnectionNotice() {
   const workspaceAccess = useWorkspace();
   const t = useT();
   const service = useRuntimeServiceStatus();
-  const endpoint = useRuntime().endpoint.currentRuntimeEndpoint();
+  const { endpoint } = useRuntime();
+  const tokenProblem = runtimeTokenProblem(service, endpoint.hasRuntimeAccessToken());
   const visible = service.phase === "reconnecting" || service.phase === "unavailable";
   const unavailable = service.phase === "unavailable";
 
@@ -36,10 +40,9 @@ export function RuntimeConnectionNotice() {
           className={stylex.props(styles.notice).className}
         >
           <SystemMessage
-            variant={unavailable ? "error" : "warning"}
+            variant={unavailable && !tokenProblem ? "error" : "warning"}
             icon={unavailable ? Alert : Refresh}
-            role={unavailable ? "alert" : "status"}
-            aria-live={unavailable ? "assertive" : "polite"}
+            role={unavailable && !tokenProblem ? "alert" : "status"}
             className={stylex.props(vocab.pretty).className}
             action={
               unavailable
@@ -50,9 +53,16 @@ export function RuntimeConnectionNotice() {
                 : undefined
             }
           >
-            {t(unavailable ? "runtime.connection.unavailable" : "runtime.connection.reconnecting")}{" "}
-            <code>{endpoint}</code>
-            {unavailable && <> {t("runtime.connection.start", { command: "./flame-runtime" })}</>}
+            {t(
+              tokenProblem ??
+                (unavailable
+                  ? "runtime.connection.unavailable"
+                  : "runtime.connection.reconnecting"),
+            )}{" "}
+            <code>{endpoint.currentRuntimeEndpoint()}</code>
+            {unavailable && !tokenProblem && (
+              <> {t("runtime.connection.start", { command: "./flame-runtime" })}</>
+            )}
           </SystemMessage>
         </motion.div>
       )}

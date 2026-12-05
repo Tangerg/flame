@@ -52,19 +52,16 @@ it("dispatches both commands after the desktop host supplies its local credentia
   const gate = createProviderGate("E2E_GOAL_AFTER_CREDENTIAL");
   fixture.providerGate = gate;
 
-  const credentialArrives = Promise.withResolvers<void>();
-  let firstBootstrap = true;
+  let credential: string | undefined;
   const connection = createRuntimeConnection(
     {
       ...createBrowserHost(),
       kind: "desktop",
       async bootstrap() {
-        if (firstBootstrap) {
-          firstBootstrap = false;
-          return { runtime: { endpoint }, localFilesystemEndpoint: endpoint };
-        }
-        await credentialArrives.promise;
-        return { runtime: { endpoint, localToken }, localFilesystemEndpoint: endpoint };
+        return {
+          runtime: { endpoint, localToken: credential },
+          localFilesystemEndpoint: endpoint,
+        };
       },
     },
     runtimeRequestMeta,
@@ -108,10 +105,15 @@ it("dispatches both commands after the desktop host supplies its local credentia
         },
       }),
     ]);
-    expect(connection.access.status.snapshot().phase).toBe("checking");
-    credentialArrives.resolve();
     await connection.access.status.refresh();
-    expect(connection.access.status.snapshot().phase).toBe("ready");
+    expect(connection.access.status.snapshot()).toMatchObject({
+      phase: "unavailable",
+      observation: null,
+      failure: { reason: "unauthenticated" },
+    });
+    credential = localToken;
+    await connection.access.status.refresh();
+    expect(connection.access.status.snapshot()).toMatchObject({ phase: "ready", failure: null });
     const supported = connection.access.capabilities.hasCapability;
     expect(supported("sessionExport")).toBe(true);
     expect(supported("goals")).toBe(true);
@@ -153,7 +155,6 @@ it("dispatches both commands after the desktop host supplies its local credentia
     expect(system).not.toContain("general-purpose AI coding agent");
   } finally {
     importOwner.abort();
-    credentialArrives.resolve();
     gate.release.resolve();
     fixture.providerGate = undefined;
     if (kernel) await stopKernel(kernel);

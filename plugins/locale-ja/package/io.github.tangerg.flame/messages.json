@@ -413,6 +413,8 @@
   "runtime.connection.reconnecting": "Runtime への接続が切れました。再接続しています…",
   "runtime.connection.start": "Runtime を実行するマシンの配布ディレクトリで {{command}} を起動し、再接続してください。",
   "runtime.connection.unavailable": "Runtime を利用できません。Flame は再接続を続けます。",
+  "runtime.connection.tokenRequired": "Runtime への接続にはアクセストークンが必要です。",
+  "runtime.connection.tokenRejected": "Runtime がアクセストークンを拒否しました。",
   "runtime.connection.settings": "接続設定",
   "settings.connection.status.ready": "準備完了",
   "settings.connection.status.degraded": "一部機能低下",

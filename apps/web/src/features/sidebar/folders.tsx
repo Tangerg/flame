@@ -8,6 +8,7 @@ import { AGENT_WORK_INDEX_EMPTY_INSET, AgentWorkIndexGroupList } from "@/ui/agen
 import { FolderRow } from "@/features/sidebar/ui/FolderRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
+import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { type WorkGroup, type WorkFolder } from "@/features/navigation/public/workIndex";
 import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
@@ -73,6 +74,7 @@ function FoldersSection() {
   const t = useT();
   const workIndex = useWorkIndex();
   const actions = useWorkIndexActions();
+  const showRead = useRuntimeCommandsAvailable() || workIndex.groups !== undefined;
 
   return (
     <>
@@ -91,48 +93,50 @@ function FoldersSection() {
       >
         {t("workIndex.section.folders")}
       </SectionLabel>
-      <DataView
-        items={workIndex.groups}
-        isLoading={workIndex.isLoading}
-        failure={workIndex.error}
-        onRetry={workIndex.retry}
-        skeletonCount={3}
-        skeletonVariant="compact"
-        loadingLabel={t("common.loading")}
-        // Once work lives in Projects, an empty folder list is expected, not a prompt.
-        empty={
-          workIndex.projects?.length
-            ? undefined
-            : {
-                title: t("folders.empty.title"),
-                size: "compact",
-                align: "start",
-                style: AGENT_WORK_INDEX_EMPTY_INSET,
-              }
-        }
-        error={{
-          title: t("folders.error.title"),
-          sub: t("folders.error.sub"),
-          size: "compact",
-          align: "start",
-          style: AGENT_WORK_INDEX_EMPTY_INSET,
-        }}
-      >
-        {(items) => (
-          <AgentWorkIndexGroupList>
-            {items.map((group) => (
-              <FolderGroupNode
-                key={group.folder.id}
-                group={group}
-                actions={actions}
-                activeCwd={workIndex.activeCwd}
-                activeSessionId={workIndex.activeSessionId}
-                onNewSession={(folder) => actions.startSessionInFolder(folder.id)}
-              />
-            ))}
-          </AgentWorkIndexGroupList>
-        )}
-      </DataView>
+      {showRead && (
+        <DataView
+          items={workIndex.groups}
+          isLoading={workIndex.isLoading}
+          failure={workIndex.error}
+          onRetry={workIndex.retry}
+          skeletonCount={3}
+          skeletonVariant="compact"
+          loadingLabel={t("common.loading")}
+          // Once work lives in Projects, an empty folder list is expected, not a prompt.
+          empty={
+            workIndex.projects?.length
+              ? undefined
+              : {
+                  title: t("folders.empty.title"),
+                  size: "compact",
+                  align: "start",
+                  style: AGENT_WORK_INDEX_EMPTY_INSET,
+                }
+          }
+          error={{
+            title: t("folders.error.title"),
+            sub: t("folders.error.sub"),
+            size: "compact",
+            align: "start",
+            style: AGENT_WORK_INDEX_EMPTY_INSET,
+          }}
+        >
+          {(items) => (
+            <AgentWorkIndexGroupList>
+              {items.map((group) => (
+                <FolderGroupNode
+                  key={group.folder.id}
+                  group={group}
+                  actions={actions}
+                  activeCwd={workIndex.activeCwd}
+                  activeSessionId={workIndex.activeSessionId}
+                  onNewSession={(folder) => actions.startSessionInFolder(folder.id)}
+                />
+              ))}
+            </AgentWorkIndexGroupList>
+          )}
+        </DataView>
+      )}
     </>
   );
 }

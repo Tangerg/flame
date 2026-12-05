@@ -477,6 +477,8 @@ export const en = {
   "runtime.connection.start":
     "On the Runtime machine, run {{command}} from its distribution directory and reconnect.",
   "runtime.connection.unavailable": "Runtime is unavailable. Flame will keep trying.",
+  "runtime.connection.tokenRequired": "Runtime needs an access token.",
+  "runtime.connection.tokenRejected": "Runtime rejected the access token.",
   "runtime.connection.settings": "Connection settings",
   "settings.connection.status.ready": "Ready",
   "settings.connection.status.degraded": "Degraded",

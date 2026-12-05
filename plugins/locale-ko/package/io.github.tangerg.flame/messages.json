@@ -413,6 +413,8 @@
   "runtime.connection.reconnecting": "Runtime 연결이 끊겼습니다. 다시 연결하는 중…",
   "runtime.connection.start": "Runtime을 실행할 컴퓨터의 배포 디렉터리에서 {{command}} 명령을 실행한 후 다시 연결하세요.",
   "runtime.connection.unavailable": "Runtime을 사용할 수 없습니다. Flame가 계속 다시 연결합니다.",
+  "runtime.connection.tokenRequired": "Runtime에 연결하려면 액세스 토큰이 필요합니다.",
+  "runtime.connection.tokenRejected": "Runtime이 액세스 토큰을 거부했습니다.",
   "runtime.connection.settings": "연결 설정",
   "settings.connection.status.ready": "준비됨",
   "settings.connection.status.degraded": "일부 성능 저하",

@@ -14,7 +14,11 @@ import { EmptyState, useFieldVisibility } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { readingColumn } from "@/features/chat/public/message/rendering";
-import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
+import { useRuntime } from "@/features/connection/public/runtime";
+import {
+  runtimeTokenProblem,
+  useRuntimeServiceStatus,
+} from "@/features/connection/public/serviceStatus";
 import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { AgentDockPanel } from "@/ui/agent/context-dock";
@@ -53,7 +57,9 @@ const styles = stylex.create({
 
 function UnavailableWorkspaceView({ presentation }: Pick<Props, "presentation">) {
   const t = useT();
-  const { phase } = useRuntimeServiceStatus();
+  const { endpoint } = useRuntime();
+  const service = useRuntimeServiceStatus();
+  const { phase } = service;
   if (phase !== "reconnecting" && phase !== "unavailable") {
     return <EmptyState icon={iconGlyph("alert")} title={t("workspace.view.unavailable.title")} />;
   }
@@ -67,9 +73,10 @@ function UnavailableWorkspaceView({ presentation }: Pick<Props, "presentation">)
   return (
     <p {...stylex.props(type.uiSm, styles.dockConnection)}>
       {t(
-        phase === "reconnecting"
-          ? "runtime.connection.reconnecting"
-          : "runtime.connection.unavailable",
+        runtimeTokenProblem(service, endpoint.hasRuntimeAccessToken()) ??
+          (phase === "reconnecting"
+            ? "runtime.connection.reconnecting"
+            : "runtime.connection.unavailable"),
       )}
     </p>
   );

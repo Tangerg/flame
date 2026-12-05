@@ -452,6 +452,8 @@
   "runtime.connection.reconnecting": "Runtime 连接已断开，正在重新连接…",
   "runtime.connection.start": "在执行机器的 Runtime 发行目录运行 {{command}}，然后重新连接。",
   "runtime.connection.unavailable": "Runtime 暂时不可用，Flame 会继续尝试连接。",
+  "runtime.connection.tokenRequired": "连接 Runtime 需要访问令牌。",
+  "runtime.connection.tokenRejected": "Runtime 拒绝了访问令牌。",
   "runtime.connection.settings": "连接设置",
   "settings.connection.status.ready": "就绪",
   "settings.connection.status.degraded": "部分降级",
