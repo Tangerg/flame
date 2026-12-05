@@ -532,6 +532,7 @@
   "agent.unresolved.output": "観測された出力（結果は未確認）",
   "agent.runOutcome.canceled": "キャンセル済み",
   "agent.runOutcome.failed": "リクエストに失敗しました",
+  "agent.runOutcome.details": "ランタイムの詳細",
   "agent.runOutcome.restoreMessage": "元のメッセージを復元",
   "agent.steps_other": "{{count}} ステップ",
   "agent.runTree.action.cancelNamed": "「{{title}}」をキャンセル",

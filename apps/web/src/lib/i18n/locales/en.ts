@@ -604,6 +604,7 @@ export const en = {
   "agent.unresolved.output": "Observed output (outcome unconfirmed)",
   "agent.runOutcome.canceled": "Canceled",
   "agent.runOutcome.failed": "Request failed",
+  "agent.runOutcome.details": "Runtime details",
   "agent.runOutcome.restoreMessage": "Restore original message",
   "agent.steps_one": "{{count}} step",
   "agent.steps_other": "{{count}} steps",

@@ -14,6 +14,7 @@ import {
   buildTranscriptRows,
   EMPTY_TRANSCRIPT_ROW_CACHE,
 } from "@/features/agent/application/conversation/transcriptRows";
+import { ProblemPresentation } from "@/features/agent/application/view/problemPresentation";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
 import { createProviderGate } from "./fakeProvider";
@@ -111,6 +112,15 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       expect(failed.at(-1)?.event).toMatchObject({
         type: "segment.finished",
         run: { outcome: { type: "failed" } },
+      });
+
+      expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
+      const failedView = web.agent.dependencies.view.getCurrentView();
+      const problems = ProblemPresentation.empty;
+      expect(problems.displayed(session.id, failedView)).toBeNull();
+      expect(problems.displayed(session.id, { ...failedView, messages: [] })).toMatchObject({
+        kind: "run",
+        runId: first.result.runId,
       });
 
       fixture.providerGate = undefined;

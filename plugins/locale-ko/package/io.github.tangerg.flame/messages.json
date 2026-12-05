@@ -532,6 +532,7 @@
   "agent.unresolved.output": "관측된 출력(결과 미확인)",
   "agent.runOutcome.canceled": "취소됨",
   "agent.runOutcome.failed": "요청 실패",
+  "agent.runOutcome.details": "런타임 세부 정보",
   "agent.runOutcome.restoreMessage": "원래 메시지 복원",
   "agent.steps_other": "{{count}}단계",
   "agent.runTree.action.cancelNamed": "{{title}} 취소",

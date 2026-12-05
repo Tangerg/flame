@@ -38,10 +38,7 @@ export function UnresolvedRunEffects({ effects }: { effects?: AgentUnresolvedEff
             key={tupleKey(effect.processId, effect.effectId)}
             variant="row"
             title={
-              <RecordSummary
-                title={t("agent.unresolved.operation", { index: index + 1 })}
-                description={effect.effectId}
-              />
+              <RecordSummary title={t("agent.unresolved.operation", { index: index + 1 })} />
             }
           >
             <Facts

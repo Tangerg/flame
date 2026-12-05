@@ -540,6 +540,7 @@
   "agent.unresolved.output": "觀測輸出（結果未確認）",
   "agent.runOutcome.canceled": "已取消",
   "agent.runOutcome.failed": "請求失敗",
+  "agent.runOutcome.details": "執行階段詳細資料",
   "agent.runOutcome.restoreMessage": "還原原始訊息",
   "agent.steps_other": "{{count}} 步",
   "agent.runTree.action.cancelNamed": "取消「{{title}}」",

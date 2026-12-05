@@ -31,6 +31,9 @@ export class ProblemPresentation {
     if (this.commandError) return { kind: "command", sessionId, error: this.commandError };
     const run = selectCurrentRootRun(view);
     if (!run || run.id === this.dismissedRunId || !isAgentRunFailure(run.outcome)) return null;
+    // A finished root Run with committed messages has its outcome in the transcript.
+    if (run.status === "finished" && view.messages.some((message) => message.runId === run.id))
+      return null;
     return { kind: "run", sessionId, runId: run.id, outcome: run.outcome };
   }
 

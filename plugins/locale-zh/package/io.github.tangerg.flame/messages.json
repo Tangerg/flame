@@ -571,6 +571,7 @@
   "agent.unresolved.output": "观测输出（结果未确认）",
   "agent.runOutcome.canceled": "已取消",
   "agent.runOutcome.failed": "请求失败",
+  "agent.runOutcome.details": "运行时详情",
   "agent.runOutcome.restoreMessage": "恢复原消息",
   "agent.steps_other": "{{count}} 步",
   "agent.runTree.action.cancelNamed": "取消“{{title}}”",

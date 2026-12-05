@@ -406,11 +406,12 @@ external effects. Root and delegated narratives render the same read-only eviden
 observed output stays an exact document and never becomes a final ToolResult or an
 instruction to resume the finished Run.
 
-Each Session notice dismisses the displayed command refusal or failed root Run.
-A local opening supersedes the previous command notice when it starts. Run
-events only project execution. Unknown acceptance recovers the original
-journaled command, and message regeneration gets its input from the committed
-rollback result.
+A Session notice shows a command refusal or a failed root Run without a
+transcript row. A failure with a transcript row belongs beside its submitted
+turn, where the provider detail stays available on demand. A local opening
+supersedes the previous command notice when it starts. Run events only project
+execution. Unknown acceptance recovers the original journaled command, and
+message regeneration gets its input from the committed rollback result.
 
 The client owns authoring facts: drafts, attachment preparation, queued intent,
 and unresolved command identity. A draft reference keeps the label and model text

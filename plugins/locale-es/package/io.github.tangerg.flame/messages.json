@@ -554,6 +554,7 @@
   "agent.unresolved.output": "Salida observada (resultado sin confirmar)",
   "agent.runOutcome.canceled": "Cancelado",
   "agent.runOutcome.failed": "No se completó la solicitud",
+  "agent.runOutcome.details": "Detalles del entorno de ejecución",
   "agent.runOutcome.restoreMessage": "Restaurar el mensaje original",
   "agent.steps_one": "{{count}} paso",
   "agent.steps_many": "{{count}} pasos",

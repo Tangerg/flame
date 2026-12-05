@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { Icon } from "@/ui/index";
-import { Button, vocab } from "@flame/ui";
+import { Button, Disclosure, RecordBody, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import {
   describeSessionProblem,
@@ -68,6 +68,11 @@ export function RootRunOutcome({
                   {t("agent.runOutcome.restoreMessage")}
                 </Button>
               </span>
+            )}
+            {failure.detail && (
+              <Disclosure title={t("agent.runOutcome.details")}>
+                <RecordBody>{failure.detail}</RecordBody>
+              </Disclosure>
             )}
           </div>
         </div>

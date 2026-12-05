@@ -543,6 +543,7 @@
   "agent.unresolved.output": "Beobachtete Ausgabe (Ergebnis unbestätigt)",
   "agent.runOutcome.canceled": "Abgebrochen",
   "agent.runOutcome.failed": "Anfrage fehlgeschlagen",
+  "agent.runOutcome.details": "Runtime-Details",
   "agent.runOutcome.restoreMessage": "Ursprüngliche Nachricht wiederherstellen",
   "agent.steps_one": "{{count}} Schritt",
   "agent.steps_other": "{{count}} Schritte",
