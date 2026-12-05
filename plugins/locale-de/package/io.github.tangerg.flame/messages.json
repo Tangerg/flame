@@ -129,7 +129,7 @@
   "composer.modelOptions": "Modell und Schlussfolgerungsstufe",
   "composer.approvalDefault": "Standardfreigabe · {{mode}}",
   "composer.changeApprovalDefault": "Standardfreigabe der Laufzeit ändern",
-  "composer.model.unavailable": "Im aktuellen Katalog nicht verfügbar",
+  "composer.model.unavailable": "Nicht im Modellkatalog aufgeführt",
   "composer.model.recent": "Zuletzt verwendet",
   "composer.model.search.placeholder": "Modelle suchen…",
   "composer.model.search.empty": "Keine Modelle gefunden",

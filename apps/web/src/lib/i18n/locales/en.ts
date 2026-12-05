@@ -142,7 +142,7 @@ export const en = {
   "composer.modelOptions": "Model and reasoning",
   "composer.approvalDefault": "Default approvals · {{mode}}",
   "composer.changeApprovalDefault": "Change the Runtime approval default",
-  "composer.model.unavailable": "Unavailable in the current catalog",
+  "composer.model.unavailable": "Not listed in the model catalog",
   "composer.model.recent": "Recent",
   "composer.model.search.placeholder": "Search models…",
   "composer.model.search.empty": "No models found",

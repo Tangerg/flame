@@ -8,6 +8,22 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## The Composer names the model it uses (2026-12-06)
+
+A live DeepSeek session recorded `deepseek-chat` while the provider catalog
+listed newer model IDs. The Composer showed only the switch action. The
+selector now uses the session's recorded provider and model, with catalog
+metadata for display names and capabilities. The HeroUI Pro model selector
+guided the visible current control, and catalog rows identify the current
+option with a check and an accessible current state.
+
+Chromium showed the configured alias at 1280 and 390 px, selected DeepSeek V4
+Flash in the real catalog, and verified the current row and keyboard return.
+One new Enter submission completed with the exact `deepseek/deepseek-v4-flash`
+Runtime receipt. Signed Wails in Chinese displayed that model and its reply.
+Web typecheck, source boundaries, all eight locales and the signed Desktop
+package passed.
+
 ## Shared controls distinguish hover, focus and selection (2026-12-06)
 
 HeroUI's input, search, select, button and switch styles guided the

@@ -129,7 +129,7 @@
   "composer.modelOptions": "Modèle et niveau de raisonnement",
   "composer.approvalDefault": "Approbation par défaut · {{mode}}",
   "composer.changeApprovalDefault": "Changer l’approbation par défaut du Runtime",
-  "composer.model.unavailable": "Indisponible dans le catalogue actuel",
+  "composer.model.unavailable": "Absent du catalogue de modèles",
   "composer.model.recent": "Récents",
   "composer.model.search.placeholder": "Rechercher des modèles…",
   "composer.model.search.empty": "Aucun modèle trouvé",

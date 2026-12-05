@@ -143,7 +143,7 @@ export function ModelPicker() {
     [models],
   );
 
-  const selectionUnavailable =
+  const selectionUnlisted =
     selection &&
     !selected &&
     catalog &&
@@ -228,9 +228,10 @@ export function ModelPicker() {
       trigger={
         <AgentComposerChip
           actionLabel={t("composer.switchModel")}
+          variant="soft"
           title={
             selection
-              ? `${label} · ${providerDisplayName(selection.provider)}${selectionUnavailable ? ` · ${t("composer.model.unavailable")}` : ""}`
+              ? `${label} · ${providerDisplayName(selection.provider)}${selectionUnlisted ? ` · ${t("composer.model.unavailable")}` : ""}`
               : undefined
           }
           shrink="gives"

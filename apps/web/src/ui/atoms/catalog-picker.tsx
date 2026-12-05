@@ -116,10 +116,6 @@ const styles = stylex.create({
     paddingTop: space.s2,
     paddingBottom: space.s1,
   },
-  rowUnmarked: {
-    gridTemplateColumns: "var(--menu-glyph, calc(var(--spacing) * 4)) minmax(0, 1fr)",
-  },
-  rowPlainUnmarked: { gridTemplateColumns: "minmax(0, 1fr)" },
   rowCurrent: {
     backgroundColor: {
       default: surface.selected,
@@ -239,26 +235,19 @@ function CatalogSearch({
   );
 }
 
-type CatalogMark = "check" | "tint";
-
-function CatalogRow(
-  item: CatalogPickerItem,
-  mark: CatalogMark,
-  groupLabel?: string,
-  size: "sm" | "md" = "sm",
-) {
+function CatalogRow(item: CatalogPickerItem, groupLabel?: string, size: "sm" | "md" = "sm") {
   const caption = item.caption === groupLabel ? undefined : item.caption;
   return (
     <ComboboxPrimitive.Item
       key={item.id}
       value={item}
       title={item.title ?? item.label}
+      aria-current={item.active || undefined}
       data-current={item.active ? "" : undefined}
       {...stylex.props(
         floatingRow(item.leading ? "pick" : "pickPlain", item.description ? "lg" : size),
         styles.row,
-        mark === "tint" && (item.leading ? styles.rowUnmarked : styles.rowPlainUnmarked),
-        mark === "tint" && item.active && styles.rowCurrent,
+        item.active && styles.rowCurrent,
       )}
     >
       {item.leading}
@@ -273,8 +262,7 @@ function CatalogRow(
           <span {...stylex.props(styles.description, type.uiXs)}>{item.description}</span>
         )}
       </span>
-      {mark === "check" &&
-        (item.active ? <Icon name="check" size="xs" {...stylex.props(styles.mark)} /> : <span />)}
+      {item.active ? <Icon name="check" size="xs" {...stylex.props(styles.mark)} /> : <span />}
     </ComboboxPrimitive.Item>
   );
 }
@@ -342,7 +330,7 @@ export function CatalogList({
                 )}
               </ComboboxPrimitive.GroupLabel>
               <ComboboxPrimitive.Collection>
-                {(item: CatalogPickerItem) => CatalogRow(item, "check", undefined, "md")}
+                {(item: CatalogPickerItem) => CatalogRow(item, undefined, "md")}
               </ComboboxPrimitive.Collection>
             </ComboboxPrimitive.Group>
           )}
@@ -570,7 +558,7 @@ export function RailCatalogPicker({
                 }
               >
                 {(item: CatalogPickerItem) =>
-                  CatalogRow(item, "tint", searching ? undefined : active?.label)
+                  CatalogRow(item, searching ? undefined : active?.label)
                 }
               </ComboboxPrimitive.List>
             </div>

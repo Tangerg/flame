@@ -129,7 +129,7 @@
   "composer.modelOptions": "モデルと推論レベル",
   "composer.approvalDefault": "既定の承認 · {{mode}}",
   "composer.changeApprovalDefault": "Runtime の既定の承認方式を変更",
-  "composer.model.unavailable": "現在のカタログでは利用できません",
+  "composer.model.unavailable": "モデルカタログに掲載されていません",
   "composer.model.recent": "最近使用した",
   "composer.model.search.placeholder": "モデルを検索…",
   "composer.model.search.empty": "一致するモデルはありません",

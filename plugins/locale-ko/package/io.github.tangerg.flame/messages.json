@@ -129,7 +129,7 @@
   "composer.modelOptions": "모델 및 추론 강도",
   "composer.approvalDefault": "기본 승인 · {{mode}}",
   "composer.changeApprovalDefault": "Runtime 기본 승인 방식 변경",
-  "composer.model.unavailable": "현재 카탈로그에서 사용할 수 없음",
+  "composer.model.unavailable": "모델 카탈로그에 등록되어 있지 않음",
   "composer.model.recent": "최근 사용",
   "composer.model.search.placeholder": "모델 검색…",
   "composer.model.search.empty": "일치하는 모델이 없습니다",

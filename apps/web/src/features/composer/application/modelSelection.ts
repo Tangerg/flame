@@ -37,24 +37,21 @@ export function resolveComposerModelSelection<T extends ComposerModelOption>(
     };
   }
   if (activeSessionSelection === undefined) return undefined;
-  // An implicit selection is whatever the Runtime will run: the Session's own
-  // selection, or the Runtime default for the Session a send creates. A model
-  // an incomplete catalog omits is reported as unknown, never replaced.
+  // The catalog describes capabilities. The Runtime's session already owns
+  // the model identity, including configured aliases absent from the catalog.
   if (activeSessionSelection !== null) {
     const sessionModel = models.find(
       (candidate) =>
         candidate.provider === activeSessionSelection.provider &&
         candidate.id === activeSessionSelection.model,
     );
-    return sessionModel
-      ? {
-          provider: activeSessionSelection.provider,
-          modelId: activeSessionSelection.model,
-          model: sessionModel,
-          reasoningEffort:
-            activeSessionSelection.reasoningEffort ?? sessionModel.reasoningLevelOrDefault(),
-        }
-      : undefined;
+    return {
+      provider: activeSessionSelection.provider,
+      modelId: activeSessionSelection.model,
+      model: sessionModel,
+      reasoningEffort:
+        activeSessionSelection.reasoningEffort ?? sessionModel?.reasoningLevelOrDefault(),
+    };
   }
   const runtimeDefault = models.find((candidate) => candidate.default);
   return runtimeDefault

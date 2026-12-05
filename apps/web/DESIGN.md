@@ -504,9 +504,12 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Only user resizing stores a ratio. When the window cannot hold the dock beside
   the reading floor, the dock toggle opens the current material full width;
   navigation retains its target and the dock returns when space does.
-- The composer prioritizes input, model and send. Reasoning effort is its own
-  control beside the model and appears only when the model offers at least two
-  levels. With images in the draft, a model that cannot read them says so on its
+- The composer prioritizes input, model and send. The model control shows the
+  Runtime's current session selection. The model catalog supplies display
+  names and capabilities when it lists that selection. The picker marks the
+  current model with a check and exposes it to assistive technology.
+  Reasoning effort appears beside the model when it offers at least two levels.
+  With images in the draft, a model that cannot read them says so on its
   picker row; its other capabilities stay in the row's hint. Each image's view and
   remove actions name that image. Normal approval labels yield on narrow containers; high-risk approval
   remains explicit. Label length never controls a JavaScript layout mode.
