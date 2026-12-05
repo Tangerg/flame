@@ -12,7 +12,7 @@ import { fontStack } from "@/features/theme/kit/fontStack";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { FONT_SMOOTHING_FIELD, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { SettingRow } from "@/ui/settings/SettingRow";
-import { face } from "@flame/ui/tokens.stylex";
+import { face, type as typeStep } from "@flame/ui/tokens.stylex";
 const fsx = stylex.create({
   trigger: { maxWidth: "280px" },
 });
@@ -107,7 +107,14 @@ export function FontSection() {
           defaultLabel={t("settings.font.defaultUi")}
         />
       </SettingRow>
-      <SettingRow label={t("settings.font.code")}>
+      <SettingRow
+        label={t("settings.font.code")}
+        sub={
+          <code {...stylex.props(face.mono, typeStep.code)}>
+            {'total("'}<span lang="zh-Hans">合计</span>{'", 120.50);'}
+          </code>
+        }
+      >
         <FontPicker
           label={t("settings.font.code")}
           mono={true}

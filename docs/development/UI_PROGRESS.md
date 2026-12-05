@@ -366,13 +366,15 @@ credential reported a refusal without dropping the Runtime connection.
 
 ## Diagrams follow the conversation's typography (2026-12-05)
 
-Dark UI audit N02 and N03 reproduced a mismatch between the application's font
+Dark UI audit N02, N03, and F27 reproduced a mismatch between the application's font
 settings and two consumers. Mermaid kept its own 16 px face as prose reached
 21 px. A restored missing font was shown in the picker without the rest of its
 font stack. The document appearance now publishes the measured reading inputs
 to Mermaid, which waits for the selected web faces and lays out the whole SVG
 again. The picker previews the same fallback stacks as the document, and the
-code default names the bundled JetBrains Mono.
+code default names the bundled JetBrains Mono. The Code font row now shows a
+mixed Chinese, Latin, and numeric sample at the current code font and size,
+using the same tokens as rendered code.
 
 In a real DeepSeek conversation, the Chinese node labels grew from 16 to 21 px
 with Helvetica Neue preferred, still fit all three nodes, and returned to
@@ -380,7 +382,11 @@ with Helvetica Neue preferred, still fit all three nodes, and returned to
 Escape restored the expand button. Signed Wails rendered the same reply at
 Interface size 18 and returned to its original expand control. The production
 browser confirmed the picker with installed, missing, and reset sans and mono
-preferences. A newly initialized Runtime loaded the updated Chinese locale
+preferences. Chromium also inspected the sample's rendered fonts with the
+bundled face available, with its font request deliberately refused, and with a
+custom Menlo choice. The fallback still drew the Chinese characters and the
+number; signed Wails showed the sample while switching the font in Chinese
+Settings. A newly initialized Runtime loaded the updated Chinese locale
 label; an existing installation retains its chosen locale release until it is
 updated through the normal plugin lifecycle. Web typecheck, eight locale
 catalogs, bootstrap projections, 26 artifact checks, and the Runtime build
