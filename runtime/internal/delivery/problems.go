@@ -12,15 +12,15 @@ func pluginProviderErrors(other ...string) []string {
 	return append([]string{protocol.ErrPluginUnavailable.Error(), protocol.ErrPluginStale.Error()}, other...)
 }
 
-func runtimeProduced(detail string, cause error) *protocol.Failure {
+func runtimeProduced(detail string, cause error) protocol.Failure {
 	return protocol.NewFailure(protocol.ErrInternalError, "the runtime produced "+detail, cause)
 }
 
-func projectError(err error) *protocol.Failure {
+func projectError(err error) protocol.Failure {
 	if errors.Is(err, framecall.ErrConflict) {
 		return protocol.NewFailure(protocol.ErrIdempotencyConflict, "idempotency key already binds a different command", err)
 	}
-	if _, found := errors.AsType[*protocol.Failure](err); found {
+	if _, found := errors.AsType[protocol.Failure](err); found {
 		return protocol.ProjectError(err)
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {

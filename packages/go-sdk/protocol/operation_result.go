@@ -9,7 +9,7 @@ import (
 type OperationResult struct {
 	Value   any
 	Events  iter.Seq2[any, error]
-	Failure *Failure
+	Failure Failure
 }
 
 func (r OperationResult) ValueAs[T any]() (T, bool) {

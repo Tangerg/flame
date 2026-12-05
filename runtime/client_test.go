@@ -213,7 +213,7 @@ func TestClientsShareRuntimeWithoutSharingOwnership(t *testing.T) {
 	_, err = second.ListRuns(t.Context(), protocol.ListRunsRequest{IncludeDescendants: true}, protocol.CallOptions{
 		RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{}},
 	})
-	var problem *protocol.Failure
+	var problem protocol.Failure
 	if !errors.Is(err, protocol.ErrCapabilityNotNeg) || !errors.As(err, &problem) || len(problem.Problem().RequiredCapabilities) == 0 {
 		t.Fatalf("capability metadata = %v", err)
 	}
@@ -234,7 +234,7 @@ func TestRuntimePreservesLocalCauseAndProjectsPublicProblem(t *testing.T) {
 	if !errors.Is(err, protocol.ErrInternalError) || !errors.Is(err, syscall.ELOOP) {
 		t.Fatalf("local file listing lost the filesystem cause: %v", err)
 	}
-	localFailure, ok := errors.AsType[*protocol.Failure](err)
+	localFailure, ok := errors.AsType[protocol.Failure](err)
 	if !ok {
 		t.Fatalf("local file listing did not return a protocol failure: %v", err)
 	}
@@ -244,7 +244,7 @@ func TestRuntimePreservesLocalCauseAndProjectsPublicProblem(t *testing.T) {
 	}
 
 	_, err = remote.ListWorkspaceFiles(t.Context(), request, options)
-	wireFailure, ok := errors.AsType[*protocol.Failure](err)
+	wireFailure, ok := errors.AsType[protocol.Failure](err)
 	if !ok || !errors.Is(err, protocol.ErrInternalError) || errors.Is(err, syscall.ELOOP) {
 		t.Fatalf("remote file listing did not return the public failure: %v", err)
 	}

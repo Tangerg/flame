@@ -119,7 +119,7 @@ func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *tes
 		t.Helper()
 		call := options
 		call.IdempotencyKey = key
-		if result := r.endpoint.Invoke(t.Context(), method, input, call); result.Failure == nil || !errors.Is(result.Failure, want) {
+		if result := r.endpoint.Invoke(t.Context(), method, input, call); !errors.Is(result.Failure, want) {
 			t.Fatalf("%s: %v, want %v", method, result.Failure, want)
 		}
 	}

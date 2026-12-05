@@ -70,7 +70,7 @@ func TestActiveChildCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	}()
 	select {
 	case reply := <-competing:
-		if reply.Failure == nil || !errors.Is(reply.Failure, protocol.ErrSessionBusy) {
+		if !errors.Is(reply.Failure, protocol.ErrSessionBusy) {
 			t.Errorf("a different request took over the original child cancellation: %+v", reply)
 		}
 	case <-gate.repeated:

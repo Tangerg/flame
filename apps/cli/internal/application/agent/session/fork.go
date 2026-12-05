@@ -43,7 +43,7 @@ func Fork(ctx context.Context, runtime forkRuntime, store *workbench.Store, requ
 			return runtime.ForkSession(ctx, pending.Request, pending.CommandID)
 		})
 	if err != nil {
-		if failure, ok := errors.AsType[*protocol.Failure](err); !ok || !failure.RPCData().RecordedOutcome {
+		if failure, ok := errors.AsType[protocol.Failure](err); !ok || !failure.RPCData().RecordedOutcome {
 			return ForkResult{}, fmt.Errorf("session fork outcome is unknown (repeat the original request to recover): %w", err)
 		}
 		return ForkResult{}, errors.Join(err, store.SettleSessionFork(pending))

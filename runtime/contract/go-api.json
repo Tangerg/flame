@@ -11128,16 +11128,16 @@
       ],
       "functions": [
         {
-          "name": "DecodeFailure",
-          "signature": "func(data ProblemData) (*Failure, error)"
-        },
-        {
           "name": "DecodeRPCFailure",
-          "signature": "func(encoded []byte) (*Failure, error)"
+          "signature": "func(encoded []byte) (Failure, error)"
         },
         {
           "name": "DecodeRPCMessage",
           "signature": "func(encoded []byte) (jsonrpc.Message, error)"
+        },
+        {
+          "name": "DecodeRecordedFailure",
+          "signature": "func(data ProblemData) (Failure, error)"
         },
         {
           "name": "DecodeRequest",
@@ -11165,7 +11165,7 @@
         },
         {
           "name": "InvalidParameters",
-          "signature": "func(err error) *Failure"
+          "signature": "func(err error) Failure"
         },
         {
           "name": "IsMethodProblemType",
@@ -11181,7 +11181,7 @@
         },
         {
           "name": "NewFailure",
-          "signature": "func(kind error, detail string, causes ...error) *Failure"
+          "signature": "func(kind error, detail string, causes ...error) Failure"
         },
         {
           "name": "NewPage",
@@ -11213,7 +11213,7 @@
         },
         {
           "name": "ProjectError",
-          "signature": "func(err error) *Failure"
+          "signature": "func(err error) Failure"
         },
         {
           "name": "RecoveryFor",
@@ -12609,7 +12609,7 @@
         },
         {
           "name": "Failure",
-          "kind": "struct",
+          "kind": "interface",
           "methods": [
             {
               "name": "Error",
@@ -12622,14 +12622,6 @@
             {
               "name": "RPCData",
               "signature": "func() RPCFailureData"
-            },
-            {
-              "name": "Unwrap",
-              "signature": "func() error"
-            },
-            {
-              "name": "WithRecordedOutcome",
-              "signature": "func() *Failure"
             }
           ]
         },
@@ -14965,7 +14957,7 @@
             },
             {
               "name": "Failure",
-              "type": "*Failure"
+              "type": "Failure"
             }
           ],
           "methods": [

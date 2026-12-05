@@ -169,7 +169,7 @@ func TestActiveRootCancellationRecoversItsOriginalReceipt(t *testing.T) {
 		}
 	}
 	request.Reason = "another cancellation"
-	if different := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options); different.Failure == nil || !errors.Is(different.Failure, protocol.ErrIdempotencyConflict) {
+	if different := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options); !errors.Is(different.Failure, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("another command reused the original active cancellation key: %+v", different)
 	}
 }
@@ -233,13 +233,13 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 	if waitForTimeout {
 		select {
 		case original := <-result:
-			if original.Failure == nil || !errors.Is(original.Failure, protocol.ErrInternalError) {
+			if !errors.Is(original.Failure, protocol.ErrInternalError) {
 				t.Fatalf("the first request acknowledged an unsettled Run: %+v", original)
 			}
 		case <-time.After(lifecycleWaitBudget(t)):
 			t.Fatal("the first request did not reach its cleanup deadline")
 		}
-		if pending := endpoint.Invoke(ctx, delivery.RunsCancel, request, options); pending.Failure == nil || !errors.Is(pending.Failure, protocol.ErrIdempotencyInProgress) {
+		if pending := endpoint.Invoke(ctx, delivery.RunsCancel, request, options); !errors.Is(pending.Failure, protocol.ErrIdempotencyInProgress) {
 			t.Fatalf("the first request replaced the pending operation with a reply: %+v", pending)
 		}
 	}
@@ -250,7 +250,7 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 			defer ticker.Stop()
 			for ctx.Err() == nil {
 				reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
-				if reply.Failure == nil || !errors.Is(reply.Failure, protocol.ErrIdempotencyInProgress) {
+				if !errors.Is(reply.Failure, protocol.ErrIdempotencyInProgress) {
 					result <- reply
 					return
 				}

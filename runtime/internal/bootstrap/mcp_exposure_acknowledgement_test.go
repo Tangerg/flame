@@ -59,7 +59,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 	exposure()
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
-	written := make(chan *protocol.Failure, 1)
+	written := make(chan protocol.Failure, 1)
 	go func() {
 		result := host.endpoint.Invoke(ctx, setExposure, disable, protocol.CallMetadata{IdempotencyKey: disableKey})
 		written <- result.Failure

@@ -129,7 +129,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 	if _, err := store.ExecContext(t.Context(), `ALTER TABLE attempts RENAME COLUMN unavailable_started TO started`); err != nil {
 		t.Fatal(err)
 	}
-	if interrupted.Failure == nil || !errors.Is(interrupted.Failure, protocol.ErrIdempotencyInProgress) {
+	if !errors.Is(interrupted.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("status read failure settled the original command: %+v", interrupted)
 	}
 

@@ -61,7 +61,7 @@ func wireCancellationError(err error) error {
 	}
 }
 
-func wireOriginalSourcePending(err error) *protocol.Failure {
+func wireOriginalSourcePending(err error) protocol.Failure {
 	return protocol.NewFailure(protocol.ErrPluginUnavailable, "the original tool source is temporarily unavailable", err)
 }
 

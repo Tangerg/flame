@@ -203,7 +203,7 @@ func TestSkillReviewsRequireCallerIdentity(t *testing.T) {
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 			ref := stageSkillReview(t, r, cfg, "proposal-requires-caller", "Keep the review open until approved.")
 			result := r.endpoint.Invoke(t.Context(), method, ref, protocol.CallMetadata{})
-			if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+			if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 				t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 			}
 			query := protocol.WorkspaceQuery{Workspace: ref.Workspace}
@@ -239,7 +239,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	})
 	defer allowReceipt()
 	result := r.endpoint.Invoke(t.Context(), delivery.SkillsProposalsApprove, ref, protocol.CallMetadata{IdempotencyKey: key})
-	if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+	if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("approval with a refused acknowledgement = %+v", result)
 	}
 	path := filepath.Join(cfg.skillsUserDir, ref.Name, skillspec.SkillFile)

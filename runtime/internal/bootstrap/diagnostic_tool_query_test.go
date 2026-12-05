@@ -45,7 +45,7 @@ func TestDiagnosticReadObservesCurrentBytesWithoutCommandIdentity(t *testing.T) 
 	}
 	read("initial diagnostic contents")
 	keyed := host.Endpoint().Invoke(ctx, delivery.ToolsInvoke, request, protocol.CallMetadata{IdempotencyKey: "obsolete-diagnostic-receipt"})
-	if keyed.Failure == nil || !errors.Is(keyed.Failure, protocol.ErrInvalidParams) {
+	if !errors.Is(keyed.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("diagnostic query accepted a command identity: %+v", keyed)
 	}
 	read("updated diagnostic contents")

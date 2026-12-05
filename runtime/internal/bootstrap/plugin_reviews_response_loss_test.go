@@ -74,7 +74,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 		Input: `{"id":"example-review","expectedRevision":1,"status":"resolved"}`,
 	}
 	options := protocol.CallMetadata{IdempotencyKey: "original-review-command", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInternalError) {
+	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("lost response became a definite result: %+v", result)
 	}
 	encoded, err := os.ReadFile(evidence)
@@ -138,7 +138,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if _, err := os.Stat(evidence); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("route read dispatched backend work: %v", err)
 	}
-	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInternalError) {
+	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("disabled owner settled an unconfirmed command: %+v", result)
 	}
 	retargeted := request

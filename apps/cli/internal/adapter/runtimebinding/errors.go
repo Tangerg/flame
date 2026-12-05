@@ -106,7 +106,7 @@ func classifyError(err error) error {
 		kind = errors.Join(kind, authoring.ErrCommandOutcomeUnknown)
 	}
 	var problem *protocol.ProblemData
-	if source, ok := errors.AsType[*protocol.Failure](err); ok {
+	if source, ok := errors.AsType[protocol.Failure](err); ok {
 		data := source.Problem()
 		problem = failure.Clone(&data)
 	}

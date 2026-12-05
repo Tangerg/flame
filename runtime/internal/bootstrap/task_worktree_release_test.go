@@ -46,7 +46,7 @@ func TestTaskWorktreeReleaseUsesItsOwnGitRegistration(t *testing.T) {
 	}
 	dirty := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease,
 		protocol.TaskWorktreeRequest{ID: child.ID}, protocol.CallMetadata{IdempotencyKey: "release-registration-dirty-child"})
-	if dirty.Failure == nil || !errors.Is(dirty.Failure, protocol.ErrRevisionConflict) {
+	if !errors.Is(dirty.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("release with an untracked file = %+v, %v", dirty.Value, dirty.Failure)
 	}
 	if body, err := os.ReadFile(draft); err != nil || string(body) != content {
@@ -167,7 +167,7 @@ func TestTaskWorktreeReleaseProtectsSessionBoundThroughCaseAlias(t *testing.T) {
 	}
 	refused := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease,
 		protocol.TaskWorktreeRequest{ID: task.ID}, protocol.CallMetadata{IdempotencyKey: "release-worktree-with-case-alias"})
-	if refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrSessionBusy) {
+	if !errors.Is(refused.Failure, protocol.ErrSessionBusy) {
 		t.Errorf("release with a case-aliased Session = %+v, %v; want workspace busy", refused.Value, refused.Failure)
 	}
 	if registrations := git("worktree", "list", "--porcelain"); !strings.Contains(registrations, "worktree "+task.Workspace.Path+"\n") {
@@ -205,7 +205,7 @@ func TestTaskWorktreeReleaseProtectsSessionWhoseDirectoryWasRetargeted(t *testin
 	request := protocol.TaskWorktreeRequest{ID: task.ID}
 	refused := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesRelease, request,
 		protocol.CallMetadata{IdempotencyKey: "release-retargeted-session-worktree"})
-	if refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrSessionBusy) {
+	if !errors.Is(refused.Failure, protocol.ErrSessionBusy) {
 		t.Errorf("release with a retargeted Session = %+v, %v; want workspace busy", refused.Value, refused.Failure)
 	}
 	registration := "worktree " + task.Workspace.Path + "\n"
@@ -284,7 +284,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 		{delivery.RunsStart, opening, "open-during-release", protocol.ErrSessionBusy},
 	} {
 		result := r.endpoint.Invoke(ctx, binding.method, binding.request, protocol.CallMetadata{IdempotencyKey: binding.key})
-		if result.Failure == nil || !errors.Is(result.Failure, binding.refusal) {
+		if !errors.Is(result.Failure, binding.refusal) {
 			t.Errorf("%s during Git removal = %+v, %v; want %v", binding.method, result.Value, result.Failure, binding.refusal)
 		}
 	}
@@ -308,11 +308,11 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 		t.Fatalf("source Session after refused relocation and import = %+v, %v; want %+v", surviving, err, original)
 	}
 	replayed := r.endpoint.Invoke(ctx, delivery.SessionsCreate, create, protocol.CallMetadata{IdempotencyKey: createKey})
-	if replayed.Failure == nil || !errors.Is(replayed.Failure, protocol.ErrWorkspaceUnavailable) || !replayed.Failure.RPCData().RecordedOutcome {
+	if !errors.Is(replayed.Failure, protocol.ErrWorkspaceUnavailable) || !replayed.Failure.RPCData().RecordedOutcome {
 		t.Fatalf("recorded binding refusal after checkout removal = %+v, %v", replayed.Value, replayed.Failure)
 	}
 	fresh := r.endpoint.Invoke(ctx, delivery.RunsStart, opening, protocol.CallMetadata{IdempotencyKey: "open-after-release"})
-	if fresh.Failure == nil || !errors.Is(fresh.Failure, protocol.ErrWorkspaceUnavailable) {
+	if !errors.Is(fresh.Failure, protocol.ErrWorkspaceUnavailable) {
 		t.Fatalf("new Run opening after checkout removal = %+v, %v", fresh.Value, fresh.Failure)
 	}
 }
@@ -372,7 +372,7 @@ func TestTaskWorktreeForkCannotInheritReleasedWorkspace(t *testing.T) {
 	close(resume)
 	select {
 	case result := <-forked:
-		if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
+		if !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
 			t.Fatalf("fork from the old workspace = %+v, %v; want revision conflict", result.Value, result.Failure)
 		}
 	case <-ctx.Done():

@@ -56,7 +56,7 @@ type admittedParameters struct {
 }
 
 func (e *Endpoint) Invoke(ctx context.Context, name Name, parameters any, options protocol.CallMetadata) protocol.OperationResult {
-	return e.invoke(ctx, name, options, func(method MethodMeta) (admittedParameters, *protocol.Failure) {
+	return e.invoke(ctx, name, options, func(method MethodMeta) (admittedParameters, protocol.Failure) {
 		if err := protocol.ValidateWireTree(options.RequestMeta); err != nil {
 			return admittedParameters{}, protocol.InvalidParameters(err)
 		}
@@ -76,7 +76,7 @@ func (e *Endpoint) InvokeWire(ctx context.Context, name Name, encoded []byte, op
 	if len(encoded) == 0 {
 		encoded = []byte(`{}`)
 	}
-	return e.invoke(ctx, name, options, func(method MethodMeta) (admittedParameters, *protocol.Failure) {
+	return e.invoke(ctx, name, options, func(method MethodMeta) (admittedParameters, protocol.Failure) {
 		target := reflect.New(method.Params)
 		members, err := protocol.DecodeRequest(encoded, target.Interface())
 		if err != nil {
@@ -90,7 +90,7 @@ func (e *Endpoint) StoreNamespace() string {
 	return e.idempotencyNamespace.String()
 }
 
-func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallMetadata, admit func(MethodMeta) (admittedParameters, *protocol.Failure)) protocol.OperationResult {
+func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallMetadata, admit func(MethodMeta) (admittedParameters, protocol.Failure)) protocol.OperationResult {
 	ctx, release, err := e.invocations.attach(ctx)
 	if err != nil {
 		return failed(projectError(err))
@@ -246,7 +246,7 @@ func allowsEvent(ctx context.Context, event any) bool {
 	return true
 }
 
-func validateCallerIdentity(options protocol.CallMetadata) *protocol.Failure {
+func validateCallerIdentity(options protocol.CallMetadata) protocol.Failure {
 	key := options.IdempotencyKey
 	if key != "" {
 		if err := protocol.ValidateIdempotencyKey(key); err != nil {
@@ -268,7 +268,7 @@ func validateCallerIdentity(options protocol.CallMetadata) *protocol.Failure {
 	return nil
 }
 
-func validateMethodOptions(method MethodMeta, options protocol.CallMetadata) *protocol.Failure {
+func validateMethodOptions(method MethodMeta, options protocol.CallMetadata) protocol.Failure {
 	switch {
 	case options.IdempotencyKey != "" && !method.Idempotency.Replays():
 		return protocol.NewFailure(protocol.ErrInvalidParams, "this operation does not accept an idempotency key")
@@ -278,7 +278,7 @@ func validateMethodOptions(method MethodMeta, options protocol.CallMetadata) *pr
 	return validateReplayCursor(method, options)
 }
 
-func validateReplayCursor(method MethodMeta, options protocol.CallMetadata) *protocol.Failure {
+func validateReplayCursor(method MethodMeta, options protocol.CallMetadata) protocol.Failure {
 	switch {
 	case options.AfterEventID == "":
 		return nil
@@ -291,7 +291,7 @@ func validateReplayCursor(method MethodMeta, options protocol.CallMetadata) *pro
 	return nil
 }
 
-func failed(failure *protocol.Failure) protocol.OperationResult {
+func failed(failure protocol.Failure) protocol.OperationResult {
 	return protocol.OperationResult{Failure: failure}
 }
 

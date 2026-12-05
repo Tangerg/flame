@@ -159,7 +159,7 @@ func testReviewReceiptHistoryEntrances(t *testing.T, updateInput, expected strin
 	refused := runtime.endpoint.Invoke(t.Context(), delivery.PluginsCall, malformed, protocol.CallMetadata{
 		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
-	if refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrInvalidParams) || refused.Value != nil {
+	if !errors.Is(refused.Failure, protocol.ErrInvalidParams) || refused.Value != nil {
 		t.Fatalf("malformed input entered command execution: %+v", refused)
 	}
 	assertReviewToolRefusal(t, runtime, expected)

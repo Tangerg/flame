@@ -41,14 +41,14 @@ func TestInstalledModelProviderAbsenceAndDisablementLeaveManagementAvailable(t *
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
 	failed := r.endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "needs a provider"}, protocol.CallMetadata{IdempotencyKey: "without-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if failed.Failure == nil || !errors.Is(failed.Failure, protocol.ErrPluginUnavailable) {
+	if !errors.Is(failed.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("absent provider = %v", failed.Failure)
 	}
 	installed := activateModelProviders(r)
 	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "historical session"}, "with-provider")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-provider")
 	failed = r.endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "disabled provider"}, protocol.CallMetadata{IdempotencyKey: "without-enabled-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if failed.Failure == nil || !errors.Is(failed.Failure, protocol.ErrPluginUnavailable) {
+	if !errors.Is(failed.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("disabled provider = %v", failed.Failure)
 	}
 	page := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])
@@ -125,7 +125,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 		t.Fatalf("run did not retain its original wait: %+v calls=%d", waiting, calls.Load())
 	}
 	blocked := r.endpoint.Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, protocol.CallMetadata{IdempotencyKey: "remove-captured-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if blocked.Failure == nil || !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
+	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("waiting provider was not retained: %v", blocked.Failure)
 	}
 	configure(replacement.URL, "replacement-key", "change-current-provider")

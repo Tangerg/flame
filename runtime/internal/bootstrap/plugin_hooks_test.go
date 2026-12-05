@@ -83,7 +83,7 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 		t.Fatalf("original command was redispatched: %q %v", content, err)
 	}
 	blocked := r.endpoint.Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: id}, protocol.CallMetadata{IdempotencyKey: "remove-held-hooks", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if blocked.Failure == nil || !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
+	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("captured source was not retained: %v", blocked.Failure)
 	}
 	if err := bound.Close(); err != nil {

@@ -145,7 +145,7 @@ func settleRollback(
 }
 
 func rollbackRefused(err error) bool {
-	if failure, ok := errors.AsType[*protocol.Failure](err); ok {
+	if failure, ok := errors.AsType[protocol.Failure](err); ok {
 		switch failure.Problem().Type {
 		case protocol.ErrRevisionConflict.Error(),
 			protocol.ErrCheckpointUnavailable.Error(), protocol.ErrCheckpointConflict.Error(),

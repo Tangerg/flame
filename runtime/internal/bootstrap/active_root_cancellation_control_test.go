@@ -72,7 +72,7 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	waitForSignal(t, gate.writing, "the original Scope control in its SQLite transaction")
 	select {
 	case reply := <-original:
-		if reply.Failure == nil || !errors.Is(reply.Failure, protocol.ErrInternalError) {
+		if !errors.Is(reply.Failure, protocol.ErrInternalError) {
 			t.Fatalf("the first request acknowledged the uncommitted Scope control: %+v", reply)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -88,7 +88,7 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	}()
 	select {
 	case reply := <-competing:
-		if reply.Failure == nil || !errors.Is(reply.Failure, protocol.ErrSessionBusy) {
+		if !errors.Is(reply.Failure, protocol.ErrSessionBusy) {
 			t.Errorf("a different command took the original cancellation's place: %+v", reply)
 		}
 	case <-gate.repeated:
@@ -163,7 +163,7 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	releaseCancellation()
 	select {
 	case reply := <-result:
-		if reply.Failure == nil || !errors.Is(reply.Failure, protocol.ErrInternalError) {
+		if !errors.Is(reply.Failure, protocol.ErrInternalError) {
 			t.Fatalf("the request did not reach its wait deadline while the interrupt was writing: %+v", reply)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):

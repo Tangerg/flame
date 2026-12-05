@@ -54,7 +54,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 		t.Fatal(err)
 	}
 	badPatch := r.endpoint.Invoke(t.Context(), previewMethod, request, protocol.CallMetadata{})
-	if badPatch.Failure == nil || !errors.Is(badPatch.Failure, protocol.ErrInvalidParams) {
+	if !errors.Is(badPatch.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("fork preview accepted a patch that cannot be rendered losslessly: %+v", badPatch)
 	}
 	write("tracked.txt", "after\n")
@@ -78,7 +78,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 		t.Fatalf("preview created its proposed worktree: %v", err)
 	}
 	write("tracked.txt", "edited after preview\n")
-	if result := fork(stale.Worktree, "refuse-stale-worktree-fork"); result.Failure == nil || !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
+	if result := fork(stale.Worktree, "refuse-stale-worktree-fork"); !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("stale worktree fork was not refused: %+v", result)
 	}
 	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
@@ -120,7 +120,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	if replay.Failure != nil || replay.Value.(*protocol.Session).ID != child.ID {
 		t.Fatalf("repeat confirmation replaced its Session: %+v", replay)
 	}
-	if again := fork(current.Worktree, "a-second-confirmation-is-not-a-new-fork"); again.Failure == nil || !errors.Is(again.Failure, protocol.ErrRevisionConflict) {
+	if again := fork(current.Worktree, "a-second-confirmation-is-not-a-new-fork"); !errors.Is(again.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("another command created a second Session for the preview: %+v", again)
 	}
 	worktrees := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.Page[protocol.TaskWorktree])

@@ -119,7 +119,7 @@ func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.
 		}
 	}
 	refused := runtime.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if refused.Value != nil || refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrIdempotencyConflict) || refused.Failure.Problem().Type != protocol.ErrIdempotencyConflict.Error() {
+	if refused.Value != nil || !errors.Is(refused.Failure, protocol.ErrIdempotencyConflict) || refused.Failure.Problem().Type != protocol.ErrIdempotencyConflict.Error() {
 		t.Fatalf("Go and CLI entrances disagree about the original binding: %+v", refused)
 	}
 	if current, want := read(), encode(map[string]any{"reviews": []any{resolved}}); current != want {

@@ -30,7 +30,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	list := func() protocol.OperationResult {
 		return memoryQueryResult(r, memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser})
 	}
-	if response := list(); response.Failure == nil || !errors.Is(response.Failure, protocol.ErrPluginUnavailable) {
+	if response := list(); !errors.Is(response.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("enablement chose a provider: %v", response.Failure)
 	}
 	for _, invalid := range []protocol.SelectPluginProviderRequest{
@@ -38,7 +38,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 		{Role: "memory", InstallationID: first.ID, Contribution: "another"},
 	} {
 		response := r.endpoint.Invoke(t.Context(), delivery.PluginsSelectProvider, invalid, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-		if response.Failure == nil || !errors.Is(response.Failure, protocol.ErrInvalidParams) {
+		if !errors.Is(response.Failure, protocol.ErrInvalidParams) {
 			t.Fatalf("invalid role/contribution accepted: %+v, %v", invalid, response.Failure)
 		}
 	}
@@ -76,7 +76,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 		t.Fatalf("restart changed provider choice or private data: %+v", page.Data)
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: second.ID, Enabled: false}, "disable-selected")
-	if response := list(); response.Failure == nil || !errors.Is(response.Failure, protocol.ErrPluginUnavailable) {
+	if response := list(); !errors.Is(response.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("disabled selection chose another enabled provider: %v", response.Failure)
 	}
 	choices = r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.Page[protocol.PluginProviderSelection])

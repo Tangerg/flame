@@ -140,7 +140,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	releaseCancel()
 	select {
 	case result := <-original:
-		if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInternalError) {
+		if !errors.Is(result.Failure, protocol.ErrInternalError) {
 			t.Fatalf("the original caller did not time out while the Run transaction was open: %+v", result)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):

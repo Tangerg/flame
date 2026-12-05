@@ -77,7 +77,7 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 		for _, attempt := range []protocol.OperationResult{
 			applied, r.endpoint.Invoke(ctx, delivery.TaskWorktreesApply, request, options),
 		} {
-			if attempt.Failure == nil || !errors.Is(attempt.Failure, protocol.ErrRevisionConflict) || !attempt.Failure.RPCData().RecordedOutcome {
+			if !errors.Is(attempt.Failure, protocol.ErrRevisionConflict) || !attempt.Failure.RPCData().RecordedOutcome {
 				t.Errorf("handoff to a replaced branch = %+v, %v; want recorded revision conflict", attempt.Value, attempt.Failure)
 			}
 		}
@@ -127,7 +127,7 @@ func TestTaskWorktreeHandoffTargetsTheOriginalCheckoutHead(t *testing.T) {
 	}
 	refused := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesApply, apply,
 		protocol.CallMetadata{IdempotencyKey: "detached-handoff-stale"})
-	if refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrRevisionConflict) {
+	if !errors.Is(refused.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("apply after switching branches = %+v, %v", refused.Value, refused.Failure)
 	}
 	if changed := git("-C", parent.Workspace.Path, "status", "--porcelain"); changed != "" {

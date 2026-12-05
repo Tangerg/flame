@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -51,7 +52,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 			Input:     []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: prompt}},
 		}, protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 	}
-	if rejected := start("refused-opening", "The original prompt"); rejected.Failure == nil || !strings.Contains(fmt.Sprint(rejected.Failure.Unwrap()), refusal) {
+	if rejected := start("refused-opening", "The original prompt"); !strings.Contains(fmt.Sprint(errors.Unwrap(rejected.Failure)), refusal) {
 		t.Fatalf("first opening did not reach the prompt hook: %v", rejected.Failure)
 	}
 	page := runtime.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.RunRef])

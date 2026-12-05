@@ -91,7 +91,7 @@ func TestPluginSelectionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	stale := r.endpoint.Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CallMetadata{
 		IdempotencyKey: "new-selection-of-old-release", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
 	})
-	if stale.Failure == nil || !errors.Is(stale.Failure, protocol.ErrPluginStale) {
+	if !errors.Is(stale.Failure, protocol.ErrPluginStale) {
 		t.Fatalf("selection of a consumed candidate returned %v", stale.Failure)
 	}
 }

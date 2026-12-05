@@ -81,7 +81,15 @@ func retryingProblem(sentinel error, retryAfterSeconds int) problemSpec {
 	}
 }
 
-type Failure struct {
+// Failure carries a validated public problem and its local cause. Success is a nil interface.
+type Failure interface {
+	error
+	Problem() ProblemData
+	RPCData() RPCFailureData
+	withCause(error) Failure
+}
+
+type operationFailure struct {
 	cause           error
 	data            ProblemData
 	recordedOutcome bool
@@ -92,31 +100,33 @@ type problemDetailed interface {
 	Enrich(*ProblemData)
 }
 
-func (f *Failure) Error() string {
+func (f *operationFailure) Error() string {
 	if f.data.Detail != "" {
 		return f.data.Detail
 	}
 	return f.data.Type
 }
 
-func (f *Failure) Unwrap() error { return f.cause }
+func (f *operationFailure) Unwrap() error { return f.cause }
 
-func (f *Failure) Problem() ProblemData {
+func (f *operationFailure) Problem() ProblemData {
 	return cloneProblemData(f.data)
 }
 
-func (f *Failure) RPCData() RPCFailureData {
+func (f *operationFailure) RPCData() RPCFailureData {
 	return RPCFailureData{Problem: f.Problem(), RecordedOutcome: f.recordedOutcome}
 }
 
-// Only an owner returning a matched durable receipt can confirm the outcome.
-func (f *Failure) WithRecordedOutcome() *Failure {
-	recorded := *f
-	recorded.recordedOutcome = true
-	return &recorded
+func (f *operationFailure) withCause(err error) Failure {
+	if err == f {
+		return f
+	}
+	wrapped := *f
+	wrapped.cause = err
+	return &wrapped
 }
 
-func NewFailure(kind error, detail string, causes ...error) *Failure {
+func NewFailure(kind error, detail string, causes ...error) Failure {
 	cause := errors.Join(append([]error{kind}, causes...)...)
 	spec, ok := problemSpecForError(kind)
 	if !ok {
@@ -125,20 +135,12 @@ func NewFailure(kind error, detail string, causes ...error) *Failure {
 	return spec.failure(detail, cause)
 }
 
-func ProjectError(err error) *Failure {
+func ProjectError(err error) Failure {
 	if err == nil {
 		return nil
 	}
-	if failure, ok := errors.AsType[*Failure](err); ok {
-		if ValidateWireTree(failure.data) != nil {
-			return internalFailure(err)
-		}
-		if err == failure {
-			return failure
-		}
-		wrapped := *failure
-		wrapped.cause = err
-		return &wrapped
+	if failure, ok := errors.AsType[Failure](err); ok {
+		return failure.withCause(err)
 	}
 	spec, ok := problemSpecForError(err)
 	if !ok {
@@ -151,11 +153,11 @@ func ProjectError(err error) *Failure {
 	return spec.failure(detail, err)
 }
 
-func InvalidParameters(err error) *Failure {
+func InvalidParameters(err error) Failure {
 	return NewFailure(ErrInvalidParams, err.Error(), err)
 }
 
-func (s problemSpec) failure(detail string, cause error) *Failure {
+func (s problemSpec) failure(detail string, cause error) Failure {
 	data := s.problem(detail)
 	if detailed, ok := errors.AsType[problemDetailed](cause); ok && s.sentinel != ErrInternalError && errors.Is(detailed, s.sentinel) {
 		detailed.Enrich(&data)
@@ -169,7 +171,7 @@ func (s problemSpec) failure(detail string, cause error) *Failure {
 	if ValidateWireTree(data) != nil {
 		return internalFailure(cause)
 	}
-	return &Failure{cause: cause, data: data}
+	return &operationFailure{cause: cause, data: data}
 }
 
 func (s problemSpec) problem(detail string) ProblemData {
@@ -180,22 +182,23 @@ func (s problemSpec) problem(detail string) ProblemData {
 	}
 }
 
-func internalFailure(cause error) *Failure {
+func internalFailure(cause error) Failure {
 	spec, _ := problemSpecForType(ProblemInternalError)
-	return &Failure{
+	return &operationFailure{
 		cause: errors.Join(ErrInternalError, cause),
 		data:  spec.problem("the runtime could not complete the request"),
 	}
 }
 
-func DecodeFailure(data ProblemData) (*Failure, error) {
+// DecodeRecordedFailure restores the outcome from a matched durable receipt.
+func DecodeRecordedFailure(data ProblemData) (Failure, error) {
 	if err := ValidateWireTree(data); err != nil {
 		return nil, err
 	}
-	return decodedFailure(data, false)
+	return decodedFailure(data, true)
 }
 
-func DecodeRPCFailure(encoded []byte) (*Failure, error) {
+func DecodeRPCFailure(encoded []byte) (Failure, error) {
 	var data RPCFailureData
 	if err := DecodeResponse(encoded, &data); err != nil {
 		return nil, err
@@ -203,12 +206,12 @@ func DecodeRPCFailure(encoded []byte) (*Failure, error) {
 	return decodedFailure(data.Problem, data.RecordedOutcome)
 }
 
-func decodedFailure(data ProblemData, recorded bool) (*Failure, error) {
+func decodedFailure(data ProblemData, recorded bool) (Failure, error) {
 	spec, ok := problemSpecForType(data.Type)
 	if !ok {
 		return nil, errors.New("unknown operation problem type")
 	}
-	return &Failure{
+	return &operationFailure{
 		cause:           spec.sentinel,
 		data:            cloneProblemData(data),
 		recordedOutcome: recorded,

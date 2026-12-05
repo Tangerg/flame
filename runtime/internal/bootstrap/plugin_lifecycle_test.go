@@ -96,7 +96,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		{"duplicate-fields", writeInvalidPluginManifest(t, `{"name":"first","name":"second"}`)},
 	} {
 		result := invoke(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: test.source}, "invalid-install-"+test.name)
-		if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Fatalf("%s package input lost its validation category: %v", test.name, result.Failure)
 		}
 	}
@@ -129,11 +129,11 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	}
 	release := protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}
 	staleConfiguration := invoke(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: strings.Repeat("0", 64)}, "configure-other-release")
-	if staleConfiguration.Failure == nil || !errors.Is(staleConfiguration.Failure, protocol.ErrPluginStale) {
+	if !errors.Is(staleConfiguration.Failure, protocol.ErrPluginStale) {
 		t.Fatalf("stale configuration: %v", staleConfiguration.Failure)
 	}
 	unboundConfiguration := invoke(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID}, "configure-unbound-release")
-	if unboundConfiguration.Failure == nil || !errors.Is(unboundConfiguration.Failure, protocol.ErrInvalidParams) {
+	if !errors.Is(unboundConfiguration.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("unbound configuration: %v", unboundConfiguration.Failure)
 	}
 	must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: release.Digest}, "configure-selected-release")
@@ -141,7 +141,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	name := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	fixture.poMCPTools(&name, func(tools []protocol.MCPTool) bool { return len(tools) > 0 })
 	refused := invoke(delivery.MCPServersDelete, protocol.MCPDirectoryTarget{Server: name}, "delete-derived-server")
-	if refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrMCPOwnedByInstallation) {
+	if !errors.Is(refused.Failure, protocol.ErrMCPOwnedByInstallation) {
 		t.Fatalf("installation server CRUD: %v", refused.Failure)
 	}
 	skills := poMCPActivate(fixture, filepath.Join(firstPartyPackages, "skills"))
@@ -203,7 +203,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		independent.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: added.ID}, "remove-independent-catalog")
 	})
 	blocked := invoke(delivery.PluginsSelect, *staged, "select-while-waiting")
-	if blocked.Failure == nil || !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
+	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("waiting dependency switch: %v", blocked.Failure)
 	}
 	if err = host.Close(); err != nil {
@@ -218,13 +218,13 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		t.Fatal("cold replay created another installation")
 	}
 	blocked = invoke(delivery.PluginsSelect, *staged, "select-after-restart")
-	if blocked.Failure == nil || !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
+	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("cold waiting dependency switch: %v", blocked.Failure)
 	}
 
 	must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-release")
 	removal := invoke(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-while-waiting")
-	if removal.Failure == nil || !errors.Is(removal.Failure, protocol.ErrPluginInUse) {
+	if !errors.Is(removal.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("waiting dependency removal: %v", removal.Failure)
 	}
 

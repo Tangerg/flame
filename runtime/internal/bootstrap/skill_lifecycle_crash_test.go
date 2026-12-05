@@ -54,7 +54,7 @@ func TestSkillMoveCrashHelper(t *testing.T) {
 	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_move_settlement
 		`+cut+` BEGIN SELECT test_skill_lifecycle_crash(); END`)
 	result := callSkillMove(t.Context(), host.Endpoint(), method, skillMoveCrashKey)
-	if point == skillMoveBeforeRename && result.Failure != nil && errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+	if point == skillMoveBeforeRename && errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 		os.Exit(commandCrashExit)
 	}
 	t.Fatalf("receipt cutpoint was not reached: %v", result.Failure)
@@ -147,7 +147,7 @@ func TestSkillMoveRequiresCallerIdentity(t *testing.T) {
 			}
 			writeSkillMoveFixture(t, source, skillMoveCrashResource)
 			result := callSkillMove(t.Context(), restartAfterSkillMove(t), method, "")
-			if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+			if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 				t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 			}
 			assertSkillMoveLocation(t, source, destination, skillMoveCrashResource)
@@ -170,7 +170,7 @@ func TestSkillMoveSettlesOnlyItsOriginalRequest(t *testing.T) {
 	}
 	assertSkillMoveLocation(t, destination, source, skillMoveCrashResource)
 	const restoreKey = "restore-after-refusal"
-	if result := callSkillMove(t.Context(), endpoint, delivery.SkillsLibraryRestore, restoreKey); result.Failure == nil || !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+	if result := callSkillMove(t.Context(), endpoint, delivery.SkillsLibraryRestore, restoreKey); !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("a different key advanced the unsettled move: %+v, %v", result.Value, result.Failure)
 	}
 	assertSkillMoveLocation(t, destination, source, skillMoveCrashResource)

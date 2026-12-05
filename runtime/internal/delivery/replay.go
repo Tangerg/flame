@@ -167,11 +167,11 @@ func replayOutcome(method *Method, payload []byte) protocol.OperationResult {
 		return failed(projectError(errors.New("idempotency: stored outcome must contain exactly one value or problem")))
 	}
 	if stored.Problem != nil {
-		failure, err := protocol.DecodeFailure(*stored.Problem)
+		failure, err := protocol.DecodeRecordedFailure(*stored.Problem)
 		if err != nil {
 			return failed(projectError(fmt.Errorf("idempotency: decode stored problem: %w", err)))
 		}
-		return failed(failure.WithRecordedOutcome())
+		return failed(failure)
 	}
 	value, err := method.Meta.DecodeResult(stored.Value)
 	if err != nil {

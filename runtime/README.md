@@ -1437,9 +1437,9 @@ if err != nil {
 ```
 
 Hosts must close each Runtime they open. Go callers can inspect the public
-sentinel and underlying causes of a `*protocol.Failure` with `errors.Is`.
-Use `errors.As` to reach the structured recovery information. HTTP responses
-carry the validated public problem data.
+sentinel and underlying causes with `errors.Is`. A successful operation returns
+a nil `protocol.Failure`. Use `errors.AsType[protocol.Failure]` to read recovery
+information from an error. HTTP responses carry the validated public problem data.
 
 Repeated `Close` calls join or resume an incomplete shutdown. Once terminal
 resource teardown finishes, every call returns its retained diagnostic without

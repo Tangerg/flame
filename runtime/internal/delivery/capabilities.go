@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-func (e *Endpoint) enforceCapabilities(ctx context.Context, meta MethodMeta, members protocol.WireMembers) *protocol.Failure {
+func (e *Endpoint) enforceCapabilities(ctx context.Context, meta MethodMeta, members protocol.WireMembers) protocol.Failure {
 	for _, rule := range meta.CapabilityRules {
 		if !matchesAll(rule.When, members) {
 			continue

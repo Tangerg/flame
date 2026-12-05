@@ -24,7 +24,7 @@ func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 	withoutKey := func(method delivery.Name, request any) {
 		t.Helper()
 		result := host.endpoint.Invoke(t.Context(), method, request, protocol.CallMetadata{})
-		if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 		}
 	}

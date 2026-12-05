@@ -89,7 +89,7 @@ func errorToRPC(err error) *jsonrpc.Error {
 	return marshalFailure(protocol.ProjectError(err))
 }
 
-func marshalFailure(failure *protocol.Failure) *jsonrpc.Error {
+func marshalFailure(failure protocol.Failure) *jsonrpc.Error {
 	data := failure.RPCData()
 	code, ok := problemCode(data.Problem.Type)
 	if !ok || protocol.ValidateWireTree(data) != nil {

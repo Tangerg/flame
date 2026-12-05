@@ -199,7 +199,7 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	endpoint := host.Endpoint()
 	assertCompetingCancellationRefused(t, ctx, endpoint, request, options)
 	limited := protocol.CallMetadata{IdempotencyKey: activeChildCancelKey}
-	if reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, limited); reply.Failure == nil || !errors.Is(reply.Failure, protocol.ErrCapabilityNotNeg) {
+	if reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, limited); !errors.Is(reply.Failure, protocol.ErrCapabilityNotNeg) {
 		t.Fatalf("pending child receipt replay bypassed capability negotiation: %+v", reply)
 	}
 	got, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, options)
@@ -209,7 +209,7 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	if !bytes.Equal(cancellationResponseJSON(t, got), cancellationResponseJSON(t, want)) {
 		t.Fatalf("replay changed the original child or parent: got %+v, want %+v", got, want)
 	}
-	if reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, limited); reply.Failure == nil || !errors.Is(reply.Failure, protocol.ErrCapabilityNotNeg) {
+	if reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, limited); !errors.Is(reply.Failure, protocol.ErrCapabilityNotNeg) {
 		t.Fatalf("completed child receipt replay bypassed capability negotiation: %+v", reply)
 	}
 }
@@ -261,13 +261,13 @@ func TestActiveChildCancellationKeepsReceiptWithItsSpawningItem(t *testing.T) {
 	}
 	select {
 	case result := <-replies:
-		if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInternalError) {
+		if !errors.Is(result.Failure, protocol.ErrInternalError) {
 			t.Fatalf("the first request acknowledged an unsettled child cancellation: %+v", result)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
 		t.Fatal("the first request did not reach its cleanup deadline")
 	}
-	if pending := endpoint.Invoke(ctx, delivery.RunsCancel, request, options); pending.Failure == nil || !errors.Is(pending.Failure, protocol.ErrIdempotencyInProgress) {
+	if pending := endpoint.Invoke(ctx, delivery.RunsCancel, request, options); !errors.Is(pending.Failure, protocol.ErrIdempotencyInProgress) {
 		t.Fatalf("the first request replaced the pending child cancellation: %+v", pending)
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER refuse_active_child_cancel_receipt")

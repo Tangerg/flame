@@ -21,7 +21,7 @@ func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
 	r.poMCPTools(server, memoryToolsReady)
 	request := memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: "must not be silently resubmitted"})
-	invoke := func() *protocol.Failure {
+	invoke := func() protocol.Failure {
 		return r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "uncertain", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}).Failure
 	}
 	if failure := invoke(); failure == nil {
@@ -29,7 +29,7 @@ func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, memoryToolsReady)
-	if failure := invoke(); failure == nil || !errors.Is(failure, protocol.ErrInternalError) {
+	if failure := invoke(); !errors.Is(failure, protocol.ErrInternalError) {
 		t.Fatalf("missing receipt was settled or resubmitted: %v", failure)
 	}
 	page := readMemoryPage(r, memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser})
@@ -102,7 +102,7 @@ func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server(second.ID), memoryToolsReady)
 	replay := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "original-command", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if replay.Failure == nil || !errors.Is(replay.Failure, protocol.ErrInternalError) {
+	if !errors.Is(replay.Failure, protocol.ErrInternalError) {
 		t.Fatalf("old identity adopted replacement provider: %v", replay.Failure)
 	}
 	page := readMemoryPage(r, memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser})

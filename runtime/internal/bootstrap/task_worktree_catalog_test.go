@@ -40,7 +40,7 @@ func TestTaskWorktreeCatalogExcludesRefusedGitRegistrations(t *testing.T) {
 	request := protocol.CreateTaskWorktreeRequest{Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD"}
 	options := protocol.CallMetadata{IdempotencyKey: "task-refused-by-checkout-filter"}
 	refused := r.endpoint.Invoke(ctx, delivery.TaskWorktreesCreate, request, options)
-	if refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrVcsUnavailable) || !refused.Failure.RPCData().RecordedOutcome {
+	if !errors.Is(refused.Failure, protocol.ErrVcsUnavailable) || !refused.Failure.RPCData().RecordedOutcome {
 		t.Errorf("native checkout refusal = %+v, %v; want a recorded Git failure", refused.Value, refused.Failure)
 	}
 	if after := git("worktree", "list", "--porcelain"); after != before {
@@ -142,7 +142,7 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 	refusal := r.endpoint.Invoke(ctx, delivery.TaskWorktreesRelease, request, protocol.CallMetadata{
 		IdempotencyKey: "release-dirty-observed-worktree",
 	})
-	if refusal.Failure == nil || !errors.Is(refusal.Failure, protocol.ErrRevisionConflict) {
+	if !errors.Is(refusal.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("dirty release = %+v, %v; want revision conflict", refusal.Value, refusal.Failure)
 	}
 	expectSessionBarrier("after-refused-worktree-release")

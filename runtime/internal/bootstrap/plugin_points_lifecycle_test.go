@@ -90,7 +90,7 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 	}
 	r.waitServerState(t.Context(), consumerServer.Origin, consumerServer.Name, protocol.MCPServerFailed)
 	query := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if query.Failure == nil || !errors.Is(query.Failure, protocol.ErrPluginUnavailable) {
+	if !errors.Is(query.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("new query ignored its unavailable captured collaborator: failure=%v value=%+v", query.Failure, query.Value)
 	}
 	mutation := request
@@ -108,7 +108,7 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 		t.Fatalf("unavailable activation admitted a command route: found=%t, %v", found, err)
 	}
 	refused := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, mutation, protocol.CallMetadata{IdempotencyKey: "withdrawn-provider-update", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrPluginUnavailable) {
+	if !errors.Is(refused.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("delivery turned a pre-admission refusal into uncertainty: %v", refused.Failure)
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: analyzer.ID, Enabled: true}, "reenable-analyzer")
@@ -134,7 +134,7 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: consumer.ID}, "disable-consumer")
 	point := protocol.ResolvePluginPointRequest{Contract: consumer.Selected.Points[0].Contract, Target: request.Route.Target, Attributes: `{"reviewStatus":"open"}`, Order: []protocol.PluginPointReference{}}
 	result = r.endpoint.Invoke(t.Context(), delivery.PluginsResolvePoint, point, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrPluginUnavailable) {
+	if !errors.Is(result.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("disabled consumer borrowed another installation's declaration: %v", result.Failure)
 	}
 	point.Target.Reference = other.ID

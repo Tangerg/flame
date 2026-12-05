@@ -102,7 +102,7 @@ func TestTaskWorktreePreviewReportsPatchCapacity(t *testing.T) {
 	}
 	result := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesPreview,
 		protocol.TaskWorktreeRequest{ID: task.ID}, protocol.CallMetadata{})
-	if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+	if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("oversized binary handoff preview = %+v, %v; want invalid params", result.Value, result.Failure)
 	}
 }
@@ -134,7 +134,7 @@ func TestTaskWorktreeHandoffRequiresALosslessPreview(t *testing.T) {
 		t.Fatalf("Git classified the legacy bytes as a UTF-8 patch: %q", raw)
 	}
 	result := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesPreview, request, protocol.CallMetadata{})
-	if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+	if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("legacy text preview = %+v, %v; want explicit UTF-8 refusal", result.Value, result.Failure)
 	}
 	if status := git("status", "--porcelain"); status != "" {
@@ -189,7 +189,7 @@ func TestWorkspacePatchRefusesUntrackedRepository(t *testing.T) {
 		{delivery.WorkspaceDiffGet, protocol.GetDiffRequest{Workspace: task.Workspace, Format: protocol.DiffFormatRaw}},
 	} {
 		result := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), query.method, query.input, protocol.CallMetadata{})
-		if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) || !strings.Contains(result.Failure.Error(), name+"/") {
+		if !errors.Is(result.Failure, protocol.ErrInvalidParams) || !strings.Contains(result.Failure.Error(), name+"/") {
 			t.Errorf("%s with an untracked repository = %+v, %v; want explicit patch refusal", query.method, result.Value, result.Failure)
 		}
 	}
@@ -246,7 +246,7 @@ func TestWorkspacePatchReportsAFileRemovedDuringRead(t *testing.T) {
 	}
 	caller.Wait()
 	result := <-output
-	if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) || !strings.Contains(result.Failure.Error(), name) {
+	if !errors.Is(result.Failure, protocol.ErrInvalidParams) || !strings.Contains(result.Failure.Error(), name) {
 		t.Fatalf("patch after the selected file disappeared = %+v, %v; want explicit patch refusal", result.Value, result.Failure)
 	}
 }

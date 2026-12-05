@@ -49,7 +49,7 @@ func TestTaskWorktreeWritesRequireCallerIdentity(t *testing.T) {
 	withoutKey := func(method delivery.Name, input any) {
 		t.Helper()
 		result := r.endpoint.Invoke(protocolLifecycleContext(t.Context()), method, input, protocol.CallMetadata{})
-		if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 		}
 	}
@@ -301,7 +301,7 @@ func TestTaskWorktreeReleasePreservesMovedRegistrationAndReplacements(t *testing
 		}
 		release := r.endpoint.Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: moved.ID},
 			protocol.CallMetadata{IdempotencyKey: releaseKey})
-		if release.Failure == nil || !errors.Is(release.Failure, protocol.ErrRevisionConflict) {
+		if !errors.Is(release.Failure, protocol.ErrRevisionConflict) {
 			t.Fatalf("release did not report the moved checkout (%s): %v", releaseKey, release.Failure)
 		}
 	}

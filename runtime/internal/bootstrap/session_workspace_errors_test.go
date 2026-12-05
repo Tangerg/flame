@@ -28,7 +28,7 @@ func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
 		}}},
 	} {
 		result := r.endpoint.Invoke(ctx, request.method, request.input, protocol.CallMetadata{IdempotencyKey: request.method.String()})
-		if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
+		if !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
 			t.Errorf("%s with a relative workspace = %+v, %v; want workspace unavailable", request.method, result.Value, result.Failure)
 		}
 	}
@@ -36,7 +36,7 @@ func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
 		t.Fatalf("refused opening left a Session: %+v, %v", value, err)
 	}
 	result := r.endpoint.Invoke(ctx, delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &workspace}, protocol.CallMetadata{})
-	if result.Failure == nil || !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
+	if !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
 		t.Errorf("workspaces.resolve with a relative workspace = %+v, %v; want workspace unavailable", result.Value, result.Failure)
 	}
 	missing := protocol.WorkspaceRef{Path: filepath.Join(t.TempDir(), "missing")}
