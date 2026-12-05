@@ -148,7 +148,6 @@ gallery is a full-view contribution and is not added to the Dock picker.
 Workspace installs the production conversation Find plugin and its shortcuts.
 Use a conversation with an unsent draft to inspect matches, focus return and
 continued editing. Use the native Wails host to inspect macOS composition.
-[Native UI evidence](../UI_PROGRESS.md#conversation-find-and-reading-return)
 
 Each component example owns only its local input, selection or disclosure state.
 Its variant vocabulary is checked against the production public API. Examples

@@ -20,8 +20,7 @@ Flame is an agent product with a Go Runtime, a terminal CLI, and one React appli
 | `packages/ui/`, `packages/icons/`  | Shared controls/tokens and authored optical icon masters                   |
 | `plugins/`                         | First-party backend, component, contract and package sources               |
 | `examples/plugins/`                | Independent authoring and component-composition consumers                  |
-| `assets/brand/`                    | Original brand artwork and guide                                           |
-| `design/branding/`                 | Brand mark exploration history; shipped artwork lives in `assets/brand/`   |
+| `assets/brand/`                    | Brand guide, approved artwork, and production assets                      |
 | `tooling/`, `tooling/integration/` | Workspace coordination and public product integration                      |
 
 ## Development
