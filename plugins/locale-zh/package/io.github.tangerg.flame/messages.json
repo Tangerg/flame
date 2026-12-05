@@ -195,6 +195,8 @@
   "message.code.wrap.disable": "关闭自动换行",
   "message.table.copy": "复制表格",
   "message.table.expand": "展开表格",
+  "message.table.viewFull": "查看完整表格",
+  "message.table.rows_other": "共 {{count}} 行",
   "message.table.content": "表格内容",
   "message.table.preview": "表格预览",
   "message.table.closePreview": "关闭表格预览",

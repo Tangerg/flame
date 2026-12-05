@@ -49,7 +49,7 @@ export function Well({
   return (
     <Element
       {...props}
-      {...useScrollReach()}
+      {...useScrollReach().props}
       {...styled}
       className={clsx(styled.className, className)}
     />

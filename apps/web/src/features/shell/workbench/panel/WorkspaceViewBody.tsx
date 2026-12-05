@@ -91,7 +91,7 @@ export function WorkspaceViewBody({
   ref,
 }: Props) {
   const t = useT();
-  const scroll = useScrollReach();
+  const scroll = useScrollReach().props;
   const element = useRef<HTMLDivElement>(null);
   useFieldVisibility(element);
   const scrollRef = scroll.ref;

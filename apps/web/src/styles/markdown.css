@@ -81,6 +81,18 @@
   user-select: none;
   transition: opacity var(--polish-fast);
 }
+.md-table-container[data-rows-clipped] .md-table-actions {
+  justify-self: stretch;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.md-table-row-count {
+  margin-inline-end: auto;
+  color: var(--color-text-muted);
+  font-size: var(--fs-ui-sm);
+  font-variant-numeric: tabular-nums;
+}
+.md-table-container[data-rows-clipped] .md-table-actions,
 .md-table-container:hover .md-table-actions,
 .md-table-container:focus-within .md-table-actions {
   opacity: 1;

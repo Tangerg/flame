@@ -4,7 +4,7 @@ import { useT } from "@/lib/i18n/index";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 export function MarkdownMath({ children, onKeyDown, ...props }: ComponentPropsWithoutRef<"span">) {
   const t = useT();
-  const scroll = useScrollReach();
+  const scroll = useScrollReach().props;
   const reachable = scroll.tabIndex === 0;
   const interaction = reachable
     ? {

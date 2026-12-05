@@ -69,7 +69,17 @@ function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & Extr
     typeof start === "number" && typeof end === "number"
       ? markdownSource.slice(start, end)
       : markdownSource;
-  return <MarkdownTable markdownSource={tableSource}>{children}</MarkdownTable>;
+  const bodyRowCount = (node?.children ?? []).reduce((count, child) => {
+    if (child.type !== "element" || child.tagName !== "tbody") return count;
+    return (
+      count + child.children.filter((row) => row.type === "element" && row.tagName === "tr").length
+    );
+  }, 0);
+  return (
+    <MarkdownTable markdownSource={tableSource} bodyRowCount={bodyRowCount}>
+      {children}
+    </MarkdownTable>
+  );
 }
 
 // ReactMarkdown uses tag renderers as component types; source changes must keep their identity.

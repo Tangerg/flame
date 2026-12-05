@@ -92,6 +92,26 @@ updated through the normal plugin lifecycle. Web typecheck, eight locale
 catalogs, bootstrap projections, 26 artifact checks, and the Runtime build
 passed.
 
+## Long tables name their full extent (2026-12-05)
+
+Dark UI audit N10 reproduced in an actual DeepSeek reply. Its 30 data rows
+occupied 1,450 px inside a 448 px viewport, with eight complete rows visible
+and no indication of the rest until hover or focus. A vertically clipped
+table now shows its total data-row count and a persistent **View full table**
+button. The count comes from the same Markdown table as both presentations;
+the scroll reach owner detects the vertical clip. A short or horizontal-only
+table keeps the compact controls. The table's existing preview and row/column
+anchors still own opening and return.
+
+In the production browser, the toolbar stayed in view before interaction;
+Enter opened the 30-row table at the current reading area, End reached the
+last row, and Escape returned to the original button without moving the
+inline scroll position. The toolbar fit at 406 px. Signed Wails ran DeepSeek
+again: the three-row response table stayed compact, the 36-row table displayed
+its count, and its last row was present in the preview. Escape restored the
+inline control. Web typecheck, eight locale catalogs, bootstrap projections,
+module boundaries, the Runtime build and 26 bundle checks passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,

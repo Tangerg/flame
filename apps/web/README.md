@@ -618,7 +618,10 @@ reader forming one fitting reading unit. Each table measures only its intrinsic
 minimum: actions, header and one padded body line. When that minimum exceeds the
 available height, focused controls remain reachable and the existing preview
 provides a separate reading space. The normal table reader, preview, selection
-and scroll owners remain separate from the budget projection. On the focused
+and scroll owners remain separate from the budget projection. When the inline
+reader clips body rows, its toolbar stays visible with the total data-row count
+and a **View full table** button. A table that fits vertically keeps the compact
+toolbar; horizontal overflow remains keyboard-scrollable. On the focused
 inline reader, Up and Down advance the rows and Left and Right stay on its
 horizontal axis. The arrows preserve a retained Composer selection. A selection
 of table text keeps its native keyboard behavior. Inline table columns take

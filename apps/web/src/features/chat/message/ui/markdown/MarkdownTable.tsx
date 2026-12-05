@@ -1,6 +1,7 @@
 import { iconGlyph } from "@/ui/icons/index";
 import {
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -11,18 +12,23 @@ import { FileReferencePresentationContext } from "@/features/workspace/public/Fi
 import { copyRichText } from "@/lib/clipboard";
 import { useT } from "@/lib/i18n/index";
 import {
+  Button,
   handoffFocus,
+  Icon,
   IconButton,
   isImeKey,
   LightboxDialog,
   scrollReaderWithForeignSelection,
   scrollReaderWithLocalArrow,
+  Tooltip,
   useContentVisible,
   useCopy,
 } from "@flame/ui";
+import { type } from "@flame/ui/tokens.stylex";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 interface Props {
   markdownSource: string;
+  bodyRowCount: number;
   children?: ReactNode;
 }
 
@@ -318,11 +324,14 @@ function previewColumnOffset(
   return (rtl ? -1 : 1) * Math.ceil(distance);
 }
 
-export function MarkdownTable({ markdownSource, children }: Props) {
+export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props) {
   const t = useT();
   const visible = useContentVisible();
-  const scroll = useScrollReach(visible ? trackTableScroll : undefined);
+  const { props: scroll, vertical } = useScrollReach(visible ? trackTableScroll : undefined);
   const reachable = scroll.tabIndex === 0;
+  const hasClippedRows = vertical && bodyRowCount > 0;
+  const rowCountId = useId();
+  const expandLabel = t(hasClippedRows ? "message.table.viewFull" : "message.table.expand");
   const [preview, setPreview] = useState<"closed" | "open" | "navigated">("closed");
   const previewOpen = preview === "open";
   const expandRef = useRef<HTMLButtonElement>(null);
@@ -406,6 +415,7 @@ export function MarkdownTable({ markdownSource, children }: Props) {
       ref={frameRef}
       className="md-table-container"
       data-markdown-table
+      data-rows-clipped={hasClippedRows ? "" : undefined}
       data-focus-unit=""
       tabIndex={-1}
     >
@@ -415,6 +425,11 @@ export function MarkdownTable({ markdownSource, children }: Props) {
         data-reveal="hover"
         data-markdown-copy="exclude"
       >
+        {hasClippedRows && (
+          <span id={rowCountId} className="md-table-row-count">
+            {t("message.table.rows", { count: bodyRowCount })}
+          </span>
+        )}
         <LightboxDialog
           open={previewOpen}
           onOpenChange={handlePreviewOpenChange}
@@ -425,16 +440,26 @@ export function MarkdownTable({ markdownSource, children }: Props) {
           kind="document"
           closeLabel={t("message.table.closePreview")}
           contentLabel={t("message.table.content")}
+          renderEntry={(trigger) =>
+            trigger && (
+              <Tooltip label={expandLabel} disabled={hasClippedRows}>
+                {trigger}
+              </Tooltip>
+            )
+          }
           trigger={
-            <IconButton
+            <Button
               ref={expandRef}
-              icon={iconGlyph("maximize")}
-              size="xs"
-              quiet
+              size={hasClippedRows ? "xs" : "icon-xs"}
+              quiet={!hasClippedRows}
+              styles={hasClippedRows && type.uiSm}
               aria-expanded={previewOpen}
               aria-haspopup="dialog"
-              aria-label={t("message.table.expand")}
-            />
+              aria-label={expandLabel}
+            >
+              <Icon glyph={iconGlyph("maximize")} size="xs" />
+              {hasClippedRows && expandLabel}
+            </Button>
           }
         >
           <FileReferencePresentationContext
@@ -466,6 +491,7 @@ export function MarkdownTable({ markdownSource, children }: Props) {
         className="md-table-scroller"
         role={reachable ? "region" : undefined}
         aria-label={reachable ? t("message.table.content") : undefined}
+        aria-describedby={hasClippedRows ? rowCountId : undefined}
         data-focus-inset={reachable ? "" : undefined}
         onKeyDown={(event) => {
           tabToVisibleBodyAction(event, tableRef.current);

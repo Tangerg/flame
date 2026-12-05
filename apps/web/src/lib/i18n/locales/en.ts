@@ -215,6 +215,9 @@ export const en = {
   "message.table.copy": "Copy table",
 
   "message.table.expand": "Expand table",
+  "message.table.viewFull": "View full table",
+  "message.table.rows_one": "{{count}} row",
+  "message.table.rows_other": "{{count}} rows",
   "message.table.content": "Table content",
   "message.table.preview": "Table preview",
   "message.table.closePreview": "Close table preview",

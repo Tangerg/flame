@@ -187,6 +187,8 @@
   "message.code.wrap.disable": "折り返しを無効にする",
   "message.table.copy": "表をコピー",
   "message.table.expand": "表を拡大",
+  "message.table.viewFull": "表全体を表示",
+  "message.table.rows_other": "全{{count}}行",
   "message.table.content": "表の内容",
   "message.table.preview": "表のプレビュー",
   "message.table.closePreview": "表のプレビューを閉じる",

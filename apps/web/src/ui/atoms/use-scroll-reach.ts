@@ -7,20 +7,23 @@ function allowsScrolling(overflow: string): boolean {
 export function useScrollReach(
   trackViewport?: (node: HTMLElement) => { measure(): void; disconnect(): void },
 ): {
-  ref: RefCallback<HTMLElement>;
-  tabIndex: 0 | undefined;
+  props: { ref: RefCallback<HTMLElement>; tabIndex: 0 | undefined };
+  vertical: boolean;
 } {
   const nodeRef = useRef<HTMLElement | null>(null);
-  const [reachable, setReachable] = useState(false);
+  const [reach, setReach] = useState({ horizontal: false, vertical: false });
 
   const measure = useCallback(() => {
     const node = nodeRef.current;
     if (!node) return;
     const style = getComputedStyle(node);
-    const next =
-      (allowsScrolling(style.overflowX) && node.scrollWidth > node.clientWidth + 1) ||
-      (allowsScrolling(style.overflowY) && node.scrollHeight > node.clientHeight + 1);
-    setReachable((prev) => (prev === next ? prev : next));
+    const horizontal = allowsScrolling(style.overflowX) && node.scrollWidth > node.clientWidth + 1;
+    const vertical = allowsScrolling(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+    setReach((prev) =>
+      prev.horizontal === horizontal && prev.vertical === vertical
+        ? prev
+        : { horizontal, vertical },
+    );
   }, []);
 
   useLayoutEffect(measure);
@@ -61,5 +64,8 @@ export function useScrollReach(
     [measure, trackViewport],
   );
 
-  return { ref, tabIndex: reachable ? 0 : undefined };
+  return {
+    props: { ref, tabIndex: reach.horizontal || reach.vertical ? 0 : undefined },
+    vertical: reach.vertical,
+  };
 }
