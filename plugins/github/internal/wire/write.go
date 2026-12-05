@@ -3,8 +3,8 @@ package wire
 import "github.com/Tangerg/scope/jsonschema"
 
 const (
-	MaxBodyRunes  = 65536
-	MaxTitleRunes = 256
+	maxBodyRunes  = 65_536
+	maxTitleRunes = 256
 	MaxWriteBytes = 1 << 20
 	CommitPattern = `^[0-9a-fA-F]{40}$`
 )
@@ -163,60 +163,50 @@ type MergeResult struct {
 	Message string    `json:"message"`
 }
 
-func (CreateIssueInput) JSONSchemaConstraints() jsonschema.Constraints {
+func bodyBounds(field string) jsonschema.Constraints {
 	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"title": {MaxLength: new(uint64(MaxTitleRunes))},
-		"body":  {MaxLength: new(uint64(MaxBodyRunes))},
+		field: {MaxLength: new(uint64(maxBodyRunes))},
 	}}
+}
+
+func titleAndBodyBounds(title, body string) jsonschema.Constraints {
+	bounds := bodyBounds(body)
+	bounds.Properties[title] = jsonschema.Constraints{MaxLength: new(uint64(maxTitleRunes))}
+	return bounds
+}
+
+func (CreateIssueInput) JSONSchemaConstraints() jsonschema.Constraints {
+	return titleAndBodyBounds("title", "body")
 }
 
 func (UpdateIssueInput) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"title": {MaxLength: new(uint64(MaxTitleRunes))},
-		"body":  {MaxLength: new(uint64(MaxBodyRunes))},
-	}}
-}
-
-func (CreateCommentInput) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"body": {MaxLength: new(uint64(MaxBodyRunes))},
-	}}
-}
-
-func (UpdateCommentInput) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"body": {MaxLength: new(uint64(MaxBodyRunes))},
-	}}
+	return titleAndBodyBounds("title", "body")
 }
 
 func (CreatePullInput) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"title": {MaxLength: new(uint64(MaxTitleRunes))},
-		"body":  {MaxLength: new(uint64(MaxBodyRunes))},
-	}}
+	return titleAndBodyBounds("title", "body")
+}
+
+func (CreateCommentInput) JSONSchemaConstraints() jsonschema.Constraints {
+	return bodyBounds("body")
+}
+
+func (UpdateCommentInput) JSONSchemaConstraints() jsonschema.Constraints {
+	return bodyBounds("body")
 }
 
 func (InlineComment) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"body": {MaxLength: new(uint64(MaxBodyRunes))},
-	}}
+	return bodyBounds("body")
 }
 
 func (SubmitReviewInput) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"body": {MaxLength: new(uint64(MaxBodyRunes))},
-	}}
+	return bodyBounds("body")
 }
 
 func (ReplyReviewCommentInput) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"body": {MaxLength: new(uint64(MaxBodyRunes))},
-	}}
+	return bodyBounds("body")
 }
 
 func (MergePullInput) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"commitTitle":   {MaxLength: new(uint64(MaxTitleRunes))},
-		"commitMessage": {MaxLength: new(uint64(MaxBodyRunes))},
-	}}
+	return titleAndBodyBounds("commitTitle", "commitMessage")
 }
