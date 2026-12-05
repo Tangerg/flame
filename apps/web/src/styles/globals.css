@@ -529,33 +529,69 @@ body:has([data-slot="notification-toast"])
 /* The rails take no width: the sidebar's own inset and the Dock island's margin are the gaps,
    so each rail draws a short grip centred in its gap only while it is being aimed at. */
 :root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer)::before {
+  --grip-thickness: 2px;
+  --grip-length: calc(var(--spacing) * 9);
+  --grip-inset: calc((var(--island-inset) - var(--grip-thickness)) / 2);
+  --grip-ink: var(--color-control-edge);
+  --grip-focus-ink: var(--color-focus-ring);
   content: "";
   position: absolute;
-  inset-block: var(--app-island-radius);
-  inline-size: 2px;
-  border-radius: 1px;
+  border-radius: calc(var(--grip-thickness) / 2);
   pointer-events: none;
   transition: background-color var(--polish-fast);
 }
 
-:root[data-layout="islands"] .agent-seam-rail::before {
-  inset-inline-start: calc(-1 * var(--island-inset) / 2 - 1px);
+:root[data-layout="islands"]
+  :is(.agent-seam-rail, .agent-pane-resizer)[aria-orientation="vertical"]::before {
+  inset-block: 0;
+  margin-block: auto;
+  inline-size: var(--grip-thickness);
+  block-size: min(100%, var(--grip-length));
 }
 
-:root[data-layout="islands"] .agent-pane-resizer::before {
-  inset-inline-start: calc(var(--island-inset) / 2 - 1px);
+:root[data-layout="islands"] .agent-seam-rail[aria-orientation="vertical"]::before {
+  inset-inline-end: var(--grip-inset);
+}
+
+:root[data-layout="islands"] .agent-pane-resizer[aria-orientation="vertical"]::before {
+  inset-inline-start: var(--grip-inset);
+}
+
+:root[data-layout="islands"]
+  :is(.agent-seam-rail, .agent-pane-resizer)[aria-orientation="horizontal"]::before {
+  inset-inline: 0;
+  inset-block-start: var(--grip-inset);
+  margin-inline: auto;
+  inline-size: min(100%, var(--grip-length));
+  block-size: var(--grip-thickness);
 }
 
 @media (hover: hover) {
   :root[data-layout="islands"]
     :is(.agent-seam-rail, .agent-pane-resizer)[data-separator="hover"]::before {
-    background-color: var(--boundary-emphasis);
+    background-color: var(--grip-ink);
   }
 }
 
 :root[data-layout="islands"]
-  :is(.agent-seam-rail, .agent-pane-resizer):is([data-separator="active"], :focus-visible)::before {
-  background-color: var(--boundary-emphasis);
+  :is(.agent-seam-rail, .agent-pane-resizer)[data-separator="active"]::before {
+  background-color: var(--grip-ink);
+}
+
+:root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer):focus-visible {
+  outline: none;
+}
+
+:root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer):focus-visible::before {
+  background-color: var(--grip-focus-ink);
+}
+
+@media (forced-colors: active) {
+  :root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer)::before {
+    --grip-ink: CanvasText;
+    --grip-focus-ink: Highlight;
+    forced-color-adjust: none;
+  }
 }
 
 /* Beside the sidebar, the drawer's inset is the card's gap. */

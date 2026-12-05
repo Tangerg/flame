@@ -162,6 +162,24 @@ without deleting the session. The full table focused its reader and Escape
 restored the inline trigger. Bootstrap projections and the 26 production
 bundle checks passed.
 
+## Island splitters show a short, oriented grip (2026-12-05)
+
+Dark UI audit N11 and N12 reproduced in the real workbench. The compact
+sidebar resized vertically, but its horizontal separator still tried to
+paint a vertical 2 px by 0 px mark. On desktop, the sidebar and Dock marks
+were 870 px and 858 px tall. The island grip now follows the separator's
+accessible orientation. It is centered in the existing gap, 36 px long at
+the default scale and 2 px thick. Keyboard focus colors the grip itself
+instead of drawing a second, full-length line. Classic and the library's
+hit regions and resize behavior are unchanged.
+
+The production browser verified hover, drag and arrow movement at 390,
+740, 760, 761 and 1,440 px, plus the real Dock separator in dark and light
+themes and a forced-colors focus mark. In signed Wails, Tab reached the
+sidebar splitter and Right changed its accepted value from 19.097 to 24.097
+before Left restored it. The Web production bundle and 26 artifact checks
+passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,
