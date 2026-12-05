@@ -92,8 +92,6 @@ async function openRuntimeConnection(baseUrl: string, localToken: string | undef
   }
 }
 
-// One fixture per suite file: a runner, a Runtime and a scripted provider that
-// live for the whole file, with live accessors for state tests replace.
 export function useRuntimeFixture(
   suite: string,
   {
@@ -510,7 +508,8 @@ export function useRuntimeFixture(
     startRuntimeProcess,
     stopRuntimeProcess,
     killRuntimeProcess,
-    createRuntimeClient: (fetch?: typeof globalThis.fetch) => current().connect(fetch),
+    createRuntimeClient: (fetch?: typeof globalThis.fetch, name?: string) =>
+      current().connect(fetch, name),
     postRPC,
     postRPCDocument,
     createSharedClient: (fetch?: typeof globalThis.fetch) =>

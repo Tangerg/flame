@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createFlameClient,
-  type FlameClient,
-  type MutationPromise,
-  mutationSettlementIsUnknown,
-  asRunId,
-  asSegmentId,
-  asSessionId,
-  createHttpTransport,
-} from "@flame/runtime-client";
-import { PROTOCOL_VERSION, type RequestMeta } from "@flame/runtime-client/wire";
+import { asRunId, asSegmentId, asSessionId } from "@flame/runtime-client";
 import { type ProviderGate, createProviderGate } from "./fakeProvider";
 import {
   collectRunEvents,
@@ -19,7 +9,7 @@ import {
   within,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
-import { faultStreamOpening, faultUnaryResponse } from "./transportFaults";
+import { faultStreamOpening, replayAfterCommitLoss } from "./transportFaults";
 
 const unconfirmedModelOutcome = {
   type: "lost",
@@ -36,36 +26,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
   const fixture = useRuntimeFixture("lost-run-responses");
 
   it("keeps one Goal drive across lost start, stop and resume responses", async () => {
-    const requestMeta = (): RequestMeta => ({
-      protocolVersion: PROTOCOL_VERSION,
-      clientInfo: { name: "runtime-http-goal-cutpoint-e2e", version: "1" },
-      clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
-    });
-    const callAfterCommitLoss = async <T>(
-      method: string,
-      call: (faultClient: FlameClient) => MutationPromise<T>,
-    ): Promise<T> => {
-      const fault = faultUnaryResponse(method, "afterCommit");
-      const faultClient = createFlameClient(
-        createHttpTransport({ baseUrl: fixture.baseUrl, fetch: fault.fetch }),
-        {
-          capabilities: () => fixture.negotiated,
-          requestMeta,
-        },
-      );
-      try {
-        const original = call(faultClient);
-        await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
-        expect(fault.attempts()).toBe(1);
-        const retried = original.retry();
-        expect(retried.idempotencyKey).toBe(original.idempotencyKey);
-        const value = await retried;
-        expect(fault.attempts()).toBe(2);
-        return value;
-      } finally {
-        await faultClient.close();
-      }
-    };
+    const callAfterCommitLoss = replayAfterCommitLoss(
+      fixture.createRuntimeClient,
+      "runtime-http-goal-cutpoint-e2e",
+    );
     const session = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
       title: "HTTP Goal replay cutpoints",
@@ -176,16 +140,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       topics: ["interrupts.changed"],
     });
     const fault = faultStreamOpening("runs.resume");
-    const faultClient = createFlameClient(
-      createHttpTransport({ baseUrl: fixture.baseUrl, fetch: fault.fetch }),
-      {
-        capabilities: () => fixture.negotiated,
-        requestMeta: (): RequestMeta => ({
-          protocolVersion: PROTOCOL_VERSION,
-          clientInfo: { name: "runtime-http-hitl-resume-cutpoint-e2e", version: "1" },
-          clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
-        }),
-      },
+    const faultClient = fixture.createRuntimeClient(
+      fault.fetch,
+      "runtime-http-hitl-resume-cutpoint-e2e",
     );
 
     try {

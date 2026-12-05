@@ -239,21 +239,25 @@ func (m *ModelInvocationStore) PageEndpointInvocations(ctx context.Context, pare
 		}
 		query += ` ORDER BY started_at DESC,call_id DESC LIMIT ?`
 		args = append(args, limit)
-		rows, err := m.db.connection(ctx).QueryContext(ctx, query, args...)
+		return m.collectEndpointObservations(ctx, query, args...)
+	})
+}
+
+func (m *ModelInvocationStore) collectEndpointObservations(ctx context.Context, query string, args ...any) ([]modelref.EndpointObservation, error) {
+	rows, err := m.db.connection(ctx).QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	values := []modelref.EndpointObservation{}
+	for rows.Next() {
+		value, err := scanEndpointObservation(rows)
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
-		values := []modelref.EndpointObservation{}
-		for rows.Next() {
-			value, err := scanEndpointObservation(rows)
-			if err != nil {
-				return nil, err
-			}
-			values = append(values, value)
-		}
-		return values, rows.Err()
-	})
+		values = append(values, value)
+	}
+	return values, rows.Err()
 }
 
 func scanEndpointObservation(row scanRow) (modelref.EndpointObservation, error) {
@@ -322,20 +326,7 @@ func (m *ModelInvocationStore) ListSessionEndpoints(ctx context.Context, session
 		if err := sessionID.Validate(); err != nil {
 			return nil, err
 		}
-		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT `+endpointObservationColumns+` FROM model_invocations WHERE endpoint_json IS NOT NULL AND session_id=? ORDER BY started_at,call_id`, sessionID)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		values := []modelref.EndpointObservation{}
-		for rows.Next() {
-			value, err := scanEndpointObservation(rows)
-			if err != nil {
-				return nil, err
-			}
-			values = append(values, value)
-		}
-		return values, rows.Err()
+		return m.collectEndpointObservations(ctx, `SELECT `+endpointObservationColumns+` FROM model_invocations WHERE endpoint_json IS NOT NULL AND session_id=? ORDER BY started_at,call_id`, sessionID)
 	})
 }
 
@@ -443,23 +434,10 @@ func (m *ModelInvocationStore) VisitEndpointInvocations(ctx context.Context, ses
 
 func (m *ModelInvocationStore) ListIndependentEndpoints(ctx context.Context) ([]modelref.EndpointObservation, error) {
 	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]modelref.EndpointObservation, error) {
-		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT `+endpointObservationColumns+` FROM model_invocations
+		return m.collectEndpointObservations(ctx, `SELECT `+endpointObservationColumns+` FROM model_invocations
  WHERE endpoint_json IS NOT NULL AND run_id IN (SELECT run_id FROM runs WHERE state!=?)
  AND NOT EXISTS(SELECT 1 FROM model_invocations logical WHERE logical.endpoint_json IS NULL AND logical.call_id=json_extract(model_invocations.endpoint_json,'$.caller.id'))
  ORDER BY session_id,run_id,call_id`, string(rundomain.Finished))
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		values := []modelref.EndpointObservation{}
-		for rows.Next() {
-			value, err := scanEndpointObservation(rows)
-			if err != nil {
-				return nil, err
-			}
-			values = append(values, value)
-		}
-		return values, rows.Err()
 	})
 }
 

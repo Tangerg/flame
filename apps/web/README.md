@@ -43,14 +43,13 @@ module-load failure on the startup page.
 identity, appearance, native packaging values, and localized startup copy.
 Edit their owners and run `make generate`.
 
-[The Web policy](webPolicy.mjs) defines the document and program-frame security
-rules. [The artifact build](webArtifacts.vite.mjs) records the policy with the
+[The Web policy](webPolicy.mjs) defines document security headers.
+[The artifact build](webArtifacts.vite.mjs) records the policy with the
 final digests. Runtime and Wails serve that distribution through
 [`local-runtime/webassets`](../../packages/local-runtime/webassets).
 Each main HTML response pairs a fresh script nonce with its CSP, prevents
 embedding, and uses `no-store`. Immutable assets require a build-owned
-fingerprint and verified bytes. Lab previews and isolated GenUI frames
-declare their own embedding policy.
+fingerprint and verified bytes. Lab previews declare same-origin embedding.
 
 The build emits `.vite/flame-artifact-graph.json` from the final HTML, chunks,
 and declared entry points. The bundle check uses it to measure the startup

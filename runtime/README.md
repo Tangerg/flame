@@ -577,36 +577,18 @@ original component or draft. Failed retirement preserves the client journal;
 only a confirmed retirement or original result settles it. Retirement does not
 authorize execution and does not renew an expired delivery deadline.
 
-The host SQLite phase constraints changed. Retain previous data directories and
-use a fresh directory; Runtime refuses the former schema without conversion.
-Rebuild Go, TypeScript, CLI and Desktop consumers together. Backend business
-receipts and the backend protocol are unchanged.
-
 ## Feature JSON source
 
 Core carries installed call input/output, stream chunk/final values, point values
 and applicability attributes as JSON strings. Callable contracts in release,
 requirement and resolved-binding projections are canonical JSON strings too.
-These fields preserve the feature's numeric ranges and source lexemes; Core does
-not turn them into JavaScript numbers. Former inline-object/number frames are
-refused. Rebuild Go/CLI/TS consumers and ordinary component artifacts together.
-Backend protocol and private command/receipt formats are unchanged.
-
-The shared TS client exports `parseJSON`, `stringifyJSON`, `ExactNumber` and the
-generated feature `JSONNumber` projection. Safe canonical numbers stay ordinary
-numbers, wide integer literals become `bigint`, and other exact literals retain
-their source in `ExactNumber`. This includes decimal precision, exponent spelling
-and `1.0`. No huge exponent is expanded. Encoding refuses unsafe JS integer values,
-non-finite values, unsupported objects, duplicates and malformed Unicode instead
-of silently changing them. Use `bigint` or `new ExactNumber("...")` when authoring
-such values. `bindOperations` owns this encoding/decoding for typed components;
-direct wire clients send JSON strings and decode their returned source explicitly.
+These fields preserve numeric ranges and source lexemes. `bindOperations` encodes
+and decodes typed component values. Direct wire clients exchange JSON strings
+using `@frame/sdk/json`. See the [TypeScript client guide](../sdk/typescript/client/README.md).
 
 The mutation journal uses the same codec for canonical request identity and binds
-the original feature input source separately. Wire string encoding cannot change
-the underlying intent identity. It persists neither authored input nor private
-business results. Refusal, acknowledgement loss and original-route recovery keep
-their existing owners; no former wire reader or replay path is retained.
+the original feature input source separately. It stores routing and receipt
+evidence while authored input and private results stay with their owners.
 
 Model selections publish the same closed `provider`, `model`, `reasoningEffort`
 field set that their Go decoder admits. All three strings are required, including

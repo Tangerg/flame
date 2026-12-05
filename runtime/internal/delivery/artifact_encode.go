@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -35,11 +34,7 @@ func artifactFromPortable(portable sessions.PortableSnapshot) (protocol.SessionA
 	}
 	items := make([]protocol.ArtifactItem, 0, len(portable.Items))
 	for _, item := range portable.Items {
-		encoded, err := artifactItemFromTranscript(item)
-		if err != nil {
-			return protocol.SessionArtifact{}, err
-		}
-		items = append(items, encoded)
+		items = append(items, artifactItemFromTranscript(item))
 	}
 	toolResults := make([]protocol.ArtifactToolResult, 0, len(portable.ToolResults))
 	for _, result := range portable.ToolResults {
@@ -129,72 +124,25 @@ func artifactOutcomeFromEnding(ending run.Ending) (protocol.ArtifactOutcome, err
 	}
 }
 
-func artifactToolFailureFromDomain(failure *tool.Failure) (*protocol.ArtifactProblem, error) {
-	if failure == nil {
-		return nil, nil
-	}
-	if err := failure.Validate(); err != nil {
-		return nil, err
-	}
-	return &protocol.ArtifactProblem{
-		Type: toolFailureKinds.mustWire(failure.Kind), Detail: failure.Detail, DocURL: failure.DocURL,
-	}, nil
-}
-
-func artifactToolCall(out *protocol.ArtifactItem, item transcript.Item, call transcript.ToolCallBody) error {
-	problem, err := artifactToolFailureFromDomain(call.Failure)
-	if err != nil {
-		return fmt.Errorf("item %q error: %w", item.ID(), err)
-	}
-	out.Error = problem
-	out.SafetyClass = presentSafetyClass(call.SafetyClass)
-	if call.Approval != nil {
-		out.ApprovalDecision = approvalVerdicts.mustWire(call.Approval.Decision)
-	}
-	invocation := call.Invocation
-	rejected, _ := invocation.Input.Rejected()
-	tool := protocol.ToolInvocation{Name: invocation.Name, Source: recordedSource(invocation.Source), ArgumentsText: rejected, Arguments: invocation.Input.Arguments().Map()}
-	if invocation.Result != nil {
-		tool.Result = invocation.Result.Any()
-	}
-	out.Tool = &tool
-	out.StartedAt = item.OccurredAt()
-	out.FinishedAt = call.FinishedAt
-	if call.ExecutionDuration != nil {
-		out.DurationMillis = new(call.ExecutionDuration.Milliseconds())
-	}
-	return nil
-}
-
-func artifactItemFromTranscript(item transcript.Item) (protocol.ArtifactItem, error) {
+func artifactItemFromTranscript(item transcript.Item) protocol.ArtifactItem {
+	body := item.Body()
+	facts := presentRecordedItem(item, body)
 	out := protocol.ArtifactItem{
-		ID: item.ID().String(), RunID: item.RunID().String(), Status: presentItemStatus(item.Status()),
-		Type: itemKinds.mustWire(item.Kind()),
+		ID: facts.ID, RunID: facts.RunID, Status: facts.Status, Type: facts.Type,
+		CreatedAt: facts.CreatedAt, StartedAt: facts.StartedAt, FinishedAt: facts.FinishedAt,
+		DurationMillis: facts.DurationMillis,
+		Input:          facts.Input, InputOrigin: facts.InputOrigin, Content: facts.Content, Phase: facts.Phase,
+		Text: facts.Text, Redacted: facts.Redacted, Question: facts.Question,
+		Tool: facts.Tool, SafetyClass: facts.SafetyClass, ApprovalDecision: facts.ApprovalDecision,
+		Summary: facts.Summary, DroppedMessages: facts.DroppedMessages,
 	}
-	payload := item.Body()
-	if _, isToolCall := payload.(transcript.ToolCallBody); !isToolCall {
-		out.CreatedAt = item.OccurredAt()
-	}
-	switch payload := payload.(type) {
-	case transcript.UserMessageBody:
-		out.Input = presentInput(payload.Content)
-		out.InputOrigin = protocol.UserInputOrigin(payload.Origin)
-	case transcript.AgentMessageBody:
-		out.Phase = presentMessagePhase(payload.Phase)
-		out.Content = presentContents(payload.Content)
-	case transcript.ReasoningBody:
-		out.Text, out.Redacted = payload.Text, payload.Redacted
-	case transcript.QuestionBody:
-		question := presentQuestion(payload.Question)
-		out.Question = &question
-	case transcript.CompactionBody:
-		out.Summary, out.DroppedMessages = payload.Summary, payload.DroppedMessages
-	case transcript.ToolCallBody:
-		if err := artifactToolCall(&out, item, payload); err != nil {
-			return protocol.ArtifactItem{}, err
+	if call, ok := body.(transcript.ToolCallBody); ok && call.Failure != nil {
+		failure := call.Failure
+		out.Error = &protocol.ArtifactProblem{
+			Type: toolFailureKinds.mustWire(failure.Kind), Detail: failure.Detail, DocURL: failure.DocURL,
 		}
 	}
-	return out, nil
+	return out
 }
 
 func artifactMessageMark(mark run.MessageMark) *int {

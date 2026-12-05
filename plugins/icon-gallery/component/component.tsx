@@ -40,7 +40,7 @@ const catalog = icons.map((icon) => {
 
 const groups = [...new Set(catalog.map((icon) => icon.group))];
 
-export function Gallery({ context, locale }: PluginComponentProps) {
+export function Gallery({ locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const [filter, setFilter] = useState("");
   const [group, setGroup] = useState("");

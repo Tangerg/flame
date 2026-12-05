@@ -3,8 +3,7 @@
 First-party packages can declare backends, component modules, terminal views
 and content. Packages such as Brand, the icon gallery and Notifications run
 only in the client.
-The `locale-*` content packages supply optional workbench translations without
-executing component or backend code. English remains the Host's base language.
+The [locale packages](#workbench-locales) supply optional translations.
 MCP model Tools and human Runtime commands
 enter the same existing backend owners. A component does not create a second store.
 
@@ -504,7 +503,14 @@ loads when opened. The SDK captures the accepted ID/revision/title. Trajectory o
 its naming form and calls canonical `sessions.update`, preserving unknown-command
 reconciliation. No closed contributes.actions or plugins.renameSession wrapper remains.
 
-## Contract changes after private package consolidation
+## Workbench locales
+
+`locale-*` packages carry JSON dictionaries. Runtime reads the dictionary from
+the selected release. The graphical Host owns language preference, English
+fallback, and dictionary withdrawal. Disabling or removing a locale withdraws
+its dictionary while retaining the saved preference.
+
+## Publishing plugin contracts
 
 Go publishers derive schemas from their current owned types. Moving those types
 changes Scope's qualified schema definition names and therefore the release

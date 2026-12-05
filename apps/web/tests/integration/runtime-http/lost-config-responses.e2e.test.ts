@@ -12,7 +12,6 @@ import { describe, expect, it } from "vitest";
 import {
   createFlameClient,
   type FlameClient,
-  type MutationPromise,
   createHttpTransport,
   mutationSettlementIsUnknown,
   type MutationJournalCleanupError,
@@ -36,7 +35,7 @@ import {
 } from "./observation";
 import { managedSkillName, useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
-import { faultUnaryResponse } from "./transportFaults";
+import { faultUnaryResponse, replayAfterCommitLoss } from "./transportFaults";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lost responses", () => {
   const fixture = useRuntimeFixture("lost-config-responses", {
@@ -44,36 +43,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
   });
 
   it("reconciles provider and model-role commits after their responses are lost", async () => {
-    const requestMeta = (): RequestMeta => ({
-      protocolVersion: PROTOCOL_VERSION,
-      clientInfo: { name: "runtime-http-model-config-cutpoint-e2e", version: "1" },
-      clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
-    });
-    const callAfterCommitLoss = async <T>(
-      method: string,
-      call: (faultClient: FlameClient) => MutationPromise<T>,
-    ): Promise<T> => {
-      const fault = faultUnaryResponse(method, "afterCommit");
-      const faultClient = createFlameClient(
-        createHttpTransport({ baseUrl: fixture.baseUrl, fetch: fault.fetch }),
-        {
-          capabilities: () => fixture.negotiated,
-          requestMeta,
-        },
-      );
-      try {
-        const original = call(faultClient);
-        await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
-        expect(fault.attempts()).toBe(1);
-        const retried = original.retry();
-        expect(retried.idempotencyKey).toBe(original.idempotencyKey);
-        const value = await retried;
-        expect(fault.attempts()).toBe(2);
-        return value;
-      } finally {
-        await faultClient.close();
-      }
-    };
+    const callAfterCommitLoss = replayAfterCommitLoss(
+      fixture.createRuntimeClient,
+      "runtime-http-model-config-cutpoint-e2e",
+    );
     const originalUtility = await fixture.client.models.getUtilityRole();
     const originalEmbedding = await fixture.client.models.getEmbeddingRole();
     const { events } = await watchRuntimeEvents(fixture.client, { topics: ["models.changed"] });
@@ -137,9 +110,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
   }, 30_000);
 
   it("reconciles Agent Memory mutations after their responses are lost", async () => {
+    const name = "runtime-http-workspace-state-cutpoint-e2e";
     const requestMeta = (): RequestMeta => ({
       protocolVersion: PROTOCOL_VERSION,
-      clientInfo: { name: "runtime-http-workspace-state-cutpoint-e2e", version: "1" },
+      clientInfo: { name, version: "1" },
       clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
     });
     const callAfterCommitLoss = async <T>(
@@ -147,13 +121,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       call: (faultClient: FlameClient) => Promise<T>,
     ): Promise<T> => {
       const fault = faultUnaryResponse(method, "afterCommit");
-      const faultClient = createFlameClient(
-        createHttpTransport({ baseUrl: fixture.baseUrl, fetch: fault.fetch }),
-        {
-          requestMeta,
-          capabilities: () => fixture.negotiated,
-        },
-      );
+      const faultClient = fixture.createRuntimeClient(fault.fetch, name);
       try {
         await faultClient.runtime.discover();
         await expect(call(faultClient)).rejects.toSatisfy(mutationSettlementIsUnknown);
@@ -426,36 +394,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
     const retainedSkills = (
       await fixture.client.workspace({ path: fixture.root }).skills.listDiscovered()
     ).skills.filter((skill) => !(skill.scope === "user" && skill.name === managedSkillName));
-    const requestMeta = (): RequestMeta => ({
-      protocolVersion: PROTOCOL_VERSION,
-      clientInfo: { name: "runtime-http-resource-cutpoint-e2e", version: "1" },
-      clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
-    });
-    const callAfterCommitLoss = async <T>(
-      method: string,
-      call: (faultClient: FlameClient) => MutationPromise<T>,
-    ): Promise<T> => {
-      const fault = faultUnaryResponse(method, "afterCommit");
-      const faultClient = createFlameClient(
-        createHttpTransport({ baseUrl: fixture.baseUrl, fetch: fault.fetch }),
-        {
-          capabilities: () => fixture.negotiated,
-          requestMeta,
-        },
-      );
-      try {
-        const original = call(faultClient);
-        await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
-        expect(fault.attempts()).toBe(1);
-        const retried = original.retry();
-        expect(retried.idempotencyKey).toBe(original.idempotencyKey);
-        const value = await retried;
-        expect(fault.attempts()).toBe(2);
-        return value;
-      } finally {
-        await faultClient.close();
-      }
-    };
+    const callAfterCommitLoss = replayAfterCommitLoss(
+      fixture.createRuntimeClient,
+      "runtime-http-resource-cutpoint-e2e",
+    );
     const server = "http-e2e-replay-cutpoint";
     const serverId = { origin: { type: "user" as const }, name: server };
     const { events } = await watchRuntimeEvents(fixture.client, {

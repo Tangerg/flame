@@ -930,7 +930,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       sessionId: asSessionId(source.id),
       input: [{ type: "text", text: "E2E_PLAN preserve this plan in the archive." }],
     });
-    await collectRunEvents(originalOpeningEvents(first));
+    const firstEvents = await collectRunEvents(originalOpeningEvents(first));
+    const livePlan = firstEvents.find(
+      ({ event }) =>
+        event.type === "item.completed" &&
+        event.item.type === "toolCall" &&
+        event.item.tool.name === "set_plan",
+    );
+    expect(livePlan).toMatchObject({ event: { item: { tool: { category: "task" } } } });
     const second = await fixture.client.runs.start({
       sessionId: asSessionId(source.id),
       input: [{ type: "text", text: "E2E_TRANSFER remove and restore this turn." }],
@@ -950,6 +957,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       ],
     });
     expect(jsonExport.artifact.items.length).toBeGreaterThanOrEqual(5);
+    const archivedPlan = jsonExport.artifact.items.find(
+      (item) => item.type === "toolCall" && item.tool.name === "set_plan",
+    );
+    if (archivedPlan?.type !== "toolCall") throw new Error("the archive omitted the plan tool call");
+    expect(archivedPlan.tool).not.toHaveProperty("category");
 
     const markdownExport = await fixture.client.sessions.export(asSessionId(source.id), "md");
     expect(markdownExport).toEqual({

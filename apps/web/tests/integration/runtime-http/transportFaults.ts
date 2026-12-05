@@ -1,4 +1,51 @@
+import {
+  mutationSettlementIsUnknown,
+  type FlameClient,
+  type MutationPromise,
+} from "@flame/runtime-client";
+import { expect } from "vitest";
+
 type UnaryCutpoint = "beforeCommit" | "afterCommit";
+
+export function replayAfterCommitLoss(
+  connect: (fetch: typeof globalThis.fetch, name: string) => FlameClient,
+  name: string,
+) {
+  return async <T>(method: string, call: (client: FlameClient) => MutationPromise<T>): Promise<T> => {
+    const fault = faultUnaryResponse(method, "afterCommit");
+    const client = connect(fault.fetch, name);
+    try {
+      const original = call(client);
+      await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(fault.attempts()).toBe(1);
+      const retried = original.retry();
+      expect(retried.idempotencyKey).toBe(original.idempotencyKey);
+      const value = await retried;
+      expect(fault.attempts()).toBe(2);
+      return value;
+    } finally {
+      await client.close();
+    }
+  };
+}
+
+function requestMethod(init?: RequestInit): string | undefined {
+  if (typeof init?.body !== "string") return undefined;
+  return (JSON.parse(init.body) as { method?: string }).method;
+}
+
+function lostResponse(response: Response, detail: string): Response {
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.error(new Error(detail));
+    },
+  });
+  return new Response(body, {
+    headers: response.headers,
+    status: response.status,
+    statusText: response.statusText,
+  });
+}
 
 export function faultUnaryResponse(
   method: string,
@@ -7,9 +54,7 @@ export function faultUnaryResponse(
   let attempts = 0;
   let injected = false;
   const faultFetch: typeof fetch = async (input, init) => {
-    const body =
-      typeof init?.body === "string" ? (JSON.parse(init.body) as { method?: string }) : {};
-    if (body.method !== method) return globalThis.fetch(input, init);
+    if (requestMethod(init) !== method) return globalThis.fetch(input, init);
     attempts += 1;
     if (injected) return globalThis.fetch(input, init);
     injected = true;
@@ -19,16 +64,7 @@ export function faultUnaryResponse(
 
     const committed = await globalThis.fetch(input, init);
     await committed.arrayBuffer();
-    const lostBody = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        controller.error(new Error("injected response body loss after Runtime commit"));
-      },
-    });
-    return new Response(lostBody, {
-      headers: committed.headers,
-      status: committed.status,
-      statusText: committed.statusText,
-    });
+    return lostResponse(committed, "injected response body loss after Runtime commit");
   };
   return { attempts: () => attempts, fetch: faultFetch };
 }
@@ -40,9 +76,7 @@ export function faultStreamOpening(method: string): {
   let attempts = 0;
   let injected = false;
   const faultFetch: typeof fetch = async (input, init) => {
-    const body =
-      typeof init?.body === "string" ? (JSON.parse(init.body) as { method?: string }) : {};
-    if (body.method !== method) return globalThis.fetch(input, init);
+    if (requestMethod(init) !== method) return globalThis.fetch(input, init);
     attempts += 1;
     const committed = await globalThis.fetch(input, init);
     if (injected) return committed;
@@ -51,16 +85,7 @@ export function faultStreamOpening(method: string): {
       throw new Error(`expected ${method} to return an event stream`);
     }
     await committed.body?.cancel("injected opening response loss after Runtime commit");
-    const lostBody = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        controller.error(new Error("injected opening response loss after Runtime commit"));
-      },
-    });
-    return new Response(lostBody, {
-      headers: committed.headers,
-      status: committed.status,
-      statusText: committed.statusText,
-    });
+    return lostResponse(committed, "injected opening response loss after Runtime commit");
   };
   return { attempts: () => attempts, fetch: faultFetch };
 }

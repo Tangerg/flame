@@ -77,9 +77,6 @@ func modelCatalogLines(model protocol.Model) []string {
 		}
 		lines = append(lines, label+modelPricingText(band))
 	}
-	if len(lines) == 0 {
-		lines = append(lines, "No additional metadata was advertised.")
-	}
 	return lines
 }
 

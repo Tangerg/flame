@@ -9,15 +9,24 @@ import (
 )
 
 func presentItem(item transcript.Item) protocol.Item {
+	body := item.Body()
+	out := presentRecordedItem(item, body)
+	if call, ok := body.(transcript.ToolCallBody); ok {
+		addToolPresentation(out.Tool)
+		out.Error = presentToolFailure(call.Failure)
+	}
+	return out
+}
+
+func presentRecordedItem(item transcript.Item, body transcript.Body) protocol.Item {
 	out := protocol.Item{
 		ID: item.ID().String(), RunID: item.RunID().String(), Status: presentItemStatus(item.Status()),
 		Type: itemKinds.mustWire(item.Kind()),
 	}
-	payload := item.Body()
-	if _, isToolCall := payload.(transcript.ToolCallBody); !isToolCall {
+	if _, isToolCall := body.(transcript.ToolCallBody); !isToolCall {
 		out.CreatedAt = item.OccurredAt()
 	}
-	switch payload := payload.(type) {
+	switch payload := body.(type) {
 	case transcript.UserMessageBody:
 		out.Input = presentInput(payload.Content)
 		out.InputOrigin = protocol.UserInputOrigin(payload.Origin)
@@ -32,10 +41,8 @@ func presentItem(item transcript.Item) protocol.Item {
 	case transcript.CompactionBody:
 		out.Summary, out.DroppedMessages = payload.Summary, payload.DroppedMessages
 	case transcript.ToolCallBody:
-		tool := presentTool(payload.Invocation)
-		out.Tool = &tool
+		out.Tool = new(recordedTool(payload.Invocation))
 		out.SafetyClass = presentSafetyClass(payload.SafetyClass)
-		out.Error = presentToolFailure(payload.Failure)
 		if payload.Approval != nil {
 			out.ApprovalDecision = approvalVerdicts.mustWire(payload.Approval.Decision)
 		}
@@ -138,14 +145,24 @@ func presentQuestion(question transcript.Question) protocol.Question {
 }
 
 func presentTool(invocation transcript.ToolInvocation) protocol.ToolInvocation {
+	tool := recordedTool(invocation)
+	addToolPresentation(&tool)
+	return tool
+}
+
+func addToolPresentation(tool *protocol.ToolInvocation) {
+	name := builtincontract.Name(tool.Name)
+	tool.Category, tool.ResultShape = name.Category(), name.ResultShape()
+}
+
+func recordedTool(invocation transcript.ToolInvocation) protocol.ToolInvocation {
 	var result any
 	if invocation.Result != nil {
 		result = invocation.Result.Any()
 	}
 	rejected, _ := invocation.Input.Rejected()
 	return protocol.ToolInvocation{
-		Name: invocation.Name, Source: recordedSource(invocation.Source), Category: builtincontract.Name(invocation.Name).Category(),
-		ResultShape:   builtincontract.Name(invocation.Name).ResultShape(),
+		Name: invocation.Name, Source: recordedSource(invocation.Source),
 		ArgumentsText: rejected, Arguments: invocation.Input.Arguments().Map(), Result: result,
 	}
 }
