@@ -7,11 +7,11 @@ import (
 	"iter"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	corechat "github.com/Tangerg/scope/core/chat"

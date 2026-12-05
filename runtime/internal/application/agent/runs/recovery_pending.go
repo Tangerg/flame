@@ -3,7 +3,7 @@ package runs
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func indexRecoveryPending(values []Pending, activeRootSessions map[identity.RunID]identity.SessionID) (map[identity.RunID]Pending, error) {

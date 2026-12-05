@@ -3,8 +3,8 @@ package schedule
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 type Execution struct {

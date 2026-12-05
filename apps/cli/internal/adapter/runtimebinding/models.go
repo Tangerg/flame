@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *Connection) Roles(ctx context.Context) (models.Roles, error) {

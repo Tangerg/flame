@@ -6,10 +6,10 @@ import (
 	"os/exec"
 	"sync"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	toolcontract "github.com/Tangerg/scope/core/tool"

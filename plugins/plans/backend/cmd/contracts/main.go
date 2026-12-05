@@ -3,9 +3,9 @@ package main
 import (
 	"os"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	planmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/planworkflow/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow/mcp"
 )
 
 func main() {

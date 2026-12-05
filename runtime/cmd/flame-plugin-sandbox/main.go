@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
+	"github.com/Tangerg/flame/sdk/go/sandbox"
 )
 
 func main() {

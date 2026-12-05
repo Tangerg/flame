@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestBundledUsageKeepsItsContractAtAnIndependentInstallationSource(t *testing.T) {

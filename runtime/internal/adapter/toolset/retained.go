@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )

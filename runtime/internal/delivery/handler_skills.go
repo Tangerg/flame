@@ -7,9 +7,9 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (s *Handler) ListDiscoveredSkills(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.SkillDiscovery, error) {

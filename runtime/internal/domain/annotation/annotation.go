@@ -4,9 +4,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/instant"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

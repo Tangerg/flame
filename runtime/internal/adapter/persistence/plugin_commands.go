@@ -7,9 +7,9 @@ import (
 	"errors"
 	"strings"
 
-	flameidentity "github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

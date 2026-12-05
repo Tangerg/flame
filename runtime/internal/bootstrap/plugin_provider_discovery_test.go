@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestProviderVerificationAcceptsAnEmptyAuthoritativeCatalog(t *testing.T) {

@@ -6,15 +6,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/instant"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type Status string

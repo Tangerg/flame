@@ -14,14 +14,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
-	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/planworkflow"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 func activateWorkflow(r *poMCPRuntime, source, key, role, id string) *protocol.PluginInstallation {

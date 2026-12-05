@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/sandbox"
 )
 
 func TestLaunchSandboxConfinesWrites(t *testing.T) {

@@ -14,12 +14,12 @@ import (
 	"runtime"
 	"time"
 
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/tooling/internal/firstparty"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"

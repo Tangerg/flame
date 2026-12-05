@@ -52,7 +52,7 @@ Retain the old directory separately and open a fresh directory for this build.
 
 The installed stdio process opens only `PLUGIN_DATA/memory.db`, under an exclusive
 process lease. Its local declaration binds `memory-provider` to the `memory`
-server and export with the exact [public consumer contract](../../packages/go-sdk/plugin/memory/README.md). The first-party and independent backends bind this same published contract; changing an implementation module does not redefine its schemas. Multiple candidates may be enabled; product composition explicitly
+server and export with the exact [public consumer contract](../../sdk/go/plugin/memory/README.md). The first-party and independent backends bind this same published contract; changing an implementation module does not redefine its schemas. Multiple candidates may be enabled; product composition explicitly
 selects one installation/contribution for new calls. Runtime connects human `plugins.call` operations, Run context reads and
 source-qualified Memory Tools to that exact generation. Closing a component cannot stop this process.
 
@@ -169,7 +169,7 @@ retain that directory separately and use a fresh directory for this breaking cha
 `plugins/memory/contractgen` is the canonical consumer-contract publisher.
 `internal/contract/contracts.go` binds the published SDK descriptor to local
 codecs for server registration. Runtime and CLI consume the generated public Go
-projection in `packages/go-sdk/plugin/memory`; components consume the generated
+projection in `sdk/go/plugin/memory`; components consume the generated
 TypeScript projection of that same descriptor. None imports private Domain or
 Application implementations.
 

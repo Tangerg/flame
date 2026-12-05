@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {

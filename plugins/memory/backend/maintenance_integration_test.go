@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/scopewire"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"

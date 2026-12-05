@@ -5,7 +5,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
+	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/scope/jsonschema"
 )
 

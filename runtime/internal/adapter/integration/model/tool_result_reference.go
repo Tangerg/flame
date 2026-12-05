@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/content"
 	"github.com/Tangerg/scope/core/metadata"

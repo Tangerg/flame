@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/samber/lo"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )

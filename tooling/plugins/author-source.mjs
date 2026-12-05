@@ -44,7 +44,7 @@ export function freezeAuthorSource(plugin, requestedRevision) {
     "package-lock.json",
     "go.work",
     "module-candidates.json",
-    "packages/go-sdk",
+    "sdk/go",
     "runtime",
     "plugins/go.mod",
     "plugins/go.sum",

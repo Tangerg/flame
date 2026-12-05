@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
@@ -20,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	toolcontract "github.com/Tangerg/scope/core/tool"

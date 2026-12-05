@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {

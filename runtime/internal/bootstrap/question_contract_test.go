@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
-	"github.com/Tangerg/flame/packages/go-sdk/runevent"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+	"github.com/Tangerg/flame/sdk/go/runevent"
 	"github.com/Tangerg/scope/core/chat"
 )
 

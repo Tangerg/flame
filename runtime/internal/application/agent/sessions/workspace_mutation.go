@@ -3,7 +3,7 @@ package sessions
 import (
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var ErrWorkspaceMutationPending = errors.New("sessions: workspace mutation is pending")

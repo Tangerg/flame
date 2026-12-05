@@ -5,12 +5,12 @@ import (
 	"errors"
 	"iter"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 )
 
 func TestReleaseRequiresExactCompiledComponentRuntimeProfile(t *testing.T) {

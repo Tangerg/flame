@@ -8,13 +8,13 @@ import (
 	"errors"
 	"iter"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

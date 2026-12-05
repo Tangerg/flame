@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type RunMaintenance interface {

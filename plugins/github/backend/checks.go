@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
+	"github.com/Tangerg/flame/sdk/go/instant"
 
 	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
 )

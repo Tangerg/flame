@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"golang.org/x/sys/unix"
 )
 

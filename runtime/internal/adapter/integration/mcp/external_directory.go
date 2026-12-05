@@ -6,14 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 

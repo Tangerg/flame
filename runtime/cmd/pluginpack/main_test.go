@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
+	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/frame/sdk/go/distribution"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

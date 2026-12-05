@@ -16,9 +16,9 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 const (

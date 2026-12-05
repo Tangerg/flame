@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 var acknowledgementType = reflect.TypeFor[struct{}]()

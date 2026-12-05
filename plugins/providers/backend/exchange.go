@@ -16,10 +16,10 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/Tangerg/scope/httpguard"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
-	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/scopewire"
 )
 
 func execute[P, R any](ctx context.Context, s *store, method string, command pluginmcp.Command[P], validate func(P) error, call func(context.Context, P) (R, func(), error)) (R, error) {

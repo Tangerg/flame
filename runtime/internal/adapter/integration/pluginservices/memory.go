@@ -8,9 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
@@ -18,6 +15,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"

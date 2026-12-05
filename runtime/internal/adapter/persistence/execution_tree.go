@@ -8,8 +8,8 @@ import (
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var errResultPublicationConflict = errors.New("sqlite: result publication belongs to another Session or content")

@@ -1,12 +1,12 @@
 package contract
 
-//go:generate sh -c "go run github.com/Tangerg/flame/plugins/memory/backend/cmd/contracts | go run github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk feature --feature - --out ../../package/io.github.tangerg.flame/contracts --ts ../../package/io.github.tangerg.flame/contracts"
+//go:generate sh -c "go run github.com/Tangerg/flame/plugins/memory/backend/cmd/contracts | go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk feature --feature - --out ../../package/io.github.tangerg.flame/contracts --ts ../../package/io.github.tangerg.flame/contracts"
 //go:generate sh -c "go run github.com/Tangerg/flame/plugins/memory/backend/cmd/contracts --caller-json ../../package/io.github.tangerg.flame/contracts/caller-policy.generated.json > /dev/null"
 
 import (
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 )
 
 type Contracts struct {

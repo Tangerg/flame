@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

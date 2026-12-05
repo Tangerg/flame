@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 )
 
 func portableItemFromArtifact(sessionID identity.SessionID, path string, artifact protocol.ArtifactItem) (transcript.Item, error) {

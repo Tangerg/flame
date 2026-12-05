@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *Connection) SessionUsage(ctx context.Context, sessionID string) (protocol.SessionUsage, error) {

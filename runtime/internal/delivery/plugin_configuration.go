@@ -5,11 +5,11 @@ import (
 	"context"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	skillspec "github.com/Tangerg/scope/skills"

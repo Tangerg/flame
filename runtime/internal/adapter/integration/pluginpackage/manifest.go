@@ -9,9 +9,9 @@ import (
 	"os"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 
 	"github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

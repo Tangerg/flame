@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
 const managementPageNamespace = "agentMemory.management"

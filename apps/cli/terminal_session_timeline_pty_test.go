@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
-	"github.com/Tangerg/flame/packages/go-sdk/builtin"
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/sdk/go/builtin"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )

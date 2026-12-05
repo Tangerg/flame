@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 )
 
 func TestTerminalLocalCommandsFollowPluginAndSessionLifetimes(t *testing.T) {

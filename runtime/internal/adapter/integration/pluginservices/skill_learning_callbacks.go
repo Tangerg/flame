@@ -6,15 +6,15 @@ import (
 	"io/fs"
 	"sync"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
-	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/scopewire"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 

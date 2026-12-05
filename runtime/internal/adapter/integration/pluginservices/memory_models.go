@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
-	"github.com/Tangerg/flame/packages/go-sdk/scopewire"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	"github.com/Tangerg/flame/sdk/go/scopewire"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"

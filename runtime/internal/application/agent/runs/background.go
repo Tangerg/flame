@@ -3,9 +3,9 @@ package runs
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/background"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/background"
 )
 
 func (c *StartCommand) BindBackground(event project.BackgroundEvent, limits *background.Restrictions, dedicatedWorkspace bool) error {

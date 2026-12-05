@@ -8,10 +8,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 

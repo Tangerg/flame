@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"net/http"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/models/alibaba"
 	"github.com/Tangerg/scope/models/anthropic"

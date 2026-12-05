@@ -8,17 +8,17 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 

@@ -10,11 +10,11 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"go.opentelemetry.io/otel/trace"

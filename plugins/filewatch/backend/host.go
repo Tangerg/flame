@@ -5,12 +5,12 @@ import (
 	"errors"
 	"iter"
 
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 type runHost struct{ client *runtimeclient.Client }

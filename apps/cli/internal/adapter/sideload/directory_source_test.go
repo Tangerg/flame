@@ -11,7 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 )
 
 func TestLocalPackageUsesTheCLIHostWhenWorkspaceIsRemote(t *testing.T) {

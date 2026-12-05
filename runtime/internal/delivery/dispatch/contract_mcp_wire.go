@@ -1,12 +1,12 @@
 package dispatch
 
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/duration"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/duration"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func registerMCPUnions(s *Shapes) {

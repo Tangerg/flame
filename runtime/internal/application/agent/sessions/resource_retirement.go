@@ -7,9 +7,9 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 )

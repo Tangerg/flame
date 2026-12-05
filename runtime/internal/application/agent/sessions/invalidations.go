@@ -1,9 +1,9 @@
 package sessions
 
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (c *Coordinator) publishSessionMoved(sessionID identity.SessionID) {

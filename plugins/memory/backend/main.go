@@ -5,9 +5,9 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/backend"
 	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

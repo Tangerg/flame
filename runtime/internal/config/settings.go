@@ -3,8 +3,8 @@ package config
 import (
 	"fmt"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 type apiKeySource uint8

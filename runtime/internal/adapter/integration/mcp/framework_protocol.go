@@ -5,8 +5,8 @@ import (
 	"errors"
 	"io"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go"
 	framehost "github.com/Tangerg/frame/sdk/go/host"

@@ -3,7 +3,7 @@ package session
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
+	"github.com/Tangerg/flame/sdk/go/exactint"
 )
 
 type Replacement struct {

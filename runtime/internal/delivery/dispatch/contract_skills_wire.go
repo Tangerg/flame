@@ -1,8 +1,8 @@
 package dispatch
 
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func registerSkillValues(s *Shapes) {

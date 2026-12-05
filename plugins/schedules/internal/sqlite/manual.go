@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var manualSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS manual_firings (

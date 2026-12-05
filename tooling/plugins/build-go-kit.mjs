@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const sdkPath = "github.com/Tangerg/flame/packages/go-sdk";
+const sdkPath = "github.com/Tangerg/flame/sdk/go";
 const runtimePath = "github.com/Tangerg/flame/runtime";
 const pluginsPath = "github.com/Tangerg/flame/plugins";
 const toolingPath = "github.com/Tangerg/flame/tooling";

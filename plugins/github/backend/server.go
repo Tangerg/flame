@@ -5,12 +5,12 @@ import (
 	"errors"
 	"io"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 

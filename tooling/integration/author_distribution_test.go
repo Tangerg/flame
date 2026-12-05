@@ -11,14 +11,14 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/tooling/internal/firstparty"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	flameruntime "github.com/Tangerg/flame/runtime"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )

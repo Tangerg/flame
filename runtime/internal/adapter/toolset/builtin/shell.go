@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/duration"
+	"github.com/Tangerg/flame/sdk/go/duration"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/shell"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	frame "github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/content"

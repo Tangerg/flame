@@ -7,12 +7,12 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	"github.com/Tangerg/flame/packages/go-sdk/wiregen"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 
-	"github.com/Tangerg/flame/packages/go-sdk/builtin"
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func newClientValues(set *schemaSet) (string, error) {

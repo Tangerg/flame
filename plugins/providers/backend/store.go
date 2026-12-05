@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"sync"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/sqlite"

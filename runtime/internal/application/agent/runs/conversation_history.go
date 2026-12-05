@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )

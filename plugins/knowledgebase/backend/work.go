@@ -9,13 +9,13 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	storage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

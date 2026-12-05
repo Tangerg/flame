@@ -3,10 +3,10 @@ package delivery
 import (
 	"fmt"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func toolRefFromWire(ref protocol.ToolRef) (tool.Ref, error) {

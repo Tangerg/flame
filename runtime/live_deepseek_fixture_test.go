@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/packages/go-sdk/runevent"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	flameruntime "github.com/Tangerg/flame/runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runevent"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 

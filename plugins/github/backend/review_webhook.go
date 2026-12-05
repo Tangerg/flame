@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 )
 
 const (

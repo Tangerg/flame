@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
 	anthropicprotocol "github.com/Tangerg/scope/models/protocol/anthropic"
 	openaiprotocol "github.com/Tangerg/scope/models/protocol/openai"

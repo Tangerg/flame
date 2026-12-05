@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/plugins/knowledgebase/contracts/researchartifact"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 var errPDFTruncated = errors.New("knowledge base: the selected render has truncated text")

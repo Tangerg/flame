@@ -6,14 +6,14 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	corechat "github.com/Tangerg/scope/core/chat"

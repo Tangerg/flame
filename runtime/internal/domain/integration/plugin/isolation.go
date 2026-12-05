@@ -3,8 +3,8 @@ package plugin
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/frame/sdk/go"
 )
 

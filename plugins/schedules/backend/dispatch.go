@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )

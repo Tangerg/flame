@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/duration"
+	"github.com/Tangerg/flame/sdk/go/duration"
 
-	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

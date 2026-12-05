@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 )
 
 func mustClientSpec(t testing.TB, provider Provider, key, endpoint string) clientSpec {

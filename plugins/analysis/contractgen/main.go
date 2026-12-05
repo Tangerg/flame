@@ -1,14 +1,14 @@
 package main
 
-//go:generate sh -c "go run . | go run github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk feature --feature - --out ../package/io.github.tangerg.flame/contracts --ts ../package/io.github.tangerg.flame/contracts --go-out ../contracts/contract.generated.go --go-package contracts"
+//go:generate sh -c "go run . | go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk feature --feature - --out ../package/io.github.tangerg.flame/contracts --ts ../package/io.github.tangerg.flame/contracts --go-out ../contracts/contract.generated.go --go-package contracts"
 
 import (
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/plugins/analysis/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/frame/sdk/go"
 )
 

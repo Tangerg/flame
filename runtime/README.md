@@ -510,7 +510,7 @@ bindings and transitive dependencies before starting a Run. The original Tool
 retains schema, approval and mutation authority: transformed arguments are
 admitted before approval, executed unchanged and retained as canonical history.
 Approval recovery consumes the saved final proposal without rerunning contributors.
-See [`plugin/README.md`](../packages/go-sdk/plugin/README.md#tool-proposal-transformation) for authoring.
+See [`plugin/README.md`](../sdk/go/plugin/README.md#tool-proposal-transformation) for authoring.
 
 The private checkpoint now requires `tool_proposals`. Preserve earlier directories
 and finish old waiting work with its original binary; no compatibility reader or
@@ -613,7 +613,7 @@ field set that their Go decoder admits. All three strings are required, includin
 empty strings for the default selection. Schedules contracts and typed CLI/TS
 consumers are regenerated from that owner; arbitrary string maps are not accepted.
 
-[`model`](../packages/go-sdk/model/README.md) owns that immutable public choice for Runtime and
+[`model`](../sdk/go/model/README.md) owns that immutable public choice for Runtime and
 independent authors. The model adapter's catalog admission applies the
 model owner's captured effort and modality facts without a static vendor lookup
 or model inference. An unreported reasoning default remains unknown. Schedules
@@ -709,7 +709,7 @@ migration. Use a fresh data directory when upgrading.
 
 ## Public surfaces
 
-- `runtime.Runtime` is the concrete in-process binding; `runtimeclient.Client` from `packages/go-sdk/client` attaches
+- `runtime.Runtime` is the concrete in-process binding; `runtimeclient.Client` from `sdk/go/client` attaches
   over HTTP/SSE. Both enter one Delivery Endpoint for validation, capabilities,
   command identity, invocation lifetime, Application calls and error/event projection.
 - `protocol` owns binding-neutral requests, responses, events and validation.
@@ -720,9 +720,9 @@ migration. Use a fresh data directory when upgrading.
   neutral method/schema identity. Flame's `plugin/contract` owns product capability
   and value-point composition; `plugin/mcp` owns the MCP business binding and its
   generated Go/TypeScript wire vocabulary.
-- [`plugin`](../packages/go-sdk/plugin/README.md) owns Flame model roles, Tool
+- [`plugin`](../sdk/go/plugin/README.md) owns Flame model roles, Tool
   helpers, captured product collaborators and the Tool receipt contract.
-  `packages/go-sdk/extension` owns only Flame invocation origin and scope policy.
+  `sdk/go/extension` owns only Flame invocation origin and scope policy.
 - `localruntime` owns the executable/companion-package layout and credential handoff.
   The Runtime process and clients consume that layout without checkout discovery.
 
@@ -773,7 +773,7 @@ separately from host trailers and provenance-attributed hook/recall parts, and r
 role-free reference data. Embedding v2
 returns the actual vector space with its vectors. See
 [`Knowledge base`](../plugins/knowledgebase/README.md) and the public
-[`SDK contracts`](../packages/go-sdk/plugin/README.md) for use and coordinated rebuild requirements.
+[`SDK contracts`](../sdk/go/plugin/README.md) for use and coordinated rebuild requirements.
 
 ## Selection, composition and host callbacks
 
@@ -795,9 +795,9 @@ media, byte/output and token admission see that final request. Authored conversa
 and retry identity remain original. Transparent observers receive one unchanged
 call-bound `next` and preserve canonical response/chunk evidence. Tool proposals
 may transform arguments while execution retains Tool identity, schema and approval.
-See the [public authoring contracts](../packages/go-sdk/plugin/README.md).
+See the [public authoring contracts](../sdk/go/plugin/README.md).
 
-`pluginmcp.Callbacks` from `github.com/Tangerg/flame/packages/go-sdk/plugin/mcp` owns one lifecycle-bound loopback link. Bootstrap publishes
+`pluginmcp.Callbacks` from `github.com/Tangerg/flame/sdk/go/plugin/mcp` owns one lifecycle-bound loopback link. Bootstrap publishes
 canonical RPC once before backends can receive its reference. Nested operations
 inherit captured caller/actor authority and cancellation; each HTTP request owns
 its own transport metadata. Closing or replacing a session revokes its references,
@@ -1150,7 +1150,7 @@ The Reviews analyzer example interprets a value as a same-release callable
 contribution and invokes it through its declared optional capability dependency.
 
 The same `frame` owner admits callable metadata, schemas and canonical
-identity without importing MCP or Runtime internals. `packages/go-sdk/plugin/mcp`, Flame's product
+identity without importing MCP or Runtime internals. `sdk/go/plugin/mcp`, Flame's product
 contracts and `frame/contractgen` consume those admitted values. Installation domain
 code can validate a contract without activating a backend. Flame's `extension`
 package retains only its product origin and scope vocabulary.
@@ -1599,7 +1599,7 @@ Read [`../AGENTS.md`](../AGENTS.md), [`../DEVELOPMENT.md`](../DEVELOPMENT.md), a
 
 - Runtime is a product backend. Scope owns Process, program, tree, provider, and effect execution contracts; Runtime adapts them to Flame product semantics.
 - The module root owns the public in-process `Runtime` lifecycle and typed operation methods. `protocol` owns public request, response, event, error, version, and validation values. Do not define synonymous public models or a forwarding binding package.
-- [Frame MCP](https://github.com/Tangerg/frame/blob/v0.9.0/sdk/go/mcp/README.md) bounds the managed transport. Flame's MCP SDK owns backend setup, callbacks and receipts. Frame owns immutable callable contracts. [`plugin`](../packages/go-sdk/plugin/README.md) supplies Flame model roles, logical Tool metadata and product receipt contracts. Memory, Schedules and independent Reviews consume those same public owners. Each backend retains its private business mutations and durable receipts; transport never turns an unrecognized failure into a definite business refusal.
+- [Frame MCP](https://github.com/Tangerg/frame/blob/v0.9.0/sdk/go/mcp/README.md) bounds the managed transport. Flame's MCP SDK owns backend setup, callbacks and receipts. Frame owns immutable callable contracts. [`plugin`](../sdk/go/plugin/README.md) supplies Flame model roles, logical Tool metadata and product receipt contracts. Memory, Schedules and independent Reviews consume those same public owners. Each backend retains its private business mutations and durable receipts; transport never turns an unrecognized failure into a definite business refusal.
 - The Go binding and HTTP/JSON-RPC binding must enter the same delivery endpoint before capability admission, idempotency, invocation lifetime, Application use cases, and event or error projection.
 - Domain packages own behavior-rich aggregates, value objects, invariants, and pure transitions. Aggregates validate construction, hide mutation, and expose legal domain operations; protocol, storage, configuration, provider, and projection values remain strict data. Application packages own cohesive use-case families and cross-aggregate ordering. Neither depends on protocol, storage, provider SDKs, or delivery types.
 - Keep a Domain or Application package only when it protects a real aggregate vocabulary, invariant, or workflow lifecycle. Merge helper, identity, reference, and one-concept packages into their proven owner; do not replace them with one god package.
@@ -2506,7 +2506,7 @@ Provider and MCP probes return a closed `outcome` without server-authored prose.
 ## SQLite transaction lifetime
 
 `frame/sqlite` owns generic schema admission and transactions used by Runtime
-and plugin authors. `packages/go-sdk/plugin/sqlite` owns Flame private command admission
+and plugin authors. `sdk/go/plugin/sqlite` owns Flame private command admission
 and atomic receipts. Their former private implementations and entrances are
 removed; Core stores and both bundled backends use the same public mechanisms.
 Host business tables remain in Runtime, and private business tables stay with their
@@ -2522,7 +2522,7 @@ only inside that owner's transaction scope; independent reads use `Database.Read
 transaction for that same active database is refused before connection acquisition.
 Separate owners do not become a distributed transaction.
 See [SQLite ownership](https://github.com/Tangerg/frame/blob/v0.9.0/sdk/go/sqlite/README.md) and
-[private receipt ownership](../packages/go-sdk/plugin/sqlite/README.md).
+[private receipt ownership](../sdk/go/plugin/sqlite/README.md).
 
 The SQLite transaction boundary owns connection admission, commit and joined
 rollback. Connection acquisition and statements retain the caller's context;

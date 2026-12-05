@@ -3,10 +3,10 @@ package bootstrap
 import (
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/builtin"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestApprovalModeAndItsReceiptCommitTogether(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/samber/lo"
 )
 

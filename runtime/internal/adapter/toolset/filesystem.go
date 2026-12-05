@@ -10,8 +10,8 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"

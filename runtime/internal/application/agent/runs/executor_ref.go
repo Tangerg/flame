@@ -3,7 +3,7 @@ package runs
 import (
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var ErrInvalidExecutorRef = errors.New("execution: invalid executor reference")

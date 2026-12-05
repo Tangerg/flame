@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 var errDataDirectoryInUse = errors.New("runtime data directory is already in use")

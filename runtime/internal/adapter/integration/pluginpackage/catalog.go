@@ -5,8 +5,8 @@ import (
 	"errors"
 	"os"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 )
 
 type RemoteCatalog struct {

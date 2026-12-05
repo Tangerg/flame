@@ -5,9 +5,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

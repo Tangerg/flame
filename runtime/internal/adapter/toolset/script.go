@@ -9,11 +9,11 @@ import (
 	"strings"
 	"sync"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/codemode"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
 	"github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )

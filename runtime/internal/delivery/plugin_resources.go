@@ -6,8 +6,8 @@ import (
 	"mime"
 	"path"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (s *Handler) ReadPluginResource(ctx context.Context, in protocol.ReadPluginResourceRequest) (*protocol.PluginResource, error) {

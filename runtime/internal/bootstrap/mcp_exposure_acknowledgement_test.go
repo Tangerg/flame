@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {

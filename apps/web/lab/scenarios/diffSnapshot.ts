@@ -3,7 +3,7 @@ import type { Diff, DiffMode, WorkspaceFileChange } from "@flame/runtime-client/
 export const ACTIVE_DIFF_FILE = "apps/web/src/features/shell/workbench/panel/DockResizer.tsx";
 type VisualRead = Extract<Diff, { type: "visual" }>;
 const BUDGET = { files: 5_000, rows: 5_000, bytes: 64 << 20 };
-const SDK_FILE = "packages/go-sdk/protocol/session.go";
+const SDK_FILE = "sdk/go/protocol/session.go";
 const DOCK_LINES = [
   "@@ -104,8 +104,20 @@ export function DockResizer",
   " const rail = railRef.current;",

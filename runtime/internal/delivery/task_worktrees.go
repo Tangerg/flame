@@ -7,9 +7,9 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (

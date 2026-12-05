@@ -3,7 +3,7 @@ package runtimebinding
 import (
 	"context"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *Connection) ListAgentDocuments(ctx context.Context, workspacePath string) ([]protocol.AgentDoc, error) {

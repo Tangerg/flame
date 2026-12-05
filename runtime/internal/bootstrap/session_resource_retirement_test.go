@@ -9,13 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	gitprocess "github.com/Tangerg/flame/runtime/internal/infra/git/process"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -28,6 +25,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/sandbox"
 	"github.com/Tangerg/scope/core/chat"
 )
 

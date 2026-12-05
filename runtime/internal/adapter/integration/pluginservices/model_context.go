@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/content"

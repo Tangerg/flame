@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/frame/sdk/go/distribution"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

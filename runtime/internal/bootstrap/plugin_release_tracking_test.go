@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
+	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/frame/sdk/go/value"
 )
 

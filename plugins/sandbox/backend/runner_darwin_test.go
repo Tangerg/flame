@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	rpc "github.com/Tangerg/flame/plugins/sandbox/internal/contract"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 

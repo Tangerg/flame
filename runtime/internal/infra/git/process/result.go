@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/capture"
-	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
+	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/Tangerg/frame/sdk/go"
 )
 

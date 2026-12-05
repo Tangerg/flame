@@ -3,8 +3,8 @@ package runs
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func validateRecoveryTranscript(tree recoveryRunTree, items []transcript.Item) error {

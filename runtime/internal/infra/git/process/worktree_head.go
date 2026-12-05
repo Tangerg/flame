@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/capture"
+	"github.com/Tangerg/flame/sdk/go/capture"
 )
 
 const BranchRefPrefix = "refs/heads/"

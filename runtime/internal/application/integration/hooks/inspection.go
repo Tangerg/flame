@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	hookdata "github.com/Tangerg/flame/packages/go-sdk/hook"
+	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 )
 
 var errInvalidInspection = errors.New("hooks: invalid inspection")

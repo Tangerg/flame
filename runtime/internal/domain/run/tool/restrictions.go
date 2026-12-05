@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/background"
+	"github.com/Tangerg/flame/sdk/go/background"
 )
 
 type Restrictions struct {

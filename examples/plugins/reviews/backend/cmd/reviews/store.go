@@ -11,9 +11,9 @@ import (
 	"unicode/utf8"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

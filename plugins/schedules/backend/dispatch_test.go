@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/sqlite"
 )

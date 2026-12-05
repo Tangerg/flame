@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (t *transcriptView) Apply(event conversation.Event) error {

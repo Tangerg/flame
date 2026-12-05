@@ -9,12 +9,12 @@ import (
 
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	corevector "github.com/Tangerg/scope/core/vector"

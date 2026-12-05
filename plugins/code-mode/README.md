@@ -8,7 +8,7 @@ network, environment, timers or module loader.
 Select its `code-mode` contribution for `flame.code-mode.v1`. The default
 distribution makes this selection on a fresh install. Run catalogs without an
 available engine omit `run_script`. The engine binds the SDK contract in
-`packages/go-sdk/plugin/codemode`. Build it through the ordinary first-party
+`sdk/go/plugin/codemode`. Build it through the ordinary first-party
 builder. It has no private database.
 
 Runtime captures the installation and its activation with the Run's Tool

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func ClonePlan(plan *protocol.Plan) *protocol.Plan {

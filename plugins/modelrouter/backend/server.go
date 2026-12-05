@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/model"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	rpc "github.com/Tangerg/flame/plugins/modelrouter/internal/contract"
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/routing"
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/model"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )

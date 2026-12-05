@@ -5,7 +5,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/layout"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"

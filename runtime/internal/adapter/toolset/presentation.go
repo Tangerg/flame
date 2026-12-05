@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"strconv"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/scope/tools/content"
 	scopefs "github.com/Tangerg/scope/tools/fs"
 )

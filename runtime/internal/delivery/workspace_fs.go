@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/Tangerg/flame/packages/go-sdk/pagination"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/sdk/go/pagination"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (s *Handler) ListWorkspaceFiles(ctx context.Context, in protocol.ListFilesRequest) (*protocol.FileListPage, error) {

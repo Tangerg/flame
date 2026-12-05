@@ -5,7 +5,7 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type acceptedContinuationStore struct{ db *database }

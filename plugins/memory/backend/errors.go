@@ -3,11 +3,11 @@ package main
 import (
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	"github.com/Tangerg/flame/packages/go-sdk/pagination"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
+	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/flame/sdk/go/pagination"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 func classify(err error) (string, bool) {

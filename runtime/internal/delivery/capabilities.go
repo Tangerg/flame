@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (e *Endpoint) enforceCapabilities(ctx context.Context, meta MethodMeta, members protocol.WireMembers) protocol.Failure {

@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/go-chi/chi/v5"
 )
 

@@ -6,8 +6,8 @@ import (
 	json "encoding/json/v2"
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type materialSource struct {

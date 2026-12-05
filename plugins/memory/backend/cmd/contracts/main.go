@@ -13,9 +13,9 @@ import (
 	"path/filepath"
 	"reflect"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
 func main() {

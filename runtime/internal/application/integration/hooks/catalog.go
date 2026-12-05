@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	hookdata "github.com/Tangerg/flame/packages/go-sdk/hook"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/samber/lo"
 )
 

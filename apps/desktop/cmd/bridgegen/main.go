@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"golang.org/x/tools/go/packages"
 )
 

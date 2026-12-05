@@ -4,8 +4,8 @@ import (
 	"context"
 	"iter"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *Runtime) invokeOperation(ctx context.Context, name delivery.Name, request any, options protocol.CallMetadata) (protocol.OperationResult, error) {

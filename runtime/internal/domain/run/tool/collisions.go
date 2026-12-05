@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 )
 
 // Built-in names stay reserved even when that built-in is unavailable in a

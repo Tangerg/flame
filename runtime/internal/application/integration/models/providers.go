@@ -8,12 +8,12 @@ import (
 	"log/slog"
 	"slices"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/secrets"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"go.opentelemetry.io/otel/trace"
 )
 

@@ -4,7 +4,7 @@ import (
 	json "encoding/json/v2"
 	"net/http"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type RuntimeServerInfo struct {

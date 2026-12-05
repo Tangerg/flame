@@ -5,12 +5,12 @@ import (
 	"errors"
 	"slices"
 
-	flameidentity "github.com/Tangerg/flame/packages/go-sdk/identity"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"

@@ -3,7 +3,7 @@ package runs
 import (
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type Event struct {

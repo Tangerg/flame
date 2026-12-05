@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

@@ -13,11 +13,11 @@ import (
 	"runtime"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go/distribution"
 	framehost "github.com/Tangerg/frame/sdk/go/host"

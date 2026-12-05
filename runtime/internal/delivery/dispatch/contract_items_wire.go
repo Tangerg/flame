@@ -4,9 +4,9 @@ import (
 	"reflect"
 	"slices"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func registerItemUnions(s *Shapes) {

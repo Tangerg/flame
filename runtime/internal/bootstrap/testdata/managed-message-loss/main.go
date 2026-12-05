@@ -15,10 +15,10 @@ import (
 	"sync"
 	"syscall"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/process"

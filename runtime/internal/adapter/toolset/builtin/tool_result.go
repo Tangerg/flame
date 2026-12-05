@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 	"github.com/samber/lo"

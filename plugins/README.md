@@ -113,7 +113,7 @@ activation without changing an existing binding. Failed setup retires callbacks,
 session and leased executable without changing desired enablement. The inspection
 query resolves current metadata and does not activate code.
 
-Go backend authors import `github.com/Tangerg/flame/packages/go-sdk/plugin/mcp` as `pluginmcp` and
+Go backend authors import `github.com/Tangerg/flame/sdk/go/plugin/mcp` as `pluginmcp` and
 register `pluginmcp.Backend.OnSetup` before `Publish`. `pluginmcp.Setup.Contributions`
 returns detached named bindings; an optional absence has an empty list. Return a
 closer for acquired resources and honor the setup lifetime's cancellation. It is
@@ -283,7 +283,7 @@ outstanding work keeps those original targets. A failed contribution does not
 prevent delivery to other eligible contributors.
 
 A new maintainer implements the public `flame.run-maintenance.v1` collection in
-`packages/go-sdk/plugin/runmaintenance`. Its command receives the completed root
+`sdk/go/plugin/runmaintenance`. Its command receives the completed root
 Run ID, Session ID, completed Tool call count and whether that Run compacted.
 The callback grants used by the selected Memory and Skills contracts stay
 scoped to their typed operations. The original Run and contributor identify each
@@ -310,7 +310,7 @@ contracts reuse the published exact schemas. Native feature kits carry their
 original `contracts/` projection, while `contractgen/` stays with the publisher.
 Author `go generate` refreshes package and UI projections from that descriptor,
 not from schemas re-derived after moving the implementation types. Memory uses the public
-[`go-sdk/plugin/memory`](../packages/go-sdk/plugin/memory/README.md) contract, so its
+[`sdk/go/plugin/memory`](../sdk/go/plugin/memory/README.md) contract, so its
 author namespace cannot redefine the host's role. Go
 production and tool dependencies are vendored from immutable workspace-member
 module artifacts; SDK source and manifests are never rewritten or trimmed.

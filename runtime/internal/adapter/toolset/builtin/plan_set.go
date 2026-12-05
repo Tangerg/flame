@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
-	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/planworkflow"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/samber/lo"
 
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"

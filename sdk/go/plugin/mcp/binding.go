@@ -1,0 +1,138 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+
+	"github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	sdk "github.com/Tangerg/go-sdk/mcp"
+)
+
+type Binding struct {
+	session    *sdk.ClientSession
+	method     *frame.Method
+	export     string
+	capability framevalue.Digest
+}
+
+func NewBinding(session *sdk.ClientSession, descriptor frame.MethodDescriptor) (*Binding, error) {
+	if session == nil {
+		return nil, errClientSessionRequired
+	}
+	method, err := frame.AdmitMethod(descriptor)
+	if err != nil {
+		return nil, err
+	}
+	return &Binding{session: session, method: method}, nil
+}
+
+// Definition returns an independent handle to the admitted Frame method.
+func (b *Binding) Definition() *frame.Method { return new(*b.method) }
+
+var ErrInvalidInput = errors.New("plugin: input is not structurally admitted")
+
+func (b *Binding) ValidateInput(ctx context.Context, input framevalue.JSON) error {
+	if b == nil {
+		return errors.New("plugin: operation binding is required")
+	}
+	if err := b.method.ValidateInput(input); err != nil {
+		return errors.Join(ErrInvalidInput, err)
+	}
+	result, err := sdk.CallCustomMethod[*invokeParams, *methodResult[string]](ctx, b.session, ValidateMethod, &invokeParams{Protocol: plugincontract.Protocol, Method: b.method.Name(), Contract: b.method.Identity().Digest(), Export: b.export, Capability: b.capability, Input: input.Bytes()})
+	if err != nil {
+		return err
+	}
+	problem, err := result.value(ValidateMethod)
+	if err != nil {
+		return err
+	}
+	if problem != "" {
+		return fmt.Errorf("%w: %s", ErrInvalidInput, problem)
+	}
+	return nil
+}
+
+func (b *Binding) invoke(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (jsontext.Value, error) {
+	if b != nil && b.method.Streaming() {
+		return nil, errors.New("plugin: streaming method requires streaming delivery")
+	}
+	params, err := b.invocationParams(ctx, id, input, meta)
+	if err != nil {
+		return nil, err
+	}
+	return b.sendInvocation(ctx, params)
+}
+
+func (b *Binding) sendInvocation(ctx context.Context, params *invokeParams) (jsontext.Value, error) {
+	result, err := sdk.CallCustomMethod[*invokeParams, *methodResult[jsontext.Value]](ctx, b.session, InvokeMethod, params)
+	if err != nil {
+		return nil, err
+	}
+	value, err := result.value(b.method.Name())
+	if err != nil {
+		return nil, err
+	}
+	if err := b.method.ValidateOutput(value); err != nil {
+		return nil, fmt.Errorf("plugin: %s output: %w", b.method.Name(), err)
+	}
+	return value, nil
+}
+
+func (b *Binding) invocationParams(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (*invokeParams, error) {
+	var err error
+	meta, err = invocationMetadata(ctx, meta)
+	if err != nil {
+		return nil, err
+	}
+	if b == nil {
+		return nil, errors.New("plugin: operation binding is required")
+	}
+	params, err := newInvokeParams(b.method, id, input)
+	if err != nil {
+		return nil, err
+	}
+	params.ParamsBase, params.Export, params.Capability = meta, b.export, b.capability
+	return params, nil
+}
+
+func (b *Binding) Invoke(ctx context.Context, id CommandID, input framevalue.JSON) (framevalue.JSON, error) {
+	return b.InvokeWithMetadata(ctx, id, input, sdk.ParamsBase{})
+}
+
+func (b *Binding) InvokeWithMetadata(ctx context.Context, id CommandID, input framevalue.JSON, metadata sdk.ParamsBase) (framevalue.JSON, error) {
+	result, err := b.invoke(ctx, id, input, metadata)
+	if err != nil {
+		return framevalue.JSON{}, err
+	}
+	return framevalue.ParseJSON(result)
+}
+
+func (b *Binding) ReadReceipt(ctx context.Context, id CommandID, input framevalue.JSON) (framevalue.JSON, bool, error) {
+	if b == nil || b.method.Kind() != frame.Command {
+		return framevalue.JSON{}, false, errors.New("plugin: command binding is required")
+	}
+	// Receipt lookup compares the original admitted evidence. A Tool may have
+	// translated those arguments before calling this business method.
+	if err := input.Validate(); err != nil {
+		return framevalue.JSON{}, false, err
+	}
+	lookup, err := receiptBinding(b.session)
+	if err != nil {
+		return framevalue.JSON{}, false, err
+	}
+	lookup.export, lookup.capability = b.export, b.capability
+	value, found, err := readReceipt(ctx, lookup, id, b.method.Name(), input)
+	if err != nil || !found {
+		return framevalue.JSON{}, found, err
+	}
+	if err := b.method.ValidateOutput(value); err != nil {
+		return framevalue.JSON{}, false, fmt.Errorf("plugin: %s receipt output: %w", b.method.Name(), err)
+	}
+	admitted, err := framevalue.ParseJSON(value)
+	return admitted, err == nil, err
+}

@@ -8,12 +8,12 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/hook"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider"
-	hookmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider/mcp"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
+	hookmcp "github.com/Tangerg/flame/sdk/go/plugin/hookprovider/mcp"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/sqlite"

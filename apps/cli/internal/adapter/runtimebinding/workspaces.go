@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
-	"github.com/Tangerg/flame/packages/go-sdk/pagination"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/pagination"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (

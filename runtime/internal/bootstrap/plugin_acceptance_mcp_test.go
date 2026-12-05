@@ -19,13 +19,13 @@ import (
 	"testing"
 	"time"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
-	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 
 	"github.com/Tangerg/frame/sdk/go"

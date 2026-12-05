@@ -14,9 +14,9 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/packages/go-sdk/capture"
+	"github.com/Tangerg/flame/sdk/go/capture"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/frame/sdk/go"
 )
 

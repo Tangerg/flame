@@ -11,7 +11,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type fingerprint [sha256.Size]byte

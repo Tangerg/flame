@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/scope/jsonschema"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"

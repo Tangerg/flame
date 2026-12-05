@@ -29,7 +29,7 @@ if (
   throw new Error(
     "go.work must enumerate every maintained Go module exactly once",
   );
-const sdk = "packages/go-sdk";
+const sdk = "sdk/go";
 const local = "packages/local-runtime";
 const allowedModules = new Map([
   [sdk, []],

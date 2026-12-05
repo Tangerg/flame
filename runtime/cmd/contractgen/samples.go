@@ -11,9 +11,9 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/packages/go-sdk/wiregen"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
 const protocolVersionMember = "protocolVersion"

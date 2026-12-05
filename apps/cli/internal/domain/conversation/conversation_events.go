@@ -3,7 +3,7 @@ package conversation
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (c *Conversation) ApplyRunEvent(envelope RunEvent) (EventAcceptance, error) {

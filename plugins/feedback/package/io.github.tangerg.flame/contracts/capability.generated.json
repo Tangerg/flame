@@ -5,7 +5,7 @@
       "description": "Prepare opaque JSON for this feedback command and retain its original decision.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl": {
             "additionalProperties": false,
             "properties": {
               "contribution": {
@@ -25,7 +25,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.RmVlZGJhY2tEcmFmdA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.RmVlZGJhY2tEcmFmdA": {
             "additionalProperties": false,
             "properties": {
               "itemId": {
@@ -41,7 +41,7 @@
                 "type": "string"
               },
               "source": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl"
               }
             },
             "required": [
@@ -67,7 +67,7 @@
             "type": "string"
           },
           "source": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl"
           }
         },
         "required": [

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 const sessionColumns = `id, title, title_search, workspace_path, workspace_search, project_id, parent_id, created_at, updated_at, provider, model, reasoning_effort, favorite, isolated, revision`

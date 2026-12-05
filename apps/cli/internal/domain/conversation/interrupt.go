@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 )
 
 var ErrUnsupportedInterrupt = errors.New("interrupt is unsupported")

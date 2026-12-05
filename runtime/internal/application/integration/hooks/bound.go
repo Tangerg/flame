@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	hookdata "github.com/Tangerg/flame/packages/go-sdk/hook"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider"
+	hookdata "github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 )
 
 // Evaluate returns advice admitted by the provider boundary.

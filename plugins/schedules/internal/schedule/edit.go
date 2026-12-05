@@ -3,8 +3,8 @@ package schedule
 import (
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/flame/sdk/go/exactint"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 type Patch struct {

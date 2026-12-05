@@ -8,16 +8,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/duration"
+	"github.com/Tangerg/flame/sdk/go/duration"
 
-	"github.com/Tangerg/flame/packages/go-sdk/wiregen"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 
-	"github.com/Tangerg/flame/packages/go-sdk/goalworkflow"
-	"github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/packages/go-sdk/runevent"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runevent"
 )
 
 // TypeScript types are emitted from the schema tree rather than a second walk of

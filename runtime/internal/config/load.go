@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/spf13/viper"
 )
 

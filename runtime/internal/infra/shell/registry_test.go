@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
+	"github.com/Tangerg/flame/sdk/go/sandbox"
 )
 
 func unconfinedShells(t *testing.T) *Registry {

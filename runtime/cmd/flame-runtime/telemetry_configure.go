@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	otelslog "github.com/Tangerg/scope/otel/slog"
 	slogbridge "go.opentelemetry.io/contrib/bridges/otelslog"
 	"go.opentelemetry.io/otel"

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/plugins/feedback/backend/observation"
+	"github.com/Tangerg/flame/sdk/go/plugin"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
 func main() {

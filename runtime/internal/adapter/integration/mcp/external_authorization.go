@@ -5,13 +5,13 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
-	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/instant"
+	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 

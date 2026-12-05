@@ -3,7 +3,7 @@ package authoring
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 // A retry must use the captured attachment bytes even if the local files have changed.

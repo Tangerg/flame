@@ -6,16 +6,16 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/skill"
+	"github.com/Tangerg/flame/sdk/go/skill"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
+	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestSkillDiscoveryRestoresOriginalReleaseAndRefusesForeignWorkspace(t *testing.T) {

@@ -3,8 +3,8 @@ package dispatch
 import (
 	"reflect"
 
-	"github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func registerProviderUnions(s *Shapes) {

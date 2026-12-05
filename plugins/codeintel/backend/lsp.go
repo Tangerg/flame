@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/plugins/codeintel/internal/analyzer"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 

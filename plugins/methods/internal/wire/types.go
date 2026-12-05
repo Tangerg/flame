@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/flame/packages/go-sdk/instant"
+import "github.com/Tangerg/flame/sdk/go/instant"
 
 const (
 	BoardMethod   = "flame.methods/board.v1"

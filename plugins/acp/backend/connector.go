@@ -14,9 +14,9 @@ import (
 	"unicode"
 
 	"github.com/Tangerg/acp"
-	"github.com/Tangerg/flame/packages/go-sdk/pagination"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/pagination"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 

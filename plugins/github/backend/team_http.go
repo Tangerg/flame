@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

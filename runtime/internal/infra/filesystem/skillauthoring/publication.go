@@ -10,9 +10,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 func (s *Store) Publish(ctx context.Context, proposal skills.Proposal, previous, permit, journal string, admit func(context.Context, func(context.Context) error) error) error {

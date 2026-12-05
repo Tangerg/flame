@@ -6,9 +6,9 @@ import (
 
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )

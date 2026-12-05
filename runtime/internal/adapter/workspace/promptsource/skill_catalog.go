@@ -6,12 +6,12 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/skill"
+	"github.com/Tangerg/flame/sdk/go/skill"
 	"github.com/samber/lo"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 )
 
 type SkillCapture struct {

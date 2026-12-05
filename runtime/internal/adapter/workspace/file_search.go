@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/tools/textread"
 )

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 

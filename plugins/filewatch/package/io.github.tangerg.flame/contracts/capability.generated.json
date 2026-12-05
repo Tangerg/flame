@@ -278,9 +278,6 @@
       "name": "flame.filewatch/event.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
-          },
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.Q2FwdHVyZQ": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.Y2FwdHVyZVByb2plY3Rpb24"
           },
@@ -410,7 +407,7 @@
                 "type": "string"
               },
               "observedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
               },
               "partitions": {
                 "items": {
@@ -485,6 +482,9 @@
             ],
             "type": "object"
           },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
+            "type": "string"
+          },
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby9jYWxs.SW52b2NhdGlvbg": {
             "additionalProperties": false,
             "properties": {
@@ -558,9 +558,6 @@
       "name": "flame.filewatch/events.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
-          },
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.SGVhZGVy": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.aGVhZGVyUHJvamVjdGlvbg"
           },
@@ -585,7 +582,7 @@
                 "type": "string"
               },
               "observedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9pbnN0YW50.VGltZXN0YW1w"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
               },
               "pathCount": {
                 "allOf": [
@@ -623,6 +620,9 @@
               "accepted"
             ],
             "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
+            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",

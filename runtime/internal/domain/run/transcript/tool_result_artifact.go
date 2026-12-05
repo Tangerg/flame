@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
 const ToolResultIDPattern = `^[A-Z2-7]{2,64}$`

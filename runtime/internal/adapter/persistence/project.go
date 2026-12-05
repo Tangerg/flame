@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/projects"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
+	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 const projectColumns = `id, name, instructions, archived, created_at, updated_at, revision`

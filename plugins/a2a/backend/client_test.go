@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/a2aproject/a2a-go/v2/a2a"

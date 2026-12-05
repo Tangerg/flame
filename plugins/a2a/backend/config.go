@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	scopea2a "github.com/Tangerg/scope/a2a"
 	"github.com/Tangerg/scope/httpguard"
 

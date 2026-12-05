@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/mattn/go-shellwords"
 )

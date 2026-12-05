@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func TestWorkspaceCommandsKeepInstructionsSkillsAndTrustInTheSelectedDirectory(t *testing.T) {

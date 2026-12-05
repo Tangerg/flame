@@ -3,7 +3,7 @@ package filewatch
 import (
 	json "encoding/json/v2"
 
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
+	"github.com/Tangerg/flame/sdk/go/instant"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/value"

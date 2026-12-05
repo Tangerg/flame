@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type Ending interface {

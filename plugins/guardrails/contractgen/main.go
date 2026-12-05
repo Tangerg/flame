@@ -1,11 +1,11 @@
 package main
 
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/plugins/guardrails/internal/guardrail"
 	"github.com/Tangerg/flame/plugins/guardrails/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go"
 )

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 )

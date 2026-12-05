@@ -3,7 +3,7 @@ package plugin
 import (
 	"slices"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

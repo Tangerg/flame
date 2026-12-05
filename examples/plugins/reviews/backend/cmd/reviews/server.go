@@ -7,15 +7,15 @@ import (
 	"fmt"
 	"io"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
 
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
 )

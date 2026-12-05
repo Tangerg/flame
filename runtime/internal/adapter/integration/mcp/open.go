@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"

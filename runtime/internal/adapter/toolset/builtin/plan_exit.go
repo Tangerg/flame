@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 	"github.com/samber/lo"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"

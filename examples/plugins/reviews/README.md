@@ -11,8 +11,8 @@ Skill. It runs through Flame's existing installation-origin MCP connection,
 deferred Tool discovery, approval Interrupt, Run execution and result storage.
 It declares an ordinary React board bound to the same operations.
 
-The backend uses `github.com/Tangerg/flame/packages/go-sdk/plugin/mcp` for generic typed MCP
-bindings and `github.com/Tangerg/flame/packages/go-sdk/plugin` for Flame Tools
+The backend uses `github.com/Tangerg/flame/sdk/go/plugin/mcp` for generic typed MCP
+bindings and `github.com/Tangerg/flame/sdk/go/plugin` for Flame Tools
 and product contracts.
 Its typed list and update operations share the same private use cases and receipt
 owner as the model Tools. The public installed operation entrance is available
@@ -28,13 +28,13 @@ method schemas; the former per-operation MCP endpoints are not registered.
 Private review transitions, storage, receipts and analyzer orchestration live in
 `backend/cmd/reviews`. `backend/contract/contracts.go` owns the method descriptions, typed bindings and
 the consumer's callable capability contract. The pure public `frame`
-package admits that contract; `packages/go-sdk/plugin/mcp` binds it to MCP without a second
+package admits that contract; `sdk/go/plugin/mcp` binds it to MCP without a second
 schema or fingerprint owner.
 The Status and Outcome types publish their closed vocabularies to Scope's schema
 derivation. From `backend`, `go generate ./contract` projects the same methods into
 `package/io.github.tangerg.flame/contracts/{capability.generated.json,schema.json,methods.generated.json,API_REFERENCE.md}`
 and `component/methods.generated.ts` through the public
-`github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk feature` command.
+`github.com/Tangerg/flame/sdk/go/cmd/flame-sdk feature` command.
 Do not edit those generated files or maintain a second input/output schema.
 The canonical capability descriptor supplies the same contract for live export
 resolution, original-binding restoration and the generated TypeScript token.
@@ -152,7 +152,7 @@ separate contracts; a backend test does not execute the board.
 
 Runtime supplies its calling-owner context, including its canonical logical Tool
 call ID, in MCP request metadata under the compiled `pluginmcp.InvocationMetadataKey`
-from `github.com/Tangerg/flame/packages/go-sdk/plugin/mcp`. The backend never derives this identity
+from `github.com/Tangerg/flame/sdk/go/plugin/mcp`. The backend never derives this identity
 from the provider's ToolCall ID, review revision, or user arguments. This metadata
 is a projection of execution identity, not a credential or approval grant.
 

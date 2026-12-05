@@ -3,7 +3,7 @@ package goalref
 import (
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 const MaximumIncarnationCharacters = 128

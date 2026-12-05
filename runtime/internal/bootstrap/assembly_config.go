@@ -8,9 +8,6 @@ import (
 	"path/filepath"
 	"time"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/modelprovider"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/releasecatalog"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
@@ -18,6 +15,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/frame/sdk/go/managed"
 	"github.com/samber/lo"
 )

@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/capture"
+	"github.com/Tangerg/flame/sdk/go/capture"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/frame/sdk/go"
 )
 

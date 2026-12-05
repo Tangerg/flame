@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/httpguard"
 )
 

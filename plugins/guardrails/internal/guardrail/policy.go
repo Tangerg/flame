@@ -8,7 +8,7 @@ import (
 
 	"github.com/Tangerg/scope/jsonschema"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
+	"github.com/Tangerg/flame/sdk/go/exactint"
 )
 
 var (

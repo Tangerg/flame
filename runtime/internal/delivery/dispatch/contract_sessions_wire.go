@@ -3,8 +3,8 @@ package dispatch
 import (
 	"reflect"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func registerSessionConditions(s *Shapes) {

@@ -1,8 +1,8 @@
 package wire
 
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
+	"github.com/Tangerg/flame/sdk/go/instant"
 	"github.com/Tangerg/scope/jsonschema"
 )
 

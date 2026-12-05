@@ -4,11 +4,8 @@ import (
 	"context"
 	"errors"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	memorycontract "github.com/Tangerg/flame/packages/go-sdk/plugin/memory"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
@@ -16,6 +13,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"

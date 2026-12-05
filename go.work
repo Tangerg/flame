@@ -4,7 +4,7 @@ use (
 	./apps/cli
 	./apps/desktop
 	./examples/plugins/reviews/backend
-	./packages/go-sdk
+	./sdk/go
 	./packages/local-runtime
 	./plugins
 	./runtime

@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 
-	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	scoperun "github.com/Tangerg/scope/agent/run"

@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"

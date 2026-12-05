@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/packages/go-sdk/wiregen"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
 func writeGoAcknowledgementCheck(body *strings.Builder, meta delivery.MethodMeta) {

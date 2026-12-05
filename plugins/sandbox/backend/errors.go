@@ -3,8 +3,8 @@ package main
 import (
 	"errors"
 
-	processsandbox "github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
+	processsandbox "github.com/Tangerg/flame/sdk/go/sandbox"
 )
 
 func classify(err error) (string, bool) {

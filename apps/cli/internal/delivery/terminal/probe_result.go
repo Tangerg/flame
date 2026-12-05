@@ -3,7 +3,7 @@ package terminal
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func providerProbeMessage(providerID string, outcome protocol.ProviderTestOutcome) (string, error) {

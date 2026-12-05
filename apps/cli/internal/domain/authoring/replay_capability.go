@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/duration"
+	"github.com/Tangerg/flame/sdk/go/duration"
 )
 
 type ReplayCapability struct {

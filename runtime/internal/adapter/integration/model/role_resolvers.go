@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel/trace"
 )

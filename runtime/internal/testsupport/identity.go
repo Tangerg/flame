@@ -3,9 +3,9 @@ package testsupport
 import (
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/google/uuid"
 )
 

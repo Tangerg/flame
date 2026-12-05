@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var ErrSubtreeCancellationReleased = errors.New("runs: accepted cancellation has left its Scope release boundary")

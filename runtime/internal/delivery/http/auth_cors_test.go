@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestDefaultCORSOriginsAuthorizeShippedDesktopClients(t *testing.T) {

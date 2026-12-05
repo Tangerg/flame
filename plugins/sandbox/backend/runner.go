@@ -6,13 +6,13 @@ import (
 	"path/filepath"
 	"runtime"
 
-	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	processsandbox "github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	processsandbox "github.com/Tangerg/flame/sdk/go/sandbox"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

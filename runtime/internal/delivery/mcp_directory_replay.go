@@ -3,8 +3,8 @@ package delivery
 import (
 	"context"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func directoryReplay[Params any](invoke func(*Handler, context.Context, Params, operation.ReplayClaim) error) func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult {

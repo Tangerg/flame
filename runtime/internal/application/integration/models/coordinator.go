@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/samber/lo"
 )
 

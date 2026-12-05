@@ -3,9 +3,9 @@ package contract
 import (
 	"github.com/Tangerg/scope/jsonschema"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
+	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
 const (

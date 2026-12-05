@@ -66,7 +66,7 @@ type publicGoField struct {
 
 func loadPublicGoAPI() (publicGoAPI, error) {
 	configuration := &packages.Config{Mode: packages.NeedFiles | packages.NeedModule | packages.NeedName | packages.NeedImports | packages.NeedDeps | packages.NeedTypes | packages.NeedTypesSizes}
-	loaded, err := packages.Load(configuration, "github.com/Tangerg/flame/packages/go-sdk/...", runtimeModulePath, "github.com/Tangerg/flame/packages/local-runtime/...")
+	loaded, err := packages.Load(configuration, "github.com/Tangerg/flame/sdk/go/...", runtimeModulePath, "github.com/Tangerg/flame/packages/local-runtime/...")
 	if err != nil {
 		return publicGoAPI{}, fmt.Errorf("load public Go packages: %w", err)
 	}

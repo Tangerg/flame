@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 const maximumCLIConfigBytes int64 = 256 << 10

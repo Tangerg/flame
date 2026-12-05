@@ -4,9 +4,9 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
 var ErrItemExceedsWindow = errors.New("sessions: an item exceeds the requested byte budget")

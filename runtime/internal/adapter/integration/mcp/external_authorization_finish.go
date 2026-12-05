@@ -7,13 +7,13 @@ import (
 	"log/slog"
 	"time"
 
-	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 const authorizationDeliveryRetryInterval = time.Second

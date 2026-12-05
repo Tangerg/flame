@@ -99,7 +99,7 @@ await writeFile(
 execFileSync("gofmt", ["-w", fileURLToPath(goFile)], { stdio: "inherit" });
 
 const extensionFile = new URL(
-  "../../packages/go-sdk/extension/component_profile.generated.go",
+  "../../sdk/go/extension/component_profile.generated.go",
   import.meta.url,
 );
 await writeFile(

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/sdk/go/extension"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/santhosh-tekuri/jsonschema/v6"

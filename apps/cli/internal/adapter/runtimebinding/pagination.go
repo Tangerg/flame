@@ -1,6 +1,6 @@
 package runtimebinding
 
-import "github.com/Tangerg/flame/packages/go-sdk/protocol"
+import "github.com/Tangerg/flame/sdk/go/protocol"
 
 // These requests have no continuation cursor, so accepting NextCursor would
 // silently truncate the projection.

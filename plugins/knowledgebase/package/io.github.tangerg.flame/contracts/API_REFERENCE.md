@@ -22,6 +22,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.knowledgebase/reindex.v1` | command | installation | Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role. |
 | `flame.knowledgebase/search.v2` | query | installation | Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller. |
 
-Capability `flame.knowledgebase.v1` exposes the declared methods. The published contract digest is `9d0c56053c6cdfb9d94aef3731bde1915b903d6c69b1547dfa3fd5fe9647b646`.
+Capability `flame.knowledgebase.v1` exposes the declared methods. The published contract digest is `60cabfbbfc561d70c73d15af099f5f31c803f131f1b01205434cbc3de5b5e9b3`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

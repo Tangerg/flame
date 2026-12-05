@@ -3,8 +3,8 @@ package testsupport
 import (
 	"context"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

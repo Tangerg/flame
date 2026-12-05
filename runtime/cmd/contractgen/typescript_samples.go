@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/wiregen"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
 const tsSamplesFileName = "wire.samples.generated.ts"

@@ -1,8 +1,8 @@
 package wire
 
 import (
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 const (

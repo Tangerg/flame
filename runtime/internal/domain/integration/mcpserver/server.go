@@ -3,8 +3,8 @@ package mcpserver
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 )
 
 type Transport string

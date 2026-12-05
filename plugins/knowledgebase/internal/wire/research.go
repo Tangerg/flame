@@ -1,8 +1,8 @@
 package wire
 
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
+	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
 type ProjectScope struct {

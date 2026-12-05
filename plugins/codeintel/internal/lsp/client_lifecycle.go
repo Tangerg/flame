@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
+	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/sourcegraph/jsonrpc2"
 )
 

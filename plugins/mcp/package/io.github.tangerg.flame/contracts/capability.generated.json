@@ -5,7 +5,7 @@
       "description": "Read a retained external authorization attempt.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.UmVxdWVzdA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.UmVxdWVzdA": {
             "additionalProperties": false,
             "properties": {
               "epoch": {
@@ -42,7 +42,7 @@
       "name": "flame.external-mcp/attempt.v3",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.QXR0ZW1wdA": {
             "additionalProperties": false,
             "properties": {
               "finishedAt": {
@@ -69,11 +69,11 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdFJlc3VsdA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.QXR0ZW1wdFJlc3VsdA": {
             "additionalProperties": false,
             "properties": {
               "attempt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.QXR0ZW1wdA"
               }
             },
             "type": "object"
@@ -83,7 +83,7 @@
         "additionalProperties": false,
         "properties": {
           "attempt": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.QXR0ZW1wdA"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.QXR0ZW1wdA"
           }
         },
         "type": "object"
@@ -94,7 +94,7 @@
       "description": "Begin an authorization attempt against the current enabled entry.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U3RhcnQ": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U3RhcnQ": {
             "additionalProperties": false,
             "properties": {
               "attemptId": {
@@ -155,7 +155,7 @@
       "description": "Compare and change one external directory entry.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.Q2hhbmdl": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.Q2hhbmdl": {
             "additionalProperties": false,
             "properties": {
               "expected": {
@@ -165,7 +165,7 @@
                 "type": "string"
               },
               "replacement": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U2V0dGluZ3M"
               }
             },
             "required": [
@@ -173,7 +173,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U2V0dGluZ3M": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -218,7 +218,7 @@
             "type": "string"
           },
           "replacement": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2V0dGluZ3M"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U2V0dGluZ3M"
           }
         },
         "required": [
@@ -238,7 +238,7 @@
       "description": "List external servers and their opaque host launch grants.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U2VsZWN0b3I": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U2VsZWN0b3I": {
             "additionalProperties": false,
             "properties": {
               "name": {
@@ -261,12 +261,12 @@
       "name": "flame.external-mcp/list.v3",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RGlyZWN0b3J5": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.RGlyZWN0b3J5": {
             "additionalProperties": false,
             "properties": {
               "entries": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk"
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.RW50cnk"
                 },
                 "type": "array"
               }
@@ -276,7 +276,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.RW50cnk": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -324,7 +324,7 @@
         "properties": {
           "entries": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.RW50cnk"
+              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.RW50cnk"
             },
             "type": "array"
           }
@@ -340,7 +340,7 @@
       "description": "Mark interrupted attempts from earlier Runtime connection epochs as unconfirmed.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.UmVjb3Zlcnk": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.UmVjb3Zlcnk": {
             "additionalProperties": false,
             "properties": {
               "epoch": {
@@ -377,7 +377,7 @@
       "description": "Return the original authorization start decision or retire the command before it can accept an attempt.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.U3RhcnQ": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U3RhcnQ": {
             "additionalProperties": false,
             "properties": {
               "attemptId": {
@@ -438,7 +438,7 @@
       "description": "Record the original authorization attempt's terminal result.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9tY3Bjb25uZWN0b3I.Q29tcGxldGlvbg": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.Q29tcGxldGlvbg": {
             "additionalProperties": false,
             "properties": {
               "epoch": {

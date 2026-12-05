@@ -22,4 +22,4 @@ remains independently selectable. Runtime keeps the current Plan in the live
 model context and owns history replacement.
 The backend activates on its first workflow or compaction call.
 
-A replacement provider implements the same [Plan workflow contract](../../packages/go-sdk/plugin/planworkflow/mcp/contract.go).
+A replacement provider implements the same [Plan workflow contract](../../sdk/go/plugin/planworkflow/mcp/contract.go).

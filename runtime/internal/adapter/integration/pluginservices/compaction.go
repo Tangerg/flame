@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

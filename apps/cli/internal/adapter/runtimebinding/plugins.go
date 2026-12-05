@@ -5,10 +5,10 @@ import (
 	"encoding/json/jsontext"
 	"slices"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 

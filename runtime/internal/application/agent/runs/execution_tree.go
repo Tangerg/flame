@@ -8,7 +8,7 @@ import (
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var (

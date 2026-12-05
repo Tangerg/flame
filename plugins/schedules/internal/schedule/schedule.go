@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/flame/sdk/go/exactint"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 var ErrNotFound = errors.New("schedule: not found")

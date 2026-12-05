@@ -84,7 +84,7 @@ try {
   await writeScript("build.mjs");
   const backend = await exists(join(output, "backend"));
   const tools = new Set([
-    "github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk",
+    "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk",
   ]);
   async function rewrite(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -97,7 +97,7 @@ try {
           `${modulePath}/`,
         );
         text = text.replaceAll(
-          /go run (github\.com\/Tangerg\/flame\/packages\/go-sdk\/cmd\/[a-zA-Z0-9_-]+)/g,
+          /go run (github\.com\/Tangerg\/flame\/sdk\/go\/cmd\/[a-zA-Z0-9_-]+)/g,
           (_, tool) => {
             tools.add(tool);
             return `go tool ${tool}`;

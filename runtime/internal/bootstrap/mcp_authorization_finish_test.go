@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
-	connectormcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcpconnector/mcp"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
+	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector/mcp"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {

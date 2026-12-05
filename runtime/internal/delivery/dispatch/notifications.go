@@ -1,7 +1,7 @@
 package dispatch
 
 import (
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/go-sdk/jsonrpc"
 )
 

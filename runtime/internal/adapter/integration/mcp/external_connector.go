@@ -8,17 +8,17 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
-	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	connectormcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcpconnector/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector/mcp"
 
 	"github.com/Tangerg/frame/sdk/go"
 

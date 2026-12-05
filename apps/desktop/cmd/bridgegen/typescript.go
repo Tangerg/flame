@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
-	"github.com/Tangerg/flame/packages/go-sdk/wiregen"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
 const notificationAuthorization = "NotificationAuthorization"

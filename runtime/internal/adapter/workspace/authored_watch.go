@@ -8,12 +8,12 @@ import (
 	"slices"
 	"strings"
 
-	hookdata "github.com/Tangerg/flame/packages/go-sdk/hook"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/fileobservation"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
+	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 

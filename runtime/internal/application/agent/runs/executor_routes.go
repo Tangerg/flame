@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	corechat "github.com/Tangerg/scope/core/chat"

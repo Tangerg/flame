@@ -1,17 +1,11 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
-  "reference": "flame.code-mode.v1",
   "composition": "selection",
-  "scope": "session",
   "methods": [
     {
-      "name": "flame.code-mode/run.v1",
-      "kind": "query",
-      "target": "session",
       "description": "Run JavaScript with the tools captured for the original Run call.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vY29kZW1vZGU.UmVxdWVzdA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.UmVxdWVzdA": {
             "additionalProperties": false,
             "properties": {
               "script": {
@@ -21,7 +15,7 @@
               },
               "tools": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vY29kZW1vZGU.VG9vbA"
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.VG9vbA"
                 },
                 "minItems": 1,
                 "type": "array"
@@ -33,7 +27,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vY29kZW1vZGU.VG9vbA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.VG9vbA": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -66,7 +60,7 @@
           },
           "tools": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vY29kZW1vZGU.VG9vbA"
+              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.VG9vbA"
             },
             "minItems": 1,
             "type": "array"
@@ -78,9 +72,11 @@
         ],
         "type": "object"
       },
+      "kind": "query",
+      "name": "flame.code-mode/run.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24": {
             "additionalProperties": false,
             "properties": {
               "arguments": {
@@ -99,12 +95,12 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vY29kZW1vZGU.T3V0Y29tZQ": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.T3V0Y29tZQ": {
             "additionalProperties": false,
             "properties": {
               "calls": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24"
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24"
                 },
                 "type": "array"
               },
@@ -130,7 +126,7 @@
         "properties": {
           "calls": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24"
+              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24"
             },
             "type": "array"
           },
@@ -149,7 +145,11 @@
           "calls"
         ],
         "type": "object"
-      }
+      },
+      "target": "session"
     }
-  ]
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.code-mode.v1",
+  "scope": "session"
 }

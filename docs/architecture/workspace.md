@@ -7,7 +7,7 @@ module-per-directory rule.
 
 | Module directory                   | Responsibility                                                  |
 | ---------------------------------- | --------------------------------------------------------------- |
-| `packages/go-sdk`                  | Flame values, protocol, client and product-specific author APIs |
+| `sdk/go`                          | Flame values, protocol, client and product-specific author APIs |
 | `packages/local-runtime`           | Runtime process and companion distribution contracts            |
 | `plugins`                          | First-party plugin implementations and publisher contracts      |
 | `runtime`                          | Product domain, application, adapters and delivery              |
@@ -42,11 +42,11 @@ remote metadata, protocol schemas, TypeScript and references. Local and remote
 calls enter the same server delivery semantics. The remote client never imports
 the host, Domain, Application, adapters, bootstrap or server transport.
 
-`packages/go-sdk/protocol` owns wire shapes, strict request/response admission, call
+`sdk/go/protocol` owns wire shapes, strict request/response admission, call
 options, shared problem vocabulary and strict RPC envelope admission. Native
 JSON-RPC message types retain their released upstream owner; server request
 metadata and handlers remain private.
-`packages/go-sdk/identity` owns lexical declaration IDs and pure digest encoding. Backend SDKs, ordinary SDK tests and author commands consume these public
+`sdk/go/identity` owns lexical declaration IDs and pure digest encoding. Backend SDKs, ordinary SDK tests and author commands consume these public
 mechanisms without importing Runtime. SDK enum declarations carry closed-vocabulary
 markers; the Host generator resolves their typed constants. Derived runtime-event
 sets remain projections of their existing descriptor owners. Runtime's schema and TypeScript projections remain in its own contract generator;

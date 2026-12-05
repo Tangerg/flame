@@ -3,8 +3,8 @@ package schedule
 import (
 	json "encoding/json/v2"
 
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	"github.com/Tangerg/flame/sdk/go/instant"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/frame/sdk/go/value"
 )
 

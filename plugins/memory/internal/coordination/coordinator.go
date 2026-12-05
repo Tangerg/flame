@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/plugins/memory/internal/management"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/samber/lo"
 )
 

@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	planmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/planworkflow/mcp"
+	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow/mcp"
 
-	"github.com/Tangerg/flame/packages/go-sdk/planworkflow"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/backend"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/planworkflow"
+	"github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

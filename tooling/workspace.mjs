@@ -27,8 +27,8 @@ import {
   workspaces,
 } from "./npm-workspaces.mjs";
 
-const wireValidator = "packages/go-sdk/protocol/wire_constraints.generated.go";
-const wireEnumVocabulary = "packages/go-sdk/protocol/wire_enums.generated.go";
+const wireValidator = "sdk/go/protocol/wire_constraints.generated.go";
+const wireEnumVocabulary = "sdk/go/protocol/wire_enums.generated.go";
 
 async function generateRuntimeContract(repository, env) {
   const temporary = await mkdtemp(join(tmpdir(), "flame-contract-source-"));
@@ -61,23 +61,23 @@ async function generateRuntimeContract(repository, env) {
         "--out",
         enumVocabulary,
       ],
-      "packages/go-sdk",
+      "sdk/go",
     );
     await writeFile(overlay, JSON.stringify({ Replace: { [validator]: "" } }));
-    go(["generate", "./scopewire"], "packages/go-sdk");
+    go(["generate", "./scopewire"], "sdk/go");
     go(
       [
         "run",
         "./cmd/flame-sdk",
         "backend-protocol",
         "--node-release",
-        "../local-runtime/node-release.json",
+        join(sourceRoot, "packages/local-runtime/node-release.json"),
         "--out",
         join(typescriptSDK, "backend/src/protocol.generated.json"),
         "--mcp-out",
         join(typescriptSDK, "backend/src/mcp/protocol.generated.json"),
       ],
-      "packages/go-sdk",
+      "sdk/go",
     );
     const memory = join(temporary, "memory.json");
     await writeFile(
@@ -87,7 +87,7 @@ async function generateRuntimeContract(repository, env) {
     go(
       [
         "run",
-        "github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk",
+        "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk",
         "feature",
         "--feature",
         memory,
@@ -98,14 +98,14 @@ async function generateRuntimeContract(repository, env) {
         "--go-package",
         "memory",
       ],
-      "packages/go-sdk",
+      "sdk/go",
     );
     go(
       [
         "run",
         "./memory/backend/cmd/contracts",
         "--caller-go",
-        "../packages/go-sdk/plugin/memory/caller_policy.generated.go",
+        "../sdk/go/plugin/memory/caller_policy.generated.go",
       ],
       "plugins",
       true,
@@ -137,7 +137,7 @@ async function generateRuntimeContract(repository, env) {
       go(
         [
           "run",
-          "github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk",
+          "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk",
           "feature",
           "--feature",
           descriptor,
@@ -151,7 +151,7 @@ async function generateRuntimeContract(repository, env) {
         "plugins",
       );
     }
-    go(["generate", "./protocol"], "packages/go-sdk");
+    go(["generate", "./protocol"], "sdk/go");
     const contractgen = join(temporary, "contractgen");
     go(["build", "-o", contractgen, "./cmd/contractgen"], "runtime");
     run(
@@ -172,7 +172,7 @@ async function generateRuntimeContract(repository, env) {
         "--go-local",
         join(sourceRoot, "runtime"),
         "--go-client",
-        join(sourceRoot, "packages/go-sdk/client"),
+        join(sourceRoot, "sdk/go/client"),
       ],
       temporary,
       { ...env, GOWORK: "off", GOPROXY: "off" },
@@ -213,7 +213,7 @@ export async function generate(repository = root) {
   go(
     [
       "run",
-      "github.com/Tangerg/flame/packages/go-sdk/cmd/flame-sdk",
+      "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk",
       "feature",
       "--feature",
       "usagereports/contracts/capability.json",

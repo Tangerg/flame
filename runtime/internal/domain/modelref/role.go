@@ -1,6 +1,6 @@
 package modelref
 
-import flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+import flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 type Role struct {
 	selection flamemodel.Selection

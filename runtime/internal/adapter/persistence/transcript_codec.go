@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	questioncontract "github.com/Tangerg/flame/packages/go-sdk/question"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 )
 
 type transcriptItemPayload struct {

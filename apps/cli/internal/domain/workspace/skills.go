@@ -1,6 +1,6 @@
 package workspace
 
-import "github.com/Tangerg/flame/packages/go-sdk/protocol"
+import "github.com/Tangerg/flame/sdk/go/protocol"
 
 func DiscoveredSkillKey(skill protocol.Skill) string { return string(skill.Scope) + "/" + skill.Name }
 

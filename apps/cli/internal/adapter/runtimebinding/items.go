@@ -12,8 +12,8 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
-	"github.com/Tangerg/flame/packages/go-sdk/pagination"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/pagination"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *Connection) ReadRunTranscript(ctx context.Context, runID string) ([]conversation.Block, error) {

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"os"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
 type releaseEvidenceFault struct {

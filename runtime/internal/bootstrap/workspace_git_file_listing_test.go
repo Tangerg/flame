@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestWorkspaceFileListsUseTheSelectedGitRepository(t *testing.T) {

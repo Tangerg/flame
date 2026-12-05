@@ -13,9 +13,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Tangerg/flame/packages/go-sdk/capture"
-	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/sandbox"
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 

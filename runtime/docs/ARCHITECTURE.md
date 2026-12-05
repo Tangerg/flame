@@ -244,7 +244,7 @@ The external MCP connector owns directory acceptance. Runtime projects the accep
 
 An admitted MCP Tool call receives Runtime's existing logical call identity in
 request metadata under the compiled `pluginmcp.InvocationMetadataKey`, beside
-origin, parent and concrete target. `packages/go-sdk/plugin/mcp` owns this Flame business transport;
+origin, parent and concrete target. `sdk/go/plugin/mcp` owns this Flame business transport;
 Flame's `extension` package validates its product origin vocabulary. It is the same bounded
 identity committed with the Tool attempt, derived from Scope attribution and
 retained across approval and continuation; a provider's correlation ID is not a
@@ -428,7 +428,7 @@ plugin release bytes or backend directories. Plugin inspection owns resource ava
 observations; the connection supervisor owns live lifecycle and published tools. Backend
 loss or repair changes an observation or connection outcome, never registry membership.
 
-Plugin package file inputs use the shared `packages/go-sdk/filesystem` boundary for
+Plugin package file inputs use the shared `sdk/go/filesystem` boundary for
 regular-file admission and identity across opening. Directory copies and release scans
 encode metadata from the opened file and verify its version after consuming its bytes;
 ZIP extraction verifies the archive's version before completing. The package adapter

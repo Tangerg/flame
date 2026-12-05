@@ -19,12 +19,12 @@ import (
 	"testing"
 	"time"
 
-	rpcclient "github.com/Tangerg/flame/packages/go-sdk/client"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
+	rpcclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestProductionACPAgent(t *testing.T) {

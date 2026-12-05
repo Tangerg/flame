@@ -1400,7 +1400,7 @@ export const READING_BLOCKS_MARKDOWN = [
   "",
   "An [unavailable source](javascript:alert%281%29) remains part of the recorded explanation.",
   "",
-  '[protocol]: https://example.test/packages/go-sdk/protocol "Accepted protocol contract"',
+  '[protocol]: https://example.test/sdk/go/protocol "Accepted protocol contract"',
   "[implementation notes]: https://example.test/runtime/implementation",
 ].join("\n");
 

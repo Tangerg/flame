@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/process"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 )
 
 const (

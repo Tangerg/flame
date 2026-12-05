@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 var diffFormats = wireVocabulary[diff.Format, protocol.DiffFormat]{

@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/flame/packages/go-sdk/instant"
+import "github.com/Tangerg/flame/sdk/go/instant"
 
 type IssueDeliveriesInput struct {
 	ProjectID string `json:"projectId" jsonschema:"minLength=1,maxLength=256"`

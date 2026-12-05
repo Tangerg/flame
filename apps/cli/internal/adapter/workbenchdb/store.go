@@ -11,7 +11,7 @@ import (
 	"runtime"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"modernc.org/sqlite"
 )
 

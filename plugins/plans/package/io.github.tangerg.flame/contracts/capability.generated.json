@@ -5,7 +5,7 @@
       "description": "Admit a complete checklist and issue its immutable version.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.U3RlcA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -21,12 +21,12 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.UHJvcG9zYWw": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.UHJvcG9zYWw": {
             "additionalProperties": false,
             "properties": {
               "steps": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.U3RlcA"
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
                 },
                 "type": "array"
               }
@@ -42,7 +42,7 @@
         "properties": {
           "steps": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.U3RlcA"
+              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
             },
             "type": "array"
           }
@@ -56,7 +56,7 @@
       "name": "flame.plan-workflow/author.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.RG9jdW1lbnQ": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RG9jdW1lbnQ": {
             "additionalProperties": false,
             "properties": {
               "digest": {
@@ -64,7 +64,7 @@
               },
               "steps": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.U3RlcA"
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
                 },
                 "type": "array"
               }
@@ -75,11 +75,11 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.RGVjaXNpb24": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RGVjaXNpb24": {
             "additionalProperties": false,
             "properties": {
               "document": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.RG9jdW1lbnQ"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RG9jdW1lbnQ"
               },
               "refusal": {
                 "type": "string"
@@ -87,7 +87,7 @@
             },
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.U3RlcA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -116,7 +116,7 @@
         "additionalProperties": false,
         "properties": {
           "document": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.RG9jdW1lbnQ"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RG9jdW1lbnQ"
           },
           "refusal": {
             "type": "string"
@@ -130,7 +130,7 @@
       "description": "Prepare the human review of one exact immutable plan.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.RG9jdW1lbnQ": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RG9jdW1lbnQ": {
             "additionalProperties": false,
             "properties": {
               "digest": {
@@ -138,7 +138,7 @@
               },
               "steps": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.U3RlcA"
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
                 },
                 "type": "array"
               }
@@ -149,7 +149,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.U3RlcA": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -182,7 +182,7 @@
           },
           "steps": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BhY2thZ2VzL2dvLXNkay9wbGFud29ya2Zsb3c.U3RlcA"
+              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
             },
             "type": "array"
           }

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/instant"
-	storage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/instant"
+	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
 const researchSchema = `CREATE TABLE IF NOT EXISTS research_claims (project TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, claim TEXT NOT NULL CHECK(json_valid(claim)), PRIMARY KEY(project, id, revision))`

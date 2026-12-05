@@ -3,9 +3,9 @@ package delivery
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func presentMCPServer(server mcpapp.Server) (protocol.MCPServer, error) {

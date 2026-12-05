@@ -39,7 +39,7 @@ test("each author tool uses its own frozen dependency graph", async (t) => {
   const go = execFileSync("go", ["env", "GOVERSION"], { encoding: "utf8" })
     .trim()
     .slice(2);
-  const sdkPath = "github.com/Tangerg/flame/packages/go-sdk";
+  const sdkPath = "github.com/Tangerg/flame/sdk/go";
   const runtimePath = "github.com/Tangerg/flame/runtime";
   const pluginsPath = "github.com/Tangerg/flame/plugins";
   const toolingPath = "github.com/Tangerg/flame/tooling";

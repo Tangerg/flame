@@ -8,7 +8,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"

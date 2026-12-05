@@ -7,10 +7,10 @@ import (
 	"io"
 	"os"
 
-	"github.com/Tangerg/flame/packages/go-sdk/capture"
+	"github.com/Tangerg/flame/sdk/go/capture"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/frame/sdk/go"
 )
 

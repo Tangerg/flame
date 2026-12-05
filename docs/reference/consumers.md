@@ -3,16 +3,16 @@
 | Consumer                   | Entry                                                                |
 | -------------------------- | -------------------------------------------------------------------- |
 | Generic Go plugin host     | `github.com/Tangerg/frame/sdk/go`                                    |
-| Flame Go MCP author        | `github.com/Tangerg/flame/packages/go-sdk/plugin/mcp`                |
+| Flame Go MCP author        | `github.com/Tangerg/flame/sdk/go/plugin/mcp`                          |
 | Flame TypeScript backend   | `@flame/backend-sdk/mcp`                                             |
 | Generic browser host       | `@frame/sdk/browser`, `@frame/sdk/react`                             |
 | Generic TypeScript values  | `@frame/sdk`, `@frame/sdk/json`                                      |
 | Local Go host              | `github.com/Tangerg/flame/runtime`                                   |
-| Remote Go client           | `github.com/Tangerg/flame/packages/go-sdk/client` (package `client`) |
-| Go backend author          | `github.com/Tangerg/flame/packages/go-sdk/plugin`                    |
+| Remote Go client           | `github.com/Tangerg/flame/sdk/go/client` (package `client`)           |
+| Go backend author          | `github.com/Tangerg/flame/sdk/go/plugin`                              |
 | TypeScript backend author  | `@flame/backend-sdk`                                                 |
-| Memory role implementation | `github.com/Tangerg/flame/packages/go-sdk/plugin/memory`             |
-| Shared wire/options        | `github.com/Tangerg/flame/packages/go-sdk/protocol`                  |
+| Memory role implementation | `github.com/Tangerg/flame/sdk/go/plugin/memory`                       |
+| Shared wire/options        | `github.com/Tangerg/flame/sdk/go/protocol`                            |
 | TypeScript Runtime client  | `@flame/runtime-client`                                              |
 | Installed React component  | `@flame/component-sdk`                                               |
 | Shared controls and glyphs | `@flame/ui`, `@flame/icons/react`                                    |
@@ -31,14 +31,25 @@ with Runtime. User messages carry `inputOrigin` and an ordered `input` array of
 Agent messages carry `content`, whose text may include model citations. Session
 Artifact v35 uses the same fields. Start with a fresh Runtime data directory.
 
-Rebuild all in-repository consumers after this source/package migration. Former
-Go modules, TS package names, wildcard implementation exports and source-layout
-aliases are removed. Operation and stored business semantics retain their owners;
-the Frame cutover uses an explicitly selected fresh product root and
-`flame-frame.db`. Startup rejects earlier database filenames instead of silently
-ignoring installed state. There is no historical-state converter; preserve the
-old deployment and its data together to recover or finish unresolved work.
-Rebuild and select new plugin releases after their resource imports or contract identities change; the host does not register former package aliases.
+## First-party clients and SDK releases
+
+The CLI uses the Go SDK client. Browser and Desktop use the same Web bundle and
+`@flame/runtime-client`. The native Desktop host starts or connects to Runtime
+and supplies platform services. Runtime's operation registry and the SDK wire
+types generate the Go and TypeScript clients for the same Runtime Protocol.
+
+Tag a reviewed Go SDK revision `sdk/go/vX.Y.Z`. Consumers use
+`go get github.com/Tangerg/flame/sdk/go/client@vX.Y.Z` and import the public packages
+from that module. For TypeScript, pack the workspaces under `sdk/typescript`
+by their npm names with `npm pack --workspace <name>`. The current author export
+ships the resulting tarballs and the lock for their dependencies, including
+the shared UI and icons for component authors. See the independent export below.
+
+Rebuild Runtime and plugins from the same SDK revision. Moving the Go types
+changes definition names and Frame method identities in regenerated plugin
+contracts. Install the rebuilt plugin releases in a fresh development product
+root with `flame-frame.db`. Preserve the previous deployment and its data
+together to recover unresolved work.
 
 The TypeScript client explicitly exports its main client API, `wire`, `methods`,
 `validation`, `testing` and `testing/samples/*`. Internal implementation paths are
@@ -87,7 +98,7 @@ frozen commit as their source. `go mod tidy` keeps the dependencies used by the
 exported plugin and its declared tools. The author uses the same
 `backend/component/package` layout and explicit builder.
 Contract-definition tools stay with the publisher. Memory author exports bind the
-public `packages/go-sdk/plugin/memory` contract, including after regeneration, and
+public `sdk/go/plugin/memory` contract, including after regeneration, and
 can be selected by the unchanged host consumer. Source relocation is not a new
 capability identity. Build scripts convert file URLs with Node's `fileURLToPath`;
 author directories may contain spaces, Unicode and URL-reserved characters.

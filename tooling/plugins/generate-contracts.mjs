@@ -27,6 +27,6 @@ if (
   await generateWorkspaceContracts(root, {
     command: "go",
     args: ["run", "./cmd/flame-sdk"],
-    cwd: join(root, "packages/go-sdk"),
+    cwd: join(root, "sdk/go"),
   });
 }

@@ -1,8 +1,8 @@
 package dispatch
 
 import (
-	hookdata "github.com/Tangerg/flame/packages/go-sdk/hook"
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	hookdata "github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func registerHookConditions(s *Shapes) {

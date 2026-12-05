@@ -7,7 +7,7 @@ backend. Runtime no longer constructs language servers or accepts `lsp.servers`.
 
 Select its `code-intelligence` contribution for `flame.code-intelligence.v1` to
 enable formatting and diagnostic feedback around file mutations. The public
-contract is owned by `packages/go-sdk/plugin/codeintel`. Runtime supplies bounded
+contract is owned by `sdk/go/plugin/codeintel`. Runtime supplies bounded
 UTF-8 source snapshots with content hashes, borrows one exact activation for the
 whole mutation, validates returned versions and applies transformations through
 its existing filesystem owner. The backend never commits the transformed file.

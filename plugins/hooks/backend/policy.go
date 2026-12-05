@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	hookdata "github.com/Tangerg/flame/packages/go-sdk/hook"
+	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/samber/lo"
 )
 

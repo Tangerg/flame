@@ -6,8 +6,8 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 func moveDirectoryID(root *os.Root, path string) (string, error) {

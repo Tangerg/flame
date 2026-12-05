@@ -3,9 +3,9 @@ package delivery
 import (
 	"context"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (s *Handler) SessionUsage(ctx context.Context, id string) (*protocol.SessionUsage, error) {

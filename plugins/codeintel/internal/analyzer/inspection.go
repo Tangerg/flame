@@ -5,8 +5,8 @@ import (
 	"crypto/sha256"
 	"fmt"
 
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/codeintel"
 	"github.com/Tangerg/flame/plugins/codeintel/internal/lsp"
+	"github.com/Tangerg/flame/sdk/go/plugin/codeintel"
 )
 
 func (a *Analyzer) Inspect(ctx context.Context, input codeintel.Inspection) (codeintel.Report, error) {

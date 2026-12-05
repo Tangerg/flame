@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	mcpadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	browseradapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
@@ -19,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go"
 	framebrowser "github.com/Tangerg/frame/sdk/go/browser"

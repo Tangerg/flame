@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/packages/go-sdk/exactint"
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	"github.com/Tangerg/flame/sdk/go/exactint"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )

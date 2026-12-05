@@ -24,26 +24,26 @@ go 1.27.4
 	source := `package runtimeconsumer
 
 import (
-"github.com/Tangerg/flame/packages/go-sdk/extension"
+"github.com/Tangerg/flame/sdk/go/extension"
 "context"
 "errors"
 "testing"
 "path/filepath"
 
 flameruntime "github.com/Tangerg/flame/runtime"
-runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
+runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 
 
 "github.com/Tangerg/flame/packages/local-runtime"
-flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
-pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
-pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+flamemodel "github.com/Tangerg/flame/sdk/go/model"
+pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 sqlitebase "github.com/Tangerg/frame/sdk/go/sqlite"
-"github.com/Tangerg/flame/packages/go-sdk/protocol"
+"github.com/Tangerg/flame/sdk/go/protocol"
 "github.com/Tangerg/frame/sdk/go"
 framevalue "github.com/Tangerg/frame/sdk/go/value"
-plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
+plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 toolcontract "github.com/Tangerg/scope/core/tool"

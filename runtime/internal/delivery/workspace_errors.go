@@ -3,9 +3,9 @@ package delivery
 import (
 	"errors"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func workspaceRefPath(ref *protocol.WorkspaceRef) string {

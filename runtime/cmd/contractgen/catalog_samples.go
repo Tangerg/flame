@@ -3,7 +3,7 @@ package main
 import (
 	"reflect"
 
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 // Hand-written fixtures check wire shapes independently of schema generation.

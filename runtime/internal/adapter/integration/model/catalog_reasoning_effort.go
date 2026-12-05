@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 var ErrUnsupportedReasoningEffort = errors.New("model: unsupported reasoning effort")

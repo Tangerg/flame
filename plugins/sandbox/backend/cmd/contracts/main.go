@@ -1,8 +1,8 @@
 package main
 
 import (
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	rpc "github.com/Tangerg/flame/plugins/sandbox/internal/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
 func main() {

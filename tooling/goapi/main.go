@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 func main() {

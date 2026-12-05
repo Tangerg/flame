@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 type modelCalls struct {

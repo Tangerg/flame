@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"time"
 
-	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
-	"github.com/Tangerg/flame/packages/go-sdk/plugin/backend"
-	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	connectormcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcpconnector/mcp"
-	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
+	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector/mcp"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	sdk "github.com/Tangerg/go-sdk/mcp"
