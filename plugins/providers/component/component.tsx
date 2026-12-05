@@ -13,10 +13,12 @@ import * as token from "@flame/ui/tokens.stylex";
 import { Refresh, Server } from "@flame/icons/react";
 import {
   EmptyState,
+  FilterBar,
   IconButton,
+  Metadata,
   PanelSection,
   RecordGroup,
-  Toolbar,
+  SearchField,
 } from "@flame/ui";
 import { ProviderSettings } from "./settings";
 import { ProviderRow } from "./providerRow";
@@ -56,9 +58,17 @@ function ProvidersPane({
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const t = useTranslator(CATALOGS, locale);
   const [attempt, setAttempt] = useState(0);
+  const [filter, setFilter] = useState("");
   const observe = useEffectEvent(() => settings.observe(context));
   useEffect(() => observe(), [settings, context.signal, attempt]);
   const providers = state.providers.data;
+  const query = filter.trim();
+  const needle = query.toLowerCase();
+  const rows = (providers ?? []).map((provider) => ({
+    provider,
+    matches: provider.id.toLowerCase().includes(needle),
+  }));
+  const hasMatches = rows.some(({ matches }) => matches);
   const unset =
     providers !== undefined &&
     !providers.some((provider) => provider.configured);
@@ -69,8 +79,18 @@ function ProvidersPane({
     setOnboarding({ settings, cameUnset: true });
   return (
     <div style={column}>
-      <Toolbar
+      <FilterBar
         label={t("title")}
+        search={
+          <SearchField
+            aria-label={t("providers.filter")}
+            placeholder={t("providers.filter")}
+            value={filter}
+            onChange={(event) => setFilter(event.currentTarget.value)}
+            clearLabel={t("providers.filter.clear")}
+            onClear={() => setFilter("")}
+          />
+        }
         actions={
           <IconButton
             icon={Refresh}
@@ -79,9 +99,7 @@ function ProvidersPane({
             onClick={() => setAttempt((value) => value + 1)}
           />
         }
-      >
-        {null}
-      </Toolbar>
+      />
       {onboarding.settings === settings &&
         onboarding.cameUnset &&
         providers !== undefined &&
@@ -106,17 +124,23 @@ function ProvidersPane({
           <p role="status">{t("reading")}</p>
         )
       ) : providers.length ? (
-        <RecordGroup variant="list">
-          {providers.map((provider) => (
-            <ProviderRow
-              key={provider.id}
-              context={context}
-              settings={settings}
-              provider={provider}
-              t={t}
-            />
-          ))}
-        </RecordGroup>
+        <>
+          <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>
+            {!hasMatches && t("providers.filter.empty", { query })}
+          </Metadata>
+          <RecordGroup variant="list" hidden={!hasMatches}>
+            {rows.map(({ provider, matches }) => (
+              <div key={provider.id} hidden={!matches}>
+                <ProviderRow
+                  context={context}
+                  settings={settings}
+                  provider={provider}
+                  t={t}
+                />
+              </div>
+            ))}
+          </RecordGroup>
+        </>
       ) : (
         <EmptyState
           icon={Server}

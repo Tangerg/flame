@@ -23,6 +23,9 @@ export const es: Record<string, string> = {
   "providers.testing": "Probando…",
   "providers.connectionOk": "Conexión correcta",
   "providers.models.error": "No se pudieron cargar los modelos.",
+  "providers.filter": "Buscar proveedores…",
+  "providers.filter.clear": "Borrar la búsqueda de proveedores",
+  "providers.filter.empty": "Ningún proveedor coincide con «{{query}}».",
   "providers.empty": "Sin proveedores",
   "providers.empty.sub":
     "El Runtime no informa proveedores de LLM compatibles.",

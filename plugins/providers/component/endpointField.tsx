@@ -1,4 +1,5 @@
 import { useId } from "react";
+import * as token from "@flame/ui/tokens.stylex";
 import type { Translate } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
 import { FormField, TextField } from "@flame/ui";
@@ -67,8 +68,8 @@ export function EndpointField({
         onChange={(event) => change(draft.withBaseURL(event.target.value))}
         placeholder={provider.endpoint?.example}
       />
-      {hint && <span id={hintId}>{hint}</span>}
-      {issue && <span id={errorId}>{issue}</span>}
+      {hint && <span id={hintId} style={{ color: token.color.fgMuted }}>{hint}</span>}
+      {issue && <span id={errorId} style={{ color: token.color.negative }}>{issue}</span>}
     </FormField>
   );
 }

@@ -5,18 +5,18 @@ import type { Provider } from "@flame/runtime-client/wire";
 import {
   Badge,
   Button,
+  Disclosure,
   FormActions,
   FormField,
   FormRow,
-  ListRow,
   ModalDialog,
+  RecordSummary,
   TextField,
 } from "@flame/ui";
 import { ProviderCredentialsDraft } from "./draft";
 import { providerResource, type ProviderSettings } from "./settings";
 import { EndpointField } from "./endpointField";
 import { CommandFeedback } from "./feedback";
-const literal = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 const mono = { fontFamily: token.font.mono } as const;
 const MASKED = "\u0000";
 
@@ -94,19 +94,16 @@ export function ProviderRow({
   const change = (value: ProviderCredentialsDraft) =>
     settings.edit(context, provider, value);
   return (
-    <ListRow>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: token.layout.contentGap,
-          minWidth: 0,
-        }}
-      >
-        <strong style={{ ...literal, flex: "1 1 10rem" }}>{provider.id}</strong>
-        <ProviderCredentialBadge provider={provider} t={t} />
-      </div>
+    <Disclosure
+      variant="row"
+      defaultOpen={provider.configured}
+      title={
+        <RecordSummary
+          title={provider.id}
+          status={<ProviderCredentialBadge provider={provider} t={t} />}
+        />
+      }
+    >
       <FormRow>
         <FormField label={t("providers.apiKey.label")}>
           <TextField
@@ -207,6 +204,6 @@ export function ProviderRow({
           </>
         }
       />
-    </ListRow>
+    </Disclosure>
   );
 }

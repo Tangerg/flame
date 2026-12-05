@@ -24,6 +24,9 @@ export const ja: Record<string, string> = {
   "providers.testing": "テスト中…",
   "providers.connectionOk": "接続は正常です",
   "providers.models.error": "モデルを読み込めませんでした。",
+  "providers.filter": "プロバイダーを検索…",
+  "providers.filter.clear": "プロバイダー検索をクリア",
+  "providers.filter.empty": "「{{query}}」に一致するプロバイダーはありません。",
   "providers.empty": "プロバイダーがありません",
   "providers.empty.sub":
     "Runtime はサポートされている LLM プロバイダーを報告していません。",

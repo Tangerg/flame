@@ -10,6 +10,9 @@ utility and embedding roles through the same public Runtime operations used by
 other consumers. It declares the `model-providers` settings intent so setup and
 Composer navigation find its actual installation entry. The graphical client
 retains only its ordinary model and provider catalogs for basic composition.
+Search matches the Runtime's provider identifiers. Credential sections for
+unconfigured providers start collapsed. Filtering retains opened sections and
+their drafts so an unrelated search cannot interrupt a configuration edit.
 
 One explicitly constructed component source owns unsubmitted credential drafts,
 read projections and original command observations across view closes. Source or
