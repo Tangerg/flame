@@ -1,14 +1,11 @@
 # Flame Runtime
 
-Build the Host, runner, backend SDK and plugins with the Frame and Scope versions
-selected in [the Runtime manifest](go.mod). A release contains one `manifest.json`
-and its artifacts. Binding identities use Frame's canonical document, and Scope
-logs derive Effect intents from their Steps. Finish accepted work with its original executable and preserve
-the old data directory; start the upgraded application with a fresh development
-directory. Frame 0.9 rejects the 0.8.1 SQLite schema. Drain the original sessions, settle outstanding receipts, and rebuild and approve plugin archives with the matching Host, runner and SDK before reopening. There is no automatic state migration or old-protocol adapter. Host
-restoration reads its original Authority under maintenance admission and confirms
-its own projection, while Flame supplies exact retained plugin definitions and
-restores its own business bindings.
+Flame Runtime owns durable agent behavior and serves it through an in-process Go
+binding and the Runtime Protocol. See [public surfaces](#public-surfaces),
+[first-party initialization](#first-party-initialization) and the
+[pre-release data policy](../DEVELOPMENT.md#pre-release-data-policy).
+To carry compatible history between data directories, export it with its owning
+Runtime and import through [portable Session transfer](#portable-session-transfer).
 
 Delivery selects an operation problem's registered kind explicitly. Diagnostic
 causes cannot reclassify an output defect as a caller error; cancellation stays
@@ -22,21 +19,16 @@ The shared Go `runevent.Kind` catalogue supplies Run event reliability. The
 Runtime journal, replay cursor projection, preview suppression and generated
 client bindings all consume that classification.
 
-Core `2026-12-05.2` serves browser Realms through the Frame 0.9 control protocol.
-Rebuild Web clients and component archives against the matching SDK.
 Managed backend MCP frames admit up to 1 MiB including the newline terminator.
 
-Core `2026-11-29.2` accepts Run replay cursors on `runs.subscribe`.
-Core `2026-12-02` returns the original acknowledgement of a keyed `runs.start`
-or `runs.resume` redelivery as an HTTP JSON document. The Go bindings return
-that acknowledgement with a nil event iterator. An initial opening attaches
-an observation. Subscribe with the acknowledged Run and Segment identities
-to open a new observation.
+`runs.subscribe` accepts Run replay cursors. Redelivery of a keyed `runs.start`
+or `runs.resume` returns the original acknowledgement as an HTTP JSON document.
+The Go bindings return that acknowledgement with a nil event iterator. An initial
+opening attaches an observation. Subscribe with the acknowledged Run and Segment
+identities to open a new observation.
 If the accepted Segment is recovering, subscription waits for its journal
 within the caller's lifetime. A Segment that finishes or changes before its
 journal becomes available returns the corresponding Run state.
-Go callers pass `protocol.CommandOptions` to start and resume. Rebuild Protocol
-clients and installed consumers together for the new version.
 
 A configured Web distribution must include its current build policy. The shared
 `local-runtime/webassets` delivery verifies registered artifact bytes, applies
@@ -50,28 +42,24 @@ Local HTTP requests in token-free mode must use the loopback listener authority.
 HTTP RPC scalar metadata occurs at most once. Repeated credentials, content type,
 method hints, command identities and replay cursors are refused before dispatch;
 transport order cannot select an authority from competing values.
-Core `2026-11-27.3` carries HTTP error correlation on the `Request-Id` response
-header. Both Go peers use the shared `protocol.HTTPProblem` diagnostic body,
-which supplies the generated TypeScript projection.
-Core `2026-11-27.7` requires caller-chosen idempotency keys to contain 1–255
-visible ASCII characters without spaces. Dispatch and receipt lookup accept
-the same exact key. A present empty HTTP key or namespace is invalid. Omit
-both headers for commands that allow unkeyed dispatch.
-Core `2026-11-27.8` accepts `expectedDecision` on `approval.forgetRule`. Runtime
-checks the committed rule's decision in the same transaction that records the
-acknowledgement. The MCP auto-approval switch uses it to withdraw the allow
-decision it displayed.
-Core `2026-11-27.10` binds Goal commands to the observed incarnation. A new
-Goal requires an empty session slot. A replacement must name the existing
-incarnation in `replaceIncarnationId`. Update, stop, resume and clear use the
-incarnation from the Goal read or start receipt. Usage changes within that
-incarnation do not make a command stale.
-Core `2026-11-27.11` lets `projects.list` read the entire catalog when
-`archived` is omitted. A supplied boolean selects that archive state, and a
-continuation cursor belongs to the selected filter.
-Core `2026-11-27.12` uses the connector's observed revision when editing or
-deleting a user MCP server. The connector commits against that same revision,
-so another edit or re-creation under the name cannot redirect the command.
+The `Request-Id` response header carries HTTP error correlation. Both Go peers
+use the shared `protocol.HTTPProblem` diagnostic body, which supplies the
+TypeScript projection. Use the same idempotency key for dispatch and receipt
+lookup. A present empty HTTP key or namespace is invalid. Omit both headers for
+commands that allow unkeyed dispatch. See the [Go SDK guide](../sdk/go/README.md).
+
+`approval.forgetRule` checks the supplied `expectedDecision` against the
+committed rule in the acknowledgement transaction. User MCP server edits and
+deletions commit against the connector's observed revision.
+
+Goal commands bind to the observed incarnation. A new Goal requires an empty
+Session slot. To replace it, provide `replaceIncarnationId`. Update, stop,
+resume and clear use the incarnation from the read or start receipt. Usage
+changes within the incarnation keep that identity valid.
+
+`projects.list` reads the entire catalog when `archived` is omitted. A supplied
+boolean selects that archive state. Continuation cursors belong to the filter.
+
 Protocol admission checks enum values throughout each request, including plugin
 server and skill configuration maps, before creating a command receipt. A caller
 can correct an invalid enum and retry with the original key.
@@ -81,11 +69,8 @@ whether a well-formed name exists in that installation.
 Protocol rules use the members in the received JSON document or the document
 produced by Go's JSON encoder. A Run start admits one Session target. An omitted
 Session export format selects JSON, and an explicitly empty format is invalid.
-Core `2026-11-27.4` also distinguishes a supplied request protocol version from
-omission. A supplied version must equal the Runtime's version. HTTP requests
+An explicit request protocol version must equal the Runtime's version. HTTP requests
 that omit the member use the current Runtime protocol.
-
-Run accounting retains unreported model identities until the first reported usage. Missing cache partitions yield an unknown price when the catalog could charge different amounts. SQLite stores model subtotals when attribution is available and derives their aggregate on read. An unattributed report stores its total alone. Start this build with a fresh development directory and retain the previous one for the corresponding Runtime.
 
 Read-only Git status, diff and file listing compare the workspace against an isolated metadata view. It retains the original HEAD, index (including linked worktrees and split indexes), object store, path attributes and ignore rules. Repository hooks, external clean filters, lazy remote fetches and recursive submodule worktree scans cannot run as part of a query. Changed submodule commits remain visible. Set the process temporary directory outside the worktree so inspection cannot enumerate its own metadata.
 Git opens split-index companions only in the private view because opening one
@@ -142,9 +127,9 @@ A worktree moved with Git appears unavailable. Move it back to the managed path
 or remove its registration in Git before releasing the task. A checkout without
 a matching Git custody stamp appears unavailable and stays on disk.
 
-Starting with protocol 2026-11-28.4, creating, applying and releasing a task
-worktree require a caller-retained idempotency key. Go callers supply it in the
-call metadata and direct HTTP callers send the `Idempotency-Key` header.
+Creating, applying and releasing a task worktree require a caller-retained
+idempotency key. Go callers supply it in the call metadata and direct HTTP
+callers send the `Idempotency-Key` header.
 The TypeScript SDK supplies and retains the key through its command journal.
 If preflight is canceled, the caller can retry with the same key. Once Runtime
 admits the Git write, it settles the receipt under that key even when the
@@ -158,18 +143,15 @@ those writes before admitting workspace activity and consumes each completed
 receipt through its original key. Loss of the writer itself can leave an
 admitted operation unconfirmed.
 
-Protocol 2026-11-28.9 requires a caller-retained idempotency key for
-`sessions.fork`. Confirming an independent worktree fork binds the key to the
-approved checkout recipe and copied Session history before Git registers a
-worktree. The worktree writer records its own result, and Runtime consumes
-that result in the SQLite transaction that publishes the child Session and
+`sessions.fork` requires a caller-retained idempotency key. Confirming an
+independent worktree fork binds the key to the approved checkout recipe and
+copied Session history before Git registers a worktree. Runtime consumes the
+writer's result in the SQLite transaction that publishes the child Session and
 its original receipt. Before admitting requests, a replacement Runtime
 publishes completed writes and, when Git is available, starts admitted
 commands whose writers never began. A writer admission without a receipt
 keeps the command pending. Replaying the key uses the admitted snapshot
 even if the source changes. Completed receipts remain available without Git.
-Use a fresh Runtime data directory for development checkouts whose old fork
-catalog entries still contain the former approval and checkout digests.
 
 The [Background work plugin](../plugins/project-background/README.md) displays
 recent accepted background Runs and links to their original Sessions from
@@ -181,69 +163,22 @@ until terminal settlement. An accepted Run counts for the day even if its
 Session is retired. The GitHub review view opens the original work by
 repository, number and optional revision. The GitHub contribution owns saved
 Project review references, follow settings, decisions and publication receipts.
-Use a fresh Runtime data directory after removing review references from the
-Project policy schema. Re-enter any saved references in the installed GitHub view.
 
-Core `2026-11-30.1` accepts named events from authenticated background
-backends. Runtime records the backend's installation and release with each
-accepted Run. Event identity is scoped to the installation and survives
-release replacement. A trigger can restrict a new Run to an explicit workspace,
-local read/search and approved additional tools, an exact model, and direct
-child Runs when negotiated. Rebuild Runtime, protocol clients and trigger
-packages together. The original Run store and checkpoints require the original
-build. Use a fresh Runtime data directory for the new schema.
-
-Protocol `2026-11-30.2` projects installed `afterRun` contributions and
-`composerStatus` components. After a root Run completes, Runtime reads its committed work
-and dispatches original commands to the enabled [maintainers](../plugins/README.md#completed-run-maintenance).
-The selected Memory and Skills releases declare participation. Install and
-select their current releases and rebuild Runtime protocol consumers together.
-
-Protocol `2026-11-30.3` projects installed terminal views that read registered
-Runtime queries. Rebuild Protocol clients and use the current Providers, MCP,
-Hooks and Skills packages for their terminal lists.
-
-Protocol `2026-12-01.3` admits the installed `goalEditor` component for a Goal's
-original workflow author. Rebuild the graphical Host and component packages
-with component runtime profile 17.
-
-Protocol `2026-12-01.4` adds native terminal actions to installed terminal
-views. Rebuild Runtime protocol clients and install and select the current
-Feedback and Trajectory releases to enable their terminal commands. Feedback
-captures the exact source and Session transfers keep local file interaction in
-the terminal. Session persistence and annotation receipts use the existing
-Runtime commands.
+Authenticated background backends submit named events. Runtime records the
+backend's installation and release with each accepted Run. Event identity
+belongs to the installation across release changes. A trigger can restrict the
+workspace, local reads and searches, approved additional Tools, exact model and
+direct child Runs when negotiated.
 
 The optional [Code Mode plugin](../plugins/code-mode/README.md) evaluates
 JavaScript for `run_script`. Runtime captures the selected engine with each Run
 and owns the per-call grant to admitted read-only Tools, command cancellation
 and the Run's record. Select the installed `code-mode` provider to offer this Tool.
 
-Core `2026-11-26.2` classifies `tools.invoke` as a query. Its direct `read`,
-`glob` and `grep` tools observe the current workspace on every call. Go callers
-use `CallOptions` and TypeScript callers can use `queryJSON`. Rebuild Runtime and
-clients together.
-
-Core `2026-10-30.2` admits client-scoped `clientEffect` components. Rebuild the
-graphical Host and public component SDK together, then select the current
-Trajectory package bytes to receive its installed export commands. Effects have
-no view navigation metadata; installation and resource admission remain Runtime-owned.
-
-Core `2026-10-30.1` exposes installed locale metadata and `plugins.readLocale`.
-Rebuild Go, TypeScript, CLI and Desktop consumers together. Locale catalogs are
-bounded static JSON resources of the exact selected, enabled release, independent
-of executable components. Workbench translation packages are independently
-installable; existing installations do not gain them through a compatibility
-registration. Language preference and English fallback remain client-owned.
-
-Core `2026-10-29.1` removes the built-in HTTP Tool and its `online` configuration.
-The installed Web package owns HTTP execution, network grants and original request
-receipts. Configure its `http-allowed-hosts` input explicitly; no former environment
-overlay or built-in Tool identity is accepted. Rebuild protocol consumers and select
-the new Web release together. Retain the old data directory and finish unresolved
-work with its original executable; the new Web command schema requires fresh data.
-
-Flame Runtime is the local product backend for Flame. It owns durable agent semantics and exposes the same behavior through an in-process Go binding and the Runtime Protocol.
+`tools.invoke` reads the current workspace on each direct `read`, `glob` or
+`grep` call. Go callers use `CallOptions` and TypeScript callers use `queryJSON`.
+The installed [Web package](../plugins/web/README.md) owns HTTP execution,
+network grants and request receipts. Configure its `http-allowed-hosts` input.
 
 Atomic Session/Run openings admit an omitted workspace and use the same default
 workspace projection as ordinary Session creation. An explicitly supplied empty
@@ -259,10 +194,8 @@ caller, installed Tool, release and source authority, independently of transient
 checkpoints and deleted Session/Run material. Background restoration checks that
 exact evidence against the authenticated current Actor; it cannot invent another
 caller, borrow a replacement release or resurrect a completed execution member.
-Published commands retain their existing routing owner. Neither record contains
-a plugin business result. The additional private routing schema requires a fresh
-Runtime data directory; incompatible directories are refused without conversion
-and must be retained separately.
+Published commands retain their existing routing owner. Backend owners store
+their business results.
 
 Run and Session scopes carry their own model publication authority. Post-segment
 maintenance enters the finishing Session's scope. A selected session-title provider proposes the name through a bounded
@@ -279,8 +212,7 @@ receipt retains the original dropped Runs and opening inputs so a retry can
 restore the same draft after a Runtime restart. A file restore reserves its
 original key with the workspace intent before checkout. That intent holds the
 Session and working tree until the receipt commits, and recovery completes the
-same rollback before admitting later changes. This schema requires a fresh
-Runtime data directory. Retain earlier data separately.
+same rollback before admitting later changes.
 
 Session forks capture conversation history and the recorded Run Plan boundaries
 in one read snapshot. Each copied root Run retains its original Plan content and
@@ -337,11 +269,6 @@ through its launch arguments and retains the original lease and receipt.
 An admitted fork can start only with its captured Git and writer binding.
 Runtime can consume the existing receipt when the Git workspace adapter is absent.
 
-Rebuild Runtime and the worktree writer together. The fork journal schema
-records the backend identity. For a development data directory created with
-the earlier schema, finish pending worktree operations with the corresponding
-build and open the new build with a fresh data directory.
-
 Runtime is not another agent framework. Scope owns process execution, strategies, tools, and provider libraries; Runtime adapts those capabilities to Flame's Session, Run, Goal, Plan, persistence, recovery, and protocol model.
 
 Scope owns complete Tool failure classification. Runtime uses
@@ -375,12 +302,9 @@ before admitting its first Run. The `Revise` workflow signal edits the captured
 objective in one decision, including while the Goal is active.
 Keyed Goal creation, revision, resumption and removal commit their replies with
 the Goal decision. Drive changes and Goal notifications follow that commit.
-Core `2026-11-26.1` makes `goals.stop` an acknowledgement. The pause and its
-receipt commit together before retiring the drive. Query `goals.get` or the
-Session snapshot for current usage, which is derived from the original Run's
-terminal write. Rebuild Runtime and clients together. Finish pending commands
-with their original build and retain that directory separately from fresh
-development data.
+The pause and `goals.stop` receipt commit before Runtime retires the drive.
+Query `goals.get` or the Session snapshot for usage derived from the original
+Run's terminal write.
 
 A Goal-owned Run records its pending workflow decision in the same transaction
 that parks or finishes the Run. A later boundary of the same Run replaces its
@@ -407,10 +331,9 @@ an omitted catalog cache rate uses the input rate, while an explicit zero is fre
 Scope owns cost calculation and threshold selection; historical settled costs
 are not repriced. Pricing validation failures return through the endpoint boundary
 while retaining the original generation, usage and unknown cost in the journal.
-Scope's execution storage now retains its canonical append-only log and Flame's
-prepared provider requests in one acknowledged head. The earlier snapshot shape
-is incompatible. The existing BuildID boundary rejects incompatible checkpoints;
-finish waiting work with its captured executable or use a fresh data directory.
+Scope's execution storage retains its append-only log and Flame's prepared
+provider requests in one acknowledged head. Checkpoint reuse requires the
+captured BuildID.
 
 Scope's public contracts own framework behavior. Tool discovery implements
 `interaction.AdvertisingTool`; Tool wrappers explicitly preserve concurrency,
@@ -448,9 +371,7 @@ its resource budgets and product identity rules. Connection configuration contai
 no model identity; chat and embedding construction receive the selected model,
 while discovery needs only the connection. Perplexity uses its Responses
 binding and endpoint-owned model catalog without a retired Sonar default.
-Scope owns external wait acceptance and its checkpoint encoding. Finish earlier
-waiting work with its matching executable and retain that data directory;
-the existing exact BuildID admission boundary rejects incompatible checkpoints.
+Scope owns external wait acceptance and checkpoint encoding.
 
 Managed Node entries use the same installed MCP activation as native backends.
 The package owns only `managedBackends: [{id, runtime: "node", entry}]`; the
@@ -468,10 +389,6 @@ Build Runtime/CLI distributions with `make build-runtime` / `make build-cli` aft
 `runtimes` and `plugins` directories together.
 Replace the complete distribution only while quiescent. Desktop attaches to a
 Runtime and does not host backends; it does not ship an unused interpreter.
-Core `2026-10-24.1` projects managed server declarations explicitly. Rebuild its
-Go/TypeScript/CLI/Desktop consumers together. Backend protocol identity remains
-owned by the compiled `frame.CapabilityProtocol` in `frame`. Usage Reports has a new private SQLite owner and
-requires fresh installation data; retain the former installation/data separately.
 
 Run accounting facts report every physically dispatched model call, including
 unknown outcomes, original reported usage and captured per-call price. `Steps`
@@ -497,10 +414,7 @@ total cost remains absent. Goal consumption derives from the same committed Run
 metrics. Live settlement waits for nested streams to exit before reading physical
 evidence, including observer failures, invalid chunks and consumer stops.
 Existing settled historical totals are not recalculated on read or restart.
-Each calling operation supplies its actual resource
-limits; no universal Run/Goal cost ceiling is inferred from accounting totals. The journal now requires logical_purpose for logical
-rows; old database shapes are refused unchanged by strict schema admission, without
-a migration or an old-row reader. Public wire/export epochs are unchanged.
+Each calling operation supplies its own resource limits.
 
 ## Installed Tool proposals
 
@@ -512,10 +426,7 @@ admitted before approval, executed unchanged and retained as canonical history.
 Approval recovery consumes the saved final proposal without rerunning contributors.
 See [`plugin/README.md`](../sdk/go/plugin/README.md#tool-proposal-transformation) for authoring.
 
-The private checkpoint now requires `tool_proposals`. Preserve earlier directories
-and finish old waiting work with its original binary; no compatibility reader or
-automatic conversion exists. Existing Core/backend wire versions and business
-receipt formats are unchanged. Startup defers an original waiting probe while a
+Startup defers an original waiting probe while a
 captured contributor's existing connection is still being admitted, without
 waiting for its handshake or replaying work.
 Later recovery reads that connection attempt's conclusion for the exact retained
@@ -542,22 +453,12 @@ them; there is no age-based permission to redispatch.
 
 ## Installed query streams
 
-Core `2026-10-15.2` admits query and command streams through `plugins.stream`.
-The contribution's exact method contract owns that distinction. A query has no
-command idempotency key, route or private receipt; a command retains its original
-route and receipt-only reconciliation. Core `2026-11-27.5` requires an
-idempotency key for an installed plugin command before dispatch. The caller
-retains that key to recover the original receipt. Go `BindPluginStreamingMethod` supports
-both with `PluginCallOptions`, as does unary `CallPlugin`. Former Go stream
-`CommandOptions` signatures are removed; typed/callback consumers migrate together.
-The shared TS client and component SDK expose `queryStream` for reads and
-retain `stream` for durable commands. Early consumer withdrawal cancels and joins
-the original stream; missing final evidence never synthesizes completion.
-
-Core `2026-11-27.6` carries a required `route` and the original `input` in
-plugin calls, streams, and command lookups. The route owns installation, release,
-contribution, callable contract, method, and target validation. A pending CLI
-command records the same route shape and keeps the original input bytes.
+The installed method contract classifies each `plugins.stream` call as a query or
+command. A command requires an idempotency key before dispatch and reconciles
+through its original receipt. Go `BindPluginStreamingMethod` and `CallPlugin`
+accept `PluginCallOptions`. The TypeScript SDKs expose `queryStream` for reads
+and `stream` for durable commands. Early withdrawal cancels and joins the stream.
+Completion requires final evidence.
 
 ## Never-dispatched command retirement
 
@@ -599,9 +500,7 @@ consumers are regenerated from that owner; arbitrary string maps are not accepte
 independent authors. The model adapter's catalog admission applies the
 model owner's captured effort and modality facts without a static vendor lookup
 or model inference. An unreported reasoning default remains unknown. Schedules
-retain exact choices; Runtime performs model admission when creating their Run. Former private selection/catalog implementations are removed. Moving
-the schema owner changes generated reference identities; rebuild Schedules
-contracts, typed consumers and component bytes together.
+retain exact choices. Runtime performs model admission when creating their Run.
 
 ## Tool material
 
@@ -610,8 +509,7 @@ declared once in the SDK's `builtin` package. Domain references, executable
 declarations, transcript presentation, schema generation and CLI presentation
 consume those contracts. Scope retains filesystem and HTTP request ownership.
 Patch receipts record the paths, operations and hunk counts acknowledged by
-Scope's filesystem executor. Rebuild the generated consumers together when the
-SDK result contract changes.
+Scope's filesystem executor.
 
 ## Accepted interrupt answers
 
@@ -632,10 +530,7 @@ approval, and a reason requires a denial. A contradictory response leaves the
 interrupt open and the command key available for the corrected request.
 Resume decides each Item replacement once and commits those replacements with
 the Segment opening. First delivery and restart project answers from the same
-settled Item values. Accepted
-continuation storage retains the routing. The former mixed `approved`/`answers`
-payload is refused. Finish old waiting work with its original executable and retain that
-original directory; the existing exact BuildID boundary governs checkpoint reuse.
+settled Item values. Accepted continuation storage retains the routing.
 
 Additional Resume input has a committed transcript Item before activation.
 Several accepted inputs can accumulate while delegated Runs wait for more
@@ -656,15 +551,8 @@ ordinary reclamation preserves live candidates.
 Inside that lifetime, the admission Gate owns Session writers and physical
 working-tree reservations. The shared Session mutation coordinator owns Goal
 drive lifetimes; recovery reads that registry under the same command lock.
-Ordered recovery has one process-local sweep slot. Internal Session, working-tree,
-Goal and recovery lock files are no longer created or consulted; old empty lock
-files carry no product state and may remain on disk. No stored product data changes.
-The unused `advisorylock.TryFile` and `TrySharedFile` APIs are removed. Plugin
-backend processes continue to own their directories through `AcquireDirectory`.
-
-Stop the original binary before this breaking cut. Retain its directory separately
-and complete unresolved work using that binary; an older process does not honor
-the new lifetime lease. Opening does not migrate or discard unknown commands.
+Ordered recovery has one process-local sweep slot. Plugin backend processes own
+their directories through `AcquireDirectory`.
 
 ## First-party initialization
 
@@ -684,10 +572,7 @@ and rejects a changed distribution instead of creating replacement installations
 
 Initialization runs once per database. Restart never reinstalls an uninstalled
 package, reenables a disabled one or selects updated bytes.
-Users manage subsequent releases through the existing installation commands.
-Clearing the database starts a new initialization. The initialization record is an
-intentional pre-release schema break; incompatible databases are refused without
-migration. Use a fresh data directory when upgrading.
+Users manage subsequent releases through the installation commands.
 
 ## Public surfaces
 
@@ -819,12 +704,8 @@ withdrawal and ambiguity retain generic inspection and existing source access.
 See [Web component ownership](../apps/web/ARCHITECTURE.md).
 
 The extension protocol's `extension.ResultShape` owns result-selector membership.
-`resultShape` selectors carry `shape`; `toolName` and `fileExtension` carry `name`.
-Generated wire and client value unions preserve that distinction. Web owns an
-exhaustive recognition adapter for each shape, including matching priority.
-Rebuild declarations and clients together and use a fresh pre-release Runtime
-data directory when stored releases contain the former result-shape `name` field.
-Those declarations are rejected without conversion.
+`resultShape` selectors carry `shape`. `toolName` and `fileExtension` carry `name`.
+Web owns matching priority across the generated selector union.
 
 ## Run commands and strict request identity
 
@@ -865,16 +746,9 @@ does not authorize execution, and a changed namespace cannot expose another stor
 Managed callers retain their actor scope and captured dependency authority.
 The public Go binding and generated wire artifacts expose this same query.
 
-The TS client journal includes immutable method/routing metadata without copying
-authored plugin input or private results. Its former format is refused and kept
-unchanged; finish pending work with its original client before using a fresh
-profile for this pre-release journal cut. No automatic data conversion or cleanup
-interprets uncertainty as permission to replay.
-
-Current selection rows store contribution_id independently of server identity.
+Selection rows store `contribution_id` independently of server identity.
 Original command routes retain that ID, named export and complete capability
-contract alongside immutable provider/server/input evidence. Former host tables
-without these bindings are refused by exact-schema admission without conversion.
+contract alongside immutable provider, server and input evidence.
 
 Runtime composes Frame Host for installation admission, exact bindings, execution
 protection and lifetime management. Flame owns the interpretation of its plugin
@@ -1004,11 +878,8 @@ execution uncertainty rather than becoming caller-input refusals.
 
 `plugin_commands.binding_json` retains the captured route with its activation and
 release evidence. A retirement recorded before binding has only the command
-identity and retired phase.
-Former Runtime databases are refused before writes; retain them separately and use
-a fresh Runtime data directory. Private plugin databases are unchanged. Existing
-waiting executions must finish under their original binary: model dependencies also
-participate in deployment identity, and no continuation migration is provided.
+identity and retired phase. Model dependencies participate in deployment identity
+for waiting executions.
 
 Restoration resolves the selected and staged definitions from the admitted catalog
 before constructing an installation. The aggregate enforces the same input, header,
@@ -1062,8 +933,7 @@ including its retained bindings and resources. Installation admission queries re
 for the addressed installation.
 Activation retains an immutable Frame graph in memory. Its release dependencies
 and canonical encoding are derived when the graph is admitted, and recovery
-decodes the stored original before constructing the same value. This schema
-requires a fresh Runtime data directory.
+decodes the stored original before constructing the same value.
 Installation changes, including the capacity check of a new install, and the
 publication of an assembled execution and command binding/dispatch share one short serialization point. Run
 assembly, model resolution and package reads happen outside it, so a pending change
@@ -1122,11 +992,7 @@ component exports (`placement: "export"`). Its consumer-owned point schema names
 a same-release component and props; Runtime continues to own applicability,
 membership and order. The graphical host owns rendering and captured lifetimes,
 including explicit collection, selection and decoration. See the
-[composition example](../examples/plugins/composition/README.md). Export placement
-adds no backend or persisted business owner and requires the current host.
-Core `2026-10-16.2` requires the current component composition host and SDK.
-Rebuild Go/CLI/TypeScript/Desktop consumers together; older protocol metadata is
-refused. This change does not convert storage or pending command identities.
+[composition example](../examples/plugins/composition/README.md).
 The Reviews analyzer example interprets a value as a same-release callable
 contribution and invokes it through its declared optional capability dependency.
 
@@ -1135,9 +1001,7 @@ identity without importing MCP or Runtime internals. `sdk/go/plugin/mcp`, Flame'
 contracts and `frame/contractgen` consume those admitted values. Installation domain
 code can validate a contract without activating a backend. Flame's `extension`
 package retains only its product origin and scope vocabulary.
-The Frame integration requires rebuilt contracts and a fresh host database. It
-provides no compatibility wire reader or state conversion. Private backend owners
-continue to admit their own exact schema and receipt contract.
+Private backend owners admit their own exact schema and receipt contract.
 
 An assembly overtaken by such a change to one of its dependencies is refused as `plugin_changed` on
 `runs.start` and `runs.resume`: nothing was started and no interrupt was consumed, so the
@@ -1225,8 +1089,7 @@ failed retirement. Canceling a waiter preserves its cancellation category and ca
 without changing the cleanup generation. An already observable completion retains
 precedence over that waiter's cancellation.
 OAuth target fingerprints encode the owner's exact fields and header bytes through the
-shared framed hash, independently of JSON serialization. Credentials recorded with the
-former JSON hash require a new OAuth authorization; no dual fingerprint reader is retained.
+shared framed hash, independently of JSON serialization.
 
 Installed `mcp.json` declares packaged stdio executables; managed Node entries
 use the Flame declaration. The current Frame process profile refuses installed
@@ -1281,7 +1144,6 @@ leaves earlier browser flows closed. For each interrupted start, the Connector
 returns its original decision or retires the command in its original receipt.
 A retired request can be followed by a fresh sign-in. Interactive OAuth is available for
 user-configured Streamable HTTP sources without a static Authorization header.
-Use a fresh development data directory for the revised authorization records.
 
 Typed declarations reject explicit `null`, including nested arguments, environment values
 and theme colors, instead of converting it to an implicit default. Invalid contribution
@@ -1345,10 +1207,10 @@ preference and the first-paint projection with it. Themes use the existing
 Dougong Host and child lifetimes; client connection replacement retires the predecessor
 before publishing its successor.
 
-Ordinary components declare namespace-local prebuilt ESM and consume public operations
-through their captured SDK context. The former contributes.views vocabulary is
-unsupported; portable Skills/MCP and unrelated admitted contributions keep their own
-failure boundaries. Package integrity and confined resource admission remain in force.
+Ordinary components declare namespace-local prebuilt ESM and consume public
+operations through their captured SDK context. Portable Skills, MCP and other
+admitted contributions keep their own failure boundaries. Resource admission
+enforces package integrity and confinement.
 
 Session-scoped components may declare `sessionAction` placement. It admits ordinary
 ESM and an optional callable contribution without a business operation enum. Clients
@@ -1365,8 +1227,7 @@ Package limits are 128 MiB total copied bytes, 4096 entries, 256 Skills and
 128 installations. Skill documents and resources obey the existing 1 MiB Skill limits.
 Component ESM resources obey the existing package bounds and immutable resource admission.
 
-This is a breaking protocol/storage change. Rebuild all clients and generated contracts
-together. Installation records reference immutable declarations by digest. Installation
+Installation records reference immutable declarations by digest. Installation
 IDs and release digests are typed values (`resourceid.InstallationID`,
 `fingerprint.Digest`) parsed once at the delivery and storage boundaries; the 64-digit
 lowercase SHA-256 spelling has one owner, shared by release digests and source authority
@@ -1390,14 +1251,10 @@ Stored current and historical Plans require a steps array; clearing a Plan recor
 Empty text and JSON `null` are invalid Plans. Run usage and frozen capabilities use
 empty text for absence; usage objects preserve reported zero, and capability objects
 must declare at least one capability. Invalid stored values fail reads rather than
-inventing empty state or reported usage. Valid records require no migration.
+inventing empty state or reported usage.
 
-Publishing the new Runtime module and advancing CLI's released dependency is required
-before an independent CLI release; workspace checks alone do not prove that release.
 Installation Skill declarations expose names and descriptions. The package adapter
-derives their fixed portable paths; release records and protocol declarations no
-longer store another editable path beside the Skill identity. Rebuild generated
-contract consumers and use a fresh pre-release data directory for this storage change.
+derives the fixed portable paths from the Skill identity.
 
 ## Open an in-process Runtime
 
@@ -1494,7 +1351,8 @@ defer client.Close()
 
 `Client` uses the same typed methods and call options as `Runtime`. Its HTTP requests enter the serving Runtime's existing delivery endpoint. Closing it cancels its requests and subscriptions without shutting down the server or canceling accepted Runs. A connection failure never constructs an embedded Runtime. A caller that intends to cancel execution sends `CancelRun` explicitly.
 
-Operation methods require a non-nil binding returned by `Open` or `Connect`. Their shared implementation no longer supports invoking an operation through a nil `*Runtime`; callers must handle constructor errors before use. `Close` remains nil-safe, and operations on a closed binding return `ErrClosed`.
+Handle `Open` or `Connect` errors before using the returned binding. `Close` is
+nil-safe. Operations on a closed binding return `ErrClosed`.
 
 `Endpoint` names a base URL, including any reverse-proxy prefix, without credentials, a query, or a fragment. Authorization travels in the bearer header. Workspace paths belong to the server's filesystem and operating system; the client does not clean them with its own platform's path rules. Client-local attachments must be read into command content before dispatch. Retries retain the original content, idempotency key, and durable namespace.
 
@@ -1504,7 +1362,10 @@ The standalone Runtime can publish the built `apps/web/dist` directory on its ow
 
 Static assets and application navigation are public. All Runtime calls still use the generated `/v2/rpc` endpoint and its existing bearer gate; static routing never replaces protocol or health routes. The asset server confines reads to the distribution, rejects hidden files and directory listings, and keeps application HTML revalidated on reload. No token is embedded in HTML or placed in a URL.
 
-The browser starts at its own origin and accepts the Runtime token in the connection dialog. Desktop uses its native bootstrap. Both consume the same TypeScript client from `contract/typescript/client`; Wails capabilities belong only to the desktop platform adapter.
+The browser starts at its own origin and accepts the Runtime token in the
+connection dialog. Desktop uses its native bootstrap. Both use the public
+[TypeScript client](../sdk/typescript/client/README.md). Wails capabilities
+belong to the desktop platform adapter.
 
 The shared TypeScript client owns strict response decoding for JSON-RPC, event streams, and HTTP sidecars. HTTP bytes must be valid UTF-8. Microsoft `jsonc-parser` visits decoded members and strings to reject duplicate members and unpaired Unicode surrogates before native `JSON.parse` constructs values; JavaScript number and object-member semantics remain unchanged. Malformed responses are `RpcProtocolError`, which preserves unknown mutation settlement without treating invalid wire data as a recoverable connection failure. Event-stream observations cancel unread bodies before releasing their readers, including when their sole consumer returns early.
 
@@ -1521,8 +1382,7 @@ Flame's local product root. Only an empty value selects `~/.flame`; an explicit 
 must be absolute and keeps significant whitespace. Runtime-owned state lives under
 `$FLAME_HOME/runtime`. Desktop reads the local token only from that selected deployment;
 a missing or invalid configured token never redirects it to the default directory.
-Go consumers use `ProductRoot` followed by `DataDirectoryUnder`; the former
-`DefaultDataDirectory` API has been removed. Existing data directories need no migration.
+Go consumers use `ProductRoot` followed by `DataDirectoryUnder`.
 
 ## Develop
 
@@ -1699,9 +1559,7 @@ The export contains all currently retained evidence, not every historical state
 transition or every provider request. Compaction can replace old conversation context;
 retained Session-associated Scope requests and known responses are included in
 `modelEndpoints`. Raw provider HTTP bodies, unattached calls, and auxiliary telemetry
-spans are absent. Schema version 3 introduces this collection; rebuild Go/TS/Core
-consumers together. Original JSON strings must not be decoded and re-encoded through
-a lossy numeric representation.
+spans are absent. Preserve original JSON strings with a lossless numeric representation.
 Model and Tool journal records survive terminal Runs and Runtime restart until
 their Run is deleted. Tool attempts preserve separate
 Segments: `completed` means an observed definite result, `incomplete` includes
@@ -1775,9 +1633,7 @@ and render valid text directly or retain binary output losslessly.
 
 ## Execution lifecycle
 
-Run status is derived from the stored active Segment and ending. This SQLite
-shape requires a fresh development data directory. Retain the previous directory
-and finish waiting Runs with their original executable.
+Run status is derived from the stored active Segment and ending.
 
 Replay windows and subscriber queues use one byte charge per event, including
 its cursor, assistant citations and tool metadata. Completed Items contain only
@@ -1819,10 +1675,6 @@ Scope's `Chat`, `Messages`, `ChatCompletions`, or `Responses` entrypoint for the
 selected API.
 
 This upgrade changes Scope's Deployment and execution-tree snapshot schemas.
-Complete or cancel waiting executions with their owning build before upgrading.
-Older checkpoints are rejected under the existing build-identity and strict
-snapshot rules. Completed product history requires no migration.
-
 Scope propagates submitted root and subtree cancellation through its execution
 tree. Flame binds its owner lifetime explicitly and joins `Runtime.Close` before
 releasing provider and Tool resources. A late cancellation or owner deadline
@@ -1902,7 +1754,10 @@ predates physical endpoint admission, recovery settles the original attempt
 as `unknown` and marks its Run `lost` in the same transaction. The missing
 endpoint remains absent. The Session can then admit a new Run.
 
-Recovery probes only validate persisted state; they never activate a writer. Waiting checkpoints retain product bindings, while the committed execution-tree head is authoritative for restoration. A checkpoint holds no copy of the root Run's model selection, capabilities, or Goal incarnation, nor of the Session's workspace or isolation; restoration reads each from its owner. This integration requires the current Scope snapshots and the current execution-tree schema. Older waiting snapshots and databases are not converted or replayed. Schema installation rejects the former execution-tree table without modifying existing data; use a fresh data directory and retain the old one separately.
+Recovery probes validate persisted state without activating a writer. Waiting
+checkpoints retain product bindings. The committed execution-tree head governs
+restoration, which reads model selection, capabilities and Goal incarnation from
+the root Run and workspace and isolation from its Session.
 
 Plain executor errors, lost responses, cancellation, and host failures do not prove a business outcome. They remain unknown and cannot produce normal model feedback. A concrete executor may return an explicit Scope Tool failure with its known output, including partial success; validation and authorization owners may reject calls they have not executed. Runtime's generic Tool observer never converts arbitrary errors into known failures. Approval-subject validation translates only a definite local argument refusal into a known failure, retaining effective arguments and result metadata through the same durable settlement path. Hook and authorization rewrites are validated before executable entry; arbitrary hook or authorization-store errors remain host failures. Product cancellation closes abandoned Items without inventing Tool results.
 
@@ -1938,9 +1793,7 @@ outcome, any surviving continuation Segments, and the keyed command receipt
 together. Recovery joins the original Scope cancellation and releases the
 surviving members on the committed Segments. Scope's log confirms the original
 Exit and any Resume controls. If a survivor has already begun new work, ordinary
-Run recovery owns that work even if retiring the cancellation binding was
-interrupted. This schema requires a fresh Runtime data directory. Retain earlier
-data separately.
+Run recovery owns that work even if retiring the cancellation binding was interrupted.
 
 Running executions qualify for receipt recovery only when every unresolved Tool
 has its original captured source and invocation evidence; recovery queries the
@@ -1962,9 +1815,7 @@ instructions. Media and text blocks with citations or opaque metadata retain
 their original semantics; they are not flattened into an unreconstructable text
 blob. All reads, forks and exports preserve the same reference. Markdown export
 hydrates plain text before invoking the renderer and leaves structured results
-intact. Session artifact version 33 carries the captured model call limit and
-its terminal failure. Use a fresh development data directory and rebuild
-consumers against the current Runtime Protocol.
+intact. Session artifacts carry the captured model call limit and terminal failure.
 
 Unknown-effect observations retain the Effect IDs and the first available local failure diagnostic. The RunLost record preserves these details while keeping the outcome unknown; diagnostic text is never evidence that an external operation succeeded or failed.
 
@@ -1982,11 +1833,9 @@ including for an unbounded request. `fromEnd` retains the suffix of the requeste
 range in source order, allowing a previous page to remain adjacent at the byte
 cap. The default response budget remains 1 MiB, explicit budgets clamp at 8 MiB,
 individual lines are limited to 8 MiB and source files to 64 MiB. A line that
-cannot fit the requested budget is omitted whole; an empty retained window has
-no served coordinates. Rebuild SDK and protocol consumers together. Consumers
-that previously accepted a partial last line must now use the returned complete
-window, raise their explicit budget within the existing cap, or report that the
-line cannot fit.
+cannot fit the requested budget is omitted whole. An empty window has no served
+coordinates. Use the returned complete window, raise the budget within the cap,
+or report that the line cannot fit.
 
 `runtime.subscribe` accepts exact workspace-relative `watches[].paths`; `"."` names the workspace directory. Omitted paths request only Git HEAD/index observation. Explicit paths observe ordinary external writes, atomic replacements, removal, and recreation in Git and non-Git workspaces. A directory target observes its immediate entry names and metadata; it does not recursively watch children or follow their symlinks. An opened file needs its own target to observe content changes.
 
@@ -2038,9 +1887,8 @@ checks source identity before applying results, and commits through Scope's
 filesystem executor. The installed Code intelligence package owns formatter
 selection, language servers and process cleanup. Missing optional formatters are
 unsupported; other failures remain explicit alongside the acknowledged edit.
-The former built-in `lsp` Tool identity and `lsp.servers` configuration are removed.
-Move server settings to the package's `lsp-servers` installation input and rebuild
-all protocol consumers. See [`plugins/codeintel`](../plugins/codeintel/README.md).
+Set server configuration through the package's `lsp-servers` input. See
+[`plugins/codeintel`](../plugins/codeintel/README.md).
 
 LSP diagnostics succeed only after observing the synchronized document version,
 including an explicitly empty analysis. Missing or stale pushes report pending
@@ -2097,13 +1945,12 @@ One workspace checkpoint adapter owns snapshots, restoration and Session cleanup
 Restore projects storage refusals into application categories without replacing
 their causes; snapshot cancellation retains the inspection error chain.
 
-Protocol 2026-11-28.5 requires the caller's idempotency key for every
-`sessions.rollback` restore scope. A workspace rollback records its file
+Every `sessions.rollback` restore scope requires the caller's idempotency key.
+A workspace rollback records its file
 restore intent and receipt reservation together. Recovery and receipt reads
 use that original key. Current checkpoint capability gates a restore that
 still needs to run. Replaying a recorded result only needs the original
-request and store. Open a fresh Runtime data directory for the required
-receipt reference in the workspace rollback schema.
+request and store.
 
 Session deletion and history replacement commit their resource retirement in the
 same SQLite transaction as the history mutation. An uncommitted command never
@@ -2115,11 +1962,7 @@ completes. Startup finishes those responsibilities before workspace and Run
 recovery, including when the retired Session row no longer exists.
 
 Scratch copies use a managed per-Session container so recovery can reach copies
-left by an abruptly terminated process. They remain ephemeral and are never
-written back to the source workspace. The new committed-retirement table requires
-a fresh Runtime data directory. Former database shapes are refused
-without conversion; the former scratch layout has no compatibility reader. Retain
-earlier data separately.
+left by an abruptly terminated process. They are ephemeral and have no writeback.
 
 Git command observation retains simultaneous output-admission, process, cleanup
 and cancellation failures. Output above 64 MiB is refused; cancellation does not
@@ -2166,10 +2009,8 @@ the exact workspace, including parent/global ignores and `info/exclude`. Build
 backstops exclude only untracked paths. Git interprets its own ordinary, linked
 worktree and split indexes. The checkpoint index records the paths Git selected. Each
 snapshot replaces the shadow index's admitted path set, bounded to 20,000 paths
-and 512 MiB of file material, with the per-file limit below. Object borrowing is
-storage reuse only. The `flame-source-workspace` metadata binds this ownership
-contract; former checkpoint directories are refused without conversion. Retain
-old data separately and use a fresh Runtime data directory after upgrading.
+and 512 MiB of file material, with the per-file limit below. Object borrowing
+only reuses storage. The `flame-source-workspace` metadata binds this ownership.
 
 Working-tree admission compares physically resolved path ranges. A destructive
 mutation excludes pending, live and maintenance Runs in either ancestor or
@@ -2253,14 +2094,15 @@ Replaying a recorded command returns its original identity, including after its
 Run finishes or its material is retired. Importing the same Run ID leaves a
 retired receipt sealed.
 
-Upgrade Runtime, Desktop and CLI together. User Items now require their saved
-input origin. Use a fresh Runtime data directory and retain earlier data
-separately. The SDK journal holds the original Start, Resume, Steer and task
-worktree requests for retry.
+User Items require their saved input origin. The SDK journal holds the original
+Start, Resume, Steer and task worktree requests for retry.
 
 ## Command completion and configuration boundaries
 
-Installed Schedule operations return the business owner's refusal through plugins.call; the former Core schedule_not_found/revision/workspace translations no longer exist. The publisher owns missing-item, stale-revision and workspace rules and atomically commits private receipts. Hook trust changes continue to declare workspace_unavailable when their directory cannot be resolved.
+Installed Schedule operations return the business owner's refusal through
+`plugins.call`. The publisher owns missing-item, stale-revision and workspace
+rules and commits private receipts atomically. Hook trust changes return
+`workspace_unavailable` when their directory cannot be resolved.
 
 A successful start commits the Run, first Segment, and opening user Item. Resume commits the accepted interrupt responses and the new Segment opening. Neither promises a provider call has completed. Cancel is a settlement barrier: success proves a canceled Run; a natural completion that wins the race returns `run_finished`. Failed cancellation settlement remains an internal failure even when the Run is already terminal; native callers retain the cleanup cause, and clients read the actual Run outcome without treating the failed command as successful cancellation. Steer admission is described above. A missing receipt is an unknown command outcome, not permission to repeat it with a new identity.
 
@@ -2293,7 +2135,7 @@ A reservation that reaches storage after the Run finished records
 admission, and a committed Exit proves termination.
 
 The child start reservation stores its Run ID as the unique lookup key for its
-admitted Scope member. Use a fresh Runtime data directory for this schema.
+admitted Scope member.
 
 A live child cancellation retains the request through the Scope control
 acknowledgement and the settlement of the original spawning Tool Item. The
@@ -2306,11 +2148,9 @@ keeps that handoff eligible for a later sweep. A definitively missing deployment
 retires the handoff so ordinary Run recovery can settle the surviving tree. The
 canceled child and its original acknowledgement retain their committed outcome.
 
-The TypeScript SDK's Start and Resume now return `RunOpeningResult`: the original
-acknowledgement is `result`, and `observation` is a closed `stream`, `snapshot`,
-or `retired` resource outcome. Consumers must migrate from the former mandatory
-`events` field and supply negotiated idempotency capabilities or a mutation
-journal. `createFlameClient` provides an in-memory journal when no durable storage
+The TypeScript SDK's Start and Resume return `RunOpeningResult`. `result` contains
+the original acknowledgement and `observation` is `stream`, `snapshot` or `retired`.
+`createFlameClient` provides an in-memory journal when no durable storage
 is supplied; Desktop supplies its persistent journal. Every attempt first reads
 `runs.getAcceptance` using the original namespace, key and operation. A known
 receipt settles the command without another mutation; failed lookup retains the
@@ -2378,8 +2218,7 @@ The live executor processes its plan before closing the Segment stream. After a
 process exit, Runtime opens only outstanding plans and keeps their original
 targets. A dispatched command is resolved through its original provider receipt.
 A missing receipt remains unconfirmed. A withdrawn target or a maintainer
-failure produces a diagnostic, and other pending contributors can proceed. Use
-a fresh pre-release Runtime data directory for the maintenance schema.
+failure produces a diagnostic, and other pending contributors can proceed.
 
 ## Automatic Skill learning
 
@@ -2387,8 +2226,8 @@ The selected `flame.skill-learning.v2` provider owns learning cadence, mining pr
 
 A proposal revision identifies its original provider command. Explicit review resolves that retained command and its original release. The host checks the authorized target and file preimage and records the identity of the staged file before placing it. An approved revision replaces `SKILL.md` in the existing bundle. The proposal supplies the description and instructions, and the bundle supplies its other frontmatter and resources. Forks and restarts preserve the source Session and review identity. Revoking the original release prevents further publication from its queue. The provider independently advises on archival using the host's usage observations. See [the Skills package](../plugins/skills/README.md).
 
-Protocol 2026-11-28.8 requires caller-retained idempotency keys for Skill
-proposal approval and rejection. Runtime retains the resolved workspace and
+Skill proposal approval and rejection require caller-retained idempotency keys.
+Runtime retains the resolved workspace and
 exact proposal before dispatch. A recovered rejection reads its original
 provider receipt. Approval recovery uses the original publication confirmation
 when it exists. An unsettled confirmation retains the earlier publication permit
@@ -2396,7 +2235,9 @@ and resumes from the staged file's evidence.
 
 ## Discovered Skill inspection
 
-`skills.discovered.list` returns a complete bounded `skills` catalog and `diagnostics`, replacing the former page shape. `skills.discovered.get` / `GetDiscoveredSkill` reads one named document on demand and returns its selected scope, source path, instructions, and SHA-256 revision of the exact document bytes. Upgrade consumers together; there is no legacy page adapter.
+`skills.discovered.list` returns a bounded `skills` catalog and `diagnostics`.
+`skills.discovered.get` and `GetDiscoveredSkill` read one named document on demand
+and return its scope, source path, instructions and SHA-256 revision.
 
 Discovery, inspection, and model loading share one source-selection rule and Scope's document format. Repository bundles own a colliding name even when malformed; they never expose the user copy as a fallback. Invalid or oversized selected documents appear as diagnostics alongside usable entries. Filesystem, confinement, capacity, and cancellation failures remain explicit query failures. Instructions retain the existing 1 MiB document bound and source directories retain their entry bounds. Inspection describes current authored content, not proof that it was loaded into an existing model conversation.
 Document admission classifies a non-regular `SKILL.md` as an invalid selected bundle,
@@ -2428,11 +2269,9 @@ No storage or protocol format changes are required.
 
 Managed catalogs, proposal review, approval, and idle curation load verified document bytes through the same Scope format and directory-name binding used by discovery and package admission. Idle curation leaves invalid documents in place. Archive and restore serialize directory moves and usage changes under one library lease. An admitted move retains the identity of its source directory and the revision of its document. Runtime can finish the original command after a process exit by moving that source or recognizing the same directory at its destination. A replay returns the stored acknowledgement even after subsequent moves. A new move requires the Skill in the requested source location and a vacant destination. Malformed usage metadata stops recording and curation before they change files. Repair the retained metadata before retrying.
 
-Protocol 2026-11-28.7 requires the caller's idempotency key for explicit Skill
-archive and restore. While a move awaits its receipt, new library writes wait
-for a retry of the original command or startup recovery. The move journal and
-its receipt reservation share a transaction. Use a fresh Runtime data directory
-for the required receipt reference.
+Explicit Skill archive and restore require the caller's idempotency key. The
+move journal and receipt reservation share a transaction. Pending moves fence
+new library writes until the original command is retried or startup recovers it.
 
 Automatic user-library revision reads use the same bounded document source as
 discovery and execution. Invalid or absent documents cannot enter revision
@@ -2443,11 +2282,11 @@ Inspection distinguishes invalid names (`invalid_params`), absent skills (`skill
 
 ## MCP OAuth credentials
 
-Protocol 2026-11-28.6 requires caller-retained idempotency keys for creating,
-updating and deleting user MCP servers and for starting an authorization attempt.
+Creating, updating and deleting user MCP servers and starting an authorization
+attempt require caller-retained idempotency keys.
 The connector owns its directory change and attempt. Runtime binds the caller's
 key to the captured connector invocation and records its response under that
-same key. Use a fresh Runtime data directory for the required receipt references.
+same key.
 
 Loopback callbacks reject malformed form encoding, invalid UTF-8 and repeated code,
 state, error or issuer fields before consuming the pending authorization state.
@@ -2465,8 +2304,7 @@ Refresh and issuer rejection update only their own issued binding.
 A superseded exchange fails. Changing a user server's endpoint
 or headers, or an installed server's recipient, produces a different binding
 target. Descriptive metadata and Tool policy changes preserve the target.
-Removing the source cascades to its credentials. Use a fresh development data
-directory for the exchange claims and issued grants schema.
+Removing the source cascades to its credentials.
 
 An explicit sign-in for the same recipient prepares a candidate transport while
 the admitted connection continues serving. Successful handshake and Tool
@@ -2486,15 +2324,10 @@ Provider and MCP probes return a closed `outcome` without server-authored prose.
 
 ## SQLite transaction lifetime
 
-`frame/sqlite` owns generic schema admission and transactions used by Runtime
-and plugin authors. `sdk/go/plugin/sqlite` owns Flame private command admission
-and atomic receipts. Their former private implementations and entrances are
-removed; Core stores and both bundled backends use the same public mechanisms.
-Host business tables remain in Runtime, and private business tables stay with their
-plugins. Frame framework records and Runtime's original business references share
-one `flame-frame.db` database, with WAL and FULL synchronous durability. This is a
-breaking storage and plugin protocol cutover: use a fresh product root and rebuild
-plugin releases. Historical state is retained separately, never converted on open.
+`frame/sqlite` owns schema admission and transactions. `sdk/go/plugin/sqlite`
+owns Flame private command admission and atomic receipts. Frame records and
+Runtime's business references share `flame-frame.db`, with WAL and FULL synchronous
+durability. Plugins own their private business tables.
 
 Transaction context binds the exact Frame `*sqlite.Database` owner, so work for another
 database cannot accidentally enter the first owner's write-set. `Connection` is valid
@@ -2540,12 +2373,8 @@ the exact signed 64-bit Unix nanosecond range, inclusive:
 `1677-09-21T00:12:43.145224192Z` through
 `2262-04-11T23:47:16.854775807Z`. Their Domain owners reject times outside this
 range before import can retire existing history resources. The Unix epoch is a
-valid instant. Tool-result creation times now preserve nanoseconds on import
-and export, using the `tool_result_blobs.created_at_ns` column. This storage
-change refuses former data directories without modifying them. Use a fresh
-directory, keep the former one separately, and export historical Sessions with
-the build that can open it before importing their current artifacts. There is
-no seconds-based reader or automatic conversion.
+valid instant. Tool-result creation times preserve nanoseconds on import and
+export in `tool_result_blobs.created_at_ns`.
 
 Goal, Plan and agent-memory timestamps enforce the same exact range at their
 Domain owners. Pending handoffs, child-start reservations and invocation
@@ -2554,24 +2383,18 @@ cannot acknowledge one instant and later reconstruct another.
 
 Model and Tool invocation journals use SQL `NULL` for an attempt that has not
 settled. A terminal attempt requires a settlement instant, and numeric `0`
-preserves an observed settlement at the Unix epoch. The former sentinel-based
-journal schema is also refused without conversion.
+preserves an observed settlement at the Unix epoch.
 
 Schedules retain their Domain-owned millisecond precision. SQL `NULL` means no
 accepted Run or a disabled cron cursor; numeric zero is a real Unix-epoch time.
 Due scans and pending-occurrence pagination preserve zero and negative instants.
-Schedule list cursors also use milliseconds, matching the Domain and storage
-coordinate. Former nanosecond cursors are refused; restart pagination from its
-first page after replacing the Runtime.
+Schedule list cursors use milliseconds, matching the Domain and storage.
 Occurrence identity binds the Schedule and due cursor; its indexed columns must
 encode that same identity. Session favorite and isolation columns accept only
 the exact boolean encoding, so decoding and catalog ordering cannot disagree.
 
 Feedback observations preserve their creation nanoseconds in
 `feedback_entries.created_at_ns`, within the same exact instant range above.
-The former millisecond feedback column, Schedule sentinel columns, and schemas
-without the current identity and boolean constraints require a fresh data
-directory under the same retention policy; opening them never converts data.
 
 `GOWORK=off go test ./internal/adapter/persistence -run '^$' -bench BenchmarkSessionMaterialSnapshot -benchmem` measures coherent SQLite material reads and application validation at increasing history sizes. It excludes protocol encoding and client rendering; evaluate those separately before changing snapshot completeness or the subscription fence.
 
@@ -2647,8 +2470,7 @@ answers under their original Signal identities, proves the complete receipt set,
 then releases execution through the existing Run owner. Active execution follows
 the selected recovery class described below; other active cuts retain the Run loss policy. Terminal Runs
 are never revived. The binding survives local Resume intent until the next
-committed waiting or terminal boundary retires it atomically. New waiting context
-and accepted-continuation storage require a fresh pre-release data directory.
+committed waiting or terminal boundary retires it atomically.
 
 Installed MCP Tools have one captured cold recovery class: a single product
 root and its ordinary Tool Effects. Before external dispatch, the
@@ -2668,9 +2490,7 @@ output or a known failed Tool outcome enters Scope through typed settlement and
 explicit Unknown resolution. Queries never call the Tool or rerun hooks. An
 unsupported query retains Unknown; it never falls back to another provider.
 
-The internal checkpoint field is now `receipt`, replacing the provisional
-Schedule-specific `create` field. Strict decoding refuses the former shape; no
-legacy reader or converter remains. Private backend receipt formats are unchanged.
+The internal checkpoint field is `receipt`.
 
 The query deadline bounds only evidence collection. Publication uses the existing
 Run owner lifetime, atomically committing the Scope cut, product context, result
@@ -2821,10 +2641,7 @@ Tool identity is a closed built-in or MCP source/tool reference.
 Model names remain presentation labels. The closed set of built-in names is owned by the
 SDK (`builtin.Name`); the built-in behavior catalog is keyed by that type and a
 test holds it to exactly that set, so startup performs no comparison between them.
-Web search and page retrieval belong to the Web plugin's MCP tools. The former
-`builtIn` references `web_search` and `web_fetch` and their published Core result
-schema are removed. Rebuild clients and use a fresh pre-release data directory;
-old records with those references are rejected without aliases or conversion.
+Web search and page retrieval belong to the Web plugin's MCP tools.
 Runtime reserves built-in names and qualifies colliding remote labels with a digest
 of the exact source reference. The visible and deferred catalogs share one naming
 decision, and recovery retains the original candidate references. MCP transport
@@ -2870,12 +2687,6 @@ The standing rule commits with the accepted answers and Segment opening; revival
 does not recreate a rule that the user later changed or forgot. Other persistence
 failures remain errors.
 
-This contract intentionally breaks the former approval schema and protocol.
-Use a fresh Runtime data directory when upgrading from an approval schema
-without source identity or explicit subject types. Startup rejects those schemas
-without modifying their data. There is no
-legacy rule conversion. Update Runtime and every client together.
-
 ## Cache prefix and the request tail
 
 A model request keeps its Run's frozen instructions (base prompt, pinned memory and
@@ -2902,8 +2713,6 @@ The selected Memory provider prepares pinned and recalled material from one
 visible snapshot. Runtime owns its placement, exact release provenance and the
 final request capacity check. A failed Memory context read refuses preparation.
 With no selected Memory provider the Run proceeds without that reference data.
-Waiting checkpoints written by an earlier build carry the former context shape and are
-not resumed, under the existing build-identity rule.
 
 ## Deferred tool catalog
 
@@ -2994,8 +2803,7 @@ The captured provider response owns reported token counts for chat and embedding
 calls. A completed logical call keeps its usage receipt. A logical call that
 failed after the provider responded keeps the full response and reads its usage
 from that response. Recovery uses the same evidence after checking Run ownership
-and recovery bounds. The journal schema requires a fresh Runtime data directory
-under the pre-release data policy.
+and recovery bounds.
 
 The existing model invocation journal records each physical admission before
 provider I/O with original caller, origin, parent, exact provider/model/request,
@@ -3018,6 +2826,11 @@ terminal settlement and boot recovery use this same classification and source
 owner. Reconstruction verifies the complete retained source inside its existing
 atomic Run/Goal transition. It preserves known usage alongside outer failure and
 unknown prices alongside admitted work. Another restart cannot accrue it again.
+
+Run accounting retains model identities before their first usage report. When
+usage is attributed, SQLite stores model subtotals and derives the aggregate on
+read. An unattributed report stores its total alone. Missing cache partitions
+leave price unknown when the catalog charges different rates for them.
 
 Usage summaries scan retained physical source records, including auxiliary and
 unattached work. Attempt state, token coverage and priced coverage distinguish

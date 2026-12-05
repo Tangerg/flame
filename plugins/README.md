@@ -501,7 +501,7 @@ A public component may declare Session scope and `sessionAction` placement. It i
 registered in the existing Session row menu from local admitted metadata; the module
 loads when opened. The SDK captures the accepted ID/revision/title. Trajectory owns
 its naming form and calls canonical `sessions.update`, preserving unknown-command
-reconciliation. No closed contributes.actions or plugins.renameSession wrapper remains.
+reconciliation.
 
 ## Workbench locales
 

@@ -125,40 +125,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 		incarnationID = "incarnation_goal_lost"
 	)
 	createdAt := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
-	selection, err := flamemodel.New("anthropic", "claude-test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	owner := testsupport.Must(session.New(session.Draft{
-		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
-		Selection: selection, CreatedAt: createdAt,
-	}))
-	if insertErr := cfg.stores.Sessions.Insert(ctx, owner); insertErr != nil {
-		t.Fatalf("insert Session: %v", insertErr)
-	}
-
-	producer := poMCPOpen(t, cfg)
-	poMCPActivate(producer, filepath.Join(firstPartyPackages, "goals"))
-	calls := producer.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
-	decision, err := calls.DecideGoal(ctx, extension.ContributionSource{}, goalworkflow.Request{Signal: goalworkflow.Start, Objective: "drive until done"})
-	if err != nil || decision.Next == nil {
-		t.Fatalf("original author did not issue the objective: %v", err)
-	}
-	active, err := (goal.Snapshot{SessionID: testsupport.MustSessionID(sessionID), CreatedAt: createdAt, ModelSelection: selection}).Publish(*decision.Next, decision.Source, testsupport.MustIncarnation(incarnationID), createdAt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	unwritten, err := goal.Unwritten(testsupport.MustSessionID(sessionID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	opening, err := goal.NewReplacement(unwritten.Version(), active)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if applied, saveErr := cfg.stores.Goals.Save(ctx, opening); saveErr != nil || !applied {
-		t.Fatalf("save opening Goal = (%t, %v)", applied, saveErr)
-	}
+	producer, selection := openRuntimeWithActiveGoal(t, cfg, sessionID, incarnationID, createdAt)
 
 	if admitErr := cfg.stores.Runs.Admit(ctx, run.Draft{
 		RunID: testsupport.MustRunID(runID), SessionID: testsupport.MustSessionID(sessionID), SegmentID: testsupport.MustSegmentID("seg_goal_lost"),
@@ -239,40 +206,7 @@ func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
 		incarnationID = "incarnation_goal_idle"
 	)
 	createdAt := time.Date(2026, 9, 2, 10, 0, 0, 0, time.UTC)
-	selection, err := flamemodel.New("anthropic", "claude-test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	owner := testsupport.Must(session.New(session.Draft{
-		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
-		Selection: selection, CreatedAt: createdAt,
-	}))
-	if insertErr := cfg.stores.Sessions.Insert(ctx, owner); insertErr != nil {
-		t.Fatalf("insert Session: %v", insertErr)
-	}
-	producer := poMCPOpen(t, cfg)
-	poMCPActivate(producer, filepath.Join(firstPartyPackages, "goals"))
-	calls := producer.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
-	decision, err := calls.DecideGoal(ctx, extension.ContributionSource{}, goalworkflow.Request{Signal: goalworkflow.Start, Objective: "drive until done"})
-	if err != nil || decision.Next == nil {
-		t.Fatalf("original author did not issue the objective: %v", err)
-	}
-	active, err := (goal.Snapshot{SessionID: testsupport.MustSessionID(sessionID), CreatedAt: createdAt, ModelSelection: selection}).Publish(*decision.Next, decision.Source, testsupport.MustIncarnation(incarnationID), createdAt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	unwritten, err := goal.Unwritten(testsupport.MustSessionID(sessionID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	opening, err := goal.NewReplacement(unwritten.Version(), active)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if applied, saveErr := cfg.stores.Goals.Save(ctx, opening); saveErr != nil || !applied {
-		t.Fatalf("save opening Goal = (%t, %v)", applied, saveErr)
-	}
-
+	producer, _ := openRuntimeWithActiveGoal(t, cfg, sessionID, incarnationID, createdAt)
 	host := reopenPluginRuntime(t, producer, &cfg).Instance
 
 	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
@@ -291,6 +225,46 @@ func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
 		t.Fatalf("Goal after restart = %s/%s, want paused/runtimeRestarted",
 			recovered.Status(), recovered.Reason().Code())
 	}
+}
+
+func openRuntimeWithActiveGoal(t *testing.T, cfg assemblyConfig, sessionID, incarnationID string, createdAt time.Time) (*poMCPRuntime, flamemodel.Selection) {
+	t.Helper()
+	ctx := t.Context()
+	sid := testsupport.MustSessionID(sessionID)
+	selection, err := flamemodel.New("anthropic", "claude-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := testsupport.Must(session.New(session.Draft{
+		ID: sid, Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
+		Selection: selection, CreatedAt: createdAt,
+	}))
+	if insertErr := cfg.stores.Sessions.Insert(ctx, owner); insertErr != nil {
+		t.Fatalf("insert Session: %v", insertErr)
+	}
+	producer := poMCPOpen(t, cfg)
+	poMCPActivate(producer, filepath.Join(firstPartyPackages, "goals"))
+	calls := producer.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
+	decision, err := calls.DecideGoal(ctx, extension.ContributionSource{}, goalworkflow.Request{Signal: goalworkflow.Start, Objective: "drive until done"})
+	if err != nil || decision.Next == nil {
+		t.Fatalf("original author did not issue the objective: %v", err)
+	}
+	active, err := (goal.Snapshot{SessionID: sid, CreatedAt: createdAt, ModelSelection: selection}).Publish(*decision.Next, decision.Source, testsupport.MustIncarnation(incarnationID), createdAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unwritten, err := goal.Unwritten(sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opening, err := goal.NewReplacement(unwritten.Version(), active)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applied, saveErr := cfg.stores.Goals.Save(ctx, opening); saveErr != nil || !applied {
+		t.Fatalf("save opening Goal = (%t, %v)", applied, saveErr)
+	}
+	return producer, selection
 }
 
 func lostRunReason(reason goal.Reason) bool {
