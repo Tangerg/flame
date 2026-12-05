@@ -88,6 +88,7 @@ const INLINE_ADDRESS = new RegExp(
 );
 
 const WORKSPACE_FILE_HREF = /^([^?#]+)#L([0-9]+)(?:-L([0-9]+))?$/;
+const INVALID_FILE_HREF_SEGMENT = /[/:\\\p{Cc}]/u;
 
 const HAS_LETTER = /\p{L}/u;
 
@@ -127,23 +128,25 @@ function isPositiveFilePosition(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
+function parseLineRangeStart(first: string | undefined, last: string | undefined): number | null {
+  const line = Number(first);
+  if (!isPositiveFilePosition(line)) return null;
+  if (last !== undefined) {
+    const endLine = Number(last);
+    if (!isPositiveFilePosition(endLine) || endLine < line) return null;
+  }
+  return line;
+}
+
 export function parseInlineFileRef(value: string): FileRef | null {
   const match = INLINE_ADDRESS.exec(value);
   if (!match || match[0] !== value) return null;
   const [, path, lineText, columnText, endText] = match;
   if (!path || !isFileRef(path)) return null;
 
-  const line = Number(lineText);
+  const line = parseLineRangeStart(lineText, endText);
   const column = columnText === undefined ? 0 : Number(columnText);
-  if (
-    !isPositiveFilePosition(line) ||
-    (columnText !== undefined && !isPositiveFilePosition(column))
-  )
-    return null;
-  if (endText !== undefined) {
-    const endLine = Number(endText);
-    if (!isPositiveFilePosition(endLine) || endLine < line) return null;
-  }
+  if (line === null || (columnText !== undefined && !isPositiveFilePosition(column))) return null;
   return { path, line, column };
 }
 
@@ -151,20 +154,23 @@ export function parseWorkspaceFileHref(href: string): FileRef | null {
   const match = WORKSPACE_FILE_HREF.exec(href);
   if (!match || match[0] !== href) return null;
   const [, encodedPath, first, last] = match;
-  if (!encodedPath) return null;
+  const line = parseLineRangeStart(first, last);
+  if (!encodedPath || line === null) return null;
 
-  let pathname: string;
+  let segments: string[];
   try {
-    pathname = decodeURI(encodedPath);
+    segments = encodedPath.split("/").map(decodeURIComponent);
   } catch (error) {
     if (error instanceof URIError) return null;
     throw error;
   }
-  const path = pathname.startsWith("./") ? pathname.slice(2) : pathname;
-  if (!path || path.startsWith("/") || path.split("/").includes("..")) return null;
+  if (segments.some((segment) => segment === ".." || INVALID_FILE_HREF_SEGMENT.test(segment)))
+    return null;
 
-  const ref = parseInlineFileRef(`${pathname}:${first}${last === undefined ? "" : `-${last}`}`);
-  return ref?.path === pathname ? { ...ref, path } : null;
+  const pathname = segments.join("/");
+  const path = pathname.startsWith("./") ? pathname.slice(2) : pathname;
+  if (!path || path.startsWith("/") || !isFileRef(pathname)) return null;
+  return { path, line, column: 0 };
 }
 
 // Prose references omit unspecified positions. A quoted range has explicit endpoints.

@@ -31930,6 +31930,20 @@ removes three registrations, six private Library directories,
 ten checkout outputs and the scratch tree. Next inspect a
 keyboard continuation in a different reading or search surface.
 
+Live follow-up on 2026-12-06: DeepSeek read two actual files in a scratch
+Git repository and cited both with Markdown line links. Chromium opened
+`notes/Release Plan #2.md` in an extra browser tab. Explicit workspace
+line links now decode each path segment before choosing the existing
+File Preview action. The reader opens the original filename at line 3.
+
+Chromium at 1280 px in dark and 390 px in light kept the exact draft,
+scroll offset, and original link focus on return. Signed Wails in Chinese
+opened the same file with Return and restored the original draft and
+focus on keyboard return. Web typecheck, source boundaries, Runtime
+distribution and the signed Desktop package passed. A separate real
+DeepSeek attempt with an isolated invalid credential ended with
+`invalid_credentials`.
+
 ### Keep Unicode spelling in prose file references (2026-11-20)
 
 The baseline at `13c7ea284` turns `runtime/internal/会话/store.go:8` into a
