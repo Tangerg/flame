@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	goalmcp "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow/mcp"
+	goalmcp "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"

@@ -9,7 +9,7 @@ import (
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector/mcp"
+	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"

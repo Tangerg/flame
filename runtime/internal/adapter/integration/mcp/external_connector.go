@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector/mcp"
+	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 
 	"github.com/Tangerg/frame/sdk/go"
 

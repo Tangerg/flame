@@ -40,9 +40,8 @@ Use `make dev-web` or `make dev-desktop` for the same Web product. `make build-r
 
 The repository root owns `go.work` and has no `go.mod`. Go SDK, local-runtime, Runtime, CLI, Desktop, first-party plugins, tooling and the independent Reviews backend own their Go dependency graphs. Root npm workspaces use one lock and one install. See [workspace ownership](docs/architecture/workspace.md) for module boundaries.
 
-Go consumers import `github.com/Tangerg/frame/sdk/go` and its subpackages from
-the released `github.com/Tangerg/frame` module. TypeScript consumers use the
-matching `@frame/sdk` release.
+Use the [consumer reference](docs/reference/consumers.md) for Flame SDK imports,
+release packaging and independent author exports.
 
 `localruntime.DataDirectory` selects `flame-frame.db` for Frame framework records
 and Flame business references in one SQLite database. No historical storage reader

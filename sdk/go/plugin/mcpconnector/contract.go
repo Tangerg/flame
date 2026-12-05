@@ -1,4 +1,4 @@
-package mcp
+package mcpconnector
 
 import (
 	"github.com/Tangerg/flame/sdk/go/extension"

@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow/mcp"
+	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
 )
 
 func main() {

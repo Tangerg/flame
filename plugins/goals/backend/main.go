@@ -6,7 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	goalmcp "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow/mcp"
+	goalmcp "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )

@@ -1,4 +1,4 @@
-package mcp
+package goalworkflow
 
 import (
 	"github.com/Tangerg/flame/sdk/go/extension"

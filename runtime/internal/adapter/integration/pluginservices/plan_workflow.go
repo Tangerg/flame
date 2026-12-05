@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow/mcp"
+	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"

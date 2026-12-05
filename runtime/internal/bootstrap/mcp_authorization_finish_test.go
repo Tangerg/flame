@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
-	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector/mcp"
+	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 

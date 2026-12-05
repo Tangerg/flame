@@ -241,7 +241,9 @@ export async function generate(repository = root) {
     ],
     "apps/desktop",
   );
-  go(["run", "./tooling/goapi", "runtime/contract/go-api.json"]);
+  const goAPI = join(repository, "out", "sdk", "go-api.json");
+  await mkdir(dirname(goAPI), { recursive: true });
+  go(["run", "./tooling/goapi", goAPI]);
   for (const p of dependencyOrder(await workspaces(repository)))
     if (p.scripts?.generate) run("npm", ["run", "generate"], p.directory, env);
 }

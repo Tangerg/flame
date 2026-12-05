@@ -20,7 +20,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector/mcp"
+	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	sdk "github.com/Tangerg/go-sdk/mcp"

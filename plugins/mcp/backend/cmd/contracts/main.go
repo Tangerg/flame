@@ -2,7 +2,7 @@ package main
 
 import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector/mcp"
+	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 )
 
 func main() {

@@ -64,8 +64,8 @@ use Frame methods and invocations rather than a second schema or session engine.
 `flame-sdk feature` projects the product envelope through Frame's public
 `portable/contractgen.Generate` API. Frame source and its toolchain are not vendored
 into this workspace.
-The Host command walks the operation registry. `tooling/goapi` reads the exported
-Go declarations from the active workspace and writes the public API catalog.
+The Host command walks the operation registry. `make generate` writes the public
+Go API catalog to `out/sdk/go-api.json` from the active workspace declarations.
 Runtime production and ordinary testsupport never
 import first-party implementation packages. Product integration uses public
 bindings; private adapter/bootstrapping contract tests remain adjacent to the
