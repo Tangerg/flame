@@ -73,31 +73,18 @@ type borrowContextKey struct{}
 
 func (p *Pool) BorrowActivation(ctx context.Context, id mcpserver.ID, activation plugin.Activation) (_ *BorrowedSession, err error) {
 	defer func() { err = connectionError(id, err) }()
-	p.inner.mu.Lock()
-	closed := p.inner.closed
-	p.inner.mu.Unlock()
-	if closed {
+	observation, open := p.capturedObservation(activation)
+	if !open {
 		return nil, ErrUnavailable
 	}
 	if err := activation.Validate(); err != nil {
 		return nil, err
 	}
-	var observation *installedObservation
-	p.inner.mu.Lock()
-	for _, current := range p.inner.sessions {
-		if current.managed != nil && current.managed.id == id && current.close == nil {
-			if current.managed.activation.Equal(activation) {
-				observation = current.managed
-				break
-			}
-		}
-	}
-	p.inner.mu.Unlock()
 	var managed *installedSession
-	if observation != nil {
+	if observation != nil && observation.id == id {
 		managed, err = observation.acquire(ctx)
 	} else {
-		managed, err = p.installed.acquireRecord(ctx, id, activation.Identity().String())
+		managed, err = p.installed.acquireRecord(ctx, id, activation)
 	}
 	if err != nil {
 		return nil, err
@@ -107,7 +94,7 @@ func (p *Pool) BorrowActivation(ctx context.Context, id mcpserver.ID, activation
 		return nil, err
 	}
 	p.inner.mu.Lock()
-	closed = p.inner.closed
+	closed := p.inner.closed
 	p.inner.mu.Unlock()
 	if closed {
 		return nil, errors.Join(ErrUnavailable, borrowed.Close())
@@ -138,5 +125,5 @@ func (b *BorrowedSession) SourceFingerprint() (framevalue.Digest, error) {
 	if b.managed == nil || b.ctx.Err() != nil {
 		return framevalue.Digest{}, ErrUnavailable
 	}
-	return b.managed.projection.fingerprint, nil
+	return b.managed.fingerprint, nil
 }

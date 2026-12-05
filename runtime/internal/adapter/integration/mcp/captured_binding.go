@@ -16,7 +16,7 @@ func (p *Pool) ValidateCapturedBindingUnder(ctx context.Context, activation plug
 	if err := activation.Validate(); err != nil {
 		return err
 	}
-	if captured := p.capturedObservation(activation); captured != nil && captured.plan.Valid() {
+	if captured, _ := p.capturedObservation(activation); captured != nil && captured.plan.Valid() {
 		return validateObservedPlan(ctx, host, captured, activation)
 	}
 	permission := p.installed.permission
@@ -30,21 +30,21 @@ func (p *Pool) ValidateCapturedBindingUnder(ctx context.Context, activation plug
 	return host.ValidateBindingUnder(ctx, binding)
 }
 
-func (p *Pool) capturedObservation(activation plugin.Activation) *installedObservation {
+func (p *Pool) capturedObservation(activation plugin.Activation) (observation *installedObservation, open bool) {
 	p.inner.mu.Lock()
 	defer p.inner.mu.Unlock()
 	if p.inner.closed {
-		return nil
+		return nil, false
 	}
 	for _, candidate := range p.inner.sessions {
 		if candidate.managed == nil || candidate.close != nil {
 			continue
 		}
 		if candidate.managed.activation.Equal(activation) {
-			return candidate.managed
+			return candidate.managed, true
 		}
 	}
-	return nil
+	return nil, true
 }
 
 func validateObservedPlan(ctx context.Context, host framehost.Host, captured *installedObservation, activation plugin.Activation) error {

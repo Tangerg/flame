@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
 var errBindingNotAccepted = fmt.Errorf("mcp: original binding has no accepted owner: %w", framehost.ErrUnavailable)
@@ -105,8 +104,8 @@ func NewInstalled(config InstalledConfig) (*Installed, error) {
 
 type installedSession struct {
 	installedObservation
-	use        framehost.Use
-	projection processProjection
+	processProjection
+	use framehost.Use
 }
 
 type installedObservation struct {
@@ -114,9 +113,7 @@ type installedObservation struct {
 	id         mcpserver.ID
 	activation plugin.Activation
 	plan       framehost.BindingPlan
-	recordID   string
 	instanceID string
-	session    *sdk.ClientSession
 }
 
 func (s *Installed) acquire(ctx context.Context, id mcpserver.ID) (_ *installedSession, err error) {
@@ -175,47 +172,46 @@ func (s *Installed) waitRetired(ctx context.Context, binding framehost.BindingSn
 }
 
 func (s *Installed) acquirePlan(ctx context.Context, id mcpserver.ID, plan framehost.BindingPlan) (*installedSession, error) {
-	grant, err := s.permission.grant(ctx)
-	if err != nil {
-		return nil, err
-	}
-	use, err := s.host.Acquire(ctx, plan, framehost.UseConfig{Owner: s.owner, Scope: grant})
-	if err != nil {
-		return nil, plugins.FrameworkError(err)
-	}
-	value, err := s.projectUse(ctx, id, use)
-	if err != nil {
-		return nil, err
-	}
-	value.plan = plan
-	return value, nil
+	return s.open(ctx, id, plan, func(config framehost.UseConfig) (framehost.Use, error) {
+		return s.host.Acquire(ctx, plan, config)
+	})
 }
 
-func (s *Installed) acquireRecord(ctx context.Context, id mcpserver.ID, recordID string) (*installedSession, error) {
-	grant, err := s.permission.grant(ctx)
-	if err != nil {
+func (s *Installed) acquireRecord(ctx context.Context, id mcpserver.ID, activation plugin.Activation) (*installedSession, error) {
+	if err := s.waitRetired(ctx, activation.Binding()); err != nil {
 		return nil, err
 	}
-	use, err := s.host.AcquireRecord(ctx, "", recordID, framehost.UseConfig{Owner: s.owner, Scope: grant})
-	if err != nil {
-		return nil, plugins.FrameworkError(err)
-	}
-	value, err := s.projectUse(ctx, id, use)
-	if err != nil {
-		return nil, err
-	}
-	value.recordID = recordID
-	return value, nil
+	return s.open(ctx, id, framehost.BindingPlan{}, func(config framehost.UseConfig) (framehost.Use, error) {
+		return s.host.AcquireRecord(ctx, "", activation.Identity().String(), config)
+	})
 }
 
 func (s *installedObservation) acquire(ctx context.Context) (*installedSession, error) {
 	if s.plan.Valid() {
 		return s.owner.acquirePlan(ctx, s.id, s.plan)
 	}
-	return s.owner.acquireRecord(ctx, s.id, s.recordID)
+	return s.owner.acquireRecord(ctx, s.id, s.activation)
 }
 
-func (s *Installed) projectUse(ctx context.Context, id mcpserver.ID, use framehost.Use) (_ *installedSession, err error) {
+func (s *installedObservation) reconnect(ctx context.Context) (*installedSession, error) {
+	if err := s.owner.host.WaitInstanceRetired(ctx, s.instanceID); err != nil {
+		return nil, err
+	}
+	return s.acquire(ctx)
+}
+
+func (s *Installed) open(
+	ctx context.Context, id mcpserver.ID, plan framehost.BindingPlan,
+	acquire func(framehost.UseConfig) (framehost.Use, error),
+) (_ *installedSession, err error) {
+	grant, err := s.permission.grant(ctx)
+	if err != nil {
+		return nil, err
+	}
+	use, err := acquire(framehost.UseConfig{Owner: s.owner, Scope: grant})
+	if err != nil {
+		return nil, plugins.FrameworkError(err)
+	}
 	defer func() {
 		if err != nil {
 			_, closeErr := use.Close(context.WithoutCancel(ctx))
@@ -249,11 +245,14 @@ func (s *Installed) projectUse(ctx context.Context, id mcpserver.ID, use frameho
 	if err != nil {
 		return nil, err
 	}
-	value := &installedSession{installedObservation: installedObservation{owner: s, id: id, activation: activation}, use: use}
+	value := &installedSession{
+		installedObservation: installedObservation{owner: s, id: id, activation: activation, plan: plan},
+		use:                  use,
+	}
 	s.source.mu.Lock()
 	for instanceID, projection := range s.source.projections {
 		if projection.source == root {
-			value.instanceID, value.session, value.projection = instanceID, projection.session, projection
+			value.instanceID, value.processProjection = instanceID, projection
 			break
 		}
 	}
@@ -268,18 +267,15 @@ func (s *Installed) projectUse(ctx context.Context, id mcpserver.ID, use frameho
 }
 
 func (s *installedSession) close() error {
-	return errors.Join(s.release(context.Background()), s.owner.retire(s.instanceID))
+	return errors.Join(s.release(context.Background()), s.withdraw())
 }
 
 func (s *installedSession) release(ctx context.Context) error { _, err := s.use.Close(ctx); return err }
 
-func (s *installedObservation) retire() error { return s.owner.retire(s.instanceID) }
-
-func (s *Installed) retire(instanceID string) error {
-	ctx := context.Background()
-	err := s.host.RetireInstance(ctx, instanceID)
-	if !errors.Is(err, framehost.ErrUnavailable) {
-		return err
+func (s *installedObservation) withdraw() error {
+	err := s.owner.host.RetireInstance(context.Background(), s.instanceID)
+	if errors.Is(err, framehost.ErrUnavailable) {
+		return nil
 	}
-	return s.host.WaitInstanceRetired(ctx, instanceID)
+	return err
 }

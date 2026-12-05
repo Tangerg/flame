@@ -45,18 +45,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 
-	instances := framework.Observations()
-	if len(instances) != 1 || instances[0].Source.InstallationID.String() != installed.ID || instances[0].State != framehost.Ready {
-		t.Fatalf("expected the connected backend instance, got %+v", instances)
-	}
-	scope, err := cfg.stores.Admission.OpenScope(t.Context(), "flame.mcp.catalog")
-	if err != nil {
-		t.Fatal(err)
-	}
-	use, err := framework.AcquireUnit(t.Context(), "", instances[0].Source, framehost.UseConfig{Owner: frame.NewLifetime(t.Context()), Scope: scope})
-	if err != nil {
-		t.Fatal(err)
-	}
+	use, instanceID := runtime.reserveConnectedBackend(installed.ID)
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
 	defer func() {
@@ -64,7 +53,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 			t.Errorf("release the reserved backend use: %v", err)
 		}
 	}()
-	if current := framework.Observations(); len(current) != 1 || current[0].ID != instances[0].ID {
+	if current := framework.Observations(); len(current) != 1 || current[0].ID != instanceID {
 		t.Fatalf("reserved use did not retain the connected backend: %+v", current)
 	}
 	original, err := daemon.Identity(ctx)
@@ -95,7 +84,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 		t.Fatalf("Runtime.Close returned before the original runner released its process: %v", err)
 	default:
 	}
-	pending, err := cfg.stores.Frame.Attempt(ctx, instances[0].ID)
+	pending, err := cfg.stores.Frame.Attempt(ctx, instanceID)
 	if err != nil || pending.State() != framehost.AttemptApproved {
 		t.Fatalf("unproved exit lost original protection: %+v, %v", pending, err)
 	}
@@ -106,7 +95,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	if err != nil || online != original {
 		t.Fatalf("runner identity changed: %+v, %v", online, err)
 	}
-	if err := framework.WaitInstanceRetired(ctx, instances[0].ID); err != nil {
+	if err := framework.WaitInstanceRetired(ctx, instanceID); err != nil {
 		t.Fatalf("retire original plugin backend: %v", err)
 	}
 	records, err := cfg.stores.Frame.Attempts(ctx)

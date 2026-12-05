@@ -28,6 +28,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 
+	"github.com/Tangerg/frame/sdk/go"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -40,6 +41,24 @@ type poMCPRuntime struct {
 	*Instance
 	framework framehost.Host
 	api       *delivery.Handler
+}
+
+func (r *poMCPRuntime) reserveConnectedBackend(installation string) (framehost.Use, string) {
+	t := r.t
+	t.Helper()
+	instances := r.framework.Observations()
+	if len(instances) != 1 || instances[0].Source.InstallationID.String() != installation || instances[0].State != framehost.Ready {
+		t.Fatalf("expected the connected backend instance, got %+v", instances)
+	}
+	scope, err := r.framework.Admission().OpenScope(t.Context(), "flame.mcp.catalog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	use, err := r.framework.AcquireUnit(t.Context(), "", instances[0].Source, framehost.UseConfig{Owner: frame.NewLifetime(t.Context()), Scope: scope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return use, instances[0].ID
 }
 
 func poMCPOpen(t *testing.T, cfg assemblyConfig) *poMCPRuntime {

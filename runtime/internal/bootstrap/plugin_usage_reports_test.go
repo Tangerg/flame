@@ -1,11 +1,14 @@
 package bootstrap
 
 import (
+	"context"
 	json "encoding/json/v2"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
@@ -59,13 +62,37 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 	recoverLostReply := func(request protocol.CallPluginRequest, key string) *protocol.CallPluginResponse {
 		t.Helper()
 		options := protocol.CallMetadata{IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-		first := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options)
-		if first.Failure == nil {
-			t.Fatalf("lost %s response became a known success", request.Route.Method)
-		}
-		waitCallContributorState(t, r, installed.ID, protocol.MCPServerFailed)
 		list := request
 		list.Route.Method, list.Input = testsupport.UsageReportsListV2Method, `{}`
+		func() {
+			use, _ := r.reserveConnectedBackend(installed.ID)
+			defer func() {
+				if _, err := use.Close(t.Context()); err != nil {
+					t.Error(err)
+				}
+			}()
+			work, err := use.Lifetime().Enter(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer work.Finish()
+			first := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options)
+			if first.Failure == nil {
+				t.Fatalf("lost %s response became a known success", request.Route.Method)
+			}
+			waitCallContributorState(t, r, installed.ID, protocol.MCPServerFailed)
+			for _, call := range []struct {
+				request protocol.CallPluginRequest
+				meta    protocol.CallMetadata
+			}{{request, options}, {list, protocol.CallMetadata{RequestMeta: options.RequestMeta}}} {
+				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+				waiting := r.Endpoint().Invoke(ctx, delivery.PluginsCall, call.request, call.meta)
+				cancel()
+				if !errors.Is(waiting.Failure, context.DeadlineExceeded) {
+					t.Fatalf("%s while the original instance is held: %v", call.request.Route.Method, waiting.Failure)
+				}
+			}
+		}()
 		current := r.must(delivery.PluginsCall, list, "").(*protocol.CallPluginResponse)
 		if current.Failure != nil {
 			t.Fatalf("independent query after backend exit: %+v", current.Failure)

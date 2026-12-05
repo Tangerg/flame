@@ -1232,11 +1232,11 @@ The connection owner admits configuration, authorization and refusal under the s
 that advances live state. A command canceled before admission changes no session, tools,
 credentials or status; a superseded launch cannot withdraw its replacement connection.
 Supersession cancels obsolete work; shutdown cancels and joins every admitted attempt.
-For an ordinary user-configured stdio server, the original process wait determines
-exit even when the status is nonzero. An installed backend instead requires the
-original Frame runner's execution proof; closing its MCP session alone proves no
-process exit. Unconfirmed retirement retains its resources and remains visible
-to the shutdown owner.
+For a user-configured stdio server, the original process wait determines exit even
+when the status is nonzero. After an installed backend disconnects, a fresh call
+waits for Frame to release the original instance before reusing its binding.
+Receipt reads wait for retiring units in their recorded graph. Callers can cancel
+either wait. Unconfirmed retirement remains visible to the shutdown owner.
 Canceling a wait for session retirement leaves unreported close failures with Connections
 until shutdown captures them. MCP shutdown owns one terminal generation: all callers
 that observe completion receive its retained result, including later calls after a

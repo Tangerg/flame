@@ -92,7 +92,7 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, 
 	if prepared.managed != nil {
 		captured := prepared.managed.installedObservation
 		observation = &captured
-		session, cleanupSession = captured.session, captured.retire
+		session, cleanupSession = prepared.managed.session, captured.withdraw
 	} else {
 		session, cleanupSession, err = dial(ctx, c.lifetime, c.client, prepared.server, prepared.oauth, handshake)
 	}

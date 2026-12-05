@@ -65,7 +65,7 @@ func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server,
 			return true, nil
 		}
 		if policy == connectForUse {
-			// A transport exit releases the process, never the original choice of collaborators.
+			// After the transport ends, the successor retains the original choice of collaborators.
 			if current != nil && current.attempt == nil && current.resume != nil && current.config.SameConnection(target) {
 				return true, current.resume
 			}

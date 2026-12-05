@@ -107,7 +107,7 @@ func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID, original
 	var backend *installedSession
 	if _, installed := name.Origin().Installation(); installed {
 		if original != nil {
-			backend, err = original.acquire(ctx)
+			backend, err = original.reconnect(ctx)
 		} else {
 			backend, err = p.installed.acquire(ctx, name)
 		}
@@ -229,7 +229,7 @@ func (p *Pool) SessionActor(ctx context.Context, id mcpserver.ID, expected *sdk.
 	if borrowed == nil || borrowed.managed == nil || borrowed.session != expected || borrowed.ctx.Err() != nil || ctx.Err() != nil {
 		return operation.Actor{}, ErrUnavailable
 	}
-	actor := borrowed.managed.projection.actor
+	actor := borrowed.managed.actor
 	installation, managed := id.Origin().Installation()
 	if !managed || actor.InstallationID() != installation || actor.Server() != id.Name() {
 		return operation.Actor{}, ErrUnavailable
