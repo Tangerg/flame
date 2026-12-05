@@ -57,13 +57,14 @@ tooltips handle their own Escape first. The archive list follows the workspace
 return path.
 
 Action feedback uses the current display locale, including after settlement.
-Saved-report titles normally display the capture minute in that locale. Reports
-of the same period with matching displayed minutes include seconds in their
-titles. If those times also match, the title includes the distinguishing
-report ID suffix, or the complete ID for matching suffixes. The archive,
-reader, deletion confirmation and saved feedback share the same title rule.
-Exact report identity shows the original ID and UTC bounds. Original error
-text appears as supplied.
+Archive rows display the period and localized interval from the accepted
+header's lower bound and capture time. The reader, deletion confirmation and
+saved feedback still use the capture time. All share the same precision rule:
+reports of the same period with matching displayed minutes include seconds;
+reports also matching at that precision include the distinguishing ID suffix
+or the full ID if the suffix matches. The archive does not open each report
+to obtain usage totals. Exact report identity shows the original ID and UTC
+bounds. Original error text appears as supplied.
 
 The archive admits one action before issuing any command. The initiating
 control names the waiting action, keeps keyboard focus and refuses repeated

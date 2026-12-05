@@ -359,13 +359,11 @@ function ReportTotals({
 export function ArchiveCatalog({
   archive,
   t,
-  fmt,
   titleFor,
   onOpen,
 }: {
   archive: ArchiveRead;
   t: Translate;
-  fmt: Formatters;
   titleFor: ReportTitleFor;
   onOpen(header: Header, opener: HTMLElement): void;
 }) {
@@ -401,12 +399,7 @@ export function ArchiveCatalog({
               key={header.id}
               onClick={(event) => onOpen(header, event.currentTarget)}
             >
-              <RecordSummary
-                title={titleFor(header, "row.title")}
-                description={t("row.description", {
-                  since: lowerBound(header, t, fmt),
-                })}
-              />
+              <RecordSummary title={titleFor(header, "row.title")} />
             </RecordButton>
           ))}
         </RecordGroup>

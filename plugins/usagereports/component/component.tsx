@@ -83,7 +83,6 @@ function Archive({ context, locale }: { context: BoundContext; locale: string })
         <ArchiveCatalog
           archive={catalog.read}
           t={t}
-          fmt={fmt}
           titleFor={titleFor}
           onOpen={catalog.open}
         />

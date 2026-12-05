@@ -8,6 +8,26 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Saved usage reports show a single captured interval (2026-12-06)
+
+Dark UI audit F26 reproduced with three reports saved from real Runtime
+accounting: two daily reports captured in the same minute and one
+weekly report spanning two months. The archive showed the capture
+time in its title and the lower bound on a separate Starts line. It
+now displays the localized interval in one row title using both accepted
+header timestamps. The original seconds and ID collision rule still
+distinguishes captures, and the reader retains the exact UTC bounds.
+List headers do not include accounting totals, so no totals are guessed
+and no per-row report requests were added.
+
+Chromium compared all three entries, opened each original report ID,
+and restored its trigger focus. The list fitted at 390 px. Signed
+Wails confirmed the Chinese date range, distinct seconds, and return
+focus after opening the actual weekly report, which contained one
+model attempt from a configured DeepSeek run. Web typecheck, feature
+boundaries, published ESM and module checks, and Runtime packaging
+passed.
+
 ## Schedule rows show the next firing before instructions (2026-12-06)
 
 Dark UI audit F25 reproduced with an actual future schedule in the
