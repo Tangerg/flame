@@ -21,17 +21,14 @@ import { formatRelative } from "@/lib/i18n/relativeTime";
 import { type WorkSession } from "@/features/navigation/public/workIndex";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { MoveToProjectDialog, useProjects } from "@/features/projects/public/projects";
-import {
-  sessionIsRunning,
-  sessionIsWaiting,
-  sessionNeedsAttention,
-} from "@/features/navigation/public/workIndex";
+import { sessionIsRunning, sessionIsWaiting } from "@/features/navigation/public/workIndex";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const sr = stylex.create({
   host: { position: "relative", userSelect: "none" },
   trailing: { display: "flex", flexShrink: 0, alignItems: "center", gap: space.s1_5 },
   favorite: { color: color.accentText },
   stamp: { lineHeight: 1, color: color.fgFaint, fontVariantNumeric: "tabular-nums" },
+  waiting: { color: color.fgMuted },
 });
 
 interface Props {
@@ -125,13 +122,14 @@ function SessionRowTrailing({
   status: string;
 }) {
   const running = sessionIsRunning(session);
+  if (!session.favorite && !running && !showTime) return null;
   return (
     <span {...stylex.props(sr.trailing)}>
       {session.favorite && (
         <Icon name="star" size="xs" className={stylex.props(sr.favorite).className} />
       )}
-      {sessionNeedsAttention(session) ? (
-        <StatusDot tone={running ? "running" : "waiting"} ring={running} label={status} />
+      {running ? (
+        <StatusDot tone="running" ring label={status} />
       ) : (
         showTime && <span {...stylex.props(sr.stamp, typeStep.uiXs)}>{when}</span>
       )}
@@ -175,6 +173,7 @@ export function SessionRow({
   const t = useT();
   const locale = useLocale();
   const attentionLabel = sessionAttention(t, session);
+  const waiting = sessionIsWaiting(session);
   const when = formatRelative(session.time);
   const accessibleStatus = attentionLabel ? `${attentionLabel} · ${when}` : when;
   const title = sessionDisplayTitle(t, session.title);
@@ -242,11 +241,12 @@ export function SessionRow({
         indent={indented ? "nested" : "none"}
         revealOverflow
         look="quiet"
+        detail={waiting ? <span {...stylex.props(sr.waiting)}>{attentionLabel}</span> : undefined}
         action={more}
         trailing={
           <SessionRowTrailing
             session={session}
-            showTime={showTime}
+            showTime={showTime && !waiting}
             when={when}
             status={accessibleStatus}
           />

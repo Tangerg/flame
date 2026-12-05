@@ -493,7 +493,7 @@
   "session.identity.copiedCwd": "已複製工作目錄",
   "session.identity.copyId": "複製工作階段 ID",
   "session.identity.copiedId": "已複製工作階段 ID",
-  "session.status.waiting": "等待輸入",
+  "session.status.waiting": "等你處理",
   "agent.loss.restart": "執行期間 Runtime 已停止，因此未儲存此次執行的結果。",
   "agent.loss.isolatedWorkspace": "此次執行的隔離工作區無法在重新啟動後保留。",
   "agent.loss.workspaceUnavailable": "此次執行的工作區已無法使用。",

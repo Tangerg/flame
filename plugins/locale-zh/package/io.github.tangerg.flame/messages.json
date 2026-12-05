@@ -524,7 +524,7 @@
   "session.identity.copiedCwd": "已复制工作目录",
   "session.identity.copyId": "复制会话 ID",
   "session.identity.copiedId": "已复制会话 ID",
-  "session.status.waiting": "等待输入",
+  "session.status.waiting": "等你处理",
   "agent.loss.restart": "运行期间 Runtime 已停止，因此未保存此次运行的结果。",
   "agent.loss.isolatedWorkspace": "此次运行的隔离工作区无法在重启后保留。",
   "agent.loss.workspaceUnavailable": "此次运行的工作区已不可用。",

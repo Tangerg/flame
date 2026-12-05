@@ -393,6 +393,23 @@ Escape returned to the updated trigger. Signed Wails also showed the full
 step and kept the reader focused across a real Plan revision. Plugin resource
 and module checks and the Runtime distribution build passed.
 
+## Sessions that need input say so in the Work Index (2026-12-05)
+
+Dark UI audit F15 reproduced with a waiting DeepSeek session: the Work Index
+only showed a filled dot to a sighted reader. A waiting row now names the
+required attention beneath its title, outside the trailing actions that trade
+places on hover and keyboard focus. Running keeps its ring; pinning still
+keeps its star. The existing attention projection is authoritative. It does
+not distinguish approvals from questions, so the row does not guess.
+
+Production Chromium showed a pinned session, a real active DeepSeek run and
+an actual waiting question together in grayscale with reduced motion. The
+selected waiting label measured 5.54:1 in dark and 6.88:1 in light and stayed
+inside the row at Interface size 18 while the menu opened and closed. A
+fresh, signed Wails build showed the localized **等你处理** under the waiting
+session title. Web typecheck, eight locales, bootstrap, production bundle and
+boundaries passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact
