@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ComponentPropsWithRef, type ReactNode } from "react";
+import { type ComponentPropsWithRef, type ReactNode, type Ref } from "react";
 import { ChevronRight } from "@flame/icons/react";
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 import { Button } from "./button";
@@ -87,6 +87,7 @@ const styles = stylex.create({
 export function Disclosure({
   title,
   label,
+  triggerRef,
   children,
   open,
   defaultOpen,
@@ -100,6 +101,7 @@ export function Disclosure({
   title: ReactNode;
   // Names the trigger when its visible title leans on the surrounding row, as in repeated lists.
   label?: string;
+  triggerRef?: Ref<HTMLButtonElement>;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -123,6 +125,7 @@ export function Disclosure({
     >
       <div data-focus-unit="" {...stylex.props(styles.header)}>
         <CollapsiblePrimitive.Trigger
+          ref={triggerRef}
           aria-label={label}
           render={
             <Button

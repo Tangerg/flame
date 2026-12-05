@@ -320,7 +320,9 @@ limits the editor measure so labels, fields and actions stay close on wide
 windows. Connection puts observed Runtime status above its endpoint fields.
 Remote registration uses those same fields and groups its name and known ID
 beneath them. Refused edits keep their input and focus the field that needs
-correction if the person is still at the submission.
+correction if the person is still at the submission. The package installation
+receipt leads back to the exact installed row. It keeps the current filter
+when that row already matches and reveals the row when review needs a new query.
 
 The Classic layout keeps the same regions without gaps or corners: the content
 card fills the window beside the drawer, the Dock attaches at a seam, and Settings

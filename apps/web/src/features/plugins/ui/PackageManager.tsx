@@ -1,7 +1,7 @@
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { checkRequest, pluginContract, RpcProtocolError } from "@flame/runtime-client";
 import { parseJSON } from "@frame/sdk/json";
-import { use, useRef, useState, type ReactNode, type RefObject } from "react";
+import { use, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { z } from "zod";
 import {
@@ -28,7 +28,9 @@ import {
   ContentVisibility,
   Disclosure,
   Facts,
+  FormField,
   Hang,
+  isImeKey,
   Metadata,
   ModalDialog,
   PanelSection,
@@ -131,6 +133,10 @@ function packagePresentation(installation: PluginInstallation, locale: string) {
   return { name, viewId: view ? packageScopedId(installation.id, view.id) : undefined };
 }
 
+function matchesPackageFilter(needle: string, name: string, packageName: string): boolean {
+  return [name, packageName].some((value) => value.toLowerCase().includes(needle));
+}
+
 // A failed refresh keeps the listed packages and offers a retry above them.
 function CatalogRefreshFailure({
   catalog,
@@ -172,6 +178,8 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const attention = use(SettingsFieldFocus);
   const installTrigger = useRef<HTMLButtonElement>(null);
   const sourceRef = useRef<HTMLInputElement>(null);
+  const installedTrigger = useRef<HTMLButtonElement>(null);
+  const revealOnClose = useRef(false);
   const [installIntent, setInstallIntent] = useState<"manual" | "field" | null>(null);
   if (attention?.key === REQUIRE_ISOLATION_FIELD && installIntent !== "field")
     setInstallIntent("field");
@@ -199,7 +207,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
   const install = () => {
-    if (!operations) return;
+    if (!operations || busy || !source.trim()) return;
     return run(async () => {
       const receipt = await operations.install({ source, isolated });
       if (operations.signal.aborted) return { ok: true };
@@ -208,6 +216,13 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
       await catalog.refetch();
       return { ok: true };
     }, t("packages.install"));
+  };
+  const showInstalled = () => {
+    if (!installedRelease || !installedName) return;
+    if (!matchesPackageFilter(needle, installedName, installedRelease.selected.name))
+      setFilter(installedName);
+    revealOnClose.current = true;
+    setInstallIntent(null);
   };
   return (
     <>
@@ -245,9 +260,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
                 onOpen: openable
                   ? (origin: HTMLElement) => openWorkspaceView(workspace, viewId, origin)
                   : undefined,
-                visible: [name, installation.selected.name].some((value) =>
-                  value.toLowerCase().includes(needle),
-                ),
+                visible: matchesPackageFilter(needle, name, installation.selected.name),
               };
             });
             const hasMatches = entries.some(({ visible }) => visible);
@@ -288,6 +301,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
                   {entries.map(({ installation, name, onOpen, visible }) => (
                     <ContentVisibility key={installation.id} visible={visible}>
                       <PackageRow
+                        triggerRef={installation.id === installedId ? installedTrigger : undefined}
                         hidden={!visible}
                         installation={installation}
                         name={name}
@@ -319,31 +333,44 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
         description={t("packages.trust")}
         closeLabel={t("common.close")}
         initialFocus={installIntent === "field" && operations && !busy ? false : sourceRef}
-        finalFocus={installTrigger}
+        finalFocus={() => {
+          const target = revealOnClose.current && visible ? installedTrigger.current : null;
+          revealOnClose.current = false;
+          // The dialog's focus restoration does not scroll the underlying list.
+          target?.scrollIntoView({ block: "nearest" });
+          return target ?? installTrigger.current ?? undefined;
+        }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void install();
+        }}
         footer={
           <Button
+            type="submit"
             variant="primary"
             pending={busy}
-            disabled={!source || !operations}
-            onClick={() => void install()}
+            disabled={!source.trim() || !operations}
           >
             {t("packages.install")}
           </Button>
         }
       >
-        <TextField
-          ref={sourceRef}
-          font="mono"
-          aria-label={t("packages.source")}
-          placeholder={t("packages.source")}
-          value={source}
-          onChange={(event) => {
-            reset();
-            setInstalled(undefined);
-            setDraft({ ...draft, source: event.target.value });
-          }}
-          pending={busy}
-        />
+        <FormField label={t("packages.source")}>
+          <TextField
+            ref={sourceRef}
+            font="mono"
+            value={source}
+            onChange={(event) => {
+              reset();
+              setInstalled(undefined);
+              setDraft({ ...draft, source: event.target.value });
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && isImeKey(event.nativeEvent)) event.preventDefault();
+            }}
+            pending={busy}
+          />
+        </FormField>
         <IsolationPreference
           checked={isolated}
           disabled={busy || !operations}
@@ -355,7 +382,16 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
         />
         {error && <SystemMessage variant="warning">{error}</SystemMessage>}
         {installedName && (
-          <SystemMessage>{t("packages.installed", { name: installedName })}</SystemMessage>
+          <SystemMessage
+            variant="success"
+            action={
+              installedRelease && !busy
+                ? { label: t("packages.showInstalled"), onClick: showInstalled }
+                : undefined
+            }
+          >
+            {t("packages.installed", { name: installedName })}
+          </SystemMessage>
         )}
       </ModalDialog>
     </>
@@ -424,6 +460,7 @@ function editContext(t: Translate, edit: PackageEdit): string {
 }
 
 function PackageRow({
+  triggerRef,
   hidden,
   installation,
   name,
@@ -431,6 +468,7 @@ function PackageRow({
   operations,
   refresh,
 }: {
+  triggerRef?: Ref<HTMLButtonElement>;
   hidden: boolean;
   installation: PluginInstallation;
   name: string;
@@ -453,6 +491,7 @@ function PackageRow({
     ? t(staged ? "packages.releasePaused" : "packages.releaseFollowing", { catalog: followCatalog })
     : t("packages.releasePinned");
   const enabled = installation.enabled;
+  const status = t(enabled ? "packages.enabled" : "packages.disabled");
   const { inputs, servers, skills } = installation.selected;
   const configurable = inputs.length + servers.length + skills.length > 0;
   const enablementLabel = enabled ? "packages.disable" : "packages.enable";
@@ -498,21 +537,20 @@ function PackageRow({
   return (
     <div hidden={hidden}>
       <Disclosure
+        triggerRef={triggerRef}
         variant="row"
         title={
           <RecordSummary
             title={name}
             status={
-              <Badge tone={enabled ? "success" : "neutral"}>
-                {t(enabled ? "packages.enabled" : "packages.disabled")}
-              </Badge>
+              <Badge tone={enabled ? "success" : "neutral"}>{status}</Badge>
             }
             description={identity.version || undefined}
           />
         }
         label={
           identity.version
-            ? t("packages.details.label", { name: identity.name, version: identity.version })
+            ? t("packages.details.label", { name, version: identity.version, status })
             : undefined
         }
         actions={

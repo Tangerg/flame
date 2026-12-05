@@ -11,7 +11,7 @@ export const en = {
   "packages.installedTitle": "Installed packages",
   "packages.refreshError.title": "Couldn’t refresh installed packages",
   "packages.refreshError.sub": "Showing the last loaded packages.",
-  "packages.details.label": "Release details for {{name}} {{version}}",
+  "packages.details.label": "Release details for {{name}} {{version}} · {{status}}",
   "packages.manifest": "Release manifest",
   "packages.actions": "Package actions",
   "packages.digest": "Release digest",
@@ -1004,8 +1004,8 @@ export const en = {
   "packages.stageContext":
     "Staging prepares a new release without changing the selected one. Select the staged release separately afterward.",
   "packages.save": "Save",
-  "packages.installed":
-    "Installed {{name}}. Review its release in Installed packages before enabling it.",
+  "packages.installed": "Installed {{name}}. Review the release before enabling it.",
+  "packages.showInstalled": "Show package",
   "packages.releaseUnavailable":
     "This release’s files failed verification, so its components are unavailable.",
   "packages.backendUnavailable": "Server “{{name}}” can’t start: its backend couldn’t be prepared.",
