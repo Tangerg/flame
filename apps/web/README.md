@@ -441,7 +441,9 @@ survive every command, and an unchanged checkpoint is not an edit, so recall kee
 its place. Composer key bindings receive submission only, never a text writer.
 Source changes remount with the captured checkpoint. A send receipt records the captured prompt in its Session’s input history.
 Composer clears the editor only while it still holds that submitted draft. In the focused editor,
-Enter inserts a newline, Mod+Enter submits, and Mod+ArrowUp/Down recalls history.
+Enter submits the draft, Shift+Enter inserts a newline, and Mod+Enter also submits.
+A highlighted suggestion or active input method has first use of Enter.
+Mod+ArrowUp/Down recalls history.
 When focus moves into the workspace, a retained editor selection still provides
 the return position. Native line breaks directed at that selection leave the draft intact.
 TanStack Hotkeys owns shortcut parsing, recording, matching and display. Commands

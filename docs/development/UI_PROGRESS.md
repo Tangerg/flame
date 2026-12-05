@@ -8,6 +8,23 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Enter sends the Composer draft (2026-12-06)
+
+In the live Workbench, Enter inserted a line break and issued zero Run
+commands. Enter now uses the same submission path as the Send button and
+Mod+Enter. Shift+Enter inserts a line break. Lexical's highlighted
+suggestion owns Enter ahead of submission, and repeating that held
+keypress leaves the selected reference in the draft. The existing
+composition guard also covers the send binding.
+
+Chromium selected a real workspace file, held Enter without starting a
+Run, and then sent an exact two-line draft with a separate Enter. The
+Runtime recorded one Run and DeepSeek completed it. In signed Wails,
+Return confirming an active Simplified Pinyin composition committed the
+input and left zero Runs. A later ordinary Return with the ABC input
+source submitted one Run and DeepSeek completed it. Web typecheck,
+workspace boundaries and the signed Desktop package passed.
+
 ## Generated sales commands name what they will do (2026-12-06)
 
 Dark UI audit F31 reproduced with the same two operations in a real

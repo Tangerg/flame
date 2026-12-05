@@ -34,10 +34,13 @@ import {
   $setSelection,
   BEFORE_INPUT_COMMAND,
   BLUR_COMMAND,
+  COMMAND_PRIORITY_BEFORE_EDITOR,
   COMMAND_PRIORITY_LOW,
   KEY_DOWN_COMMAND,
+  KEY_ENTER_COMMAND,
   PASTE_COMMAND,
   SKIP_SCROLL_INTO_VIEW_TAG,
+  mergeRegister,
   type PointType,
   type RangeSelection,
 } from "lexical";
@@ -151,8 +154,14 @@ function MenuPlacement({ anchor, children }: { anchor: HTMLElement; children: Re
       size({
         padding: MENU_GAP,
         apply({ availableWidth, availableHeight, elements }) {
-          elements.floating.style.setProperty("--composer-menu-width", `${Math.max(0, availableWidth)}px`);
-          elements.floating.style.setProperty("--composer-menu-height", `${Math.max(0, availableHeight)}px`);
+          elements.floating.style.setProperty(
+            "--composer-menu-width",
+            `${Math.max(0, availableWidth)}px`,
+          );
+          elements.floating.style.setProperty(
+            "--composer-menu-height",
+            `${Math.max(0, availableHeight)}px`,
+          );
         },
       }),
     ],
@@ -438,22 +447,35 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
       release();
     };
   }, [editor, access, draftKey]);
-  useEffect(
-    () =>
+  useEffect(() => {
+    const dispatchKeyBinding = (event: KeyboardEvent | null, command: "keyDown" | "enter") => {
+      if (!event || !visible || event.defaultPrevented || editor.isComposing() || isImeKey(event))
+        return false;
+
+      const key = composerKeyBindingKey(event);
+      if ((key === "Enter" ? "enter" : "keyDown") !== command) return false;
+
+      const binding = lookupExtensionByKey(COMPOSER_KEY_BINDING, key);
+      if (!binding) return false;
+      const handled = (key === "Enter" && event.repeat) || binding.handler({ submit, event });
+      if (handled) event.preventDefault();
+      return handled === true;
+    };
+
+    return mergeRegister(
       editor.registerCommand(
         KEY_DOWN_COMMAND,
-        (event) => {
-          if (!visible || editor.isComposing() || isImeKey(event)) return false;
-          const binding = lookupExtensionByKey(COMPOSER_KEY_BINDING, composerKeyBindingKey(event));
-          if (!binding) return false;
-          const handled = binding.handler({ submit, event });
-          if (handled) event.preventDefault();
-          return handled === true;
-        },
+        (event) => dispatchKeyBinding(event, "keyDown"),
         COMMAND_PRIORITY_LOW,
       ),
-    [editor, visible, submit],
-  );
+      // Let the typeahead accept its highlighted option before submitting the draft.
+      editor.registerCommand(
+        KEY_ENTER_COMMAND,
+        (event) => dispatchKeyBinding(event, "enter"),
+        COMMAND_PRIORITY_BEFORE_EDITOR,
+      ),
+    );
+  }, [editor, visible, submit]);
   useEffect(
     () =>
       editor.registerCommand(

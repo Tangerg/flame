@@ -12,6 +12,11 @@ interface ComposerKeyHandlers {
 export function composerKeyBindings(handlers: ComposerKeyHandlers): ComposerKeyBindingSpec[] {
   return [
     {
+      key: "Enter",
+      description: "composer.key.sendDesc",
+      handler: handlers.send,
+    },
+    {
       key: "Mod+Enter",
       description: "composer.key.sendDesc",
       handler: handlers.send,
