@@ -964,6 +964,7 @@
   "packages.realizationFailed": "No se pudieron cargar los temas de paquetes en esta ventana: {{reason}}",
   "packages.reviewedField": "«{{field}}» pertenece a la versión revisada y no se puede cambiar aquí.",
   "composer.models.error": "No se pudieron cargar los modelos.",
+  "composer.models.none": "No hay modelos disponibles",
   "composer.models.refresh": "Actualizar modelos",
   "callout.note": "Nota",
   "callout.tip": "Consejo",

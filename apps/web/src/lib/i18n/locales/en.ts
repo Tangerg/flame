@@ -1008,6 +1008,7 @@ export const en = {
   "packages.reviewedField":
     "“{{field}}” belongs to the reviewed release and can’t be changed here.",
   "composer.models.error": "Couldn’t load models.",
+  "composer.models.none": "No models available",
   "composer.models.refresh": "Refresh models",
   "callout.note": "Note",
   "callout.tip": "Tip",

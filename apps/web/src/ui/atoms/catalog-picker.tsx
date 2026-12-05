@@ -410,6 +410,28 @@ export function CatalogPicker({
   );
 }
 
+type CatalogFooterState = {
+  searchMiss: boolean;
+  clearSearch: () => void;
+};
+
+function RailCatalogFooter({
+  searching,
+  clearSearch,
+  render,
+}: {
+  searching: boolean;
+  clearSearch: () => void;
+  render: (state: CatalogFooterState) => ReactNode;
+}) {
+  const filteredItems = ComboboxPrimitive.useFilteredItems<CatalogPickerItem>();
+  return (
+    <div {...stylex.props(styles.railFooter)}>
+      {render({ searchMiss: searching && filteredItems.length === 0, clearSearch })}
+    </div>
+  );
+}
+
 export function RailCatalogPicker({
   groups,
   openAtGroupId,
@@ -429,7 +451,7 @@ export function RailCatalogPicker({
   groups: CatalogPickerGroup[];
   openAtGroupId?: string;
   feedback?: ReactNode;
-  footer?: ReactNode;
+  footer?: (state: CatalogFooterState) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -437,6 +459,10 @@ export function RailCatalogPicker({
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  const clearSearch = () => {
+    searchRef.current?.focus();
+    setQuery("");
+  };
   const searching = query.trim().length > 0;
   const active =
     groups.find((group) => group.id === groupId) ??
@@ -525,7 +551,7 @@ export function RailCatalogPicker({
                   listRef={listRef}
                   placeholder={placeholder}
                   clearLabel={clearLabel}
-                  onClear={() => setQuery("")}
+                  onClear={clearSearch}
                   ring={false}
                 />
               </div>
@@ -549,7 +575,9 @@ export function RailCatalogPicker({
               </ComboboxPrimitive.List>
             </div>
           </div>
-          {footer && <div {...stylex.props(styles.railFooter)}>{footer}</div>}
+          {footer && (
+            <RailCatalogFooter searching={searching} clearSearch={clearSearch} render={footer} />
+          )}
         </ComboboxPrimitive.Root>
       </Popover.Content>
     </Popover.Root>

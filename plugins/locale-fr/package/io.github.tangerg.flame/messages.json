@@ -964,6 +964,7 @@
   "packages.realizationFailed": "Impossible de charger les thèmes des paquets dans cette fenêtre : {{reason}}",
   "packages.reviewedField": "« {{field}} » appartient à la version examinée et ne peut pas être modifié ici.",
   "composer.models.error": "Impossible de charger les modèles.",
+  "composer.models.none": "Aucun modèle disponible",
   "composer.models.refresh": "Actualiser les modèles",
   "callout.note": "Remarque",
   "callout.tip": "Conseil",

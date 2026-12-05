@@ -938,6 +938,7 @@
   "packages.realizationFailed": "Paket-Designs konnten in diesem Fenster nicht geladen werden: {{reason}}",
   "packages.reviewedField": "„{{field}}“ gehört zum geprüften Release und kann hier nicht geändert werden.",
   "composer.models.error": "Modelle konnten nicht geladen werden.",
+  "composer.models.none": "Keine Modelle verfügbar",
   "composer.models.refresh": "Modelle aktualisieren",
   "callout.note": "Hinweis",
   "callout.tip": "Tipp",

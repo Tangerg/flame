@@ -912,6 +912,7 @@
   "packages.realizationFailed": "此窗口无法加载插件主题：{{reason}}",
   "packages.reviewedField": "“{{field}}”属于已审阅的版本，不能在这里修改。",
   "composer.models.error": "无法加载模型。",
+  "composer.models.none": "暂无可用模型",
   "composer.models.refresh": "刷新模型列表",
   "callout.note": "说明",
   "callout.tip": "提示",

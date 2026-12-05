@@ -912,6 +912,7 @@
   "packages.realizationFailed": "此視窗無法載入外掛主題：{{reason}}",
   "packages.reviewedField": "「{{field}}」屬於已審閱的版本，無法在此修改。",
   "composer.models.error": "無法載入模型。",
+  "composer.models.none": "沒有可用的模型",
   "composer.models.refresh": "重新整理模型清單",
   "callout.note": "說明",
   "callout.tip": "提示",

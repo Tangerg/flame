@@ -123,6 +123,8 @@ export function ModelPicker() {
   const workspace = useWorkspace();
   const { data: catalog, isPending, isError, isFetching, refetch } = useModelCatalog();
   const models = catalog?.models;
+  const readFailed = isError || Boolean(catalog?.failures.length);
+  const emptyCatalog = models?.length === 0 && !readFailed;
   const setModel = useSetComposerModelPreference();
   const selection = useSelectedModelSelection();
   const selected = selection?.model;
@@ -160,13 +162,13 @@ export function ModelPicker() {
       label={t("composer.switchModel")}
       placeholder={t("composer.model.search.placeholder")}
       emptyLabel={
-        catalog === undefined
-          ? isPending
-            ? t("common.loading")
-            : null
-          : !models?.length && catalog.failures.length > 0
-            ? null
-            : t("composer.model.search.empty")
+        isPending
+          ? t("common.loading")
+          : emptyCatalog
+            ? t("composer.models.none")
+            : models?.length
+              ? t("composer.model.search.empty")
+              : null
       }
       feedback={
         isError ? (
@@ -179,23 +181,37 @@ export function ModelPicker() {
           ))
         )
       }
-      footer={
-        <FormActions label={t("composer.switchModel")}>
-          {models?.length === 0 && (
+      footer={({ searchMiss, clearSearch }) => {
+        const clear = searchMiss && Boolean(models?.length) && !readFailed;
+        return (
+          <FormActions label={t("composer.switchModel")}>
+            {emptyCatalog && (
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={() => openWorkspaceSettingsPane(workspace, providersPane)}
+              >
+                {t("providers.setup.action")}
+              </Button>
+            )}
             <Button
-              variant="ghost"
+              variant={clear || readFailed ? "soft" : "ghost"}
               size="sm"
-              onClick={() => openWorkspaceSettingsPane(workspace, providersPane)}
+              pending={!clear && isFetching}
+              onClick={clear ? clearSearch : () => void refetch()}
             >
-              {t("providers.setup.action")}
+              {!clear && <Icon name="loop" size="sm" />}
+              {t(
+                clear
+                  ? "common.clearSearch"
+                  : readFailed
+                    ? "common.retry"
+                    : "composer.models.refresh",
+              )}
             </Button>
-          )}
-          <Button variant="ghost" size="sm" pending={isFetching} onClick={() => void refetch()}>
-            <Icon name="loop" size="sm" />
-            {t("composer.models.refresh")}
-          </Button>
-        </FormActions>
-      }
+          </FormActions>
+        );
+      }}
       clearLabel={t("common.clearSearch")}
       onSelect={(item) => {
         const model = modelsByItemId.get(item.id);

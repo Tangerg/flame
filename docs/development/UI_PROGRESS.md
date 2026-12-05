@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Model search recovers according to what failed (2026-12-05)
+
+Dark UI audit F21 reproduced against the configured DeepSeek model list:
+a miss offered **Refresh models** as its only written action. The rail
+picker now uses the combobox's actual filtered results to substitute
+**Clear search** after a successful read with no matches. Clearing
+returns focus to the search field and restores the list without a
+request. A catalog read failure offers **Retry**, and a successfully
+read empty catalog says no models are available and offers provider setup.
+
+The production browser verified keyboard clear and Escape return, then
+received an actual Runtime refusal on the scoped model read. Retry
+reloaded the DeepSeek choices and kept focus. A separate credential-free
+Runtime showed the empty catalog and opened Model providers after its
+installed settings pane registered. Signed Wails cleared a miss in
+Chinese, selected DeepSeek, and received the real `MODEL-PICKER-OK`
+reply. Web typecheck, all eight locales, bootstrap projections, module
+boundaries and the production bundle passed.
+
 ## Compact Settings gives one page the window (2026-12-05)
 
 Dark UI audit F20 reproduced with interface size 18: at 390 × 844 the

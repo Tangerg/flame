@@ -912,6 +912,7 @@
   "packages.realizationFailed": "このウィンドウでパッケージテーマを読み込めませんでした：{{reason}}",
   "packages.reviewedField": "「{{field}}」はレビュー済みのリリースに属するため、ここでは変更できません。",
   "composer.models.error": "モデルを読み込めませんでした。",
+  "composer.models.none": "利用できるモデルはありません",
   "composer.models.refresh": "モデル一覧を更新",
   "callout.note": "注記",
   "callout.tip": "ヒント",

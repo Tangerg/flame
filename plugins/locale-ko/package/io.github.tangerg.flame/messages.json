@@ -912,6 +912,7 @@
   "packages.realizationFailed": "이 창에서 패키지 테마를 불러오지 못했습니다: {{reason}}",
   "packages.reviewedField": "“{{field}}”은(는) 검토한 릴리스에 속하므로 여기서 변경할 수 없습니다.",
   "composer.models.error": "모델을 불러올 수 없습니다.",
+  "composer.models.none": "사용할 수 있는 모델이 없습니다",
   "composer.models.refresh": "모델 목록 새로 고침",
   "callout.note": "참고",
   "callout.tip": "팁",
