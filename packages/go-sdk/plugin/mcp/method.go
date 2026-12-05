@@ -17,13 +17,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type methodParams[T any] struct {
-	sdk.ParamsBase
-	Input     T         `json:"input"`
-	CommandID CommandID `json:"commandId,omitempty"`
-	inputJSON framevalue.JSON
-}
-
 type Command[T any] struct {
 	ID        CommandID
 	Input     T
@@ -39,44 +32,6 @@ type requestInputKey struct{}
 func RequestInput(ctx context.Context) (framevalue.JSON, error) {
 	value, _ := ctx.Value(requestInputKey{}).(framevalue.JSON)
 	return value, value.Validate()
-}
-
-func (p methodParams[T]) MarshalJSON() ([]byte, error) {
-	input := p.inputJSON
-	if input.Validate() != nil {
-		var err error
-		input, err = framevalue.EncodeJSON(p.Input)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return json.Marshal(struct {
-		sdk.ParamsBase
-		Input     framevalue.JSON `json:"input"`
-		CommandID CommandID       `json:"commandId,omitzero"`
-	}{p.ParamsBase, input, p.CommandID})
-}
-
-func (p *methodParams[T]) UnmarshalJSON(data []byte) error {
-	var wire struct {
-		sdk.ParamsBase
-		Input     jsontext.Value `json:"input"`
-		CommandID CommandID      `json:"commandId,omitzero"`
-	}
-	if err := json.Unmarshal(data, &wire, json.RejectUnknownMembers(true)); err != nil {
-		return err
-	}
-	if wire.CommandID != "" {
-		if err := wire.CommandID.Validate(); err != nil {
-			return err
-		}
-	}
-	input, admitted, err := decodeMethodInput[T](wire.Input)
-	if err != nil {
-		return err
-	}
-	*p = methodParams[T]{ParamsBase: wire.ParamsBase, Input: input, CommandID: wire.CommandID, inputJSON: admitted}
-	return nil
 }
 
 func decodeMethodInput[T any](data jsontext.Value) (T, framevalue.JSON, error) {
@@ -96,9 +51,8 @@ func decodeMethodInput[T any](data jsontext.Value) (T, framevalue.JSON, error) {
 
 type methodResult[T any] struct {
 	sdk.ResultBase
-	Value     *T                 `json:"value,omitzero"`
-	Failure   *framecall.Refusal `json:"failure,omitzero"`
-	valueJSON jsontext.Value
+	Value   *T                 `json:"value,omitzero"`
+	Failure *framecall.Refusal `json:"failure,omitzero"`
 }
 
 func (r *methodResult[T]) UnmarshalJSON(data []byte) error {
@@ -112,20 +66,30 @@ func (r *methodResult[T]) UnmarshalJSON(data []byte) error {
 	}
 	var value *T
 	if len(decoded.Value) != 0 {
-		if string(decoded.Value) == jsonNull {
-			switch reflect.TypeFor[T]().Kind() {
-			case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface:
-			default:
-				return errors.New("plugin: result value is not nullable")
-			}
-		}
-		value = new(T)
-		if err := json.Unmarshal(decoded.Value, value, json.RejectUnknownMembers(true), framevalue.Numbers()); err != nil {
+		result, err := decodeResultValue[T](decoded.Value)
+		if err != nil {
 			return err
 		}
+		value = &result
 	}
-	*r = methodResult[T]{ResultBase: decoded.ResultBase, Value: value, Failure: decoded.Failure, valueJSON: decoded.Value}
+	*r = methodResult[T]{ResultBase: decoded.ResultBase, Value: value, Failure: decoded.Failure}
 	return nil
+}
+
+func decodeResultValue[T any](data jsontext.Value) (T, error) {
+	var result T
+	if string(data) == jsonNull {
+		switch reflect.TypeFor[T]().Kind() {
+		case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface:
+		default:
+			return result, errors.New("plugin: result value is not nullable")
+		}
+	}
+	if err := json.Unmarshal(data, &result, json.RejectUnknownMembers(true), framevalue.Numbers()); err != nil {
+		var zero T
+		return zero, err
+	}
+	return result, nil
 }
 
 type Classifier func(err error) (code string, refused bool)

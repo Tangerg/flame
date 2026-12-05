@@ -59,23 +59,23 @@ func mutate[P, R any](ctx context.Context, c *connector, method *frame.Method, i
 		return zero, pluginstorage.ErrCommandUnconfirmed
 	}
 	value, outcomeErr := call(ctx, input)
-	if outcomeErr == nil {
-		encoded, err := framevalue.EncodeJSON(value)
-		if err != nil {
-			return zero, err
-		}
-		if err := method.ValidateOutput(encoded.Bytes()); err != nil {
-			return zero, err
-		}
-	}
+	return settleWriteReply(ctx, prepared, method, value, outcomeErr)
+}
+
+func settleWriteReply[R any](ctx context.Context, command *pluginstorage.PreparedCommand, method *frame.Method, value R, outcomeErr error) (R, error) {
+	var zero R
 	reply, err := pluginmcp.EncodeReply(value, outcomeErr, classify)
 	if err != nil {
 		return zero, err
 	}
-	if err := prepared.SettleExternal(ctx, reply.Bytes(), nil); err != nil {
+	result, replyErr := decodeWriteReply[R](method, reply.Bytes())
+	if outcomeErr == nil && replyErr != nil {
+		return zero, replyErr
+	}
+	if err := command.SettleExternal(ctx, reply.Bytes(), nil); err != nil {
 		return zero, err
 	}
-	return decodeWriteReply[R](method, reply.Bytes())
+	return result, replyErr
 }
 
 type toolReceiptReader func(context.Context, pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error)

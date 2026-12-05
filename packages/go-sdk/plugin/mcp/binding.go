@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -58,14 +57,14 @@ func (b *Binding) ValidateInput(ctx context.Context, input framevalue.JSON) erro
 	return nil
 }
 
-func (b *Binding) invoke(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (*methodResult[jsontext.Value], error) {
+func (b *Binding) invoke(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (jsontext.Value, error) {
 	if b != nil && len(b.method.Descriptor().Stream) != 0 {
 		return nil, errors.New("plugin: streaming method requires streaming delivery")
 	}
 	return b.invokeMode(ctx, id, input, meta)
 }
 
-func (b *Binding) invokeMode(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (*methodResult[jsontext.Value], error) {
+func (b *Binding) invokeMode(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (jsontext.Value, error) {
 	params, err := b.invocationParams(ctx, id, input, meta)
 	if err != nil {
 		return nil, err
@@ -74,13 +73,14 @@ func (b *Binding) invokeMode(ctx context.Context, id CommandID, input framevalue
 	if err != nil {
 		return nil, err
 	}
-	if _, err := result.value(b.method.Name()); err != nil {
+	value, err := result.value(b.method.Name())
+	if err != nil {
 		return nil, err
 	}
-	if err := b.method.ValidateOutput(result.valueJSON); err != nil {
+	if err := b.method.ValidateOutput(value); err != nil {
 		return nil, fmt.Errorf("plugin: %s output: %w", b.method.Name(), err)
 	}
-	return result, nil
+	return value, nil
 }
 
 func (b *Binding) invocationParams(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (*invokeParams, error) {
@@ -110,14 +110,11 @@ func (b *Binding) Invoke(ctx context.Context, id CommandID, input framevalue.JSO
 }
 
 func (b *Binding) InvokeWithMetadata(ctx context.Context, id CommandID, input framevalue.JSON, metadata sdk.ParamsBase) (framevalue.JSON, error) {
-	if b != nil && len(b.method.Descriptor().Stream) != 0 {
-		return framevalue.JSON{}, errors.New("plugin: streaming method requires streaming delivery")
-	}
 	result, err := b.invoke(ctx, id, input, metadata)
 	if err != nil {
 		return framevalue.JSON{}, err
 	}
-	return framevalue.ParseJSON(result.valueJSON)
+	return framevalue.ParseJSON(result)
 }
 
 func (b *Binding) ReadReceipt(ctx context.Context, id CommandID, input framevalue.JSON) (framevalue.JSON, bool, error) {
@@ -143,16 +140,4 @@ func (b *Binding) ReadReceipt(ctx context.Context, id CommandID, input framevalu
 	}
 	admitted, err := framevalue.ParseJSON(value)
 	return admitted, err == nil, err
-}
-
-func decodeBoundResult[R any](result *methodResult[jsontext.Value]) (*methodResult[R], error) {
-	data, err := json.Marshal(result)
-	if err != nil {
-		return nil, err
-	}
-	var typed methodResult[R]
-	if err := json.Unmarshal(data, &typed, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
-	}
-	return &typed, nil
 }

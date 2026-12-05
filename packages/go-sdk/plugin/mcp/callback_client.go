@@ -111,17 +111,14 @@ func CallHost[P, R any](ctx context.Context, ref CallbackRef, method *Method[P, 
 	if err := json.Unmarshal(body, &result, json.RejectUnknownMembers(true)); err != nil {
 		return zero, err
 	}
-	if _, err := result.value(method.Name()); err != nil {
-		return zero, err
-	}
-	if err := method.contract.ValidateOutput(result.valueJSON); err != nil {
-		return zero, fmt.Errorf("plugin: callback output: %w", err)
-	}
-	typed, err := decodeBoundResult[R](&result)
+	value, err := result.value(method.Name())
 	if err != nil {
 		return zero, err
 	}
-	return typed.value(method.Name())
+	if err := method.contract.ValidateOutput(value); err != nil {
+		return zero, fmt.Errorf("plugin: callback output: %w", err)
+	}
+	return decodeResultValue[R](value)
 }
 
 func setCallbackInvocation(request *http.Request, ctx context.Context) error {

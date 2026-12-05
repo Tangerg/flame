@@ -191,14 +191,7 @@ func (c *connector) publishAuthorizedIssue(ctx context.Context, key string, admi
 		return zero, pluginstorage.ErrCommandUnconfirmed
 	}
 	result, outcomeErr := c.sendApprovedIssueDelivery(ctx, work, authorize)
-	reply, err := pluginmcp.EncodeReply(result, outcomeErr, classify)
-	if err != nil {
-		return zero, err
-	}
-	if err := prepared.SettleExternal(ctx, reply.Bytes(), nil); err != nil {
-		return zero, err
-	}
-	return decodeWriteReply[wire.IssueDeliveryReceipt](method, reply.Bytes())
+	return settleWriteReply(ctx, prepared, method, result, outcomeErr)
 }
 
 func (c *connector) checkIssueApproval(ctx context.Context, work issueDeliveryRecord, issue wire.Issue) error {

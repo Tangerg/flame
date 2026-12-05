@@ -102,8 +102,9 @@ func (m *Method[P, R]) bind(classify Classifier, handler func(context.Context, *
 			return nil, err
 		}
 		value, operationErr := handler(ctx, session, command)
+		var encoded jsontext.Value
 		if operationErr == nil {
-			encoded, err := json.Marshal(value)
+			encoded, err = json.Marshal(value)
 			if err != nil {
 				return nil, err
 			}
@@ -111,19 +112,7 @@ func (m *Method[P, R]) bind(classify Classifier, handler func(context.Context, *
 				return nil, fmt.Errorf("plugin: %s output: %w", contract.Name(), err)
 			}
 		}
-		outcome, err := reply(value, operationErr, classify)
-		if err != nil {
-			return nil, err
-		}
-		data, err := json.Marshal(outcome)
-		if err != nil {
-			return nil, err
-		}
-		var result methodResult[jsontext.Value]
-		if err := json.Unmarshal(data, &result, json.RejectUnknownMembers(true)); err != nil {
-			return nil, err
-		}
-		return &result, nil
+		return reply(encoded, operationErr, classify)
 	}}
 }
 
@@ -138,52 +127,18 @@ func validateMethodInput[P any](contract *frame.Method) func(jsontext.Value) err
 }
 
 func (m *Method[P, R]) Call(ctx context.Context, session *sdk.ClientSession, input P) (R, error) {
-	var zero R
-	if m.contract.Kind() != frame.Query {
-		return zero, errors.New("plugin: command requires a logical identity")
-	}
-	return m.call(ctx, session, &methodParams[P]{Input: input})
+	return m.inSession(session).Call(ctx, input)
 }
 
 func (m *Method[P, R]) CallCommand(ctx context.Context, session *sdk.ClientSession, id CommandID, input P) (R, error) {
-	var zero R
-	if m.contract.Kind() != frame.Command {
-		return zero, errQueryCommandIdentity
-	}
-	if err := id.Validate(); err != nil {
-		return zero, err
-	}
-	return m.call(ctx, session, &methodParams[P]{Input: input, CommandID: id})
+	return m.inSession(session).CallCommand(ctx, id, input)
 }
 
-func (m *Method[P, R]) call(ctx context.Context, session *sdk.ClientSession, params *methodParams[P]) (R, error) {
-	var zero R
-	if session == nil {
-		return zero, errClientSessionRequired
-	}
-	binding := &Binding{session: session, method: m.contract}
-	return m.callBinding(ctx, binding, params)
-}
-
-func (m *Method[P, R]) callBinding(ctx context.Context, binding *Binding, params *methodParams[P]) (R, error) {
-	var zero R
-	input, err := framevalue.EncodeJSON(params.Input)
-	if err != nil {
-		return zero, err
-	}
-	wire, err := binding.invoke(ctx, params.CommandID, input, params.ParamsBase)
-	if err != nil {
-		return zero, err
-	}
-	result, err := decodeBoundResult[R](wire)
-	if err != nil {
-		return zero, err
-	}
-	return result.value(m.Name())
+func (m *Method[P, R]) inSession(session *sdk.ClientSession) *BoundMethod[P, R] {
+	return &BoundMethod[P, R]{binding: &Binding{session: session, method: m.contract}}
 }
 
 type BoundMethod[P, R any] struct {
-	method  *Method[P, R]
 	binding *Binding
 }
 
@@ -198,7 +153,7 @@ func (m *Method[P, R]) Bind(capability *CapabilityBinding) (*BoundMethod[P, R], 
 	if m.contract.Identity() != binding.Contract() {
 		return nil, errors.New("plugin: typed method differs from capability contract")
 	}
-	return &BoundMethod[P, R]{method: new(*m), binding: binding}, nil
+	return &BoundMethod[P, R]{binding: binding}, nil
 }
 
 func (m *BoundMethod[P, R]) Call(ctx context.Context, input P) (R, error) {
@@ -207,21 +162,37 @@ func (m *BoundMethod[P, R]) Call(ctx context.Context, input P) (R, error) {
 
 func (m *BoundMethod[P, R]) CallWithMetadata(ctx context.Context, input P, metadata sdk.ParamsBase) (R, error) {
 	var zero R
-	if m.method.contract.Kind() != frame.Query {
+	if m.binding.method.Kind() != frame.Query {
 		return zero, errors.New("plugin: command requires a logical identity")
 	}
-	return m.method.callBinding(ctx, m.binding, &methodParams[P]{Input: input, ParamsBase: metadata})
+	return m.call(ctx, "", input, metadata)
 }
 
 func (m *BoundMethod[P, R]) CallCommand(ctx context.Context, id CommandID, input P) (R, error) {
 	var zero R
-	if m.method.contract.Kind() != frame.Command {
+	if m.binding.method.Kind() != frame.Command {
 		return zero, errQueryCommandIdentity
 	}
 	if err := id.Validate(); err != nil {
 		return zero, err
 	}
-	return m.method.callBinding(ctx, m.binding, &methodParams[P]{Input: input, CommandID: id})
+	return m.call(ctx, id, input, sdk.ParamsBase{})
+}
+
+func (m *BoundMethod[P, R]) call(ctx context.Context, id CommandID, input P, metadata sdk.ParamsBase) (R, error) {
+	var zero R
+	if m.binding.session == nil {
+		return zero, errClientSessionRequired
+	}
+	admitted, err := framevalue.EncodeJSON(input)
+	if err != nil {
+		return zero, err
+	}
+	raw, err := m.binding.invoke(ctx, id, admitted, metadata)
+	if err != nil {
+		return zero, err
+	}
+	return decodeResultValue[R](raw)
 }
 
 func (m *BoundMethod[P, R]) ReadReceipt(ctx context.Context, id CommandID, input P) (R, bool, error) {
@@ -242,40 +213,29 @@ func (m *BoundMethod[P, R]) ReadReceipt(ctx context.Context, id CommandID, input
 }
 
 func admitCommand[P any](ctx context.Context, contract *frame.Method, wire *invokeParams) (context.Context, Command[P], error) {
-	encoded, err := json.Marshal(struct {
-		sdk.ParamsBase
-		Input     jsontext.Value `json:"input"`
-		CommandID CommandID      `json:"commandId,omitzero"`
-	}{wire.ParamsBase, wire.Input, wire.CommandID})
+	input, admitted, err := decodeMethodInput[P](wire.Input)
 	if err != nil {
 		return ctx, Command[P]{}, err
 	}
-	var params methodParams[P]
-	if err := json.Unmarshal(encoded, &params, json.RejectUnknownMembers(true)); err != nil {
-		return ctx, Command[P]{}, err
-	}
-	if params.inputJSON.Validate() != nil {
-		return ctx, Command[P]{}, errors.New("plugin: method input is required")
-	}
-	if contract.Kind() == frame.Query && params.CommandID != "" {
+	if contract.Kind() == frame.Query && wire.CommandID != "" {
 		return ctx, Command[P]{}, errQueryCommandIdentity
 	}
 	if contract.Kind() == frame.Command {
-		if err := params.CommandID.Validate(); err != nil {
+		if err := wire.CommandID.Validate(); err != nil {
 			return ctx, Command[P]{}, err
 		}
 	}
-	if err := contract.ValidateInput(params.inputJSON); err != nil {
+	if err := contract.ValidateInput(admitted); err != nil {
 		return ctx, Command[P]{}, fmt.Errorf("plugin: %s input: %w", contract.Name(), err)
 	}
-	ctx = context.WithValue(ctx, requestInputKey{}, params.inputJSON)
-	ctx, err = bindInvocationMetadata(ctx, params.Meta, contract)
+	ctx = context.WithValue(ctx, requestInputKey{}, admitted)
+	ctx, err = bindInvocationMetadata(ctx, wire.Meta, contract)
 	if err != nil {
 		return ctx, Command[P]{}, err
 	}
-	ctx, err = bindCallbackMetadata(ctx, params.Meta)
+	ctx, err = bindCallbackMetadata(ctx, wire.Meta)
 	if err != nil {
 		return ctx, Command[P]{}, err
 	}
-	return ctx, Command[P]{ID: params.CommandID, Input: params.Input, inputJSON: params.inputJSON}, nil
+	return ctx, Command[P]{ID: wire.CommandID, Input: input, inputJSON: admitted}, nil
 }

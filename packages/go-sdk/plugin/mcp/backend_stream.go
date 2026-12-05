@@ -73,7 +73,7 @@ func invokeBackendStream(ctx context.Context, session *sdk.ServerSession, method
 			return nil, err
 		}
 		if value.Kind == streamResult {
-			return &methodResult[jsontext.Value]{Value: new(value.Value), valueJSON: value.Value}, nil
+			return &methodResult[jsontext.Value]{Value: new(value.Value)}, nil
 		}
 		if value.Kind != streamChunk || index == ^uint64(0) {
 			return nil, errors.New("plugin: invalid backend stream ordering")
@@ -109,7 +109,7 @@ func (chunk pendingChunk) acknowledge(ctx context.Context, consumed bool, invoca
 }
 
 type streamCompletion struct {
-	reply *methodResult[jsontext.Value]
+	value jsontext.Value
 	err   error
 }
 
@@ -117,13 +117,13 @@ func (c streamCompletion) result(maximum int64) (jsontext.Value, error) {
 	if c.err != nil {
 		return nil, c.err
 	}
-	if c.reply == nil {
+	if c.value == nil {
 		return nil, ErrStreamUnconfirmed
 	}
-	if int64(len(c.reply.valueJSON)) > maximum {
+	if int64(len(c.value)) > maximum {
 		return nil, errors.New("plugin: stream final result exceeds response capacity")
 	}
-	return c.reply.valueJSON, nil
+	return c.value, nil
 }
 
 func (b *Binding) streamReceiver(call context.Context, chunks chan<- pendingChunk, limits CallbackLimits) (Callback, error) {
@@ -194,8 +194,8 @@ func (b *Binding) StreamWithMetadata(ctx context.Context, callbacks *Callbacks, 
 		done := make(chan struct{})
 		var completion streamCompletion
 		go func() {
-			reply, err := b.invokeMode(call, id, input, metadata)
-			completion = streamCompletion{reply: reply, err: err}
+			value, err := b.invokeMode(call, id, input, metadata)
+			completion = streamCompletion{value: value, err: err}
 			close(done)
 		}()
 

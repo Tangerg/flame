@@ -104,11 +104,7 @@ func readReceipt(ctx context.Context, binding *Binding, id CommandID, method str
 	if err != nil {
 		return nil, false, err
 	}
-	result, err := decodeBoundResult[Receipt](wire)
-	if err != nil {
-		return nil, false, err
-	}
-	receipt, err := result.value(ReceiptMethod)
+	receipt, err := decodeResultValue[Receipt](wire)
 	if err != nil {
 		return nil, false, err
 	}

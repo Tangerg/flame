@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -22,6 +23,24 @@ type callbackParentInput struct {
 	Callback CallbackRef `json:"callback"`
 	Value    int64       `json:"value"`
 }
+
+// Each encoding samples the counter. The receiver must see the reading
+// used to validate this reply.
+type callbackCounter struct{ read func() int64 }
+
+func (callbackCounter) JSONSchemaModel() any { return int64(0) }
+
+func (c callbackCounter) MarshalJSON() ([]byte, error) { return json.Marshal(c.read()) }
+
+func (c *callbackCounter) UnmarshalJSON(data []byte) error {
+	var reading int64
+	if err := json.Unmarshal(data, &reading); err != nil {
+		return err
+	}
+	c.read = func() int64 { return reading }
+	return nil
+}
+
 type callbackOwnerKey struct{}
 
 func callbackTestMethod(t *testing.T, target string) *Method[callbackInput, int64] {
@@ -99,9 +118,13 @@ func TestCallbackBackendProcess(t *testing.T) {
 		os.Exit(1)
 	}
 	method := callbackTestMethod(t, "captured")
-	err = errors.Join(testMethod[callbackInput, int64](t, "test.backend/inner", frame.Query).RegisterServer(backend, nil, func(_ context.Context, _ *sdk.ServerSession, command Command[callbackInput]) (int64, error) {
-		input := command.Input
-		return input.Value + 10, nil
+	err = errors.Join(testMethod[callbackInput, callbackCounter](t, "test.backend/inner", frame.Query).RegisterServer(backend, nil, func(_ context.Context, _ *sdk.ServerSession, command Command[callbackInput]) (callbackCounter, error) {
+		next := command.Input.Value + 10
+		return callbackCounter{read: func() int64 {
+			reading := next
+			next++
+			return reading
+		}}, nil
 	}), testMethod[callbackParentInput, int64](t, "test.backend/outer", frame.Query).RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command Command[callbackParentInput]) (int64, error) {
 		input := command.Input
 		return CallHost(ctx, input.Callback, method, "", callbackInput{input.Value})
@@ -148,7 +171,11 @@ func TestPublicCallbacksAreReentrantThroughARealHeadlessBackend(t *testing.T) {
 		if ctx.Value(callbackOwnerKey{}) != "captured parent" {
 			return 0, errors.New("nested origin/parent changed")
 		}
-		return testMethod[callbackInput, int64](t, "test.backend/inner", frame.Query).Call(ctx, session, command.Input)
+		counter, err := testMethod[callbackInput, callbackCounter](t, "test.backend/inner", frame.Query).Call(ctx, session, command.Input)
+		if err != nil {
+			return 0, err
+		}
+		return counter.read(), nil
 	})
 	if err != nil {
 		t.Fatal(err)
