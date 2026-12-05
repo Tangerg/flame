@@ -703,6 +703,9 @@ preserves the accessible title in the content.
 
 Use FormField for one named input and FormGroup or FormSection for related
 controls. Keep field feedback with its input as the container narrows.
+Compact preference and shortcut rows keep the label and control together when
+their content fits. A wider control wraps inside the row and stays aligned with
+the trailing edge.
 A focused invalid field in a reader reveals its inline error when both fit.
 A routine editor starts on its field. A destructive confirmation starts on Cancel and
 identifies the exact object affected. Use the Button hierarchy that matches the

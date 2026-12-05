@@ -3,13 +3,13 @@ import { type ReactNode } from "react";
 import { type as typeStep, rowInset } from "@flame/ui/tokens.stylex";
 import { color, layout, weight } from "@flame/ui/tokens.stylex";
 import { settingStyles as ss } from "@/ui/settings/settingStyles";
+
+const compact = "@container (max-width: 35rem)";
 const styles = stylex.create({
   row: {
-    display: "grid",
-    gridTemplateColumns: {
-      default: "var(--setting-row-columns, minmax(0, 1fr) auto)",
-      "@container (max-width: 35rem)": "minmax(0, 1fr)",
-    },
+    display: { default: "grid", [compact]: "flex" },
+    gridTemplateColumns: "var(--setting-row-columns, minmax(0, 1fr) auto)",
+    flexWrap: "wrap",
     columnGap: layout.sectionGap,
     rowGap: layout.contentGap,
     paddingInline: rowInset.inline,
@@ -20,15 +20,13 @@ const styles = stylex.create({
   },
   top: { alignItems: "flex-start" },
   centre: { alignContent: "center", alignItems: "center" },
-  copy: { minWidth: 0, overflowWrap: "anywhere" },
+  copy: { flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" },
   name: { color: color.fg, fontWeight: weight.medium },
   control: {
     minWidth: 0,
     maxWidth: "100%",
-    justifySelf: {
-      default: "var(--setting-row-control-align, end)",
-      "@container (max-width: 35rem)": "stretch",
-    },
+    justifySelf: "var(--setting-row-control-align, end)",
+    marginInlineStart: { default: null, [compact]: "auto" },
   },
 });
 

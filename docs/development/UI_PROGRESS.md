@@ -8,6 +8,23 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Compact Settings rows wrap when their controls need room (2026-12-06)
+
+The compact Settings row uses the label and control's intrinsic widths. A
+short control stays beside its label, while a wider control takes its own
+line. At 390 px the 14 Appearance rows took 940 px in total, down from
+1,297 px. Three controls needed their own line. Font smoothing took 56 px,
+down from 85 px. The classic navigation seam met the header in both themes.
+
+At 320 px and interface size 18, the page fit and the switch stayed beside
+its label. Keyboard shortcuts kept short key combinations beside their
+action. Escape canceled recording and returned focus to its trigger.
+Opening Settings with Command+Comma and closing it restored the Composer
+draft and focus, then Enter sent the draft to the configured DeepSeek
+provider. Signed Wails exercised the Chinese Appearance controls at
+desktop width. The 94 Web contract tests, typecheck, source boundaries,
+presentation projections and desktop package passed.
+
 ## Narrow toolbars keep the session title readable (2026-12-06)
 
 The browser positions the sidebar control at the reading gutter. The
