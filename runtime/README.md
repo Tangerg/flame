@@ -713,8 +713,7 @@ migration. Use a fresh data directory when upgrading.
   over HTTP/SSE. Both enter one Delivery Endpoint for validation, capabilities,
   command identity, invocation lifetime, Application calls and error/event projection.
 - `protocol` owns binding-neutral requests, responses, events and validation.
-  [`contract/API_REFERENCE.md`](contract/API_REFERENCE.md) and the generated
-  manifest, OpenRPC and schema are projections of the operation catalog.
+  The [Runtime contract references](docs/README.md) are projections of the operation catalog.
 - [Frame](https://github.com/Tangerg/frame) owns the Host, process driver and runner,
   Browser executions, Uses, lifetimes and release storage. `frame` owns
   neutral method/schema identity. Flame's `plugin/contract` owns product capability

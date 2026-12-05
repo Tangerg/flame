@@ -153,12 +153,16 @@ async function generateRuntimeContract(repository, env) {
     }
     go(["generate", "./protocol"], "sdk/go");
     const contractgen = join(temporary, "contractgen");
+    const manifest = join(sourceRoot, "out/runtime/contract/manifest.json");
+    await mkdir(dirname(manifest), { recursive: true });
     go(["build", "-o", contractgen, "./cmd/contractgen"], "runtime");
     run(
       contractgen,
       [
         "--out",
         join(sourceRoot, "runtime/contract"),
+        "--manifest",
+        manifest,
         "--validator",
         validator,
         "--ts",

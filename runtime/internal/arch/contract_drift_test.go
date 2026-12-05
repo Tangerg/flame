@@ -4,7 +4,6 @@ import (
 	json "encoding/json/v2"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -21,23 +20,21 @@ func readArtifact(t *testing.T, dir, name string) []byte {
 }
 
 func TestProtocolVersionAgreesEverywhere(t *testing.T) {
-	root := moduleRoot(t)
+	contract := filepath.Join(moduleRoot(t), "contract")
 
-	var manifest struct {
-		ProtocolVersion string `json:"protocolVersion"`
+	var openRPC struct {
+		Info struct {
+			Version string `json:"version"`
+		} `json:"info"`
 	}
-	raw, err := os.ReadFile(filepath.Join(root, "contract", "manifest.json"))
-	if err != nil {
-		t.Fatalf("read manifest: %v", err)
+	if err := json.Unmarshal(readArtifact(t, contract, "openrpc.json"), &openRPC); err != nil {
+		t.Fatalf("decode OpenRPC: %v", err)
 	}
-	if unmarshalErr := json.Unmarshal(raw, &manifest); unmarshalErr != nil {
-		t.Fatalf("decode manifest: %v", unmarshalErr)
-	}
-	if manifest.ProtocolVersion != protocol.Version {
-		t.Errorf("manifest protocol %q != code %q", manifest.ProtocolVersion, protocol.Version)
+	if openRPC.Info.Version != protocol.Version {
+		t.Errorf("OpenRPC protocol %q != code %q", openRPC.Info.Version, protocol.Version)
 	}
 
-	samples, err := filepath.Glob(filepath.Join(root, "contract", "samples", "*.json"))
+	samples, err := filepath.Glob(filepath.Join(contract, "samples", "*.json"))
 	if err != nil {
 		t.Fatalf("glob canonical samples: %v", err)
 	}
@@ -63,14 +60,12 @@ func TestProtocolVersionAgreesEverywhere(t *testing.T) {
 	}
 }
 
-var protocolVersionKeys = []string{"protocolVersion"}
-
 func collectProtocolVersions(node any) []string {
 	switch typed := node.(type) {
 	case map[string]any:
 		var out []string
 		for key, value := range typed {
-			if version, ok := value.(string); ok && slices.Contains(protocolVersionKeys, key) {
+			if version, ok := value.(string); ok && key == "protocolVersion" {
 				out = append(out, version)
 				continue
 			}

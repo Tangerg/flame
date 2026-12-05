@@ -26,6 +26,7 @@ var (
 
 func main() {
 	out := flag.String("out", ".", "directory for generated artifacts; empty writes only requested projections")
+	manifestFile := flag.String("manifest", "", "file for the operation manifest")
 	validator := flag.String("validator", "", "generated Go wire validator file")
 	ts := flag.String("ts", "", "directory the TypeScript protocol binding is written to; skipped when empty")
 	clientValues := flag.String("client-values", "", "file for consumer-neutral client scalar contracts; skipped when empty")
@@ -37,7 +38,7 @@ func main() {
 
 	err := writeGoBindings(*localBinding, *remoteBinding)
 	if err == nil {
-		err = run(*out, *validator, *ts, *sampleSource, *clientValues)
+		err = run(*out, *validator, *ts, *sampleSource, *clientValues, *manifestFile)
 	}
 	if err == nil && *toolCategoryFixture != "" {
 		err = writeToolCategoryFixture(*toolCategoryFixture)
@@ -48,7 +49,7 @@ func main() {
 	}
 }
 
-func run(dir, validator, tsDir, sampleDir, clientValuesFile string) error {
+func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string) error {
 	if tsDir != "" && sampleDir == "" {
 		return fmt.Errorf("canonical sample directory is required with TypeScript output")
 	}
@@ -65,6 +66,11 @@ func run(dir, validator, tsDir, sampleDir, clientValuesFile string) error {
 	}
 	if dir != "" {
 		if err := writeContractArtifacts(dir, registry, shapes, walked, built); err != nil {
+			return err
+		}
+	}
+	if manifestFile != "" {
+		if err := writeJSON(manifestFile, built); err != nil {
 			return err
 		}
 	}
@@ -87,7 +93,6 @@ func writeContractArtifacts(dir string, registry *delivery.Registry, shapes *dis
 		name    string
 		content any
 	}{
-		{"manifest.json", built},
 		{schemaBundleFile, newBundle(walked)},
 		{"openrpc.json", newOpenRPC(registry, shapes, walked)},
 	} {
