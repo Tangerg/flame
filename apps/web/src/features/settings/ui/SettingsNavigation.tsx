@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { clsx } from "clsx";
 import {
   color,
+  edge,
   font,
   leading,
   motion,
@@ -76,8 +76,17 @@ const styles = stylex.create({
     minHeight: 0,
     minWidth: 0,
     flexDirection: "column",
-    backgroundColor: surface.surface,
+    backgroundColor: "var(--app-drawer-surface)",
     backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
+  },
+  wideRail: {
+    position: "relative",
+    zIndex: 1,
+    boxShadow: {
+      default: null,
+      ":is([data-layout='classic'] *)":
+        "var(--app-pane-split-end) var(--color-border-strong), var(--app-pane-wash-end) var(--seam-wash)",
+    },
   },
   railInset: { paddingInline: "var(--density-navigation-gutter)" },
   header: { paddingBlock: space.s4 },
@@ -104,13 +113,17 @@ const styles = stylex.create({
     backgroundColor: {
       default: "transparent",
       ":hover": "transparent",
-      ":is([data-active])": surface.navCurrent,
-      ":is([data-active]):hover": surface.navCurrent,
+      ":is([data-active])": surface.elevated,
+      ":is([data-active]):hover": surface.elevated,
+    },
+    boxShadow: {
+      default: null,
+      ":is([data-active])": "var(--shadow-control)",
     },
     paddingInline: space.s2,
     textAlign: "start",
     fontFamily: font.sans,
-    fontWeight: weight.regular,
+    fontWeight: { default: weight.regular, ":is([data-active])": weight.medium },
     lineHeight: leading.tight,
     color: color.fg,
     transitionProperty: "background-color",
@@ -126,14 +139,17 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
   },
   next: { color: color.fgFaint },
-  highlight: { borderRadius: radius.row },
+  highlight: {
+    borderRadius: radius.row,
+    opacity: { default: 1, ":is([data-active] *)": 0 },
+  },
   page: {
     gridColumn: 2,
     gridRow: 1,
     minHeight: 0,
     minWidth: 0,
     // Clip scrolling content before the reserved inset focus perimeter.
-    borderWidth: "2px",
+    borderWidth: edge.focusInset,
     borderStyle: "solid",
     borderColor: "transparent",
     overflowY: "auto",
@@ -322,7 +338,11 @@ export function SettingsNavigation({
     reveal.current?.();
   }, [activeId]);
 
-  const rail = stylex.props(styles.rail, compact && styles.compactBody, detail && styles.inactive);
+  const rail = stylex.props(
+    styles.rail,
+    compact ? styles.compactBody : styles.wideRail,
+    detail && styles.inactive,
+  );
   const railItems = results ?? (
     <HoverTrack>
       {groups.map((group) => (
@@ -353,13 +373,7 @@ export function SettingsNavigation({
             </span>
           </div>
         )}
-        <div
-          ref={railRef}
-          data-split-side={compact ? undefined : "end"}
-          inert={detail || undefined}
-          {...rail}
-          className={clsx(rail.className, !compact && "pane-split")}
-        >
+        <div ref={railRef} data-slot="settings-rail" inert={detail || undefined} {...rail}>
           <div {...stylex.props(styles.railInset, styles.header)}>{railHeader}</div>
           {!tabbed ? (
             <nav {...stylex.props(styles.list, styles.railInset)} aria-label={ariaLabel}>

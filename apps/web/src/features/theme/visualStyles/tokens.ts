@@ -63,7 +63,6 @@ type VisualStyleTokenName =
   | "app-card-edge"
   | "app-island-gap"
   | "app-island-radius"
-  | "app-pane-split"
   | "app-pane-split-end"
   | "app-header-edge"
   | "app-pane-wash"
@@ -150,7 +149,6 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "app-card-edge": "inset 0.5px 0 0 0",
   "app-island-gap": "calc(var(--spacing) * 2)",
   "app-island-radius": "var(--shape-bubble)",
-  "app-pane-split": "inset 0.5px 0 0 0",
   "app-pane-split-end": "inset -0.5px 0 0 0",
   "app-header-edge": "inset 0 -0.5px 0 0",
   "app-pane-wash": "inset 12px 0 12px -6px",

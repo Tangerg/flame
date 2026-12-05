@@ -200,9 +200,10 @@ those roles rather than drawing their own region boundaries.
 - **Classic** has no islands: the reading plane meets the drawer at one
   `--app-card-edge` in `border-strong`, emphasised while the sidebar rail is
   aimed at, and an attached Dock takes the end-side `--app-pane-wash` seam.
-- **Internal seams** use the style-owned half-pixel `--app-pane-split` and its
-  end variant. Classic uses `--app-header-edge` under the toolbar. Region
-  separation takes `border-strong`; a bar inside a region takes `border`.
+- **Internal seams** in Classic use the style-owned half-pixel
+  `--app-pane-split-end` beside the Settings navigation and
+  `--app-header-edge` under the toolbar. Region separation takes
+  `border-strong`; a bar inside a region takes `border`.
   At 2x, half a pixel is one device pixel.
 - **Controls** — text fields, chips and the composer — have a real border.
   Focus uses the shared focus treatment, not a second decorative edge.
@@ -313,7 +314,10 @@ The drawer's own inset supplies that gap beside an expanded drawer. In wide
 windows the system controls, session actions and Dock tabs share one toolbar
 line. The conversation and Dock each have their own work surface when both
 are open. A full-pane view uses one surface, and Settings places its
-navigation and editor together below the title.
+navigation and editor together below the title. A fill change marks the edge
+between them, and a raised selection marks the current category. Settings
+limits the editor measure so labels, fields and actions stay close on wide
+windows.
 
 The Classic layout keeps the same regions without gaps or corners: the content
 card fills the window beside the drawer, the Dock attaches at a seam, and Settings

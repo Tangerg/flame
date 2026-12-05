@@ -425,11 +425,6 @@ body:has([data-slot="notification-toast"])
   inherits: false;
   initial-value: transparent;
 }
-@property --split-boundary {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
-}
 @property --composer-ring {
   syntax: "<color>";
   inherits: false;
@@ -702,22 +697,6 @@ body:has([data-slot="notification-toast"])
     var(--window-controls-gutter) + var(--window-sidebar-control-span) - var(--island-inset, 0px)
   );
 }
-.pane-split {
-  position: relative;
-  z-index: 1;
-  --split-boundary: var(--color-border-strong);
-  box-shadow:
-    var(--app-pane-split) var(--split-boundary),
-    var(--app-pane-wash) var(--seam-wash);
-  transition: box-shadow var(--polish-fast);
-}
-
-.pane-split[data-split-side="end"] {
-  box-shadow:
-    var(--app-pane-split-end) var(--split-boundary),
-    var(--app-pane-wash-end) var(--seam-wash);
-}
-
 .agent-dock-row {
   position: relative;
 }

@@ -8,6 +8,28 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Settings navigation and forms share a quieter surface (2026-12-06)
+
+The Settings navigation takes the window canvas color, and a raised tab
+identifies the open category. The Islands layout uses the change of fill
+at the editor edge. Classic draws the original seam. The shared Settings
+frame gives the editor a 48 rem measure. At 1360 px the pane shortened
+from 896 to 768 px and the connection URL field from 860 to 732 px.
+
+Chromium verified the selected tab in both themes, arrow navigation
+between categories and the full keyboard shortcuts pane. At 390 px,
+Back restored the category focus and search opened the exact Font
+smoothing switch with focus. Closing Settings restored the waiting
+Composer draft. A real DeepSeek run completed after the compact return.
+Signed Wails in Chinese showed Appearance and the ready connection;
+a fresh packaged Runtime also served the updated model-catalog hint.
+After main moved the Go SDK in `d2852d6aa`, the integrated Desktop and
+Runtime packages rebuilt and the settings journey passed again on a fresh
+profile with the configured DeepSeek provider. The old isolated profile
+failed during plugin restore. Its stored feedback schema names
+`packages/go-sdk/extension`, while the generated contract now names
+`sdk/go/extension`. The old profile was retained for upgrade diagnosis.
+
 ## The Composer names the model it uses (2026-12-06)
 
 A live DeepSeek session recorded `deepseek-chat` while the provider catalog
