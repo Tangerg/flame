@@ -13,9 +13,9 @@ Flame is an agent product with a Go Runtime, a terminal CLI, and one React appli
 | `apps/web/`                        | Shared Browser/Wails product UI                                            |
 | `apps/desktop/`                    | Native Wails host and macOS packaging                                      |
 | `packages/go-sdk/`                 | Flame Go contracts, remote client and product-specific plugin author APIs  |
-| `packages/runtime-client/`         | `@flame/runtime-client`, generated wire projection and client              |
-| `packages/backend-sdk/`            | `@flame/backend-sdk`, TypeScript backend authoring API                     |
-| `packages/component-sdk/`          | `@flame/component-sdk`, installed React component authoring API            |
+| `sdk/typescript/client/`           | `@flame/runtime-client`, generated wire projection and client              |
+| `sdk/typescript/backend/`          | `@flame/backend-sdk`, TypeScript backend authoring API                     |
+| `sdk/typescript/component/`        | `@flame/component-sdk`, installed React component authoring API            |
 | `packages/local-runtime/`          | Process roots, token handoff and companion-distribution lookup             |
 | `packages/ui/`, `packages/icons/`  | Shared controls/tokens and authored optical icon masters                   |
 | `plugins/`                         | First-party backend/component/package sources and plugin build tools       |

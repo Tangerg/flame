@@ -160,7 +160,7 @@ Resource acquisition is joined by the connection generation; a late lease is
 closed before retirement completes. Failed acquisition can be requested again,
 while an attempted ESM evaluation stays window-owned even when it fails.
 
-See the independently installable [composition example](../../examples/plugins/composition/README.md)
+See the independently installable [composition example](../../../examples/plugins/composition/README.md)
 for two-way contribution, collection, selection and actual decoration. The new
 `component`, `compose` and `saveFile` fields are required on custom `ComponentContext` hosts;
 rebuild those hosts and this SDK together. Existing Runtime storage formats are

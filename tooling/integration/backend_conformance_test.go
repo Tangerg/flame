@@ -90,7 +90,7 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	packageDirectory := filepath.Join(distribution, "package with 空格")
-	build := exec.CommandContext(t.Context(), "node", filepath.Join(root, "packages/backend-sdk/testing/build.mjs"), packageDirectory)
+	build := exec.CommandContext(t.Context(), "node", filepath.Join(root, "sdk/typescript/backend/testing/build.mjs"), packageDirectory)
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build backend: %s: %v", output, err)
 	}

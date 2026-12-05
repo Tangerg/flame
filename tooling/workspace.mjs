@@ -34,6 +34,7 @@ async function generateRuntimeContract(repository, env) {
   const temporary = await mkdtemp(join(tmpdir(), "flame-contract-source-"));
   try {
     const sourceRoot = await realpath(repository);
+    const typescriptSDK = join(sourceRoot, "sdk/typescript");
     const validator = join(sourceRoot, wireValidator);
     const enumVocabulary = join(sourceRoot, wireEnumVocabulary);
     const overlay = join(temporary, "sources.json");
@@ -72,9 +73,9 @@ async function generateRuntimeContract(repository, env) {
         "--node-release",
         "../local-runtime/node-release.json",
         "--out",
-        "../backend-sdk/src/protocol.generated.json",
+        join(typescriptSDK, "backend/src/protocol.generated.json"),
         "--mcp-out",
-        "../backend-sdk/src/mcp/protocol.generated.json",
+        join(typescriptSDK, "backend/src/mcp/protocol.generated.json"),
       ],
       "packages/go-sdk",
     );
@@ -161,7 +162,7 @@ async function generateRuntimeContract(repository, env) {
         "--validator",
         validator,
         "--ts",
-        join(sourceRoot, "packages/runtime-client"),
+        join(typescriptSDK, "client"),
         "--client-values",
         join(sourceRoot, "apps/web/src/foundation/protocolValues.generated.ts"),
         "--tool-category-fixture",

@@ -21,8 +21,8 @@ This guide uses the following package names:
 
 Use the ordinary MCP SDK server and transport. Frame's process driver and runner
 own installed process execution; the Flame author package creates no supervisor.
-React components use [`component-sdk`](../../component-sdk/README.md).
-TypeScript authors use [`@flame/backend-sdk/mcp`](../../backend-sdk/README.md) for MCP business bindings and [`@flame/backend-sdk`](../../backend-sdk/README.md) for Flame
+React components use [`component-sdk`](../../../sdk/typescript/component/README.md).
+TypeScript authors use [`@flame/backend-sdk/mcp`](../../../sdk/typescript/backend/README.md) for MCP business bindings and [`@flame/backend-sdk`](../../../sdk/typescript/backend/README.md) for Flame
 collaborators and Tool receipts. The MCP binding is an explicit subpath of the backend SDK; Frame is imported directly for exact JSON and lifetimes.
 
 ## MCP metadata

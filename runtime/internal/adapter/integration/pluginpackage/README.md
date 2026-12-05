@@ -67,7 +67,7 @@ their own existing transports outside this package adapter.
 The component compiler writes `modules.generated.json` from its actual output,
 including static imports, dynamic chunks and exports. Authoring checks the closed
 local graph and its exact shared specifiers. One versioned native Host module
-profile is defined in `packages/component-sdk/runtime-profile.json`; generated
+profile is defined in `sdk/typescript/component/runtime-profile.json`; generated
 Go, TypeScript and build projections consume that original fact. The native
 profile is not a portable ABI or a claim about physical interpreter bytes.
 

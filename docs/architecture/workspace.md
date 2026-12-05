@@ -22,8 +22,11 @@ Application imports in Runtime and CLI are checked against their inward
 dependency rules using the packages selected by the Go toolchain.
 
 Root npm workspaces own one lock. Exported author projects select their own
-dependencies and locks. `module-candidates.json` maps an already selected module
-version to immutable source; each dependent `go.mod` alone selects its version.
+dependencies and locks. `sdk/typescript` keeps the Runtime client and the
+component and backend authoring packages together. Each package has independent
+exports and installs by its npm name. `module-candidates.json` maps an already
+selected module version to immutable source; each dependent `go.mod` alone
+selects its version.
 The coordinator freezes its own source and recursively reads dependencies from
 those pinned module commits, then writes standard Go module artifacts. It never
 uses a mutable checkout to replace a published candidate.

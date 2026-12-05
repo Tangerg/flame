@@ -813,7 +813,7 @@ point resolution does not invent another composition or business-state owner.
 ## Components and resources
 
 Packages publish ordinary prebuilt ESM exports using the public
-[`@flame/component-sdk`](../packages/component-sdk/README.md) and shared UI modules. Components
+[`@flame/component-sdk`](../sdk/typescript/component/README.md) and shared UI modules. Components
 may be content-only or bind a same-release callable contribution. Workspace,
 Session, action, file and Tool-result placements use one component/resource path.
 The first-party catalog and independent Reviews author use this same entrance.

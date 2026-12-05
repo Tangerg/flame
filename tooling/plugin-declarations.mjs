@@ -5,7 +5,7 @@ import { pluginManifestName, readPackageManifest } from "./plugins/build.mjs";
 export async function projectDeclarationProtocols(repository) {
   const projection = join(
     repository,
-    "packages/backend-sdk/src/mcp/protocol.generated.json",
+    "sdk/typescript/backend/src/mcp/protocol.generated.json",
   );
   const protocol = JSON.parse(await readFile(projection, "utf8"))?.constants
     ?.protocol;

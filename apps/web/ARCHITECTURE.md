@@ -29,7 +29,7 @@ current ownership and dependency structure.
 | `src/foundation/`                | Consumer-neutral scalar contracts, including exact sequence values                                                                            |
 | `src/styles/`                    | Product stylesheets and application palette defaults                                                                                          |
 | `src/test/`, `lab/`              | Test setup and explicit visual-fixture composition                                                                                            |
-| `../../packages/runtime-client/` | Generated wire contract and reusable HTTP/SSE client                                                                                          |
+| `../../sdk/typescript/client/` | Generated wire contract and reusable HTTP/SSE client                                                                                          |
 | `../../packages/icons/`          | Original icon geometry, optical masters, SVG exports, and React components                                                                    |
 
 There is no graphical-client copy of the protocol implementation and no global

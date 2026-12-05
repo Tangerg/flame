@@ -139,16 +139,16 @@ try {
   let scripts;
   if (component || managed) {
     const packageDirectories = [
-      "packages/runtime-client",
+      "sdk/typescript/client",
       ...(component
         ? [
             "assets/brand",
             "packages/icons",
             "packages/ui",
-            "packages/component-sdk",
+            "sdk/typescript/component",
           ]
         : []),
-      ...(managed ? ["packages/backend-sdk"] : []),
+      ...(managed ? ["sdk/typescript/backend"] : []),
     ];
     // Ignored build residue is invisible to the Git comparison. Packing in the
     // frozen tree keeps it outside the SDK artifacts.

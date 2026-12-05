@@ -30,7 +30,7 @@ func usageReportsPackageWithBackendFixture(t *testing.T, fixture string) string 
 		t.Fatal(err)
 	}
 	entry := filepath.Join("../testsupport/testdata", fixture)
-	build := exec.CommandContext(t.Context(), "node", "../../../packages/backend-sdk/testing/build.mjs", filepath.Join(source, "backend"), entry)
+	build := exec.CommandContext(t.Context(), "node", "../../../sdk/typescript/backend/testing/build.mjs", filepath.Join(source, "backend"), entry)
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build usage reports fixture: %s: %v", output, err)
 	}

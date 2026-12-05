@@ -28,7 +28,7 @@ import (
 
 func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *testing.T) {
 	source := t.TempDir()
-	build := exec.CommandContext(t.Context(), "node", "../../../packages/backend-sdk/testing/build.mjs", source, "../../../runtime/internal/testsupport/testdata/managed-backend.ts")
+	build := exec.CommandContext(t.Context(), "node", "../../../sdk/typescript/backend/testing/build.mjs", source, "../../../runtime/internal/testsupport/testdata/managed-backend.ts")
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build managed fixture: %s: %v", output, err)
 	}

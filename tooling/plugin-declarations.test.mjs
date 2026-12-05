@@ -15,7 +15,7 @@ test("projects the compiled protocol only onto manifest-selected declarations", 
   };
   try {
     await write(
-      "packages/backend-sdk/src/mcp/protocol.generated.json",
+      "sdk/typescript/backend/src/mcp/protocol.generated.json",
       '{"constants":{"protocol":"compiled-protocol"}}',
     );
     const resources = "plugins/provider/package";
