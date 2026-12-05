@@ -101,15 +101,14 @@ func (p *Pool) restoreSourceTools(use *BorrowedSession, source mcpserver.ID, des
 	if _, err := p.SessionActor(use.Context(), source, use.Session()); err != nil {
 		return err
 	}
-	config := ServerConfig{Server: descriptor}
 	fingerprint, err := use.SourceFingerprint()
 	if err != nil {
 		return err
 	}
-	if fingerprint != config.AuthorityFingerprint() {
+	if fingerprint != descriptor.AuthorityFingerprint() {
 		return plugin.ErrStale
 	}
-	candidates, err := sourceTools(use.Context(), nil, config, use.Session())
+	candidates, err := sourceTools(use.Context(), nil, descriptor, use.Session())
 	if err != nil {
 		return err
 	}

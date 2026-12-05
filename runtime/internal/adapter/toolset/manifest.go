@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	oteltool "github.com/Tangerg/scope/otel/tool"
 )
@@ -149,12 +148,7 @@ func (m *manifestBuilder) builtIn(executable toolcontract.Tool) toolcontract.Too
 		m.err = err
 		return executable
 	}
-	identified, err := WithIdentity(executable, ref, framevalue.Digest{})
-	if err != nil {
-		m.err = err
-		return executable
-	}
-	return identified
+	return builtInTool{Tool: executable, ref: ref}
 }
 
 type namedRemoteTool struct {
@@ -192,7 +186,7 @@ func (m *manifestBuilder) bindModelNames() error {
 			if err != nil {
 				return err
 			}
-			name := ref.NameForCatalog(conflicts)
+			name := ref.NameForCatalog(conflicts[ref])
 			if other, found := assigned[name]; found {
 				return fmt.Errorf("toolset: duplicate published name %q for %s and %s", name, other, ref)
 			}

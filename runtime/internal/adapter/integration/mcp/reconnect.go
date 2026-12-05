@@ -11,20 +11,16 @@ import (
 )
 
 func (c *connections) configure(attempt *attempt, prepared *launch) error {
-	cfg := &prepared.config
+	cfg := prepared.server
 	c.mu.Lock()
 	if err := c.cancellationErr(attempt.ctx); !c.currentAttempt(attempt) || err != nil {
 		c.mu.Unlock()
 		return errors.Join(errConnectionSuperseded, err)
 	}
 	target := attempt.target
-	oauth := reusableOAuth(target.config, cfg.Server, target.oauth)
-	if oauth == nil {
-		oauth = cfg.oauth
-	}
+	oauth := reusableOAuth(target.config, cfg, target.oauth)
 	target.oauth = oauth
-	target.config = cfg.Server.Clone()
-	cfg.oauth = oauth
+	target.config = cfg.Clone()
 	c.mu.Unlock()
 
 	if grant, ok := cfg.OAuthTarget(); ok && oauth == nil {
@@ -40,8 +36,8 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 		}
 		target.oauth = oauth
 		c.mu.Unlock()
-		cfg.oauth = oauth
 	}
+	prepared.oauth = oauth
 	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeSeconds.Duration(), nil)
 }
 
@@ -55,10 +51,7 @@ func reusableOAuth(current, candidate mcpserver.Server, handler oauthAuthorizati
 }
 
 func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) {
-	cfg := &prepared.config
-	if cfg.oauth != nil {
-		return errors.New("mcp: explicit authorization cannot supply an OAuth handler")
-	}
+	cfg := prepared.server
 	target, _ := cfg.OAuthTarget()
 	c.mu.Lock()
 	if err := c.cancellationErr(attempt.ctx); !c.currentAttempt(attempt) || err != nil {
@@ -66,7 +59,7 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		return errors.Join(errConnectionSuperseded, err)
 	}
 	if attempt.target.session == nil {
-		attempt.target.config = cfg.Server.Clone()
+		attempt.target.config = cfg.Clone()
 		attempt.target.oauth = nil
 	}
 	c.mu.Unlock()
@@ -101,7 +94,7 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, 
 		observation = &captured
 		session, cleanupSession = captured.session, captured.retire
 	} else {
-		session, cleanupSession, err = dial(ctx, c.lifetime, c.client, prepared.config, handshake)
+		session, cleanupSession, err = dial(ctx, c.lifetime, c.client, prepared.server, prepared.oauth, handshake)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -120,9 +113,9 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, 
 
 func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, handshake time.Duration, signIn *authorizationAttemptHandler) error {
 	if signIn != nil {
-		prepared.config.oauth = signIn
+		prepared.oauth = signIn
 	}
-	cfg := prepared.config
+	cfg := prepared.server
 	session, owned, catalogVersion, err := c.adoptLaunchSession(ctx, prepared, handshake)
 	step := mcpserver.FailureConnection
 	var verifiedTools []Executable
@@ -165,7 +158,7 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	target.attempt = nil
 	switch {
 	case err == nil:
-		c.connectLocked(attempt, session, owned, cfg, verifiedTools, catalogVersion)
+		c.connectLocked(attempt, session, owned, prepared, verifiedTools, catalogVersion)
 		c.publishToolsLocked(target.id)
 	case target.session == nil:
 		target.fail(err, step)
@@ -184,15 +177,16 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	return err
 }
 
-func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession, owned *ownedSession, cfg ServerConfig, tools []Executable, catalogVersion uint64) {
+func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession, owned *ownedSession, prepared *launch, tools []Executable, catalogVersion uint64) {
+	cfg := prepared.server
 	target := attempt.target
 	previous := target.session
 	target.markConnected(session, tools, catalogVersion)
 	if !cfg.OnDemand && owned != nil && owned.toolChanges != nil {
 		c.watchToolChangesLocked(session, owned, cfg)
 	}
-	target.config = cfg.Server.Clone()
-	target.oauth = cfg.oauth
+	target.config = cfg.Clone()
+	target.oauth = prepared.oauth
 	c.retireSessionLocked(previous)
 }
 

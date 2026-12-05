@@ -27,7 +27,8 @@ const (
 type launchSource func(context.Context, mcpserver.ID, *installedObservation) (*launch, error)
 
 type launch struct {
-	config  ServerConfig
+	server  mcpserver.Server
+	oauth   oauthAuthorization
 	managed *installedSession
 }
 
@@ -226,10 +227,10 @@ func (a *attempt) connect() (err error) {
 		}
 		err = errors.Join(closeErr, err)
 	}()
-	if prepared.config.ID() != a.target.id {
+	if prepared.server.ID() != a.target.id {
 		return errors.New("mcp: connection configuration source changed identity")
 	}
-	if !a.plan.accepts(prepared.config.Server) {
+	if !a.plan.accepts(prepared.server) {
 		return a.plan.superseded
 	}
 	return a.plan.launch(c, a, prepared)

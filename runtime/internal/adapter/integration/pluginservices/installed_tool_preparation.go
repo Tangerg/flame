@@ -38,20 +38,20 @@ func NewInstalledToolPreparation(config InstalledToolPreparationConfig) (mcp.Ins
 		return nil, errors.New("plugin tools: installations, callbacks, embedding resolver and invalidations are required")
 	}
 	return func(ctx context.Context, executable mcp.Executable, host mcp.ToolHost) (mcp.ToolCall, func() error, error) {
-		source := executable.SourceConfig().Server
-		snapshot, err := admitInstalledSource(ctx, config.Installations, source)
+		server, _, _ := executable.ToolRef().MCP()
+		snapshot, err := admitInstalledSource(ctx, config.Installations, server, executable.MCPSource())
 		if err != nil {
 			return nil, nil, err
 		}
-		if snapshot.Selected.HasImplementation(source.Name, memoryContract) {
+		if snapshot.Selected.HasImplementation(server.Name(), memoryContract) {
 			return prepareMemoryTool(ctx, executable, config.Callbacks, config.Embeddings, config.Invalidations)
 		}
 		return prepareInstalledTool(ctx, executable, host, config.Invalidations)
 	}, nil
 }
 
-func admitInstalledSource(ctx context.Context, store plugins.Store, source mcpserver.Server) (plugin.Snapshot, error) {
-	id, ok := source.Source.Origin().Installation()
+func admitInstalledSource(ctx context.Context, store plugins.Store, server mcpserver.ID, source mcpserver.Source) (plugin.Snapshot, error) {
+	id, ok := server.Origin().Installation()
 	if !ok {
 		return plugin.Snapshot{}, plugin.ErrInvalid
 	}
@@ -59,14 +59,14 @@ func admitInstalledSource(ctx context.Context, store plugins.Store, source mcpse
 	if err != nil {
 		return plugin.Snapshot{}, err
 	}
-	if !found || !snapshot.Installation.ServerEnabled(source.Name) {
+	if !found || !snapshot.Installation.ServerEnabled(server.Name()) {
 		return plugin.Snapshot{}, plugin.ErrUnavailable
 	}
-	current, err := snapshot.Installation.ServerSource(snapshot.Selected, source.Name)
+	current, err := snapshot.Installation.ServerSource(snapshot.Selected, server.Name())
 	if err != nil {
 		return plugin.Snapshot{}, err
 	}
-	if current != source.Source {
+	if current != source {
 		return plugin.Snapshot{}, plugin.ErrUnavailable
 	}
 	return snapshot, nil
@@ -101,14 +101,7 @@ func prepareMemoryTool(ctx context.Context, source mcp.Executable, callbacks *pl
 		return nil, nil, errors.New("memory: Run workspace is required")
 	}
 	project := executionctx.Project(ctx).String()
-	ref, found, err := mcp.IdentifyTool(source)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !found {
-		return nil, nil, errors.New("memory: Tool identity is required")
-	}
-	_, remote, _ := ref.MCP()
+	_, remote, _ := source.ToolRef().MCP()
 	if remote.String() != memorycontract.SearchToolName {
 		metadata := sdk.ParamsBase{}
 		if err := metadata.Set(pluginmcp.ToolContextMetadataKey, pluginsdk.ToolContext{CWD: cwd, Project: project}); err != nil {

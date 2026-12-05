@@ -13,50 +13,29 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/httpguard"
 	"golang.org/x/oauth2"
 )
 
-type ServerConfig struct {
-	mcpserver.Server
-	oauth oauthAuthorization
-}
-
-func (s ServerConfig) Format(state fmt.State, _ rune) {
-	_, _ = fmt.Fprintf(state, "ServerConfig{Server:%v, OAuthHandler:%s}", s.Server, secret.Presence(s.oauth != nil))
-}
-
-func (s ServerConfig) Clone() ServerConfig {
-	s.Server = s.Server.Clone()
-	return s
-}
-
-func (s ServerConfig) Validate() error {
-	if err := s.Server.Validate(); err != nil {
-		return err
-	}
-	if s.oauth != nil {
-		if _, eligible := s.OAuthTarget(); !eligible {
-			return fmt.Errorf("mcp server %q: OAuth requires HTTP transport without static authorization", s.ID())
-		}
-	}
-	return nil
-}
-
 func dial(
 	ctx context.Context,
 	lifetime context.Context,
 	client *sdk.Client,
-	config ServerConfig,
+	server mcpserver.Server,
+	oauth oauthAuthorization,
 	handshake time.Duration,
 ) (*sdk.ClientSession, sessionCleanup, error) {
-	if err := config.Validate(); err != nil {
+	if err := server.Validate(); err != nil {
 		return nil, nil, err
 	}
-	connection := &dialedConnection{client: client, config: config}
+	if oauth != nil {
+		if _, eligible := server.OAuthTarget(); !eligible {
+			return nil, nil, fmt.Errorf("mcp server %q: OAuth requires HTTP transport without static authorization", server.ID())
+		}
+	}
+	connection := &dialedConnection{client: client, server: server, oauth: oauth}
 	session, cancelLifetime, err := connectSession(ctx, lifetime, handshake, connection.connect)
 	cleanup := connection.cleanup(cancelLifetime)
 	if err != nil {
@@ -67,15 +46,16 @@ func dial(
 
 type dialedConnection struct {
 	client  *sdk.Client
-	config  ServerConfig
+	server  mcpserver.Server
+	oauth   oauthAuthorization
 	command *exec.Cmd
 }
 
 func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, error) {
-	cfg := d.config
+	cfg := d.server
 	switch connection := cfg.Connection.(type) {
 	case mcpserver.HTTPConnection:
-		httpClient, err := endpointHTTPClient(ctx, connection, cfg.oauth)
+		httpClient, err := endpointHTTPClient(ctx, connection, d.oauth)
 		if err != nil {
 			return nil, fmt.Errorf("mcp server %q: build HTTP client: %w", cfg.ID(), err)
 		}
@@ -83,7 +63,7 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 		transport := &sdk.StreamableClientTransport{
 			Endpoint:     connection.URL,
 			HTTPClient:   httpClient,
-			OAuthHandler: authorizationChallenge{oauth: cfg.oauth, interactive: interactive},
+			OAuthHandler: authorizationChallenge{oauth: d.oauth, interactive: interactive},
 		}
 		return d.client.Connect(ctx, transport, nil)
 	case mcpserver.StdioConnection:

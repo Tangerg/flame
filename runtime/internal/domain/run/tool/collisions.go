@@ -64,15 +64,6 @@ func (r Ref) MatchesPublishedName(name string) bool {
 	return name == r.ModelName() || r.kind == MCPKind && name == r.qualifiedModelName()
 }
 
-func (r Ref) NameForCatalog(conflicts map[Ref][]Ref) string {
-	return r.PublishedName(len(conflicts[r]) > 0 || reservedModelSuffix.MatchString(r.ModelName()))
-}
-
-func (r Ref) DiscoveryName() string {
-	server, remote, ok := r.MCP()
-	if !ok {
-		return r.ModelName()
-	}
-	base := r.ModelName()
-	return r.PublishedName(base != server.Name().String()+"_"+remote.String() || reservedModelSuffix.MatchString(base))
+func (r Ref) NameForCatalog(conflicts []Ref) string {
+	return r.PublishedName(len(conflicts) > 0 || reservedModelSuffix.MatchString(r.ModelName()))
 }

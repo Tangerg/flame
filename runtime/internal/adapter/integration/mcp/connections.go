@@ -164,7 +164,7 @@ func (c *connections) current(name mcpserver.ID, session *sdk.ClientSession, cat
 func (c *connections) admitsUserTool(source Executable, invocation toolcontract.Invocation) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current := c.verifiedCatalogLocked(source.config.ID())
+	current := c.verifiedCatalogLocked(source.server.ID())
 	if current == nil || current.session != source.session {
 		return false
 	}

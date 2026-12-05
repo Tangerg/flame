@@ -17,28 +17,22 @@ import (
 	scopemcp "github.com/Tangerg/scope/mcp"
 )
 
-const rejectedRemoteToolPlaceholder = "invalid_remote_tool"
+// A Tool keeps the source reference admitted at discovery, including across model aliases.
+type Tool interface {
+	toolcontract.Tool
+	ToolRef() domaintool.Ref
+	MCPSource() mcpserver.Source
+	SourceFingerprint() framevalue.Digest
+}
 
-func sourceTools(ctx context.Context, owner *connections, descriptor ServerConfig, session *sdk.ClientSession) ([]Executable, error) {
+func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.Server, session *sdk.ClientSession) ([]Executable, error) {
 	if descriptor.OnDemand {
 		return nil, nil
 	}
 	server := descriptor.ID()
 	source := scopemcp.ToolSource{Name: descriptor.Name.String(), Session: session}
-	var remoteNameErr error
 	callKey := &sourceCallMetadata{}
-	tools, discoverErr := scopemcp.DiscoverTools(ctx, []scopemcp.ToolSource{source}, scopemcp.ToolDiscoveryConfig{
-		PublicName: func(_ string, toolName string) string {
-			remoteName, err := mcpserver.ParseRemoteToolName(toolName)
-			if err != nil {
-				if remoteNameErr == nil {
-					remoteNameErr = err
-				}
-				return rejectedRemoteToolPlaceholder
-			}
-			ref, _ := domaintool.MCP(server, remoteName)
-			return ref.DiscoveryName()
-		},
+	tools, err := scopemcp.DiscoverTools(ctx, []scopemcp.ToolSource{source}, scopemcp.ToolDiscoveryConfig{
 		// An installed package's read-only declaration is its own Tool contract;
 		// any other server's annotation is an untrusted hint.
 		EffectPolicy: func(_, _ string, annotations sdk.ToolAnnotations) toolcontract.Effect {
@@ -53,53 +47,42 @@ func sourceTools(ctx context.Context, owner *connections, descriptor ServerConfi
 			return sdk.Meta(metadata.Map(captured).Clone())
 		},
 	})
-	if remoteNameErr != nil {
-		return nil, fmt.Errorf("mcp: validate tool from server %q: %w", server, remoteNameErr)
-	}
-	if discoverErr != nil {
-		return nil, discoverErr
-	}
-	config := descriptor.Clone()
-	config.oauth = nil
-	result := make([]Executable, len(tools))
-	for index, executable := range tools {
-		result[index] = Executable{Tool: executable, config: config, owner: owner, session: session, callKey: callKey}
-	}
-	if err := admitSourceTools(server, result); err != nil {
+	if err != nil {
 		return nil, err
 	}
-	return result, nil
-}
-
-func admitSourceTools(server mcpserver.ID, tools []Executable) error {
 	if err := mcpserver.ValidateRemoteToolCount(len(tools)); err != nil {
-		return fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
+		return nil, fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
 	}
-	for index, tool := range tools {
-		ref, found, err := IdentifyTool(tool)
+	captured := descriptor.Clone()
+	result := make([]Executable, 0, len(tools))
+	for _, executable := range tools {
+		identity, ok := executable.(interface{ MCPToolIdentity() (string, string) })
+		if !ok {
+			return nil, fmt.Errorf("mcp: tool from server %q has no remote identity", server)
+		}
+		_, name := identity.MCPToolIdentity()
+		remote, err := mcpserver.ParseRemoteToolName(name)
 		if err != nil {
-			return fmt.Errorf("mcp: validate tool from server %q: %w", server, err)
+			return nil, fmt.Errorf("mcp: validate tool from server %q: %w", server, err)
 		}
-		if !found {
-			return fmt.Errorf("mcp: tool from server %q has no MCP identity", server)
-		}
-		_, remote, _ := ref.MCP()
-		binding, err := toolcontract.Bind(tool)
+		ref, err := domaintool.MCP(server, remote)
 		if err != nil {
-			return fmt.Errorf("mcp: admit tool %q from server %q: %w", remote, server, err)
+			return nil, err
 		}
-		definition := binding.Contract().Definition()
+		definition := executable.Definition()
 		if err := mcpserver.ValidateRemoteToolDescription(definition.Description); err != nil {
-			return fmt.Errorf("mcp: validate tool %q from server %q: %w", definition.Name, server, err)
+			return nil, fmt.Errorf("mcp: validate tool %q from server %q: %w", remote, server, err)
 		}
 		declaration, err := framevalue.EncodeJSON(definition)
 		if err != nil {
-			return fmt.Errorf("mcp: encode tool %q from server %q: %w", remote, server, err)
+			return nil, fmt.Errorf("mcp: encode tool %q from server %q: %w", remote, server, err)
 		}
-		tools[index].reference = ref
-		tools[index].declaration = declaration
+		result = append(result, Executable{
+			Tool: executable, reference: ref, declaration: declaration,
+			server: captured, owner: owner, session: session, callKey: callKey,
+		})
 	}
-	return nil
+	return result, nil
 }
 
 type sourceCallMetadata struct{ _ byte }
@@ -108,7 +91,7 @@ type Executable struct {
 	toolcontract.Tool
 	reference      domaintool.Ref
 	declaration    framevalue.JSON
-	config         ServerConfig
+	server         mcpserver.Server
 	owner          *connections
 	session        *sdk.ClientSession
 	held           *BorrowedSession
@@ -134,7 +117,7 @@ func (t Executable) Current() bool {
 	if t.held != nil {
 		return t.held.ctx.Err() == nil
 	}
-	return t.owner != nil && t.owner.current(t.config.ID(), t.session, t.catalogVersion)
+	return t.owner != nil && t.owner.current(t.server.ID(), t.session, t.catalogVersion)
 }
 
 func (t Executable) sameDispatchContract(current Executable, invocation toolcontract.Invocation) bool {
@@ -162,13 +145,8 @@ func (t Executable) WithCallMetadata(params sdk.ParamsBase) Executable {
 	return t
 }
 
-func (t Executable) MCPSource() (CapturedSource, bool) {
-	captured := CapturedSource{Config: t.SourceConfig()}
-	if identity, ok := t.Tool.(remoteToolIdentity); ok {
-		_, captured.RemoteName = identity.MCPToolIdentity()
-	}
-	return captured, true
-}
+func (t Executable) ToolRef() domaintool.Ref     { return t.reference }
+func (t Executable) MCPSource() mcpserver.Source { return t.server.Source }
 
 func (t Executable) ConcurrencyPolicy() func(toolcontract.Invocation) (string, bool) {
 	if declared, ok := t.Tool.(interaction.ConcurrentTool); ok {
@@ -177,8 +155,7 @@ func (t Executable) ConcurrencyPolicy() func(toolcontract.Invocation) (string, b
 	return nil
 }
 
-func (t Executable) SourceFingerprint() framevalue.Digest { return t.config.AuthorityFingerprint() }
-func (t Executable) SourceConfig() ServerConfig           { return t.config.Clone() }
+func (t Executable) SourceFingerprint() framevalue.Digest { return t.server.AuthorityFingerprint() }
 
 func (t Executable) BorrowSession(ctx context.Context) (*BorrowedSession, error) {
 	if t.held != nil {

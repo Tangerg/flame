@@ -22,10 +22,10 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 
-	original := ServerConfig{Server: mcpserver.Server{
+	original := mcpserver.Server{
 		Source: mcpserver.UserSource(), Name: testsupport.ServerName("recipient-fixture"), Enabled: true,
 		Connection: mcpserver.HTTPConnection{URL: upstream.URL + "/original"},
-	}}
+	}
 	current := original.Clone()
 	stores, err := persistencefixture.Open(t, t.Context(), t.TempDir())
 	if err != nil {
@@ -36,7 +36,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	owner, err := newConnections(t.Context(), t.Context(), []ServerConfig{original}, stores.MCPAuthorization(), pluginmcp.NewCallbacks())
+	owner, err := newConnections(t.Context(), t.Context(), []mcpserver.Server{original}, stores.MCPAuthorization(), pluginmcp.NewCallbacks())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 		t.Fatal("the original recipient is not OAuth eligible")
 	}
 	attempt, err := owner.beginAuthorize(t.Context(), original.ID(), recipient.Fingerprint(), func(context.Context, mcpserver.ID, *installedObservation) (*launch, error) {
-		return &launch{config: current}, nil
+		return &launch{server: current}, nil
 	})
 	if err != nil {
 		t.Fatal(err)

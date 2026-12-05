@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -45,7 +46,7 @@ type Resolver struct {
 	lateMu     sync.RWMutex
 	createGoal toolcontract.Tool
 
-	mcp atomic.Pointer[[]toolcontract.Tool]
+	mcp atomic.Pointer[[]mcp.Tool]
 
 	listMCPExposure     func(context.Context) ([]domaintool.Ref, error)
 	restoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)

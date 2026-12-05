@@ -551,9 +551,9 @@ func (o *observedInteractionTool) captureReceiptSource(ctx context.Context, resu
 	if _, installed := server.Origin().Installation(); !installed {
 		return nil
 	}
-	dependency, found, err := toolset.InstallationDependency(o.inner)
-	if err != nil || !found {
-		return err
+	dependency, found := toolset.InstallationDependency(o.inner)
+	if !found {
+		return fmt.Errorf("tool: installed tool %s has no captured release", o.ref)
 	}
 	activation, err := toolset.InstallationActivation(o.inner)
 	if err != nil {

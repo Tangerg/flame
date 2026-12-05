@@ -2,11 +2,11 @@ package toolset
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
+	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -31,7 +31,7 @@ func (r *Resolver) resolveMCPTools(ctx context.Context, retained *Retained) ([]t
 	return append(current, original...), release, nil
 }
 
-func (r *Resolver) mcpSnapshot() []toolcontract.Tool {
+func (r *Resolver) mcpSnapshot() []mcp.Tool {
 	if snapshot := r.mcp.Load(); snapshot != nil {
 		return *snapshot
 	}
@@ -45,18 +45,14 @@ func (r *Resolver) exposedMCPTools(ctx context.Context) ([]toolcontract.Tool, er
 	}
 	var selected []toolcontract.Tool
 	for _, executable := range r.mcpSnapshot() {
-		ref, err := mcpToolRef(executable)
-		if err != nil {
-			return nil, err
-		}
-		if _, hidden := disabled[ref]; !hidden {
+		if _, hidden := disabled[executable.ToolRef()]; !hidden {
 			selected = append(selected, executable)
 		}
 	}
 	return selected, nil
 }
 
-func (r *Resolver) SetMCPTools(tools []toolcontract.Tool) {
+func (r *Resolver) SetMCPTools(tools []mcp.Tool) {
 	snapshot := slices.Clone(tools)
 	r.mcp.Store(&snapshot)
 }
@@ -73,43 +69,32 @@ func (r *Resolver) disabledMCPTools(ctx context.Context) (map[domaintool.Ref]str
 	return disabled, nil
 }
 
-func mcpToolRef(executable toolcontract.Tool) (domaintool.Ref, error) {
-	ref, found, err := mcp.IdentifyTool(executable)
-	if err != nil {
-		return domaintool.Ref{}, fmt.Errorf("toolset: resolve MCP tool identity: %w", err)
-	}
-	if !found {
-		return domaintool.Ref{}, errors.New("toolset: MCP tool has no source identity")
-	}
-	return ref, nil
-}
-
-func (r *Resolver) MCPTools(ctx context.Context, server *mcpserver.ID) ([]mcpserver.AdvertisedTool, map[domaintool.Ref][]domaintool.Ref, error) {
+func (r *Resolver) MCPTools(ctx context.Context, server *mcpserver.ID) ([]mcpapp.ToolView, error) {
 	snapshot := r.mcpSnapshot()
 	refs := make([]domaintool.Ref, 0, len(snapshot))
-	advertised := make([]mcpserver.AdvertisedTool, 0, len(snapshot))
+	var views []mcpapp.ToolView
 	for _, executable := range snapshot {
-		ref, err := mcpToolRef(executable)
-		if err != nil {
-			return nil, nil, err
-		}
+		ref := executable.ToolRef()
 		refs = append(refs, ref)
-		source, remote, _ := ref.MCP()
-		if server != nil && source != *server {
-			continue
+		source, _, _ := ref.MCP()
+		if server == nil || source == *server {
+			views = append(views, mcpapp.ToolView{Reference: ref, Definition: executable.Definition()})
 		}
-		advertised = append(advertised, mcpserver.AdvertisedTool{Server: source, Name: remote, Definition: executable.Definition()})
 	}
-	if len(advertised) == 0 {
-		return nil, nil, nil
+	if len(views) == 0 {
+		return nil, nil
 	}
 	disabled, err := r.disabledMCPTools(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	exposed := slices.DeleteFunc(refs, func(ref domaintool.Ref) bool {
 		_, hidden := disabled[ref]
 		return hidden
 	})
-	return advertised, domaintool.NameConflicts(exposed), nil
+	conflicts := domaintool.NameConflicts(exposed)
+	for i := range views {
+		views[i].Conflicts = conflicts[views[i].Reference]
+	}
+	return views, nil
 }

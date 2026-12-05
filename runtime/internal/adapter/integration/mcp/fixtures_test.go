@@ -95,12 +95,12 @@ func oauthStoreFixture(t *testing.T, target mcpserver.OAuthTarget) oauthSessionS
 
 func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler oauthAuthorization) (*sdk.ClientSession, error) {
 	t.Helper()
-	cfg := ServerConfig{Server: mcpserver.Server{
+	cfg := mcpserver.Server{
 		Source: target.Source, Name: target.Name, Enabled: true,
 		Connection: mcpserver.HTTPConnection{URL: target.URL},
-	}, oauth: handler}
+	}
 	client := sdk.NewClient(clientImplementation(), nil)
-	session, cleanup, err := dial(t.Context(), t.Context(), client, cfg, cfg.HandshakeSeconds.Duration())
+	session, cleanup, err := dial(t.Context(), t.Context(), client, cfg, handler, cfg.HandshakeSeconds.Duration())
 	if err == nil {
 		t.Cleanup(func() {
 			_ = session.Close()

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -186,9 +187,9 @@ func resolveStdioConnection(input ConnectionInput, current *mcpserver.Server) (m
 }
 
 type ToolView struct {
-	mcpserver.AdvertisedTool
-	ModelName string
-	Conflicts []tool.Ref
+	Reference  tool.Ref
+	Definition toolcontract.Definition
+	Conflicts  []tool.Ref
 }
 
 func (c *Coordinator) Tools(ctx context.Context, server *mcpserver.ID) ([]ToolView, error) {
@@ -197,24 +198,15 @@ func (c *Coordinator) Tools(ctx context.Context, server *mcpserver.ID) ([]ToolVi
 			return nil, fmt.Errorf("mcp: tool catalog server: %w", err)
 		}
 	}
-	tools, conflicts, err := c.toolCatalog.MCPTools(ctx, server)
+	views, err := c.toolCatalog.MCPTools(ctx, server)
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(tools, func(first, second mcpserver.AdvertisedTool) int {
-		return cmp.Or(
-			first.Server.Compare(second.Server),
-			cmp.Compare(first.Name.String(), second.Name.String()),
-		)
+	slices.SortFunc(views, func(first, second ToolView) int {
+		firstServer, firstName, _ := first.Reference.MCP()
+		secondServer, secondName, _ := second.Reference.MCP()
+		return cmp.Or(firstServer.Compare(secondServer), cmp.Compare(firstName.String(), secondName.String()))
 	})
-	views := make([]ToolView, 0, len(tools))
-	for _, advertised := range tools {
-		ref, err := tool.MCP(advertised.Server, advertised.Name)
-		if err != nil {
-			return nil, err
-		}
-		views = append(views, ToolView{AdvertisedTool: advertised, ModelName: ref.NameForCatalog(conflicts), Conflicts: conflicts[ref]})
-	}
 	return views, nil
 }
 

@@ -55,10 +55,10 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 		mcpHTTP.ServeHTTP(w, r)
 	}))
 	t.Cleanup(resource.Close)
-	cfg := ServerConfig{Server: mcpserver.Server{
+	cfg := mcpserver.Server{
 		Source: mcpserver.UserSource(), Name: testsupport.ServerName("rotating-oauth"), Enabled: true,
 		Connection: mcpserver.HTTPConnection{URL: resource.URL},
-	}}
+	}
 	target, ok := cfg.OAuthTarget()
 	if !ok {
 		t.Fatal("probe target is not eligible for OAuth")
@@ -66,11 +66,10 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 	handler, store := restoredSessionFixture(t, target, issuer.URL+"/token", &oauth2.Token{
 		AccessToken: "expired", RefreshToken: originalRefresh, Expiry: time.Unix(1, 0),
 	})
-	cfg.oauth = handler
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	canceled := make(chan error, 1)
-	go func() { canceled <- probe(ctx, cfg) }()
+	go func() { canceled <- probe(ctx, cfg, handler) }()
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):
@@ -79,7 +78,7 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 	remainingCtx, stop := context.WithTimeout(t.Context(), 5*time.Second)
 	defer stop()
 	remaining := make(chan error, 1)
-	go func() { remaining <- probe(remainingCtx, cfg) }()
+	go func() { remaining <- probe(remainingCtx, cfg, handler) }()
 	cancel()
 	select {
 	case err := <-canceled:

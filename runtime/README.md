@@ -2783,15 +2783,24 @@ an internal error; they never fabricate a server failure or panic during deliver
 
 Provider-reported token usage, durable conversation history, and model/Tool/execution telemetry are Scope contracts rather than Runtime restatements: `chat.Usage` survives whole to the protocol, Frame commits the per-session message store, and Scope's OpenTelemetry middleware instruments the provider, Tool, and execution-tree boundaries.
 
-Tool decorators preserve the source's explicit admission, concurrency, mutation,
-advertising and MCP identity declarations. Discovery, exposure and approval read
-those public consumer contracts directly; no wrapper traversal discovers new
-authority. Invalid MCP identity declarations reject the catalog instead of
-silently hiding entries or grouping them as built-ins.
+Discovery binds the original remote tool name to its server once. The executable
+carries that typed reference and its source authority through approval, dispatch
+and recovery. Model aliases are assigned from the exposed catalog. Listing and
+Run manifests use the same resolver snapshot and collision rules.
 
-`mcp.tools.list` reads the resolver's live MCP snapshot, the one each Run manifest freezes, and derives tool name conflicts from that same snapshot. Connections publish their current catalog when the resolver subscribes, then hand every changed tool set to that same sink inside the critical section that settles the connection. There is no separate startup catalog seed; connected Tool counts and the listing describe one state. Remote tool-change notifications invalidate the admitting catalog revision and schedule one coalescing discovery worker per ordinary session. Discovery and validation run outside the connection lock; only the same session and notification version can publish the complete replacement. A failed refresh withdraws that source and reports tool discovery failure without removing siblings. Listing never queries a separate live catalog. Invalid JSON Schemas, including unresolved references and oversized documents, now fail connection or probe admission through Scope rather than failing the next Run. Diagnostic and MCP schema projections preserve exact numeric literals and retain their existing protocol shape.
+Connections publish the initial catalog to a new subscriber and commit later
+changes together with the connection state. Each session coalesces tool-change
+notifications and discovers the replacement outside the connection lock. Only
+the current session and notification revision can publish it. A failed refresh
+withdraws that source. Scope rejects invalid JSON Schemas, unresolved references
+and oversized documents during connection or probe admission. Schema
+projections preserve exact numeric literals.
 
-Each executable retains the catalog revision that admitted its frozen contract. A notification invalidates that revision before refresh I/O; subsequent dispatch through a captured prior catalog is refused rather than retargeted. Already admitted calls may finish. New Runs discover the newly published catalog. Retirement cancels discovery, and shutdown joins both discovery and termination observers. Description and future handshake-policy updates preserve an equivalent live connection; enablement and the domain connection identity decide when dialing is required.
+A captured user tool runs on its original session. After a catalog change,
+dispatch requires a verified catalog with the same reference, declaration and
+concurrency policy for that invocation. Already admitted calls may finish.
+Retirement cancels discovery and shutdown joins its observers. An equivalent
+live connection survives changes to its description or future handshake limit.
 
 ## Portable Session transfer
 

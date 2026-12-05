@@ -141,11 +141,12 @@ func presentMCPTool(tool mcpapp.ToolView) (protocol.MCPTool, error) {
 		}
 		conflicts = append(conflicts, wire)
 	}
+	server, name, _ := tool.Reference.MCP()
 	return protocol.MCPTool{
-		ModelName:     tool.ModelName,
+		ModelName:     tool.Reference.NameForCatalog(tool.Conflicts),
 		NameConflicts: conflicts,
-		Server:        presentMCPServerID(tool.Server),
-		Name:          tool.Name.String(),
+		Server:        presentMCPServerID(server),
+		Name:          name.String(),
 		Description:   tool.Definition.Description,
 		InputSchema:   schema,
 	}, nil

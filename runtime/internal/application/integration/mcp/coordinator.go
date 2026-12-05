@@ -16,7 +16,7 @@ import (
 )
 
 type toolCatalog interface {
-	MCPTools(ctx context.Context, server *mcpserver.ID) ([]mcpserver.AdvertisedTool, map[tool.Ref][]tool.Ref, error)
+	MCPTools(ctx context.Context, server *mcpserver.ID) ([]ToolView, error)
 }
 
 type Attempt interface {

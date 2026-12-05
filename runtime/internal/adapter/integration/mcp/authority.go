@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	"github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -29,7 +30,8 @@ type authorizedTool struct {
 }
 
 func (t authorizedTool) Definition() toolcontract.Definition  { return t.source.Definition() }
-func (t authorizedTool) MCPSource() (CapturedSource, bool)    { return t.source.MCPSource() }
+func (t authorizedTool) ToolRef() tool.Ref                    { return t.source.ToolRef() }
+func (t authorizedTool) MCPSource() mcpserver.Source          { return t.source.MCPSource() }
 func (t authorizedTool) SourceFingerprint() framevalue.Digest { return t.source.SourceFingerprint() }
 
 func (t authorizedTool) InstallationActivation() (plugin.Activation, error) {
@@ -41,7 +43,7 @@ func (t authorizedTool) ConcurrencyPolicy() func(toolcontract.Invocation) (strin
 }
 
 func (t authorizedTool) Call(ctx context.Context, invocation toolcontract.Invocation) (_ toolcontract.Result, returned error) {
-	installation, managed := t.source.config.ID().Origin().Installation()
+	installation, managed := t.source.server.ID().Origin().Installation()
 	if !managed {
 		if err := t.verifySource(ctx); err != nil {
 			return toolcontract.Result{}, err
@@ -99,7 +101,7 @@ func (t authorizedTool) verifySource(ctx context.Context) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
-	current, found, err := t.pool.registry.Dispatchable(ctx, t.source.config.ID())
+	current, found, err := t.pool.registry.Dispatchable(ctx, t.source.server.ID())
 	if cause := frame.ContextError(ctx); cause != nil {
 		return errors.Join(err, cause)
 	}
@@ -120,7 +122,7 @@ func (t authorizedTool) verifySource(ctx context.Context) error {
 		}
 		return failure
 	}
-	if !t.source.config.SameConnection(current) {
+	if !t.source.server.SameConnection(current) {
 		return rejected("source configuration is no longer current")
 	}
 	return nil
@@ -134,8 +136,8 @@ func rejected(reason string) error {
 	return failure
 }
 
-func (p *Pool) authorizedTools(catalog []Executable, prepare InstalledToolPreparation) []toolcontract.Tool {
-	result := make([]toolcontract.Tool, 0, len(catalog))
+func (p *Pool) authorizedTools(catalog []Executable, prepare InstalledToolPreparation) []Tool {
+	result := make([]Tool, 0, len(catalog))
 	for _, executable := range catalog {
 		result = append(result, authorizedTool{source: executable, pool: p, prepare: prepare})
 	}
@@ -143,13 +145,13 @@ func (p *Pool) authorizedTools(catalog []Executable, prepare InstalledToolPrepar
 }
 
 func (t authorizedTool) CallActivation(ctx context.Context, activation plugin.Activation, invocation toolcontract.Invocation) (result toolcontract.Result, err error) {
-	borrowed, err := t.pool.BorrowActivation(ctx, t.source.config.ID(), activation)
+	borrowed, err := t.pool.BorrowActivation(ctx, t.source.server.ID(), activation)
 	if err != nil {
 		return result, err
 	}
 	defer func() { err = errors.Join(err, borrowed.Close()) }()
 	ctx = borrowed.Context()
-	_, err = t.pool.SessionActor(ctx, t.source.config.ID(), borrowed.Session())
+	_, err = t.pool.SessionActor(ctx, t.source.server.ID(), borrowed.Session())
 	if err != nil {
 		return result, err
 	}
@@ -157,10 +159,10 @@ func (t authorizedTool) CallActivation(ctx context.Context, activation plugin.Ac
 	if err != nil {
 		return result, err
 	}
-	if fingerprint != t.source.config.AuthorityFingerprint() {
+	if fingerprint != t.source.server.AuthorityFingerprint() {
 		return result, plugin.ErrStale
 	}
-	tools, err := sourceTools(ctx, nil, t.source.config, borrowed.Session())
+	tools, err := sourceTools(ctx, nil, t.source.server, borrowed.Session())
 	if err != nil {
 		return result, err
 	}

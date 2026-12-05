@@ -22,7 +22,7 @@ func (c *connections) toolListChanged(_ context.Context, request *sdk.ToolListCh
 	}
 }
 
-func (c *connections) watchToolChangesLocked(session *sdk.ClientSession, owned *ownedSession, config ServerConfig) {
+func (c *connections) watchToolChangesLocked(session *sdk.ClientSession, owned *ownedSession, config mcpserver.Server) {
 	ctx, cancel := context.WithCancel(c.lifetime)
 	owned.cancelTools = cancel
 	c.observers.Add(1)
@@ -33,7 +33,7 @@ func (c *connections) watchToolChangesLocked(session *sdk.ClientSession, owned *
 	}()
 }
 
-func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientSession, owned *ownedSession, config ServerConfig) {
+func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientSession, owned *ownedSession, config mcpserver.Server) {
 	for {
 		select {
 		case <-ctx.Done():

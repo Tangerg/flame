@@ -36,8 +36,8 @@ func ParseRemoteToolName(raw string) (RemoteToolName, error) {
 }
 
 func (n RemoteToolName) Validate() error {
-	if !remoteToolNameExpression.MatchString(n.value) {
-		return fmt.Errorf("%w: zero or malformed value", errInvalidRemoteToolName)
+	if n.value == "" {
+		return fmt.Errorf("%w: name is unset", errInvalidRemoteToolName)
 	}
 	return nil
 }

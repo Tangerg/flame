@@ -47,14 +47,14 @@ func Open(
 	if lo.IsNil(registry) || installed == nil || publish == nil {
 		return nil, errors.New("mcp connection: source registry and installed backends are required")
 	}
-	configs := make([]ServerConfig, 0, len(servers))
+	startup := make([]mcpserver.Server, 0, len(servers))
 	for _, server := range servers {
 		if server.Enabled && !server.OnDemand {
-			configs = append(configs, ServerConfig{Server: server})
+			startup = append(startup, server)
 		}
 	}
 	pool := &Pool{registry: registry, publish: publish, callbacks: callbacks, installed: installed}
-	inner, err := newConnections(ctx, lifetime, configs, oauthSessions, callbacks)
+	inner, err := newConnections(ctx, lifetime, startup, oauthSessions, callbacks)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func Open(
 		return nil, err
 	}
 	pool.inner = inner
-	if err := inner.start(configs, pool.connectionLaunch); err != nil {
+	if err := inner.start(startup, pool.connectionLaunch); err != nil {
 		return nil, err
 	}
 	return pool, nil
@@ -100,7 +100,7 @@ func (p *Pool) BeginAuthorize(ctx context.Context, name mcpserver.ID, recipient 
 }
 
 func (p *Pool) Probe(ctx context.Context, server mcpserver.Server) error {
-	return p.inner.probe(ctx, ServerConfig{Server: server})
+	return p.inner.probe(ctx, server)
 }
 
 func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID, original *installedObservation) (_ *launch, err error) {
@@ -133,7 +133,7 @@ func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID, original
 		}
 		return nil, errors.Join(errSourceWithdrawn, mcpapp.ErrServerDisabled)
 	}
-	return &launch{config: ServerConfig{Server: server}, managed: backend}, nil
+	return &launch{server: server, managed: backend}, nil
 }
 
 func (p *Pool) Refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error {
@@ -144,7 +144,7 @@ func (p *Pool) Detach(name mcpserver.ID) error {
 	return p.inner.detach(name)
 }
 
-func (p *Pool) SetToolSink(sink func([]toolcontract.Tool), prepare InstalledToolPreparation) error {
+func (p *Pool) SetToolSink(sink func([]Tool), prepare InstalledToolPreparation) error {
 	if sink == nil || prepare == nil {
 		return errors.New("mcp: tool sink and preparation are required")
 	}
@@ -263,7 +263,7 @@ func (p *Pool) toolHost(executable Executable) ToolHost {
 		if err != nil {
 			return sdk.ParamsBase{}, nil, err
 		}
-		metadata, release, err := p.OpenRPC(borrowed.Context(), executable.SourceConfig().ID(), borrowed.Session())
+		metadata, release, err := p.OpenRPC(borrowed.Context(), executable.server.ID(), borrowed.Session())
 		if err != nil {
 			return sdk.ParamsBase{}, nil, errors.Join(err, borrowed.Close())
 		}

@@ -140,11 +140,11 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := ServerConfig{Server: mcpserver.Server{
+	config := mcpserver.Server{
 		Source: target.Source, Name: target.Name, Enabled: true,
 		Connection: mcpserver.HTTPConnection{URL: endpoint},
-	}}
-	owner, err := newConnections(ctx, ctx, []ServerConfig{config}, grantStore, pluginmcp.NewCallbacks())
+	}
+	owner, err := newConnections(ctx, ctx, []mcpserver.Server{config}, grantStore, pluginmcp.NewCallbacks())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,9 +154,9 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		}
 	})
 	resolve := func(context.Context, mcpserver.ID, *installedObservation) (*launch, error) {
-		return &launch{config: config}, nil
+		return &launch{server: config}, nil
 	}
-	current, err := owner.beginConnect(ctx, config.Server, resolve, replaceConnection)
+	current, err := owner.beginConnect(ctx, config, resolve, replaceConnection)
 	if err != nil {
 		t.Fatal(err)
 	}

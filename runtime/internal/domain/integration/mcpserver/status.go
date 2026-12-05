@@ -1,10 +1,6 @@
 package mcpserver
 
-import (
-	"errors"
-
-	toolcontract "github.com/Tangerg/scope/core/tool"
-)
+import "errors"
 
 type ConnectionState string
 
@@ -32,9 +28,3 @@ type ConnectionStatus struct {
 }
 
 var ErrAuthorizationRequired = errors.New("mcpserver: authorization required")
-
-type AdvertisedTool struct {
-	Server     ID
-	Name       RemoteToolName
-	Definition toolcontract.Definition
-}

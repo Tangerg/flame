@@ -14,7 +14,7 @@ import (
 
 var tracer = otel.Tracer("github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp")
 
-func newConnections(ctx, lifetime context.Context, servers []ServerConfig, oauthSessions oauthSessionStore,
+func newConnections(ctx, lifetime context.Context, servers []mcpserver.Server, oauthSessions oauthSessionStore,
 	callbacks *pluginmcp.Callbacks,
 ) (*connections, error) {
 	if lo.IsNil(ctx) {
@@ -45,7 +45,7 @@ func newConnections(ctx, lifetime context.Context, servers []ServerConfig, oauth
 	return c, nil
 }
 
-func (c *connections) start(servers []ServerConfig, configuration launchSource) (err error) {
+func (c *connections) start(servers []mcpserver.Server, configuration launchSource) (err error) {
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, c.shutdown(context.WithoutCancel(c.lifetime)))
@@ -56,7 +56,7 @@ func (c *connections) start(servers []ServerConfig, configuration launchSource) 
 	}
 	attempts := make([]*attempt, 0, len(servers))
 	for _, server := range servers {
-		attempt, err := c.beginConnect(c.lifetime, server.Server, configuration, replaceConnection)
+		attempt, err := c.beginConnect(c.lifetime, server, configuration, replaceConnection)
 		if err != nil {
 			return err
 		}

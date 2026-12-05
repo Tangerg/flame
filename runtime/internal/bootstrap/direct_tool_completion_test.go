@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
@@ -45,10 +46,14 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			ref, err := tool.ParseRef("mcp:user:fixture:answer")
+			if err != nil {
+				t.Fatal(err)
+			}
 			host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), func(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
 				environment, err := buildToolEnvironment(ctx, deps)
 				if err == nil {
-					environment.tools.Resolver.SetMCPTools([]toolcontract.Tool{directAnswerTool{answer}})
+					environment.tools.Resolver.SetMCPTools([]mcp.Tool{directAnswerTool{Tool: answer, ref: ref}})
 				}
 				return environment, err
 			})
@@ -115,22 +120,17 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 	}
 }
 
-type directAnswerTool struct{ toolcontract.Tool }
-
-func (directAnswerTool) ReturnsDirectResult() bool         { return true }
-func (directAnswerTool) MCPToolIdentity() (string, string) { return "fixture", "answer" }
-
-func (t directAnswerTool) MCPSource() (mcp.CapturedSource, bool) {
-	return mcp.CapturedSource{Config: t.SourceConfig(), RemoteName: "answer"}, true
+type directAnswerTool struct {
+	toolcontract.Tool
+	ref tool.Ref
 }
+
+func (directAnswerTool) ReturnsDirectResult() bool   { return true }
+func (t directAnswerTool) ToolRef() tool.Ref         { return t.ref }
+func (directAnswerTool) MCPSource() mcpserver.Source { return mcpserver.UserSource() }
 
 func (directAnswerTool) SourceFingerprint() framevalue.Digest {
 	return identity.DigestStrings("fixture authority")
-}
-
-func (directAnswerTool) SourceConfig() mcp.ServerConfig {
-	name, _ := mcpserver.ParseServerName("fixture")
-	return mcp.ServerConfig{Server: mcpserver.Server{Source: mcpserver.UserSource(), Name: name}}
 }
 
 // directAnswerScript discovers and calls the direct-answer tool; when delegated,
