@@ -12,6 +12,7 @@ import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { DEFAULT_ACCENT } from "@/features/theme/public/appearance";
 import { solidFill } from "@/features/theme/kit/scale";
+import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { color, corner, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
@@ -106,6 +107,7 @@ function ThemeItem({ swatch, label, value }: { swatch: ReactNode; label: string;
 
 export function ThemeSection() {
   const t = useT();
+  const field = useSettingsField<HTMLButtonElement>(APPEARANCE_FIELDS.theme);
   const themes = useExtensionPoint(COLOR_THEME);
   const theme = useAppearance((s) => s.theme);
   const { setTheme } = useAppearanceEdit();
@@ -122,14 +124,15 @@ export function ThemeSection() {
     );
 
   return (
-    <SettingRow label={t("settings.theme")}>
+    <SettingRow label={field.label}>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
           render={
             <SelectTrigger
+              ref={field.ref}
               label={triggerLabel}
               leading={triggerSwatch}
-              purpose={t("settings.theme")}
+              purpose={field.label}
             />
           }
         />

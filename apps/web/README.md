@@ -811,6 +811,10 @@ A material inspection opened from Settings keeps the Settings layer mounted
 and inert so returning restores the same query and control. Returning to the
 compact Settings list focuses the search result that opened the pane, including
 when the query matches several fields in that pane.
+Appearance search gives focus to the matching built-in control. Choice groups
+receive focus on their current selection. A strength search focuses the texture
+chooser while texture is off and the slider when a texture is active. Enter
+from the search field submits the result. A subsequent key acts on the control.
 
 Installation sources belong to the current Runtime operations generation.
 Replacement clears the source, a failed install keeps it

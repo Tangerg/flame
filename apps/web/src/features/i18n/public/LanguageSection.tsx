@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef } from "react";
 import { DropdownMenu } from "@/ui/index";
 import { SelectTrigger } from "@/ui/index";
 import { vocab, SystemMessage } from "@flame/ui";
@@ -10,12 +9,13 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
+import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 export function LanguageSection() {
   const t = useT();
   const locale = useLocale();
   const locales = useExtensionPoint(LOCALE);
   const { feedback, run } = useAsyncFeedback(locales);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const field = useSettingsField<HTMLButtonElement>(APPEARANCE_FIELDS.language);
   const active = locales.find((l) => l.id === locale);
   if (locales.length === 0) return null;
 
@@ -23,18 +23,18 @@ export function LanguageSection() {
     void run(async () => {
       await selectLocale(chosen);
       return { ok: true };
-    }, t("settings.language.label"));
+    }, field.label);
   };
 
   return (
-    <SettingRow label={t("settings.language.label")}>
+    <SettingRow label={field.label}>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
           render={
             <SelectTrigger
-              ref={trigger}
+              ref={field.ref}
               label={active?.label ?? locale}
-              purpose={t("settings.language.label")}
+              purpose={field.label}
             />
           }
         />
@@ -72,7 +72,7 @@ export function LanguageSection() {
               ? {
                   label: t("common.retry"),
                   onClick: () => {
-                    trigger.current?.focus();
+                    field.ref.current?.focus();
                     choose(active);
                   },
                 }

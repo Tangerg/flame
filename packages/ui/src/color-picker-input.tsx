@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type Ref, useId } from "react";
 import * as stylex from "@stylexjs/stylex";
 
 interface ColorPickerInputProps {
@@ -7,6 +7,7 @@ interface ColorPickerInputProps {
   "aria-describedby"?: string;
   value: string;
   disabled?: boolean;
+  ref?: Ref<HTMLInputElement>;
   onValueChange: (value: string) => void;
 }
 

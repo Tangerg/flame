@@ -2,9 +2,25 @@ import { createContext, use, useLayoutEffect, useRef } from "react";
 import { isConcealed, useContentVisible } from "@flame/ui";
 import { type MessageKey, useT } from "@/lib/i18n/index";
 
-export const FONT_SMOOTHING_FIELD = "settings.font.smoothing";
+export const APPEARANCE_FIELDS = {
+  theme: "settings.theme",
+  accent: "settings.accent",
+  contrast: "settings.contrast",
+  paperTexture: "settings.paperTexture",
+  textureStrength: "settings.paperTexture.strength",
+  interfaceFont: "settings.font.ui",
+  codeFont: "settings.font.code",
+  interfaceSize: "settings.font.size",
+  codeSize: "settings.font.codeSize",
+  fontSmoothing: "settings.font.smoothing",
+  layout: "settings.layout",
+  density: "settings.density",
+  corners: "settings.radius",
+  motion: "settings.motion",
+  language: "settings.language.label",
+} as const;
+
 export const REQUIRE_ISOLATION_FIELD = "packages.requireIsolation";
-export const CONTRAST_FIELD = "settings.contrast";
 export const RUNTIME_URL_FIELD = "settings.connection.url";
 export const RUNTIME_TOKEN_FIELD = "settings.connection.token";
 

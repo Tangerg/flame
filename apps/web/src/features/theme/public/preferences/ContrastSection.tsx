@@ -1,13 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { Slider } from "@flame/ui";
-import { CONTRAST_FIELD, useSettingsField } from "@/features/settings/public/fieldFocus";
+import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { settingStyles as ss } from "@/ui/settings/settingStyles";
 
 export function ContrastSection() {
-  const field = useSettingsField<HTMLInputElement>(CONTRAST_FIELD);
+  const field = useSettingsField<HTMLInputElement>(APPEARANCE_FIELDS.contrast);
   const contrast = useAppearance((s) => s.contrast);
   const { setContrast } = useAppearanceEdit();
 

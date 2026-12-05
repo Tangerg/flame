@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useRef,
   type ComponentPropsWithRef,
+  type Ref,
   type RefObject,
 } from "react";
 import { ChevronDown, Check } from "@flame/icons/react";
@@ -70,6 +71,7 @@ export function Select<T extends string>({
   invalid,
   "aria-describedby": describedBy,
   size = "md",
+  ref,
 }: {
   value: T | null;
   onValueChange: (value: T) => void;
@@ -82,6 +84,7 @@ export function Select<T extends string>({
   invalid?: boolean;
   "aria-describedby"?: string;
   size?: "sm" | "md" | "lg";
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const detached = useRef(false);
@@ -104,6 +107,7 @@ export function Select<T extends string>({
         ref={trigger}
         render={
           <Button
+            ref={ref}
             variant="bare"
             size={size}
             focusableWhenDisabled={focusableWhenDisabled}

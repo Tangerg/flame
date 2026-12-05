@@ -75,6 +75,7 @@ export function Segmented<T extends string | number>({
   className,
   disabled,
   ref,
+  selectedRef,
   ...aria
 }: Pick<
   AriaAttributes,
@@ -87,6 +88,7 @@ export function Segmented<T extends string | number>({
   className?: string;
   disabled?: boolean;
   ref?: Ref<HTMLDivElement>;
+  selectedRef?: Ref<HTMLElement>;
 }) {
   const chipId = useId();
   const root = stylex.props(styles.root);
@@ -110,6 +112,7 @@ export function Segmented<T extends string | number>({
           key={String(opt.value)}
           value={opt.value}
           nativeButton
+          ref={opt.value === value ? selectedRef : undefined}
           // Keep the current backplate in its item's native layout coordinates.
           render={<anim.button type="button" layout layoutRoot />}
           {...stylex.props(styles.option, typeStep.uiMd)}

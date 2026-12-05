@@ -1,12 +1,13 @@
 import { ButtonPrimitive, ColorPickerInput } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
+import { type Ref, useId } from "react";
 import { useT } from "@/lib/i18n/index";
 import { ACCENT } from "@/features/theme/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { solidInk, solidFill } from "@/features/theme/kit/scale";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { SettingRow } from "@/ui/settings/SettingRow";
+import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { Icon } from "@/ui/index";
 
 import { corner, motion, space, surface } from "@flame/ui/tokens.stylex";
@@ -77,11 +78,13 @@ function CustomAccentPicker({
   isActive,
   onChange,
   label,
+  ref,
 }: {
   value: string;
   isActive: boolean;
   onChange: (hex: string) => void;
   label: string;
+  ref?: Ref<HTMLInputElement>;
 }) {
   return (
     <span
@@ -95,24 +98,28 @@ function CustomAccentPicker({
         style={{ background: isActive ? value : RAINBOW_HINT }}
       />
       <SelectionMark selected={isActive} fill={value} />
-      <ColorPickerInput aria-label={label} value={value} onValueChange={onChange} />
+      <ColorPickerInput ref={ref} aria-label={label} value={value} onValueChange={onChange} />
     </span>
   );
 }
 
 export function AccentSection() {
   const t = useT();
+  const field = useSettingsField(APPEARANCE_FIELDS.accent);
   const accents = useExtensionPoint(ACCENT);
   const accent = useAppearance((s) => s.accent);
   const { setAccent } = useAppearanceEdit();
   // Stored hex keeps its accepted spelling; presets match it case-insensitively.
   const selectedColor = accent.toLowerCase();
   const isSelected = (color: string) => color.toLowerCase() === selectedColor;
-  const isCustom = !accents.some((a) => isSelected(a.color));
+  const selectedPreset = accents.find((preset) => isSelected(preset.color));
   const labelId = useId();
+  const bindFocus = (control: HTMLElement | null) => {
+    field.ref.current = control;
+  };
 
   return (
-    <SettingRow label={t("settings.accent")} labelId={labelId}>
+    <SettingRow label={field.label} labelId={labelId}>
       <div role="group" aria-labelledby={labelId} {...stylex.props(a.swatchRow)}>
         {accents.map((swatch) => {
           const fill = solidFill(swatch.color);
@@ -120,6 +127,7 @@ export function AccentSection() {
           return (
             <ButtonPrimitive
               key={swatch.id}
+              ref={swatch === selectedPreset ? bindFocus : undefined}
               type="button"
               onClick={() => setAccent(swatch.color)}
               title={t(swatch.label)}
@@ -137,8 +145,9 @@ export function AccentSection() {
           );
         })}
         <CustomAccentPicker
+          ref={selectedPreset ? undefined : bindFocus}
           value={accent}
-          isActive={isCustom}
+          isActive={!selectedPreset}
           onChange={setAccent}
           label={t("settings.accent.custom")}
         />

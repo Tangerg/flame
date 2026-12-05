@@ -8,6 +8,24 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Appearance search reaches each built-in control (2026-12-06)
+
+Searches for Interface size and Layout previously led to the Appearance
+pane. Fifteen built-in preferences now use their visible labels as search
+results. Choice groups focus the selected value. Texture strength opens
+the selector while texture is off and the slider when a texture is active.
+The search consumes its Enter before the browser can activate a newly
+focused menu trigger.
+
+The production Runtime verified all fifteen targets across 1280 and 390 px,
+including preset and custom accent and both texture states. At 320 px,
+Chromium applied and restored interface size 18, then opened the Chinese
+Interface size and Language controls from search. Signed Wails changed and
+restored the Chinese Interface size with the keyboard and retained focus on
+the control. A draft preserved across Settings completed on the configured
+DeepSeek provider. The 94 Web contract tests, typecheck, source boundaries,
+presentation projections and signed desktop package passed.
+
 ## Compact Settings rows wrap when their controls need room (2026-12-06)
 
 The compact Settings row uses the label and control's intrinsic widths. A

@@ -269,7 +269,10 @@ function SettingsRailHeader({
       onClear={() => onQueryChange("")}
       clearLabel={t("common.clearSearch")}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && !isImeKey(event.nativeEvent)) onSubmit();
+        if (event.key !== "Enter" || isImeKey(event.nativeEvent)) return;
+        // Focus can move during submission, before the browser handles Enter.
+        event.preventDefault();
+        onSubmit();
       }}
       placeholder={searchPlaceholder}
       aria-label={searchPlaceholder}
