@@ -8,6 +8,22 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Generated sales commands name what they will do (2026-12-06)
+
+Dark UI audit F31 reproduced with the same two operations in a real
+DeepSeek-generated sales presentation. Import and calculation had the same
+dialog title and primary button. The review now names the exact recognized
+action, dataset and revision, and the selected file or cost factor. It reads
+the Project name through its existing Runtime ID; if unavailable, it keeps
+the submitted ID. Technical details retain the original route and input.
+Unrecognized contracts keep those raw details in the first view.
+
+Chromium at 1280 and 390 px and signed Wails in Chinese distinguished the two
+actions and restored focus on cancel. The actual sales owner retained one
+calculation of revision 1 at 12,501 basis points; the canceled import left the
+dataset at revision 1. Web typecheck, source boundaries, plugin resource and
+module checks, and Runtime packaging passed.
+
 ## Generated evidence can read its exact retained source (2026-12-06)
 
 Dark UI audit F30 reproduced with a real DeepSeek tool result: an excerpt

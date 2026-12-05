@@ -65,6 +65,12 @@ locked while an original claim is active or recoverable, including across views.
 Recovery reads the original receipt. The card publishes operation output when
 its own attempt or recovery observes that output.
 
+Reviews of captured sales imports and calculations name the action, exact
+dataset and revision, and the file or cost factor. The Project name is read on
+request using its submitted ID; the ID remains visible if the name cannot be
+read. Technical details retain the original route and input. Commands without
+a recognized review keep their exact route and input in the first view.
+
 ### Analysis and source review
 
 Discover the selected `sales-analysis` contribution with `ui_catalog`. Capture

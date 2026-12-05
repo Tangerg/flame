@@ -1,5 +1,6 @@
 import type {
   ComponentContext,
+  CapturedProject,
   InteractionSubmission,
 } from "@flame/component-sdk";
 import {
@@ -32,6 +33,7 @@ export interface OperationObservation {
 type Review = {
   binding: PluginCallRoute;
   input: string;
+  readProject(id: string, signal: AbortSignal): Promise<CapturedProject>;
   approve(): void;
   cancel(): void;
 };
@@ -358,6 +360,10 @@ export class InteractionController {
         review: {
           binding,
           input,
+          readProject: (id, signal) =>
+            this.#context.track((lifetime) =>
+              this.#context.runtime.projects.get(id, AbortSignal.any([signal, lifetime])),
+            ),
           approve: () => decide(true),
           cancel: () => decide(false),
         },
