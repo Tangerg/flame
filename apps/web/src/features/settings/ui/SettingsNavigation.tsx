@@ -242,6 +242,7 @@ export function SettingsNavigation({
   ariaLabel,
   groups,
   selectedId,
+  selectedEntryId,
   onOpen,
   returnLabel,
   onReturn,
@@ -251,6 +252,7 @@ export function SettingsNavigation({
   ariaLabel: string;
   groups: SettingsGroup[];
   selectedId?: string;
+  selectedEntryId?: string;
   onOpen: (value: string) => void;
   returnLabel: string;
   onReturn: () => void;
@@ -265,6 +267,7 @@ export function SettingsNavigation({
   const activeId = selectedId ?? (compact ? undefined : items[0]?.id);
   const detail = compact && selectedId !== undefined;
   const tabbed = !compact && results === undefined;
+  const returnEntryId = selectedEntryId ?? selectedId;
   const compactFrom = useRef<string | undefined>(undefined);
   const settingsVisible = useContentVisible();
   useLayoutEffect(() => {
@@ -279,14 +282,14 @@ export function SettingsNavigation({
 
   useLayoutEffect(() => {
     const last = compactFrom.current;
-    compactFrom.current = detail ? selectedId : undefined;
+    compactFrom.current = detail ? returnEntryId : undefined;
     if (!settingsVisible || !compact || detail || !last) return;
     const rail = railRef.current;
     const entry = rail?.querySelector<HTMLElement>(
       `[data-settings-entry="${CSS.escape(last)}"]`,
     );
     (entry ?? rail?.querySelector("input"))?.focus();
-  }, [compact, detail, selectedId, settingsVisible]);
+  }, [compact, detail, returnEntryId, settingsVisible]);
 
   const reveal = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {

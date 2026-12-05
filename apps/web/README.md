@@ -808,8 +808,11 @@ draft, query and reading position. Closing a current Settings visit restores the
 source view and target, then focuses the original control when available.
 History navigation away from Settings and Session changes retire that visit.
 A material inspection opened from Settings keeps the Settings layer mounted
-and inert so returning restores the same query and control. Installation
-sources belong to the current Runtime operations generation.
+and inert so returning restores the same query and control. Returning to the
+compact Settings list focuses the search result that opened the pane, including
+when the query matches several fields in that pane.
+
+Installation sources belong to the current Runtime operations generation.
 Replacement clears the source, a failed install keeps it
 editable, and an accepted install clears it. Pending exposes its busy state;
 successful settlement retains the action's focus when clearing the source makes

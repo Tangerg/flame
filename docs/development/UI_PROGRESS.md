@@ -98,6 +98,15 @@ through the configured DeepSeek provider and returned
 slider with its accessible name. Web typecheck, source boundaries and
 the signed Desktop package passed.
 
+In the compact search for `on`, Back from Font smoothing used to focus
+Contrast because both results opened Appearance. The search now retains
+the result's identity after its field receives focus. On the production
+Runtime at 390 and 320 px, the return button and browser history brought
+focus back to the selected result with the query intact. Enter from the
+search field, an exact query and ordinary category navigation also passed.
+The 94 Web contract tests, typecheck, source boundaries, presentation
+projections and signed desktop build passed.
+
 ## Settings navigation and forms share a quieter surface (2026-12-06)
 
 The Settings navigation takes the window canvas color, and a raised tab

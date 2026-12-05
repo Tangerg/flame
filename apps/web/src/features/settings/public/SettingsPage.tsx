@@ -63,6 +63,11 @@ const FALLBACK_GROUP = "advanced";
 
 type FieldResult = { key: MessageKey; label: string };
 type SettingResult = { paneId: string; paneLabel: string; field?: FieldResult };
+type SearchSelection = { paneId: string; entryId: string; pendingField?: MessageKey };
+
+function searchEntryId({ paneId, field }: SettingResult): string {
+  return field ? `${paneId}:${field.key}` : paneId;
+}
 
 export function SettingsPage() {
   const workspaceAccess = useWorkspace();
@@ -71,7 +76,7 @@ export function SettingsPage() {
   const panes = useSettingsPanes();
   const targetPane = useWorkspaceSettingsPaneTarget();
   const [query, setQuery] = useState("");
-  const [requested, setRequested] = useState<SettingResult | null>(null);
+  const [searchSelection, setSearchSelection] = useState<SearchSelection | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase();
 
@@ -122,23 +127,30 @@ export function SettingsPage() {
     ? [exactField, ...results.filter((result) => result !== exactField)]
     : results;
   const selectedId = allItems.find((p) => p.id === targetPane)?.id;
-  const field = requested?.paneId === selectedId ? requested?.field : undefined;
+  const selectedResult = searchSelection?.paneId === selectedId ? searchSelection : null;
   const resetSearch = (next: string) => {
-    setRequested(null);
+    setSearchSelection(null);
     setQuery(next);
   };
   const open = (result: SettingResult) => {
-    setRequested(result.field ? result : null);
+    setSearchSelection({
+      paneId: result.paneId,
+      entryId: searchEntryId(result),
+      pendingField: result.field?.key,
+    });
     openWorkspaceSettingsPane(workspaceAccess, result.paneId);
   };
 
   return (
     <SettingsFieldFocus.Provider
       value={
-        field
+        selectedResult?.pendingField
           ? {
-              key: field.key,
-              acknowledge: () => setRequested((current) => (current === requested ? null : current)),
+              key: selectedResult.pendingField,
+              acknowledge: () =>
+                setSearchSelection((current) =>
+                  current === selectedResult ? { ...current, pendingField: undefined } : current,
+                ),
             }
           : null
       }
@@ -147,13 +159,14 @@ export function SettingsPage() {
         ariaLabel={t("settings.title")}
         groups={grouped}
         selectedId={selectedId}
+        selectedEntryId={selectedResult?.entryId}
         onOpen={(pane) => {
-          setRequested(null);
+          setSearchSelection(null);
           openWorkspaceSettingsPane(workspaceAccess, pane);
         }}
         returnLabel={t("settings.backToList")}
         onReturn={() => {
-          setRequested(null);
+          setSearchSelection(null);
           workspaceAccess.navigation.setSettingsPane(null);
         }}
         results={
@@ -162,11 +175,11 @@ export function SettingsPage() {
             : displayed.length
               ? displayed.map((result) => (
                   <Button
-                    key={result.field?.key ?? result.paneId}
+                    key={searchEntryId(result)}
                     size="sm"
                     variant="ghost"
                     styles={sp.result}
-                    data-settings-entry={result.paneId}
+                    data-settings-entry={searchEntryId(result)}
                     onClick={() => open(result)}
                   >
                     {result.field ? (
