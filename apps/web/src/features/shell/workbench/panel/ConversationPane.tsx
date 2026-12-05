@@ -25,28 +25,36 @@ import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: string }) {
   const t = useT();
   const session = useActiveSession();
-  if (!ready)
-    return (
-      <div {...stylex.props(rc.box, rc.gutter, paneStyles.pendingConnection)}>
-        <RuntimeConnectionNotice />
-      </div>
-    );
   return (
     <>
       <AgentSurfaceHeader corner="window">
-        <SessionIdentity
-          sessionId={sessionId}
-          title={sessionId ? sessionDisplayTitle(t, session?.title) : t("session.draft")}
-          workspacePath={session?.workspace.path}
-          detail={<RunStatusPill />}
-        />
-        <Slot name="chat.header.meta" />
+        {ready && (
+          <>
+            <SessionIdentity
+              sessionId={sessionId}
+              title={sessionId ? sessionDisplayTitle(t, session?.title) : t("session.draft")}
+              workspacePath={session?.workspace.path}
+              detail={<RunStatusPill />}
+            />
+            <Slot name="chat.header.meta" />
+          </>
+        )}
       </AgentSurfaceHeader>
-      <TranscriptReaderProvider sessionId={sessionId}>
-        <Slot name="chat.search" className={stylex.props(rc.box, rc.gutter).className} />
-        <ChatStream />
-      </TranscriptReaderProvider>
-      <RunAnnouncer />
+      <div className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}>
+        {ready ? (
+          <>
+            <TranscriptReaderProvider sessionId={sessionId}>
+              <Slot name="chat.search" className={stylex.props(rc.box, rc.gutter).className} />
+              <ChatStream />
+            </TranscriptReaderProvider>
+            <RunAnnouncer />
+          </>
+        ) : (
+          <div {...stylex.props(rc.box, rc.gutter, paneStyles.pendingConnection)}>
+            <RuntimeConnectionNotice />
+          </div>
+        )}
+      </div>
     </>
   );
 }

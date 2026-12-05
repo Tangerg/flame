@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Group, Panel } from "react-resizable-panels";
 import { PanelHost } from "@flame/ui/panel";
-import { surface } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useComposer } from "@/features/composer/public/composer";
 import {
@@ -98,9 +97,10 @@ const styles = stylex.create({
   // Cover the sidebar's retained slot while keeping Settings inside the workspace focus scope.
   settingsLayer: {
     position: "fixed",
-    inset: "var(--island-inset, 0px)",
-    backgroundColor: "var(--app-content-surface)",
-    backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
+    display: "flex",
+    flexDirection: "column",
+    insetBlock: "0 var(--island-inset, 0px)",
+    insetInline: "var(--island-inset, 0px)",
   },
 });
 
@@ -405,11 +405,7 @@ export function ChatPanel({ ref }: Props) {
             aria-hidden={!settingsOpen || undefined}
             className={clsx(
               "agent-settings-layer",
-              stylex.props(
-                sh.overlay,
-                styles.settingsLayer,
-                !settingsOpen && paneStyles.inactiveView,
-              ).className,
+              stylex.props(styles.settingsLayer, !settingsOpen && paneStyles.inactiveView).className,
             )}
           >
             <FullPaneHeader
@@ -423,7 +419,7 @@ export function ChatPanel({ ref }: Props) {
               value={WORKSPACE_SETTINGS_VIEW}
               role="presentation"
               data-focus-inset=""
-              className={stylex.props(sh.paneNarrow).className}
+              className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}
             >
               <PanelHost density="page">
                 <WorkspaceViewBody

@@ -75,11 +75,15 @@ real captures as the evidence of product behavior. [GenUI contract](../../plugin
 
 ## Consult references for a specific design question
 
-- For workspace proportions, navigation and return from detail, consult `~/Desktop/ZCode`.
-  For reading rhythm and progressive tool disclosure, inspect `deob/webview` and `extracted`
+- For the window canvas, local toolbars and work surfaces, consult the HeroSpace desktop
+  captures in `~/Desktop/docs/flamedesign`. The layout contract lives in
+  [Flame visual design](../../apps/web/DESIGN.md#app-shell). For reading rhythm and progressive
+  tool disclosure, inspect `deob/webview` and `extracted`
   in `~/Desktop/study/chatgpt`.
   Trace the interaction to a rendered control before attributing behavior to the product.
-- For control states and semantic color roles, use `~/Desktop/heroui`. For pressed feedback and
+- For shared control states and semantic colors, use the React demos and source in
+  `~/Desktop/heroui`. For composed workflows, use the public
+  [HeroUI Pro examples](https://heroui.pro/docs/react/components/app-layout). For pressed feedback and
   motion, use the Arc examples in `~/Desktop/arc-library`. Consult Radix for focus entry,
   restoration, arrow-key navigation and color-step roles. [HeroUI components](https://heroui.com/en/docs/react/components) · [HeroUI colors](https://heroui.com/en/docs/react/getting-started/colors) · [Arc](https://uiarc.dev/pro) · [Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog) · [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs) · [Radix color scale](https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale)
 - For grouping, whitespace and visual weight, inspect the full-size Ace examples in

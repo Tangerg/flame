@@ -17,10 +17,10 @@ Wire types and field presence belong to the
 
 The whole system reduces to five decisions. Everything below elaborates them.
 
-1. **Reading islands on one floor.** The drawer sits directly on the window
-   floor; the conversation, the Dock and full-pane views are rounded islands
-   lifted one plane above it, separated by gaps rather than seams, in both
-   schemes. The [boundary roles](#boundary-roles) own the island edge. The
+1. **Reading islands on one floor.** The drawer and window toolbar sit on the
+   same floor. The conversation, the Dock and full-pane views begin beneath
+   them as rounded work surfaces in both schemes. The
+   [boundary roles](#boundary-roles) own the surface and its gaps. The
    Appearance setting **Layout** keeps a **Classic** alternative: the reading
    plane sits flush on the floor and meets the drawer at a seam.
    Cards group independently readable
@@ -58,10 +58,14 @@ Flame is an agent client — a desktop application (Wails / React) that streams 
 
 Light and dark are **equal first-class themes**; the default follows the OS (`prefers-color-scheme`) and tracks it live. Neither scheme is second-class.
 
-**Reference** — ZCode's resource management pages guide plugin layout and control
-proportions: a bounded content column, clear page identity, grouped resources,
-quiet supporting copy and aligned actions. The local reference is read-only;
-Flame keeps StyleX, Base UI, its own tokens and Runtime ownership.
+The desktop workspace follows HeroSpace's continuous window canvas, local
+toolbars and task-specific work surfaces. HeroUI's React source guides the
+shared controls, and the published HeroUI Pro examples guide compositions
+such as the sidebar, conversation, composer and command picker. StyleX,
+Base UI and the existing Flame tokens implement those patterns.
+[HeroSpace](https://hero.space/)
+[HeroUI](https://heroui.com/en/docs/react/components)
+[HeroUI Pro](https://heroui.pro/docs/react/components/app-layout)
 
 - Plugin pages share `Panel` and `PanelHeader`, with one content measure and
   container-responsive gutters. Search, filters and content share alignment edges.
@@ -188,18 +192,18 @@ reference it. The [visual style](src/features/theme/visualStyles/tokens.ts) owns
 token geometry, and shared rendering rules apply it. Feature call sites consume
 those roles rather than drawing their own region boundaries.
 
-- **Islands** are separated by `--app-island-gap` of floor, never a seam. Each
-  takes `--app-island-radius` and one half-pixel `--app-island-edge` in
-  `--seam-line`, drawn above its content, and no drop shadow: the lift and the
-  gap already carry the depth in both schemes. The drawer has no edge of its own;
-  its inset is the gap to the first island. The sidebar and Dock rails take no
-  width and show a short grip in their gap only on hover, drag or keyboard focus.
+- **Islands** sit beneath their toolbars with `--app-island-gap` of floor and
+  `--app-island-radius` on the work surfaces. The fill and the gap define each
+  surface in both schemes. The drawer inset forms the gap to the first island.
+  The sidebar and Dock rails take no width and show a short grip in their gap
+  on hover, drag or keyboard focus.
 - **Classic** has no islands: the reading plane meets the drawer at one
   `--app-card-edge` in `border-strong`, emphasised while the sidebar rail is
   aimed at, and an attached Dock takes the end-side `--app-pane-wash` seam.
-- **Internal seams** use style-owned half-pixel shapes: `--app-pane-split` and
-  its end variant on internal rails, and `--app-header-edge` under a bar. Region separation takes `border-strong`;
-  a bar inside a region takes `border`. At 2x, half a pixel is one device pixel.
+- **Internal seams** use the style-owned half-pixel `--app-pane-split` and its
+  end variant. Classic uses `--app-header-edge` under the toolbar. Region
+  separation takes `border-strong`; a bar inside a region takes `border`.
+  At 2x, half a pixel is one device pixel.
 - **Controls** — text fields, chips and the composer — have a real border.
   Focus uses the shared focus treatment, not a second decorative edge.
 - **Resource surfaces** group through fill and the shared contact shadow.
@@ -292,30 +296,24 @@ in `globals.css`; `check:tokens` fails the build on a per-callsite pixel value.
 
 ### App shell
 
-A drawer on the window floor beside rounded reading islands. No bottom status bar:
+A drawer and toolbar on the window floor with rounded reading islands below.
 
 ```
- drawer on the floor          conversation island (z-15)             Dock island
-┌─────────────┐ ╭─────────────────────────────────────────────╮ ╭─────────╮
-│ 46px header │ │ 46px header: project / title · state · meta  │ │ tabs    │
-│ project     │ ├─────────────────────────────────────────────┤ ├─────────┤
-│ ⌘N ⌘K …     │ │ ·                                       In   │ │         │
-│ Projects    │ │ ·      Message stream (--content-max)   this │ │  views  │
-│   session   │ │ ·                                       answ │ │         │
-│   session   │ │    ┌──────────────────────────────────────┐  │ │         │
-│ ⚙ settings  │ │    │ Composer                             │  │ │         │
-└─────────────┘ ╰────┴──────────────────────────────────────┴──╯ ╰─────────╯
-       ↑          ↑ turn rail (44)          outline rail (186) ↑ island gap
-   --sidebar-width    island edge and gaps                  Dock rail
-   (275, 240–520)     (see Boundary roles)                 (see Boundary roles)
+  window controls   project / title · state · actions         Dock tabs
+┌─────────────┐ ╭────────────────────────────────────────╮ ╭──────────╮
+│ Projects    │ │                                        │ │          │
+│ Sessions    │ │            Message stream              │ │  Views   │
+│             │ │                                        │ │          │
+│ Settings    │ │            Composer                    │ │          │
+└─────────────┘ ╰────────────────────────────────────────╯ ╰──────────╯
 ```
 
-Islands keep `--app-island-gap` of floor to the window edges and to each other;
-beside an expanded drawer the drawer's own inset is that gap. Without an open
-Dock the conversation and any full-pane view share one island. An island that
-starts at the window's top inset lifts its top-row header by the gap, so the
-drawer header, island headers and the window controls share one centre line and
-one bottom edge. Settings is one island over the floor.
+Islands keep `--app-island-gap` of floor to the window edges and to each other.
+The drawer's own inset supplies that gap beside an expanded drawer. In wide
+windows the system controls, session actions and Dock tabs share one toolbar
+line. The conversation and Dock each have their own work surface when both
+are open. A full-pane view uses one surface, and Settings places its
+navigation and editor together below the title.
 
 The Classic layout keeps the same regions without gaps or corners: the content
 card fills the window beside the drawer, the Dock attaches at a seam, and Settings
@@ -406,9 +404,9 @@ size and step down through weight and supporting ink. Conversation and captured
 documents consume this same grammar. Activity disclosures keep their quiet
 chevron visible before hover, so the route from summary to evidence is clear.
 
-Shared panels grow with their content inside the host scroller, keeping their
-canvas and sticky-control boundary intact. The Dock island's edge stays fixed
-above the scrolling content and follows [Boundary roles](#boundary-roles).
+Shared panels grow with their content inside the host scroller. The Dock
+toolbar remains on the window floor while its work surface clips the reader
+to the corners described in [Boundary roles](#boundary-roles).
 
 Subagent detail keeps the selected task's identity, status, way back and stop
 action above its scrolling narrative. Overview counts belong to the list. The

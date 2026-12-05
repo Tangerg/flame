@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import { Activity } from "react";
 import { PanelHost } from "@flame/ui/panel";
 import { ContentVisibility } from "@/ui/index";
@@ -46,7 +47,7 @@ export function WorkspaceViewStack({
   const main = presentation === "main";
   const mainViewId = main ? presentedViewId : null;
   return (
-    <div {...stylex.props(sh.anchor)}>
+    <div className={clsx("agent-workspace-surface", stylex.props(sh.anchor).className)}>
       <Activity mode={presentedViewId === WORKSPACE_DOCK_CATALOG ? "visible" : "hidden"}>
         <div
           ref={mainViewId === WORKSPACE_DOCK_CATALOG ? mainViewRef : undefined}

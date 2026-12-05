@@ -480,6 +480,10 @@ body:has([data-slot="notification-toast"])
   box-shadow: var(--app-pane-wash-end) var(--seam-wash);
 }
 
+:root[data-layout="classic"] .agent-settings-layer {
+  background: var(--app-content-surface);
+}
+
 :root[data-layout="classic"] .agent-content-card {
   background: var(--app-content-surface);
   --shell-boundary: var(--color-border-strong);
@@ -596,7 +600,7 @@ body:has([data-slot="notification-toast"])
 
 /* Beside the sidebar, the drawer's inset is the card's gap. */
 :root[data-layout="islands"] .agent-content-card {
-  margin-block: var(--island-inset);
+  margin-block-end: var(--island-inset);
   margin-inline-end: var(--island-inset);
   transition: margin-inline-start var(--dur-drawer) var(--ease-drawer);
 }
@@ -611,39 +615,23 @@ body:has([data-slot="notification-toast"])
   margin-inline-start: var(--island-inset);
 }
 
-/* An open Dock splits the card into a conversation island and a Dock island. */
-:root[data-layout="islands"]
-  :is(
-    .agent-content-card:not(:has(.agent-dock-row[data-presentation="dock"][data-dock="open"])),
-    .agent-dock-row[data-presentation="dock"][data-dock="open"]
-      :is(.agent-conversation-pane, .agent-context-dock),
-    .agent-settings-layer
-  ) {
+/* The window controls and the pane headers share the floor above the work surfaces. */
+:root[data-layout="islands"] .agent-workspace-surface {
+  margin-block-start: var(--island-inset);
   border-radius: var(--app-island-radius);
   background-color: var(--app-content-surface);
   overflow: clip;
 }
 
-/* The edge is drawn over the island's content so no descendant fill or ancestor clip hides it. */
+:root[data-layout="islands"] .agent-dock-row .agent-context-dock {
+  background-color: transparent;
+}
+
 :root[data-layout="islands"]
-  :is(
-    .agent-content-card:not(
-      :has(
-        .agent-dock-row[data-presentation="dock"][data-dock="open"],
-        > .agent-settings-layer:not([inert])
-      )
-    ),
-    .agent-dock-row[data-presentation="dock"][data-dock="open"]
-      :is(.agent-conversation-pane, .agent-context-dock),
-    .agent-settings-layer
-  )::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: var(--layer-resizer);
-  border-radius: inherit;
-  box-shadow: var(--app-island-edge) var(--seam-line);
-  pointer-events: none;
+  .agent-dock-row[data-presentation="dock"]
+  .agent-context-dock
+  .agent-workspace-surface {
+  background-color: var(--app-dock-surface);
 }
 
 :root[data-layout="islands"]
@@ -651,32 +639,6 @@ body:has([data-slot="notification-toast"])
   .agent-context-dock {
   margin-inline-start: var(--island-inset);
   inline-size: calc(100% - var(--island-inset));
-}
-
-/* Where an island starts at the window's top inset, its top-row content stays on the window
-   controls' centre line, so drawer and island headers share one row and one bottom edge. */
-:root[data-layout="islands"]
-  .agent-shell:is(
-    [data-orientation="horizontal"],
-    [data-sidebar="collapsed"],
-    [data-sidebar="absent"]
-  )
-  .agent-content-card,
-:root[data-layout="islands"] .agent-settings-layer {
-  --island-top-lift: var(--island-inset);
-}
-
-:root[data-layout="islands"] .agent-content-card .agent-surface-header[data-window-corner],
-:root[data-layout="islands"] .agent-settings-layer .agent-surface-header[data-window-corner],
-:root[data-layout="islands"]
-  .agent-dock-row[data-presentation="dock"]
-  .agent-context-dock
-  > .agent-surface-header:first-child {
-  margin-block-start: calc(-1 * var(--island-top-lift, 0px));
-}
-
-:root[data-layout="islands"] .agent-dock-row[data-presentation="dock"] > .agent-dock-control {
-  inset-block-start: calc(-1 * var(--island-top-lift, 0px));
 }
 
 .agent-surface-header {
@@ -726,7 +688,7 @@ body:has([data-slot="notification-toast"])
   padding-inline-end: 12px;
 }
 
-.agent-surface-divider {
+:root[data-layout="classic"] .agent-surface-divider {
   box-shadow: var(--app-header-edge) var(--color-border);
 }
 
@@ -788,16 +750,12 @@ body:has([data-slot="notification-toast"])
   :is(
     .agent-shell,
     .agent-drawer-surface,
-    .agent-context-dock,
     .agent-workspace-view,
     .msg-scroll-viewport
   ),
-:root[data-paper-texture][data-layout="classic"] .agent-content-card,
-:root[data-paper-texture][data-layout="islands"]
-  :is(
-    .agent-content-card:not(:has(.agent-dock-row[data-presentation="dock"][data-dock="open"])),
-    .agent-dock-row[data-presentation="dock"][data-dock="open"] .agent-conversation-pane
-  ) {
+:root[data-paper-texture][data-layout="classic"]
+  :is(.agent-content-card, .agent-context-dock, .agent-settings-layer),
+:root[data-paper-texture][data-layout="islands"] .agent-workspace-surface {
   background-image: var(--surface-texture, none);
 }
 
@@ -818,7 +776,10 @@ body:has([data-slot="notification-toast"])
       var(--layout-compact-gutter) + var(--focus-inset-edge) - var(--dock-tab-inset)
     )
     var(--dock-control-span);
-  background: var(--app-dock-tabstrip-surface);
+}
+
+:root[data-layout="classic"] .agent-context-dock > .agent-surface-header:first-child {
+  background-color: var(--app-dock-tabstrip-surface);
 }
 
 .agent-composer-footer {

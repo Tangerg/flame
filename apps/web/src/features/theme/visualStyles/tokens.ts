@@ -63,7 +63,6 @@ type VisualStyleTokenName =
   | "app-card-edge"
   | "app-island-gap"
   | "app-island-radius"
-  | "app-island-edge"
   | "app-pane-split"
   | "app-pane-split-end"
   | "app-header-edge"
@@ -149,9 +148,8 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "app-floating-surface": "var(--color-elevated)",
   "floating-backdrop": "blur(8px) saturate(1.4)",
   "app-card-edge": "inset 0.5px 0 0 0",
-  "app-island-gap": "calc(var(--spacing) * 1.5)",
-  "app-island-radius": "var(--shape-xl)",
-  "app-island-edge": "inset 0 0 0 0.5px",
+  "app-island-gap": "calc(var(--spacing) * 2)",
+  "app-island-radius": "var(--shape-bubble)",
   "app-pane-split": "inset 0.5px 0 0 0",
   "app-pane-split-end": "inset -0.5px 0 0 0",
   "app-header-edge": "inset 0 -0.5px 0 0",

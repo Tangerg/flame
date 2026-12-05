@@ -8,6 +8,24 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Workbench surfaces share the window toolbar (2026-12-06)
+
+The Islands layout places the session title, workspace actions and Dock
+tabs on the window canvas, following the HeroSpace desktop references.
+The conversation, Dock, full-width panels and Settings each start on a
+rounded work surface below the toolbar. Eight CSS pixels of canvas
+separate its top and adjacent work surfaces. Settings navigation and
+content meet the top of their shared surface. Classic keeps its seams.
+
+Signed Wails in Chinese showed matching top edges for the conversation
+and Dock, and returned from Settings to the real conversation. Chromium
+checked light and dark, 1360 px side-by-side and 390 px stacked,
+Settings in both layouts, and Files in the Dock and full width. A new
+Composer submission completed through the configured DeepSeek Runtime.
+The saved conversation and its exact unsent draft survived the panel
+and Settings round trips. Web typecheck, source boundaries, presentation
+projections and the signed Desktop package passed.
+
 ## Conversations start below the header (2026-12-06)
 
 The first user message met the header divider with no space at the top of
