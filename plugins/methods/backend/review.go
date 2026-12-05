@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/builtin"
 	runtimeclient "github.com/Tangerg/flame/packages/go-sdk/client"
+	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/plugins/methods/internal/wire"
@@ -208,22 +209,21 @@ func reviewAnswer(items []protocol.Item) string {
 
 func runItems(ctx context.Context, host *runtimeclient.Client, run string, options protocol.CallOptions) ([]protocol.Item, error) {
 	var items []protocol.Item
-	var cursor string
+	var pages pagination.Traversal
 	for {
 		page, err := host.ListItems(ctx, protocol.ListItemsRequest{
 			Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: run},
-			Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Limit: new(reviewTranscriptPageSize), Cursor: cursor},
+			Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Limit: new(reviewTranscriptPageSize), Cursor: pages.Cursor()},
 		}, options)
 		if err != nil {
 			return nil, err
+		}
+		if err := pages.Advance(page.NextCursor); err != nil {
+			return nil, fmt.Errorf("%w: review transcript: %w", protocol.ErrInvalidResponse, err)
 		}
 		items = append(items, page.Data...)
 		if page.NextCursor == "" {
 			return items, nil
 		}
-		if page.NextCursor == cursor {
-			return nil, protocol.ErrInvalidResponse
-		}
-		cursor = page.NextCursor
 	}
 }

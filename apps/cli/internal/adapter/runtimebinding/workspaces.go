@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
+	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -156,21 +157,20 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 		return workspace.FileListing{}, err
 	}
 	result := workspace.FileListing{}
-	history := cursorHistory{}
-	var cursor string
-	for pageNumber := 1; ; pageNumber++ {
+	var pages pagination.Traversal
+	for {
 		if err := context.Cause(ctx); err != nil {
 			return workspace.FileListing{}, err
 		}
 		page, err := r.client.ListWorkspaceFiles(ctx, protocol.ListFilesRequest{
 			Workspace: protocol.WorkspaceRef{Path: request.Workspace}, Path: request.Path, Glob: request.Glob,
 			Recursive: request.Recursive, IncludeIgnored: request.IncludeIgnored,
-			PageQuery: protocol.PageQuery{Limit: new(workspaceFilePageLimit), Cursor: cursor},
+			PageQuery: protocol.PageQuery{Limit: new(workspaceFilePageLimit), Cursor: pages.Cursor()},
 		}, r.callOptions())
 		if err != nil {
 			return workspace.FileListing{}, classifyError(err)
 		}
-		if err := validateFilePage(page, cursor); err != nil {
+		if err := validateFilePage(page, pages.Cursor()); err != nil {
 			return workspace.FileListing{}, err
 		}
 		for _, entry := range page.Data {
@@ -178,16 +178,15 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 				Path: entry.Path, Type: entry.Type, SizeBytes: entry.SizeBytes, ModifiedAt: entry.ModifiedAt,
 			})
 		}
-		if page.NextCursor == "" {
+		if err := pages.Advance(page.NextCursor); err != nil {
+			return workspace.FileListing{}, runtimeContractViolation("list workspace files: %v", err)
+		}
+		if pages.Cursor() == "" {
 			break
 		}
-		if err := history.checkNext("list workspace files", cursor, page.NextCursor); err != nil {
-			return workspace.FileListing{}, err
-		}
-		if pageNumber >= maximumWorkspaceFilePageRequests {
+		if pages.Pages() >= maximumWorkspaceFilePageRequests {
 			return workspace.FileListing{}, runtimeContractViolation("list workspace files exceeded its %d-page traversal capacity", maximumWorkspaceFilePageRequests)
 		}
-		cursor = page.NextCursor
 	}
 	if err := result.Validate(); err != nil {
 		return workspace.FileListing{}, runtimeContractViolation("list workspace files returned an invalid projection: %v", err)

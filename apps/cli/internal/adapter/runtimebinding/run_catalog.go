@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -31,10 +32,12 @@ func (r *Connection) GetRun(ctx context.Context, runID string) (conversation.Run
 }
 
 func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) (conversation.RunPage, error) {
-	return r.listRuns(ctx, query, nil)
+	pages := pagination.FromCursor(query.Cursor)
+	return r.listRuns(ctx, query, &pages)
 }
 
-func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, history cursorHistory) (conversation.RunPage, error) {
+func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, pages *pagination.Traversal) (conversation.RunPage, error) {
+	query.Cursor = pages.Cursor()
 	if err := query.Validate(); err != nil {
 		return conversation.RunPage{}, err
 	}
@@ -55,7 +58,7 @@ func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, 
 	if err != nil {
 		return conversation.RunPage{}, classifyError(err)
 	}
-	return projectRunPage(page, query, limit, history)
+	return projectRunPage(page, query, limit, pages)
 }
 
 func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]conversation.Run, error) {
@@ -65,9 +68,9 @@ func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]c
 		PageSize:           conversation.MaximumPageSize(),
 	}
 	var result []conversation.Run
-	history := cursorHistory{}
+	var pages pagination.Traversal
 	for {
-		page, err := r.listRuns(ctx, query, history)
+		page, err := r.listRuns(ctx, query, &pages)
 		if err != nil {
 			return nil, err
 		}
@@ -76,19 +79,18 @@ func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]c
 			slices.Reverse(result)
 			return result, nil
 		}
-		query.Cursor = page.NextCursor
 	}
 }
 
-func projectRunPage(page *protocol.Page[protocol.RunRef], query conversation.RunQuery, limit int, history cursorHistory) (conversation.RunPage, error) {
+func projectRunPage(page *protocol.Page[protocol.RunRef], query conversation.RunQuery, limit int, pages *pagination.Traversal) (conversation.RunPage, error) {
 	if page == nil {
 		return conversation.RunPage{}, runtimeContractViolation("list runs returned a nil page")
 	}
 	if len(page.Data) > limit {
 		return conversation.RunPage{}, runtimeContractViolation("list runs returned %d rows for limit %d", len(page.Data), limit)
 	}
-	if err := history.checkNext("list runs", query.Cursor, page.NextCursor); err != nil {
-		return conversation.RunPage{}, err
+	if err := pages.Advance(page.NextCursor); err != nil {
+		return conversation.RunPage{}, runtimeContractViolation("list runs: %v", err)
 	}
 	projected := conversation.RunPage{Items: make([]conversation.Run, 0, len(page.Data)), NextCursor: page.NextCursor}
 	for _, value := range page.Data {

@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/timezone"
 
@@ -210,10 +211,9 @@ func (p *pluginScreens) showPluginView(view pluginview.View, here pluginview.Con
 
 func (p *pluginScreens) readPluginView(ctx context.Context, view pluginview.View, here pluginview.Context, form map[string]string) (pluginview.Page, error) {
 	var collected pluginview.Page
-	seen := make(map[string]bool)
-	cursor := ""
-	for range maxPluginViewPages {
-		input, err := view.ListInput(here, form, cursor)
+	var pages pagination.Traversal
+	for pages.Pages() < maxPluginViewPages {
+		input, err := view.ListInput(here, form, pages.Cursor())
 		if err != nil {
 			return pluginview.Page{}, err
 		}
@@ -230,11 +230,9 @@ func (p *pluginScreens) readPluginView(ctx context.Context, view pluginview.View
 		if page.Next == "" || view.List.Paging == nil {
 			return collected, nil
 		}
-		if seen[page.Next] {
-			return pluginview.Page{}, errors.New("plugin view pagination repeated a cursor")
+		if err := pages.Advance(page.Next); err != nil {
+			return pluginview.Page{}, fmt.Errorf("plugin view: %w", err)
 		}
-		seen[page.Next] = true
-		cursor = page.Next
 	}
 	return pluginview.Page{}, fmt.Errorf("plugin view exceeds the %d-page limit; narrow the query", maxPluginViewPages)
 }

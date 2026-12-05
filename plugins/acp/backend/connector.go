@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/Tangerg/acp"
+	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
@@ -222,10 +223,9 @@ func (c *connector) listConnected(ctx context.Context, link *agentLink, cwd, cur
 func (c *connector) checkNativeOrigin(ctx context.Context, link *agentLink, cwd, native string) error {
 	ctx, stop := context.WithTimeout(ctx, 15*time.Second)
 	defer stop()
-	cursor := ""
-	seen := map[string]bool{}
+	var pages pagination.Traversal
 	for {
-		page, err := c.listConnected(ctx, link, cwd, cursor)
+		page, err := c.listConnected(ctx, link, cwd, pages.Cursor())
 		if err != nil {
 			return err
 		}
@@ -237,10 +237,9 @@ func (c *connector) checkNativeOrigin(ctx context.Context, link *agentLink, cwd,
 		if page.NextCursor == "" {
 			return refuse("the agent did not list this native session in the chosen workspace")
 		}
-		if seen[page.NextCursor] {
-			return refuse("the agent returned a repeated native session cursor")
+		if err := pages.Advance(page.NextCursor); err != nil {
+			return refuse("list native sessions: " + err.Error())
 		}
-		seen[page.NextCursor], cursor = true, page.NextCursor
 	}
 }
 

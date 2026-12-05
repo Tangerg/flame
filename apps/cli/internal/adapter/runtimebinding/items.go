@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
+	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -70,18 +71,18 @@ func (r *Connection) RecentAssistantReplies(ctx context.Context, sessionID strin
 func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.ListItemsResponse, error] {
 	return func(yield func(*protocol.ListItemsResponse, error) bool) {
 		request := first
-		history := cursorHistory{}
+		pages := pagination.FromCursor(request.Cursor)
 		for {
-			page, err := r.readItemPage(ctx, request, history)
+			request.Cursor = pages.Cursor()
+			page, err := r.readItemPage(ctx, request, &pages)
 			if !yield(page, err) || err != nil || page.NextCursor == "" {
 				return
 			}
-			request.Cursor = page.NextCursor
 		}
 	}
 }
 
-func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, history cursorHistory) (*protocol.ListItemsResponse, error) {
+func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, pages *pagination.Traversal) (*protocol.ListItemsResponse, error) {
 	page, err := r.client.ListItems(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
@@ -89,8 +90,8 @@ func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItem
 	if page == nil {
 		return nil, runtimeContractViolation("list items returned a nil page")
 	}
-	if err := history.checkNext("list items", request.Cursor, page.NextCursor); err != nil {
-		return nil, err
+	if err := pages.Advance(page.NextCursor); err != nil {
+		return nil, runtimeContractViolation("list items: %v", err)
 	}
 	return page, nil
 }

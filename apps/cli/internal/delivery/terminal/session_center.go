@@ -59,7 +59,7 @@ func (s *sessionCenterPane) Element() scene.Element {
 		preview := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { s.drawPreview(frame.View) }})
 		help := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
 			more := "all sessions loaded"
-			if s.catalog.nextCursor != "" {
+			if s.catalog.traversal.Cursor() != "" {
 				more = "alt+l load more"
 			}
 			kit.Label{Text: "alt+f favorite · alt+r rename · alt+d delete · " + more, Style: s.theme.Subtle, Ellipsis: s.glyphs.Ellipsis}.Draw(frame.View)

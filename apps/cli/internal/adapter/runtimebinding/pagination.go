@@ -1,10 +1,6 @@
 package runtimebinding
 
-import (
-	"crypto/sha256"
-
-	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-)
+import "github.com/Tangerg/flame/packages/go-sdk/protocol"
 
 // These requests have no continuation cursor, so accepting NextCursor would
 // silently truncate the projection.
@@ -47,23 +43,6 @@ func projectUniqueValuesFallible[Source any, Target any](
 		return nil, err
 	}
 	return projected, nil
-}
-
-// A traversal retains a fingerprint per consumed cursor. Single-page reads only
-// check that the reply advances beyond its request.
-type cursorHistory map[[sha256.Size]byte]struct{}
-
-func (h cursorHistory) checkNext(operation, current, next string) error {
-	if next == "" {
-		return nil
-	}
-	if h != nil && current != "" {
-		h[sha256.Sum256([]byte(current))] = struct{}{}
-	}
-	if _, repeated := h[sha256.Sum256([]byte(next))]; repeated || next == current {
-		return runtimeContractViolation("%s returned a cyclic continuation cursor", operation)
-	}
-	return nil
 }
 
 func protocolOptionalPositiveInt(value int) *int {

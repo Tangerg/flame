@@ -4043,6 +4043,10 @@
           "signature": "func(value any, maximumCharacters int) (string, error)"
         },
         {
+          "name": "FromCursor",
+          "signature": "func(cursor string) Traversal"
+        },
+        {
           "name": "PageOf",
           "signature": "func[T any](rows []T, limit int, namespace string, filters []string, nextKey func(T) []string) (Page[T], error)"
         },
@@ -4073,6 +4077,28 @@
             {
               "name": "Resolve",
               "signature": "func(ceiling int) (int, error)"
+            }
+          ]
+        },
+        {
+          "name": "Traversal",
+          "kind": "struct",
+          "methods": [
+            {
+              "name": "Advance",
+              "signature": "func(next string) error"
+            },
+            {
+              "name": "Clone",
+              "signature": "func() Traversal"
+            },
+            {
+              "name": "Cursor",
+              "signature": "func() string"
+            },
+            {
+              "name": "Pages",
+              "signature": "func() int"
             }
           ]
         }

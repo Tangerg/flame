@@ -6,32 +6,30 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 )
 
 type sessionCatalog struct {
-	items      []conversation.Session
-	cursors    []string
-	nextCursor string
+	items     []conversation.Session
+	traversal pagination.Traversal
 }
 
-func (c sessionCatalog) withPage(page conversation.SessionPage) (sessionCatalog, error) {
-	cursors := append(slices.Clone(c.cursors), c.nextCursor)
-	if page.NextCursor != "" && slices.Contains(cursors, page.NextCursor) {
-		return sessionCatalog{}, fmt.Errorf("session catalog returned cyclic continuation cursor %q", page.NextCursor)
-	}
+func (c *sessionCatalog) appendPage(page conversation.SessionPage) error {
 	seen := make(map[string]struct{}, len(c.items)+len(page.Items))
 	for _, item := range c.items {
 		seen[item.ID] = struct{}{}
 	}
 	for _, item := range page.Items {
 		if _, duplicate := seen[item.ID]; duplicate {
-			return sessionCatalog{}, fmt.Errorf("session page repeats previously loaded id %q", item.ID)
+			return fmt.Errorf("session page repeats previously loaded id %q", item.ID)
 		}
 		seen[item.ID] = struct{}{}
 	}
-	return sessionCatalog{
-		items: append(slices.Clone(c.items), page.Items...), cursors: cursors, nextCursor: page.NextCursor,
-	}, nil
+	if err := c.traversal.Advance(page.NextCursor); err != nil {
+		return fmt.Errorf("session catalog: %w", err)
+	}
+	c.items = append(c.items, page.Items...)
+	return nil
 }
 
 type sessionCatalogIntent uint8
@@ -53,7 +51,7 @@ func (b *sessionBrowser) ShowSessions() {
 }
 
 func (b *sessionBrowser) loadMoreSessions() {
-	if b.pane.catalog.nextCursor == "" {
+	if b.pane.catalog.traversal.Cursor() == "" {
 		b.notify("all sessions are already loaded")
 		return
 	}
@@ -89,12 +87,12 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 	case openSessionCatalog:
 		b.pane.Reset()
 	case extendSessionCatalog:
-		pages = len(b.pane.catalog.cursors) + 1
+		pages = b.pane.catalog.traversal.Pages() + 1
 		if !replacingRefresh {
 			base = b.pane.catalog
 		}
 	case refreshSessionCatalog:
-		pages = len(b.pane.catalog.cursors)
+		pages = b.pane.catalog.traversal.Pages()
 	}
 	if intent != refreshSessionCatalog {
 		b.notify("loading sessions")
@@ -136,18 +134,19 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 }
 
 func (b *sessionBrowser) readSessionCatalog(ctx context.Context, catalog sessionCatalog, pages int) (sessionCatalog, error) {
-	for len(catalog.cursors) < pages {
+	catalog.items = slices.Clone(catalog.items)
+	catalog.traversal = catalog.traversal.Clone()
+	for catalog.traversal.Pages() < pages {
 		page, err := b.runtime.ListSessions(ctx, conversation.SessionQuery{
-			Cursor: catalog.nextCursor,
+			Cursor: catalog.traversal.Cursor(),
 		})
 		if err != nil {
 			return sessionCatalog{}, err
 		}
-		catalog, err = catalog.withPage(page)
-		if err != nil {
+		if err := catalog.appendPage(page); err != nil {
 			return sessionCatalog{}, err
 		}
-		if catalog.nextCursor == "" {
+		if catalog.traversal.Cursor() == "" {
 			break
 		}
 	}

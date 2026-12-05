@@ -27,7 +27,7 @@ including in tests and development commands.
 | `model`                                                                                | Provider/model selection, generation values and token estimates                      |
 | `identity`                                                                             | Shared resource identities, canonical digests and lexical constraints                |
 | `filesystem`                                                                           | File admission, path identity, directory resolution and leases                       |
-| `pagination`                                                                           | Page limits and bounded opaque cursors                                               |
+| `pagination`                                                                           | Page limits, opaque cursors and cycle-checked traversal                                               |
 | `timezone`                                                                             | The host's IANA time zone for values recorded on a person's behalf                   |
 | `capture`, `exactint`, `instant`, `procgroup`, `sandbox`                               | Focused technical guarantees used across owners                                      |
 

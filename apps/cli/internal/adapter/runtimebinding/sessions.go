@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/packages/go-sdk/pagination"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -34,8 +35,9 @@ func projectSessionPage(page *protocol.Page[protocol.Session], query conversatio
 	if len(page.Data) > limit {
 		return conversation.SessionPage{}, runtimeContractViolation("list sessions returned %d rows for limit %d", len(page.Data), limit)
 	}
-	if err := cursorHistory(nil).checkNext("list sessions", query.Cursor, page.NextCursor); err != nil {
-		return conversation.SessionPage{}, err
+	pages := pagination.FromCursor(query.Cursor)
+	if err := pages.Advance(page.NextCursor); err != nil {
+		return conversation.SessionPage{}, runtimeContractViolation("list sessions: %v", err)
 	}
 	result := conversation.SessionPage{Items: make([]conversation.Session, 0, len(page.Data)), NextCursor: page.NextCursor}
 	for _, value := range page.Data {
