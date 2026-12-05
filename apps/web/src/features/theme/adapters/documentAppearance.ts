@@ -9,6 +9,7 @@ import {
 } from "@/features/theme/kit/appearance";
 import { type AppearancePublisher } from "@/lib/appearance";
 import { densityCssVariables } from "@/features/theme/kit/density";
+import { fontStack } from "@/features/theme/kit/fontStack";
 import { productIconScaleCssVariables } from "@/lib/productIconScale";
 import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
 import { paperTextureImage } from "@/features/theme/kit/paperTexture";
@@ -100,23 +101,8 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     const root = document.documentElement;
     root.style.setProperty("-webkit-font-smoothing", fontSmoothing ? "antialiased" : "auto");
 
-    if (uiFont) {
-      root.style.setProperty(
-        "--font-sans",
-        `"${uiFont}", -apple-system, system-ui, "PingFang SC", sans-serif`,
-      );
-    } else {
-      root.style.removeProperty("--font-sans");
-    }
-
-    if (codeFont) {
-      root.style.setProperty(
-        "--font-mono",
-        `"${codeFont}", ui-monospace, "SF Mono", Menlo, monospace`,
-      );
-    } else {
-      root.style.removeProperty("--font-mono");
-    }
+    root.style.setProperty("--font-sans", uiFont ? fontStack(uiFont, "sans") : "");
+    root.style.setProperty("--font-mono", codeFont ? fontStack(codeFont, "mono") : "");
 
     for (const [property, value] of Object.entries({
       ...uiTypeLadderCssVariables(fontSize),
@@ -125,7 +111,12 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     })) {
       root.style.setProperty(property, value);
     }
-    appearance.publishUiFontSize(fontSize);
+    const computed = window.getComputedStyle(root);
+    appearance.publishTypography(fontSize, {
+      fontFamily: computed.getPropertyValue("--font-sans").trim(),
+      fontFamilyMono: computed.getPropertyValue("--font-mono").trim(),
+      fontSize: Number.parseFloat(computed.getPropertyValue("--fs-prose")),
+    });
   }
 
   function applyShape(density: string, radiusScale: number, motionScale: number): void {

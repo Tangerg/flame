@@ -377,7 +377,7 @@
   "renderer.unavailable": "Visor seleccionado no disponible",
   "settings.font.default": "Predeterminado",
   "settings.font.defaultUi": "Predeterminada (sistema)",
-  "settings.font.defaultMono": "Predeterminada (mono del sistema)",
+  "settings.font.defaultMono": "Predeterminada (JetBrains Mono)",
   "settings.customColors": "Colores personalizados",
   "settings.radius": "Esquinas",
   "settings.layout": "Diseño",

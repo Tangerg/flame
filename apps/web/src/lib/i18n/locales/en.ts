@@ -421,7 +421,7 @@ export const en = {
   "renderer.unavailable": "Selected renderer unavailable",
   "settings.font.default": "Default",
   "settings.font.defaultUi": "Default (system)",
-  "settings.font.defaultMono": "Default (system mono)",
+  "settings.font.defaultMono": "Default (JetBrains Mono)",
   "settings.customColors": "Custom colors",
   "settings.radius": "Corners",
   "settings.layout": "Layout",

@@ -371,7 +371,7 @@
   "renderer.unavailable": "所選轉譯器無法使用",
   "settings.font.default": "預設",
   "settings.font.defaultUi": "預設（系統）",
-  "settings.font.defaultMono": "預設（系統等寬）",
+  "settings.font.defaultMono": "預設（JetBrains Mono）",
   "settings.customColors": "自訂顏色",
   "settings.radius": "圓角",
   "settings.layout": "佈局",

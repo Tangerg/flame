@@ -363,7 +363,7 @@
   "renderer.unavailable": "선택한 표시 방식을 사용할 수 없습니다",
   "settings.font.default": "기본",
   "settings.font.defaultUi": "기본값(시스템)",
-  "settings.font.defaultMono": "기본값(시스템 고정폭)",
+  "settings.font.defaultMono": "기본값(JetBrains Mono)",
   "settings.customColors": "사용자 지정 색상",
   "settings.radius": "모서리",
   "settings.layout": "레이아웃",

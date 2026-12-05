@@ -377,7 +377,7 @@
   "renderer.unavailable": "Rendu sélectionné indisponible",
   "settings.font.default": "Par défaut",
   "settings.font.defaultUi": "Par défaut (système)",
-  "settings.font.defaultMono": "Par défaut (système, monospace)",
+  "settings.font.defaultMono": "Par défaut (JetBrains Mono)",
   "settings.customColors": "Couleurs personnalisées",
   "settings.radius": "Coins",
   "settings.layout": "Disposition",

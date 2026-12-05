@@ -179,8 +179,10 @@ diagram viewport shows its inset focus ring above zoomed content and supports
 arrow-key panning through the existing transform controls. The pan toggle
 shows the selected mode, with a grab cursor on the viewport while enabled.
 Turn it off to select diagram text. While new diagram text settles, the last
-accepted diagram or source fallback stays available. A valid update in the
-open lightbox keeps the current zoom and keyboard focus. The transform adjusts
+accepted diagram or source fallback stays available. Mermaid measures a new
+layout after the reading font stacks or prose size change. The inline diagram
+and lightbox share that layout. A valid update in the open lightbox keeps the
+current zoom and keyboard focus. The transform adjusts
 panning to the new content bounds. A render failure closes the lightbox and
 transfers focus to the source reader when the retiring diagram owned it.
 Recovery restores the inline diagram and moves focus there if the source

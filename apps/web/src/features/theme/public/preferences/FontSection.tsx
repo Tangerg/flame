@@ -8,6 +8,7 @@ import { Select, vocab } from "@flame/ui";
 import { UI_FONT_SIZE_MAX_PX, UI_FONT_SIZE_MIN_PX } from "@flame/ui/typography";
 import { useT } from "@/lib/i18n/index";
 import { systemFonts } from "@/features/theme/application/preferences/systemFonts";
+import { fontStack } from "@/features/theme/kit/fontStack";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { face } from "@flame/ui/tokens.stylex";
@@ -41,8 +42,7 @@ function FontPicker({
           <SelectTrigger
             label={custom ? value : defaultLabel}
             purpose={label}
-            style={custom ? { fontFamily: `"${value}"` } : undefined}
-            styles={[fsx.trigger, mono && custom && face.mono]}
+            styles={[fsx.trigger, mono ? face.mono : face.text]}
           />
         }
       />
@@ -53,7 +53,7 @@ function FontPicker({
               key={family || "system"}
               value={family}
               label={family || defaultLabel}
-              style={family ? { fontFamily: `"${family}"` } : undefined}
+              style={{ fontFamily: fontStack(family, mono ? "mono" : "sans") }}
               layout="pickPlain"
             >
               <span {...stylex.props(vocab.truncate)}>{family || defaultLabel}</span>

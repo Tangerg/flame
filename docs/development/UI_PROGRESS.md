@@ -70,6 +70,28 @@ provider list refresh exercised the icon-button mark. DeepSeek's provider
 test succeeded in signed Wails; a separate deployment with an invalid provider
 credential reported a refusal without dropping the Runtime connection.
 
+## Diagrams follow the conversation's typography (2026-12-05)
+
+Dark UI audit N02 and N03 reproduced a mismatch between the application's font
+settings and two consumers. Mermaid kept its own 16 px face as prose reached
+21 px. A restored missing font was shown in the picker without the rest of its
+font stack. The document appearance now publishes the measured reading inputs
+to Mermaid, which waits for the selected web faces and lays out the whole SVG
+again. The picker previews the same fallback stacks as the document, and the
+code default names the bundled JetBrains Mono.
+
+In a real DeepSeek conversation, the Chinese node labels grew from 16 to 21 px
+with Helvetica Neue preferred, still fit all three nodes, and returned to
+16 px with the platform default. The inline diagram and lightbox matched, and
+Escape restored the expand button. Signed Wails rendered the same reply at
+Interface size 18 and returned to its original expand control. The production
+browser confirmed the picker with installed, missing, and reset sans and mono
+preferences. A newly initialized Runtime loaded the updated Chinese locale
+label; an existing installation retains its chosen locale release until it is
+updated through the normal plugin lifecycle. Web typecheck, eight locale
+catalogs, bootstrap projections, 26 artifact checks, and the Runtime build
+passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,

@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
 import { color, surface } from "@flame/ui/tokens.stylex";
+import { type ReadingTypography } from "@/lib/appearance";
 
 declare const renderedMermaid: unique symbol;
 export type RenderedMermaidSvg = string & { readonly [renderedMermaid]: true };
@@ -54,11 +55,22 @@ function scopeReferences(root: Element, prefix?: string): void {
   }
 }
 
-export async function renderMermaid(code: string, idPrefix: string): Promise<RenderedMermaidSvg> {
-  const { renderAsync } = await import(/* @flame-lazy:diagram-rendering */ "pele/lazy");
+export async function renderMermaid(
+  code: string,
+  idPrefix: string,
+  typography: ReadingTypography,
+): Promise<RenderedMermaidSvg> {
+  const [{ renderAsync }] = await Promise.all([
+    import(/* @flame-lazy:diagram-rendering */ "pele/lazy"),
+    // Measure with the same loaded faces the generated SVG will use.
+    Promise.allSettled([
+      document.fonts.load(`${typography.fontSize}px ${typography.fontFamily}`),
+      document.fonts.load(`${typography.fontSize}px ${typography.fontFamilyMono}`),
+    ]),
+  ]);
   const { svg } = await renderAsync(code, {
     idPrefix,
-    fontFamily: "system-ui",
+    ...typography,
     autoDirection: false,
     links: false,
     images: false,

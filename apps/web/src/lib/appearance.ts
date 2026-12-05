@@ -11,11 +11,18 @@ import { DEFAULT_MOTION, type VisualStyleMotion } from "@/lib/visualStyleMotion"
 export const COLOR_SCHEMES = ["light", "dark"] as const;
 export type Scheme = (typeof COLOR_SCHEMES)[number];
 
+export interface ReadingTypography {
+  readonly fontFamily: string;
+  readonly fontFamilyMono: string;
+  readonly fontSize: number;
+}
+
 interface AppearanceSnapshot {
   scheme: Scheme;
   motionScale: number;
   motion: VisualStyleMotion;
   uiFontSize: number;
+  readingTypography: ReadingTypography | null;
 }
 
 export interface AppearanceProjection {
@@ -29,6 +36,7 @@ export function createAppearanceProjection() {
     motionScale: 1,
     motion: DEFAULT_MOTION,
     uiFontSize: UI_FONT_SIZE_DEFAULT_PX,
+    readingTypography: null,
   };
   const listeners = new Set<() => void>();
   function update(patch: Partial<AppearanceSnapshot>) {
@@ -46,9 +54,18 @@ export function createAppearanceProjection() {
     publishScheme(next: Scheme) {
       if (next !== current.scheme) update({ scheme: next });
     },
-    publishUiFontSize(value: number | null) {
-      const next = normalizeUiFontSize(value);
-      if (next !== current.uiFontSize) update({ uiFontSize: next });
+    publishTypography(value: number | null, reading: ReadingTypography) {
+      const uiFontSize = normalizeUiFontSize(value);
+      const previous = current.readingTypography;
+      const readingTypography =
+        previous?.fontFamily === reading.fontFamily &&
+        previous.fontFamilyMono === reading.fontFamilyMono &&
+        previous.fontSize === reading.fontSize
+          ? previous
+          : reading;
+      if (uiFontSize !== current.uiFontSize || readingTypography !== previous) {
+        update({ uiFontSize, readingTypography });
+      }
     },
     publishMotionScale(next: number) {
       if (next !== current.motionScale) update({ motionScale: next });
@@ -87,6 +104,11 @@ export function useScheme(): Scheme {
 export function useUiFontSize(): number {
   const appearance = useAppearanceProjection();
   return useSyncExternalStore(appearance.subscribe, () => appearance.read().uiFontSize);
+}
+
+export function useReadingTypography(): ReadingTypography | null {
+  const appearance = useAppearanceProjection();
+  return useSyncExternalStore(appearance.subscribe, () => appearance.read().readingTypography);
 }
 
 export function useMotionScale(): number {

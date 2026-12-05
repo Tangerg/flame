@@ -16,6 +16,7 @@ import { CodeArtifact } from "@/ui/index";
 import { reveal } from "@/ui/index";
 import { IconButton } from "@flame/ui";
 import { measureMermaidRender } from "@/lib/metrics";
+import { useReadingTypography, type ReadingTypography } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { useContentVisible, useCopy } from "@flame/ui";
 import { clsx } from "clsx";
@@ -84,6 +85,7 @@ export function isMermaidDiagramText(element: Element): element is SVGTextElemen
 
 export function MermaidBlock({ code }: Props) {
   const t = useT();
+  const typography = useReadingTypography();
   const visible = useContentVisible();
   const fencedCode = useMemo(() => `\`\`\`mermaid\n${code}\n\`\`\``, [code]);
   const copy = useCopy(fencedCode, t("message.code.copy"));
@@ -93,30 +95,32 @@ export function MermaidBlock({ code }: Props) {
 
   const [rendered, setRendered] = useState<MermaidRenderResult | null>(null);
   const [zoomed, setZoomed] = useState(false);
-  const acceptRender = useEffectEvent((requested: string, result: MermaidRenderResult) => {
-    if (requested !== code || requested !== debouncedCode) return;
-    setRendered(result);
-    if (result.status === "error") setZoomed(false);
-  });
+  const acceptRender = useEffectEvent(
+    (requested: string, typesetting: ReadingTypography, result: MermaidRenderResult) => {
+      if (requested !== code || requested !== debouncedCode || typesetting !== typography) return;
+      setRendered(result);
+      if (result.status === "error") setZoomed(false);
+    },
+  );
   useEffect(() => {
-    if (isSettling) return;
+    if (isSettling || !typography) return;
     let canceled = false;
     void Promise.resolve().then(async () => {
       let result: MermaidRenderResult;
       try {
         const start = performance.now();
-        const svg = await renderMermaid(debouncedCode, idPrefix);
+        const svg = await renderMermaid(debouncedCode, idPrefix, typography);
         measureMermaidRender(performance.now() - start);
         result = { status: "rendered", svg };
       } catch {
         result = { status: "error" };
       }
-      if (!canceled) acceptRender(debouncedCode, result);
+      if (!canceled) acceptRender(debouncedCode, typography, result);
     });
     return () => {
       canceled = true;
     };
-  }, [debouncedCode, isSettling, idPrefix]);
+  }, [debouncedCode, isSettling, idPrefix, typography]);
   const stage = useRef<HTMLDivElement>(null);
   const sourceBody = useRef<HTMLDivElement>(null);
   const portalFocus = useRef<Element>(null);

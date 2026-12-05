@@ -16,12 +16,14 @@
   outline-offset: -1px;
 }
 :root {
-  --font-sans:
+  --font-sans-default:
     -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", system-ui, "Segoe UI",
     "Microsoft YaHei", sans-serif;
-  --font-mono:
+  --font-mono-default:
     "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Code", Consolas,
     monospace;
+  --font-sans: var(--font-sans-default);
+  --font-mono: var(--font-mono-default);
 }
 :root {
   --color-line-soft: transparent;
