@@ -288,6 +288,31 @@ An earlier isolated invalid-credential store refused startup with
 was left intact. The successful retry acceptance kept a separate
 Runtime running; it does not qualify recovering that earlier store.
 
+## Run controls keep their action and meaning at narrow widths (2026-12-05)
+
+Dark UI audit F06 and F07 reproduced during a real DeepSeek run. The
+empty draft still invited a new request, then changed its action after
+typing. At 390 × 844 px and Interface size 18 the attachment button took a
+row alone, and running actions wrapped with the other controls. The empty
+editor now names the current run while it is running and the command
+says **Add instructions**. The Runtime's existing input receipts still
+separate submission, acceptance and entry into model context.
+
+The footer reserves the trailing action area instead of wrapping it
+with the general controls. The attachment and model controls share a
+leading group, while the default approval remains separate. A compact
+composer gives the longer Add instructions and Stop pair its own action
+row rather than shrinking the model trigger past a usable width.
+
+In production Chromium at 390 × 844 px, the idle and running controls
+fit on two rows instead of three. Stop stayed at x = 336–364 and
+y = 792–820 with both an empty and a populated draft. The scheduled
+supplement received an actual Runtime acceptance. After Stop, normal
+Send returned at the same edge. Signed Wails showed the active input
+hint and Stop during another real DeepSeek run, and restored the idle
+hint when it finished. Typecheck, eight locales, bootstrap, production
+bundle, boundaries and both Runtime steering regressions passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact

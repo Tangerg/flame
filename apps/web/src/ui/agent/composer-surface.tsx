@@ -17,14 +17,34 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   footer: {
-    display: "flex",
+    display: "grid",
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr) auto",
+      ":has([data-composer-steer])": {
+        default: "minmax(0, 1fr) auto",
+        "@container composer (max-width: 540px)": "minmax(0, 1fr)",
+      },
+    },
     flexShrink: 0,
-    flexWrap: "wrap",
-    alignItems: "center",
     gap: space.s1_5,
     paddingRight: "var(--composer-footer-end)",
     paddingBottom: "var(--composer-footer)",
     paddingLeft: "var(--composer-footer)",
+  },
+  controls: {
+    display: "flex",
+    minWidth: 0,
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.s1_5,
+  },
+  actions: {
+    display: "flex",
+    maxWidth: "100%",
+    alignItems: "end",
+    alignSelf: "end",
+    justifySelf: "end",
+    gap: space.s1_5,
   },
 });
 
@@ -45,13 +65,20 @@ export function AgentComposerSurface({
   );
 }
 
-export function AgentComposerFooter({ children }: { children: ReactNode }) {
+export function AgentComposerFooter({
+  controls,
+  actions,
+}: {
+  controls: ReactNode;
+  actions: ReactNode;
+}) {
   return (
     <div
       data-slot="composer-footer"
       className={clsx("agent-composer-footer", stylex.props(styles.footer).className)}
     >
-      {children}
+      <div {...stylex.props(styles.controls)}>{controls}</div>
+      <div {...stylex.props(styles.actions)}>{actions}</div>
     </div>
   );
 }

@@ -46,6 +46,13 @@ import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
 
 const styles = stylex.create({
+  inputOptions: {
+    display: "flex",
+    minWidth: 0,
+    maxWidth: "100%",
+    alignItems: "center",
+    gap: space.s1_5,
+  },
   modelOptions: {
     display: "flex",
     minWidth: 0,
@@ -70,6 +77,15 @@ function ModelOptions() {
     >
       <ModelPicker />
       <ReasoningEffortPill />
+    </div>
+  );
+}
+
+function InputOptions() {
+  return (
+    <div {...stylex.props(styles.inputOptions)}>
+      <ContextMenuButton />
+      <ModelOptions />
     </div>
   );
 }
@@ -278,19 +294,14 @@ export const composerToolbar = definePlugin({
   name: "flame.builtin.composer-toolbar",
   setup(ctx) {
     contributeLayout(ctx.contributions, "composer.toolbar.start", {
-      id: "add",
+      id: "input-options",
       order: 0,
-      component: ContextMenuButton,
+      component: InputOptions,
     });
     contributeLayout(ctx.contributions, "composer.toolbar.start", {
       id: "approval",
       order: 3,
       component: ApprovalModePill,
-    });
-    contributeLayout(ctx.contributions, "composer.toolbar.start", {
-      id: "model-options",
-      order: 1,
-      component: ModelOptions,
     });
   },
 });

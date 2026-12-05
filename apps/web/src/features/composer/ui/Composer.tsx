@@ -74,14 +74,10 @@ export function Composer({ acceptsImages }: { acceptsImages: boolean }) {
         )}
         <ComposerAttachments parts={after} {...attachmentActions} />
       </div>
-      <AgentComposerFooter>
-        <Slot name="composer.toolbar.start" />
-        <Slot
-          name="composer.toolbar.end"
-          wrapper
-          className={stylex.props(composerStyles.toolbarActions).className}
-        />
-      </AgentComposerFooter>
+      <AgentComposerFooter
+        controls={<Slot name="composer.toolbar.start" />}
+        actions={<Slot name="composer.toolbar.end" />}
+      />
     </AgentComposerSurface>
   );
 }

@@ -131,6 +131,7 @@ export const en = {
   "composer.persistence.copy": "Copy draft text",
 
   "composer.placeholder": "Describe what you want done",
+  "composer.placeholder.steer": "Add instructions to the current run…",
 
   "composer.switchModel": "Switch model",
   "composer.switchReasoningEffort": "Switch reasoning effort",
@@ -155,8 +156,8 @@ export const en = {
   "composer.attachImage.unsupported": "This model doesn’t accept images",
   "composer.action.send": "Send",
   "composer.action.stop": "Stop",
-  "composer.action.steer": "Steer the running turn",
-  "composer.action.steerShort": "Steer",
+  "composer.action.steer": "Add instructions to the running turn",
+  "composer.action.steerShort": "Add instructions",
   "composer.textAttachment.lines_one": "Text · {{count}} line",
   "composer.textAttachment.lines_other": "Text · {{count}} lines",
   "composer.textAttachment.chars_one": "Text · {{count}} char",

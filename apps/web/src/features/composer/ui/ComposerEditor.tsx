@@ -9,6 +9,7 @@ import {
   type Ref,
 } from "react";
 import { createPortal } from "react-dom";
+import { useIsCurrentRootRunning } from "@/features/agent/public/run";
 import { autoUpdate, flip, offset, shift, size, useFloating } from "@floating-ui/react-dom";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
@@ -501,6 +502,8 @@ interface EditorProps {
 export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
   const access = useComposer();
   const t = useT();
+  const running = useIsCurrentRootRunning();
+  const placeholder = t(running ? "composer.placeholder.steer" : "composer.placeholder");
   const [initial] = useState(() => access.initialContent());
   return (
     <LexicalComposer
@@ -519,10 +522,10 @@ export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
             <ContentEditable
               ref={inputRef}
               aria-label={t("composer.input.label")}
-              aria-placeholder={t("composer.placeholder")}
+              aria-placeholder={placeholder}
               placeholder={() => (
                 <span aria-hidden="true" {...stylex.props(styles.placeholder, typeStep.prose)}>
-                  {t("composer.placeholder")}
+                  {placeholder}
                 </span>
               )}
               data-slot="composer-input"

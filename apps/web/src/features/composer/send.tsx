@@ -66,6 +66,7 @@ function SendButton() {
       variant="primary"
       size="md"
       round
+      data-composer-steer=""
       focusableWhenDisabled
       disabled={!canSend}
       aria-busy={deliveryPending || readingImages}
