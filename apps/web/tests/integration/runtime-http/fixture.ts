@@ -25,7 +25,12 @@ import {
 import { fileURLToPath } from "node:url";
 import { removeFixtureDirectory } from "./fixtureDirectory";
 import { startFakeProvider, type FakeProvider, type ProviderGate } from "./fakeProvider";
-import { processStartupMilliseconds, waitUntilReady, within } from "./observation";
+import {
+  defaultTestDeadlineMilliseconds,
+  processStartupMilliseconds,
+  waitUntilReady,
+  within,
+} from "./observation";
 
 const mcpFixtureSource = fileURLToPath(new URL("./mcp-ping.mjs", import.meta.url));
 
@@ -38,7 +43,7 @@ const managedPackageTools = [
 type ManagedPackage = (typeof managedPackageTools)[number][0];
 
 const runtimeFixtureStartupMilliseconds = 60_000;
-const runtimeFixtureShutdownMilliseconds = 10_000;
+const runtimeFixtureGracefulShutdownMilliseconds = 10_000;
 
 function observeProcess(child: ReturnType<typeof spawn>) {
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
@@ -446,11 +451,11 @@ export function useRuntimeFixture(
   }, runtimeFixtureStartupMilliseconds);
 
   afterAll(async () => {
-    // The suite owns both processes until its cleanup deadline, including an in-flight restart.
+    // Vitest leaves time to reap the processes after the fixture's graceful shutdown deadline.
     const deadline = setTimeout(() => {
       runtime?.child.kill("SIGKILL");
       processRunner?.child.kill("SIGKILL");
-    }, runtimeFixtureShutdownMilliseconds);
+    }, runtimeFixtureGracefulShutdownMilliseconds);
     try {
       const failures: unknown[] = [];
       for (const close of [closeClient, stopRuntimeProcess, stopRunnerProcess, () => provider?.close()]) {
@@ -466,7 +471,7 @@ export function useRuntimeFixture(
     } finally {
       clearTimeout(deadline);
     }
-  }, runtimeFixtureShutdownMilliseconds);
+  }, runtimeFixtureGracefulShutdownMilliseconds + defaultTestDeadlineMilliseconds);
 
   return {
     suiteRoot,

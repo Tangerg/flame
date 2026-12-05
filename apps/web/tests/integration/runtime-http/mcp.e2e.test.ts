@@ -32,7 +32,7 @@ function settingsContext(runtime: FlameClient, signal: AbortSignal) {
 }
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
-  const fixture = useRuntimeFixture("mcp");
+  const fixture = useRuntimeFixture("mcp", { packages: ["mcp", "providers"] });
 
   it("keeps MCP edits and delete confirmations bound to the observed configuration", async () => {
     const name = "http-e2e-stale-configuration";

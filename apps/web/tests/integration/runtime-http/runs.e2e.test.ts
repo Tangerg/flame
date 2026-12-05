@@ -50,7 +50,9 @@ function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): str
 }
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
-  const fixture = useRuntimeFixture("runs");
+  const fixture = useRuntimeFixture("runs", {
+    packages: ["feedback", "plans", "providers", "trajectory"],
+  });
 
   it("returns the original acceptance without opening another observation", async () => {
     const session = await fixture.client.sessions.create();
