@@ -205,7 +205,7 @@ export function SessionRow({
           <IconButton
             icon={iconGlyph("more")}
             size="sm"
-            data-chrome-focus=""
+            data-focus-inset=""
             aria-label={t("session.row.more", { title })}
           />
         }

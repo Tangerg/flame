@@ -112,6 +112,24 @@ its count, and its last row was present in the preview. Escape restored the
 inline control. Web typecheck, eight locale catalogs, bootstrap projections,
 module boundaries, the Runtime build and 26 bundle checks passed.
 
+## Current session and keyboard focus stay distinct (2026-12-05)
+
+Dark UI audit N07 reproduced in the live Work Index. Tabbing to its current
+session left the 30 px row's neutral surface and text unchanged; the tail
+actions changed but the row had no focus ring. Navigation rows now opt into
+the shared inset focus outline instead of suppressing it. A session's More
+actions button uses the same keyboard-only treatment for its own focus.
+Current-session, hover and menu state still have their existing owners.
+
+Chromium kept the row's size and selection while adding an outline at
+4.90:1 against the current dark Islands row, 3.34:1 in light Islands, and
+3.58:1 in light Classic. An inactive session and the More actions button
+also showed focus; Escape restored the menu button. Pointer selection did
+not show a keyboard outline. Signed Wails showed the complete focus ring
+around the real current session, and Return then Escape preserved the
+menu's entry point. Web typecheck, production bundle checks and module
+boundaries passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,

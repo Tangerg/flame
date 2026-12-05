@@ -204,7 +204,7 @@ export function AgentRow({
   }, []);
   const button = (
     <Button
-      data-chrome-focus={look === "search" ? undefined : ""}
+      data-focus-inset={look === "search" ? undefined : ""}
       {...props}
       type={type}
       variant="ghost"
