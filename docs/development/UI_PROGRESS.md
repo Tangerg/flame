@@ -235,6 +235,28 @@ answer while the separate composer draft remained. Signed Wails opened,
 paged and returned focus to the same question button. Web typecheck,
 production bundle and boundaries passed.
 
+## Bulk rule removal reviews scope and verifies the remaining list (2026-12-05)
+
+Dark UI audit F02 reproduced in Approvals. **Clear all** acted on the
+current session's visible rules, mixing global, folder and session
+decisions without naming their scope. The action now displays a count
+and opens a confirmation on Cancel. It reviews both decisions and all
+included scopes, captures only the shown rules for that Runtime
+generation, and explains that new tool requests will be evaluated again.
+The guarded Runtime commands are unchanged. A fresh list read, not the
+number of acknowledged writes, supplies the result and any subsequent
+review.
+
+With three real test rules, Escape returned to the opener without a
+write in Chromium and signed Wails. A real authorization refusal on the
+second request left one rule absent and two present. The next review
+sent only those two remaining IDs. A separate concurrent edit changed
+the second decision before its original request reached the Runtime:
+the expected-decision guard preserved the newer denial and the receipt
+reported one rule still listed. Web typecheck, eight locale catalogs,
+bootstrap, production bundle and the Runtime approval-rule receipt test
+passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact
