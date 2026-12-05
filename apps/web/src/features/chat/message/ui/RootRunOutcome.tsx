@@ -1,11 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
+import { useId } from "react";
 import { Icon } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { Button, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { type CurrentRootMaterial } from "@/features/agent/public/run";
+import {
+  describeSessionProblem,
+  isAgentRunFailure,
+  runFailureProblem,
+} from "@/features/agent/public/run";
+import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { UnresolvedRunEffects } from "@/features/chat/message/ui/UnresolvedRunEffects";
 const ro = stylex.create({
+  frame: { marginTop: space.s4 },
   line: {
     marginBlock: space.s2,
     display: "flex",
@@ -20,15 +27,51 @@ const ro = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
+  failure: { color: color.fgMuted },
+  mark: { color: color.negative },
+  recovery: { display: "block", marginTop: space.s1 },
 });
 
-export function RootRunOutcome({ material }: { material: CurrentRootMaterial }) {
+export function RootRunOutcome({
+  outcome,
+  onRestore,
+}: {
+  outcome: AgentRunOutcome;
+  onRestore?: (origin: HTMLElement) => void;
+}) {
   const t = useT();
-  const { outcome } = material;
-  if (!outcome) return null;
+  const reasonId = useId();
+  const failure = isAgentRunFailure(outcome)
+    ? describeSessionProblem(t, runFailureProblem(outcome))
+    : null;
 
   return (
-    <>
+    <div data-slot="run-outcome" {...stylex.props(ro.frame)}>
+      {failure && (
+        <div {...stylex.props(ro.line, ro.failure, typeStep.uiSm)}>
+          <span {...stylex.props(vocab.hold, vocab.firstLine, ro.mark)}>
+            <Icon name="alert" size="xs" />
+          </span>
+          <div {...stylex.props(ro.text)}>
+            <span id={reasonId}>
+              <span {...stylex.props(vocab.strong)}>{t("agent.runOutcome.failed")}</span>
+              {failure.headline !== t("runError.unknown") && ` · ${failure.headline}`}
+            </span>
+            {onRestore && (
+              <span {...stylex.props(ro.recovery)}>
+                <Button
+                  variant="link"
+                  size="sm"
+                  aria-describedby={reasonId}
+                  onClick={(event) => onRestore(event.currentTarget)}
+                >
+                  {t("agent.runOutcome.restoreMessage")}
+                </Button>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
       {outcome.type === "canceled" && (
         <div {...stylex.props(ro.line, typeStep.uiSm)}>
           <span {...stylex.props(vocab.hold, vocab.firstLine)}>
@@ -41,6 +84,6 @@ export function RootRunOutcome({ material }: { material: CurrentRootMaterial }) 
         </div>
       )}
       <UnresolvedRunEffects effects={outcome.unresolvedEffects} />
-    </>
+    </div>
   );
 }

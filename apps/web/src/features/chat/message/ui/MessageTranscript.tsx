@@ -27,7 +27,6 @@ interface Props {
   renderAll?: boolean;
   initialEndLayoutReady?: boolean;
   onFollowChange?(list: ReadingListHandle, atEnd: boolean): void;
-  terminalFooter?: { messageId: string; content: ReactNode };
 }
 
 function DaySeparator({ createdAt }: { createdAt?: string }) {
@@ -82,7 +81,6 @@ export function MessageTranscript({
   ctx,
   sessionId,
   isRunning,
-  terminalFooter,
   listRef,
   header,
   footer,
@@ -118,9 +116,6 @@ export function MessageTranscript({
             previous={rows[index - 1]?.message}
             next={rows[index + 1]?.message}
             opensDay={dayBreaks[index] ?? false}
-            terminalFooter={
-              terminalFooter?.messageId === row.message.id ? terminalFooter.content : undefined
-            }
           />
         </TurnErrorBoundary>
       )}

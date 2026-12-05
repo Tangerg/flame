@@ -257,6 +257,37 @@ reported one rule still listed. Web typecheck, eight locale catalogs,
 bootstrap, production bundle and the Runtime approval-rule receipt test
 passed.
 
+## A failed request keeps its own outcome and recovery action (2026-12-05)
+
+Dark UI audit F04 and F05 reproduced after DeepSeek rejected a test
+credential. The high-salience banner could be dismissed, leaving the
+request with no visible failure outcome of its own. The transcript now
+attaches each exceptional root outcome to that run's last message,
+using the accepted run and submitted input. The banner remains
+independently dismissible; notices about unconfirmed effects are not
+replaced or hidden.
+
+**Restore original message** uses the existing draft replacement flow.
+It copies the original accepted content into the composer, asking before
+replacing a separate draft. It does not roll back history or submit a
+command. A generic provider error no longer asks for a blind retry.
+Pending and uncertain submissions retain their existing command identity.
+
+Chromium exercised a real DeepSeek 401, dismissed the warning, switched
+sessions, canceled draft replacement and then confirmed it. The request
+count did not change until Send was pressed. Using its configured
+credential, the same isolated Runtime then received a real DeepSeek
+reply; the older failed outcome was still present. Signed Wails kept
+the failure after dismissal and focused the restored, unsent draft.
+The Runtime-backed Web regression checks attachment of the unsuccessful
+outcome after a later successful run. Typecheck, locales, bootstrap,
+boundaries and production bundle checks passed.
+
+An earlier isolated invalid-credential store refused startup with
+`sqlite: submission settlement is indeterminate` after shutdown. It
+was left intact. The successful retry acceptance kept a separate
+Runtime running; it does not qualify recovering that earlier store.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact

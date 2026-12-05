@@ -5,3 +5,5 @@ export {
   useStopCurrentRootRun,
 } from "@/features/agent/application/run/runReadModel";
 export { CurrentRootMaterial } from "@/features/agent/application/run/runReadModel";
+export { isAgentRunFailure, runFailureProblem } from "@/features/agent/application/view/runOutcome";
+export { describeSessionProblem } from "@/features/agent/presentation/runPresentation";

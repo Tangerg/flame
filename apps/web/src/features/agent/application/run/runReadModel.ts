@@ -7,8 +7,7 @@ import {
   type AgentRunView,
 } from "@/features/agent/public/sessionView";
 
-import { type TranscriptRow } from "@/features/agent/application/conversation/transcriptRows";
-import { isAgentRunFailure, runFailureProblem } from "@/features/agent/application/view/runOutcome";
+import { runFailureProblem } from "@/features/agent/application/view/runOutcome";
 export class CurrentRootMaterial {
   static readonly idle = new CurrentRootMaterial(null);
 
@@ -37,22 +36,6 @@ export class CurrentRootMaterial {
 
   get running(): boolean {
     return this.status === "running";
-  }
-
-  terminalTurnIndex(rows: readonly TranscriptRow[]): number {
-    if (
-      this.status !== "finished" ||
-      this.runId === null ||
-      this.outcome === null ||
-      (isAgentRunFailure(this.outcome) && !this.outcome.unresolvedEffects?.length)
-    ) {
-      return -1;
-    }
-    for (let index = rows.length - 1; index >= 0; index -= 1) {
-      const owner = rows[index]!.runOwner;
-      if (owner.kind === "owned" && owner.runId === this.runId) return index;
-    }
-    return -1;
   }
 }
 

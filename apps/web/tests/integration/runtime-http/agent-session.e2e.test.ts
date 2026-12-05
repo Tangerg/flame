@@ -10,6 +10,10 @@ import {
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import pixel from "@flame/runtime-client/testing/samples/content.image.json";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import {
+  buildTranscriptRows,
+  EMPTY_TRANSCRIPT_ROW_CACHE,
+} from "@/features/agent/application/conversation/transcriptRows";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
 import { createProviderGate } from "./fakeProvider";
@@ -85,6 +89,62 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         run.result.runId,
       ]);
     } finally {
+      web.dispose();
+    }
+  }, 30_000);
+
+  it("keeps the submitted message and failure beside their own run after a later run", async () => {
+    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+    const sessionId = asSessionId(session.id);
+    const original = "E2E_TRANSCRIPT_FAILURE answer this before the follow-up.";
+    const gate = createProviderGate("E2E_TRANSCRIPT_FAILURE", { failureStatus: 401 });
+    fixture.providerGate = gate;
+    const web = openWebSession(fixture.client, fixture.baseUrl, session.id);
+    try {
+      const first = await fixture.client.runs.start({
+        sessionId,
+        input: [{ type: "text", text: original }],
+      });
+      await within(gate.arrived.promise, "the first provider request");
+      gate.release.resolve();
+      const failed = await collectRunEvents(originalOpeningEvents(first));
+      expect(failed.at(-1)?.event).toMatchObject({
+        type: "segment.finished",
+        run: { outcome: { type: "failed" } },
+      });
+
+      fixture.providerGate = undefined;
+      const later = await fixture.client.runs.start({
+        sessionId,
+        input: [{ type: "text", text: "A separate follow-up request." }],
+      });
+      const succeeded = await collectRunEvents(originalOpeningEvents(later));
+      expect(succeeded.at(-1)?.event).toMatchObject({
+        type: "segment.finished",
+        run: { outcome: { type: "completed" } },
+      });
+      expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
+      const view = web.agent.dependencies.view.getCurrentView();
+      const { rows } = buildTranscriptRows(view, EMPTY_TRANSCRIPT_ROW_CACHE);
+      const failedRows = rows.filter((row) => row.terminalRun?.outcome.type === "failed");
+      expect(failedRows).toHaveLength(1);
+      expect(failedRows[0]).toMatchObject({
+        runOwner: { kind: "owned", runId: first.result.runId },
+        terminalRun: {
+          submittedMessage: {
+            id: first.result.userItemId,
+            blocks: [{ kind: "text", text: original }],
+          },
+        },
+      });
+      const firstRunRows = rows.filter(
+        (row) => row.runOwner.kind === "owned" && row.runOwner.runId === first.result.runId,
+      );
+      expect(firstRunRows.at(-1)).toBe(failedRows[0]);
+      expect(rows.at(-1)?.terminalRun).toBeUndefined();
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
       web.dispose();
     }
   }, 30_000);

@@ -587,6 +587,8 @@ export const en = {
   "agent.unresolved.reason": "Runtime diagnostic",
   "agent.unresolved.output": "Observed output (outcome unconfirmed)",
   "agent.runOutcome.canceled": "Canceled",
+  "agent.runOutcome.failed": "Request failed",
+  "agent.runOutcome.restoreMessage": "Restore original message",
   "agent.steps_one": "{{count}} step",
   "agent.steps_other": "{{count}} steps",
   "agent.runTree.action.cancelNamed": "Cancel {{title}}",
@@ -707,7 +709,7 @@ export const en = {
   "rpcError.provider_unavailable": "The model provider is temporarily unavailable — retry shortly.",
   "rpcError.provider_rejected": "The model provider rejected the request as invalid.",
   "rpcError.model_call_limit": "This run reached its model call limit.",
-  "rpcError.provider_error": "The model provider didn’t respond — try again.",
+  "rpcError.provider_error": "The model provider didn’t complete the request.",
   "rpcError.agent_stuck":
     "The agent stopped making progress — try rephrasing or narrowing the task.",
   "rpcError.denied_by_user": "You declined this action.",

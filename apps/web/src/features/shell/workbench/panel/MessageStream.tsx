@@ -11,15 +11,13 @@ import {
 } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useCurrentRootMaterial } from "@/features/agent/public/run";
+import { useIsCurrentRootRunning } from "@/features/agent/public/run";
 import { MessageTranscript } from "@/features/chat/public/message/rendering";
-import { RootRunOutcome } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { Button, handoffFocus } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 
 const ms = stylex.create({
-  afterBlock: { marginTop: space.s4 },
   history: {
     display: "flex",
     justifyContent: "center",
@@ -82,9 +80,7 @@ function useHistoryLoading(sessionId: string, requestedComplete: boolean) {
 
 export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
   const t = useT();
-  const currentRoot = useCurrentRootMaterial();
-  const running = currentRoot.running;
-  const terminalRow = rows[currentRoot.terminalTurnIndex(rows)];
+  const running = useIsCurrentRootRunning();
   const [reader, setReader] = useState<TranscriptReader | null>(null);
   usePublishTranscriptReader(reader);
   const renderAll = useCompleteTranscriptRequired();
@@ -126,18 +122,6 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
       ctx={ctx}
       sessionId={sessionId}
       isRunning={running}
-      terminalFooter={
-        terminalRow
-          ? {
-              messageId: terminalRow.message.id,
-              content: (
-                <div {...stylex.props(ms.afterBlock)}>
-                  <RootRunOutcome material={currentRoot} />
-                </div>
-              ),
-            }
-          : undefined
-      }
     />
   );
 }

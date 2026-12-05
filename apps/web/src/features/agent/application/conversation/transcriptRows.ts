@@ -1,4 +1,5 @@
 import {
+  type AgentRunOutcome,
   type AgentRunStatus,
   type AgentSessionView,
   type Message,
@@ -28,6 +29,7 @@ type TranscriptRunOwner =
 
 export interface TranscriptRow {
   inputFeedback?: SteerInputFeedback;
+  terminalRun?: { outcome: AgentRunOutcome; submittedMessage?: Message };
   message: Message;
   runOwner: TranscriptRunOwner;
   facts: TurnFacts;
@@ -70,6 +72,7 @@ export function buildTranscriptRows(
 
   const delegated = selectDelegatedRunNarratives(view);
   const awaiting = selectAwaitingInterrupts(view);
+  const terminalRuns = terminalRunRows(messages, view);
   const rows: TranscriptRow[] = [];
   const cache = new Map<string, CachedRow>();
 
@@ -77,7 +80,14 @@ export function buildTranscriptRows(
     const inputFeedback = steerInputFeedback(message);
     const runOwner = transcriptRunOwner(message, view);
     const { facts, identities } = readTurnFacts(message, view.toolCalls, delegated, awaiting);
-    const rowIdentities = [runOwnerIdentity(runOwner), inputFeedback, ...identities];
+    const terminalRun = terminalRuns.get(message.id);
+    const rowIdentities = [
+      runOwnerIdentity(runOwner),
+      inputFeedback,
+      terminalRun?.outcome,
+      terminalRun?.submittedMessage,
+      ...identities,
+    ];
     const cached = previous.get(message.id);
     if (cached !== undefined && sameIdentities(cached.identities, rowIdentities)) {
       rows.push(cached.row);
@@ -85,7 +95,13 @@ export function buildTranscriptRows(
       continue;
     }
     const entry: CachedRow = {
-      row: { message, runOwner, facts, ...(inputFeedback ? { inputFeedback } : {}) },
+      row: {
+        message,
+        runOwner,
+        facts,
+        ...(inputFeedback ? { inputFeedback } : {}),
+        ...(terminalRun ? { terminalRun } : {}),
+      },
       identities: rowIdentities,
     };
     rows.push(entry.row);
@@ -93,6 +109,33 @@ export function buildTranscriptRows(
   }
 
   return { rows, cache };
+}
+
+function terminalRunRows(
+  messages: readonly Message[],
+  view: AgentSessionView,
+): ReadonlyMap<string, NonNullable<TranscriptRow["terminalRun"]>> {
+  const runs = new Map<
+    string,
+    NonNullable<TranscriptRow["terminalRun"]> & { lastMessageId: string }
+  >();
+  for (const message of messages) {
+    if (!message.runId) continue;
+    const run = view.runsById.get(message.runId);
+    const outcome = run?.outcome;
+    if (run?.status !== "finished" || !outcome) continue;
+    if (outcome.type === "completed" && !outcome.unresolvedEffects?.length) continue;
+    let entry = runs.get(message.runId);
+    if (!entry) {
+      entry = { lastMessageId: message.id, outcome };
+      runs.set(message.runId, entry);
+    }
+    entry.lastMessageId = message.id;
+    if (message.role === "user" && !message.steer) entry.submittedMessage ??= message;
+  }
+  return new Map(
+    Array.from(runs.values(), ({ lastMessageId, ...terminalRun }) => [lastMessageId, terminalRun]),
+  );
 }
 
 export function delegatedTranscriptRows(

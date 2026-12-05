@@ -17,6 +17,7 @@ import {
 import { Slot } from "@/extensions/host/Slot";
 import { MessageContext } from "@/features/chat/public/messageContext";
 import {
+  canEditMessage,
   editMessageInComposer,
   messageActionsVisibility,
   type HistoryEditScope,
@@ -47,6 +48,7 @@ import { Badge, quoteSourceProps } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
+import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
 
 type DraftReplacementScope = "draft" | HistoryEditScope;
 
@@ -235,7 +237,6 @@ function MessageBlockInner({
   isRunning,
   standaloneToolResult,
   answerFollows = false,
-  terminalFooter,
 }: {
   row: TranscriptRow;
   ctx: BlockCtx;
@@ -244,7 +245,6 @@ function MessageBlockInner({
   isRunning: boolean;
   standaloneToolResult: StandaloneToolResultFor;
   answerFollows?: boolean;
-  terminalFooter?: ReactNode;
 }) {
   const msg = row.message;
   const isUser = msg.role === "user";
@@ -299,6 +299,33 @@ function MessageBlockInner({
         });
 
   const focusReclaim = useStreamFocusReclaim(columnRef);
+  const terminalRun = row.terminalRun;
+  const submittedMessage = terminalRun?.submittedMessage;
+  const footer = (
+    <>
+      {terminalRun && (
+        <RootRunOutcome
+          outcome={terminalRun.outcome}
+          onRestore={
+            submittedMessage && canEditMessage(submittedMessage)
+              ? (origin) =>
+                  editMessageInComposer(composer, submittedMessage, (apply) =>
+                    confirmDraftReplacement("draft", apply, origin),
+                  )
+              : undefined
+          }
+        />
+      )}
+      {draftReplacement && draftReplacement.status !== "ready" && (
+        <DraftReplacementDialog
+          replacement={draftReplacement}
+          visible={visible}
+          column={columnRef}
+          onChange={setDraftReplacement}
+        />
+      )}
+    </>
+  );
 
   if (msg.role === "system") {
     return (
@@ -306,6 +333,7 @@ function MessageBlockInner({
         <div className={MESSAGE_CONTENT_CLASS}>
           {msg.blocks.map((block, index) => renderBlock(block, index, row.facts, ctx))}
         </div>
+        {footer}
       </MessageContext.Provider>
     );
   }
@@ -321,7 +349,7 @@ function MessageBlockInner({
 
   const roleLabel = t(isUser ? "role.user" : "role.assistant");
 
-  if (content.length === 0) return terminalFooter ?? null;
+  if (content.length === 0) return footer;
 
   const messageColumn = (
     <div
@@ -354,15 +382,7 @@ function MessageBlockInner({
             {messageColumn}
           </MessageContextMenu>
         )}
-        {actionMaterialization === "settled" && terminalFooter}
-        {draftReplacement && draftReplacement.status !== "ready" && (
-          <DraftReplacementDialog
-            replacement={draftReplacement}
-            visible={visible}
-            column={columnRef}
-            onChange={setDraftReplacement}
-          />
-        )}
+        {footer}
       </MessageVisibleMaterialProvider>
     </MessageContext.Provider>
   );

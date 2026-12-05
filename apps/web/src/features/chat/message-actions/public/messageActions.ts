@@ -11,3 +11,4 @@ export {
   type MessageActionMaterialization,
   type MessageActionsVisibility,
 } from "@/features/chat/message-actions/application/actionBarVisibility";
+export { canEditMessage } from "@/features/chat/message-actions/application/messageActionAvailability";
