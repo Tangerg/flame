@@ -655,6 +655,8 @@ export const en = {
   "folders.error.sub": "Check the Runtime connection.",
   "connection.error.insecureBearer": "Use HTTPS to send a token to a remote Runtime.",
   "connection.error.storage": "The Runtime address couldn’t be saved.",
+  "settings.connection.remoteTitle": "Remote Runtime",
+  "settings.connection.remoteDescription": "Use the URL and access token above to connect.",
   "settings.connection.remoteName": "Remote Runtime name",
   "settings.connection.knownStore": "Known Runtime ID (optional)",
   "settings.connection.trust": "Trust and connect",

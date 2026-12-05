@@ -317,7 +317,10 @@ are open. A full-pane view uses one surface, and Settings places its
 navigation and editor together below the title. A fill change marks the edge
 between them, and a raised selection marks the current category. Settings
 limits the editor measure so labels, fields and actions stay close on wide
-windows.
+windows. Connection puts observed Runtime status above its endpoint fields.
+Remote registration uses those same fields and groups its name and known ID
+beneath them. Refused edits keep their input and focus the field that needs
+correction if the person is still at the submission.
 
 The Classic layout keeps the same regions without gaps or corners: the content
 card fills the window beside the drawer, the Dock attaches at a seam, and Settings

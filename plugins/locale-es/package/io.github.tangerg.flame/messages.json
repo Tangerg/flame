@@ -283,6 +283,8 @@
   "session.draft": "Nueva sesión",
   "session.action.pin": "Fijar arriba",
   "session.action.unpin": "Dejar de fijar",
+  "settings.connection.remoteTitle": "Runtime remoto",
+  "settings.connection.remoteDescription": "Usa la URL y el token de acceso indicados arriba.",
   "settings.connection.remoteName": "Nombre del Runtime remoto",
   "settings.connection.knownStore": "ID de Runtime conocido (opcional)",
   "settings.connection.trust": "Confiar y conectar",

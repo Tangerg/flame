@@ -21,8 +21,12 @@ export const APPEARANCE_FIELDS = {
 } as const;
 
 export const REQUIRE_ISOLATION_FIELD = "packages.requireIsolation";
-export const RUNTIME_URL_FIELD = "settings.connection.url";
-export const RUNTIME_TOKEN_FIELD = "settings.connection.token";
+export const CONNECTION_FIELDS = {
+  url: "settings.connection.url",
+  token: "settings.connection.token",
+  remoteName: "settings.connection.remoteName",
+  knownStore: "settings.connection.knownStore",
+} as const;
 
 export const SettingsFieldFocus = createContext<{
   key: MessageKey;

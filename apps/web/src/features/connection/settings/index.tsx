@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { definePlugin } from "@/extensions/definePlugin";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
-import { RUNTIME_TOKEN_FIELD, RUNTIME_URL_FIELD } from "@/features/settings/public/fieldFocus";
+import { CONNECTION_FIELDS } from "@/features/settings/public/fieldFocus";
 const ConnectionPane = lazy(() =>
   import(/* @flame-lazy:settings */ "@/features/connection/settings/ui/ConnectionPane").then(
     ({ ConnectionPane }) => ({
@@ -18,7 +18,7 @@ export default definePlugin({
       id: CONNECTION_PANE,
       label: "settings.pane.connection",
       keywords: ["settings.connection.title"],
-      searchFields: [RUNTIME_URL_FIELD, RUNTIME_TOKEN_FIELD],
+      searchFields: Object.values(CONNECTION_FIELDS),
       group: "general",
       order: 5,
       component: ConnectionPane,

@@ -275,6 +275,8 @@
   "session.draft": "新工作階段",
   "session.action.pin": "置頂",
   "session.action.unpin": "取消置頂",
+  "settings.connection.remoteTitle": "遠端 Runtime",
+  "settings.connection.remoteDescription": "使用上方的 URL 和存取權杖連線。",
   "settings.connection.remoteName": "遠端 Runtime 名稱",
   "settings.connection.knownStore": "已知 Runtime ID（選填）",
   "settings.connection.trust": "信任並連線",

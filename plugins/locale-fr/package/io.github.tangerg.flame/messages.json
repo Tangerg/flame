@@ -283,6 +283,8 @@
   "session.draft": "Nouvelle session",
   "session.action.pin": "Épingler en haut",
   "session.action.unpin": "Désépingler",
+  "settings.connection.remoteTitle": "Runtime distant",
+  "settings.connection.remoteDescription": "Utilisez l’URL et le jeton d’accès ci-dessus.",
   "settings.connection.remoteName": "Nom du Runtime distant",
   "settings.connection.knownStore": "Identifiant du Runtime connu (facultatif)",
   "settings.connection.trust": "Approuver et connecter",

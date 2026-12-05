@@ -1,10 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { StatusDot } from "@/ui/index";
 import {
   Button,
   FormActions,
   FormField,
+  FormRow,
+  isConcealed,
   isImeKey,
   PanelSection,
   TextField,
@@ -13,8 +15,7 @@ import {
 import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
 import { useRuntime, type RuntimeEndpointRejection } from "@/features/connection/public/endpoint";
 import {
-  RUNTIME_TOKEN_FIELD,
-  RUNTIME_URL_FIELD,
+  CONNECTION_FIELDS,
   useSettingsField,
 } from "@/features/settings/public/fieldFocus";
 import {
@@ -38,7 +39,6 @@ const cp = stylex.create({
   pending: { margin: 0, marginBottom: { default: space.s1, ":empty": 0 } },
   // The fill hangs like the fields above, so its text starts on the labels' edge.
   status: {
-    marginTop: space.s1,
     marginInlineStart: `calc(-1 * ${space.s3})`,
     borderRadius: radius.card,
     backgroundColor: surface.sunken,
@@ -128,10 +128,12 @@ function RuntimeServiceStatus({
   );
   return (
     <div {...stylex.props(cp.status)}>
-      <div {...stylex.props(ss.split)} aria-live="polite">
+      <div {...stylex.props(ss.split)}>
         <div {...stylex.props(vocab.line, vocab.min, vocab.muted, typeStep.uiMd)}>
           <StatusDot tone={STATUS_TONE[service.phase]} />
-          <span id="runtime-connection-status">{t(tokenProblem ?? STATUS_KEY[service.phase])}</span>
+          <span id="runtime-connection-status" aria-live="polite">
+            {t(tokenProblem ?? STATUS_KEY[service.phase])}
+          </span>
         </div>
         <Button
           type="button"
@@ -179,6 +181,12 @@ function RuntimeServiceStatus({
   );
 }
 
+interface ConnectionFailure {
+  reason: RuntimeEndpointRejection;
+  section: "endpoint" | "registration";
+  submittedFrom?: Element | null;
+}
+
 export function ConnectionPane() {
   const runtime = useRuntime();
   const {
@@ -199,25 +207,28 @@ export function ConnectionPane() {
   const [url, setUrl] = useState(initial);
   // null keeps the stored token; a string, even empty, replaces it on apply.
   const [tokenDraft, setTokenDraft] = useState<string | null>(null);
-  const [error, setError] = useState<RuntimeEndpointRejection | null>(null);
+  const [failure, setFailure] = useState<ConnectionFailure | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const urlField = useSettingsField<HTMLInputElement>(RUNTIME_URL_FIELD);
-  const tokenField = useSettingsField<HTMLInputElement>(RUNTIME_TOKEN_FIELD);
+  const urlField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.url);
+  const tokenField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.token);
+  const remoteNameField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.remoteName);
+  const knownStoreField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.knownStore);
   const profile = trustedRuntime();
   const [name, setName] = useState(profile?.name ?? "");
   const [knownStore, setKnownStore] = useState("");
   const [registering, setRegistering] = useState(false);
   const register = async () => {
+    const submittedFrom = remoteNameField.ref.current?.ownerDocument.activeElement;
     setRegistering(true);
     try {
       const result = await trustRuntime(url, name, knownStore, tokenDraft ?? undefined);
       if (result.kind === "rejected") {
-        setError(result.reason);
+        setFailure({ reason: result.reason, section: "registration", submittedFrom });
       } else {
         setUrl(result.endpoint);
         setTokenDraft(null);
         setKnownStore("");
-        setError(null);
+        setFailure(null);
       }
     } finally {
       setRegistering(false);
@@ -226,49 +237,58 @@ export function ConnectionPane() {
   const forget = () => {
     const result = forgetTrustedRuntime();
     if (result.kind === "rejected") {
-      setError(result.reason);
+      setFailure({ reason: result.reason, section: "registration" });
     } else {
       setUrl(result.endpoint);
       setTokenDraft(null);
       setName("");
-      setError(null);
+      setFailure(null);
     }
   };
 
   const trimmed = url.trim();
   const dirty = trimmed !== initial.trim() || tokenDraft !== null;
   const canReset = dirty || !usesDefaultRuntimeConnection();
+  const error = failure?.reason;
   const urlError =
     error === "invalid_url" || error === "unsupported_scheme" || error === "insecure_bearer"
       ? error
       : null;
   const tokenError = error === "invalid_token";
+  const actionError = !urlError && !tokenError ? error : null;
+  const invalidField = tokenError ? tokenField.ref : urlError ? urlField.ref : null;
 
-  const apply = () => {
+  useLayoutEffect(() => {
+    const input = invalidField?.current;
+    if (input && failure?.submittedFrom === input.ownerDocument.activeElement && !isConcealed(input))
+      input.focus();
+  }, [failure, invalidField]);
+
+  const apply = (submittedFrom: Element | null) => {
     const result = applyRuntimeEndpoint(url, tokenDraft ?? undefined);
     if (result.kind === "rejected") {
-      setError(result.reason);
+      setFailure({ reason: result.reason, section: "endpoint", submittedFrom });
       return;
     }
     setUrl(result.endpoint);
-    setError(null);
+    setFailure(null);
     setTokenDraft(null);
   };
 
   const reset = () => {
     const result = resetRuntimeEndpoint();
     if (result.kind === "rejected") {
-      setError(result.reason);
+      setFailure({ reason: result.reason, section: "endpoint" });
       return;
     }
     setUrl(result.endpoint);
     setTokenDraft(null);
-    setError(null);
+    setFailure(null);
   };
 
   const updateTokenDraft = (value: string | null) => {
     setTokenDraft(value);
-    if (tokenError || (value === "" && urlError === "insecure_bearer")) setError(null);
+    if (tokenError || (value === "" && urlError === "insecure_bearer")) setFailure(null);
   };
 
   const discardToken = () => {
@@ -290,8 +310,14 @@ export function ConnectionPane() {
   };
 
   return (
-    <PanelSection title={t("settings.connection.title")}>
-      <div {...stylex.props(cp.form)}>
+    <>
+      <PanelSection title={t("settings.connection.title")}>
+        <RuntimeServiceStatus
+          service={service}
+          tokenProblem={tokenProblem}
+          refreshing={refreshing}
+          onRefresh={() => void refresh()}
+        />
         <form
           method="post"
           {...stylex.props(cp.form)}
@@ -300,7 +326,7 @@ export function ConnectionPane() {
           }}
           onSubmit={(event) => {
             event.preventDefault();
-            if (dirty) apply();
+            if (dirty) apply(event.currentTarget.ownerDocument.activeElement);
           }}
         >
           <FormField label={urlField.label}>
@@ -314,7 +340,7 @@ export function ConnectionPane() {
               value={url}
               onChange={(event) => {
                 setUrl(event.currentTarget.value);
-                if (urlError) setError(null);
+                if (urlError) setFailure(null);
               }}
               aria-describedby={urlError ? "runtime-connection-error" : undefined}
               placeholder={defaultEndpoint}
@@ -364,6 +390,11 @@ export function ConnectionPane() {
           </div>
           <FormActions
             label={t("settings.connection.apply")}
+            feedback={
+              actionError && failure?.section === "endpoint" && (
+                <ConnectionError reason={actionError} />
+              )
+            }
             auxiliaryAction={
               <>
                 <Button
@@ -407,21 +438,37 @@ export function ConnectionPane() {
             </Button>
           </FormActions>
         </form>
-        <FormField label={t("settings.connection.remoteName")}>
-          <TextField
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={80}
-          />
-        </FormField>
-        <FormField label={t("settings.connection.knownStore")}>
-          <TextField
-            font="mono"
-            value={knownStore}
-            onChange={(event) => setKnownStore(event.target.value)}
-          />
-        </FormField>
-        <FormActions label={t("settings.connection.trust")}>
+      </PanelSection>
+      <PanelSection
+        title={t("settings.connection.remoteTitle")}
+        description={t("settings.connection.remoteDescription")}
+      >
+        <FormRow>
+          <FormField label={remoteNameField.label}>
+            <TextField
+              ref={remoteNameField.ref}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={80}
+            />
+          </FormField>
+          <FormField label={knownStoreField.label}>
+            <TextField
+              ref={knownStoreField.ref}
+              font="mono"
+              value={knownStore}
+              onChange={(event) => setKnownStore(event.target.value)}
+            />
+          </FormField>
+        </FormRow>
+        <FormActions
+          label={t("settings.connection.trust")}
+          feedback={
+            actionError && failure?.section === "registration" && (
+              <ConnectionError reason={actionError} />
+            )
+          }
+        >
           <Button
             type="button"
             disabled={registering || !name.trim()}
@@ -439,7 +486,7 @@ export function ConnectionPane() {
                   setUrl(profile.endpoint);
                   setName(profile.name);
                   setTokenDraft(null);
-                  setError(null);
+                  setFailure(null);
                 }}
               >
                 {t("settings.connection.savedRemote", { name: profile.name })}
@@ -455,14 +502,7 @@ export function ConnectionPane() {
             <TextField font="mono" value={profile.store} readOnly />
           </FormField>
         )}
-        {error && !urlError && !tokenError && <ConnectionError reason={error} />}
-        <RuntimeServiceStatus
-          service={service}
-          tokenProblem={tokenProblem}
-          refreshing={refreshing}
-          onRefresh={() => void refresh()}
-        />
-      </div>
-    </PanelSection>
+      </PanelSection>
+    </>
   );
 }

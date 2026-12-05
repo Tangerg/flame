@@ -281,6 +281,8 @@
   "session.draft": "新建会话",
   "session.action.pin": "置顶",
   "session.action.unpin": "取消置顶",
+  "settings.connection.remoteTitle": "远端 Runtime",
+  "settings.connection.remoteDescription": "使用上方的 URL 和访问令牌连接。",
   "settings.connection.remoteName": "远端 Runtime 名称",
   "settings.connection.knownStore": "已知 Runtime ID（可选）",
   "settings.connection.trust": "信任并连接",

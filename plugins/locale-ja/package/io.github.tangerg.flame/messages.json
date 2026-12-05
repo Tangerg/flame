@@ -269,6 +269,8 @@
   "session.draft": "新規セッション",
   "session.action.pin": "上部にピン留め",
   "session.action.unpin": "ピン留めを解除",
+  "settings.connection.remoteTitle": "リモート Runtime",
+  "settings.connection.remoteDescription": "上の URL とアクセストークンを使用します。",
   "settings.connection.remoteName": "リモート Runtime の名前",
   "settings.connection.knownStore": "既知の Runtime ID（任意）",
   "settings.connection.trust": "信頼して接続",

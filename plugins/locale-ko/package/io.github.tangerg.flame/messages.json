@@ -269,6 +269,8 @@
   "session.draft": "새 세션",
   "session.action.pin": "맨 위에 고정",
   "session.action.unpin": "고정 해제",
+  "settings.connection.remoteTitle": "원격 Runtime",
+  "settings.connection.remoteDescription": "위의 URL과 액세스 토큰을 사용합니다.",
   "settings.connection.remoteName": "원격 Runtime 이름",
   "settings.connection.knownStore": "알고 있는 Runtime ID(선택 사항)",
   "settings.connection.trust": "신뢰하고 연결",
