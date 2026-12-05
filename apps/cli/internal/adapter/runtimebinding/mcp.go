@@ -3,9 +3,12 @@ package runtimebinding
 import (
 	"context"
 	"fmt"
+	"iter"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
@@ -108,6 +111,28 @@ func (r *Connection) StartAuthorization(ctx context.Context, commandID authoring
 		return mcp.AuthorizationReference{}, runtimeContractViolation("start MCP authorization returned an invalid reference: %v", err)
 	}
 	return reference, nil
+}
+
+func (r *Connection) WaitForAuthorization(ctx context.Context, reference mcp.AuthorizationReference) (protocol.MCPAuthorizationAttempt, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stream, err := r.Subscribe(ctx, changefeed.Subscription{Topics: []protocol.RuntimeTopic{protocol.TopicMCPChanged, protocol.TopicPluginsChanged}})
+	if err != nil {
+		return protocol.MCPAuthorizationAttempt{}, err
+	}
+	next, stop := iter.Pull2(stream)
+	defer stop()
+	for {
+		attempt, err := r.GetAuthorization(ctx, reference)
+		if err != nil || attempt.Status.Type != protocol.MCPAuthorizationAttemptPending {
+			return attempt, err
+		}
+		if _, err, ok := next(); err != nil {
+			return protocol.MCPAuthorizationAttempt{}, err
+		} else if !ok {
+			return protocol.MCPAuthorizationAttempt{}, fmt.Errorf("%w: MCP authorization change stream ended", conversation.ErrDisconnected)
+		}
+	}
 }
 
 func (r *Connection) GetAuthorization(ctx context.Context, reference mcp.AuthorizationReference) (protocol.MCPAuthorizationAttempt, error) {

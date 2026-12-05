@@ -2478,7 +2478,9 @@ directory for the exchange claims and issued grants schema.
 An explicit sign-in for the same recipient prepares a candidate transport while
 the admitted connection continues serving. Successful handshake and Tool
 discovery allow Runtime to publish the candidate and its grant together. The attempt's status is
-available from `mcp.authorizationAttempts.get`. Connection status describes
+available from `mcp.authorizationAttempts.get`. Runtime publishes `mcp.changed`
+after the original Connector settles the outcome. A subscriber can then reread the
+pending attempt by ID. Connection status describes
 the serving session and reports a pending connection when no session is active.
 
 ## Integration probes

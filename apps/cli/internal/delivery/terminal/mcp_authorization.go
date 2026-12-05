@@ -14,10 +14,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 )
 
-const (
-	mcpAuthorizationCommand      = "mcp-auth"
-	mcpAuthorizationPollInterval = 500 * time.Millisecond
-)
+const mcpAuthorizationCommand = "mcp-auth"
 
 type mcpAuthorizationStart struct {
 	commandID authoring.CommandID
@@ -72,7 +69,7 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 					"server   " + mcp.ServerLabel(reference.Server),
 				}))
 			}
-			m.pollMCPAuthorization(reference, view)
+			m.observeMCPAuthorization(reference, view)
 		},
 	)
 	if !started {
@@ -86,10 +83,18 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 	return nil
 }
 
-func (m *mcpScreens) pollMCPAuthorization(reference mcp.AuthorizationReference, view *readerQuery) {
+func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReference, view *readerQuery) {
 	started := m.tasks.application(mcpAuthorizationOperation,
 		func(ctx context.Context) (protocol.MCPAuthorizationAttempt, error) {
-			return m.awaitMCPAuthorization(ctx, reference)
+			for failures := 1; ; failures++ {
+				attempt, err := m.service.WaitForAuthorization(ctx, reference)
+				if err == nil || !retry.IsReconnectable(err) {
+					return attempt, err
+				}
+				if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
+					return protocol.MCPAuthorizationAttempt{}, err
+				}
+			}
 		},
 		func(attempt protocol.MCPAuthorizationAttempt, err error) {
 			if err != nil {
@@ -102,33 +107,6 @@ func (m *mcpScreens) pollMCPAuthorization(reference mcp.AuthorizationReference, 
 	)
 	if !started {
 		m.message("could not observe MCP authorization " + reference.ID)
-	}
-}
-
-func (m *mcpScreens) awaitMCPAuthorization(ctx context.Context, reference mcp.AuthorizationReference) (protocol.MCPAuthorizationAttempt, error) {
-	var delay time.Duration
-	failures := 0
-	for {
-		if err := retry.Wait(ctx, delay); err != nil {
-			return protocol.MCPAuthorizationAttempt{}, err
-		}
-		attempt, err := m.service.GetAuthorization(ctx, reference)
-		if err != nil {
-			if !retry.IsReconnectable(err) {
-				return protocol.MCPAuthorizationAttempt{}, err
-			}
-			failures++
-			delay, err = runtimeRecoveryBackoff.Delay(failures)
-			if err != nil {
-				return protocol.MCPAuthorizationAttempt{}, err
-			}
-			continue
-		}
-		if attempt.Status.Type != protocol.MCPAuthorizationAttemptPending {
-			return attempt, nil
-		}
-		failures = 0
-		delay = mcpAuthorizationPollInterval
 	}
 }
 

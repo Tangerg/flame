@@ -18,7 +18,7 @@ import { directoryTarget, serverKey, type MCPServerSettings } from "./model";
 import { shouldObserveAuthorization, type MCPSettings } from "./settings";
 import { ServerForm } from "./serverForm";
 import { ToolControls } from "./toolControls";
-import { CommandFeedback } from "./feedback";
+import { CommandFeedback, ReadStatus } from "./feedback";
 // Connected is the resting state; only the others are named.
 const TONES: Record<Exclude<MCPServerSettings["status"], "connected">, Tone> = {
   disabled: "neutral",
@@ -84,7 +84,7 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
   const [editing, setEditing] = useState<HTMLElement | null>(null);
   const panelId = useId();
   const observation = state.authorizations.get(key);
-  const authorization = observation?.attempt;
+  const authorization = observation?.read.data;
   const signingIn =
     observation !== undefined && shouldObserveAuthorization(observation);
   const tools =
@@ -179,12 +179,12 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
             <RecordBody>{t("mcpStatus.mcp_authorization_failed")}</RecordBody>
           </div>
         )}
-        {signingIn && state.feedback.get(key)?.kind === "error" && (
-          <Button
-            onClick={() => settings.retryAuthorization(context, server.id)}
-          >
-            {t("retry")}
-          </Button>
+        {observation && (
+          <ReadStatus
+            read={observation.read}
+            t={t}
+            retry={() => settings.retryAuthorization(context, server.id)}
+          />
         )}
         {!editing && (
           <CommandFeedback

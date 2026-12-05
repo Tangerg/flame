@@ -1,11 +1,11 @@
 package bootstrap
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -13,12 +13,13 @@ import (
 )
 
 func TestMCPAuthorizationReadsTheOriginalConnector(t *testing.T) {
+	remote := poMCPRemote(t, "record")
 	cfg := poMCPConfig(t)
 	r := poMCPOpen(t, cfg)
 	original := installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerCandidate{
 		Name: "original-connector-auth", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: poMCPRemote(t, "record")},
+		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
 		HandshakeSeconds: 0,
 	}, "create-original-server")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
@@ -62,17 +63,9 @@ func TestMCPAuthorizationReadsTheOriginalConnector(t *testing.T) {
 
 func awaitMCPAuthorization(t *testing.T, r *poMCPRuntime, id string) *protocol.MCPAuthorizationAttempt {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		attempt, err := r.api.GetMCPAuthorizationAttempt(t.Context(), id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if attempt.Status.Type != protocol.MCPAuthorizationAttemptPending {
-			return attempt
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("authorization did not settle")
-	return nil
+	return awaitMCP(t, t.Context(), r.api, "authorization "+id, func(ctx context.Context) (*protocol.MCPAuthorizationAttempt, error) {
+		return r.api.GetMCPAuthorizationAttempt(ctx, id)
+	}, func(attempt *protocol.MCPAuthorizationAttempt) bool {
+		return attempt.Status.Type != protocol.MCPAuthorizationAttemptPending
+	})
 }

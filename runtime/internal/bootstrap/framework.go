@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 
@@ -117,21 +118,21 @@ func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetim
 	return framework, nil
 }
 
-func buildMCPConnectors(stores *persistence.Bundle, config mcpadapter.InstalledConfig) (*mcpadapter.Installed, *mcpadapter.ExternalConnector, error) {
+func buildMCPConnectors(stores *persistence.Bundle, config mcpadapter.InstalledConfig, publish invalidation.Publish) (*mcpadapter.Installed, *mcpadapter.ExternalConnector, error) {
 	installed, err := mcpadapter.NewInstalled(config)
 	if err != nil {
 		return nil, nil, err
 	}
 	external, err := mcpadapter.NewExternalConnector(installed, stores.Installations, stores.ProviderSelections, stores.MCPServers, mcpadapter.ConnectorReceipts{
 		Directory: delivery.EncodeMCPDirectoryReceipt, Authorization: delivery.EncodeMCPAuthorizationReceipt,
-	})
+	}, publish)
 	if err != nil {
 		return nil, nil, err
 	}
 	return installed, external, nil
 }
 
-func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, packages *pluginpackage.Releases, callbacks *pluginmcp.Callbacks) (*frameworkComposition, error) {
+func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, packages *pluginpackage.Releases, callbacks *pluginmcp.Callbacks, publish invalidation.Publish) (*frameworkComposition, error) {
 	commands, err := plugins.NewCommands(cfg.stores.PluginCommands, cfg.stores.Admission)
 	if err != nil {
 		return nil, err
@@ -200,7 +201,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	installed, external, err := buildMCPConnectors(cfg.stores, mcpadapter.InstalledConfig{
 		Host: host, Source: source, Registry: registry, Lifetime: owner,
 		Permission: permission, Ready: recovery.ready,
-	})
+	}, publish)
 	if err != nil {
 		return nil, err
 	}

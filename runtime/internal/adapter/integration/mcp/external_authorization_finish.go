@@ -10,6 +10,8 @@ import (
 	wire "github.com/Tangerg/flame/packages/go-sdk/mcpconnector"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
@@ -96,7 +98,12 @@ func (c *ExternalConnector) settleAuthorizationFinish(ctx context.Context, u *co
 	}
 	switch decision {
 	case wire.Applied, wire.Conflict:
-		return c.vault.CompleteAuthorizationFinish(ctx, pending.ID)
+		if err := c.vault.CompleteAuthorizationFinish(ctx, pending.ID); err != nil {
+			return err
+		}
+		// Only the captured connector's receipt makes the outcome visible to readers.
+		c.publish.Notify(invalidation.ForMCP(mcpserver.UserSource().ID(pending.Route.Name)))
+		return nil
 	default:
 		return mcpapp.ErrInvalidServerConfiguration
 	}

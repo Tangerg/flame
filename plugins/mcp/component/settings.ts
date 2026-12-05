@@ -43,15 +43,15 @@ export type Feedback =
 interface AuthorizationObservation {
   server: MCPServerID;
   reference: MCPAuthorizationAttemptRef;
-  attempt?: MCPAuthorizationAttempt;
+  read: Read<MCPAuthorizationAttempt>;
 }
 
 export function shouldObserveAuthorization(
   observation: AuthorizationObservation,
 ): boolean {
   return (
-    observation.attempt === undefined ||
-    observation.attempt.status.type === "pending"
+    observation.read.data === undefined ||
+    observation.read.data.status.type === "pending"
   );
 }
 
@@ -96,7 +96,6 @@ export class MCPSettings {
   readonly #source: ComponentSource;
   readonly #listeners = new Set<() => void>();
   readonly #reads = new Map<string, AbortController>();
-  readonly #polling = new Map<MCPAuthorizationAttemptRef, AbortSignal>();
   #snapshot = initial();
   #import?: CommandBatch;
   constructor(source: ComponentSource) {
@@ -107,7 +106,6 @@ export class MCPSettings {
       () => {
         for (const read of this.#reads.values()) read.abort();
         this.#reads.clear();
-        this.#polling.clear();
         this.#import = undefined;
         this.#snapshot = initial();
         this.#publish();
@@ -130,9 +128,6 @@ export class MCPSettings {
     ]);
     this.#snapshot = { ...this.#snapshot, observationFailure: undefined };
     this.refresh(context, signal);
-    for (const authorization of this.#snapshot.authorizations.values())
-      if (shouldObserveAuthorization(authorization))
-        this.#poll(context, authorization, signal);
     void context.track(async () => {
       try {
         await watchRuntimeTopics(
@@ -153,6 +148,9 @@ export class MCPSettings {
   refresh(context: SettingsContext, signal = context.signal) {
     this.readServers(context, signal);
     this.readRules(context, signal);
+    for (const authorization of this.#snapshot.authorizations.values())
+      if (shouldObserveAuthorization(authorization))
+        this.#readAuthorization(context, authorization, signal);
     const servers = this.#snapshot.servers.data;
     for (const server of servers ?? [])
       if (this.#snapshot.tools.has(serverKey(server.id)))
@@ -404,9 +402,13 @@ export class MCPSettings {
               server,
               context.signal,
             ),
-          accept: (context, value) => {
+          accept: (_, value) => {
             const reference = value as MCPAuthorizationAttemptRef;
-            const authorization = { server, reference };
+            const authorization: AuthorizationObservation = {
+              server,
+              reference,
+              read: { phase: "loading" },
+            };
             this.#snapshot = {
               ...this.#snapshot,
               authorizations: new Map(this.#snapshot.authorizations).set(
@@ -414,8 +416,6 @@ export class MCPSettings {
                 authorization,
               ),
             };
-            if (!context.signal.aborted)
-              this.#poll(context, authorization, context.signal);
           },
         },
       ]),
@@ -545,74 +545,51 @@ export class MCPSettings {
   retryAuthorization(context: SettingsContext, server: MCPServerID) {
     this.#assert(context);
     const authorization = this.#snapshot.authorizations.get(serverKey(server));
-    if (authorization && shouldObserveAuthorization(authorization)) {
-      this.#feedback(serverKey(server));
-      this.#publish();
-      this.#poll(context, authorization, context.signal);
-    }
+    if (authorization && shouldObserveAuthorization(authorization))
+      this.#readAuthorization(context, authorization, context.signal);
   }
-  #poll(
+  #readAuthorization(
     context: SettingsContext,
     authorization: AuthorizationObservation,
-    parent: AbortSignal,
+    signal: AbortSignal,
   ) {
     const { reference, server } = authorization;
-    const previous = this.#polling.get(reference);
-    if (previous && !previous.aborted) return;
-    const signal = AbortSignal.any([
-      parent,
-      context.signal,
-      this.#source.signal,
-    ]);
-    this.#polling.set(reference, signal);
-    void context.track(async () => {
-      let observed = authorization;
-      const key = serverKey(server);
-      const current = () =>
-        this.#snapshot.authorizations.get(key)?.reference === reference;
-      try {
-        while (shouldObserveAuthorization(observed)) {
-          if (observed.attempt) await pollDelay(signal);
-          const attempt = await context.runtime.mcp.authorizationAttempts.get(
-            reference.attemptId,
-            signal,
+    const key = serverKey(server);
+    this.#read<MCPAuthorizationAttempt>(
+      context,
+      `authorization:${key}`,
+      signal,
+      authorization.read,
+      async (signal) => {
+        const attempt = await context.runtime.mcp.authorizationAttempts.get(
+          reference.attemptId,
+          signal,
+        );
+        if (
+          attempt.id !== reference.attemptId ||
+          !sameMCPServer(attempt.server, server)
+        )
+          throw new Error(
+            "MCP authorization status belongs to another attempt",
           );
-          if (signal.aborted || !current()) return;
-          if (
-            attempt.id !== reference.attemptId ||
-            !sameMCPServer(attempt.server, server)
-          ) {
-            throw new Error(
-              "MCP authorization status belongs to another attempt",
-            );
-          }
-          observed = { ...authorization, attempt };
-          this.#snapshot = {
-            ...this.#snapshot,
-            authorizations: new Map(this.#snapshot.authorizations).set(
-              key,
-              observed,
-            ),
-          };
-          this.#publish();
+        return attempt;
+      },
+      (read) => {
+        if (this.#snapshot.authorizations.get(key)?.reference !== reference)
+          return;
+        const authorizations = new Map(this.#snapshot.authorizations);
+        if (
+          read.phase === "failed" &&
+          isErrorType(read.error, "mcp_authorization_attempt_not_found")
+        ) {
+          authorizations.delete(key);
+          this.#feedback(key, { kind: "error", error: read.error });
+        } else {
+          authorizations.set(key, { ...authorization, read });
         }
-        this.refresh(context, signal);
-      } catch (error) {
-        if (!signal.aborted && current()) {
-          if (isErrorType(error, "mcp_authorization_attempt_not_found")) {
-            const authorizations = new Map(this.#snapshot.authorizations);
-            authorizations.delete(key);
-            this.#snapshot = { ...this.#snapshot, authorizations };
-            this.readServers(context, signal);
-          }
-          this.#feedback(key, { kind: "error", error });
-          this.#publish();
-        }
-      } finally {
-        if (this.#polling.get(reference) === signal)
-          this.#polling.delete(reference);
-      }
-    });
+        this.#snapshot = { ...this.#snapshot, authorizations };
+      },
+    );
   }
   #read<T>(
     context: SettingsContext,
@@ -681,22 +658,4 @@ export class MCPSettings {
     };
     for (const listener of this.#listeners) listener();
   }
-}
-// The user completes OAuth in their browser; the panel rereads the attempt at a
-// pace that notices completion promptly without flooding the Runtime.
-const AUTHORIZATION_POLL_MILLISECONDS = 500;
-
-function pollDelay(signal: AbortSignal): Promise<void> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", abort);
-      resolve();
-    }, AUTHORIZATION_POLL_MILLISECONDS);
-    function abort() {
-      clearTimeout(timer);
-      reject(signal.reason);
-    }
-    signal.addEventListener("abort", abort, { once: true });
-  });
 }

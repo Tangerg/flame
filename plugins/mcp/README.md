@@ -115,7 +115,9 @@ Runtime acknowledges the attempt ID before it begins the interactive transport.
 The `mcp.authorizationAttempts.get` query supplies status by ID, including after
 replaying a creation request or switching the selected Connector. Runtime records
 the transport outcome before sending it to the original Connector. The Connector
-settles the command and its receipt in the same transaction. Retirement of an
+settles the command and its receipt in the same transaction. Runtime then publishes
+`mcp.changed` for the affected server. Observers subscribe before reading the
+attempt and reread pending attempts on invalidation or resync. Retirement of an
 interrupted start uses its original receipt. It returns an existing decision or
 records a refusal that also fences later delivery of the original command.
 Runtime delivers retained outcomes before the Connector marks still-open

@@ -15,6 +15,7 @@ import (
 	connectormcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcpconnector/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -48,6 +49,7 @@ type ConnectorReceipts struct {
 }
 
 type ExternalConnector struct {
+	publish           invalidation.Publish
 	authorizationMu   sync.Mutex
 	recovered         map[extension.ContributionSource]string
 	installed         *Installed
@@ -60,9 +62,9 @@ type ExternalConnector struct {
 	authorizationWork chan struct{}
 }
 
-func NewExternalConnector(installed *Installed, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts) (*ExternalConnector, error) {
-	if installed == nil || lo.IsNil(installations) || lo.IsNil(selections) || lo.IsNil(vault) || receipts.Directory == nil || receipts.Authorization == nil {
-		return nil, errors.New("external mcp: installed sessions, installations, selections and receipts are required")
+func NewExternalConnector(installed *Installed, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts, publish invalidation.Publish) (*ExternalConnector, error) {
+	if installed == nil || lo.IsNil(installations) || lo.IsNil(selections) || lo.IsNil(vault) || receipts.Directory == nil || receipts.Authorization == nil || publish == nil {
+		return nil, errors.New("external mcp: installed sessions, stores, receipts and invalidation publisher are required")
 	}
 	m, err := connectormcp.NewMethods()
 	if err != nil {
@@ -76,6 +78,7 @@ func NewExternalConnector(installed *Installed, installations plugins.Store, sel
 		vault:             vault,
 		methods:           m,
 		receipts:          receipts,
+		publish:           publish,
 		authorizationWork: make(chan struct{}, 1),
 	}
 	connector.Invalidate()
@@ -305,6 +308,7 @@ func (c *ExternalConnector) recoverAuthorizationEpoch(ctx context.Context, u *co
 		return mcpapp.ErrInvalidServerConfiguration
 	}
 	c.recovered[source] = u.epoch
+	c.publish.Notify(invalidation.ForMCP())
 	return nil
 }
 

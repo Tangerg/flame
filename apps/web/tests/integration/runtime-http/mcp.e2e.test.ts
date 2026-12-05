@@ -164,6 +164,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     const requests: string[] = [];
     const authorization: (string | undefined)[] = [];
     const headers: (string | string[] | undefined)[] = [];
+    let handshake: Promise<void> | undefined;
     const remote = createHttpServer(async (request, response) => {
       if (request.method !== "POST") {
         response.writeHead(405).end();
@@ -187,6 +188,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         response.writeHead(400).end();
         return;
       }
+      if (message.method === "initialize" && handshake) await handshake;
       const result =
         message.method === "initialize"
           ? {
@@ -247,16 +249,63 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         connection: { type: "streamableHttp", url: `http://127.0.0.1:${address.port}/mcp` },
         handshakeSeconds: 0,
       });
+      const changes = await watchRuntimeTopic(fixture.client, "mcp.changed");
       const start = fixture.client.mcp.authorizationAttempts.create(serverId);
       const reference = await start;
       expect(reference).toEqual({ attemptId: expect.any(String) });
       const read = () => fixture.client.mcp.authorizationAttempts.get(reference.attemptId);
-      await expect.poll(read, { timeout: 5_000 }).toMatchObject({
+      let settled = await read();
+      while (settled.status.type === "pending") {
+        await nextUserMCPChange(changes.events, serverId.name);
+        settled = await read();
+      }
+      expect(settled).toMatchObject({
         id: reference.attemptId, server: serverId, status: { type: "succeeded" },
       });
-      const settled = await read();
+      await changes.close();
       await expect(start.retry()).resolves.toEqual(reference);
       await expect(read()).resolves.toEqual(settled);
+
+      const release = Promise.withResolvers<void>();
+      handshake = release.promise;
+      const lifetime = new AbortController();
+      let loseStatus = false;
+      const client = fixture.createRuntimeClient(async (input, init) => {
+        const response = await fetch(input, init);
+        if (loseStatus && new Headers(init?.headers).get(HTTP_HEADERS.method) === "mcp.authorizationAttempts.get") {
+          await response.body?.cancel();
+          throw new Error("lost authorization status reply");
+        }
+        return response;
+      });
+      const context = settingsContext(client, lifetime.signal);
+      const settings = new MCPSettings({ ...context, runtimeIdentity: client });
+      const pending = Promise.withResolvers<void>();
+      const failedRead = Promise.withResolvers<void>();
+      const succeeded = Promise.withResolvers<void>();
+      const unsubscribe = settings.subscribe(() => {
+        const observation = settings.getSnapshot().authorizations.get(serverKey(serverId));
+        if (observation?.read.phase === "failed") failedRead.resolve();
+        if (observation?.read.data?.status.type === "pending") pending.resolve();
+        if (observation?.read.data?.status.type === "succeeded") succeeded.resolve();
+      });
+      const stop = settings.observe(context);
+      try {
+        await settings.authorize(context, serverId);
+        await within(pending.promise, "settings observed the pending authorization");
+        loseStatus = true;
+        settings.refresh(context);
+        await within(failedRead.promise, "settings reported the lost status reply");
+        loseStatus = false;
+        release.resolve();
+        await within(succeeded.promise, "settings observed the committed authorization");
+      } finally {
+        release.resolve();
+        lifetime.abort();
+        stop();
+        unsubscribe();
+        await client.close();
+      }
     } finally {
       remote.closeAllConnections();
       await new Promise<void>((resolve, reject) =>

@@ -47,7 +47,7 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 	if err != nil {
 		return policyComposition{}, fmt.Errorf("runtime: construct package skills: %w", err)
 	}
-	framework, err := buildFramework(ctx, cfg, lifetime, packages, callbacks)
+	framework, err := buildFramework(ctx, cfg, lifetime, packages, callbacks, invalidations.publish)
 	if err != nil {
 		return policyComposition{}, err
 	}

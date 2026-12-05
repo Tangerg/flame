@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -140,7 +141,7 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 			t.Error(err)
 		}
 	}()
-	framework, err := buildFramework(t.Context(), cfg, lifetime, packages, callbacks)
+	framework, err := buildFramework(t.Context(), cfg, lifetime, packages, callbacks, func(invalidation.Notice) {})
 	if err != nil {
 		t.Fatal(err)
 	}
