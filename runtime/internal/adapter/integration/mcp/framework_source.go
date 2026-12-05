@@ -3,14 +3,12 @@ package mcp
 import (
 	"context"
 	"errors"
-	"path/filepath"
-	"slices"
 	"sync"
 
+	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -27,7 +25,7 @@ import (
 )
 
 type installedPackages interface {
-	Connection(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName) (mcpapp.Launch, bool, error)
+	Program(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName) (managed.Program, error)
 	Server(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName, plugins.Reach) (mcpserver.Server, bool, error)
 }
 
@@ -86,24 +84,10 @@ func (s *ProcessSource) Program(ctx context.Context, binding framehost.UnitBindi
 	if err != nil {
 		return program, err
 	}
-	launch, found, err := s.packages.Connection(ctx, snapshot.Installation, snapshot.Selected, server)
-	if launch.Retire != nil {
-		program.ReleaseContent = launch.Retire.Close
-	}
+	program, err = s.packages.Program(ctx, snapshot.Installation, snapshot.Selected, server)
 	if err != nil {
 		return program, err
 	}
-	if !found || launch.Stdio == nil {
-		return program, errors.New("mcp: installed backend requires the mcp-process profile")
-	}
-	if !filepath.IsAbs(launch.Stdio.Command) || launch.Stdio.ExpectedExecutable.Validate() != nil {
-		return program, errors.New("mcp: installed executable requires an immutable absolute artifact")
-	}
-	program.Command = launch.Stdio.Command
-	program.ExecutableDigest = launch.Stdio.ExpectedExecutable
-	program.Args = slices.Clone(launch.Stdio.Args)
-	program.Env = processEnvironment(launch.Stdio.Env)
-	program.Directory = launch.Stdio.Dir
 	program.CredentialRevision = binding.Configuration.String()
 	program.Metadata = process.ExportMetadata{}
 	for _, contribution := range snapshot.Selected.Declaration().Contributions {
@@ -149,28 +133,26 @@ func (s *ProcessSource) Configure(ctx context.Context, setup framehost.Setup, se
 	if err != nil {
 		return nil, sdk.ParamsBase{}, err
 	}
-	launch := mcpapp.Launch{Server: server, Requirements: bindings}
-	var background plugin.ContributionID
-	for _, contribution := range snapshot.Selected.Declaration().Contributions {
-		if contribution.Server == serverName {
-			launch.Contributions = append(launch.Contributions, contribution)
-			if contribution.Background {
-				background = contribution.ID
-			}
-		}
-	}
-	contributions, err := setupContributions(launch)
-	if err != nil {
-		return nil, sdk.ParamsBase{}, err
-	}
+	requirements := bindings.Snapshot()
+	contributions := []pluginmcp.SetupContribution{}
 	actor = actor.WithBindings(bindings)
-	if background != "" {
-		actor = actor.WithBackgroundGrant(background)
+	for _, contribution := range snapshot.Selected.Declaration().Contributions {
+		if contribution.Server != serverName {
+			continue
+		}
+		value, err := setupContribution(contribution, snapshot.Installation.ID(), requirements)
+		if err != nil {
+			return nil, sdk.ParamsBase{}, err
+		}
+		contributions = append(contributions, value)
+		if contribution.Background {
+			actor = actor.WithBackgroundGrant(contribution.ID)
+		}
 	}
 	if err := s.admitProcess(setup, session, actor, server); err != nil {
 		return nil, sdk.ParamsBase{}, err
 	}
-	if !actor.AllowsCallbacks() || (!actor.AllowsBackground() && len(bindings.Snapshot()) == 0) {
+	if !actor.AllowsCallbacks() || (!actor.AllowsBackground() && len(requirements) == 0) {
 		return contributions, sdk.ParamsBase{}, nil
 	}
 	reference, err := s.grantCallbacks(ctx, setup, session, actor)
@@ -179,6 +161,28 @@ func (s *ProcessSource) Configure(ctx context.Context, setup framehost.Setup, se
 	}
 	metadata, err := pluginmcp.CallbackMetadata(reference)
 	return contributions, metadata, err
+}
+
+func setupContribution(contribution plugin.Contribution, installation identity.InstallationID, requirements []plugin.ResolvedRequirement) (pluginmcp.SetupContribution, error) {
+	value := pluginmcp.SetupContribution{ID: contribution.ID.String(), Export: contribution.Export, Requires: []pluginmcp.SetupDependency{}}
+	if contribution.Background {
+		value.Background = &framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()}
+	}
+	for _, required := range requirements {
+		if required.Contribution != contribution.ID {
+			continue
+		}
+		contract, err := plugincontract.ParseCapability(required.Contract.Bytes())
+		if err != nil {
+			return pluginmcp.SetupContribution{}, err
+		}
+		dependency := pluginmcp.SetupDependency{ID: required.ID.String(), Contract: contract.Descriptor(), Optional: required.Optional, Bindings: []pluginmcp.SetupBinding{}}
+		for _, binding := range required.Bindings {
+			dependency.Bindings = append(dependency.Bindings, pluginmcp.SetupBinding{InstallationID: binding.Provider.InstallationID.String(), Digest: binding.Provider.Digest.String(), Contribution: binding.Contribution.String(), Contract: contract.Descriptor()})
+		}
+		value.Requires = append(value.Requires, dependency)
+	}
+	return value, nil
 }
 
 func (s *ProcessSource) admitProcess(setup framehost.Setup, session *sdk.ClientSession, actor operation.Actor, server mcpserver.Server) error {

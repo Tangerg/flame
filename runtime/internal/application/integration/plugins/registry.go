@@ -170,20 +170,3 @@ func (r *Registry) BackendPlan(ctx context.Context, id mcpserver.ID) (framehost.
 	}
 	return catalog.plan(ctx, r.framework, root, id.Name())
 }
-
-func (r *Registry) Connection(ctx context.Context, id mcpserver.ID) (mcpapp.Launch, error) {
-	if _, installed := id.Origin().Installation(); installed {
-		return mcpapp.Launch{}, fmt.Errorf("%w: installed backend requires an approved Frame Use", plugin.ErrInvalid)
-	}
-	server, found, err := r.user.Get(ctx, id.Name())
-	if err != nil {
-		return mcpapp.Launch{}, err
-	}
-	if !found {
-		return mcpapp.Launch{}, mcpapp.ErrUnknownServer
-	}
-	if !server.Enabled {
-		return mcpapp.Launch{}, mcpapp.ErrServerDisabled
-	}
-	return mcpapp.Launch{Server: server}, nil
-}

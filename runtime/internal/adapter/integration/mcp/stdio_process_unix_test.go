@@ -85,9 +85,7 @@ func TestStdioSessionCleanupKillsDescendants(t *testing.T) {
 
 func runStdioProcessServer() {
 	descendant := exec.Command(os.Args[0]) //nolint:noctx // the test process must outlive its parent
-	descendant.Env = processEnvironment(stdioProcessEnvironment(map[string]string{
-		stdioProcessRoleEnv: "descendant",
-	}))
+	descendant.Env = append(os.Environ(), stdioProcessRoleEnv+"=descendant")
 	if err := descendant.Start(); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "start descendant: %v\n", err)
 		os.Exit(2)

@@ -37,6 +37,18 @@ type HTTPConnection struct {
 func (StdioConnection) Transport() Transport { return TransportStdio }
 func (HTTPConnection) Transport() Transport  { return TransportStreamableHTTP }
 
+func (c StdioConnection) Environment() []string {
+	if c.Env == nil {
+		return nil
+	}
+	entries := make([]string, 0, len(c.Env))
+	for key, value := range c.Env {
+		entries = append(entries, key+"="+value)
+	}
+	slices.Sort(entries)
+	return entries
+}
+
 func (c StdioConnection) validate() error {
 	if c.Command == "" {
 		return errors.New("command is required for stdio transport")

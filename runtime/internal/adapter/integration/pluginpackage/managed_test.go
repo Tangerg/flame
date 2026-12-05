@@ -10,6 +10,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	"github.com/Tangerg/flame/packages/go-sdk/plugin/packagefile"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -73,24 +74,29 @@ func TestManagedBackendLeasesCompleteGraphAndIgnoresAmbientNode(t *testing.T) {
 	}
 	t.Setenv("NODE_OPTIONS", "--import=/missing/ambient.mjs")
 	t.Setenv("NODE_PATH", "/missing/modules")
-	connection, found, err := r.Connection(t.Context(), installation, release, testsupport.ServerName("backend"))
-	if err != nil || !found {
-		t.Fatalf("managed connection: %v, %v", found, err)
+	program, err := r.Program(t.Context(), installation, release, testsupport.ServerName("backend"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	defer connection.Retire.Close()
+	defer func() {
+		if err := program.ReleaseContent(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if err := os.WriteFile(filepath.Join(source, "backend/lazy.mjs"), []byte(`export default "changed";`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(t.Context(), connection.Stdio.Command, connection.Stdio.Args...)
-	command.Dir = connection.Stdio.Dir
-	for key, value := range connection.Stdio.Env {
-		command.Env = append(command.Env, key+"="+value)
-	}
+	command := exec.CommandContext(t.Context(), program.Command, program.Args...)
+	command.Dir, command.Env = program.Directory, program.Env
 	output, err := command.CombinedOutput()
 	if err != nil || string(output) != "original" {
 		t.Fatalf("leased managed graph: %s, %v", output, err)
 	}
-	if process, ok := connection.Server.Connection.(mcpserver.StdioConnection); !ok || process.ExecutionEnvironment == "" {
+	server, found, err := r.Server(t.Context(), installation, release, testsupport.ServerName("backend"), plugins.Declared)
+	if err != nil || !found {
+		t.Fatalf("server descriptor: found=%t, %v", found, err)
+	}
+	if process, ok := server.Connection.(mcpserver.StdioConnection); !ok || process.ExecutionEnvironment == "" {
 		t.Fatal("activation lost its execution environment identity")
 	}
 }
@@ -124,14 +130,14 @@ func TestMissingManagedCompanionKeepsNativeActivationAndManagementUsable(t *test
 	if installation, err = installation.Enable(release); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := r.Connection(t.Context(), installation, release, testsupport.ServerName("backend")); !errors.Is(err, plugin.ErrUnavailable) {
+	if _, err := r.Program(t.Context(), installation, release, testsupport.ServerName("backend")); !errors.Is(err, plugin.ErrUnavailable) {
 		t.Fatalf("missing companion was not isolated as unavailable: %v", err)
 	}
-	native, found, err := r.Connection(t.Context(), installation, release, testsupport.ServerName("native"))
-	if err != nil || !found {
-		t.Fatalf("missing Node withdrew native activation: %v, %v", found, err)
+	native, err := r.Program(t.Context(), installation, release, testsupport.ServerName("native"))
+	if err != nil {
+		t.Fatalf("missing Node withdrew native activation: %v", err)
 	}
-	if err := native.Retire.Close(); err != nil {
+	if err := native.ReleaseContent(); err != nil {
 		t.Fatal(err)
 	}
 	state, err := r.Realize(t.Context(), installation, release)

@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
@@ -45,18 +44,6 @@ func (s ServerConfig) Validate() error {
 		}
 	}
 	return nil
-}
-
-func processEnvironment(values map[string]string) []string {
-	if values == nil {
-		return nil
-	}
-	entries := make([]string, 0, len(values))
-	for key, value := range values {
-		entries = append(entries, key+"="+value)
-	}
-	slices.Sort(entries)
-	return entries
 }
 
 func dial(
@@ -101,7 +88,7 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 		return d.client.Connect(ctx, transport, nil)
 	case mcpserver.StdioConnection:
 		cmd := exec.CommandContext(ctx, connection.Command, connection.Args...)
-		cmd.Env = processEnvironment(connection.Env)
+		cmd.Env = connection.Environment()
 		cmd.Dir = connection.Dir
 		procgroup.Prepare(cmd)
 		cmd.Cancel = func() error { return procgroup.Stop(cmd) }

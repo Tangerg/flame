@@ -7,8 +7,6 @@ import (
 	"iter"
 	"sync/atomic"
 
-	"github.com/Tangerg/flame/packages/go-sdk/extension"
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -16,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -106,69 +103,41 @@ func (p *Pool) Probe(ctx context.Context, server mcpserver.Server) error {
 	return p.inner.probe(ctx, ServerConfig{Server: server})
 }
 
-func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID, original *installedObservation) (*launch, error) {
-	if _, managed := name.Origin().Installation(); managed {
-		var value *installedSession
-		var err error
+func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID, original *installedObservation) (_ *launch, err error) {
+	var backend *installedSession
+	if _, installed := name.Origin().Installation(); installed {
 		if original != nil {
-			value, err = original.acquire(ctx)
+			backend, err = original.acquire(ctx)
 		} else {
-			value, err = p.installed.acquire(ctx, name)
+			backend, err = p.installed.acquire(ctx, name)
 		}
 		if err != nil {
 			return nil, err
 		}
-		server, found, err := p.registry.Dispatchable(ctx, name)
-		if err != nil {
-			return nil, errors.Join(err, value.close())
-		}
-		if !found {
-			return nil, errors.Join(ErrUnavailable, value.close())
-		}
-		return &launch{config: ServerConfig{Server: server}, managed: value}, nil
+		defer func() {
+			if err != nil {
+				err = errors.Join(err, backend.close())
+			}
+		}()
 	}
-	connection, err := p.registry.Connection(ctx, name)
+	server, found, err := p.registry.Dispatchable(ctx, name)
 	if err != nil {
-		if errors.Is(err, mcpapp.ErrUnknownServer) || errors.Is(err, mcpapp.ErrServerDisabled) {
-			err = errors.Join(errSourceWithdrawn, err)
-		}
 		return nil, err
 	}
-	return &launch{config: ServerConfig{Server: connection.Server}}, nil
+	if !found || !server.Enabled {
+		if backend != nil {
+			return nil, ErrUnavailable
+		}
+		if !found {
+			return nil, errors.Join(errSourceWithdrawn, mcpapp.ErrUnknownServer)
+		}
+		return nil, errors.Join(errSourceWithdrawn, mcpapp.ErrServerDisabled)
+	}
+	return &launch{config: ServerConfig{Server: server}, managed: backend}, nil
 }
 
 func (p *Pool) Refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error {
 	return p.inner.refuse(ctx, name, failure)
-}
-
-func setupContributions(connection mcpapp.Launch) ([]pluginmcp.SetupContribution, error) {
-	values := make([]pluginmcp.SetupContribution, 0, len(connection.Contributions))
-	for _, contribution := range connection.Contributions {
-		value := pluginmcp.SetupContribution{ID: contribution.ID.String(), Export: contribution.Export, Requires: []pluginmcp.SetupDependency{}}
-		if contribution.Background {
-			installation, found := connection.Server.ID().Origin().Installation()
-			if !found {
-				return nil, errors.New("mcp: background role requires an installed entry")
-			}
-			value.Background = &framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()}
-		}
-		for _, required := range connection.Requirements.Snapshot() {
-			if required.Contribution != contribution.ID {
-				continue
-			}
-			contract, err := plugincontract.ParseCapability(required.Contract.Bytes())
-			if err != nil {
-				return nil, err
-			}
-			dependency := pluginmcp.SetupDependency{ID: required.ID.String(), Contract: contract.Descriptor(), Optional: required.Optional, Bindings: []pluginmcp.SetupBinding{}}
-			for _, binding := range required.Bindings {
-				dependency.Bindings = append(dependency.Bindings, pluginmcp.SetupBinding{InstallationID: binding.Provider.InstallationID.String(), Digest: binding.Provider.Digest.String(), Contribution: binding.Contribution.String(), Contract: contract.Descriptor()})
-			}
-			value.Requires = append(value.Requires, dependency)
-		}
-		values = append(values, value)
-	}
-	return values, nil
 }
 
 func (p *Pool) Detach(name mcpserver.ID) error {

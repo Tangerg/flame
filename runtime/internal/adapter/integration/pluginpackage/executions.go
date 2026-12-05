@@ -8,75 +8,69 @@ import (
 	"slices"
 
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/sdk/go/managed"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func (r *Releases) Connection(ctx context.Context, installation plugin.Installation, release plugin.Release, name mcpserver.ServerName) (connection mcpapp.Launch, found bool, err error) {
-	server, found, err := r.Server(ctx, installation, release, name, plugins.Declared)
-	if err != nil || !found || !server.Enabled {
-		return mcpapp.Launch{Server: server}, found, err
+func (r *Releases) Program(ctx context.Context, installation plugin.Installation, release plugin.Release, name mcpserver.ServerName) (program managed.Program, err error) {
+	declaration := release.Declaration()
+	index := slices.IndexFunc(declaration.Servers, func(server plugin.Server) bool { return server.Name == name })
+	if index < 0 || !installation.ServerEnabled(name) {
+		return program, plugin.ErrUnavailable
 	}
+	declared := declaration.Servers[index]
 	lease, err := r.content.Acquire(ctx, release.Digest())
 	if err != nil {
-		return mcpapp.Launch{}, false, errors.Join(plugin.ErrUnavailable, err)
+		return program, errors.Join(plugin.ErrUnavailable, err)
 	}
-	transferred := false
 	defer func() {
-		if !transferred {
+		if err != nil {
 			err = errors.Join(err, lease.Close())
 		}
-		if err != nil {
-			connection = mcpapp.Launch{}
-			found = false
-		}
 	}()
-	if server.Transport() != mcpserver.TransportStdio {
-		return mcpapp.Launch{Server: server}, true, nil
-	}
 	directory, err := lease.Directory()
 	if err != nil {
-		return mcpapp.Launch{}, false, err
+		return program, err
 	}
-	declaration := release.Declaration()
-	declared := declaration.Servers[slices.IndexFunc(declaration.Servers, func(s plugin.Server) bool { return s.Name == name })]
-	variant, err := selectedVariant(lease.Snapshot().Manifest, declared.Name)
+	manifest := lease.Snapshot().Manifest
+	variant, err := selectedVariant(manifest, name)
 	if err != nil {
-		return mcpapp.Launch{}, false, err
-	}
-	if err := r.prepareBackend(installation.ID(), declared); err != nil {
-		return mcpapp.Launch{}, false, fmt.Errorf("%w: prepare server %q backend: %w", plugin.ErrUnavailable, name, err)
+		return program, err
 	}
 	data := r.dataRoot(installation.ID())
-	executable, err := r.descriptorServer(installation, release, declaration, declared, directory, data)
+	server, err := r.descriptorServer(installation, release, declaration, declared, directory, data)
 	if err != nil {
-		return mcpapp.Launch{}, false, err
+		return program, err
 	}
-	if err := r.realizeBackend(ctx, executable, declared, directory, data, declaration.Isolated); err != nil {
-		return mcpapp.Launch{}, false, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, name, err)
-	}
-	expected, err := r.expectedExecutable(declared, variant, lease.Snapshot().Manifest)
-	if err != nil {
-		return mcpapp.Launch{}, false, err
-	}
-	process, ok := executable.Connection.(mcpserver.StdioConnection)
+	process, ok := server.Connection.(mcpserver.StdioConnection)
 	if !ok {
-		return mcpapp.Launch{}, false, fmt.Errorf("%w: server %q realized no process", plugin.ErrInvalid, name)
+		return program, fmt.Errorf("%w: server %q requires a process", plugin.ErrInvalid, name)
 	}
-	stdio := &mcpapp.Stdio{Command: process.Command, ExpectedExecutable: expected, Args: process.Args, Env: process.Env, Dir: process.Dir}
+	if err := r.prepareBackend(installation.ID(), declared); err != nil {
+		return program, fmt.Errorf("%w: prepare server %q backend: %w", plugin.ErrUnavailable, name, err)
+	}
+	if err := r.realizeBackend(ctx, server, declared, directory, data, declaration.Isolated); err != nil {
+		return program, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, name, err)
+	}
+	expected, err := r.expectedExecutable(declared, variant, manifest)
+	if err != nil {
+		return program, err
+	}
 	if declaration.Isolated {
-		stdio, err = r.isolatedPluginLaunch(process, directory, data)
+		program, err = r.isolatedProgram(process, directory, data)
 		if err != nil {
-			return mcpapp.Launch{}, false, err
+			return program, err
 		}
+	} else {
+		program = managed.Program{Command: process.Command, ExecutableDigest: expected, Args: process.Args, Env: process.Environment(), Directory: process.Dir}
 	}
-	transferred = true
-	return mcpapp.Launch{Server: server, Stdio: stdio, Retire: lease}, true, nil
+	program.ReleaseContent = lease.Close
+	return program, nil
 }
 
 func (r *Releases) expectedExecutable(declared plugin.Server, variant distribution.Variant, manifest distribution.Manifest) (framevalue.Digest, error) {

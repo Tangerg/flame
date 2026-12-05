@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
-	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -21,7 +20,6 @@ import (
 type sourceRegistry interface {
 	Definition(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)
 	Dispatchable(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)
-	Connection(context.Context, mcpserver.ID) (mcpapp.Launch, error)
 }
 
 type authorizedTool struct {
