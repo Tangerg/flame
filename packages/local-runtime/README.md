@@ -6,8 +6,10 @@ shared by Runtime, CLI and the native Desktop host without importing their
 business implementation.
 
 Go integration suites use `disttest` to stage their own executable and companions.
-To run a compiled suite against a prepared distribution, place the test executable
-in that directory and set `FLAME_TEST_DISTRIBUTION` to its absolute path.
+To share companions between test processes, compile the suite into a private
+directory and run it there with `-flame.prepare`. Set `FLAME_TEST_DISTRIBUTION`
+to that directory for subsequent runs. Listing tests requires no companions.
+The caller owns removal of the shared directory.
 
 `webassets` owns delivery of a built Web distribution for Runtime HTTP and the
 native embedded filesystem. It requires the current build policy, verifies the

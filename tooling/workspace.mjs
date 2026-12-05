@@ -342,6 +342,46 @@ async function stageWeb() {
       cp(join(root, "apps/web/dist"), candidate, { recursive: true }),
   });
 }
+async function testRuntime(directory, args, env) {
+  const bootstrap = join(directory, "internal/bootstrap");
+  const packages = run(
+    "go",
+    ["list", "-mod=readonly", "-f", "{{.Dir}}", "./..."],
+    directory,
+    env,
+    true,
+  )
+    .toString()
+    .trim()
+    .split(/\r?\n/)
+    .filter((path) => path !== bootstrap);
+  run("go", [...args, ...packages], directory, env);
+
+  const suite = await mkdtemp(join(tmpdir(), "flame-bootstrap-"));
+  try {
+    const binary = join(
+      suite,
+      "bootstrap.test" + (process.platform === "win32" ? ".exe" : ""),
+    );
+    run("go", [...args, "-c", "-o", binary, "."], bootstrap, env);
+    const prepared = { ...env, FLAME_TEST_DISTRIBUTION: suite };
+    const test = (flags, capture = false) =>
+      run(binary, flags, bootstrap, prepared, capture);
+    test(["-flame.prepare"]);
+    const names = test(["-test.list=^(Test|Fuzz|Example)"], true)
+      .toString()
+      .trim();
+    if (!names) throw new Error(`no tests found in ${bootstrap}`);
+    // Each case gets Go's usual timeout and early-exit check.
+    for (const name of names.split(/\r?\n/)) {
+      console.log(name);
+      test([`-test.run=^${name}$`, "-test.timeout=10m", "-test.paniconexit0"]);
+    }
+  } finally {
+    await rm(suite, { recursive: true, force: true });
+  }
+}
+
 async function goMembers(native) {
   const macOS = native
     ? (await import("../apps/desktop/build/product.mjs")).desktopProduct.macOS
@@ -375,42 +415,7 @@ async function goMembers(native) {
       if (operation === "test") {
         args.push("-p=1");
         if (directory === join(root, "runtime")) {
-          const bootstrap =
-            "github.com/Tangerg/flame/runtime/internal/bootstrap";
-          const otherPackages = run(
-            "go",
-            ["list", "-mod=readonly", "./..."],
-            directory,
-            memberEnv,
-            true,
-          )
-            .toString()
-            .trim()
-            .split("\n")
-            .filter((name) => name !== bootstrap);
-          run("go", [...args, ...otherPackages], directory, memberEnv);
-          // Go's timeout covers a whole test process. Bound the number of
-          // fixtures per process without maintaining a second test inventory.
-          const names = run(
-            "go",
-            [...args, "-list", "^(Test|Fuzz|Example)", bootstrap],
-            directory,
-            memberEnv,
-            true,
-          )
-            .toString()
-            .match(/^(?:Test|Fuzz|Example)\S*$/gm);
-          if (!names?.length) throw new Error(`no tests found in ${bootstrap}`);
-          const batchSize = 60;
-          for (let start = 0; start < names.length; start += batchSize) {
-            const batch = names.slice(start, start + batchSize);
-            run(
-              "go",
-              [...args, "-run", `^(${batch.join("|")})$`, bootstrap],
-              directory,
-              memberEnv,
-            );
-          }
+          await testRuntime(directory, args, memberEnv);
           continue;
         }
       }

@@ -3,6 +3,7 @@ package disttest
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,6 +15,8 @@ import (
 
 const DirectoryVariable = "FLAME_TEST_DISTRIBUTION"
 
+var prepareOnly = flag.Bool("flame.prepare", false, "prepare companions beside this test executable and exit")
+
 func Run(tests *testing.M, prepare func(context.Context, localruntime.Distribution) error) int {
 	status, err := run(tests, prepare)
 	if err != nil {
@@ -24,9 +27,16 @@ func Run(tests *testing.M, prepare func(context.Context, localruntime.Distributi
 }
 
 func run(tests *testing.M, prepare func(context.Context, localruntime.Distribution) error) (_ int, err error) {
+	flag.Parse()
+	if flag.Lookup("test.list").Value.String() != "" {
+		return tests.Run(), nil
+	}
 	current, executable, err := localruntime.CurrentDistribution()
 	if err != nil {
 		return 1, err
+	}
+	if *prepareOnly {
+		return 0, prepare(context.Background(), current)
 	}
 	if path := os.Getenv(DirectoryVariable); path != "" {
 		prepared, err := localruntime.DistributionAt(path)
